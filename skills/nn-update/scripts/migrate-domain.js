@@ -11,6 +11,10 @@
  *   --freeze-slugs [--apply]                 freeze the element slugs of every Level 3 model
  *   --procedure-calls [--apply]              rewrite each `call:: <file>_NN.md` to the called
  *                                            document's Procedure slug (procedures V_0-10-0)
+ *   --procedure-branches [--apply]           rewrite the retired `condition::` of every procedure
+ *                                            document to a labelled `next::` on the branching step
+ *                                            (outcome guards), an `input::` (artifact guards) or a
+ *                                            body sentence (prose), procedures V_0-12-0
  *   --import-as-source --new-domain-dir <d>  scaffold a new domaiNN (planDomainScaffold, the same
  *                                            plan as the MCP init_domain tool) and import the old
  *                                            tree under sources/import/<old-domain-folder>/
@@ -18,6 +22,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { migrateProcedureText } = require('./lib/procedure-branches.js')
 
 // Bundled core primitives (scripts/build-preflight-primitives.mjs), so the skill runs
 // from an installed ~/.agents/skills/nn-update without the iNNfo/ source tree.
@@ -323,8 +328,48 @@ async function rewriteProcedureSteps(domainDir, options = {}) {
   return { scanned: files.length, rewritten }
 }
 
+/**
+ * Rewrites the retired `condition::` line of the domaiNN's own procedure documents (see
+ * `lib/procedure-branches.js`). Hydrated packages under `specs/`, imported `sources/`, `runs/` and
+ * `executions/` are never edited; a condition the rewrite cannot place is reported and its line
+ * removed only when it moved somewhere.
+ *
+ * @param {string} domainDir
+ * @param {{ dryRun?: boolean }} [options]
+ */
+async function rewriteProcedureBranches(domainDir, options = {}) {
+  const dryRun = options.dryRun === true
+  const ws = path.resolve(domainDir)
+  const skip = new Set(['specs', 'sources', 'runs', 'executions', 'node_modules'])
+  const files = []
+  const walk = (dir, top) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue
+      const abs = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (top && skip.has(entry.name)) continue
+        walk(abs, false)
+      } else if (entry.isFile() && entry.name.endsWith('_procedures_NN.md')) files.push(abs)
+    }
+  }
+  walk(ws, true)
+
+  const rewritten = []
+  for (const file of files.sort()) {
+    const rel = path.relative(ws, file).replace(/\\/g, '/')
+    const text = fs.readFileSync(file, 'utf-8')
+    if (!/^condition::/m.test(text)) continue
+    const result = migrateProcedureText(text)
+    if (result.text === text) continue
+    const { text: next, ...report } = result
+    rewritten.push({ file: rel, ...report })
+    if (!dryRun) fs.writeFileSync(file, next, 'utf-8')
+  }
+  return { scanned: files.length, rewritten }
+}
+
 const USAGE =
-  'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --procedure-calls [--apply] [--json] | --procedure-steps [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
+  'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --procedure-calls [--apply] [--json] | --procedure-steps [--apply] [--json] | --procedure-branches [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
 
 /** Every option the CLI accepts; anything else starting with "--" is rejected. */
 const OPTIONS_WITH_VALUE = new Set([
@@ -338,6 +383,7 @@ const OPTIONS_FLAG = new Set([
   '--freeze-slugs',
   '--procedure-calls',
   '--procedure-steps',
+  '--procedure-branches',
   '--import-as-source',
   '--json',
 ])
@@ -353,7 +399,8 @@ function findUnknownOption(argv) {
   const isFreeze =
     argv.includes('--freeze-slugs') ||
     argv.includes('--procedure-calls') ||
-    argv.includes('--procedure-steps')
+    argv.includes('--procedure-steps') ||
+    argv.includes('--procedure-branches')
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith('--')) continue
@@ -458,6 +505,30 @@ async function main() {
     return
   }
 
+  // Procedure branches flow (procedures V_0-12-0: `condition::` is retired)
+  if (process.argv.includes('--procedure-branches')) {
+    const dryRun = !isApply
+    const result = await rewriteProcedureBranches(ws, { dryRun })
+    if (isJson) {
+      console.log(JSON.stringify(result, null, 2))
+    } else {
+      console.log(dryRun ? 'Procedure Branches (DRY RUN):' : 'Procedure Branches (APPLIED):')
+      console.log(`  Scanned: ${result.scanned} documents`)
+      for (const r of result.rewritten) {
+        console.log(`    ${r.file}`)
+        for (const o of r.outcomes) console.log(`      ${o.from}: next:: ${o.token} → @${o.to}`)
+        for (const p of r.preconditions) console.log(`      ${p.step}: input:: @${p.artifact}`)
+        for (const p of r.prose) console.log(`      ${p.step}: body sentence "${p.text}"`)
+        for (const u of r.unresolved)
+          console.log(`      UNRESOLVED ${u.step}: condition:: ${u.condition} (${u.reason})`)
+      }
+      if (dryRun && result.rewritten.length > 0) {
+        console.log('\nRun with --apply to rewrite the documents in place.')
+      }
+    }
+    return
+  }
+
   // Import as source flow
   if (importAsSourceArg) {
     if (!newDomainDirArg) {
@@ -487,5 +558,6 @@ module.exports = {
   freezeDomainSlugs,
   rewriteProcedureCalls,
   rewriteProcedureSteps,
+  rewriteProcedureBranches,
   findUnknownOption,
 }

@@ -50,17 +50,15 @@ slug:: review
 step_type:: decision
 executor:: human
 decision:: Publish?
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 
 ## NN Step: Publish
 slug:: publish
 step_type:: task
-condition:: outcome == approve
 
 ## NN Step: Rework
 slug:: rework
 step_type:: task
-condition:: outcome == decline
 `
 
 const AT_REVIEW = [

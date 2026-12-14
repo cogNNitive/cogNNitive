@@ -26,19 +26,17 @@ executor:: human
 decision:: approve, or send-back with a reason
 max_attempts:: 3
 input:: @report
-next:: [@ship, @revise]
+next:: [approve → @ship, send-back → @revise]
 
 ### NN Step: Ship
 slug:: ship
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 
 ### NN Step: Revise
 slug:: revise
 step_type:: task
 executor:: agent
-condition:: outcome == send-back
 next:: @check
 output:: @report
 

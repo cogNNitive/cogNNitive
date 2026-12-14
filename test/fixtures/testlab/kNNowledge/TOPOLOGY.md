@@ -26,7 +26,7 @@ Regenerate the console after editing any of them (`nn-mcp export-console`), then
 ## The rule these fixtures discovered
 
 A loop is only legal when some step on it **branches** (`next` lists more than one target)
-and the successor that closes the loop carries a `condition::`. A cycle without that pairing
+and its edge into the loop carries a label (`next:: [repeat → @a, exit → @b]`). A cycle without that pairing
 is reported as `CYCLE`, not drawn as a loop.
 
 `TestLab_topology_degenerate_NN.md` failed this on its first draft: `bare-terminal` had a

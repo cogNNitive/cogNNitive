@@ -1,6 +1,7 @@
 import type { ElementNode, ParsedKnowledge } from '../types/index.js'
 import type {
   ArtifactKind,
+  EdgeGuard,
   Executor,
   GraphDiagnostic,
   ProcedureArtifact,
@@ -8,6 +9,7 @@ import type {
   ProcedureInput,
   ProcedureOutput,
   ProcedureStep,
+  StepFill,
 } from './types.js'
 
 const EXECUTORS: readonly string[] = ['human', 'agent', 'engine']
@@ -119,7 +121,8 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       stepType: str(n.fields['step_type']),
       executor: resolvedExecutor,
       next: [],
-      condition: str(n.fields['condition']),
+      edges: [],
+      fills: fillsOf(n.fields['fills'], toArtifact).fills,
       decision: str(n.fields['decision']),
       command: str(n.fields['command']),
       call: str(n.fields['call']),
@@ -147,23 +150,39 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     }
   }
 
+  const invalidLabels = new Set<string>()
   for (const n of stepNodes) {
     const step = steps[n.slug ?? '']
     if (!step) continue
-    for (const token of referenceTokens(n.fields['next'])) {
-      const target = toStep(token)
-      if (target && steps[target]) step.next.push(target)
-      else
+    for (const item of nextItems(n.fields['next'])) {
+      const target = toStep(item.target)
+      if (!target || !steps[target]) {
         diagnostics.push({
           code: 'UNKNOWN_NEXT',
           severity: 'error',
           step: step.slug,
-          detail: `Step "${step.slug}" names next "${token}", which is not a step of this procedure.`,
+          detail: `Step "${step.slug}" names next "${item.target}", which is not a step of this procedure.`,
         })
+        continue
+      }
+      let guard: EdgeGuard = { kind: 'none' }
+      if (item.label !== undefined) {
+        const parsed = edgeGuardOf(item.label, toArtifact)
+        if (parsed) guard = parsed
+        else {
+          invalidLabels.add(`${step.slug}>${target}`)
+          diagnostics.push({
+            code: 'INVALID_EDGE_LABEL',
+            severity: 'error',
+            step: step.slug,
+            detail: `Step "${step.slug}" labels its next "${target}" with "${item.label}". A label is one outcome token (bind → @${target}) or an artifact guard (@artifact validated → @${target}); explain a condition in the step body instead.`,
+          })
+        }
+      }
+      step.next.push(target)
+      step.edges.push({ to: target, guard })
     }
   }
-
-  diagnostics.push(...stepTypeDiagnostics(stepNodes, steps))
 
   const artifacts: Record<string, ProcedureArtifact> = {}
   for (const n of artifactNodes) {
@@ -225,6 +244,18 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       detail: `Several steps have no incoming next: ${starts.join(', ')}.`,
     })
   diagnostics.push(...cycles.diagnostics)
+  diagnostics.push(
+    ...designDiagnostics({
+      stepNodes,
+      steps,
+      artifacts,
+      toArtifact,
+      invalidLabels,
+      start: starts.length === 1 ? starts[0]! : null,
+      backEdges: cycles.backEdges,
+      sound: cycles.diagnostics.length === 0 && starts.length === 1,
+    }),
+  )
 
   // Slots (design §4.6): the `{name}` placeholders the procedure declares, from the
   // frontmatter `slots` list and from every step command, step input, and every artifact `at`.
@@ -349,32 +380,140 @@ function deriveOutputs(
   }
 }
 
-/** An evaluable condition: `outcome == <token>` or `[[artifact]] validated`. */
-const EVALUABLE_OUTCOME = /^outcome\s*==\s*["']?([\w-]+)["']?$/
-const EVALUABLE_ARTIFACT = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/
+/** A label's artifact form: `[[x]] validated` or `@x validated`. */
+const LABEL_ARTIFACT = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/
+/** A label's outcome form: one token. */
+const LABEL_OUTCOME = /^([\w-]+)$/
+/** `label → target`, written with either arrow. */
+const ARROW = /\s*(?:→|->)\s*/
 
-function isEvaluable(condition: string | undefined): boolean {
-  if (!condition) return false
-  const c = condition.trim()
-  return EVALUABLE_OUTCOME.test(c) || EVALUABLE_ARTIFACT.test(c)
+/**
+ * What a `next::` value declares: each target with the label written before its arrow, if any.
+ * `next:: [bind → @a, export → @b]` is two labelled edges; `next:: @a` and `next:: [@a, @b]`
+ * are unlabelled ones.
+ */
+function nextItems(value: unknown): Array<{ label?: string; target: string }> {
+  if (value === undefined || value === null || value === '') return []
+  const entries: string[] = Array.isArray(value) ? value.map(String) : [String(value)]
+  const out: Array<{ label?: string; target: string }> = []
+  for (const entry of entries) {
+    if (!ARROW.test(entry)) {
+      for (const target of referenceTokens(entry)) out.push({ target })
+      continue
+    }
+    const inner = /^\s*\[(?!\[)/.test(entry) ? entry.replace(/^\s*\[|\]\s*$/g, '') : entry
+    for (const part of inner.split(',')) {
+      const [label, target] = part.split(ARROW, 2)
+      if (target === undefined) {
+        for (const t of referenceTokens(part)) out.push({ target: t })
+        continue
+      }
+      const targets = referenceTokens(target)
+      if (targets.length === 0) continue
+      out.push({ label: label!.trim(), target: targets[0]! })
+    }
+  }
+  return out
+}
+
+/** The guard an edge label declares, or undefined when the label is neither form. */
+function edgeGuardOf(
+  label: string,
+  toArtifact: (token: string) => string | undefined,
+): EdgeGuard | undefined {
+  const art = LABEL_ARTIFACT.exec(label)
+  if (art) {
+    const ref = (art[1] ?? art[2])!.trim()
+    return { kind: 'artifact', artifact: toArtifact(ref) ?? ref }
+  }
+  const token = LABEL_OUTCOME.exec(label)
+  return token ? { kind: 'outcome', token: token[1]! } : undefined
+}
+
+/** `fills:: @artifact.field, ...`: the well-formed pairs, and the entries that are not. */
+function fillsOf(
+  value: unknown,
+  toArtifact: (token: string) => string | undefined,
+): { fills: StepFill[]; malformed: string[] } {
+  const fills: StepFill[] = []
+  const malformed: string[] = []
+  for (const token of referenceTokens(value)) {
+    const dot = token.indexOf('.')
+    const ref = dot > 0 ? token.slice(0, dot) : ''
+    const field = dot > 0 ? token.slice(dot + 1) : ''
+    if (ref === '' || !/^[\w-]+$/.test(field)) {
+      malformed.push(token)
+      continue
+    }
+    const fill = { artifact: toArtifact(ref) ?? ref, field }
+    if (!fills.some((f) => f.artifact === fill.artifact && f.field === fill.field)) fills.push(fill)
+  }
+  return { fills, malformed }
+}
+
+interface DesignContext {
+  stepNodes: ElementNode[]
+  steps: Record<string, ProcedureStep>
+  artifacts: Record<string, ProcedureArtifact>
+  toArtifact: (token: string) => string | undefined
+  /** `from>to` edges whose label was already reported as invalid. */
+  invalidLabels: ReadonlySet<string>
+  start: string | null
+  backEdges: ReadonlySet<string>
+  /** Whether the graph is a single-start DAG once back-edges are set aside (path analysis is sound). */
+  sound: boolean
 }
 
 /**
- * The milestone and discretionary rules (design \u00a74.1, \u00a74.2, \u00a76). A milestone observes an
- * evaluable fact and carries no work; judgement is a discretionary step and is reported, never
- * refused. Structural facts only: nothing here reads a run.
+ * The design rules of a procedure: what a step may declare, whether its branches can be taken and
+ * whether its inputs exist when it starts. Structural facts only: nothing here reads a run.
  */
-function stepTypeDiagnostics(
-  work: ElementNode[],
-  steps: Record<string, ProcedureStep>,
-): GraphDiagnostic[] {
+function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
+  const { stepNodes, steps, artifacts } = ctx
   const out: GraphDiagnostic[] = []
-  for (const n of work) {
+
+  for (const n of stepNodes) {
     const slug = n.slug ?? ''
     const step = steps[slug]
     if (!step) continue
-    const evaluable = isEvaluable(step.condition)
-    const prose = step.condition !== undefined && !evaluable
+
+    // `condition::` is retired: it was written on the TARGET step, so an author who meant a
+    // precondition and one who meant an edge guard wrote the same line.
+    if (n.fields['condition'] !== undefined)
+      out.push(conditionRemoved(slug, String(n.fields['condition']), steps))
+
+    for (const field of n.duplicateFields ?? [])
+      out.push({
+        code: 'DUPLICATE_FIELD',
+        severity: 'warning',
+        step: slug,
+        detail: `Step "${slug}" writes "${field}::" on more than one line; only the last one counts, so the earlier lines are silently lost.`,
+      })
+
+    for (const bad of fillsOf(n.fields['fills'], ctx.toArtifact).malformed)
+      out.push({
+        code: 'INVALID_FILLS',
+        severity: 'error',
+        step: slug,
+        detail: `Step "${slug}" fills "${bad}", which is not @artifact.field.`,
+      })
+    for (const fill of step.fills) {
+      const artifact = artifacts[fill.artifact]
+      const problem = !artifact
+        ? `"${fill.artifact}" is not an artifact of this procedure`
+        : artifact.kind !== 'element'
+          ? `"${fill.artifact}" is kind:: ${artifact.kind}, and only an element has fields to fill`
+          : !step.outputs.includes(fill.artifact)
+            ? `"${fill.artifact}" is not an output of this step; add output:: @${fill.artifact}`
+            : undefined
+      if (problem)
+        out.push({
+          code: 'INVALID_FILLS',
+          severity: 'error',
+          step: slug,
+          detail: `Step "${slug}" fills "@${fill.artifact}.${fill.field}", but ${problem}.`,
+        })
+    }
 
     if (step.stepType === 'event') {
       // Written by absence, never by default value: `agent` is the default, so comparing the
@@ -389,61 +528,160 @@ function stepTypeDiagnostics(
           step: slug,
           detail: `Step "${slug}" is an event but carries "${field}"; a milestone runs no work, so make it a task.`,
         })
-      if (prose)
+    }
+
+    if (step.next.length > 1) {
+      const unlabelled = step.edges.filter(
+        (e) => e.guard.kind === 'none' && !ctx.invalidLabels.has(`${slug}>${e.to}`),
+      )
+      if (unlabelled.length > 0)
         out.push({
-          code: 'EVENT_NEEDS_JUDGE',
+          code: 'UNLABELLED_BRANCH',
           severity: 'error',
           step: slug,
-          detail: `Step "${slug}" is an event with a prose condition; a milestone observes an evaluable fact. Make the judging a task or decision, and the milestone observe its output.`,
+          detail: `Step "${slug}" has ${step.next.length} successors but ${unlabelled.map((e) => `"${e.to}"`).join(', ')} carry no label; a branch is written on the step that branches: next:: [outcome → @${unlabelled[0]!.to}, ...].`,
         })
     }
 
-    // A prose guard on an engine step is refused only where the fold would consult it: a step
-    // with more than one successor. A single-successor guard is never read (section 3 of the
-    // design page), and a trigger written there documents the procedure instead of guarding it.
-    if (prose && step.executor === 'engine' && step.next.length > 1)
-      out.push({
-        code: 'ENGINE_CANNOT_JUDGE',
-        severity: 'error',
-        step: slug,
-        detail: `Step "${slug}" runs on the engine and branches, but its condition is prose; an engine cannot judge.`,
-      })
-
-    if (prose)
-      out.push({
-        code: 'PROSE_CONDITION',
-        severity: 'warning',
-        step: slug,
-        detail: `Step "${slug}" is offered to the actor: its condition is prose the fold does not evaluate.`,
-      })
-
-    if (step.stepType === 'decision' && step.next.length > 1) {
-      const targets = step.next.map((s) => steps[s]).filter((s) => s !== undefined)
-      if (targets.length > 0 && !targets.some((s) => isEvaluable(s.condition)))
+    const tokens = new Map<string, number>()
+    for (const edge of step.edges)
+      if (edge.guard.kind === 'outcome')
+        tokens.set(edge.guard.token, (tokens.get(edge.guard.token) ?? 0) + 1)
+    for (const [token, count] of tokens)
+      if (count > 1)
         out.push({
-          code: 'PROSE_DEPENDENTS',
+          code: 'AMBIGUOUS_BRANCH',
           severity: 'warning',
           step: slug,
-          detail: `Decision "${slug}" branches on targets with no evaluable condition; no branch can be chosen deterministically.`,
+          detail: `Step "${slug}" has ${count} edges labelled "${token}"; the runner refuses more than one.`,
         })
-      const tokens = new Map<string, number>()
-      for (const target of targets) {
-        const m = EVALUABLE_OUTCOME.exec((target.condition ?? '').trim())
-        if (!m) continue
-        const token = m[1]!
-        tokens.set(token, (tokens.get(token) ?? 0) + 1)
-      }
-      for (const [token, count] of tokens)
-        if (count > 1)
+
+    const produced = new Set(
+      Object.values(step.exitCodes ?? {}).filter((o) => o !== 'waiting' && o !== 'failed'),
+    )
+    for (const edge of step.edges) {
+      const g = edge.guard
+      if (g.kind === 'artifact' && (artifacts[g.artifact]?.producers.length ?? 0) === 0)
+        out.push({
+          code: 'UNPRODUCIBLE_LABEL',
+          severity: 'error',
+          step: slug,
+          detail: `Step "${slug}" labels "${edge.to}" with "@${g.artifact} validated", but no step of this procedure produces "${g.artifact}", so the label can never hold.`,
+        })
+      if (g.kind === 'outcome' && step.executor === 'engine') {
+        // A controlled stop (`waiting`) or a failure is not an outcome a branch can follow.
+        if (g.token === 'waiting' || g.token === 'failed')
           out.push({
-            code: 'AMBIGUOUS_BRANCH',
+            code: 'UNPRODUCIBLE_LABEL',
+            severity: 'error',
+            step: slug,
+            detail: `Step "${slug}" labels "${edge.to}" with "${g.token}", which on an engine step is the stop an exit code maps to (a wait or a failure), never an outcome the run branches on.`,
+          })
+        // With `exit_codes` declared, the exit code is the engine's own way to name an outcome;
+        // a label none of them produces can still be taken, but only by an explicit `outcome`.
+        else if (step.exitCodes && !produced.has(g.token))
+          out.push({
+            code: 'UNPRODUCIBLE_LABEL',
             severity: 'warning',
             step: slug,
-            detail: `Decision "${slug}" has ${count} targets that accept "${token}"; the runner refuses more than one.`,
+            detail: `Step "${slug}" labels "${edge.to}" with "${g.token}", but none of its exit_codes produces "${g.token}"; only an explicit outcome can take that branch. Map an exit code to it ("exit_codes:: {\\"2\\": \\"${g.token}\\"}").`,
           })
+      }
+    }
+  }
+
+  for (const artifact of Object.values(artifacts))
+    if (artifact.kind === 'file' && artifact.producers.length >= 3)
+      out.push({
+        code: 'FILE_ARTIFACT_MANY_WRITERS',
+        severity: 'warning',
+        detail: `File artifact "${artifact.slug}" is the output of ${artifact.producers.length} steps (${artifact.producers.join(', ')}). A data object several steps build up is an element: declare it kind:: element and let each step name its part with fills:: @${artifact.slug}.<field>.`,
+      })
+
+  if (ctx.sound && ctx.start) out.push(...availabilityDiagnostics(ctx, ctx.start))
+  return out
+}
+
+/**
+ * An input produced by a step of this procedure must exist whichever way the run reaches the
+ * step that reads it: a step on a branch that skipped the producer would wait on an artifact that
+ * can never be validated. A forward walk over the edges that leave loops out, intersecting what
+ * every path has produced by then.
+ */
+function availabilityDiagnostics(ctx: DesignContext, start: string): GraphDiagnostic[] {
+  const { steps, artifacts, backEdges } = ctx
+  const preds = new Map<string, string[]>()
+  for (const s of Object.values(steps))
+    for (const t of s.next)
+      if (!backEdges.has(`${s.slug}>${t}`)) preds.set(t, [...(preds.get(t) ?? []), s.slug])
+  const reachable = new Set<string>()
+  const order: string[] = []
+  const visit = (slug: string): void => {
+    if (reachable.has(slug)) return
+    reachable.add(slug)
+    for (const t of steps[slug]!.next) if (!backEdges.has(`${slug}>${t}`)) visit(t)
+    order.unshift(slug)
+  }
+  visit(start)
+  const availOut = new Map<string, Set<string>>()
+  const availIn = new Map<string, Set<string>>()
+  for (const slug of order) {
+    const from = (preds.get(slug) ?? []).filter((p) => reachable.has(p))
+    let inSet: Set<string>
+    if (from.length === 0) inSet = new Set()
+    else {
+      inSet = new Set(availOut.get(from[0]!))
+      for (const p of from.slice(1))
+        for (const a of [...inSet]) if (!availOut.get(p)!.has(a)) inSet.delete(a)
+    }
+    availIn.set(slug, inSet)
+    availOut.set(slug, new Set([...inSet, ...steps[slug]!.outputs]))
+  }
+  const out: GraphDiagnostic[] = []
+  for (const slug of order) {
+    for (const input of steps[slug]!.inputs) {
+      const artifact = artifacts[input]
+      if (!artifact || artifact.producers.length === 0 || artifact.required === false) continue
+      // A step that reads and writes the same artifact revises it; what it reads is the earlier
+      // version or the value the run was given, which this analysis cannot see.
+      if (steps[slug]!.outputs.includes(input)) continue
+      if (availIn.get(slug)!.has(input)) continue
+      out.push({
+        code: 'INPUT_NOT_ALWAYS_PRODUCED',
+        severity: 'error',
+        step: slug,
+        detail: `Step "${slug}" reads "${input}", which is produced by ${artifact.producers.map((p) => `"${p}"`).join(', ')} but not on every path that reaches "${slug}"; on a path that skips it the step waits for an artifact that never arrives. Produce it on every branch, or move the step.`,
+      })
     }
   }
   return out
+}
+
+/** The error a retired `condition::` line gets: where its content goes now. */
+function conditionRemoved(
+  slug: string,
+  condition: string,
+  steps: Record<string, ProcedureStep>,
+): GraphDiagnostic {
+  const text = condition.trim()
+  const sources = Object.values(steps)
+    .filter((s) => s.next.includes(slug))
+    .map((s) => s.slug)
+  const outcome = /^outcome\s*==\s*["']?([\w-]+)["']?$/.exec(text)
+  const artifact = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/.exec(text)
+  const hint = outcome
+    ? sources.length > 0
+      ? `The guard belongs on the step that branches: edit ${sources.map((s) => `"${s}"`).join(' and ')} and write next:: [${outcome[1]} → @${slug}, ...].`
+      : `The guard belongs on the step that branches to "${slug}": write next:: [${outcome[1]} → @${slug}, ...] there.`
+    : artifact
+      ? `A precondition is an input: write input:: @${(artifact[1] ?? artifact[2])!.trim()} on this step (it starts once that artifact is validated), or label the edge: next:: [@${(artifact[1] ?? artifact[2])!.trim()} validated → @${slug}].`
+      : 'A prose condition is documentation: move the sentence into the step body, under its fields.'
+  return {
+    code: 'CONDITION_REMOVED',
+    severity: 'error',
+    step: slug,
+    detail: `Step "${slug}" has "condition:: ${text}", and procedures no longer have a condition field. ${hint} \`migrate-domain.js --procedure-branches --apply\` (nn-update) rewrites outcome guards for a whole domaiNN.`,
+  }
 }
 
 /**
@@ -494,7 +732,7 @@ function maxAttemptsOf(v: unknown): number | undefined {
 
 /**
  * Loops (design §10.2). A loop is runnable when it is guarded: one of its edges leaves a step
- * with several targets for a target that carries a `condition`, so the run only goes round
+ * with several targets under a label (`next:: [again → @back, done → @out]`), so the run only goes round
  * when an actor chooses that branch, and the other targets are the way out. Taking the loop's
  * back-edge reopens its span (the runner's `complete`), bounded by the target's attempts.
  * Every other loop is a CYCLE error. Back-edges are `from>to` keys. A loop back to the start
@@ -510,7 +748,11 @@ function findCycles(steps: Record<string, ProcedureStep>): {
   const guarded = (loop: string[]): boolean =>
     loop
       .slice(0, -1)
-      .some((from, i) => steps[from].next.length > 1 && steps[loop[i + 1]].condition !== undefined)
+      .some(
+        (from, i) =>
+          steps[from].next.length > 1 &&
+          steps[from].edges.some((e) => e.to === loop[i + 1] && e.guard.kind !== 'none'),
+      )
   const visit = (slug: string, trail: string[]): void => {
     state.set(slug, 'visiting')
     for (const t of steps[slug].next) {
@@ -523,7 +765,7 @@ function findCycles(steps: Record<string, ProcedureStep>): {
             code: 'CYCLE',
             severity: 'error',
             step: slug,
-            detail: `Loop ${loop.join(' -> ')} has no guarded branch: a loop needs a decision step whose target carries a condition, so the run can leave it.`,
+            detail: `Loop ${loop.join(' -> ')} has no guarded branch: a loop needs a decision step whose edge back carries a label, so the run can leave it.`,
           })
       } else if (!state.has(t)) visit(t, [...trail, slug])
     }

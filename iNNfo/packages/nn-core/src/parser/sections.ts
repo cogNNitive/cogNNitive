@@ -246,6 +246,10 @@ export function parseConceptSection(conceptName: string, content: string): Parse
             headingStack[headingStack.length - 1].slug = current.slug
           }
         } else {
+          if (Object.prototype.hasOwnProperty.call(current.fields, prop[0])) {
+            current.duplicateFields = current.duplicateFields ?? []
+            if (!current.duplicateFields.includes(prop[0])) current.duplicateFields.push(prop[0])
+          }
           current.fields[prop[0]] = parsePropertyValue(prop[1])
           current.rawFields = current.rawFields ?? {}
           current.rawFields[prop[0]] = prop[1]

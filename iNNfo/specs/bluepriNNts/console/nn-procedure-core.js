@@ -134,14 +134,10 @@
     if (!graph || !graph.steps || !graph.steps[stepSlug]) return undefined
     var def = graph.steps[stepSlug]
     var nextList = Array.isArray(def.next) ? def.next : []
-    if (outcome && nextList.length) {
-      for (var i = 0; i < nextList.length; i++) {
-        var t = nextList[i]
-        var targetStep = graph.steps[t]
-        if (targetStep && targetStep.condition) {
-          var m = /outcome\s*==\s*([\w-]+)/.exec(targetStep.condition)
-          if (m && m[1] === outcome) return t
-        }
+    if (outcome && Array.isArray(def.edges)) {
+      for (var i = 0; i < def.edges.length; i++) {
+        var guard = def.edges[i].guard
+        if (guard && guard.kind === 'outcome' && guard.token === outcome) return def.edges[i].to
       }
     }
     if (graph.edges && outcome) {

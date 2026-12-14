@@ -339,11 +339,25 @@
     return n
   }
 
-  /** The outcome token of the guard that enters a step, or '' when it has none. */
-  function outcomeTokenIn(steps, slug) {
-    var c = steps[slug] && steps[slug].condition
-    var m = c ? /outcome\s*==\s*([\w-]+)/.exec(c) : null
-    return m ? m[1] : ''
+  /**
+   * The label of the edge `from -> to`, written on the step that branches (`next:: [bind → @x]`):
+   * its outcome token, or '' when the edge carries no outcome label.
+   */
+  function outcomeTokenOn(steps, from, to) {
+    var edges = (steps[from] && steps[from].edges) || []
+    for (var i = 0; i < edges.length; i++)
+      if (edges[i].to === to && edges[i].guard && edges[i].guard.kind === 'outcome')
+        return edges[i].guard.token
+    return ''
+  }
+
+  /** The text of an edge label that is not an outcome: the artifact it waits on, or ''. */
+  function artifactLabelOn(steps, from, to) {
+    var edges = (steps[from] && steps[from].edges) || []
+    for (var i = 0; i < edges.length; i++)
+      if (edges[i].to === to && edges[i].guard && edges[i].guard.kind === 'artifact')
+        return edges[i].guard.artifact + ' validated'
+    return ''
   }
 
   // A `step-roles matrix` row names its step the way the procedure graph resolves a
@@ -670,12 +684,6 @@
         ),
       )
     }
-    var token = outcomeTokenIn(steps, step.slug)
-    if (step.condition) {
-      head.appendChild(
-        makeNode(doc, 'span', 'step-cond-pill', token ? 'If ' + token : 'If: ' + step.condition),
-      )
-    }
     node.appendChild(head)
 
     // The step's name is already on screen (the step toggle, the card head), so the
@@ -712,13 +720,13 @@
       var branches = makeNode(doc, 'div', 'branch-outcomes')
       next.forEach(function (t) {
         var target = steps[t]
-        var tok = outcomeTokenIn(steps, t)
+        var tok = outcomeTokenOn(steps, step.slug, t)
         branches.appendChild(
           makeNode(
             doc,
             'div',
             'branch-outcome',
-            (tok ? labelOfToken(tok) : (target && target.condition) || 'Otherwise') +
+            (tok ? labelOfToken(tok) : artifactLabelOn(steps, step.slug, t) || 'Otherwise') +
               ' → ' +
               ((target && target.name) || t),
           ),
@@ -772,7 +780,6 @@
         name: element.name,
         stepType: f.step_type,
         executor: f.executor,
-        condition: f.condition,
         decision: f.decision,
         command: f.command,
         next: [],
@@ -2368,9 +2375,9 @@
       return slug === projected.currentStep && slug !== activeRun.state.currentStep
     }
 
-    /** The outcome token of the guard that enters a step, or '' when it has none. */
-    function outcomeTokenOf(slug) {
-      return outcomeTokenIn(stepsOf(active), slug)
+    /** The outcome token on the edge `from -> to`, or '' when it has none. */
+    function outcomeTokenOf(from, to) {
+      return outcomeTokenOn(stepsOf(active), from, to)
     }
 
     /**
@@ -2397,7 +2404,7 @@
       var token = ''
       if (graph.steps[slug].next.length > 1) {
         // The token alone: every branch target has its own column, so two never share a spot.
-        token = outcomeTokenOf(t) || graph.steps[t].condition || ''
+        token = outcomeTokenOf(slug, t) || artifactLabelOn(graph.steps, slug, t)
       }
       return {
         status: tStatus,

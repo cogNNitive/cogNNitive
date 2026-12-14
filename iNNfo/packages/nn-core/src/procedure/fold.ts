@@ -196,7 +196,10 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     steps,
     artifacts,
     allowedNext: current
-      ? graph.steps[current].next.map((to) => ({ to, guard: guardOf(graph, to, artifacts) }))
+      ? graph.steps[current].next.map((to) => ({
+          to,
+          guard: guardOf(graph, current!, to, artifacts),
+        }))
       : [],
     stale,
     reopened,
@@ -252,26 +255,19 @@ function reachable(graph: ProcedureGraph, from: string | null): Set<string> {
   return seen
 }
 
-/** Evaluable guards: `outcome == <token>` and `[[artifact]] validated`; anything else is prose (asserted). */
+/** The label on the edge `from -> to`, evaluated: an outcome token to match, or whether an artifact is validated. */
 export function guardOf(
   graph: ProcedureGraph,
-  step: string,
+  from: string,
+  to: string,
   artifacts: Record<string, ArtifactState>,
 ): Guard {
-  const condition = graph.steps[step]?.condition?.trim()
-  if (!condition) return { kind: 'none' }
-  const outcome = /^outcome\s*==\s*["']?([\w-]+)["']?$/.exec(condition)
-  if (outcome) return { kind: 'outcome', token: outcome[1]! }
-  const art = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/.exec(condition)
-  const ref = art ? (art[1] ?? art[2])!.trim() : undefined
-  const slug =
-    ref === undefined
-      ? undefined
-      : graph.artifacts[ref]
-        ? ref
-        : Object.values(graph.artifacts).find((a) => a.name.toLowerCase() === ref.toLowerCase())
-            ?.slug
-  if (slug)
-    return { kind: 'artifact', artifact: slug, holds: artifacts[slug]?.status === 'validated' }
-  return { kind: 'prose', text: condition }
+  const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard
+  if (!guard || guard.kind === 'none') return { kind: 'none' }
+  if (guard.kind === 'outcome') return guard
+  return {
+    kind: 'artifact',
+    artifact: guard.artifact,
+    holds: artifacts[guard.artifact]?.status === 'validated',
+  }
 }

@@ -46,12 +46,11 @@ step_type:: decision
 executor:: human
 decision:: Publish?
 input:: @draft-doc
-next:: [@publish]
+next:: [approve → @publish]
 
 ## NN Step: Publish
 slug:: publish
 step_type:: task
-condition:: outcome == approve
 
 # NN Artifact
 

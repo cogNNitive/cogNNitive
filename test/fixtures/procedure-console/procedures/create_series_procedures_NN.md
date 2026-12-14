@@ -72,19 +72,17 @@ step_type:: decision
 executor:: human
 decision:: Accept the pre-compile guard validation for series {series} or request adjustments?
 input:: @pre-compile-report
-next:: [@approve-series, @adjust-series]
+next:: [approve → @approve-series, reject → @adjust-series]
 
 ### NN Step: Approve the series
 slug:: approve-series
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 
 ### NN Step: Adjust the series
 slug:: adjust-series
 step_type:: task
 executor:: agent
-condition:: outcome == reject
 
 # NN Artifact
 

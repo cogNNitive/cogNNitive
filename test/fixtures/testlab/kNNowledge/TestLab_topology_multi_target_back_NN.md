@@ -22,7 +22,6 @@ be defined higher in the document.
 slug:: multi-start
 step_type:: task
 executor:: human
-condition:: outcome == restart
 next:: @multi-choose
 Where the run begins, and where the decision can send it back.
 
@@ -38,7 +37,7 @@ slug:: multi-choose
 step_type:: decision
 executor:: human
 decision:: Forward, side branch, or start over?
-next:: [@multi-forward, @multi-side, @multi-start]
+next:: [@multi-forward, @multi-side, restart → @multi-start]
 Three targets, and `multi-start` is the first step: the third edge spans the document.
 
 ### NN Step: Forward

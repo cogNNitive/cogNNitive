@@ -67,7 +67,7 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
     expect(step.fields!.map((f) => f.name)).toEqual([
       'step_type',
       'next',
-      'condition',
+      'fills',
       'decision',
       'command',
       'call',

@@ -21,7 +21,6 @@ One decision, one cycle. This is the case a rail must draw as a line that comes 
 slug:: cycle-open
 step_type:: task
 executor:: engine
-condition:: outcome == retry
 next:: @cycle-validate
 A benign first step, so the loop has somewhere earlier to return to. The condition is what
 makes the loop legal: without it the engine reports CYCLE.
@@ -31,7 +30,7 @@ slug:: cycle-validate
 step_type:: decision
 executor:: engine
 decision:: Does the file pass validation?
-next:: [@cycle-publish, @cycle-open]
+next:: [@cycle-publish, retry → @cycle-open]
 The failure edge points at an earlier step. `next` lists the forward and the backward
 target together: a branch, not an error.
 

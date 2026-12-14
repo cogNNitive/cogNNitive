@@ -107,17 +107,15 @@ slug:: review
 step_type:: decision
 executor:: human
 decision:: Approve the draft?
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 
 ## NN Step: Publish
 slug:: publish
 step_type:: task
-condition:: outcome == approve
 
 ## NN Step: Rework
 slug:: rework
 step_type:: task
-condition:: outcome == decline
 `
     const graph = core.procedureGraph(core.parseKnowledge(procedure))
     const out = exportOf([draft(FIELDS)])

@@ -30,83 +30,90 @@ It starts when: Visual files, diagrams, or mockups present in import folder.
 slug:: discover-raw-visual-files
 step_type:: task
 next:: @verify-and-deduplicate-visual-sources
-condition:: Ingestion workflow triggered
 input:: sources/import/
 output:: @unprocessed-visual-list
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Ingestion workflow triggered.
 Scan sources/import/ or drop directories for visual files (.png, .jpg, .svg, .webp) that require semantic extraction.
 
 ### NN Step: Verify and Deduplicate Visual Sources
 slug:: verify-and-deduplicate-visual-sources
 step_type:: decision
 next:: @extract-visual-semantics-via-vision-llm
-condition:: Visual list generated
 input:: @unprocessed-visual-list
 output:: @verified-visual-ingestion-queue
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Visual list generated.
 Compute SHA-256 hashes of visual assets to avoid re-analyzing images already registered in sources/import/ sidecars or assets/.
 
 ### NN Step: Extract Visual Semantics via Vision LLM
 slug:: extract-visual-semantics-via-vision-llm
 step_type:: task
 next:: @stage-visual-markdown-description
-condition:: Ingestion queue verified
 input:: @verified-visual-ingestion-queue
 output:: @structured-visual-description
 output_status:: verified
 tool:: @vision-analysis-engine
 scope:: external
+
+Precondition: Ingestion queue verified.
 Analyze images via Vision LLM or OCR to extract architecture components, relationships, UI elements, text annotations, and layout hierarchy in structured Markdown format.
 
 ### NN Step: Stage Visual Markdown Description
 slug:: stage-visual-markdown-description
 step_type:: task
 next:: @cognitivize-visual-source-with-sidecar-provenance
-condition:: Visual semantics extracted
 input:: @structured-visual-description
 output:: @staged-visual-import-files
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Visual semantics extracted.
 Stage generated Markdown description in sources/import/ and ensure the companion image is preserved or copied into assets/.
 
 ### NN Step: Cognitivize Visual Source with Sidecar Provenance
 slug:: cognitivize-visual-source-with-sidecar-provenance
 step_type:: task
 next:: @bind-visual-source-to-target-entity
-condition:: Visual description staged
 input:: @staged-visual-import-files
 output:: @cognitivized-sources-and-sidecars
 output_status:: verified
 tool:: @nn-sources-ingestion-engine
 scope:: internal
+
+Precondition: Visual description staged.
 Run nn-sources to cognitivize staged visual descriptions and raw images in place, generating co-located sidecars with SHA-256, dimensions, and origin metadata.
 
 ### NN Step: Bind Visual Source to Target Entity
 slug:: bind-visual-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized source created
 input:: @cognitivized-sources-and-sidecars
 output:: @updated-domain-model
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Normalized source created.
 Add normalized visual source citations to the sources:: field of the corresponding concept element (e.g. Solutions, Features, Infrastructure) in the domain model.
 
 ### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
 tool:: @innfo-mcp
 scope:: internal
+
+Precondition: Domain model updated.
 Validate the updated domain model using innfo-mcp to ensure zero broken references or schema errors.
 
 # NN Tools

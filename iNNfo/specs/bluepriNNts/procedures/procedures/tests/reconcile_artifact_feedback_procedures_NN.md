@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-11-1"
+  name: "procedures_V_0-12-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Artifact Dual-Emission, Review & Feedback Reconciliation Procedure"
@@ -23,7 +23,6 @@ Covers one reviewed deliverable from its dual-emission pair to a published final
 slug:: step-0-dual-emission-deliverable-generation
 step_type:: task
 next:: @step-1-forensic-ingestion-and-attribution-extraction
-input:: @updated-domain-model
 output:: @review-scaffold-deliverable
 output_status:: verified
 tool:: @pandoc-converter
@@ -74,7 +73,7 @@ Classify each harvested change into one of four orthogonal buckets. The buckets 
 ### NN Step: Step 4 - User Intent Decision Gate
 slug:: step-4-user-intent-decision-gate
 step_type:: decision
-next:: [@step-5-upstream-model-and-template-mutation, @record-editorial-cut]
+next:: [domain-changed → @step-5-upstream-model-and-template-mutation, editorial-cut → @record-editorial-cut]
 input:: @four-layer-triage-report
 output:: @user-reconciliation-decisions
 output_status:: verified
@@ -89,7 +88,6 @@ An explicit `[DECISION]` or `[SCOPE]` tag in a reviewer comment resolves the int
 slug:: step-5-upstream-model-and-template-mutation
 step_type:: task
 next:: @step-6-artifact-sanitization-and-lineage-registration
-condition:: outcome == domain-changed
 input:: @user-reconciliation-decisions
 output:: @updated-domain-model
 output_status:: verified
@@ -103,7 +101,6 @@ Apply deterministic mutations to the Level 3 domain models through `innfo-mcp_ap
 slug:: record-editorial-cut
 step_type:: task
 next:: @step-6-artifact-sanitization-and-lineage-registration
-condition:: outcome == editorial-cut
 input:: @user-reconciliation-decisions
 executor:: agent
 scope:: internal
@@ -113,7 +110,7 @@ The reviewer's cuts apply to this document only. Record in the run that the upst
 ### NN Step: Step 6 - Artifact Sanitization and Lineage Registration
 slug:: step-6-artifact-sanitization-and-lineage-registration
 step_type:: task
-input:: @updated-domain-model
+input:: @user-reconciliation-decisions
 output:: @published-final-deliverable
 output_status:: verified
 tool:: @innfo-mcp-server
