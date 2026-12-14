@@ -34597,7 +34597,7 @@ var REQUIRED_BY_PRIMITIVE = {
 
 // stub:canonical-registry-stub
 function findCanonicalBlueprint(key) {
-  return key === "changes" ? { name: "changes", version: "V_0-19-0", aliases: [], specContent: "" } : null;
+  return key === "changes" ? { name: "changes", version: "V_0-19-1", aliases: [], specContent: "" } : null;
 }
 
 // iNNfo/packages/nn-core/src/schema/nature.ts
@@ -34606,7 +34606,7 @@ var CORE_BLUEPRINT_NATURE = {
   artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
   procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
   changes: { structure: "members", ownership: "derived", role: "changeset" },
-  executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+  runs: { structure: "members", ownership: "authored", role: "procedure-run" },
   sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
 };
 function natureOfBlueprint(blueprintName) {
@@ -35123,12 +35123,12 @@ function isModelCandidate(f) {
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
   const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) });
-  return role === "knowledge" || role === "procedure-execution";
+  return role === "knowledge" || role === "procedure-run";
 }
 var ROOT_SOURCES_CONTENT_ROLES = /* @__PURE__ */ new Set([
   "knowledge",
   "procedure",
-  "procedure-execution"
+  "procedure-run"
 ]);
 function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);
@@ -36320,7 +36320,7 @@ ${url ?? ""}`;
   for (const input of [...inputs].sort((a, b) => byText(a.path, b.path))) {
     const { name, url } = parentSpecOf(input.frontmatter);
     const _role = roleOf({ path: basenameOf(input.path), parentSpecName: name });
-    if (_role !== "knowledge" && _role !== "procedure-execution") continue;
+    if (_role !== "knowledge" && _role !== "procedure-run") continue;
     const declared = name ? lookup2(name, url) : null;
     if (!declared) {
       const subject = name ? `bluepriNNt "${name}" cannot be resolved` : "it pins no bluepriNNt (parent_spec.name is missing)";
@@ -38811,7 +38811,7 @@ function runArtifactRows(live, parses) {
     const parsed = parsedKnowledgeOf(parses, file.path, file.content);
     const fm = parsed.frontmatter ?? {};
     const elements = [...parsed.elements.entries()];
-    const runElement = elements.find(([concept]) => /^procedure[\s_]*execution$/i.test(concept));
+    const runElement = elements.find(([concept]) => /^procedure[\s_]*run$/i.test(concept));
     const artifactElements = elements.filter(([concept]) => /^run[\s_]*artifact$/i.test(concept));
     if (!runElement || artifactElements.length === 0) continue;
     const runRow = runElement[1][0];
@@ -39586,7 +39586,7 @@ function readLineageSnapshot(root, parses) {
     if (isNNName(rel) && !isSidecarName(rel)) {
       const parsed = parsedKnowledgeOf(parses, rel, content);
       const role = roleOf({ path: rel, parentSpecName: parsed.frontmatter?.parent_spec?.name });
-      if (role !== "knowledge" && role !== "changeset" && role !== "procedure-execution") {
+      if (role !== "knowledge" && role !== "changeset" && role !== "procedure-run") {
         continue;
       }
     }
@@ -40268,21 +40268,29 @@ function resolver(nodes) {
 }
 var str2 = (v) => v === void 0 || v === null || v === "" ? void 0 : String(v);
 function procedureGraph(model) {
-  const work = model.elements.get("Work") ?? [];
+  const stepNodes = model.elements.get("Step") ?? [];
+  const legacyWork = model.elements.get("Work") ?? [];
   const artifactNodes = model.elements.get("Artifact") ?? [];
-  const toWork = resolver(work);
+  const toStep = resolver(stepNodes);
   const toArtifact = resolver(artifactNodes);
   const diagnostics = [];
+  if (legacyWork.length > 0) {
+    diagnostics.push({
+      code: "LEGACY_WORK_STEP",
+      severity: "error",
+      detail: 'Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run `migrate-domain.js --procedure-steps` for standalone procedures with no run history, or `migrate-domain.js --import-as-source` for domains with run history).'
+    });
+  }
   const artifactRefs = (v) => referenceTokens(v).map((t) => toArtifact(t) ?? t);
   const steps = {};
-  for (const n of work) {
+  for (const n of stepNodes) {
     const slug = n.slug ?? "";
     if (!n.slugExplicit) {
       diagnostics.push({
         code: "MISSING_SLUG",
         severity: "error",
         step: slug,
-        detail: `Work "${n.name}" has no slug:: line; runs reference steps by slug (R4).`
+        detail: `Step "${n.name}" has no slug:: line; runs reference steps by slug (R4).`
       });
     }
     const executor = str2(n.fields["executor"]);
@@ -40313,11 +40321,11 @@ function procedureGraph(model) {
       });
     }
   }
-  for (const n of work) {
+  for (const n of stepNodes) {
     const step = steps[n.slug ?? ""];
     if (!step) continue;
     for (const token of referenceTokens(n.fields["next"])) {
-      const target = toWork(token);
+      const target = toStep(token);
       if (target && steps[target]) step.next.push(target);
       else
         diagnostics.push({
@@ -40328,7 +40336,7 @@ function procedureGraph(model) {
         });
     }
   }
-  diagnostics.push(...stepTypeDiagnostics(work, steps));
+  diagnostics.push(...stepTypeDiagnostics(stepNodes, steps));
   const artifacts = {};
   for (const n of artifactNodes) {
     const slug = n.slug ?? "";
@@ -40352,7 +40360,7 @@ function procedureGraph(model) {
       diagnostics.push({
         code: "UNPRODUCED_ARTIFACT",
         severity: "error",
-        detail: `Artifact "${slug || n.name}" has no producer step; Artifact elements represent produced outputs only. Reference external inputs directly in Work.input instead.`
+        detail: `Artifact "${slug || n.name}" has no producer step; Artifact elements represent produced outputs only. Reference external inputs directly in Step.input instead.`
       });
     }
     artifacts[slug] = {
@@ -40914,7 +40922,7 @@ function artifactRowOf(fields) {
   };
 }
 function runModelOf(model) {
-  const header = model.elements.get("Procedure Execution")?.[0];
+  const header = model.elements.get("Procedure Run")?.[0];
   if (!header) return null;
   const steps = {};
   for (const el of model.elements.get("Step Run") ?? []) {
@@ -40925,7 +40933,7 @@ function runModelOf(model) {
     if (el.slug) artifacts[el.slug] = artifactRowOf(el.fields);
   }
   const inputs = {};
-  for (const el of model.elements.get("Input") ?? []) {
+  for (const el of model.elements.get("Run Input") ?? []) {
     if (!el.slug) continue;
     if (isTemplatePlaceholder(el.fields["rev"])) continue;
     inputs[el.slug] = {

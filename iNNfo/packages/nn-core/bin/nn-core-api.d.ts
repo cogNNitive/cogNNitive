@@ -40,7 +40,7 @@ interface ConceptStorage {
     /**
      * The name of the Field Definition that carries this concept's lifecycle, or undefined
      * when the concept declares none. It is resolved from the declarations, never from a
-     * hard-coded name: the coNNtent Video calls it `status`, a Procedure Execution calls it
+     * hard-coded name: the coNNtent Video calls it `status`, a Procedure Run calls it
      * `state`, and both are equally the concept's life.
      */
     lifecycleField?: string;

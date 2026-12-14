@@ -52,7 +52,7 @@ var nnAddress = (() => {
     artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
     procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
     changes: { structure: "members", ownership: "derived", role: "changeset" },
-    executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+    runs: { structure: "members", ownership: "authored", role: "procedure-run" },
     sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
   };
   function roleOfBlueprint(blueprintName) {
