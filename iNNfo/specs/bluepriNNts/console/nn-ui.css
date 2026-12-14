@@ -13426,11 +13426,27 @@ button.proc-run.active {
   white-space: nowrap;
 }
 .ptv-row[data-status='done'] .ptv-name-text { color: var(--nn-text, #0a0a0a); }
-.ptv-row[data-status='pending'] .ptv-name-text,
-.ptv-row[data-status='off_path'] .ptv-name-text {
+.ptv-row[data-status='pending'] .ptv-name-text { color: var(--nn-muted, #71717a); }
+/* Only a step the run left behind is struck, and only while "Dim untaken" is on. */
+.ptv-row.ptv-dim .ptv-name-text {
   color: var(--nn-muted, #a1a1aa);
   text-decoration: line-through;
   text-decoration-color: var(--nn-muted, #a1a1aa);
+}
+.ptv-step-target {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--nn-concept-8, #6366f1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+button.proc-artifact-link {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .ptv-row[data-status='current'] .ptv-name-text,
 .ptv-row[data-status='waiting'] .ptv-name-text { font-weight: 700; }
