@@ -672,7 +672,18 @@ function resolveBlueprintTree(
       hadUnresolvedInclude = true
       errors.push({
         path: `includes.${ref.name}`,
-        message: `Included template "${ref.name}" could not be resolved${ref.url ? ` from "${ref.url}"` : ''}`,
+        // One call per include, in the message itself: a reader told to hydrate a group
+        // hydrates one and comes back. #1526 — `business` needs five siblings and the
+        // domain user has no list of them. The call lives in the text because the
+        // workspace integrity report does not carry `promptHint` through to the caller.
+        code: 'MISSING_INCLUDE',
+        message:
+          `Included bluepriNNt "${ref.name}" is not carried by the domaiNN` +
+          `${ref.url ? ` (declared at "${ref.url}")` : ''}` +
+          `${selfLabel ? `; "${selfLabel}" declares it in \`includes\`` : ''}. ` +
+          `Hydrate it: hydrate_blueprint { "blueprint_name": "${ref.name}" }`,
+        promptHint: `hydrate_blueprint { "blueprint_name": "${ref.name}" }`,
+        meta: { include: ref.name, requestedBy: selfLabel },
         severity: 'error',
       })
       continue
@@ -726,17 +737,21 @@ function resolveBlueprintTree(
     const conceptNames = new Set(base.concepts.map((c) => c.name.toLowerCase()))
     const BUILTIN_TARGETS = new Set(['element', 'item'])
 
+    // #1526: a matrix endpoint that is missing because an `include` never arrived is
+    // reported once, as that MISSING_INCLUDE — not again per matrix. Only matrices are
+    // suppressed, and only when an include is unresolved, so a genuinely broken matrix in
+    // a schema whose includes all resolved is still an error.
     for (const mx of base.matrices) {
       const srcKey = mx.source.toLowerCase()
       const tgtKey = mx.target.toLowerCase()
-      if (!conceptNames.has(srcKey) && !BUILTIN_TARGETS.has(srcKey)) {
+      if (!hadUnresolvedInclude && !conceptNames.has(srcKey) && !BUILTIN_TARGETS.has(srcKey)) {
         errors.push({
           path: `matrix.${mx.name}.source`,
           message: `Matrix "${mx.name}" source concept "${mx.source}" does not resolve to any concept in the composed template schema`,
           severity: 'error',
         })
       }
-      if (!conceptNames.has(tgtKey) && !BUILTIN_TARGETS.has(tgtKey)) {
+      if (!hadUnresolvedInclude && !conceptNames.has(tgtKey) && !BUILTIN_TARGETS.has(tgtKey)) {
         errors.push({
           path: `matrix.${mx.name}.target`,
           message: `Matrix "${mx.name}" target concept "${mx.target}" does not resolve to any concept in the composed template schema`,
@@ -747,9 +762,7 @@ function resolveBlueprintTree(
 
     attachDeclaredBy(base, provenance, declMetaOf(parsed.frontmatter, selfLabel))
     // A composition that failed to resolve an include is incomplete, same as above.
-    if (
-      !errors.some((e) => e.path.startsWith('includes.') && /could not be resolved/.test(e.message))
-    ) {
+    if (!hadUnresolvedInclude) {
       errors.push(
         ...validateStorage(base.concepts),
         ...validateWritePolicy(base.concepts),

@@ -67,6 +67,7 @@ Bring an installed bluepriNNt into the domaiNN with `hydrate_blueprint`. Adding 
 | Diagnostic | Severity | Meaning | Fix |
 |---|---|---|---|
 | `BLUEPRINT_NOT_HYDRATED` | error | A model uses a bluepriNNt the domaiNN does not carry. | Run the `hydrate_blueprint` call the message names. |
+| `MISSING_INCLUDE` | error | A bluepriNNt the domaiNN carries declares an `includes` entry the domaiNN does not carry. Each missing include is reported on its own line, naming its own `hydrate_blueprint` call. | Hydrate each named include; the model is valid again once its schema composes whole. |
 | `BLUEPRINT_UPDATE_AVAILABLE` | info | The global store holds a newer version of a hydrated bluepriNNt. | Run `hydrate_blueprint` again to take it, when you are ready. |
 
 ---
