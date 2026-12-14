@@ -21,8 +21,6 @@ slug:: fill-the-greeting-template
 short_name:: Fill the greeting template
 category:: transformation
 summary:: Capture the name the greeting addresses and render the greeting file from its template.
-inputs_required:: @template-element
-outputs_expected:: @rendered-document
 
 Covers capturing the name and rendering one greeting file from its template.
 It does not cover editing the template or choosing another placeholder.
