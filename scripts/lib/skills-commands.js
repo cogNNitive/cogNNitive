@@ -2694,7 +2694,8 @@ async function cmdUpdate(args) {
     const pathPresent =
       fs.existsSync(path.join(args.blueprintsDir, fileName)) ||
       fs.existsSync(path.join(args.blueprintsDir, template.name))
-    if (!pathPresent) return false
+    // Missing on disk means outdated, like an absent MCP bundle: update reinstalls it.
+    if (!pathPresent) return true
     const verdict = verdicts.get(template.name)
     // Provenance is the answer when it exists: the unit says what it is and where
     // it came from, so the manifest pin is not consulted (S5). A recorded but
