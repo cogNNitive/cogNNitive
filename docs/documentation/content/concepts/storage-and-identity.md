@@ -439,6 +439,16 @@ aborts the run. When a group is already skewed, the whole group goes to the adop
 - **No per-instance or lazy upgrades.** Version uniformity is all-or-nothing.
 - **Skew between different local bluepriNNts** that compose one shared bluepriNNt at different
   versions is not detected.
+- **No op changes a compact element's slug.** `rename_element` resolves to the element's
+  existing slug (`apply-change.ts` prefers `el?.slug`), so it renames the heading, not the
+  identity; `move_model` re-slugs only distributed instances. A compact element's slug is
+  therefore fixed for its lifetime. This only became a correctness problem once a `call::`
+  started naming a Procedure *slug* within a folder: four procedure documents sharing one
+  slug now collide (`DUPLICATE_PROCEDURE_SLUG` / `CALL_TARGET_AMBIGUOUS`, the typed-call
+  contract), and the only in-place repair is to re-add every Work under a fresh element and
+  `remove_element` the old one — about 40 Works for a real procedures package, with the
+  change ledger already holding 64 recorded targets under the old ids. Tracked in
+  [#1515](https://github.com/cogNNitive/cogNNitive/issues/1515).
 - **Staleness checks scan the newest 50 changesets.** A pending change older than that window is
   not checked for a stale target. This was already the case.
 
