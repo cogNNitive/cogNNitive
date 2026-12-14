@@ -13,7 +13,11 @@ import {
   redactToken,
   BlueprintAuthError,
 } from './resolver-node'
-import { BlueprintNotHydratedError, SpecResolutionError } from '@cognnitive/nn-core'
+import {
+  BlueprintNotHydratedError,
+  AncestorSpecNotCarriedError,
+  SpecResolutionError,
+} from '@cognnitive/nn-core'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
 
 const rootDir = join(import.meta.dirname!, '..', '..', 'temp-test-resolver')
@@ -268,6 +272,55 @@ describe('NodeSpecResolver', () => {
     expect(error.message).toContain('bluepriNNt "business"')
     expect(error.message).toContain('hydrate_blueprint')
     expect(error.message).toContain('"blueprint_name": "business"')
+  })
+
+  // #1525: a domaiNN built from a domain bluepriNNt package carries that package at
+  // `specs/bluepriNNts/<name>/`, but not necessarily the meta-spec the package pins. The
+  // package is extracted first, so the resolve failure is the *parent spec*, and the old
+  // message blamed the package: it told the reader to hydrate a bluepriNNt the domaiNN
+  // already carries, which answers BLUEPRINT_NOT_INSTALLED and never clears the error.
+  it('#1525: a carried package whose parent spec is absent is a distinct, non-hydration failure', async () => {
+    await mkdir(join(specsDir, 'iNNfo_V_0-9-0_NN.md'), { recursive: true })
+    await writeFile(
+      join(specsDir, 'iNNfo_V_0-9-0_NN.md', 'spec_NN.md'),
+      ['---', 'spec_version: "V_0-9-0"', 'level: 1', 'title: "iNNfo"', '---', ''].join('\n'),
+      'utf-8',
+    )
+    await mkdir(join(specsDir, 'bluepriNNts', 'Tutorias'), { recursive: true })
+    await writeFile(
+      join(specsDir, 'bluepriNNts', 'Tutorias', 'spec_NN.md'),
+      [
+        '---',
+        'spec_version: "V_0-4-7"',
+        'level: 2',
+        'title: "Tutorias"',
+        'parent_spec:',
+        '  name: "iNNfo_V_0-7-0"',
+        '  url: "https://example.com/iNNfo_V_0-7-0_NN.md"',
+        '---',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    const error = await resolveParentChainNode(
+      rootDir,
+      'https://example.com/Tutorias_NN.md',
+      'Tutorias',
+    ).then(
+      () => null,
+      (e) => e,
+    )
+
+    // Distinct code: the remedy is not hydration, so it must not answer BLUEPRINT_NOT_HYDRATED.
+    expect(error.code).toBe('ANCESTOR_SPEC_NOT_CARRIED')
+    expect(error.missing).toBe('iNNfo_V_0-7-0')
+    expect(error.blueprint).toBe('Tutorias')
+    // It must not tell the reader to hydrate the package the domaiNN already carries.
+    expect(error.message).not.toContain('hydrate_blueprint { "blueprint_name": "Tutorias" }')
+    // It must name the spec to bring in, and the meta-specs the domaiNN does carry.
+    expect(error.message).toContain('iNNfo_V_0-7-0')
+    expect(error.message).toMatch(/iNNfo_V_0-9-0/)
   })
 
   it('fails loud (throws) on unparseable frontmatter, regardless of where the content came from', async () => {
@@ -1012,9 +1065,13 @@ describe('bearer auth, token resolution, and redaction', () => {
       )
 
       expect(fetchSpy).not.toHaveBeenCalled()
-      expect(error).toBeInstanceOf(BlueprintNotHydratedError)
+      // #1525: iNNfo_V_0-7-0 IS carried; its ancestor defiNNe_V_0-1-0 is not. Hydration is
+      // not the remedy, and the old assertion here (`hydrate_blueprint`) demanded a call
+      // that cannot clear it.
+      expect(error).toBeInstanceOf(AncestorSpecNotCarriedError)
+      expect(error.code).toBe('ANCESTOR_SPEC_NOT_CARRIED')
       expect(error.message).toContain('defiNNe_V_0-1-0')
-      expect(error.message).toContain('hydrate_blueprint')
+      expect(error.message).not.toContain('hydrate_blueprint { "blueprint_name": "iNNfo" }')
     } finally {
       await rmWithRetry(base)
     }

@@ -205,4 +205,64 @@ describe('check_domain reports hydration state', () => {
     const fetched = fetchSpy.mock.calls.map(([input]) => String(input))
     expect(fetched).not.toContain(PARENT_URL)
   })
+
+  // #1525: a domaiNN built from a domain bluepriNNt package carries that package, but may not
+  // carry the meta-spec it pins. The report used to answer BLUEPRINT_NOT_HYDRATED for the
+  // package itself, whose remedy (hydrate_blueprint) answers BLUEPRINT_NOT_INSTALLED and never
+  // clears the error. The gap is the ancestor spec, and it is named as such.
+  it('#1525: a carried package whose parent spec is absent reports ANCESTOR_SPEC_NOT_CARRIED, not a dead-end hydrate', async () => {
+    await mkdir(join(domain, 'specs', 'bluepriNNts', 'Tutorias'), { recursive: true })
+    await writeFile(
+      join(domain, 'specs', 'bluepriNNts', 'Tutorias', 'spec_NN.md'),
+      [
+        '---',
+        'spec_version: "V_0-4-7"',
+        'level: 2',
+        'title: "Tutorias"',
+        'parent_spec:',
+        '  name: "iNNfo_V_0-7-0"',
+        '  url: "https://example.com/iNNfo_V_0-7-0_NN.md"',
+        '---',
+        '',
+        '# NN Concept Definition',
+        '## NN Concept Definition: Project',
+        'type:: list',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+    await writeFile(
+      join(domain, 'kNNowledge', 'library_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "Tutorias"',
+        '  url: "https://example.com/Tutorias_NN.md"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "Library"',
+        '---',
+        '',
+        '# NN Business',
+        '## NN Business: One',
+        '',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    const report = await checkDomain(domain, { offline: true })
+    const codes = new Set(report.models.flatMap((m) => m.errors).map((e) => e.code))
+
+    // The package IS carried, so it is not a hydration failure.
+    expect(codes.has('ANCESTOR_SPEC_NOT_CARRIED')).toBe(true)
+    expect(codes.has('BLUEPRINT_NOT_HYDRATED')).toBe(false)
+    // And nothing in the hydration section blames "Tutorias" for a spec it does not own.
+    expect(codesFor(report, 'BLUEPRINT_NOT_HYDRATED')).toEqual([])
+
+    const detail = report.models
+      .flatMap((m) => m.errors)
+      .find((e) => e.code === 'ANCESTOR_SPEC_NOT_CARRIED')
+    expect(detail?.message).toContain('iNNfo_V_0-7-0')
+    expect(detail?.message).not.toContain('hydrate_blueprint { "blueprint_name": "Tutorias" }')
+  })
 })
