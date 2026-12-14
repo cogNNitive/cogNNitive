@@ -339,6 +339,56 @@ describe('buildWorkspaceIntegrityReport', () => {
   })
 })
 
+// #1321 item 4: `catalogSource` says WHERE the catalog came from, never WHICH release it
+// classifies against. A consumer that lands on a stale endpoint gets a confident answer and no
+// way to see its age. The tag is derived from the `release_tag` already on every entry, so it
+// costs no generator change and stays deterministic — a wall-clock stamp would make
+// `blueprint-catalog --check` drift on every run.
+describe('catalogTag (#1321 item 4)', () => {
+  const tagged = (tags: Array<string | undefined>): TemplateCatalog => ({
+    blueprints: Object.fromEntries(
+      tags.map((tag, i) => [
+        `bp${i}`,
+        {
+          name: `bp${i}`,
+          adopted: 'V_0-1-0',
+          versions: [{ blueprint_version: 'V_0-1-0' }],
+          ...(tag === undefined ? {} : { release_tag: tag }),
+        },
+      ]),
+    ),
+  })
+
+  it('reports the one release tag the entries agree on', async () => {
+    const report = await buildWorkspaceIntegrityReport(
+      fakePorts({ catalog: tagged(['blueprints-v0.159.1', 'blueprints-v0.159.1']) }),
+    )
+    expect(report.catalogTag).toBe('blueprints-v0.159.1')
+  })
+
+  it('reports null and says so when the catalog mixes releases', async () => {
+    const report = await buildWorkspaceIntegrityReport(
+      fakePorts({ catalog: tagged(['blueprints-v0.159.1', 'blueprints-v0.158.0']) }),
+    )
+    // Two truths in one file is a real signal, not a tag to pick arbitrarily.
+    expect(report.catalogTag).toBeNull()
+    expect(report.degraded.some((d) => /catalog mixes \d+ releases/i.test(d))).toBe(true)
+  })
+
+  it('reports null when no entry carries a tag', async () => {
+    const report = await buildWorkspaceIntegrityReport(
+      fakePorts({ catalog: tagged([undefined, undefined]) }),
+    )
+    expect(report.catalogTag).toBeNull()
+  })
+
+  it('reports null when the catalog is offline, so the gap is never hidden', async () => {
+    const report = await buildWorkspaceIntegrityReport(fakePorts({ catalog: null }))
+    expect(report.catalogSource).toBe('offline')
+    expect(report.catalogTag).toBeNull()
+  })
+})
+
 describe('summarizeWorkspaceIntegrity', () => {
   it('is pure and re-summarises a filtered model list', () => {
     const rows: ModelIntegrityReport[] = [

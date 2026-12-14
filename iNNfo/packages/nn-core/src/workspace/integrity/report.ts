@@ -111,6 +111,12 @@ export interface WorkspaceIntegrityReport {
   models: ModelIntegrityReport[]
   aggregate: WorkspaceIntegrityAggregate
   catalogSource: CatalogSource
+  /**
+   * The single release every catalog entry was published in, or `null` when they disagree, none
+   * carries a tag, or the catalog is offline. Derived from the entries' own `release_tag`, so it
+   * never makes the catalog generator nondeterministic (#1321).
+   */
+  catalogTag: string | null
   offline: boolean
   /** Human-readable notes on what could NOT be determined. */
   degraded: string[]
@@ -240,6 +246,23 @@ export async function buildWorkspaceIntegrityReport(
     degraded.push('Catalog offline — version status degraded to "unknown" for every model.')
   }
 
+  // The release the classification is based on, so a reader can see HOW OLD its answer is
+  // instead of assuming "all current" (#1321). Entries carry their own `release_tag`; one shared
+  // value is the tag, several mean the file mixes releases and no single tag would be honest.
+  let catalogTag: string | null = null
+  if (catalog) {
+    const tags = new Set<string>()
+    for (const entry of Object.values(catalog.blueprints)) {
+      if (entry.release_tag) tags.add(entry.release_tag)
+    }
+    if (tags.size === 1) catalogTag = [...tags][0]
+    else if (tags.size > 1) {
+      degraded.push(
+        `Catalog mixes ${tags.size} releases (${[...tags].sort().join(', ')}); no single catalog tag to report.`,
+      )
+    }
+  }
+
   // Template resolution (optional port).
   const resolutions = new Map<string, TemplateResolutionResult>()
   if (ports.resolveBlueprint) {
@@ -348,6 +371,7 @@ export async function buildWorkspaceIntegrityReport(
     models: modelReports,
     aggregate: summarizeWorkspaceIntegrity(modelReports),
     catalogSource,
+    catalogTag,
     offline,
     degraded,
   }
