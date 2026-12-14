@@ -20,6 +20,7 @@ import {
   summarizeWorkspaceIntegrity,
   parseFrontmatter,
   parseName,
+  isNNName,
   resolveProvenance,
   provenanceInput,
   SpecResolutionError,
@@ -728,7 +729,7 @@ async function legacyDomainDiagnostics(
     const subDir = join(rootDir, sub)
     if (!existsSync(subDir)) continue
     for (const entry of await readdir(subDir, { withFileTypes: true }).catch(() => [])) {
-      if (entry.isFile() && entry.name.endsWith('_NN.md')) {
+      if (entry.isFile() && isNNName(entry.name)) {
         extraPaths.add(`${sub}/${entry.name}`)
       } else if (
         entry.isDirectory() &&
@@ -736,7 +737,7 @@ async function legacyDomainDiagnostics(
       ) {
         const nestedDir = join(subDir, entry.name)
         for (const nested of await readdir(nestedDir, { withFileTypes: true }).catch(() => [])) {
-          if (nested.isFile() && nested.name.endsWith('_NN.md')) {
+          if (nested.isFile() && isNNName(nested.name)) {
             extraPaths.add(`${sub}/${entry.name}/${nested.name}`)
           }
         }
