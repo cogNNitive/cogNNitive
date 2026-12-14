@@ -154,7 +154,7 @@ procedure:: procedures/greeting_procedures_NN.md
 def_rev:: V_1-0-0
 params:: {"template":"catalog_demo@greeting","instance":"instance_demo@greeting-1"}
 seq:: 1
-state:: open
+status:: open
 
 # NN Step Run
 

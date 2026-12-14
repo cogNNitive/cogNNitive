@@ -53,8 +53,8 @@ registerSheet({
       })
     }
 
-    var state = text(fields.state).trim()
-    var failed = state === 'failed'
+    var status = text(fields.status).trim()
+    var failed = status === 'failed'
 
     var head = el('div', 'nn-scene-sheet-headbar')
     var titleGroup = el('div', 'nn-scene-title-group')
@@ -62,7 +62,7 @@ registerSheet({
     var sub = [text(fields.procedure), text(fields.step)].filter(Boolean).join(' · ')
     titleGroup.appendChild(el('span', 'nn-scene-summary', sub || 'No procedure recorded'))
     head.appendChild(titleGroup)
-    if (state) head.appendChild(badge(state, failed ? 'nn-stale-badge' : 'nn-verdict-pill'))
+    if (status) head.appendChild(badge(status, failed ? 'nn-stale-badge' : 'nn-verdict-pill'))
     if (text(fields.attempt)) head.appendChild(badge('attempt ' + fields.attempt, 'nn-src-badge'))
     if (text(fields.seq)) head.appendChild(badge('seq ' + fields.seq))
     root.appendChild(head)
@@ -98,7 +98,7 @@ registerSheet({
 
     // State: what it is doing, and what it is waiting on.
     var statePanel = addTab('State', 'Current step, attempt and what it waits for')
-    var stateKeys = nonEmpty(['state', 'step', 'procedure', 'attempt', 'seq', 'waiting_on', 'holder', 'base_seq'])
+    var stateKeys = nonEmpty(['status', 'step', 'procedure', 'attempt', 'seq', 'waiting_on', 'holder', 'base_seq'])
     if (stateKeys.length) statePanel.appendChild(grid(stateKeys))
     else statePanel.appendChild(el('p', 'empty-state', 'No state recorded.'))
 

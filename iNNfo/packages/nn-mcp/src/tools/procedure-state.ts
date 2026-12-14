@@ -6,6 +6,7 @@ import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 import {
   crashProbe,
+  findRetiredRunFields,
   elementKeyOf,
   fillSlots,
   foldRun,
@@ -206,6 +207,10 @@ export async function readRun(
   const model = parseKnowledge(await readFile(file, 'utf-8'))
   const runModel = runModelOf(model)
   if (!runModel) {
+    const legacy = findRetiredRunFields(model)
+    if (legacy) {
+      return fail(legacy.code, legacy.detail)
+    }
     if (
       hasLegacyExecutionsDomain(root) ||
       (model.elements.get('Procedure Execution') ?? []).length > 0

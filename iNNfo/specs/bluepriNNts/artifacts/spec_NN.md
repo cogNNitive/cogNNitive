@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-7-1"
+blueprint_version: "V_0-8-0"
 title: "Artifacts Catalog Blueprint"
 relationship_types:
   hierarchy:
@@ -76,7 +76,7 @@ type:: select
 options:: [draft, verified, published, deprecated]
 description:: Lifecycle and verification state of the artifact.
 
-## NN Field Definition: artifact_model
+## NN Field Definition: artifact_knowledge
 concept:: Artifact
 type:: knowledge
 description:: Link to structured output model in artifacts/models/ when format is model.
@@ -154,5 +154,5 @@ format:: model
 summary:: Concise summary of the deliverable contents.
 status:: verified
 tags:: [report, summary]
-artifact_model:: artifacts/models/report_NN.md
+artifact_knowledge:: artifacts/models/report_NN.md
 ```

@@ -145,7 +145,7 @@ describe('procedure_start', SLOW, () => {
     expect(text).toContain('procedure:: procedures/review_procedures_NN.md')
     expect(text).toContain('def_rev:: V_1-0-0')
     expect(text).toContain('seq:: 1')
-    expect(text).toContain('state:: open')
+    expect(text).toContain('status:: open')
     // The default of the optional slot is applied.
     expect(ok(await procedureState(root, { run: 'r1' })).params).toEqual({
       doc: 'spec',
@@ -1332,7 +1332,7 @@ describe('private run outputs', SLOW, () => {
           concept: 'Step Request',
           name: id,
           slug: id,
-          to: JSON.stringify({ request_status: 'pending', ...fields }),
+          to: JSON.stringify({ status: 'pending', ...fields }),
           evidence: 'decision',
         },
       ],

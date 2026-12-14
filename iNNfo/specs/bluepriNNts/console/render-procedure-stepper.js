@@ -146,7 +146,7 @@
         id: d.element_slug || d.element || 'draft',
         draftId: d.id,
         action: fields.action,
-        status: fields.request_status || 'pending',
+        status: fields.status || 'pending',
         step: fields.step,
         baseSeq: fields.base_seq,
         outcome: fields.requested_outcome,
@@ -3773,7 +3773,7 @@
       if (errorEl) errorEl.textContent = ''
       var step = state.currentStep
       var fields = {
-        request_status: 'pending',
+        status: 'pending',
         action: action,
         step: step,
         base_seq: runSeq(),
@@ -3860,7 +3860,7 @@
       try {
         if (startFirst) {
           startDraft = runRequest(activeRun, {
-            request_status: 'pending',
+            status: 'pending',
             action: 'start',
             step: step,
             base_seq: fields.base_seq,
@@ -6148,7 +6148,7 @@
       if (errorEl) errorEl.textContent = ''
       var step = state.currentStep
       var reqFields = {
-        request_status: 'pending',
+        status: 'pending',
         action: action,
         step: step,
         base_seq: runSeqOf(),
@@ -6204,7 +6204,7 @@
       try {
         if (startFirst) {
           startDraft = proposeRunRequest({
-            request_status: 'pending',
+            status: 'pending',
             action: 'start',
             step: step,
             base_seq: reqFields.base_seq,
@@ -6574,7 +6574,7 @@
     function renderSummaryFields(target, state) {
       var wrap = makeNode(doc, 'div', 'ptv-overview')
       var stateKeys = sheetNonEmpty(fields, [
-        'state',
+        'status',
         'step',
         'procedure',
         'attempt',
@@ -6589,7 +6589,7 @@
       if (state && state.currentStep && !fields.step) {
         var enriched = Object.assign({}, fields, {
           step: stepNameOf(state.currentStep),
-          state: state.status || fields.state,
+          status: state.status || fields.status,
         })
         stateBlock.appendChild(
           renderUiFieldRows(
@@ -6598,9 +6598,9 @@
             unit,
             schema,
             enriched,
-            ['state', 'step'].concat(
+            ['status', 'step'].concat(
               stateKeys.filter(function (k) {
-                return k !== 'state' && k !== 'step'
+                return k !== 'status' && k !== 'step'
               }),
             ),
           ),
@@ -6794,7 +6794,7 @@
     function render() {
       root.innerHTML = ''
       var state = liveState()
-      var status = (state && state.status) || String(fields.state || 'open')
+      var status = (state && state.status) || String(fields.status || 'open')
       if (!entry || !run || !entry.graph) {
         renderSummaryFields(root, state)
         return

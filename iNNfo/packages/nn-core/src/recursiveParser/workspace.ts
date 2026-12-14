@@ -179,9 +179,9 @@ export function extractSubmodelRefs(
     const modelFieldNames = new Set<string>([
       'path',
       'file_ref',
-      'source_model',
+      'source_knowledge',
       'procedure_model',
-      'artifact_model',
+      'artifact_knowledge',
       'models',
       'sources',
       'procedures',

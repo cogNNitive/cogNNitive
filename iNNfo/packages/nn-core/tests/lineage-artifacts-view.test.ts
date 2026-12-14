@@ -95,7 +95,7 @@ procedure:: kNNowledge/goal_NN.md
 def_rev:: V_0-1-0
 params:: "{}"
 seq:: 3
-state:: open
+status:: open
 
 # NN Run Artifact
 

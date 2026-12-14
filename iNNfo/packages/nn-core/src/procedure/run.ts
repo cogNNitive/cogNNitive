@@ -58,6 +58,117 @@ const ARTIFACT_STATES: ReadonlySet<string> = new Set([
 const REQUEST_STATES: ReadonlySet<string> = new Set(['pending', 'done', 'stale', 'rejected'])
 const REQUEST_ACTIONS: ReadonlySet<string> = new Set(['start', 'wait', 'complete', 'fail'])
 
+const MIGRATE_HINT =
+  'node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>'
+
+export type LegacyFieldCode =
+  | 'LEGACY_RUN_STATE'
+  | 'LEGACY_STEP_REQUEST_STATUS'
+  | 'LEGACY_SYNCHRONIZATION_STATE'
+  | 'LEGACY_SOURCE_MODEL'
+  | 'LEGACY_ARTIFACT_MODEL'
+
+export interface LegacyFieldFinding {
+  code: LegacyFieldCode
+  concept: string
+  field: string
+  detail: string
+  element?: string
+}
+
+/**
+ * Detects retired run-model field names (`Procedure Run.state`, `Step Request.request_status`)
+ * without dual-reading or silently falling back. Returns the first finding or null.
+ */
+export function findRetiredRunFields(model: ParsedKnowledge): LegacyFieldFinding | null {
+  const header = model.elements.get('Procedure Run')?.[0]
+  if (header && header.fields['state'] !== undefined) {
+    return {
+      code: 'LEGACY_RUN_STATE',
+      concept: 'Procedure Run',
+      field: 'state',
+      element: header.name,
+      detail: `Procedure Run "${header.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+    }
+  }
+  for (const el of model.elements.get('Step Request') ?? []) {
+    if (el.fields['request_status'] !== undefined) {
+      return {
+        code: 'LEGACY_STEP_REQUEST_STATUS',
+        concept: 'Step Request',
+        field: 'request_status',
+        element: el.name,
+        detail: `Step Request "${el.name}" uses retired field "request_status::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Detects all retired `#1531c-1` field names across `runs`, `sources`, and `artifacts` models
+ * (`Procedure Run.state`, `Step Request.request_status`, `Synchronization.state`,
+ * `Source.source_model`, `Artifact.artifact_model`).
+ */
+export function findRetiredModelFields(model: ParsedKnowledge): LegacyFieldFinding[] {
+  const findings: LegacyFieldFinding[] = []
+  const header = model.elements.get('Procedure Run')?.[0]
+  if (header && header.fields['state'] !== undefined) {
+    findings.push({
+      code: 'LEGACY_RUN_STATE',
+      concept: 'Procedure Run',
+      field: 'state',
+      element: header.name,
+      detail: `Procedure Run "${header.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+    })
+  }
+  for (const el of model.elements.get('Step Request') ?? []) {
+    if (el.fields['request_status'] !== undefined) {
+      findings.push({
+        code: 'LEGACY_STEP_REQUEST_STATUS',
+        concept: 'Step Request',
+        field: 'request_status',
+        element: el.name,
+        detail: `Step Request "${el.name}" uses retired field "request_status::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+      })
+    }
+  }
+  for (const el of model.elements.get('Synchronization') ?? []) {
+    if (el.fields['state'] !== undefined) {
+      findings.push({
+        code: 'LEGACY_SYNCHRONIZATION_STATE',
+        concept: 'Synchronization',
+        field: 'state',
+        element: el.name,
+        detail: `Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+      })
+    }
+  }
+  for (const el of model.elements.get('Source') ?? []) {
+    if (el.fields['source_model'] !== undefined) {
+      findings.push({
+        code: 'LEGACY_SOURCE_MODEL',
+        concept: 'Source',
+        field: 'source_model',
+        element: el.name,
+        detail: `Source "${el.name}" uses retired field "source_model::" instead of "source_knowledge::". Run \`${MIGRATE_HINT}\`.`,
+      })
+    }
+  }
+  for (const el of model.elements.get('Artifact') ?? []) {
+    if (el.fields['artifact_model'] !== undefined) {
+      findings.push({
+        code: 'LEGACY_ARTIFACT_MODEL',
+        concept: 'Artifact',
+        field: 'artifact_model',
+        element: el.name,
+        detail: `Artifact "${el.name}" uses retired field "artifact_model::" instead of "artifact_knowledge::". Run \`${MIGRATE_HINT}\`.`,
+      })
+    }
+  }
+  return findings
+}
+
 /**
  * A template seed writes its field values as the type placeholders the bluepriNNt template
  * carries (`<string>`, `<model>@<element>`, …). A value that is exactly one of those is not a
@@ -95,7 +206,7 @@ function outputsTextOf(v: unknown): string | undefined {
 
 function requestRowOf(fields: Record<string, unknown>): StepRequestRow | null {
   const action = str(fields['action'])
-  const status = str(fields['request_status'])
+  const status = str(fields['status'])
   // `add_model` seeds one example row per list concept from the bluepriNNt template, whose
   // field values are `<type>` placeholders. That seed is not a person's request.
   if (action === undefined || !REQUEST_ACTIONS.has(action)) return null
@@ -154,8 +265,9 @@ function artifactRowOf(fields: Record<string, unknown>): ArtifactRow {
 
 /**
  * Reads a parsed `runs` instance model as the run it holds (design §3.1): the header
- * (`state`, `seq`, `procedure`, `def_rev`, `params`) and one row per `Step Run`, per
- * `Run Artifact`, and per `Run Input` element, by slug. Null when the model holds no run header.
+ * (`status`, `seq`, `procedure`, `def_rev`, `params`) and one row per `Step Run`, per
+ * `Run Artifact`, and per `Run Input` element, by slug. Null when the model holds no run header
+ * or carries retired legacy fields (`Procedure Run.state`, `Step Request.request_status`).
  *
  * The model is the state; its history is the change log of that model, never a second ledger.
  * `attempts` is that history, so it is empty here: a reader with the change log fills it with
@@ -164,6 +276,7 @@ function artifactRowOf(fields: Record<string, unknown>): ArtifactRow {
 export function runModelOf(model: ParsedKnowledge): RunModel | null {
   const header = model.elements.get('Procedure Run')?.[0]
   if (!header) return null
+  if (findRetiredRunFields(model) !== null) return null
   const steps: Record<string, StepRow> = {}
   for (const el of model.elements.get('Step Run') ?? []) {
     if (el.slug) steps[el.slug] = stepRowOf(el.fields)
@@ -189,7 +302,7 @@ export function runModelOf(model: ParsedKnowledge): RunModel | null {
     if (row) requests[el.slug] = row
   }
   return {
-    state: runStateOf(header.fields['state']),
+    state: runStateOf(header.fields['status']),
     seq: num(header.fields['seq']) ?? 0,
     procedure: str(header.fields['procedure']) ?? '',
     defRev: str(header.fields['def_rev']) ?? null,

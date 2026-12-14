@@ -235,14 +235,9 @@ cited_works:
    Whenever a source is ingested or refreshed, the agent registers or updates its catalog entry in `sources_NN.md` conforming to `iNNfo/specs/bluepriNNts/sources/spec_NN.md`:
    ```markdown
    ## NN Source: <Title or Identifier>
-   type:: local_file
-   origin_uri:: sources/import/<file>
-   raw_path:: sources/import/<file>
-   format:: <pdf|docx|html|md|json|csv|audio|xlsx|repo>
    summary:: <Mandatory concise 1-2 sentence semantic summary of the source contents>
    tags:: [<tag1>, <tag2>]
-   status:: ready
-   source_model:: sources/import/<file>_sidecar_NN.md
+   source_knowledge:: sources/import/<file>_sidecar_NN.md
    ```
    Sidecars maintain SSOT physical and cryptographic metadata (`sha256`, `source_file`, `normalized_at`, `normalized_by`), while semantic metadata and summaries reside in `sources_NN.md` to support Tier 2 zero-I/O querying.
 
@@ -294,9 +289,9 @@ A domaiNN can keep a local copy of an external file or folder, refreshed only wh
    alias:: org
    origin_uri:: D:/Shared/Organization
    kind:: folder
-   state:: active
+   status:: active
    ```
-   `alias` is a slug (`SYNC_ALIAS_INVALID` / `SYNC_ALIAS_DUPLICATE` otherwise), `kind` is `file` or `folder`, `state` is `active` or `paused`. An `https://` `origin_uri` is allowed for `kind: file` only.
+   `alias` is a slug (`SYNC_ALIAS_INVALID` / `SYNC_ALIAS_DUPLICATE` otherwise), `kind` is `file` or `folder`, `status` is `active` or `paused`. An `https://` `origin_uri` is allowed for `kind: file` only.
 2. **Refresh on request**:
    ```bash
    node scripts/index.js --sync [alias] --src "<project-dir>"

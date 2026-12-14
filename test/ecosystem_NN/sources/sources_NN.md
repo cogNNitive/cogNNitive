@@ -14,21 +14,11 @@ title: "cogNNitive Monorepo Sources Catalog"
 # NN Source
 
 ## NN Source: iNNfo Language Specification
-type:: local_file
-origin_uri:: iNNfo/specs/iNNfo_V_0-3-0_NN.md
-format:: md
-raw_path:: iNNfo/specs/iNNfo_V_0-3-0_NN.md
 summary:: Authoritative Level 1 specification governing grammar, blocks, fields, matrices, and markers for the iNNfo format.
-status:: ready
-source_model:: iNNfo/specs/iNNfo_V_0-3-0_NN.md
+source_knowledge:: iNNfo/specs/iNNfo_V_0-3-0_NN.md
 tags:: [spec, grammar, metamodel]
 
 ## NN Source: Workspace Metamodel Specification
-type:: local_file
-origin_uri:: iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
-format:: md
-raw_path:: iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
 summary:: Level 2 specification governing workspace topology, directory conventions, and ecosystem entity catalogs.
-status:: ready
-source_model:: iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
+source_knowledge:: iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
 tags:: [spec, workspace, topology]

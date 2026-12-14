@@ -14,17 +14,21 @@ export interface Synchronization {
   alias: string
   origin: string
   kind: 'file' | 'folder'
-  state: 'active' | 'paused'
+  status: 'active' | 'paused'
 }
 
 const CONCEPT = 'Synchronization'
+const MIGRATE_HINT =
+  'node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>'
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
 /**
  * The declared synchronizations, in document order. An invalid or duplicate alias
  * is reported and never returned, so it can never name a mirror path. A missing
- * `state` means `active`; a `kind` other than `file` means `folder`.
+ * `status` means `active`; a `kind` other than `file` means `folder`.
+ * A Synchronization carrying retired `state::` is refused with an actionable
+ * legacy diagnostic instead of silently reading or falling back.
  */
 export function readSynchronizations(catalog: string): {
   synchronizations: Synchronization[]
@@ -35,6 +39,16 @@ export function readSynchronizations(catalog: string): {
   const seen = new Set<string>()
 
   for (const el of parseKnowledge(catalog).elements.get(CONCEPT) ?? []) {
+    if (el.fields['state'] !== undefined) {
+      diagnostics.push({
+        path: `elements.${CONCEPT}.${el.name}.fields.state`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        severity: 'error',
+        code: 'LEGACY_SYNCHRONIZATION_STATE',
+        meta: { field: 'state' },
+      })
+      continue
+    }
     const alias = text(el.fields['alias'])
     const path = `elements.${CONCEPT}.${el.name}.fields.alias`
     if (!SLUG_RE.test(alias)) {
@@ -62,7 +76,7 @@ export function readSynchronizations(catalog: string): {
       alias,
       origin: text(el.fields['origin_uri']),
       kind: text(el.fields['kind']) === 'file' ? 'file' : 'folder',
-      state: text(el.fields['state']) === 'paused' ? 'paused' : 'active',
+      status: text(el.fields['status']) === 'paused' ? 'paused' : 'active',
     })
   }
   return { synchronizations, diagnostics }

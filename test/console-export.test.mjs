@@ -2316,7 +2316,7 @@ slug:: add-music-group-20261201t100000z
 procedure:: specs/bluepriNNts/bands/procedures/add_music_group_procedures_NN.md
 params:: "{}"
 seq:: 1
-state:: open
+status:: open
 def_rev:: V_0-1-0
 
 # NN Step Run

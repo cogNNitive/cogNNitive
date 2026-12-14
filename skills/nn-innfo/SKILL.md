@@ -159,7 +159,7 @@ To minimize token usage and unnecessary file I/O operations across large workspa
 - **Tier 2 (Catalog Query)**:
   Read `sources_NN.md`, `procedures_NN.md`, or `artifacts_NN.md` to scan `summary`, `format`, `status`, `category`, and `tags` of all registered entities with zero additional file I/O. Make routing, indexing, and citation decisions based entirely on these indexed catalog summaries.
 - **Tier 3 (Targeted Inspection)**:
-  Read specific leaf models (`source_model`, `procedure_model`, `artifact_model`) on-demand ONLY when deep element editing, section-level inspection, or granular verification is required.
+  Read specific leaf models (`source_knowledge`, `procedure_model`, `artifact_knowledge`) on-demand ONLY when deep element editing, section-level inspection, or granular verification is required.
 
 ---
 
@@ -869,7 +869,7 @@ This is the headless / CLI-equivalent path for actioNN — there is no separate 
 A **Synchronization** is a `## NN Synchronization: <name>` element in `sources/sources_NN.md` that keeps a local copy of an external file or folder (another domaiNN, a shared drive, an `https://` file). It is refreshed only on request: there is no daemon and no session-start scan. This section covers the pre-authoring check and how to author against a mirrored model; the refresh command itself is owned by `nn-sources`.
 
 When authoring or auditing models that rely on a synchronized origin (e.g. an Organization domaiNN mirrored into a Procedures domaiNN):
-1. **Detect declarations**: Check whether `sources/sources_NN.md` declares Synchronization elements (`alias`, `origin_uri`, `kind`, `state`).
+1. **Detect declarations**: Check whether `sources/sources_NN.md` declares Synchronization elements (`alias`, `origin_uri`, `kind`, `status`).
 2. **Pre-authoring refresh check**: Before writing a model that points into a mirror, offer to refresh it:
    > *"This workspace synchronizes an external origin. Would you like to refresh it before authoring?"*
 3. **Execution**: Invoke `node ~/.agents/skills/nn-sources/scripts/index.js --sync [alias]`. It lands the origin and prints a ready `propose_changeset` payload (one `comment` change, per-file before/after sha256); apply it through `propose_changeset` + `apply_change`. Nothing is applied by the CLI.

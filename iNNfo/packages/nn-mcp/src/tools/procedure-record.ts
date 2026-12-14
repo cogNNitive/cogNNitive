@@ -244,7 +244,7 @@ export async function procedureStart(
     procedure: address,
     params: JSON.stringify(params),
     seq: '1',
-    state: 'open',
+    status: 'open',
   }
   if (graph.defRev) header['def_rev'] = graph.defRev
 
@@ -941,7 +941,7 @@ function plan(
             changes: [
               {
                 op: 'update_field',
-                target: `${run.id}@${run.id}&state`,
+                target: `${run.id}@${run.id}&status`,
                 from: run.state,
                 to: 'paused',
                 evidence: 'decision',
@@ -954,7 +954,7 @@ function plan(
             changes: [
               {
                 op: 'update_field',
-                target: `${run.id}@${run.id}&state`,
+                target: `${run.id}@${run.id}&status`,
                 from: 'paused',
                 to: 'open',
                 evidence: 'decision',
@@ -1013,7 +1013,7 @@ function plan(
         changes: [
           {
             op: 'update_field',
-            target: `${run.id}@${run.id}&state`,
+            target: `${run.id}@${run.id}&status`,
             from: run.state,
             to: 'cancelled',
             evidence: 'decision',
@@ -1028,7 +1028,7 @@ function plan(
           changes: [
             {
               op: 'update_field',
-              target: `${run.id}@${run.id}&state`,
+              target: `${run.id}@${run.id}&status`,
               from: run.state,
               to: 'failed',
               evidence: 'decision',
@@ -1064,7 +1064,7 @@ function plan(
         changes: [
           {
             op: 'update_field',
-            target: `${run.id}@${run.id}&state`,
+            target: `${run.id}@${run.id}&status`,
             from: run.state,
             to: 'completed',
             evidence: 'decision',
@@ -1566,8 +1566,8 @@ async function markRequest(
       {
         op: 'set_fields',
         target: `${run}@${id}`,
-        from: JSON.stringify({ request_status: 'pending' }),
-        to: JSON.stringify({ request_status: status, reason: meta.reason }),
+        from: JSON.stringify({ status: 'pending' }),
+        to: JSON.stringify({ status, reason: meta.reason }),
         evidence: 'decision',
       },
     ],
@@ -1811,8 +1811,8 @@ export async function procedureRecord(
     requestMark = {
       op: 'set_fields',
       target: `${runId}@${requestId}`,
-      from: JSON.stringify({ request_status: 'pending' }),
-      to: JSON.stringify({ request_status: 'done' }),
+      from: JSON.stringify({ status: 'pending' }),
+      to: JSON.stringify({ status: 'done' }),
       evidence: 'decision',
     }
   }

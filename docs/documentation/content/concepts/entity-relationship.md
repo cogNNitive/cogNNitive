@@ -118,15 +118,14 @@ erDiagram
         string name PK "the domaiNN"
     }
     SOURCE {
-        string raw_path PK "under sources/import/"
-        string type
-        string format
-        string status
+        string summary
+        string source_knowledge FK "sidecar path"
     }
     SYNCHRONIZATION {
         string alias PK "also the folder name under sources/sync"
-        string kind "file, folder or url"
-        string state
+        string origin_uri
+        string kind "file or folder"
+        string status
     }
     MIRROR {
         string path PK "sources/sync/alias/"

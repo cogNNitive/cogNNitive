@@ -15082,7 +15082,7 @@ async function refreshSynchronization(root, s, o = {}) {
     const digest = digestOf(existing);
     return { alias: s.alias, status, files: [], digestBefore: digest, digestAfter: digest };
   };
-  if (s.state === "paused") return idle("skipped");
+  if (s.status === "paused") return idle("skipped");
   const originAbs = path5.resolve(s.origin);
   const stat = await import_node_fs4.promises.stat(originAbs).catch(() => null);
   if (!stat || (s.kind === "file" ? !stat.isFile() : !stat.isDirectory()))
@@ -15200,12 +15200,23 @@ async function removeOrphanMirrors(root, aliases) {
 // iNNfo/packages/nn-core/src/sync/declarations.ts
 var SOURCES_CATALOG_FILE = "sources/sources_NN.md";
 var CONCEPT2 = "Synchronization";
+var MIGRATE_HINT = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function readSynchronizations(catalog) {
   const synchronizations = [];
   const diagnostics = [];
   const seen = /* @__PURE__ */ new Set();
   for (const el of parseKnowledge(catalog).elements.get(CONCEPT2) ?? []) {
+    if (el.fields["state"] !== void 0) {
+      diagnostics.push({
+        path: `elements.${CONCEPT2}.${el.name}.fields.state`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        severity: "error",
+        code: "LEGACY_SYNCHRONIZATION_STATE",
+        meta: { field: "state" }
+      });
+      continue;
+    }
     const alias = text(el.fields["alias"]);
     const path6 = `elements.${CONCEPT2}.${el.name}.fields.alias`;
     if (!SLUG_RE.test(alias)) {
@@ -15233,7 +15244,7 @@ function readSynchronizations(catalog) {
       alias,
       origin: text(el.fields["origin_uri"]),
       kind: text(el.fields["kind"]) === "file" ? "file" : "folder",
-      state: text(el.fields["state"]) === "paused" ? "paused" : "active"
+      status: text(el.fields["status"]) === "paused" ? "paused" : "active"
     });
   }
   return { synchronizations, diagnostics };

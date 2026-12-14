@@ -48,6 +48,11 @@ export type LayoutCode =
   | 'ANCESTOR_SPEC_MISSING'
   | 'LEGACY_EXECUTIONS_DOMAIN'
   | 'LEGACY_WORK_STEP'
+  | 'LEGACY_RUN_STATE'
+  | 'LEGACY_STEP_REQUEST_STATUS'
+  | 'LEGACY_SYNCHRONIZATION_STATE'
+  | 'LEGACY_SOURCE_MODEL'
+  | 'LEGACY_ARTIFACT_MODEL'
 
 /** Message shape: `<CODE>: <subject> - <what is wrong>; <fix>`. */
 export interface LayoutDiagnostic {
@@ -69,7 +74,7 @@ export type ModelStorage =
  * this model holds, and whether that value can never move again (`terminal`).
  *
  * The field is the one the bluepriNNt declares, whatever its name, so a Procedure Run
- * (`state`) and a Video (`status`) are read the same way. A concept that declares no
+ * (`status`) and a Video (`status`) are read the same way. A concept that declares no
  * lifecycle, or more than one candidate, yields no `lifecycle` at all: silence in the schema
  * is never evidence that work is finished.
  */

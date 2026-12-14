@@ -120,7 +120,7 @@ function requestDraft(id: string, run: string, name: string, fields: Record<stri
     created_at: '2026-11-23T09:59:00.000Z',
     knowledge_id: run,
     element_slug: name,
-    proposed: JSON.stringify({ request_status: 'pending', ...fields }),
+    proposed: JSON.stringify({ status: 'pending', ...fields }),
   }
 }
 

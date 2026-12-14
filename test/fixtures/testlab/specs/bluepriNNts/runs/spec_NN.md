@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
-blueprint_version: "V_0-9-1"
+blueprint_version: "V_0-10-0"
 title: "Runs Blueprint"
 description: "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model."
 relationship_types:
@@ -92,7 +92,7 @@ concept:: Procedure Run
 type:: number
 description:: The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.
 
-## NN Field Definition: state
+## NN Field Definition: status
 concept:: Procedure Run
 type:: select
 options:: [open, paused, completed, failed, cancelled]
@@ -184,7 +184,7 @@ concept:: Step Request
 type:: string
 description:: Why the request was rejected or found stale, as the runner reported it.
 
-## NN Field Definition: request_status
+## NN Field Definition: status
 concept:: Step Request
 type:: select
 options:: [pending, done, stale, rejected]
@@ -238,7 +238,7 @@ A run stores state, not a second ledger. Its history is the change log of its ow
 
 | Concept | Type | Purpose |
 |---|---|---|
-| **Procedure Run** | `list`, distributed | One run of a procedure, stored as its own instance model under `runs/{slug}/`. Its header: `procedure`, `def_rev`, `params`, `seq`, `state` |
+| **Procedure Run** | `list`, distributed | One run of a procedure, stored as its own instance model under `runs/{slug}/`. Its header: `procedure`, `def_rev`, `params`, `seq`, `status` |
 | **Step Run** | `list` | One row per step, slug = step slug. Mutable |
 | **Run Artifact** | `list` | One row per artifact, slug = artifact slug. Mutable |
 | **Run Input** | `list` | One row per recorded input, with its value and revision |
@@ -246,7 +246,7 @@ A run stores state, not a second ledger. Its history is the change log of its ow
 
 ### Run Header
 
-The root element of a run carries `procedure` (the address of what runs), `def_rev` (the procedure model's `knowledge_version` the run follows to the end), `params`, a `seq` counter and its `state`. The header is mutable while the run is open.
+The root element of a run carries `procedure` (the address of what runs), `def_rev` (the procedure model's `knowledge_version` the run follows to the end), `params`, a `seq` counter and its `status`. The header is mutable while the run is open.
 
 ### State, not events
 
@@ -285,17 +285,17 @@ A procedure may loop back to an earlier step when the loop is guarded: a decisio
 
 ### Closing
 
-After its terminal `state`, the run is closed with the `close_model` change; a closed run accepts no further write.
+After its terminal `status`, the run is closed with the `close_model` change; a closed run accepts no further write.
 
 A closed run is a record, so it can be cited as evidence (`<run id>@<step-slug>`), like a source; an open run cannot (CITATION_NOT_CLOSED). The run context a step's changesets carry (`run:: <run-id>@<step-slug>`) is what makes "what did this step produce" a run-scoped read of the change log.
 
 ## Procedure Run
 
 ### Summary
-The header of one run of a procedure: what runs, the definition revision it follows, its parameters, its write counter and its state.
+The header of one run of a procedure: what runs, the definition revision it follows, its parameters, its write counter and its status.
 
 ### Description
-A Procedure Run is the root element of a run's instance model, stored under `runs/{slug}/`. It carries `procedure`, `def_rev`, `params`, `seq` and `state`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `state`.
+A Procedure Run is the root element of a run's instance model, stored under `runs/{slug}/`. It carries `procedure`, `def_rev`, `params`, `seq` and `status`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `status`.
 
 ### Methodologies
 **State Machine Execution**
@@ -396,7 +396,7 @@ level: 3
 parent_spec:
   name: runs
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
-blueprint_version: "V_0-9-1"
+blueprint_version: "V_0-10-0"
 status: active
 ---
 
@@ -413,7 +413,7 @@ procedure:: <model>@<element>
 def_rev:: <version>
 params:: {json}
 seq:: 1
-state:: open
+status:: open
 
 # NN Step Run
 

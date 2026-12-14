@@ -159,7 +159,7 @@ describe('read_lineage', () => {
       'def_rev:: V_0-1-0',
       'params:: "{}"',
       'seq:: 2',
-      'state:: open',
+      'status:: open',
       '',
       '# NN Run Artifact',
       '',

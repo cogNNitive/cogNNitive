@@ -97,14 +97,14 @@ describe('a procedure run is a model with state', () => {
       CREATE_RUN +
         change(
           'c-02',
-          'op:: set_fields\ntarget:: onboard-acme@onboard-acme\nto:: {"def_rev": "V_1-2-0", "seq": 1, "state": "open"}\n',
+          'op:: set_fields\ntarget:: onboard-acme@onboard-acme\nto:: {"def_rev": "V_1-2-0", "seq": 1, "status": "open"}\n',
         ),
     )
     expect(created.errors ?? []).toEqual([])
     const text = await readFile(await runFile(), 'utf-8')
     expect(text).toContain('def_rev:: V_1-2-0')
     expect(text).toContain('seq:: 1')
-    expect(text).toContain('state:: open')
+    expect(text).toContain('status:: open')
   })
 
   it('adds a step row and moves it through its declared lifecycle', async () => {

@@ -10148,8 +10148,8 @@ var require_blueprint_publish = __commonJS({
           const params = runParams(header.fields.params || "");
           if (String(params.name || "").toLowerCase() !== name.toLowerCase()) continue;
           const run = header.fields.slug || entry.name;
-          if (header.fields.state !== "completed") {
-            missing.push(`run ${run} is ${header.fields.state || "not completed"}`);
+          if (header.fields.status !== "completed") {
+            missing.push(`run ${run} is ${header.fields.status || "not completed"}`);
             continue;
           }
           const step = (slug) => elements.find((e) => e.concept === "Step Run" && e.fields.slug === slug);

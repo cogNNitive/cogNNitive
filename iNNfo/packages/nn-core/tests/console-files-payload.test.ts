@@ -429,8 +429,8 @@ describe('buildOrigins', () => {
     ]
     const origins = buildOrigins(
       [
-        { alias: 'org', origin: '/shared/org', kind: 'folder', state: 'active' },
-        { alias: 'idle', origin: '/shared/idle', kind: 'folder', state: 'paused' },
+        { alias: 'org', origin: '/shared/org', kind: 'folder', status: 'active' },
+        { alias: 'idle', origin: '/shared/idle', kind: 'folder', status: 'paused' },
       ],
       inventory,
     )

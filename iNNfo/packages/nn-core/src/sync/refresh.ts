@@ -187,7 +187,7 @@ export async function refreshSynchronization(
     return { alias: s.alias, status, files: [], digestBefore: digest, digestAfter: digest }
   }
 
-  if (s.state === 'paused') return idle('skipped')
+  if (s.status === 'paused') return idle('skipped')
   const originAbs = path.resolve(s.origin)
   const stat = await fsp.stat(originAbs).catch(() => null)
   if (!stat || (s.kind === 'file' ? !stat.isFile() : !stat.isDirectory()))

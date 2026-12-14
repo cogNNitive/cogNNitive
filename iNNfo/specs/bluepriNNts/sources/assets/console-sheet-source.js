@@ -1,9 +1,7 @@
 /* sources/assets/console-sheet-source.js - the Source concept, read as what it is.
 
-   A Source is a document that entered a domaiNN: where it came from, whether it is
-   still authoritative, and which model it became. The generic card lists seven flat
-   fields; this sheet puts the status where a person decides on it and the origin as the
-   thing they check. */
+   A Source is a document that entered a domaiNN: its summary, tags, and the linked
+   sidecar or kNNowledge document it points to. */
 
 /* global registerSheet */
 registerSheet({
@@ -54,11 +52,16 @@ registerSheet({
     var head = el('div', 'nn-scene-sheet-headbar')
     var titleGroup = el('div', 'nn-scene-title-group')
     titleGroup.appendChild(el('span', 'nn-scene-title', text(unit.name || unit.slug)))
-    titleGroup.appendChild(el('span', 'nn-scene-summary', text(fields.summary).slice(0, 140) || text(fields.origin_uri).slice(0, 110) || 'No summary'))
+    titleGroup.appendChild(
+      el(
+        'span',
+        'nn-scene-summary',
+        text(fields.summary).slice(0, 140) ||
+          text(fields.source_knowledge).slice(0, 110) ||
+          'No summary',
+      ),
+    )
     head.appendChild(titleGroup)
-    if (text(fields.type)) head.appendChild(badge(fields.type))
-    if (text(fields.status)) head.appendChild(badge(fields.status, 'nn-verdict-pill'))
-    if (text(fields.format)) head.appendChild(badge(fields.format, 'nn-src-badge'))
     root.appendChild(head)
 
     var tabList = el('div', 'nn-scene-tabs')
@@ -90,34 +93,21 @@ registerSheet({
       })
     }
 
-    var originPanel = addTab('Origin', 'Where it came from and how it was captured')
-    if (text(fields.origin_uri)) {
-      var link = doc.createElement('a')
-      link.href = text(fields.origin_uri)
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      link.textContent = text(fields.origin_uri)
-      link.className = 'nn-source-from nn-scene-sheet-token'
-      originPanel.appendChild(link)
-    }
-    var originKeys = nonEmpty(['type', 'format', 'raw_path', 'source_model'])
-    if (originKeys.length) originPanel.appendChild(grid(originKeys))
-
-    var statusPanel = addTab('Status', 'Authority, summary and the model it became')
-    var statusKeys = nonEmpty(['status', 'summary', 'source_model'])
-    if (statusKeys.length) statusPanel.appendChild(grid(statusKeys))
-    else statusPanel.appendChild(el('p', 'empty-state', 'No status recorded.'))
+    var sourcePanel = addTab('Source', 'Summary and linked kNNowledge sidecar')
+    var sourceKeys = nonEmpty(['source_knowledge', 'summary', 'tags'])
+    if (sourceKeys.length) sourcePanel.appendChild(grid(sourceKeys))
+    else sourcePanel.appendChild(el('p', 'empty-state', 'No source details recorded.'))
 
     var placed = {}
-    originKeys.concat(statusKeys, ['origin_uri']).forEach(function (k) {
+    sourceKeys.forEach(function (k) {
       placed[k] = true
     })
     var rest = Object.keys(fields).filter(function (k) {
       return !placed[k] && k !== 'sources' && k !== 'source'
     })
     if (rest.length) {
-      statusPanel.appendChild(el('h4', 'nn-section-label font-bold text-base', 'Other'))
-      statusPanel.appendChild(grid(rest))
+      sourcePanel.appendChild(el('h4', 'nn-section-label font-bold text-base', 'Other'))
+      sourcePanel.appendChild(grid(rest))
     }
 
     root.appendChild(tabList)

@@ -24,7 +24,7 @@ procedure:: kNNowledge/TestLab_topology_multi_target_back_NN.md
 def_rev:: V_0-4-0
 params:: "{}"
 seq:: 102
-state:: completed
+status:: completed
 
 # NN Step Run
 ## NN Step Run: Start

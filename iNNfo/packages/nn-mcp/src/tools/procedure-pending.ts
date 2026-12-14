@@ -48,7 +48,7 @@ export async function procedurePending(
     // A named run that does not exist is an error; a sweep over the domaiNN skips what it
     // cannot read rather than failing the whole queue.
     if (!read.ok) {
-      if (runArg !== undefined) return read
+      if (runArg !== undefined || read.code.startsWith('LEGACY_')) return read
       continue
     }
     const folded = await foldStoredRun(root, read.run)

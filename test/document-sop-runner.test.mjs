@@ -259,7 +259,7 @@ test(
       )
       assert.match(
         await readFile(join(domain, 'runs/inventory-sop', runFile), 'utf8'),
-        /^state:: completed$/m,
+        /^status:: completed$/m,
       )
     } finally {
       if (server && server.exitCode === null) {

@@ -33,7 +33,7 @@ const MODEL = (extra = '') =>
 function catalog(entries) {
   const blocks = entries.map(
     (e) =>
-      `## NN Synchronization: ${e.name}\nalias:: ${e.alias}\norigin_uri:: ${e.origin}\nkind:: ${e.kind || 'folder'}\nstate:: ${e.state || 'active'}\n`,
+      `## NN Synchronization: ${e.name}\nalias:: ${e.alias}\norigin_uri:: ${e.origin}\nkind:: ${e.kind || 'folder'}\nstatus:: ${e.state || 'active'}\n`,
   )
   return `---\nlevel: 3\ntitle: "Sources"\n---\n\n# NN Synchronization\n\n${blocks.join('\n')}`
 }
