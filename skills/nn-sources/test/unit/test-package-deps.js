@@ -45,7 +45,10 @@ async function run() {
     for (const [name, spec] of Object.entries(deps)) {
       if (typeof spec !== 'string') continue
       const isSelfReference =
-        /^file:\.\.(\/\.\.)*$/.test(spec) || spec === '.' || spec === './' || spec.startsWith('file:.')
+        /^file:\.\.(\/\.\.)*$/.test(spec) ||
+        spec === '.' ||
+        spec === './' ||
+        spec.startsWith('file:.')
       assert.ok(
         !isSelfReference || name !== 'cognnitive',
         `"${name}": "${spec}" makes the skill depend on the repo containing it ` +
