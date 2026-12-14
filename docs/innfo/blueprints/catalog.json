@@ -3,7 +3,7 @@
   "blueprints": {
     "artifacts": {
       "name": "artifacts",
-      "adopted": "V_0-7-1",
+      "adopted": "V_0-8-0",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -11,7 +11,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-7-1",
+          "blueprint_version": "V_0-8-0",
           "spec_version": "V_0-5-0",
           "title": "Artifacts Catalog Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/artifacts/spec_NN.md"
@@ -24,7 +24,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.158.1",
       "embedded_skills": [],
       "versions": [
         {
@@ -41,7 +41,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint defining the normative document model for graph mutations, proposals, reviews, and version transitions in cogNNitive.",
-      "release_tag": "blueprints-v0.158.0",
+      "release_tag": "blueprints-v0.158.1",
       "embedded_skills": [],
       "versions": [
         {
@@ -58,7 +58,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.158.1",
       "embedded_skills": [],
       "versions": [
         {
@@ -75,7 +75,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.158.1",
       "embedded_skills": [],
       "versions": [
         {
@@ -88,7 +88,7 @@
     },
     "runs": {
       "name": "runs",
-      "adopted": "V_0-9-1",
+      "adopted": "V_0-10-0",
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model.",
@@ -96,7 +96,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-9-1",
+          "blueprint_version": "V_0-10-0",
           "spec_version": "V_0-5-0",
           "title": "Runs Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
@@ -109,7 +109,7 @@
       "tier": "core",
       "access": "public",
       "when_to_use": null,
-      "release_tag": null,
+      "release_tag": "blueprints-v0.158.1",
       "embedded_skills": [],
       "versions": [
         {
@@ -122,7 +122,7 @@
     },
     "sources": {
       "name": "sources",
-      "adopted": "V_0-5-1",
+      "adopted": "V_0-6-0",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -130,7 +130,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-5-1",
+          "blueprint_version": "V_0-6-0",
           "spec_version": "V_0-5-0",
           "title": "Sources Catalog Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md"

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { initDomain } from '../src/tools/init-domain.js'
 import { checkDomain } from '../src/tools/check-workspace.js'
-import { procedureStart } from '../src/tools/procedure-record.js'
+import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { procedurePending } from '../src/tools/procedure-pending.js'
 import { validateProcedure } from '../src/tools/validate-procedure.js'
@@ -186,5 +186,193 @@ describe('hard cutover legacy detection and fresh runs/ scaffolding (#1535)', ()
       true,
     )
     expect(existsSync(join(freshDomain, 'executions'))).toBe(false)
+  })
+
+  it('refuses legacy Procedure Run.state and Step Request.request_status with actionable diagnostics (#1531c-1)', async () => {
+    const domain = join(baseDir, 'legacy-run-fields-domain')
+    const init = await initDomain(domain, 'Legacy Run Fields')
+    expect(init.success, JSON.stringify(init.errors)).toBe(true)
+
+    await mkdir(join(domain, 'runs', 'legacy-state'), { recursive: true })
+    await writeFile(
+      join(domain, 'runs', 'legacy-state', 'legacy-state_runs_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "runs"',
+        '  url: "specs/bluepriNNts/runs/spec_NN.md"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "legacy-state"',
+        '---',
+        '',
+        '# NN index',
+        '',
+        '* [[Procedure Run]]',
+        '  * [[Step Run]]',
+        '',
+        '# NN Procedure Run',
+        '',
+        '## NN Procedure Run: legacy-state',
+        'slug:: legacy-state',
+        'procedure:: procedures/hello_procedures_NN.md',
+        'seq:: 1',
+        'state:: open',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    await mkdir(join(domain, 'runs', 'legacy-req'), { recursive: true })
+    await writeFile(
+      join(domain, 'runs', 'legacy-req', 'legacy-req_runs_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "runs"',
+        '  url: "specs/bluepriNNts/runs/spec_NN.md"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "legacy-req"',
+        '---',
+        '',
+        '# NN index',
+        '',
+        '* [[Procedure Run]]',
+        '  * [[Step Request]]',
+        '',
+        '# NN Procedure Run',
+        '',
+        '## NN Procedure Run: legacy-req',
+        'slug:: legacy-req',
+        'procedure:: procedures/hello_procedures_NN.md',
+        'seq:: 1',
+        'status:: open',
+        '',
+        '# NN Step Request',
+        '',
+        '## NN Step Request: q-001',
+        'slug:: q-001',
+        'action:: start',
+        'step:: greet',
+        'base_seq:: 1',
+        'request_status:: pending',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    const stateRes = await procedureState(domain, { run: 'legacy-state' })
+    expect(stateRes).toMatchObject({ ok: false, code: 'LEGACY_RUN_STATE' })
+    expect((stateRes as { detail: string }).detail).toContain('state::')
+    expect((stateRes as { detail: string }).detail).toContain('--import-as-source')
+
+    const reqRes = await procedureState(domain, { run: 'legacy-req' })
+    expect(reqRes).toMatchObject({ ok: false, code: 'LEGACY_STEP_REQUEST_STATUS' })
+    expect((reqRes as { detail: string }).detail).toContain('request_status::')
+    expect((reqRes as { detail: string }).detail).toContain('--import-as-source')
+
+    const pendingState = await procedurePending(domain, { run: 'legacy-state' })
+    expect(pendingState).toMatchObject({ ok: false, code: 'LEGACY_RUN_STATE' })
+
+    const pendingReq = await procedurePending(domain, { run: 'legacy-req' })
+    expect(pendingReq).toMatchObject({ ok: false, code: 'LEGACY_STEP_REQUEST_STATUS' })
+
+    const recordState = await procedureRecord(domain, { run: 'legacy-state', action: 'pause' })
+    expect(recordState).toMatchObject({ ok: false, code: 'LEGACY_RUN_STATE' })
+
+    const recordReq = await procedureRecord(domain, { run: 'legacy-req', request: 'q-001' })
+    expect(recordReq).toMatchObject({ ok: false, code: 'LEGACY_STEP_REQUEST_STATUS' })
+
+    const pendingAll = await procedurePending(domain, {})
+    expect(pendingAll).toMatchObject({ ok: false, code: 'LEGACY_STEP_REQUEST_STATUS' })
+
+    const report = await checkDomain(domain, { offline: true })
+    expect(report.layout.ok).toBe(false)
+    expect(report.layout.diagnostics.some((d) => d.code === 'LEGACY_RUN_STATE')).toBe(true)
+    expect(report.layout.diagnostics.some((d) => d.code === 'LEGACY_STEP_REQUEST_STATUS')).toBe(
+      true,
+    )
+  })
+
+  it('refuses legacy Synchronization.state, Source.source_model, and Artifact.artifact_model in checkDomain (#1531c-1)', async () => {
+    const domain = join(baseDir, 'legacy-catalog-fields-domain')
+    const init = await initDomain(domain, 'Legacy Catalog Fields')
+    expect(init.success, JSON.stringify(init.errors)).toBe(true)
+
+    await mkdir(join(domain, 'sources'), { recursive: true })
+    await writeFile(
+      join(domain, 'sources', 'sources_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "sources"',
+        '  url: "specs/bluepriNNts/sources/spec_NN.md"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "Sources"',
+        '---',
+        '',
+        '# NN index',
+        '',
+        '* [[Source]]',
+        '* [[Synchronization]]',
+        '',
+        '# NN Source',
+        '',
+        '## NN Source: Old Doc',
+        'summary:: Old source.',
+        'source_model:: sources/import/old.md',
+        '',
+        '# NN Synchronization',
+        '',
+        '## NN Synchronization: Org',
+        'alias:: org',
+        'origin_uri:: ../org',
+        'kind:: folder',
+        'state:: paused',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    await mkdir(join(domain, 'artifacts'), { recursive: true })
+    await writeFile(
+      join(domain, 'artifacts', 'artifacts_NN.md'),
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "artifacts"',
+        '  url: "specs/bluepriNNts/artifacts/spec_NN.md"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "Artifacts"',
+        '---',
+        '',
+        '# NN index',
+        '',
+        '* [[Artifact]]',
+        '',
+        '# NN Artifact',
+        '',
+        '## NN Artifact: Old Report',
+        'format:: model',
+        'status:: verified',
+        'artifact_model:: artifacts/models/report_NN.md',
+      ].join('\n'),
+      'utf-8',
+    )
+
+    const report = await checkDomain(domain, { offline: true })
+    expect(report.layout.ok).toBe(false)
+    const codes = report.layout.diagnostics.map((d) => d.code)
+    expect(codes).toContain('LEGACY_SYNCHRONIZATION_STATE')
+    expect(codes).toContain('LEGACY_SOURCE_MODEL')
+    expect(codes).toContain('LEGACY_ARTIFACT_MODEL')
+    for (const code of [
+      'LEGACY_SYNCHRONIZATION_STATE',
+      'LEGACY_SOURCE_MODEL',
+      'LEGACY_ARTIFACT_MODEL',
+    ]) {
+      const diag = report.layout.diagnostics.find((d) => d.code === code)
+      expect(diag?.message).toContain('--import-as-source')
+    }
   })
 })

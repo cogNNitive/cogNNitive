@@ -24,7 +24,7 @@ procedure:: kNNowledge/TestLab_topology_mesh_NN.md
 def_rev:: V_0-4-0
 params:: "{}"
 seq:: 103
-state:: open
+status:: open
 
 # NN Step Run
 ## NN Step Run: Split Into Four

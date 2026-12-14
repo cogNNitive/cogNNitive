@@ -186,7 +186,7 @@ describe('procedure view writes through the console controller (no mock store)',
     const fields = JSON.parse(d.proposed)
     assert.equal(fields.action, 'complete')
     assert.equal(fields.requested_outcome, 'approve')
-    assert.equal(fields.request_status, 'pending')
+    assert.equal(fields.status, 'pending')
   })
 
   it('shows the answer as decided and not sent once the draft really landed', () => {

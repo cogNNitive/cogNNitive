@@ -36,7 +36,7 @@ const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex'
 async function refreshUrl(projectDir, s) {
   const dirAbs = path.join(projectDir, IMPORT_DIR, s.alias)
   const idle = (status) => ({ alias: s.alias, status, files: [] })
-  if (s.state === 'paused') return idle('skipped')
+  if (s.status === 'paused') return idle('skipped')
   const priorNames = fs.existsSync(dirAbs) ? fs.readdirSync(dirAbs) : []
 
   let downloaded

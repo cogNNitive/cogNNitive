@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-5-1"
+blueprint_version: "V_0-6-0"
 title: "Sources Catalog Blueprint"
 relationship_types:
   hierarchy:
@@ -51,14 +51,8 @@ type:: select
 multiple:: true
 description:: Open vocabulary ad-hoc tags and classification labels.
 
-## NN Field Definition: type
-concept:: Source
-type:: select
-options:: [local_file, url_snapshot, dynamic_feed, git_repo, api_export]
-description:: Polymorphic origin category of the primary source.
-
 ## NN Field Definition: origin_uri
-concept:: [Source, Synchronization]
+concept:: Synchronization
 type:: string
 description:: Universal identifier of origin: local path, web URL (https://), or git repository URI.
 
@@ -73,35 +67,18 @@ type:: select
 options:: [file, folder]
 description:: Whether the origin is a single file or a folder. A URL origin is always a file.
 
-## NN Field Definition: state
+## NN Field Definition: status
 concept:: Synchronization
 type:: select
 options:: [active, paused]
 description:: A paused Synchronization is skipped by `nn-sources --sync`.
-
-## NN Field Definition: format
-concept:: Source
-type:: select
-options:: [pdf, docx, html, md, json, csv, audio, xlsx, repo]
-description:: Original file or payload format.
-
-## NN Field Definition: raw_path
-concept:: Source
-type:: string
-description:: Workspace-relative path to the raw/binary asset in sources/import/.
 
 ## NN Field Definition: summary
 concept:: Source
 type:: string
 description:: Recommended concise semantic summary of the source contents for progressive disclosure. A missing summary is valid, and it forces the reader to open the model instead of routing from the catalog.
 
-## NN Field Definition: status
-concept:: Source
-type:: select
-options:: [ready, stale, processing, error]
-description:: Operational and synchronization state of the source.
-
-## NN Field Definition: source_model
+## NN Field Definition: source_knowledge
 concept:: Source
 type:: knowledge
 description:: Relative link to the source's co-located sidecar, `<file>.<ext>_sidecar_NN.md` under sources/import/.
@@ -135,14 +112,9 @@ title: "<Sources Catalog Name>"
 # NN Source
 
 ## NN Source: Source Name
-type:: local_file
-origin_uri:: sources/import/document.pdf
-raw_path:: sources/import/document.pdf
-format:: pdf
 summary:: Concise summary of the source document contents.
 tags:: [tag1, tag2]
-status:: ready
-source_model:: sources/import/document.pdf_sidecar_NN.md
+source_knowledge:: sources/import/document.pdf_sidecar_NN.md
 ```
 
 ### Synchronization
@@ -154,7 +126,7 @@ source_model:: sources/import/document.pdf_sidecar_NN.md
 alias:: org
 origin_uri:: ../organization
 kind:: folder
-state:: active
+status:: active
 ```
 
 A Synchronization is a declaration, not a copy. `nn-sources --sync [alias]` lands the origin on demand: a folder holding a `domaiNN_NN.md` is mirrored model by model, any other folder splits into mirrored models and imported raw files. A consumer points at a mirrored element with a `reference` field whose value is a path address such as `sources/sync/org/organization_NN.md@manager`.

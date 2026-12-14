@@ -122,7 +122,7 @@ title: "Sources"
 alias:: org
 origin_uri:: ${origin.replace(/\\/g, '/')}
 kind:: folder
-state:: active
+status:: active
 `
 
 const cache: SpecCache = {

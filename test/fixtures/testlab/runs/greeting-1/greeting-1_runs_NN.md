@@ -25,7 +25,7 @@ procedure:: procedures/TestLab_greeting_procedures_NN.md#fill-the-greeting-templ
 def_rev:: V_0-7-0
 params:: {"template": "kNNowledge/TestLab_templates_TestLab_NN.md#greeting", "instance": "kNNowledge/TestLab_greeting_TestLab_NN.md#greeting-1"}
 seq:: 6
-state:: completed
+status:: completed
 
 # NN Step Run
 

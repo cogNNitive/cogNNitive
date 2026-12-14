@@ -245,7 +245,7 @@ blueprint_version: "1.0.0"
         '  alias:: org',
         '  origin_uri:: ../organization',
         '  kind:: folder',
-        '  state:: active',
+        '  status:: active',
         '',
       ].join('\n'),
       'utf8',

@@ -12,25 +12,41 @@ const fieldsOf = (content: string, concept: string) => {
   return { found, fields: new Map((found?.fields ?? []).map((f) => [f.name, f])) }
 }
 
-describe('sources blueprint: Synchronization concept', () => {
-  const { found, fields } = fieldsOf(load('sources'), 'Synchronization')
+describe('sources blueprint: Synchronization & Source concepts', () => {
+  const sourcesSpec = load('sources')
+  const { found, fields } = fieldsOf(sourcesSpec, 'Synchronization')
+  const sourceFields = fieldsOf(sourcesSpec, 'Source').fields
 
   it('declares the Synchronization concept', () => {
     expect(found).toBeDefined()
   })
 
-  it('declares alias, origin_uri, kind and state', () => {
-    expect([...fields.keys()]).toEqual(expect.arrayContaining(['alias', 'kind', 'state']))
+  it('declares alias, origin_uri, kind and status on Synchronization (no state)', () => {
+    expect([...fields.keys()]).toEqual(
+      expect.arrayContaining(['alias', 'origin_uri', 'kind', 'status']),
+    )
+    expect(fields.has('state')).toBe(false)
     expect(fields.get('kind')?.options).toEqual(['file', 'folder'])
-    expect(fields.get('state')?.options).toEqual(['active', 'paused'])
+    expect(fields.get('status')?.options).toEqual(['active', 'paused'])
   })
 
-  it('shares origin_uri between Source and Synchronization', () => {
-    const shared = extractBlueprintSchemaFromContent(load('sources')).globalFields?.find(
-      (g) => g.field.name === 'origin_uri',
+  it('declares source_knowledge on Source and drops retired duplicate fields', () => {
+    expect([...sourceFields.keys()]).toEqual(
+      expect.arrayContaining(['summary', 'source_knowledge']),
     )
-    expect(shared?.scope).toBe('list')
-    expect(shared?.targets).toEqual(['Source', 'Synchronization'])
+    expect(sourceFields.get('source_knowledge')?.type).toBe('knowledge')
+    for (const retired of ['type', 'format', 'raw_path', 'origin_uri', 'status', 'source_model']) {
+      expect(sourceFields.has(retired)).toBe(false)
+    }
+  })
+})
+
+describe('artifacts blueprint: Artifact concept', () => {
+  const { fields } = fieldsOf(load('artifacts'), 'Artifact')
+
+  it('declares artifact_knowledge and drops artifact_model', () => {
+    expect(fields.get('artifact_knowledge')?.type).toBe('knowledge')
+    expect(fields.has('artifact_model')).toBe(false)
   })
 })
 

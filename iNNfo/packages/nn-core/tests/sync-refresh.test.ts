@@ -42,7 +42,7 @@ const decl = (over: Partial<Synchronization> = {}): Synchronization => ({
   alias: 'org',
   origin,
   kind: 'folder',
-  state: 'active',
+  status: 'active',
   ...over,
 })
 const sidecarFm = (rel: string): Record<string, unknown> =>
@@ -126,7 +126,7 @@ describe('c) unchanged, paused, unreachable', () => {
 
   it('skips a paused synchronization without touching anything', async () => {
     put(origin, 'organization_NN.md', model())
-    const r = await refreshSynchronization(root, decl({ state: 'paused' }), { now: T1 })
+    const r = await refreshSynchronization(root, decl({ status: 'paused' }), { now: T1 })
     expect(r.status).toBe('skipped')
     expect(exists('sources/sync')).toBe(false)
   })

@@ -24,7 +24,7 @@ procedure:: kNNowledge/TestLab_topology_order_mismatch_NN.md
 def_rev:: V_0-4-0
 params:: "{}"
 seq:: 104
-state:: cancelled
+status:: cancelled
 
 # NN Step Run
 ## NN Step Run: Checklist Step

@@ -20,6 +20,7 @@ import {
   summarizeWorkspaceIntegrity,
   parseFrontmatter,
   parseName,
+  isNNName,
   resolveProvenance,
   provenanceInput,
   SpecResolutionError,
@@ -38,6 +39,7 @@ import {
   DOMAIN_MANIFEST_FILE,
   isModelArchivedOrClosed,
   parseKnowledge,
+  findRetiredModelFields,
   type ProvenanceReport,
   type ReferenceDiagnostic,
 } from '@cognnitive/nn-core'
@@ -710,19 +712,60 @@ async function legacyDomainDiagnostics(
   for (const p of procFiles) candidatePaths.add(p)
 
   const workProcedurePaths: string[] = []
-  for (const rel of candidatePaths) {
+  const legacyByCode = new Map<
+    ReturnType<typeof findRetiredModelFields>[number]['code'],
+    { detail: string; paths: Set<string> }
+  >()
+  const extraPaths = new Set<string>(candidatePaths)
+  for (const rel of [
+    'sources/sources_NN.md',
+    'sources_NN.md',
+    'artifacts/artifacts_NN.md',
+    'artifacts_NN.md',
+  ]) {
+    if (existsSync(join(rootDir, rel))) extraPaths.add(rel)
+  }
+  for (const sub of ['sources', 'artifacts', 'runs']) {
+    const subDir = join(rootDir, sub)
+    if (!existsSync(subDir)) continue
+    for (const entry of await readdir(subDir, { withFileTypes: true }).catch(() => [])) {
+      if (entry.isFile() && isNNName(entry.name)) {
+        extraPaths.add(`${sub}/${entry.name}`)
+      } else if (
+        entry.isDirectory() &&
+        !(sub === 'sources' && (entry.name === 'sync' || entry.name === 'import'))
+      ) {
+        const nestedDir = join(subDir, entry.name)
+        for (const nested of await readdir(nestedDir, { withFileTypes: true }).catch(() => [])) {
+          if (nested.isFile() && isNNName(nested.name)) {
+            extraPaths.add(`${sub}/${entry.name}/${nested.name}`)
+          }
+        }
+      }
+    }
+  }
+  for (const rel of extraPaths) {
     if (
       rel.startsWith('specs/') ||
-      rel.startsWith('sources/') ||
+      rel.startsWith('sources/sync/') ||
+      rel.startsWith('sources/import/') ||
       rel.startsWith('archive/') ||
       rel.startsWith('staging/')
     )
       continue
     const text = await readFile(join(rootDir, rel), 'utf-8').catch(() => null)
-    if (!text || !text.includes('Work')) continue
+    if (!text) continue
     const parsed = parseKnowledge(text)
-    if ((parsed.elements.get('Work') ?? []).length > 0) {
+    if (!rel.startsWith('sources/') && (parsed.elements.get('Work') ?? []).length > 0) {
       workProcedurePaths.push(rel)
+    }
+    for (const finding of findRetiredModelFields(parsed)) {
+      const entry = legacyByCode.get(finding.code) ?? {
+        detail: finding.detail,
+        paths: new Set<string>(),
+      }
+      entry.paths.add(rel)
+      legacyByCode.set(finding.code, entry)
     }
   }
   if (workProcedurePaths.length > 0) {
@@ -732,6 +775,14 @@ async function legacyDomainDiagnostics(
       message:
         'LEGACY_WORK_STEP: Procedure document(s) use retired "NN Work:" steps instead of "NN Step:". For standalone procedures with no run history, run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps --apply`. For domains with run history, run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>`.',
       paths: workProcedurePaths,
+    })
+  }
+  for (const [code, entry] of legacyByCode.entries()) {
+    diagnostics.push({
+      code,
+      severity: 'error',
+      message: `${code}: ${entry.detail}`,
+      paths: [...entry.paths].sort(),
     })
   }
   return diagnostics

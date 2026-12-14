@@ -24,7 +24,7 @@ procedure:: kNNowledge/TestLab_topology_cycle_retry_NN.md
 def_rev:: V_0-4-0
 params:: "{}"
 seq:: 101
-state:: completed
+status:: completed
 
 # NN Step Run
 ## NN Step Run: Open The File

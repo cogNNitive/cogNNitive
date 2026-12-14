@@ -39664,12 +39664,23 @@ function hashParsedElement(concept, node) {
 
 // iNNfo/packages/nn-core/src/sync/declarations.ts
 var CONCEPT2 = "Synchronization";
+var MIGRATE_HINT = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function readSynchronizations(catalog) {
   const synchronizations = [];
   const diagnostics = [];
   const seen = /* @__PURE__ */ new Set();
   for (const el of parseKnowledge(catalog).elements.get(CONCEPT2) ?? []) {
+    if (el.fields["state"] !== void 0) {
+      diagnostics.push({
+        path: `elements.${CONCEPT2}.${el.name}.fields.state`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        severity: "error",
+        code: "LEGACY_SYNCHRONIZATION_STATE",
+        meta: { field: "state" }
+      });
+      continue;
+    }
     const alias = text(el.fields["alias"]);
     const path4 = `elements.${CONCEPT2}.${el.name}.fields.alias`;
     if (!SLUG_RE.test(alias)) {
@@ -39697,7 +39708,7 @@ function readSynchronizations(catalog) {
       alias,
       origin: text(el.fields["origin_uri"]),
       kind: text(el.fields["kind"]) === "file" ? "file" : "folder",
-      state: text(el.fields["state"]) === "paused" ? "paused" : "active"
+      status: text(el.fields["status"]) === "paused" ? "paused" : "active"
     });
   }
   return { synchronizations, diagnostics };
@@ -40856,6 +40867,31 @@ var ARTIFACT_STATES = /* @__PURE__ */ new Set([
 ]);
 var REQUEST_STATES = /* @__PURE__ */ new Set(["pending", "done", "stale", "rejected"]);
 var REQUEST_ACTIONS = /* @__PURE__ */ new Set(["start", "wait", "complete", "fail"]);
+var MIGRATE_HINT2 = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
+function findRetiredRunFields(model) {
+  const header = model.elements.get("Procedure Run")?.[0];
+  if (header && header.fields["state"] !== void 0) {
+    return {
+      code: "LEGACY_RUN_STATE",
+      concept: "Procedure Run",
+      field: "state",
+      element: header.name,
+      detail: `Procedure Run "${header.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT2}\`.`
+    };
+  }
+  for (const el of model.elements.get("Step Request") ?? []) {
+    if (el.fields["request_status"] !== void 0) {
+      return {
+        code: "LEGACY_STEP_REQUEST_STATUS",
+        concept: "Step Request",
+        field: "request_status",
+        element: el.name,
+        detail: `Step Request "${el.name}" uses retired field "request_status::" instead of "status::". Run \`${MIGRATE_HINT2}\`.`
+      };
+    }
+  }
+  return null;
+}
 function isTemplatePlaceholder(v) {
   const text2 = str3(v);
   return text2 !== void 0 && /^<[^>]+>(@<[^>]+>)?$/.test(text2);
@@ -40878,7 +40914,7 @@ function outputsTextOf(v) {
 }
 function requestRowOf(fields) {
   const action = str3(fields["action"]);
-  const status = str3(fields["request_status"]);
+  const status = str3(fields["status"]);
   if (action === void 0 || !REQUEST_ACTIONS.has(action)) return null;
   if (isTemplatePlaceholder(fields["step"])) return null;
   return {
@@ -40924,6 +40960,7 @@ function artifactRowOf(fields) {
 function runModelOf(model) {
   const header = model.elements.get("Procedure Run")?.[0];
   if (!header) return null;
+  if (findRetiredRunFields(model) !== null) return null;
   const steps = {};
   for (const el of model.elements.get("Step Run") ?? []) {
     if (el.slug) steps[el.slug] = stepRowOf(el.fields);
@@ -40948,7 +40985,7 @@ function runModelOf(model) {
     if (row) requests[el.slug] = row;
   }
   return {
-    state: runStateOf(header.fields["state"]),
+    state: runStateOf(header.fields["status"]),
     seq: num(header.fields["seq"]) ?? 0,
     procedure: str3(header.fields["procedure"]) ?? "",
     defRev: str3(header.fields["def_rev"]) ?? null,
@@ -41580,7 +41617,7 @@ function buildOrigins(synchronizations, inventory) {
     alias: s.alias,
     origin: s.origin,
     kind: s.kind,
-    state: s.state,
+    state: s.status,
     files: (byAlias.get(s.alias) ?? []).sort()
   }));
   for (const id of [...adhoc.keys()].sort()) {

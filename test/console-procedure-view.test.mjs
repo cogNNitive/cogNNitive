@@ -783,7 +783,7 @@ def_rev:: V_1-0-0
 params:: "{}"
 procedure:: ${procedure}
 seq:: 2
-state:: open
+status:: open
 
 # NN Step Run
 ## NN Step Run: Draft

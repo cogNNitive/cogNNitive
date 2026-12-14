@@ -41,6 +41,7 @@ import {
   checkRemovedMarkerConstructs,
   fileLocalDiagnostics,
   readSynchronizations,
+  findRetiredModelFields,
   SYNC_DIR,
 } from '../../index.js'
 import type {
@@ -1016,6 +1017,14 @@ export async function validateKnowledge(
   const templatePath = template?.name ? `${template.name}_NN.md` : 'parent_spec'
   const warnings: ValidationError[] = [...doc.warnings]
   let docErrors = [...doc.errors]
+  for (const legacy of findRetiredModelFields(model)) {
+    docErrors.push({
+      path: `elements.${legacy.concept}.${legacy.element ?? ''}.fields.${legacy.field}`,
+      code: legacy.code,
+      message: `${legacy.code}: ${legacy.detail}`,
+      severity: 'error',
+    })
+  }
 
   if (template) {
     const composed = resolveBlueprintSchema(template.rawContent, resolveInclude)

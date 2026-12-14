@@ -11,7 +11,7 @@ Add one element per origin to the sources catalog `sources/sources_NN.md` (`init
 alias:: org
 origin_uri:: D:/Shared/Organization
 kind:: folder
-state:: active
+status:: active
 ```
 
 | Field | Meaning |
@@ -19,7 +19,7 @@ state:: active
 | `alias` | A slug that names the mirror folder. It must be unique and a safe path segment (`SYNC_ALIAS_INVALID`, `SYNC_ALIAS_DUPLICATE`). |
 | `origin_uri` | A local path or an `https://` URL. A URL needs `kind: file`. |
 | `kind` | `file` or `folder`. |
-| `state` | `active` is refreshed; `paused` is skipped. |
+| `status` | `active` is refreshed; `paused` is skipped. |
 
 ## Refresh it
 

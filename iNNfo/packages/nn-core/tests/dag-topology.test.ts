@@ -88,10 +88,8 @@ title: Sources Catalog
 ---
 # NN Source
 ## NN Source: Market Report
-type:: local_file
-format:: md
 summary:: Comprehensive NYC market analysis.
-source_model:: sources/import/market_report_NN.md
+source_knowledge:: sources/import/market_report_NN.md
 `,
       'sources/import/market_report_NN.md': `---
 sha256: 1234567890abcdef
@@ -140,7 +138,7 @@ title: Artifacts Catalog
 ## NN Artifact: Executive Summary
 format:: model
 summary:: Executive deliverable summary.
-artifact_model:: artifacts/kNNowledge/exec_summary_NN.md
+artifact_knowledge:: artifacts/kNNowledge/exec_summary_NN.md
 `,
       'artifacts/kNNowledge/exec_summary_NN.md': `---
 level: 3

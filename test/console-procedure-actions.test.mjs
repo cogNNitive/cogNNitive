@@ -227,7 +227,7 @@ describe('procedure view: an action records a Step Request', () => {
     assert.equal(fields.action, 'fail')
     assert.equal(fields.step, 'review')
     assert.equal(fields.base_seq, 7, 'the request pins the seq the person saw')
-    assert.equal(fields.request_status, 'pending')
+    assert.equal(fields.status, 'pending')
   })
 
   it('a pending request disables the step and says it waits for the agent', () => {

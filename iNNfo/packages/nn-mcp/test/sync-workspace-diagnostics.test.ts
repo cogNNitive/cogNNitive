@@ -16,7 +16,7 @@ title: "Sources"
 ${aliases
   .map(
     (alias, i) =>
-      `## NN Synchronization: Origin ${i}\nalias:: ${alias}\norigin_uri:: ../origin\nkind:: folder\nstate:: active\n`,
+      `## NN Synchronization: Origin ${i}\nalias:: ${alias}\norigin_uri:: ../origin\nkind:: folder\nstatus:: active\n`,
   )
   .join('\n')}`
 

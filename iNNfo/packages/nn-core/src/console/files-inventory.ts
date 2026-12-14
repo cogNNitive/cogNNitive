@@ -377,7 +377,7 @@ export function buildOrigins(
     alias: string
     origin: string
     kind: 'file' | 'folder'
-    state: 'active' | 'paused'
+    status: 'active' | 'paused'
   }>,
   inventory: FileInventoryEntry[],
 ): OriginDescriptor[] {
@@ -409,7 +409,7 @@ export function buildOrigins(
     alias: s.alias,
     origin: s.origin,
     kind: s.kind,
-    state: s.state,
+    state: s.status,
     files: (byAlias.get(s.alias) ?? []).sort(),
   }))
   for (const id of [...adhoc.keys()].sort()) {

@@ -72,7 +72,7 @@ async function requestRow(id: string, fields: Record<string, string | number>): 
   // The test speaks the runner's vocabulary (`value`, `outcome`); the concept stores them as
   // `requested_value` and `requested_outcome` so an action's own field names stay free.
   const { value, outcome, ...rest } = fields
-  const to: Record<string, string | number> = { request_status: 'pending', ...rest }
+  const to: Record<string, string | number> = { status: 'pending', ...rest }
   if (value !== undefined) to['requested_value'] = value
   if (outcome !== undefined) to['requested_outcome'] = outcome
   const written = await writeProposedChangeset(root, {

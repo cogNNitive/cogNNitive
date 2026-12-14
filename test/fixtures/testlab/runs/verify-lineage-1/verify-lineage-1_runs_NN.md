@@ -24,7 +24,7 @@ procedure:: kNNowledge/TestLab_procedures_TestLab_procedures_NN.md
 def_rev:: V_0-3-0
 params:: "{}"
 seq:: 9
-state:: open
+status:: open
 
 # NN Step Run
 

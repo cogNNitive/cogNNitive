@@ -123,7 +123,7 @@ function recordRun({
     : ''
   writeFileSync(
     join(dir, `${run}_runs_NN.md`),
-    `---\nlevel: 3\ntitle: "${run}"\nclosed: true\n---\n\n# NN Procedure Run\n## NN Procedure Run: ${run}\nslug:: ${run}\nprocedure:: ${procedure}\nparams:: ${JSON.stringify(JSON.stringify({ name }))}\nseq:: 8\nstate:: ${state}\n\n# NN Step Run\n\n## NN Step Run: Generate and Verify the Package\nslug:: generate-and-verify-the-package\nstatus:: done\nattempt:: 1\nnext:: showcase-check\n${showcaseRows}\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: runs/${run}/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n${showcaseArtifact}`,
+    `---\nlevel: 3\ntitle: "${run}"\nclosed: true\n---\n\n# NN Procedure Run\n## NN Procedure Run: ${run}\nslug:: ${run}\nprocedure:: ${procedure}\nparams:: ${JSON.stringify(JSON.stringify({ name }))}\nseq:: 8\nstatus:: ${state}\n\n# NN Step Run\n\n## NN Step Run: Generate and Verify the Package\nslug:: generate-and-verify-the-package\nstatus:: done\nattempt:: 1\nnext:: showcase-check\n${showcaseRows}\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: runs/${run}/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n${showcaseArtifact}`,
   )
 }
 
@@ -496,7 +496,7 @@ test('mixed-case bluepriNNt preserves canonical directory name and versions.json
   writeFileSync(join(runDir, 'outputs', 'showcase-report', 'showcase-report.md'), 'shown\n')
   writeFileSync(
     join(runDir, 'pkg-mixed_runs_NN.md'),
-    `---\nlevel: 3\ntitle: "pkg-mixed"\nclosed: true\n---\n\n# NN Procedure Run\n## NN Procedure Run: pkg-mixed\nslug:: pkg-mixed\nprocedure:: bluepriNNt:domainn/procedures/package_domain_as_blueprint_procedures_NN.md\nparams:: ${JSON.stringify(JSON.stringify({ name: bpName }))}\nseq:: 8\nstate:: completed\n\n# NN Step Run\n\n## NN Step Run: Showcase Check\nslug:: showcase-check\nstatus:: done\nattempt:: 1\n\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: runs/pkg-mixed/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: runs/pkg-mixed/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`,
+    `---\nlevel: 3\ntitle: "pkg-mixed"\nclosed: true\n---\n\n# NN Procedure Run\n## NN Procedure Run: pkg-mixed\nslug:: pkg-mixed\nprocedure:: bluepriNNt:domainn/procedures/package_domain_as_blueprint_procedures_NN.md\nparams:: ${JSON.stringify(JSON.stringify({ name: bpName }))}\nseq:: 8\nstatus:: completed\n\n# NN Step Run\n\n## NN Step Run: Showcase Check\nslug:: showcase-check\nstatus:: done\nattempt:: 1\n\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: runs/pkg-mixed/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: runs/pkg-mixed/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`,
   )
 
   const oldArchive = `${slug}_V_0-37-0.zip`

@@ -146,8 +146,8 @@ export interface ProcedureGraph {
 }
 
 /**
- * The stored lifecycle of a run (design §3.1). The header holds `state`; the tools return the
- * fold's derived `RunStatus`, which reports `paused` when `state` is `paused`.
+ * The stored lifecycle of a run (design §3.1). The header holds `status`; the tools return the
+ * fold's derived `RunStatus`, which reports `paused` when `status` is `paused`.
  */
 export type RunStateValue = 'open' | 'paused' | 'completed' | 'failed' | 'cancelled'
 

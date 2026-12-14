@@ -1408,8 +1408,8 @@ describe('procedure runner UX (standalone console)', () => {
       assert.deepEqual(Object.keys(fields).sort(), [
         'action',
         'base_seq',
-        'request_status',
         'requested_outcome',
+        'status',
         'step',
       ])
     })
@@ -1433,7 +1433,7 @@ def_rev:: V_1-0-0
 params:: "{\\"batch\\":\\"b1\\"}"
 procedure:: ${FILE}
 seq:: 9
-state:: open
+status:: open
 
 # NN Step Run
 ## NN Step Run: Transcribe
@@ -1460,7 +1460,7 @@ step:: transcribe
 # NN Step Request
 ## NN Step Request: q-001
 slug:: q-001
-request_status:: stale
+status:: stale
 action:: complete
 step:: review
 base_seq:: 3
