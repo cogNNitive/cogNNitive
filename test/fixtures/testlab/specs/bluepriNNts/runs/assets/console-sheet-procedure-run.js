@@ -1,18 +1,18 @@
-/* executions/assets/console-sheet-procedure-execution.js - the Procedure Execution custom sheet.
-   Delegates to nnProcedureStepper.mountExecutionSheet so opening an execution inside the
-   Procedures -> Executions view or opening a Procedure Execution card in Knowledge renders
+/* runs/assets/console-sheet-procedure-run.js - the Procedure Run custom sheet.
+   Delegates to nnProcedureStepper.mountRunSheet so opening a run inside the
+   Procedures -> Runs view or opening a Procedure Run card in Knowledge renders
    the same interactive walk (spine, step list, Your Turn controls, deliverables, projection). */
 
 /* global registerSheet */
 registerSheet({
-  id: 'procedure-execution',
-  title: 'Execution',
+  id: 'procedure-run',
+  title: 'Run',
   unit: 'element',
-  concept: 'Procedure Execution',
+  concept: 'Procedure Run',
   order: 90,
   mount: function (ctx) {
     var stepper = typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null
-    if (!stepper || typeof stepper.mountExecutionSheet !== 'function') {
+    if (!stepper || typeof stepper.mountRunSheet !== 'function') {
       var doc = ctx.doc || ctx.container.ownerDocument
       var empty = doc.createElement('p')
       empty.className = 'empty-state'
@@ -20,6 +20,6 @@ registerSheet({
       ctx.container.appendChild(empty)
       return { onShow: function () {} }
     }
-    return stepper.mountExecutionSheet(ctx) || { onShow: function () {} }
+    return stepper.mountRunSheet(ctx) || { onShow: function () {} }
   },
 })

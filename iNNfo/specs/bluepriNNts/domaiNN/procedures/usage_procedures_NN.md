@@ -18,7 +18,7 @@ tags:: [procedure, domain, packaging]
 
 Covers checking a domaiNN root and packaging one bluepriNNt owned by that domaiNN. It does not cover the content of the knowledge documents the domaiNN holds. Start when an owned bluepriNNt is ready to become a portable package.
 
-### NN Work: Check the Domain Root
+### NN Step: Check the Domain Root
 slug:: check-the-domain-root
 step_type:: task
 next:: @start-the-packaging-procedure
@@ -29,7 +29,7 @@ executor:: agent
 scope:: internal
 Run `check_domain` on the domaiNN. Its root document `domaiNN_NN.md` indexes the knowledge documents, and each document resolves the bluepriNNt it follows. Fix the issues reported by the check before packaging.
 
-### NN Work: Start the Packaging Procedure
+### NN Step: Start the Packaging Procedure
 slug:: start-the-packaging-procedure
 step_type:: task
 input:: @domain-root
@@ -58,4 +58,4 @@ summary:: The `domaiNN_NN.md` document at the root of the domaiNN.
 slug:: packaging-run
 kind:: file
 required:: false
-summary:: The run of `package-domain-as-blueprint` recorded under `executions/`.
+summary:: The run of `package-domain-as-blueprint` recorded under `runs/`.

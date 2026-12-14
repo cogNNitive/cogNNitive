@@ -125,9 +125,9 @@ title: "Greeting"
 slug:: fill-greeting
 short_name:: Fill the greeting
 
-# NN Work
+# NN Step
 
-## NN Work: Capture
+## NN Step: Capture
 
 slug:: capture
 executor:: human
@@ -136,19 +136,19 @@ executor:: human
 const RUN = `---
 level: 3
 parent_spec:
-  name: "executions"
-  url: "https://example.invalid/executions/spec_NN.md"
+  name: "runs"
+  url: "https://example.invalid/runs/spec_NN.md"
 knowledge_version: "V_1-0-0"
 title: "doc-1"
 ---
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
 
-# NN Procedure Execution
+# NN Procedure Run
 
-## NN Procedure Execution: doc-1
+## NN Procedure Run: doc-1
 slug:: doc-1
 procedure:: procedures/greeting_procedures_NN.md
 def_rev:: V_1-0-0
@@ -200,7 +200,7 @@ describe('the exporter feeds the capture step its template', () => {
     write('kNNowledge/schema_demo_NN.md', SCHEMA)
     write('templates/greeting_template.md', 'Hola, {{display_name}}\n')
     write('procedures/greeting_procedures_NN.md', PROCEDURE)
-    write('executions/doc-1/doc-1_executions_NN.md', RUN)
+    write('runs/doc-1/doc-1_runs_NN.md', RUN)
   })
 
   afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -208,7 +208,7 @@ describe('the exporter feeds the capture step its template', () => {
   it('puts the template and instance on the run the console renders', () => {
     const graphs = exportRuns([
       'procedures/greeting_procedures_NN.md',
-      'executions/doc-1/doc-1_executions_NN.md',
+      'runs/doc-1/doc-1_runs_NN.md',
       'kNNowledge/catalog_demo_NN.md',
       'kNNowledge/instance_demo_NN.md',
       'kNNowledge/schema_demo_NN.md',
@@ -234,7 +234,7 @@ describe('the exporter feeds the capture step its template', () => {
 
   it('leaves the run without a template when the procedure names none', () => {
     write(
-      'executions/doc-2/doc-2_executions_NN.md',
+      'runs/doc-2/doc-2_runs_NN.md',
       RUN.replace('doc-1', 'doc-2').replace(
         /params:: .*/,
         'params:: {"instance":"instance_demo@greeting-1"}',
@@ -242,7 +242,7 @@ describe('the exporter feeds the capture step its template', () => {
     )
     const graphs = exportRuns([
       'procedures/greeting_procedures_NN.md',
-      'executions/doc-2/doc-2_executions_NN.md',
+      'runs/doc-2/doc-2_runs_NN.md',
       'kNNowledge/catalog_demo_NN.md',
       'kNNowledge/instance_demo_NN.md',
       'kNNowledge/schema_demo_NN.md',

@@ -17,21 +17,21 @@ slots:
 ## NN Procedure: Create a Series
 slug:: create-series
 
-### NN Work: State the premise
+### NN Step: State the premise
 slug:: state-the-premise
 step_type:: decision
 executor:: human
 decision:: Define the series premise, audience, and target tone for {series} ({title}, {language}).
 next:: @create-the-series-folders
 
-### NN Work: Create the series folders
+### NN Step: Create the series folders
 slug:: create-the-series-folders
 step_type:: task
 executor:: agent
 output:: @series-folders
 next:: @write-the-series-element
 
-### NN Work: Write the Series element
+### NN Step: Write the Series element
 slug:: write-the-series-element
 step_type:: task
 executor:: agent
@@ -39,26 +39,26 @@ input:: @series-folders
 output:: @series-document
 next:: @declare-the-scene-kinds
 
-### NN Work: Declare the Scene Kinds
+### NN Step: Declare the Scene Kinds
 slug:: declare-the-scene-kinds
 step_type:: task
 executor:: agent
 input:: @series-document
 next:: @write-the-chrome-for-each-language
 
-### NN Work: Write the Chrome for each language
+### NN Step: Write the Chrome for each language
 slug:: write-the-chrome-for-each-language
 step_type:: task
 executor:: agent
 next:: @define-the-series-presets
 
-### NN Work: Define the series Presets
+### NN Step: Define the series Presets
 slug:: define-the-series-presets
 step_type:: task
 executor:: agent
 next:: @validate-with-the-pre-compile-guard
 
-### NN Work: Validate with the pre-compile guard
+### NN Step: Validate with the pre-compile guard
 slug:: validate-with-the-pre-compile-guard
 step_type:: task
 executor:: engine
@@ -66,7 +66,7 @@ command:: node -e "const fs=require('fs');fs.mkdirSync('staging',{recursive:true
 output:: @pre-compile-report
 next:: @fix-the-reported-findings
 
-### NN Work: Fix the reported findings
+### NN Step: Fix the reported findings
 slug:: fix-the-reported-findings
 step_type:: decision
 executor:: human
@@ -74,13 +74,13 @@ decision:: Accept the pre-compile guard validation for series {series} or reques
 input:: @pre-compile-report
 next:: [@approve-series, @adjust-series]
 
-### NN Work: Approve the series
+### NN Step: Approve the series
 slug:: approve-series
 step_type:: task
 executor:: agent
 condition:: outcome == approve
 
-### NN Work: Adjust the series
+### NN Step: Adjust the series
 slug:: adjust-series
 step_type:: task
 executor:: agent

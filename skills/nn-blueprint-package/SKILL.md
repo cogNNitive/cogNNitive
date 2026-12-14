@@ -28,7 +28,7 @@ It **does not decide where to host the output.** Where a published directory liv
 
 ## 0c. Run the procedures
 
-The steps live in one place: two procedures every domaiNN carries in its `domaiNN` core bluepriNNt (`list_blueprint_procedures` with `blueprint_name: domaiNN` lists both). This skill does not repeat them. Start each with `procedure_start` (`params: { name: <owned bluepriNNt> }`) and record each step with `procedure_record`; the runs under `executions/` are the evidence.
+The steps live in one place: two procedures every domaiNN carries in its `domaiNN` core bluepriNNt (`list_blueprint_procedures` with `blueprint_name: domaiNN` lists both). This skill does not repeat them. Start each with `procedure_start` (`params: { name: <owned bluepriNNt> }`) and record each step with `procedure_record`; the runs under `runs/` are the evidence.
 
 1. `package-domain-as-blueprint`: from the declared structure to a candidate (`generate`) and its Showcase Check, the review gate the author answers. It completes only when the showcase check passes.
 2. `publish-blueprint-package`: delivers that candidate with `publish`, to the curated catalog as a pull request or to a third-party host as an upload list. `publish` refuses (`GATE_NOT_PASSED`) unless a completed run of the first procedure recorded the candidate's digest and a passing showcase check.

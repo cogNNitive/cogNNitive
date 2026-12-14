@@ -4,8 +4,8 @@ spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNf
 knowledge_slug: "topology-mesh-running"
 level: 3
 parent_spec:
-  name: "executions"
-  url: "specs/bluepriNNts/executions/spec_NN.md"
+  name: "runs"
+  url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-3-0"
 blueprint_version: "V_0-7-0"
 title: "topology-mesh-running"
@@ -13,12 +13,12 @@ title: "topology-mesh-running"
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
   * [[Step Run]]
 
-# NN Procedure Execution
+# NN Procedure Run
 
-## NN Procedure Execution: topology-mesh-running
+## NN Procedure Run: topology-mesh-running
 slug:: topology-mesh-running
 procedure:: kNNowledge/TestLab_topology_mesh_NN.md
 def_rev:: V_0-4-0

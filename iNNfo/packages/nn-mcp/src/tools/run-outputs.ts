@@ -9,10 +9,10 @@ import { fail } from './procedure-state.js'
 import type { FoldedRun, ToolError } from './procedure-state.js'
 
 /**
- * Private run outputs (executions spec, "Artifacts"): the deliverable a person writes for a
+ * Private run outputs (runs spec, "Artifacts"): the deliverable a person writes for a
  * step's `file` output travels with the completion, as `requested_outputs` on a `complete`
  * Step Request or as the `outputs` argument of `procedure_record`. The runner keeps it private
- * to the run, at `executions/<run>/outputs/<slug>/<name>`, and records the artifact row in the
+ * to the run, at `runs/<run>/outputs/<slug>/<name>`, and records the artifact row in the
  * same atomic changeset as the completion. An artifact that declares `at` is written at that
  * path instead, its slots filled from the run params. Either path must pass the containment
  * rule of `resolveArtifactPath` (relative and inside the domaiNN), checked for every output
@@ -169,7 +169,7 @@ export function stageOutputs(
     const resolved = resolveArtifactPath(
       root,
       slug,
-      declaredAt ?? `executions/${f.run.id}/outputs/${slug}/${outputFileName(slug, name)}`,
+      declaredAt ?? `runs/${f.run.id}/outputs/${slug}/${outputFileName(slug, name)}`,
     )
     if ('ok' in resolved) return resolved
     const path = resolved.path

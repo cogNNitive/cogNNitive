@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
@@ -34,7 +35,7 @@ import { readHandoff } from './run-handoff.js'
 import type { RunHandoff } from './run-handoff.js'
 
 /**
- * Reading side of the procedure runner (design §3.3): a run is an `executions` instance
+ * Reading side of the procedure runner (design §3.3): a run is a `runs` instance
  * model; its state is never stored twice, it is folded from its own rows by nn-core
  * `foldRun` against the graph nn-core `procedureGraph` reads from the procedure model.
  * Nothing here writes.
@@ -167,6 +168,17 @@ export interface RunRecord extends RunModel {
   closed: boolean
 }
 
+export const LEGACY_EXECUTIONS_DETAIL =
+  'This domaiNN uses the retired executions/ layout (or Procedure Execution documents). Hard cutover replaced executions/ with runs/. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>` to import sealed history into a fresh domaiNN.'
+
+/** True when `root` still carries legacy `executions/` or `specs/bluepriNNts/executions/`. */
+export function hasLegacyExecutionsDomain(root: string): boolean {
+  return (
+    existsSync(join(root, 'executions')) ||
+    existsSync(join(root, 'specs', 'bluepriNNts', 'executions'))
+  )
+}
+
 /**
  * Reads a run instance model: its header and its step and artifact rows. `index` is a domain
  * index built for `root` earlier in the same tool call (see `findKnowledgeFile`), so a sweep
@@ -185,10 +197,23 @@ export async function readRun(
   } catch {
     file = null
   }
-  if (!file) return fail('RUN_NOT_FOUND', `No run "${run}" exists in this domaiNN.`)
+  if (!file) {
+    if (hasLegacyExecutionsDomain(root)) {
+      return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+    }
+    return fail('RUN_NOT_FOUND', `No run "${run}" exists in this domaiNN.`)
+  }
   const model = parseKnowledge(await readFile(file, 'utf-8'))
   const runModel = runModelOf(model)
-  if (!runModel) return fail('RUN_NOT_FOUND', `"${run}" is not a Procedure Execution.`)
+  if (!runModel) {
+    if (
+      hasLegacyExecutionsDomain(root) ||
+      (model.elements.get('Procedure Execution') ?? []).length > 0
+    ) {
+      return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+    }
+    return fail('RUN_NOT_FOUND', `"${run}" is not a Procedure Run.`)
+  }
   return {
     ok: true,
     run: {

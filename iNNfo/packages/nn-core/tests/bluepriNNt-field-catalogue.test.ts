@@ -91,8 +91,8 @@ describe('Task 2.2: Shipped Field Catalogue and Blueprint Conventions', () => {
       }
     }
     const composed = resolveBlueprintSchema(shellSpec, resolver)
-    const workConcept = composed.schema.concepts.find((c) => c.name.toLowerCase() === 'work')
-    expect(workConcept?.fields?.some((f) => f.name.toLowerCase() === 'tags')).toBe(true)
+    const stepConcept = composed.schema.concepts.find((c) => c.name.toLowerCase() === 'step')
+    expect(stepConcept?.fields?.some((f) => f.name.toLowerCase() === 'tags')).toBe(true)
   })
 
   it('no Tags concept in the container bluepriNNt', async () => {

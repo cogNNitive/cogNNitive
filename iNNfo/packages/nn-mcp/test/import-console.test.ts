@@ -25,7 +25,7 @@ const SLOW = { timeout: 180_000 }
 const REPO = join(import.meta.dirname!, '..', '..', '..', '..')
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
 const CONSOLE_DIR = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'console')
-const EXECUTIONS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'executions', 'spec_NN.md')
+const RUNS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'runs', 'spec_NN.md')
 const req = createRequire(import.meta.url)
 
 const scratch: string[] = []
@@ -37,9 +37,9 @@ function makeDomain(prefix: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)))
   scratch.push(dir)
   cpSync(FIXTURE, dir, { recursive: true })
-  mkdirSync(join(dir, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(dir, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(dir, EXECUTIONS_SPEC)
+  mkdirSync(join(dir, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(dir, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(dir, RUNS_SPEC)
   return dir
 }
 
@@ -189,7 +189,7 @@ describe('import_console', SLOW, () => {
         'ana',
       ),
     )
-    const before = await snapshot(join(root, 'executions'))
+    const before = await snapshot(join(root, 'runs'))
 
     const res = ok(await importConsole(root, { path: file }))
     expect(res).toMatchObject({ applied: false, author: 'ana', drafts: 2 })
@@ -230,7 +230,7 @@ describe('import_console', SLOW, () => {
     expect(res.would_start).toEqual([{ procedure: 'review', params: { doc: 'guide' }, run: 'r2' }])
     expect(res.requests).toEqual([])
     expect(res.runs_started).toEqual([])
-    expect(await snapshot(join(root, 'executions'))).toEqual(before)
+    expect(await snapshot(join(root, 'runs'))).toEqual(before)
     expect(ok(await procedurePending(root, { run: 'r1' })).requests).toEqual([])
     expect(res.next_steps).toMatchObject({ approve: { tool: 'import_console' } })
   })
@@ -269,7 +269,7 @@ describe('import_console', SLOW, () => {
     // The run the person asked for exists, with the reviewer as its actor.
     const r2 = ok(await procedureState(root, { run: 'r2' }))
     expect(r2.params).toMatchObject({ doc: 'guide' })
-    expect(existsSync(join(root, 'executions', 'r2'))).toBe(true)
+    expect(existsSync(join(root, 'runs', 'r2'))).toBe(true)
     const csText = await readFile(join(root, res.changeset as string), 'utf-8')
     expect(csText).toMatch(/^status: applied$/m)
   })
@@ -609,8 +609,8 @@ describe('run requests carried by a changeset', () => {
     expect(first.runs_started[0]!['already_started']).toBeUndefined()
     expect(first.runs_started[1]).toEqual({ procedure: 'review', run: 'direct-r2', ok: true })
     const derivedId = first.runs_started[0]!['run'] as string
-    expect(existsSync(join(root, 'executions', derivedId))).toBe(true)
-    expect(existsSync(join(root, 'executions', 'direct-r2'))).toBe(true)
+    expect(existsSync(join(root, 'runs', derivedId))).toBe(true)
+    expect(existsSync(join(root, 'runs', 'direct-r2'))).toBe(true)
 
     const again = ok(await importConsole(root, { path: file, apply: true }))
     expect(again.changeset).toBeNull()
@@ -666,7 +666,7 @@ describe('run requests carried by a changeset', () => {
       { procedure: 'review', run: runId, ok: true },
       { procedure: 'review', run: runId, ok: true, already_started: true },
     ])
-    const runs = (await readdir(join(root, 'executions'))).sort()
+    const runs = (await readdir(join(root, 'runs'))).sort()
     expect(runs).toEqual(['r1', runId].sort())
   })
 
@@ -690,6 +690,6 @@ describe('run requests carried by a changeset', () => {
     )
     const res = ok(await importConsole(root, { path: file, apply: true }))
     expect(res.runs_started).toEqual([])
-    expect(existsSync(join(root, 'executions', 'ghost-run'))).toBe(false)
+    expect(existsSync(join(root, 'runs', 'ghost-run'))).toBe(false)
   })
 })

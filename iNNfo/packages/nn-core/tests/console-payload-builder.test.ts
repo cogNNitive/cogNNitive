@@ -63,12 +63,12 @@ price:: 5000
   })
 
   it('carries the declared blueprint structure, and omits it for content blueprints', () => {
-    // `executions` is `ownership: authored` and still structure: the criterion is the
+    // `runs` is `ownership: authored` and still structure: the criterion is the
     // blueprint's declaration, never its ownership.
     const structural = buildConsolePayload({
       content:
-        '---\ntitle: "Run"\nknowledge_version: "V_1-0-0"\nparent_spec:\n  name: "executions"\n  url: "https://example.com/executions.md"\n---\n\n# NN Procedure Execution\n## NN Procedure Execution: Run\nslug:: run\n',
-      path: 'executions/run/Run_executions_NN.md',
+        '---\ntitle: "Run"\nknowledge_version: "V_1-0-0"\nparent_spec:\n  name: "runs"\n  url: "https://example.com/runs.md"\n---\n\n# NN Procedure Run\n## NN Procedure Run: Run\nslug:: run\n',
+      path: 'runs/run/Run_runs_NN.md',
     })
     expect(structural.model.meta.structure).toBe('members')
     expect(structural.model.meta.ownership).toBe('authored')

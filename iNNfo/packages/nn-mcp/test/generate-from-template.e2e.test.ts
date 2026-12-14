@@ -254,7 +254,7 @@ describe('the generic procedure, end to end', () => {
       }),
     )
     const rendered = ok(await renderTemplate(domain, { run: 'doc-1', step: 'render' }))
-    expect(rendered.path.startsWith('executions/doc-1/outputs/')).toBe(true)
+    expect(rendered.path.startsWith('runs/doc-1/outputs/')).toBe(true)
 
     ok(
       await procedureRecord(domain, {

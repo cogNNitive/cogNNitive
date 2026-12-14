@@ -15,7 +15,7 @@ category:: audit
 summary:: Deterministic multi-group gate validating working tree hygiene, version squares, manifest parity, orchestrator lines, and test suites.
 The procedure is carried out by the `nn-dev-development` agent skill. It covers the integrity gate run before a merge, not the release that follows it.
 
-### NN Work: Run the integrity gate
+### NN Step: Run the integrity gate
 slug:: run-the-integrity-gate
 step_type:: task
 executor:: agent

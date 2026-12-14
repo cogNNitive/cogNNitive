@@ -403,14 +403,14 @@ slug:: plantilla
     const payloadAcme = buildConsolePayload({
       content: docAcme,
       modelId: 'entregable-acme',
-      path: 'executions/run-1/outputs/entregable-acme_NN.md',
+      path: 'runs/run-1/outputs/entregable-acme_NN.md',
       changesets,
     })
 
     const payloadGlobex = buildConsolePayload({
       content: docGlobex,
       modelId: 'entregable-globex',
-      path: 'executions/run-2/outputs/entregable-globex_NN.md',
+      path: 'runs/run-2/outputs/entregable-globex_NN.md',
       changesets,
     })
 

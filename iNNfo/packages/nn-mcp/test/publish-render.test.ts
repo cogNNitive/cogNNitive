@@ -40,7 +40,7 @@ summary:: Render one instance and publish the reviewed result.
 
 Covers one render and its publication.
 
-### NN Work: Render
+### NN Step: Render
 slug:: render
 step_type:: task
 next:: @review
@@ -50,7 +50,7 @@ output:: @deliverable
 
 Render the instance with the template.
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -193,14 +193,7 @@ describe('publish_render', () => {
     const state = await procedureRecord(domain, { run: 'pub-1', action: 'finish', actor: 'human' })
     expect((state as { state?: { status?: string } }).state?.status).toBe('completed')
 
-    const written = join(
-      domain,
-      'executions',
-      'pub-1',
-      'outputs',
-      'deliverable',
-      'sheet_V_1-0-0.md',
-    )
+    const written = join(domain, 'runs', 'pub-1', 'outputs', 'deliverable', 'sheet_V_1-0-0.md')
     await writeFile(written, 'tampered\n')
 
     const refused = await publishRender(domain, { run: 'pub-1' })

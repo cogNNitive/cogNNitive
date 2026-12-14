@@ -3,12 +3,21 @@ import type { GraphDiagnostic } from './types.js'
 
 /**
  * The structure every procedure document keeps: exactly one `Procedure` element, which is the
- * procedure's header, and every `Work` step nested under it. Kept apart from `procedureGraph`,
+ * procedure's header, and every `Step` nested under it. Kept apart from `procedureGraph`,
  * which only needs the steps, so a model that is not a procedure document can still be walked.
  */
 export function procedureDocumentDiagnostics(model: ParsedKnowledge): GraphDiagnostic[] {
   const headers = model.elements.get('Procedure') ?? []
   const diagnostics: GraphDiagnostic[] = []
+  const legacyWork = model.elements.get('Work') ?? []
+  if (legacyWork.length > 0) {
+    diagnostics.push({
+      code: 'LEGACY_WORK_STEP',
+      severity: 'error',
+      detail:
+        'Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run `migrate-domain.js --procedure-steps` for standalone procedures with no run history, or `migrate-domain.js --import-as-source` for domains with run history).',
+    })
+  }
   if (headers.length !== 1) {
     diagnostics.push({
       code: 'PROCEDURE_HEADER_COUNT',
@@ -18,7 +27,7 @@ export function procedureDocumentDiagnostics(model: ParsedKnowledge): GraphDiagn
     return diagnostics
   }
   const header = headers[0]
-  for (const step of model.elements.get('Work') ?? []) {
+  for (const step of model.elements.get('Step') ?? []) {
     const parent = step.parentElement
     const nested =
       parent !== undefined &&
@@ -26,10 +35,10 @@ export function procedureDocumentDiagnostics(model: ParsedKnowledge): GraphDiagn
       (parent.slug ?? parent.name) === (header.slug ?? header.name)
     if (!nested)
       diagnostics.push({
-        code: 'WORK_NOT_UNDER_PROCEDURE',
+        code: 'STEP_NOT_UNDER_PROCEDURE',
         severity: 'error',
         step: step.slug ?? '',
-        detail: `Work "${step.name}" is not nested under the Procedure "${header.name}"; write it as a ### NN Work: heading below it.`,
+        detail: `Step "${step.name}" is not nested under the Procedure "${header.name}"; write it as a ### NN Step: heading below it.`,
       })
   }
   return diagnostics

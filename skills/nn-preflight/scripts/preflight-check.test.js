@@ -2507,7 +2507,7 @@ agent-bootstrap:
       'sources',
       'artifacts',
       'procedures',
-      'executions',
+      'runs',
       'blank',
     ]
     const manifestContent = `---
@@ -3012,6 +3012,39 @@ agent-bootstrap:
       console.log(
         '✔ a corrupt state file is set aside and the check fails; legacy state is ignored',
       )
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
+  // Test 46: auditDomain detects legacy executions/ domain and NN Work: procedures (#1535)
+  {
+    const { auditDomain } = require('./domain-audit.js')
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-legacy-1535-'))
+    try {
+      const blueprintsDir = path.join(tmpDir, '.agents', 'bluepriNNts')
+      fs.mkdirSync(blueprintsDir, { recursive: true })
+      fs.writeFileSync(
+        path.join(tmpDir, 'domaiNN_NN.md'),
+        '---\nlevel: 3\nparent_spec:\n  name: domaiNN\n---\n',
+      )
+      fs.mkdirSync(path.join(tmpDir, 'executions', 'r1'), { recursive: true })
+      fs.writeFileSync(
+        path.join(tmpDir, 'review_procedures_NN.md'),
+        '---\nlevel: 3\nparent_spec:\n  name: procedures\n---\n# NN Procedure\n## NN Procedure: Review\nslug:: review\n### NN Work: Draft\nslug:: draft\n',
+      )
+      const res = auditDomain(tmpDir, { blueprintsDir })
+      const execBlocker = res.items.find((i) => i.code === 'LEGACY_EXECUTIONS_DOMAIN')
+      const workBlocker = res.items.find((i) => i.code === 'LEGACY_WORK_STEP')
+      assert.ok(execBlocker && execBlocker.status === 'blocker')
+      assert.ok(
+        execBlocker.detail.includes('migrate-domain.js') &&
+          execBlocker.detail.includes('--import-as-source'),
+      )
+      assert.ok(workBlocker && workBlocker.status === 'blocker')
+      assert.ok(workBlocker.detail.includes('--procedure-steps'))
+      assert.strictEqual(res.summary.legacyBlockers, 2)
+      console.log('✔ auditDomain flags legacy executions/ and NN Work: procedures as blockers')
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }

@@ -94,27 +94,27 @@ title: "Review"
 ## NN Procedure: Review
 slug:: review-procedure
 
-# NN Work
+# NN Step
 
-## NN Work: Draft
+## NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
 next:: @review
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
 decision:: Approve the draft?
 next:: [@publish, @rework]
 
-## NN Work: Publish
+## NN Step: Publish
 slug:: publish
 step_type:: task
 condition:: outcome == approve
 
-## NN Work: Rework
+## NN Step: Rework
 slug:: rework
 step_type:: task
 condition:: outcome == decline

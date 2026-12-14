@@ -35,15 +35,15 @@ title: "Fill the greeting"
 slug:: fill-greeting
 short_name:: Fill the greeting
 
-# NN Work
+# NN Step
 
-## NN Work: Capture
+## NN Step: Capture
 
 slug:: capture
 step_type:: task
 executor:: human
 
-## NN Work: Render
+## NN Step: Render
 
 slug:: render
 step_type:: task
@@ -118,7 +118,7 @@ function payload() {
           runs: [
             {
               id: 'doc-1',
-              file: 'executions/doc-1/doc-1_executions_NN.md',
+              file: 'runs/doc-1/doc-1_runs_NN.md',
               closed: false,
               defRev: 'V_1-0-0',
               params: {

@@ -1,4 +1,4 @@
-/***** Procedures View: Top tabs (Definition / Executions / Pending) + Generic tables *****/
+/***** Procedures View: Top tabs (Definition / Runs / Pending) + Generic tables *****/
 .nn-procedure-tree-view {
   --ptv-row: 44px;
   --ptv-rail: 168px;
@@ -13,7 +13,7 @@
   gap: 14px;
 }
 
-/* ---------- Top horizontal tabs (Definition / Executions / Pending) ---------- */
+/* ---------- Top horizontal tabs (Definition / Runs / Pending) ---------- */
 .nn-procedure-tree-view .ptv-top-tabs {
   display: flex;
   align-items: center;

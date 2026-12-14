@@ -4,7 +4,7 @@
  * scripts/check-procedures-runnable.mjs
  *
  * Every shipped procedure document is well formed and runnable. Well formed is nn-core's
- * `procedureDocumentDiagnostics`: exactly one `Procedure` header with every `Work` nested
+ * `procedureDocumentDiagnostics`: exactly one `Procedure` header with every `Step` nested
  * under it. Runnable is nn-core's `procedureGraph`, the parser the procedure runner itself
  * uses (`procedure_start`, `procedure_state`), reporting no error. A procedure that breaks
  * either (no header, a loose step, no `slug::`, a `next` to a step that is not one, two
@@ -161,7 +161,7 @@ if (
     console.error(
       '\nA procedure document holds one `## NN Procedure:` header with every step nested',
     )
-    console.error('under it as `### NN Work:`; every step carries `slug::`, `next::` names `@slug`')
+    console.error('under it as `### NN Step:`; every step carries `slug::`, `next::` names `@slug`')
     console.error(
       'addresses of steps of the same document, there is one start, and no unguarded loop.',
     )

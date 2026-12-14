@@ -144,6 +144,15 @@ node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --p
 ```
 Only the `call::` lines change. Hydrated packages under `specs/` are refreshed by hydration, not by this rewrite. An `UNRESOLVED` line names a call whose target is missing or declares no Procedure slug, or whose Procedure slug another document of the same folder also declares (`ambiguous`, often a leftover `example-procedure`): give each document its own slug, then rerun. Present the dry run and get consent before `--apply`.
 
+## Procedure steps (`Work` -> `Step`)
+
+For standalone procedure documents (`*_procedures_NN.md`) with **no run history** (when updating a domain that has no legacy `executions/` folder), rewrite `## NN Work:` / `### NN Work:` headings and `work-roles` / `work-tools` / `work-artifacts` matrix declarations to `Step` and `step-*`:
+```bash
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps          # dry run
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps --apply  # write
+```
+If the domain carries run history (`executions/`), do **not** migrate in place — use `--import-as-source` below so sealed audit history stays intact. Present the dry run and get consent before `--apply`.
+
 ---
 
 ## Old or broken domain: create a new domain

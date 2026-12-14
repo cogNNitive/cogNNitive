@@ -4,8 +4,8 @@ spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNf
 knowledge_slug: "verify-lineage-1"
 level: 3
 parent_spec:
-  name: "executions"
-  url: "specs/bluepriNNts/executions/spec_NN.md"
+  name: "runs"
+  url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-3-0"
 blueprint_version: "V_0-7-0"
 title: "verify-lineage-1"
@@ -13,12 +13,12 @@ title: "verify-lineage-1"
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
   * [[Step Run]]
 
-# NN Procedure Execution
+# NN Procedure Run
 
-## NN Procedure Execution: verify-lineage-1
+## NN Procedure Run: verify-lineage-1
 slug:: verify-lineage-1
 procedure:: kNNowledge/TestLab_procedures_TestLab_procedures_NN.md
 def_rev:: V_0-3-0

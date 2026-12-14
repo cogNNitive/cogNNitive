@@ -126,11 +126,11 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     const content = getCanonicalSpecContent('procedures')
     expect(content).not.toBeNull()
     expect(content).toContain('# NN Concept Definition')
-    expect(content).toContain('## NN Concept Definition: Work')
+    expect(content).toContain('## NN Concept Definition: Step')
 
     const schema = resolveBlueprintSchema(content!, () => null)
     expect(schema.schema.concepts.map((c) => c.name)).toEqual(
-      expect.arrayContaining(['Work', 'Artifact', 'Tools', 'Roles']),
+      expect.arrayContaining(['Step', 'Artifact', 'Tools', 'Roles']),
     )
   })
 

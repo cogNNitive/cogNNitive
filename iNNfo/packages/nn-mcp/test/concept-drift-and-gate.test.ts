@@ -172,9 +172,9 @@ knowledge_version: "V_0-1-0"
 title: "Cross Template Model"
 ---
 
-# NN Work
+# NN Step
 
-## NN Work: Customer Onboarding
+## NN Step: Customer Onboarding
 output_status:: pending
 `
       const modelPath = join(rootDir, 'models', 'Cross_V_0-1-0_NN.md')
@@ -191,7 +191,7 @@ output_status:: pending
       const crossWarning = result.warnings.find(
         (w) =>
           w.code === 'CONCEPT_DRIFT_WARNING' &&
-          (w.message.includes('procedures') || w.message.includes('Work')),
+          (w.message.includes('procedures') || w.message.includes('Step')),
       )
       expect(crossWarning).toBeDefined()
       expect(crossWarning?.message).toMatch(/procedures/i)

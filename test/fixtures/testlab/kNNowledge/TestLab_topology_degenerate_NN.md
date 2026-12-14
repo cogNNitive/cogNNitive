@@ -18,14 +18,14 @@ summary:: Steps with no prose, no decision question, no executor and no artifact
 Every optional field is absent. A view that assumes a description, a decision or an executor
 exists throws here instead of degrading.
 
-### NN Work: Bare Task
+### NN Step: Bare Task
 slug:: bare-task
 step_type:: task
 condition:: outcome == repeat
 next:: @bare-decision
 A task with no `executor`. The spec defaults it to agent.
 
-### NN Work: Bare Decision
+### NN Step: Bare Decision
 slug:: bare-decision
 step_type:: decision
 executor:: human
@@ -33,7 +33,7 @@ condition:: outcome == back
 next:: [@bare-task, @bare-exit]
 A decision with no `decision::` question.
 
-### NN Work: Bare Terminal
+### NN Step: Bare Terminal
 slug:: bare-terminal
 step_type:: task
 executor:: engine
@@ -41,7 +41,7 @@ condition:: outcome == loop
 next:: @bare-decision
 Closes a loop onto the step above it, with no prose anywhere.
 
-### NN Work: Bare Exit
+### NN Step: Bare Exit
 slug:: bare-exit
 step_type:: task
 executor:: agent

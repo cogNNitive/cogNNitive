@@ -31,16 +31,16 @@ title: "Demo"
 ## NN Procedure: Demo
 slug:: demo
 
-# NN Work
+# NN Step
 
-## NN Work: Draft
+## NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
 next:: @review
 output:: @draft-doc
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -48,7 +48,7 @@ decision:: Publish?
 input:: @draft-doc
 next:: [@publish]
 
-## NN Work: Publish
+## NN Step: Publish
 slug:: publish
 step_type:: task
 condition:: outcome == approve
@@ -89,7 +89,7 @@ function payload() {
           runs: [
             {
               id: 'r1',
-              file: 'executions/r1/r1_executions_NN.md',
+              file: 'runs/r1/r1_runs_NN.md',
               closed: false,
               defRev,
               params: {},

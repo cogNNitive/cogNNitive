@@ -611,10 +611,10 @@ Derived deliverables are generated in a single pass directly to `artifacts/[Deli
 
 ---
 
-### 6. Procedure Execution (owned elsewhere)
+### 6. Procedure Run (owned elsewhere)
 
-This skill does not execute procedures. Procedure execution follows the canonical
-**Procedure Execution Protocol** in `nn-innfo` (§Procedure Execution Protocol);
+This skill does not execute procedures. Procedure runs follow the canonical
+**Procedure Run Protocol** in `nn-innfo` (§Procedure Run Protocol);
 do not restate it here. `nn-sources` only provides the ingestion and lineage tools
 a procedure step may delegate to (e.g. `--scan`, `--cognitivize`, `--import-url`,
 `--check-impact`).

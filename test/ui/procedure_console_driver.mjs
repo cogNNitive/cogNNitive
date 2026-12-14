@@ -6,7 +6,7 @@
  * committed bundle (which `main` regenerates).
  *
  *   node test/ui/procedure_console_driver.mjs prepare <domain>
- *     copies test/fixtures/procedure-console + the executions bluepriNNt into <domain>, starts
+ *     copies test/fixtures/procedure-console + the runs bluepriNNt into <domain>, starts
  *     run b1 (batch b1), runs both engine steps, has the agent start the human decision and
  *     mark it waiting on the reviewer, then exports the domain console. Prints JSON.
  *
@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const FIXTURE = join(REPO, 'test', 'fixtures', 'procedure-console')
-const EXECUTIONS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'executions', 'spec_NN.md')
+const RUNS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'runs', 'spec_NN.md')
 const BUILD_DIR = join(REPO, 'temp', 'procedure-console-e2e')
 
 async function tools(domain) {
@@ -65,8 +65,8 @@ async function exportConsole(domain) {
 async function prepare(domain) {
   mkdirSync(domain, { recursive: true })
   cpSync(FIXTURE, domain, { recursive: true })
-  mkdirSync(join(domain, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(domain, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
+  mkdirSync(join(domain, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(domain, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
   const call = await tools(domain)
   const proc = 'procedures/ingest_audio_procedures_NN.md'
   await call('procedure_start', { procedure: proc, params: { batch: 'b1' }, run: 'b1' })

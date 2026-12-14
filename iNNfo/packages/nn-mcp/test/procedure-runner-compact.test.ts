@@ -16,14 +16,14 @@ import { carryMetaSpecs } from './helpers/core-blueprints'
 const SLOW = { timeout: 120_000 }
 
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(
+const RUNS_SPEC = join(
   import.meta.dirname!,
   '..',
   '..',
   '..',
   'specs',
   'bluepriNNts',
-  'executions',
+  'runs',
   'spec_NN.md',
 )
 
@@ -35,9 +35,9 @@ let root: string
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-procedure-compact-')))
   cpSync(FIXTURE, root, { recursive: true })
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   writeFileSync(join(root, 'spec.md'), SPEC_CONTENT, 'utf-8')
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
@@ -76,7 +76,7 @@ async function snapshot(dir = root, base = ''): Promise<Record<string, string>> 
 }
 
 async function stepField(run: string, step: string, field: string): Promise<string | undefined> {
-  const dir = join(root, 'executions', run)
+  const dir = join(root, 'runs', run)
   const [file] = (await readdir(dir)).filter((f) => f.endsWith('_NN.md'))
   const text = await readFile(join(dir, file!), 'utf-8')
   const heading = text.indexOf(`slug:: ${step}\n`)

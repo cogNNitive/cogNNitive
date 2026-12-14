@@ -43,7 +43,7 @@ describe('Knowledge shows content, Structure shows the declared collections', ()
     assert.equal(structuralElements.length + contentElements.length, payload.elements.length)
   })
 
-  it('Knowledge renders no card of changes, procedures or executions', () => {
+  it('Knowledge renders no card of changes, procedures or runs', () => {
     const { document } = bootOnFixture()
     const ids = cardIds(document)
 
@@ -51,7 +51,7 @@ describe('Knowledge shows content, Structure shows the declared collections', ()
     for (const id of ids) {
       assert.ok(contentIds.has(modelOfCard(id)), `Knowledge must not show ${id}`)
     }
-    for (const blueprint of ['changes', 'procedures', 'executions']) {
+    for (const blueprint of ['changes', 'procedures', 'runs']) {
       const leaked = ids.filter((id) => {
         const model = payload.meta.models.find((m) => m.id === modelOfCard(id))
         return model && model.blueprint === blueprint
@@ -68,7 +68,7 @@ describe('Knowledge shows content, Structure shows the declared collections', ()
     button.click()
     const ids = cardIds(document)
 
-    // Execution concepts (Procedure Execution, Step Run) are ceded to the view that
+    // Run concepts (Procedure Run, Step Run) are ceded to the view that
     // owns them: Knowledge drops them, Structure must render every one of them.
     //
     // The explorer mounts one RENDER_PAGE-sized window at a time (100 in nn-runtime.js),

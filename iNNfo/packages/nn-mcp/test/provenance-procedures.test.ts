@@ -26,12 +26,12 @@ parent_spec:
 ---
 
 # NN Concept Definition
-## NN Concept Definition: Work
+## NN Concept Definition: Step
 type:: list
 
 # NN Field Definition
 ## NN Field Definition: statement
-concept:: Work
+concept:: Step
 type:: string
 `
 
@@ -45,8 +45,8 @@ knowledge_version: "V_0-1-0"
 title: "Demo procedures"
 ---
 
-# NN Work
-## NN Work: First step
+# NN Step
+## NN Step: First step
 slug:: first-step
 statement:: Start
 `
@@ -79,7 +79,7 @@ afterEach(async () => {
 describe('provenance of a procedures document (#637)', () => {
   it('reports no MODEL_WITHOUT_FILE after a changeset touches an existing procedures document', async () => {
     const applied = await applyChange(root, 'demo_procedures', 'add_element', {
-      conceptName: 'Work',
+      conceptName: 'Step',
       elementName: 'Second step',
       slug: 'second-step',
     })
@@ -93,7 +93,7 @@ describe('provenance of a procedures document (#637)', () => {
 
   it('still reports MODEL_WITHOUT_FILE when that procedures document is deleted', async () => {
     await applyChange(root, 'demo_procedures', 'add_element', {
-      conceptName: 'Work',
+      conceptName: 'Step',
       elementName: 'Second step',
       slug: 'second-step',
     })

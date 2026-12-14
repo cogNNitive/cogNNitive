@@ -18,7 +18,7 @@ tags:: [procedure, domain, setup, models, sources, validation]
 
 Covers setting up one domaiNN, importing its sources, and validating the result. It does not cover the content of the bluepriNNts or knowledge documents it registers, or upgrading a domaiNN built on older bluepriNNt versions. Start when a domaiNN needs to be set up or brought up to date.
 
-### NN Work: Declare the domain root
+### NN Step: Declare the domain root
 slug:: declare-the-domain-root
 step_type:: task
 next:: @register-models-and-blueprints
@@ -29,7 +29,7 @@ executor:: human
 scope:: internal
 Name the root document exactly `domaiNN_NN.md` and declare there the domain's title, its directory conventions and the indexes of the models, sources, procedures and artifacts it holds. Current tooling never loads a legacy `workspace*.md` name, so a root under another name is invisible to every command below.
 
-### NN Work: Register models and bluepriNNts
+### NN Step: Register models and bluepriNNts
 slug:: register-models-and-blueprints
 step_type:: task
 next:: @import-sources-and-run-procedures
@@ -40,7 +40,7 @@ executor:: human
 scope:: internal
 List each knowledge document in the root document's Models index and declare its bluepriNNt in `parent_spec`. If `parent_spec` does not resolve, the document has no schema to validate against; register the bluepriNNt before the document that uses it.
 
-### NN Work: Import sources and run procedures
+### NN Step: Import sources and run procedures
 slug:: import-sources-and-run-procedures
 step_type:: task
 next:: @validate-domain-integrity
@@ -51,7 +51,7 @@ executor:: agent
 scope:: internal
 Bring the domain's sources into `sources/import/` with their sidecars, running the format procedure each one needs, then run the procedures the domain declares.
 
-### NN Work: Validate domain integrity
+### NN Step: Validate domain integrity
 slug:: validate-domain-integrity
 step_type:: task
 input:: @processed-sources

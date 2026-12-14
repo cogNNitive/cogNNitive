@@ -17,7 +17,7 @@ summary:: One step, no edges, no run: the smallest valid procedure the view can 
 
 The empty case that is not an error. A rail with one node and no line must render as a rail.
 
-### NN Work: Only Step
+### NN Step: Only Step
 slug:: single-only
 step_type:: task
 executor:: human

@@ -698,6 +698,41 @@
       "new": "skills-manager.js generate <name> --domain <dir>",
       "kind": "operation",
       "notes": "Building a package is `generate`; `publish` is reserved for delivering a candidate to its package address."
+    },
+    {
+      "id": "executions/",
+      "old": "executions/",
+      "new": "runs/",
+      "kind": "path",
+      "notes": "Retired run placement folder. Hard cutover: legacy domains carrying `executions/` are refused with an actionable diagnostic pointing to `migrate-domain.js --import-as-source`."
+    },
+    {
+      "id": "executions (blueprint)",
+      "old": "executions",
+      "new": "runs",
+      "kind": "blueprint",
+      "notes": "Core blueprint renamed from `executions` to `runs` (`specs/bluepriNNts/runs/spec_NN.md`, role `procedure-run`)."
+    },
+    {
+      "id": "Procedure Execution",
+      "old": "Procedure Execution",
+      "new": "Procedure Run",
+      "kind": "concept",
+      "notes": "Root concept of the `runs` blueprint, renamed from `Procedure Execution` to unify terminology on the Run family."
+    },
+    {
+      "id": "Input (on runs)",
+      "old": "Input",
+      "new": "Run Input",
+      "kind": "concept",
+      "notes": "External input row concept on `runs`, renamed from `Input` to match `Step Run` and `Run Artifact`."
+    },
+    {
+      "id": "Work (on procedures)",
+      "old": "Work",
+      "new": "Step",
+      "kind": "concept",
+      "notes": "Step concept on `procedures` (`### NN Work:` -> `### NN Step:`, matrices `work-roles` / `work-tools` / `work-artifacts` -> `step-roles` / `step-tools` / `step-artifacts`). Standalone procedures with no run history can be updated with `migrate-domain.js --procedure-steps`."
     }
   ]
 }

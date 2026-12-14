@@ -11,7 +11,7 @@
   /*
    * Procedure runner view. It shows what nn-core derived at export time: `payload.model.
    * procedureGraphs` holds one entry per procedure document, with the graph from
-   * `procedureGraph` and every run of the domaiNN (`executions/<run>/`) folded by `foldRun`.
+   * `procedureGraph` and every run of the domaiNN (`runs/<run>/`) folded by `foldRun`.
    *
    * A person runs the HUMAN steps from here (decide, complete, fail, ask for a new run). Each
    * answer is a draft (a `Step Request`, or a `run_start`), never a write to the run: the
@@ -346,12 +346,12 @@
     return m ? m[1] : ''
   }
 
-  // A `work-roles matrix` row names its step the way the procedure graph resolves a
+  // A `step-roles matrix` row names its step the way the procedure graph resolves a
   // reference: by slug first, then by element name (case-insensitive).
   function rolesIn(matrices, file, step) {
     var mx = null
     ;(matrices || []).forEach(function (m) {
-      if (m && m.name === 'work-roles matrix' && (!m.modelFile || m.modelFile === file))
+      if (m && m.name === 'step-roles matrix' && (!m.modelFile || m.modelFile === file))
         mx = mx || m
     })
     if (!mx) return []
@@ -964,7 +964,7 @@
     }
 
     // ---- Requests: what a person asked the runner to record ----
-    // A request is intent, never state (executions spec, "Requests, not writes"). The view
+    // A request is intent, never state (runs spec, "Requests, not writes"). The view
     // reads the `Step Request` rows the run model holds and the drafts this console holds, and
     // shows what happened to each one. Only procedure_record consumes a request.
     function requestsOf(run) {
@@ -1539,10 +1539,10 @@
       var bar = make('nav', 'proc-mode-tabs')
       bar.setAttribute('aria-label', 'Procedure views')
       // The counters sit on the tabs that own the lists, replacing the old summary strip:
-      // Procedures counts the definitions, Executions counts every run in the export.
+      // Procedures counts the definitions, Runs counts every run in the export.
       ;[
         { id: 'procedures', label: 'Procedures', count: entries.length },
-        { id: 'executions', label: 'Executions', count: runCount },
+        { id: 'runs', label: 'Runs', count: runCount },
       ].forEach(function (view) {
         var selected = procedureView === view.id
         var tab = button(
@@ -1568,8 +1568,8 @@
       ;[
         { id: 'definition', label: 'Steps & flow' },
         {
-          id: 'executions',
-          label: 'Executions' + (active.runs && active.runs.length ? ' (' + active.runs.length + ')' : ''),
+          id: 'runs',
+          label: 'Runs' + (active.runs && active.runs.length ? ' (' + active.runs.length + ')' : ''),
         },
       ].forEach(function (page) {
         var selected = procedurePage === page.id
@@ -1590,24 +1590,24 @@
 
     // scope narrows the table to one procedure: the same rows, columns and pick action,
     // pre-filtered. Without it the table covers every procedure in the export.
-    function renderAllExecutions(hostEl, scope) {
+    function renderAllRuns(hostEl, scope) {
       var scopedEntry = scope && scope.entry ? scope.entry : null
-      var view = make('section', 'proc-all-executions')
-      view.setAttribute('data-all-executions', '')
+      var view = make('section', 'proc-all-runs')
+      view.setAttribute('data-all-runs', '')
       if (!scopedEntry) {
-        view.appendChild(make('h1', 'proc-all-executions-title', 'Executions'))
+        view.appendChild(make('h1', 'proc-all-runs-title', 'Runs'))
         view.appendChild(
-          make('p', 'proc-all-executions-help', 'Browse and open executions across every procedure.'),
+          make('p', 'proc-all-runs-help', 'Browse and open runs across every procedure.'),
         )
       }
-      var search = make('input', 'proc-all-executions-search')
+      var search = make('input', 'proc-all-runs-search')
       search.type = 'search'
       search.value = allRunsSearch
-      search.placeholder = 'Search executions'
-      search.setAttribute('aria-label', 'Search all executions')
-      search.setAttribute('data-all-executions-search', '')
+      search.placeholder = 'Search runs'
+      search.setAttribute('aria-label', 'Search all runs')
+      search.setAttribute('data-all-runs-search', '')
       view.appendChild(search)
-      var tableHost = make('div', 'proc-all-executions-table')
+      var tableHost = make('div', 'proc-all-runs-table')
       view.appendChild(tableHost)
 
       function refresh() {
@@ -1658,9 +1658,9 @@
             actionClass: 'proc-all-execution-open',
             actionAttributes: function (element) {
               return {
-                'data-all-execution-open': element.id,
+                'data-all-run-open': element.id,
                 'data-run-id': element.id,
-                'aria-label': 'Open execution ' + element.id,
+                'aria-label': 'Open run ' + element.id,
               }
             },
             onPick: function (element) {
@@ -1672,7 +1672,7 @@
             },
           },
         )
-        if (!rows.length) tableHost.appendChild(make('div', 'proc-runs-empty', 'No executions recorded yet.'))
+        if (!rows.length) tableHost.appendChild(make('div', 'proc-runs-empty', 'No runs recorded yet.'))
       }
 
       search.addEventListener('input', function () {
@@ -1824,8 +1824,8 @@
         var search = make('input', 'proc-runs-search')
         search.type = 'search'
         search.value = runSearch
-        search.placeholder = 'Filter executions'
-        search.setAttribute('aria-label', 'Filter executions for this procedure')
+        search.placeholder = 'Filter runs'
+        search.setAttribute('aria-label', 'Filter runs for this procedure')
         search.setAttribute('data-proc-runs-search', '')
         list.appendChild(search)
         var tableHost = make('div', 'proc-runs-table')
@@ -3376,10 +3376,10 @@
         'It carries one draft: { "kind": "run_handoff", "run": "' +
           runId +
           '", "choice": "agent" } (Register with the agent).',
-        'import_console with apply records that choice once beside the run (executions/' +
+        'import_console with apply records that choice once beside the run (runs/' +
           runId +
           '/handoff.json, which procedure_state shows as handoff). It adds nothing to the models of the domaiNN and does nothing else with the run.',
-        'The outputs written in this run are private to it, under executions/' +
+        'The outputs written in this run are private to it, under runs/' +
           runId +
           '/outputs/. After the choice is recorded, publish them where the procedure declares them (the location of each output artifact). If that folder holds nothing, there is nothing to publish.',
         'Then tell me what import_console returned for the handoff, including any refusal (for example RUN_NOT_COMPLETED or HANDOFF_CONFLICT). If it asks who signs the changes, ask me for my name.',
@@ -3481,7 +3481,7 @@
           make(
             'p',
             'proc-hint',
-            'The outputs written in this run stay private to it, under executions/' +
+            'The outputs written in this run stay private to it, under runs/' +
               activeRun.id +
               '/outputs/: they travel with the run to the administrator.',
           ),
@@ -3922,8 +3922,8 @@
     }
 
     // ---- Private run outputs: the deliverable a person writes for their step ----
-    // The completion carries it as `requested_outputs` (executions spec): the runner stores it
-    // under executions/<run>/outputs/ and validates it. Only `file` outputs can travel this way.
+    // The completion carries it as `requested_outputs` (runs spec): the runner stores it
+    // under runs/<run>/outputs/ and validates it. Only `file` outputs can travel this way.
     var OUTPUT_MAX_BYTES = 256 * 1024
 
     function utf8Length(text) {
@@ -4783,8 +4783,8 @@
       renderDiagnostics()
       body.innerHTML = ''
       renderProcedureModeTabs(body)
-      if (procedureView === 'executions') {
-        renderAllExecutions(body)
+      if (procedureView === 'runs') {
+        renderAllRuns(body)
         return
       }
       // One column: the picker sits above the runner at full width, and the selected
@@ -4803,11 +4803,11 @@
       // its host, and a detached one mounts empty.
       workspace.appendChild(content)
       body.appendChild(workspace)
-      // Steps & flow and this procedure's executions are two pages of one selection. The
-      // executions page is the same table as the global one, narrowed to this procedure.
+      // Steps & flow and this procedure's runs are two pages of one selection. The
+      // runs page is the same table as the global one, narrowed to this procedure.
       renderProcedurePageTabs(content)
-      if (procedurePage === 'executions') {
-        renderAllExecutions(content, { entry: active })
+      if (procedurePage === 'runs') {
+        renderAllRuns(content, { entry: active })
         return
       }
       renderFicha(content)
@@ -4876,10 +4876,10 @@
     }
   }
 
-  // ---- Shared Spine & Custom Sheets (Procedure Definition + Procedure Execution) ----
+  // ---- Shared Spine & Custom Sheets (Procedure Definition + Procedure Run) ----
   // Both custom sheets (`console-sheet-procedure-card.js` and
-  // `console-sheet-procedure-execution.js`) render through this single engine so
-  // Definition and Execution share the exact 3-column spine/list/step anatomy and
+  // `console-sheet-procedure-run.js`) render through this single engine so
+  // Definition and Run share the exact 3-column spine/list/step anatomy and
   // look identical inside the Procedures view and inside Knowledge cards.
 
   var SPINE_ROW = 44
@@ -5088,7 +5088,7 @@
     return null
   }
 
-  function findExecutionForUnit(model, unit, viewData) {
+  function findRunForUnit(model, unit, viewData) {
     if (viewData && viewData.entry && viewData.run) {
       return { entry: viewData.entry, run: viewData.run }
     }
@@ -5178,7 +5178,7 @@
 
   /**
    * Shared 3-column Spine + Step List + Selected Step Panel used by both the Procedure
-   * custom sheet (definition mode) and the Procedure Execution custom sheet (execution mode).
+   * custom sheet (definition mode) and the Procedure Run custom sheet (run mode).
    */
   function renderSpineWorkspace(opts) {
     var doc = opts.doc
@@ -5530,14 +5530,14 @@
     return null
   }
 
-  function findElementForExecution(model, run) {
+  function findElementForRun(model, run) {
     var elements = (model && Array.isArray(model.elements) && model.elements) || []
     if (!run) return null
     for (var i = 0; i < elements.length; i++) {
       var el = elements[i]
       if (
         el &&
-        el.concept === 'Procedure Execution' &&
+        el.concept === 'Procedure Run' &&
         (String(el.slug) === String(run.id) || (run.file && el.modelFile === run.file))
       ) {
         return el
@@ -5572,9 +5572,9 @@
 
   /**
    * Custom sheet for `Procedure` (`procedures/assets/console-sheet-procedure-card.js`).
-   * Main tab: Flow (spine diagram + step list + selected Work step + Run).
+   * Main tab: Flow (spine diagram + step list + selected Step + Run).
    * Additional first-class sections (in the same `.nn-sheet-tabs` strip before the ⓘ Generic icon):
-   *   - Executions (N): generic element table filtered to this procedure's runs
+   *   - Runs (N): generic element table filtered to this procedure's runs
    *   - Overview: summary prose, inputs/outputs, category and additional fields
    */
   function mountProcedureSheet(ctx) {
@@ -5672,7 +5672,7 @@
           fact('Steps', slugs.length)
           fact('Human steps', humans)
           fact('Decisions', decisions)
-          fact('Executions', entry && Array.isArray(entry.runs) ? entry.runs.length : 0)
+          fact('Runs', entry && Array.isArray(entry.runs) ? entry.runs.length : 0)
         }
         if (categoryText) {
           var cat = makeNode(doc, 'div', 'ptv-overview-fact ptv-overview-fact--tag')
@@ -5763,14 +5763,14 @@
       target.appendChild(wrap)
     }
 
-    function renderProcedureExecutions(target) {
+    function renderProcedureRuns(target) {
       target.innerHTML = ''
       var runs = entry && Array.isArray(entry.runs) ? entry.runs : []
-      var wrap = makeNode(doc, 'section', 'ptv-proc-executions-section')
-      wrap.setAttribute('data-procedure-executions', '')
+      var wrap = makeNode(doc, 'section', 'ptv-proc-runs-section')
+      wrap.setAttribute('data-procedure-runs', '')
       if (!runs.length) {
         var emptyBox = makeNode(doc, 'div', 'empty-state ptv-empty-runs')
-        emptyBox.appendChild(makeNode(doc, 'p', null, 'No executions recorded for this procedure yet.'))
+        emptyBox.appendChild(makeNode(doc, 'p', null, 'No runs recorded for this procedure yet.'))
         emptyBox.appendChild(makeRunButton())
         wrap.appendChild(emptyBox)
         target.appendChild(wrap)
@@ -5778,8 +5778,8 @@
       }
       var search = makeNode(doc, 'input', 'ptv-search')
       search.type = 'search'
-      search.placeholder = 'Filter executions...'
-      search.setAttribute('aria-label', 'Filter executions for this procedure')
+      search.placeholder = 'Filter runs...'
+      search.setAttribute('aria-label', 'Filter runs for this procedure')
       wrap.appendChild(search)
       var tableHost = makeNode(doc, 'div', 'ptv-exec-table-host')
       wrap.appendChild(tableHost)
@@ -5804,7 +5804,7 @@
           return {
             id: String(run.id),
             name: String(run.id),
-            concept: 'Procedure Execution',
+            concept: 'Procedure Run',
             modelId: String(run.id),
             fields: {
               status: sheetRunStatusLabel(run),
@@ -5824,21 +5824,22 @@
               })
         tableHost.innerHTML = ''
         if (!filtered.length) {
-          tableHost.appendChild(makeNode(doc, 'div', 'empty-state', 'No matching executions.'))
+          tableHost.appendChild(makeNode(doc, 'div', 'empty-state', 'No matching runs.'))
           return
         }
         function pickRun(row) {
           var run = owners[String(row.id)]
           if (!run) return
-          var execEl = findElementForExecution(model, run) || {
+          var execEl = findElementForRun(model, run) || {
             id: run.id + '@' + run.id,
             slug: String(run.id),
             name: String(run.id),
-            concept: 'Procedure Execution',
+            concept: 'Procedure Run',
             modelId: String(run.id),
           }
           if (!navigateToElementInConsole(doc, model, execEl)) {
-            if (typeof viewData.onOpenExecution === 'function') viewData.onOpenExecution(entry, run)
+            if (typeof viewData.onOpenRun === 'function') viewData.onOpenRun(entry, run)
+            else if (typeof viewData.onOpenExecution === 'function') viewData.onOpenExecution(entry, run)
           }
         }
         if (rt && typeof rt.mountElementTable === 'function') {
@@ -5861,12 +5862,12 @@
             {
               target: tableHost,
               actionLabel: 'Open',
-              actionClass: 'proc-all-execution-open',
+              actionClass: 'proc-all-run-open',
               actionAttributes: function (el) {
                 return {
-                  'data-all-execution-open': el.id,
+                  'data-all-run-open': el.id,
                   'data-run-id': el.id,
-                  'aria-label': 'Open execution ' + el.id,
+                  'aria-label': 'Open run ' + el.id,
                 }
               },
               onPick: pickRun,
@@ -5881,11 +5882,11 @@
     var runsCount = entry && Array.isArray(entry.runs) ? entry.runs.length : 0
     if (typeof ctx.addSection === 'function' && entry) {
       ctx.addSection({
-        id: 'executions',
-        title: 'Executions (' + runsCount + ')',
-        hint: 'Executions recorded for this procedure',
-        mount: renderProcedureExecutions,
-        onShow: renderProcedureExecutions,
+        id: 'runs',
+        title: 'Runs (' + runsCount + ')',
+        hint: 'Runs recorded for this procedure',
+        mount: renderProcedureRuns,
+        onShow: renderProcedureRuns,
       })
       ctx.addSection({
         id: 'overview',
@@ -5908,7 +5909,7 @@
       var subParts = []
       if (fields.category) subParts.push(String(fields.category))
       subParts.push(stepCount + (stepCount === 1 ? ' step' : ' steps'))
-      if (runsCount) subParts.push(runsCount + (runsCount === 1 ? ' execution' : ' executions'))
+      if (runsCount) subParts.push(runsCount + (runsCount === 1 ? ' run' : ' runs'))
       titleWrap.appendChild(makeNode(doc, 'div', 'ptv-sheet-meta', subParts.join(' · ')))
       if (fields.summary && String(fields.summary).trim()) {
         titleWrap.appendChild(makeNode(doc, 'p', 'ptv-sheet-summary', String(fields.summary)))
@@ -5944,12 +5945,12 @@
   }
 
   /**
-   * Custom sheet for `Procedure Execution` (`executions/assets/console-sheet-procedure-execution.js`).
+   * Custom sheet for `Procedure Run` (`runs/assets/console-sheet-procedure-run.js`).
    * Renders the same 3-column spine/list/step anatomy enriched with live draft projection
    * (`nnProcedureCore`), Your Turn response controls (decisions, deliverables, wait/fail, handoff),
-   * `Dim untaken` toggle, and execution facts.
+   * `Dim untaken` toggle, and run facts.
    */
-  function mountExecutionSheet(ctx) {
+  function mountRunSheet(ctx) {
     var doc = ctx.doc || ctx.container.ownerDocument
     var host = (doc && doc.defaultView) || GLOBAL
     var unit = ctx.unitData || {}
@@ -5960,7 +5961,7 @@
     var viewData = ctx.viewData || {}
     var surface = viewData.surface === 'view' ? 'view' : 'card'
     var store = sheetResolveStore(ctx)
-    var found = findExecutionForUnit(model, unit, viewData)
+    var found = findRunForUnit(model, unit, viewData)
     var entry = found ? found.entry : null
     var run = found ? found.run : null
 
@@ -6584,7 +6585,7 @@
         'def_rev',
       ])
       var stateBlock = makeNode(doc, 'section', 'ptv-overview-block')
-      stateBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'Execution state'))
+      stateBlock.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', 'Run state'))
       if (state && state.currentStep && !fields.step) {
         var enriched = Object.assign({}, fields, {
           step: stepNameOf(state.currentStep),
@@ -6694,7 +6695,7 @@
         )
       }
       if (state && state.paused) {
-        target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Execution is paused.'))
+        target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Run is paused.'))
       }
       if (state && state.blockedBy) {
         target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Blocked: ' + state.blockedBy))
@@ -6902,7 +6903,7 @@
     mount: mount,
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
-    mountExecutionSheet: mountExecutionSheet,
+    mountRunSheet: mountRunSheet,
     navigateToElementInConsole: navigateToElementInConsole,
     fillSlots: fillSlots,
     slotValuesOf: slotValuesOf,

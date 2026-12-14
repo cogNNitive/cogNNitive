@@ -42,12 +42,12 @@ describe('parseNature', () => {
 describe('nature.role', () => {
   it('reads a declared role', () => {
     const { nature, diagnostics } = parseNature({
-      nature: { structure: 'members', ownership: 'authored', role: 'procedure-execution' },
+      nature: { structure: 'members', ownership: 'authored', role: 'procedure-run' },
     })
     expect(nature).toEqual({
       structure: 'members',
       ownership: 'authored',
-      role: 'procedure-execution',
+      role: 'procedure-run',
     })
     expect(diagnostics).toEqual([])
   })
@@ -102,13 +102,13 @@ describe('natureOfBlueprint', () => {
     })
   })
 
-  it('declares the executions and sidecar collections as members', () => {
-    // `executions` is authored and still structure: the split is the declaration,
+  it('declares the runs and sidecar collections as members', () => {
+    // `runs` is authored and still structure: the split is the declaration,
     // never the ownership.
-    expect(natureOfBlueprint('executions')).toEqual({
+    expect(natureOfBlueprint('runs')).toEqual({
       structure: 'members',
       ownership: 'authored',
-      role: 'procedure-execution',
+      role: 'procedure-run',
     })
     expect(natureOfBlueprint('sidecar')).toEqual({
       structure: 'members',

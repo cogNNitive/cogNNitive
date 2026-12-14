@@ -247,7 +247,7 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
     // The lifecycle of a concept, lifted onto its storage so a resolver that already returns
     // storage declarations also returns the field that carries it and its terminal
     // vocabulary. The field is resolved from the declarations, never from the name `status`:
-    // a Procedure Execution declares it as `state`.
+    // a Procedure Run declares it as `state`.
     if (concept.storage) {
       const lifecycle = lifecycleFieldOf(fields)
       concept.storage.lifecycleField = lifecycle?.name

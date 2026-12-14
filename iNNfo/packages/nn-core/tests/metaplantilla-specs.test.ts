@@ -58,13 +58,13 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
     const schema = extractBlueprintSchemaFromContent(content)
     expect(schema.concepts.map((c) => c.name)).toEqual([
       'Procedure',
-      'Work',
+      'Step',
       'Artifact',
       'Tools',
       'Roles',
     ])
-    const work = schema.concepts.find((c) => c.name === 'Work')!
-    expect(work.fields!.map((f) => f.name)).toEqual([
+    const step = schema.concepts.find((c) => c.name === 'Step')!
+    expect(step.fields!.map((f) => f.name)).toEqual([
       'step_type',
       'next',
       'condition',
@@ -77,13 +77,13 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
       'output_status',
       'tool',
     ])
-    expect(work.fields!.find((f) => f.name === 'step_type')!.options).toEqual([
+    expect(step.fields!.find((f) => f.name === 'step_type')!.options).toEqual([
       'task',
       'decision',
       'event',
     ])
-    expect(work.fields!.find((f) => f.name === 'input')!.type).toBe('string')
-    expect(work.fields!.find((f) => f.name === 'executor')!.options).toEqual([
+    expect(step.fields!.find((f) => f.name === 'input')!.type).toBe('string')
+    expect(step.fields!.find((f) => f.name === 'executor')!.options).toEqual([
       'human',
       'agent',
       'engine',
@@ -91,9 +91,9 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
     const artifact = schema.concepts.find((c) => c.name === 'Artifact')!
     expect(artifact.fields!.map((f) => f.name)).toEqual(['kind', 'at', 'verify', 'required'])
     expect(schema.matrices.map((m) => m.name)).toEqual([
-      'work-roles matrix',
-      'work-tools matrix',
-      'work-artifacts matrix',
+      'step-roles matrix',
+      'step-tools matrix',
+      'step-artifacts matrix',
     ])
   })
 
@@ -101,9 +101,9 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
     const content = readSpec('bluepriNNts/procedures/spec_NN.md')
     const schema = extractBlueprintSchemaFromContent(content)
     const procedure = schema.concepts.find((c) => c.name === 'Procedure')!
-    const work = schema.concepts.find((c) => c.name === 'Work')!
+    const step = schema.concepts.find((c) => c.name === 'Step')!
     expect(procedure.fields!.map((f) => f.name)).toEqual(['category', 'summary', 'short_name'])
-    expect(work.fields!.map((f) => f.name)).not.toContain('produces')
+    expect(step.fields!.map((f) => f.name)).not.toContain('produces')
     // The prose that explained the three fields goes with them.
     expect(content).not.toMatch(/inputs_required::|outputs_expected::|produces::/)
   })
@@ -134,12 +134,12 @@ parent_spec:
 
 # NN index
 
-* [[Work]]
+* [[Step]]
 * [[Roles]]
 
-# NN Work
+# NN Step
 
-## NN Work: Open PR
+## NN Step: Open PR
 step_type:: task
 Open a pull request for review.
 
@@ -148,8 +148,8 @@ Open a pull request for review.
 ## NN Roles: Reviewer
 Reviews the pull request.
 
-# NN matrices: work-roles matrix
-| Work \\ Roles | Reviewer |
+# NN matrices: step-roles matrix
+| Step \\ Roles | Reviewer |
 | :--- | :---: |
 | Open PR | Responsible |
 `,
@@ -190,14 +190,14 @@ Reviews the pull request.
   it('parses the Ghostbusters procedures model with key:: value properties', () => {
     const content = proceduresModel()
     const parsed = parseKnowledge(content)
-    const work = parsed.elements.get('Work')!
-    const triage = work.find((e) => e.name === 'Emergency Call Triage')!
+    const step = parsed.elements.get('Step')!
+    const triage = step.find((e) => e.name === 'Emergency Call Triage')!
     expect(triage.fields['step_type']).toBe('event')
     expect(triage.fields['parent']).toBeUndefined()
     expect(triage.parentElement?.concept).toBe('Procedure')
     expect(triage.fields['output']).toBe('@dispatch-ticket')
     const [header] = parsed.elements.get('Procedure')!
     expect(header.name).toBe('Standard Ghost Containment Protocol')
-    expect(parsed.matrices.some((m) => m.name.toLowerCase() === 'work-roles matrix')).toBe(true)
+    expect(parsed.matrices.some((m) => m.name.toLowerCase() === 'step-roles matrix')).toBe(true)
   })
 })

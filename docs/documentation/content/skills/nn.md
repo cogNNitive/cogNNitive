@@ -69,7 +69,7 @@ When the same procedure name appears in more than one scope, precedence is
 `[p1] Extract Key Risks [blueprint:business]`).
 
 `nn` does not execute procedure steps from its own text. It routes the selected procedure to the
-canonical **Procedure Execution Protocol** owned by [nn-innfo](nn-innfo.md).
+canonical **Procedure Run Protocol** owned by [nn-innfo](nn-innfo.md).
 
 ## System governance
 

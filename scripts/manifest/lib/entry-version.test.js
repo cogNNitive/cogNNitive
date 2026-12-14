@@ -34,7 +34,7 @@ test('readBlueprintVersion extracts version from spec frontmatter', () => {
   // blueprint), `blueprint_version` is the entry's own version. The entry version is
   // the latter — reading `spec_version` stamped one shared value on every release entry.
   const realBlueprint = `---
-name: executions
+name: runs
 spec_version: "V_0-5-0"
 blueprint_version: "V_0-4-1"
 ---

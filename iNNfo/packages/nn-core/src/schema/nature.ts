@@ -30,7 +30,7 @@ export type BlueprintOwnership = 'authored' | 'derived'
  * (`entrypoint`, `spec`, `source`, `artifact`).
  */
 export type BlueprintRole =
-  'catalog' | 'changeset' | 'sidecar' | 'procedure' | 'procedure-execution' | 'knowledge'
+  'catalog' | 'changeset' | 'sidecar' | 'procedure' | 'procedure-run' | 'knowledge'
 
 export interface BlueprintNature {
   structure: BlueprintStructure
@@ -57,7 +57,7 @@ const ROLES: ReadonlySet<string> = new Set([
   'changeset',
   'sidecar',
   'procedure',
-  'procedure-execution',
+  'procedure-run',
   'knowledge',
 ])
 
@@ -67,7 +67,7 @@ export const ROLE_STRUCTURE_COMPAT: Readonly<Record<BlueprintRole, BlueprintStru
   changeset: 'members',
   sidecar: 'members',
   procedure: 'catalog',
-  'procedure-execution': 'members',
+  'procedure-run': 'members',
   knowledge: null,
 }
 
@@ -156,7 +156,7 @@ export const CORE_BLUEPRINT_NATURE: Readonly<Record<string, BlueprintNature>> = 
   artifacts: { structure: 'catalog', ownership: 'derived', role: 'catalog' },
   procedures: { structure: 'catalog', ownership: 'derived', role: 'procedure' },
   changes: { structure: 'members', ownership: 'derived', role: 'changeset' },
-  executions: { structure: 'members', ownership: 'authored', role: 'procedure-execution' },
+  runs: { structure: 'members', ownership: 'authored', role: 'procedure-run' },
   sidecar: { structure: 'members', ownership: 'derived', role: 'sidecar' },
 }
 

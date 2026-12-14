@@ -4,7 +4,7 @@ import { join } from 'node:path'
 /**
  * The final handoff of a completed run: the person chooses to send the result to the
  * administrator or to register it with the agent. This module records THAT CHOICE and nothing
- * else: it is a private fact of the run, kept beside the run model under `executions/<run>/`,
+ * else: it is a private fact of the run, kept beside the run model under `runs/<run>/`,
  * and it publishes nothing to the domaiNN's models. The run model itself is closed by then
  * (`close_model`), so the choice cannot live in its rows.
  *
@@ -28,7 +28,7 @@ export const isHandoffChoice = (v: unknown): v is HandoffChoice =>
   typeof v === 'string' && (HANDOFF_CHOICES as readonly string[]).includes(v)
 
 export const handoffFile = (root: string, run: string): string =>
-  join(root, 'executions', run, 'handoff.json')
+  join(root, 'runs', run, 'handoff.json')
 
 /** The choice recorded for a run, or null when none was (or the file is not a valid record). */
 export async function readHandoff(root: string, run: string): Promise<RunHandoff | null> {

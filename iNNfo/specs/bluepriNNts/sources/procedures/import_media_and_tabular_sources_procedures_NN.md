@@ -19,7 +19,7 @@ tags:: [procedure, import, sources, video, audio, tabular, visual, sidecar]
 Covers one import request from the locators a person names to a reported set of imported sources. It does not cover text and PDF ingestion, which the sources blueprint owns, and it does not cover reviewing what a source asserts. It starts when a person hands over media, a recording or a table to bring into the domaiNN.
 
 
-### NN Work: Identify the locators
+### NN Step: Identify the locators
 slug:: identify-source-locators
 step_type:: task
 next:: @import-each-source
@@ -29,7 +29,7 @@ executor:: agent
 scope:: internal
 List every input the person named: local file paths, folder paths, and URLs. Keep a single request that is neither a path nor a URL for the audio ingestion exception. Download a URL the environment can reach; when it cannot, report it unreachable and ask for the file instead of guessing. Never keep a temporary download under sources/import/: a copy there is an imported source with its own sidecar, and a half-written one is worse than none.
 
-### NN Work: Import each source
+### NN Step: Import each source
 slug:: import-each-source
 step_type:: decision
 next:: [@process-video, @process-audio, @process-tabular, @process-visual]
@@ -40,7 +40,7 @@ executor:: agent
 scope:: internal
 Copy the file into `sources/import/` and record its sidecar. Each source takes one branch by its actual format, not by its extension alone. Ask about one, and one only, of: video, audio, tabular, visual. Sources that are text or PDF are not this procedure's work, and a locator that is already imported is not re-imported.
 
-### NN Work: Process video
+### NN Step: Process video
 slug:: process-video
 step_type:: task
 next:: @report-outcomes
@@ -53,7 +53,7 @@ scope:: internal
 Run `import_and_process_multimodal_video_procedures_NN.md`, which imports the video and keeps the frames and transcript its reading depends on.
 call:: import-and-process-multimodal-video
 
-### NN Work: Process audio
+### NN Step: Process audio
 slug:: process-audio
 step_type:: task
 next:: @report-outcomes
@@ -66,7 +66,7 @@ scope:: internal
 Run `import_and_transcribe_audio_procedures_NN.md`, whose human review decides whether the transcript is trusted as evidence.
 call:: import-and-transcribe-audio-sources
 
-### NN Work: Process tabular data
+### NN Step: Process tabular data
 slug:: process-tabular
 step_type:: task
 next:: @report-outcomes
@@ -79,7 +79,7 @@ scope:: internal
 Run `import_and_structure_tabular_data_procedures_NN.md`, which turns the table into a normalized source and its sidecar.
 call:: import-and-structure-tabular-data
 
-### NN Work: Process visual source
+### NN Step: Process visual source
 slug:: process-visual
 step_type:: task
 next:: @report-outcomes
@@ -92,7 +92,7 @@ scope:: internal
 Run `import_and_analyze_visual_source_procedures_NN.md`, which reads the image and records what it asserts.
 call:: import-and-analyze-visual-sources
 
-### NN Work: Report outcomes
+### NN Step: Report outcomes
 slug:: report-outcomes
 step_type:: task
 input:: @source-locators

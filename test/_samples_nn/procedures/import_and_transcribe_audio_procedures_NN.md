@@ -26,7 +26,7 @@ summary:: Ingest unprocessed audio recordings, orchestrate speech-to-text transc
 
 It starts when: Raw audio recordings present in import or external drop folder.
 
-### NN Work: Discover Raw Audio Files
+### NN Step: Discover Raw Audio Files
 slug:: discover-raw-audio-files
 step_type:: task
 next:: @verify-and-deduplicate-sources
@@ -38,7 +38,7 @@ tool:: @command-line-interface
 scope:: internal
 Scan the audio drop or import folder (e.g., sources/import/ or external watch root) to identify audio files (.mp3, .wav, .m4a, .ogg) that lack corresponding transcript files (.txt, .srt).
 
-### NN Work: Verify and Deduplicate Sources
+### NN Step: Verify and Deduplicate Sources
 slug:: verify-and-deduplicate-sources
 step_type:: decision
 next:: @transcribe-audio-via-external-asr
@@ -50,7 +50,7 @@ tool:: @command-line-interface
 scope:: internal
 Compute SHA-256 hashes for discovered audio files and verify against existing normalized sources in sources/nn/ and sources/archive/ to prevent duplicate processing.
 
-### NN Work: Transcribe Audio via External ASR
+### NN Step: Transcribe Audio via External ASR
 slug:: transcribe-audio-via-external-asr
 step_type:: task
 next:: @stage-transcriptions-with-media-link
@@ -62,7 +62,7 @@ tool:: @asr-transcription-engine
 scope:: external
 Convert audio to 16 kHz mono WAV via ffmpeg (chunking long files if needed) and transcribe speech using an external ASR engine (faster-whisper, Whisper API, or whisper.cpp). Generate text transcripts and timestamped SRT subtitle files.
 
-### NN Work: Stage Transcriptions with Media Link
+### NN Step: Stage Transcriptions with Media Link
 slug:: stage-transcriptions-with-media-link
 step_type:: task
 next:: @normalize-sources-via-scanner
@@ -74,7 +74,7 @@ tool:: @file-editor
 scope:: internal
 Place generated .txt transcriptions into sources/import/ matching the base name of the source audio file to enable automatic same-stem companion media pairing.
 
-### NN Work: Normalize Sources via Scanner
+### NN Step: Normalize Sources via Scanner
 slug:: normalize-sources-via-scanner
 step_type:: task
 next:: @bind-normalized-source-to-target-entity
@@ -86,7 +86,7 @@ tool:: @nn-sources-scanner
 scope:: internal
 Run the nn-sources scanner to convert staged text into sources/nn/ Markdown files with mandatory provenance frontmatter (source_file, media_file, sha256, normalized_at).
 
-### NN Work: Bind Normalized Source to Target Entity
+### NN Step: Bind Normalized Source to Target Entity
 slug:: bind-normalized-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
@@ -98,7 +98,7 @@ tool:: @file-editor
 scope:: internal
 Update the sources:: field of the target Element in the active domain model with the normalized source path. Confirm entity mappings with the user when ambiguous.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 condition:: Domain model updated
@@ -197,7 +197,7 @@ slug:: workspace-maintainer
 scope:: external
 Human owner reviewing transcripts, confirming entity mappings, and approving model changes.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -210,7 +210,7 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 | Bind Normalized Source to Target Entity | Responsible | Accountable |
 | Validate Target Model | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | ASR Transcription Engine | nn-sources Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -223,7 +223,7 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 | Bind Normalized Source to Target Entity | - | - | - | - | Uses | - |
 | Validate Target Model | - | - | - | - | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Audio List | Verified Audio Ingestion Queue | Raw Transcript and Subtitles | Staged Source Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

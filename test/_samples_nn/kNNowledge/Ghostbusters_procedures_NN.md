@@ -20,7 +20,7 @@ complexity:: 4
 
 Covers one spectral emergency from the intake call to the containment log. It does not cover grid repair after a power failure, and it does not cover an entity above class V. It starts when an emergency call reaches the dispatch console.
 
-### NN Work: Emergency Call Triage
+### NN Step: Emergency Call Triage
 slug:: emergency-call-triage
 step_type:: event
 next:: @site-pke-scanning
@@ -35,7 +35,7 @@ complexity:: 1
 
 Log the incoming call, confirm the commercial billing terms and dispatch the Ecto-1 field crew.
 
-### NN Work: Site PKE Scanning
+### NN Step: Site PKE Scanning
 slug:: site-pke-scanning
 step_type:: task
 next:: @proton-stream-target-lock
@@ -50,7 +50,7 @@ complexity:: 2
 
 Scan the target location with the PKE meter to measure psychokinetic energy intensity and locate spectral class-V entities.
 
-### NN Work: Proton Stream Target Lock
+### NN Step: Proton Stream Target Lock
 slug:: proton-stream-target-lock
 step_type:: decision
 next:: @muon-trap-deployment
@@ -65,7 +65,7 @@ complexity:: 5
 
 Ceiling check first: a class IV entity inside a grid above 90% load is refused and escalated to the Chief Science Officer.
 
-### NN Work: Muon Trap Deployment
+### NN Step: Muon Trap Deployment
 slug:: muon-trap-deployment
 step_type:: task
 next:: @subterranean-facility-transfer
@@ -80,7 +80,7 @@ complexity:: 3
 
 Slide the muon trap beneath the entrapped entity and press the foot pedal to seal it inside the canister.
 
-### NN Work: Subterranean Facility Transfer
+### NN Step: Subterranean Facility Transfer
 slug:: subterranean-facility-transfer
 step_type:: task
 condition:: Sealed trap returned to headquarters
@@ -104,7 +104,7 @@ complexity:: 5
 
 The protocol above never covers grid repair. This one exists because the vault loses pressure when the main feed drops, and a released entity is a public-safety failure, not an outage.
 
-### NN Work: Alarm Acknowledgement
+### NN Step: Alarm Acknowledgement
 slug:: alarm-acknowledgement
 step_type:: event
 next:: @fault-diagnostic-run
@@ -119,7 +119,7 @@ complexity:: 1
 
 Acknowledge the optical and acoustic alarm and freeze every pending trap deposit until the vault is stable.
 
-### NN Work: Fault Diagnostic Run
+### NN Step: Fault Diagnostic Run
 slug:: fault-diagnostic-run
 step_type:: task
 next:: @generator-cutover
@@ -133,7 +133,7 @@ complexity:: 3
 
 Read the fault location and the pressure drop rate from the diagnostic panel before anything is cut over.
 
-### NN Work: Generator Cutover
+### NN Step: Generator Cutover
 slug:: generator-cutover
 step_type:: task
 next:: @grid-repressurization
@@ -147,7 +147,7 @@ complexity:: 4
 
 Start the auxiliary diesel generator and hold the vault pressure above the release threshold.
 
-### NN Work: Grid Repressurization
+### NN Step: Grid Repressurization
 slug:: grid-repressurization
 step_type:: task
 input:: @system-fault-diagnostic
@@ -170,7 +170,7 @@ complexity:: 3
 
 The audit never moves an entity. It only records a discrepancy; moving one is a field operation with its own authorization.
 
-### NN Work: Log Reconciliation
+### NN Step: Log Reconciliation
 slug:: log-reconciliation
 step_type:: decision
 next:: @discrepancy-escalation
@@ -184,7 +184,7 @@ complexity:: 2
 
 A clean reconciliation closes the audit for the night. Any orphan record moves to escalation.
 
-### NN Work: Discrepancy Escalation
+### NN Step: Discrepancy Escalation
 slug:: discrepancy-escalation
 step_type:: event
 condition:: At least one entity has no matching trap serial
@@ -208,7 +208,7 @@ complexity:: 2
 
 Nothing here writes a conclusion. It only lands raw evidence with its sidecar so a later audit can resolve what was claimed against what was recorded.
 
-### NN Work: Call Recording Intake
+### NN Step: Call Recording Intake
 slug:: call-recording-intake
 step_type:: task
 input:: dispatch_console@intake-call
@@ -220,7 +220,7 @@ complexity:: 1
 
 Transcribe the intake call and attach the transcript to the dispatch ticket under its sidecar.
 
-### NN Work: Survey Map Intake
+### NN Step: Survey Map Intake
 slug:: survey-map-intake
 step_type:: task
 input:: @pke-survey-map
@@ -242,7 +242,7 @@ complexity:: 2
 
 Read-only against the vault. The report never repairs a discrepancy; it only states it with the evidence that supports it.
 
-### NN Work: Volume Aggregate
+### NN Step: Volume Aggregate
 slug:: volume-aggregate
 step_type:: task
 input:: @containment-audit-report
@@ -254,7 +254,7 @@ complexity:: 1
 
 Aggregate captured entities per class and month from the reconciled log.
 
-### NN Work: Discrepancy Summary
+### NN Step: Discrepancy Summary
 slug:: discrepancy-summary
 step_type:: decision
 decision:: Are there open discrepancies that need a municipal signature this month?
@@ -376,7 +376,7 @@ slug:: municipal-environmental-inspector
 scope:: external
 Signs off the environmental review after a large-scale containment incident.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 | Work \ Roles | Executive Secretary & Operations Manager | Senior Paranormal Technician | Chief Science Officer | Field Operations Lead |
 | :--- | :---: | :---: | :---: | :---: |
 | Emergency Call Triage | Responsible | - | - | Accountable |
@@ -395,7 +395,7 @@ Signs off the environmental review after a large-scale containment incident.
 | Volume Aggregate | Accountable | - | Consulted | - |
 | Discrepancy Summary | Accountable | - | Consulted | Responsible |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 | Work \ Tools | Headquarters Dispatch Console | PKE Meter | Proton Pack Particle Accelerator | Muon Ghost Trap | High-Voltage Subterranean Containment Grid | Grid Status Warning Panel | Auxiliary Diesel Generator |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Emergency Call Triage | Uses | - | - | - | - | - | - |
@@ -414,7 +414,7 @@ Signs off the environmental review after a large-scale containment incident.
 | Volume Aggregate | - | - | - | - | - | - | - |
 | Discrepancy Summary | - | - | - | - | - | - | - |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 | Work \ Artifact | Dispatch Ticket | PKE Survey Map | Class-V Entity Entrapment Beam | Sealed Ghost Trap Unit | Vault Containment Log | System Fault Diagnostic | Restored High-Voltage Grid | Containment Audit Report |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Emergency Call Triage | Creates | - | - | - | - | - | - | - |

@@ -27,7 +27,7 @@ summary:: Ingestion workflow to normalize Excel/CSV incident reports into struct
 
 It starts when: Tabular data files (.csv, .xlsx, .json) present in import folder.
 
-### NN Work: Discover Raw Tabular Files
+### NN Step: Discover Raw Tabular Files
 slug:: discover-raw-tabular-files
 step_type:: task
 next:: @verify-and-deduplicate-tabular-sources
@@ -39,7 +39,7 @@ tool:: @command-line-interface
 scope:: internal
 Scan sources/import/ or drop folders for tabular spreadsheets (.xlsx, .csv, .tsv, .json).
 
-### NN Work: Verify and Deduplicate Tabular Sources
+### NN Step: Verify and Deduplicate Tabular Sources
 slug:: verify-and-deduplicate-tabular-sources
 step_type:: decision
 next:: @parse-and-synthesize-tabular-schema
@@ -51,7 +51,7 @@ tool:: @command-line-interface
 scope:: internal
 Compute SHA-256 hashes of tabular files to ensure updated or new files only are processed.
 
-### NN Work: Parse and Synthesize Tabular Schema
+### NN Step: Parse and Synthesize Tabular Schema
 slug:: parse-and-synthesize-tabular-schema
 step_type:: task
 next:: @map-table-rows-to-domain-model-elements
@@ -63,7 +63,7 @@ tool:: @tabular-data-parser
 scope:: external
 Parse tabular columns, data types, header rows, and aggregated statistical summaries using external data parsing tools.
 
-### NN Work: Map Table Rows to Domain Model Elements
+### NN Step: Map Table Rows to Domain Model Elements
 slug:: map-table-rows-to-domain-model-elements
 step_type:: decision
 next:: @normalize-tabular-source-to-markdown
@@ -75,7 +75,7 @@ tool:: @ai-agent
 scope:: internal
 Map table columns to concept fields and table rows to target Level 3 model elements. Confirm field mappings with the workspace maintainer.
 
-### NN Work: Normalize Tabular Source to Markdown
+### NN Step: Normalize Tabular Source to Markdown
 slug:: normalize-tabular-source-to-markdown
 step_type:: task
 next:: @populate-and-bind-domain-model-elements
@@ -87,7 +87,7 @@ tool:: @nn-sources-scanner
 scope:: internal
 Convert raw tabular files into structured Markdown tables under sources/nn/ with scanner provenance frontmatter.
 
-### NN Work: Populate and Bind Domain Model Elements
+### NN Step: Populate and Bind Domain Model Elements
 slug:: populate-and-bind-domain-model-elements
 step_type:: task
 next:: @validate-target-model
@@ -99,7 +99,7 @@ tool:: @file-editor
 scope:: internal
 Instantiate or update Level 3 model elements with properties extracted from table rows and bind provenance citations in sources::.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 condition:: Domain model populated
@@ -198,7 +198,7 @@ slug:: workspace-maintainer
 scope:: external
 Human maintainer confirming column mappings and approving model changes.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -211,7 +211,7 @@ Human maintainer confirming column mappings and approving model changes.
 | Populate and Bind Domain Model Elements | Responsible | Accountable |
 | Validate Target Model | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | Tabular Data Parser | nn-sources Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -224,7 +224,7 @@ Human maintainer confirming column mappings and approving model changes.
 | Populate and Bind Domain Model Elements | - | - | - | - | Uses | - |
 | Validate Target Model | - | - | - | - | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Tabular List | Verified Tabular Ingestion Queue | Tabular Schema and Data Summary | Model Entity Mapping Plan | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

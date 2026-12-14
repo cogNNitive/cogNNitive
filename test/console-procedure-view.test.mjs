@@ -47,7 +47,7 @@ category:: editorial
 
 Covers the review of one draft.
 
-### NN Work: Draft
+### NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
@@ -55,7 +55,7 @@ next:: @review
 output:: @draft-doc
 Write the draft of **Publish**.
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -63,12 +63,12 @@ decision:: Approve the draft?
 input:: @draft-doc
 next:: [@publish, @rework]
 
-### NN Work: Publish
+### NN Step: Publish
 slug:: publish
 step_type:: task
 condition:: outcome == approve
 
-### NN Work: Rework
+### NN Step: Rework
 slug:: rework
 step_type:: task
 condition:: outcome == decline
@@ -157,7 +157,7 @@ function runOf(id, graph, events, defRev = 'V_1-0-0') {
   model.defRev = defRev
   return {
     id,
-    file: `executions/${id}/${id}_executions_NN.md`,
+    file: `runs/${id}/${id}_runs_NN.md`,
     closed: false,
     defRev,
     params: {},
@@ -246,9 +246,7 @@ describe('procedure stepper', () => {
     const procedures = container.querySelector(
       '[data-procedure-mode-count="procedures"]',
     ).textContent
-    const executions = container.querySelector(
-      '[data-procedure-mode-count="executions"]',
-    ).textContent
+    const executions = container.querySelector('[data-procedure-mode-count="runs"]').textContent
     assert.equal(procedures, '1')
     assert.match(executions, /^\d+$/)
     assert.doesNotMatch(container.textContent, /\b1 (procedures|runs)\b/)
@@ -383,7 +381,7 @@ describe('procedure stepper', () => {
       runs: [
         {
           id: 'floor-1',
-          file: 'executions/floor-1/floor-1_executions_NN.md',
+          file: 'runs/floor-1/floor-1_runs_NN.md',
           closed: false,
           defRev: 'V_1-0-0',
           params: {},
@@ -492,11 +490,11 @@ describe('procedure stepper', () => {
     assert.doesNotMatch(container.textContent, /No catalog entry linked/)
   })
 
-  it('shows the RACI roles of a work-roles matrix row named by the step slug', (context) => {
+  it('shows the RACI roles of a step-roles matrix row named by the step slug', (context) => {
     const p = payload()
     p.model.matrices = [
       {
-        name: 'work-roles matrix',
+        name: 'step-roles matrix',
         modelFile: FILE,
         cols: ['Editor', 'Reviewer'],
         cells: { draft: { Editor: 'R', Reviewer: 'C' }, Publish: { Editor: 'A' } },
@@ -591,7 +589,7 @@ title: "Publish a Draft"
 slug:: publish-a-draft
 summary:: Publishes an approved draft.
 
-### NN Work: Upload
+### NN Step: Upload
 slug:: upload
 `
     const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
@@ -630,7 +628,7 @@ title: "Publish a Draft"
 ## NN Procedure: Publish a Draft
 slug:: publish-a-draft
 
-### NN Work: Upload
+### NN Step: Upload
 slug:: upload
 `
     const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
@@ -686,7 +684,7 @@ title: "Publish a Draft"
 ## NN Procedure: Publish a Draft
 slug:: publish-a-draft
 
-### NN Work: Upload
+### NN Step: Upload
 slug:: upload
 `
     const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
@@ -772,14 +770,14 @@ describe('collectProcedureRuns (export)', () => {
   const runText = (procedure) => `---
 level: 3
 parent_spec:
-  name: "executions"
-  url: "specs/bluepriNNts/executions/spec_NN.md"
+  name: "runs"
+  url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-1-0"
 title: "r1"
 ---
 
-# NN Procedure Execution
-## NN Procedure Execution: r1
+# NN Procedure Run
+## NN Procedure Run: r1
 slug:: r1
 def_rev:: V_1-0-0
 params:: "{}"
@@ -803,7 +801,7 @@ attempt:: 1
       fm: core.parseFrontmatter(content),
     })
     const procedure = model(FILE, REVIEW)
-    const run = model('executions/r1/r1_executions_NN.md', runText(FILE))
+    const run = model('runs/r1/r1_runs_NN.md', runText(FILE))
     const out = collectProcedureRuns({
       root,
       models: [procedure, run],
@@ -831,7 +829,7 @@ attempt:: 1
     context.after(() => rmSync(root, { recursive: true, force: true }))
     const content = runText('bluepriNNt:procedures/x_procedures_NN.md')
     const run = {
-      filePath: join(root, 'executions/r1/r1_executions_NN.md'),
+      filePath: join(root, 'runs/r1/r1_runs_NN.md'),
       content,
       fm: core.parseFrontmatter(content),
     }

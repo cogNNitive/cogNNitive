@@ -46,6 +46,8 @@ export type LayoutCode =
   | 'BLUEPRINT_VERSION_SKEW'
   | 'PERSISTED_EMPTY_MATRIX_CELLS'
   | 'ANCESTOR_SPEC_MISSING'
+  | 'LEGACY_EXECUTIONS_DOMAIN'
+  | 'LEGACY_WORK_STEP'
 
 /** Message shape: `<CODE>: <subject> - <what is wrong>; <fix>`. */
 export interface LayoutDiagnostic {
@@ -66,7 +68,7 @@ export type ModelStorage =
  * The declared lifecycle of a model's root concept: the field that carries it, the value
  * this model holds, and whether that value can never move again (`terminal`).
  *
- * The field is the one the bluepriNNt declares, whatever its name, so a Procedure Execution
+ * The field is the one the bluepriNNt declares, whatever its name, so a Procedure Run
  * (`state`) and a Video (`status`) are read the same way. A concept that declares no
  * lifecycle, or more than one candidate, yields no `lifecycle` at all: silence in the schema
  * is never evidence that work is finished.

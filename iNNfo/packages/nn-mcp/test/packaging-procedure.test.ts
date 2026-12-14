@@ -10,7 +10,7 @@ import { validateProcedure } from '../src/tools/validate-procedure.js'
 import { installCoreBlueprints } from './helpers/core-blueprints'
 
 // Workstream C: the packaging procedure lives in the `domaiNN` core bluepriNNt (OD-2), so every
-// domaiNN carries it, lists it, and records a packaging run under executions/.
+// domaiNN carries it, lists it, and records a packaging run under runs/.
 
 const PROCEDURE = 'package-domain-as-blueprint'
 const PUBLISH_PROCEDURE = 'publish-blueprint-package'
@@ -123,7 +123,7 @@ describe('the packaging procedure ships in the domaiNN core bluepriNNt', () => {
     expect(state?.currentStep).toBe('showcase-check')
   })
 
-  it('a dry run records every step, its gate and its outputs under executions/', async () => {
+  it('a dry run records every step, its gate and its outputs under runs/', async () => {
     ok(
       await procedureStart(domain, {
         procedure: PROCEDURE,

@@ -120,4 +120,10 @@ describe('the core tier and the distributed core bluepriNNts stay in parity', ()
       ).toBe(true)
     }
   })
+
+  it('installs runs and never executions in DOMAIN_CORE_BLUEPRINTS', () => {
+    expect(DOMAIN_CORE_BLUEPRINTS).toContain('runs')
+    expect(DOMAIN_CORE_BLUEPRINTS as readonly string[]).not.toContain('executions')
+    expect(planDomainScaffold({ name: 'Fresh' }).dirs).not.toContain('executions')
+  })
 })

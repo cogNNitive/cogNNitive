@@ -19,7 +19,7 @@ summary:: Ingest tabular files, inspect column schemas and records, normalize ra
 
 Covers one batch of tabular files from the import folder through schema inspection and row mapping to a validated domain model populated from those records. It does not cover the external parser that reads a workbook, and it does not cover the business rules a mapping plan must apply. It starts when tabular files sit in the import folder.
 
-### NN Work: Discover Raw Tabular Files
+### NN Step: Discover Raw Tabular Files
 slug:: discover-raw-tabular-files
 step_type:: task
 next:: @verify-and-deduplicate-tabular-sources
@@ -31,7 +31,7 @@ executor:: agent
 scope:: internal
 Scan `sources/import/` and the drop folders for `.xlsx`, `.csv`, `.tsv` and `.json` spreadsheets.
 
-### NN Work: Verify and Deduplicate Tabular Sources
+### NN Step: Verify and Deduplicate Tabular Sources
 slug:: verify-and-deduplicate-tabular-sources
 step_type:: decision
 next:: @parse-and-synthesize-tabular-schema
@@ -44,7 +44,7 @@ executor:: agent
 scope:: internal
 Hash each tabular file with SHA-256. A file enters the queue when no processed file carries the same hash, so updated and new files pass and unchanged ones drop out.
 
-### NN Work: Parse and Synthesize Tabular Schema
+### NN Step: Parse and Synthesize Tabular Schema
 slug:: parse-and-synthesize-tabular-schema
 step_type:: task
 next:: @map-table-rows-to-domain-model-elements
@@ -56,7 +56,7 @@ executor:: agent
 scope:: external
 Read the header rows, the column names and the data types of each table. Aggregate a statistical summary over the records it holds.
 
-### NN Work: Map Table Rows to Domain Model Elements
+### NN Step: Map Table Rows to Domain Model Elements
 slug:: map-table-rows-to-domain-model-elements
 step_type:: decision
 next:: @normalize-tabular-source-to-markdown
@@ -69,7 +69,7 @@ executor:: agent
 scope:: internal
 Map each table column to one concept field. Map each table row to one target Level 3 model element. A mapping that is not evident is confirmed with the Workspace Maintainer.
 
-### NN Work: Normalize Tabular Source to Markdown
+### NN Step: Normalize Tabular Source to Markdown
 slug:: normalize-tabular-source-to-markdown
 step_type:: task
 next:: @populate-and-bind-domain-model-elements
@@ -81,7 +81,7 @@ executor:: agent
 scope:: internal
 Convert each raw table into a Markdown table under `sources/nn/`. Keep the scanner provenance frontmatter on the file.
 
-### NN Work: Populate and Bind Domain Model Elements
+### NN Step: Populate and Bind Domain Model Elements
 slug:: populate-and-bind-domain-model-elements
 step_type:: task
 next:: @validate-target-model
@@ -93,7 +93,7 @@ executor:: agent
 scope:: internal
 Create or update each Level 3 element with the properties taken from its row. Bind the provenance citation in `sources::`.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 input:: @updated-domain-model
@@ -193,7 +193,7 @@ slug:: workspace-maintainer
 scope:: external
 Human maintainer confirming column mappings and approving model changes.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -206,7 +206,7 @@ Human maintainer confirming column mappings and approving model changes.
 | Populate and Bind Domain Model Elements | Responsible | Accountable |
 | Validate Target Model | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | Tabular Data Parser | nn-trannsform Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -219,7 +219,7 @@ Human maintainer confirming column mappings and approving model changes.
 | Populate and Bind Domain Model Elements | - | - | - | - | Uses | - |
 | Validate Target Model | - | - | - | - | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Tabular List | Verified Tabular Ingestion Queue | Tabular Schema and Data Summary | Model Entity Mapping Plan | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

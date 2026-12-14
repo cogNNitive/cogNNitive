@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
@@ -16,27 +16,25 @@ title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
 slug:: upgrade-a-workspace-or-import-a-legacy-domain
 short_name:: Upgrade or import a domain
 summary:: Route by the preflight verdict.
-inputs_required:: @workspace-directory
-outputs_expected:: @validated-canonical-workspace
 Covers one domaiNN from a preflight verdict to either a validated upgrade or a new domain that imports the old one as a Source. It does not cover consent, backup and recovery, which the `nn-update` skill owns, and it never deletes domain content. It starts when preflight reports `upgrade-available` or `legacy-layout`.
 
-### NN Work: Route by the Preflight Verdict
+### NN Step: Route by the Preflight Verdict
 slug:: route-by-the-preflight-verdict
 step_type:: decision
 next:: [@back-up-before-upgrade, @detect-legacy-layout]
-input:: @workspace-directory
+input:: domaiNN_NN.md
 tool:: @ai-agent
 executor:: agent
 decision:: Which verdict did preflight report? Answer upgrade-available for a current domaiNN whose adopted bluepriNNt versions are newer, or legacy-layout for a legacy domain or one that cannot be upgraded.
 scope:: internal
 `upgrade-available` fits a current domaiNN whose adopted bluepriNNt versions are newer, and it runs Back Up, Analyze Impact, Rehydrate and Validate. `legacy-layout` fits a legacy layout or a domain with no upgrade path, and it runs Detect Legacy Layout and Import Legacy Domain as Source.
 
-### NN Work: Detect Legacy Layout
+### NN Step: Detect Legacy Layout
 slug:: detect-legacy-layout
 step_type:: task
 next:: @import-legacy-domain-as-source
 condition:: outcome == legacy-layout
-input:: @workspace-directory
+input:: domaiNN_NN.md
 output:: @legacy-detection-report
 output_status:: verified
 tool:: @nn-mcp
@@ -52,7 +50,7 @@ Read the layout only, and write nothing. A domain counts as legacy when any of t
 | legacy frontmatter keys (`template_version`, `template_name`, `models_dir`, `templates_dir`, `target_template`, `model_version`) | pre-rename keys |
 | legacy L1/L0 `parent_spec` | specification parent below the current level |
 
-### NN Work: Import Legacy Domain as Source
+### NN Step: Import Legacy Domain as Source
 slug:: import-legacy-domain-as-source
 step_type:: task
 input:: @legacy-detection-report
@@ -65,12 +63,12 @@ Create a new domain and import the old one as a Source:
 1. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`. The old tree is copied byte-identically under the new domain's `sources/`, and the old directory is never modified.
 2. Derive the new domain's content from that Source with agent changesets that cite it. Validate the new domain with `nn-mcp`.
 
-### NN Work: Back Up Before Upgrade
+### NN Step: Back Up Before Upgrade
 slug:: back-up-before-upgrade
 step_type:: task
 next:: @analyze-upgrade-impact
 condition:: outcome == upgrade-available
-input:: @workspace-directory
+input:: domaiNN_NN.md
 output:: @verified-backup
 output_status:: verified
 tool:: @ai-agent
@@ -78,7 +76,7 @@ executor:: agent
 scope:: internal
 Consent is recorded before anything is written. Run `node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>`, which writes a timestamped copy outside the workspace with a SHA-256 manifest. No write happens before that backup exists.
 
-### NN Work: Analyze Upgrade Impact
+### NN Step: Analyze Upgrade Impact
 slug:: analyze-upgrade-impact
 step_type:: task
 next:: @rehydrate-and-validate
@@ -90,7 +88,7 @@ executor:: agent
 scope:: internal
 Diff the pinned and adopted schemas. Ask a mapping question only when the diff removes, renames or re-types a definition still in active use.
 
-### NN Work: Rehydrate and Validate
+### NN Step: Rehydrate and Validate
 slug:: rehydrate-and-validate
 step_type:: decision
 next:: [@confirm-validated-workspace, @restore-from-backup]
@@ -101,7 +99,7 @@ decision:: Did the rehydrated domaiNN pass validation with 0 errors and 0 warnin
 scope:: internal
 Materialize the adopted bluepriNNts locally. Repoint `parent_spec`. Update `blueprint_name`. Bump the version. Validation with 0 errors and 0 warnings earns `valid`; a failure this step cannot correct earns `invalid`. On `invalid` the run takes the restore path, and the workspace is never recorded as validated.
 
-### NN Work: Confirm Validated Workspace
+### NN Step: Confirm Validated Workspace
 slug:: confirm-validated-workspace
 step_type:: task
 condition:: outcome == valid
@@ -113,7 +111,7 @@ executor:: agent
 scope:: internal
 Record the validated domaiNN with its path and revision. Finish the run with outcome `completed`.
 
-### NN Work: Restore From Backup
+### NN Step: Restore From Backup
 slug:: restore-from-backup
 step_type:: task
 condition:: outcome == invalid
@@ -136,12 +134,6 @@ scope:: internal
 Deterministic validation and AST engine wrapping `@cognnitive/innfo-core` to verify model conformance and detect legacy layouts.
 
 # NN Artifact
-
-## NN Artifact: Workspace Directory
-slug:: workspace-directory
-type:: spec
-format:: directory
-Root directory of the domaiNN to upgrade or to detect as legacy.
 
 ## NN Artifact: Legacy Detection Report
 slug:: legacy-detection-report

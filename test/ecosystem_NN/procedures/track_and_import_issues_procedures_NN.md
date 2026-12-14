@@ -15,7 +15,7 @@ category:: audit
 summary:: Two-repo issue governance — sweeps the public intake (cogNNitive-web), triages each open issue (fixes-here / web-only / already-fixed), and imports engineering issues into the source-of-truth tracker (cogNNitive) with traceability.
 The procedure is carried out by the `nn-dev-issue-tracking` agent skill. It covers the intake sweep and the import, not fixing the imported issues.
 
-### NN Work: Sweep and import the intake
+### NN Step: Sweep and import the intake
 slug:: sweep-and-import-the-intake
 step_type:: task
 executor:: agent

@@ -7,25 +7,25 @@ import { validateProposal } from '../src/tools/propose-changeset.js'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
- * A run of a procedure recorded with the canonical `executions` bluepriNNt: a
- * `Procedure Execution` instance model holding its header, one `Step Run` row per step and
+ * A run of a procedure recorded with the canonical `runs` bluepriNNt: a
+ * `Procedure Run` instance model holding its header, one `Step Run` row per step and
  * one `Run Artifact` row per artifact. The model is mutable; its history is its change log.
  * It is closed by `close_model`, and a closed run is citable as `<run>@<step-slug>`.
  */
 
 const root = join(import.meta.dirname!, '..', 'temp-test-procedure-execution')
-const EXECUTIONS_SPEC = join(
+const RUNS_SPEC = join(
   import.meta.dirname!,
   '..',
   '..',
   '..',
   'specs',
   'bluepriNNts',
-  'executions',
+  'runs',
   'spec_NN.md',
 )
 /** The installed package, addressed the way a domain pins a local bluepriNNt. */
-const EXECUTIONS_URL = 'specs/bluepriNNts/executions/spec_NN.md'
+const RUNS_URL = 'specs/bluepriNNts/runs/spec_NN.md'
 
 let seq = 0
 async function apply(changes: string): Promise<Awaited<ReturnType<typeof applyChange>>> {
@@ -52,7 +52,7 @@ const change = (id: string, body: string) => `\n## NN Change: ${id}\n${body}evid
 
 const CREATE_RUN = change(
   'c-01',
-  `op:: add_model\ntarget:: onboard-acme\nconcept:: Procedure Execution\nblueprint_name:: executions\nblueprint_url:: ${EXECUTIONS_URL}\nname:: Onboard ACME\n`,
+  `op:: add_model\ntarget:: onboard-acme\nconcept:: Procedure Run\nblueprint_name:: runs\nblueprint_url:: ${RUNS_URL}\nname:: Onboard ACME\n`,
 )
 
 /** One row is ONE add_element: the step row is created with its status and attempt. */
@@ -63,7 +63,7 @@ const addStep = (n: number, slug = 'gather', status = 'pending', attempt = 0) =>
   )
 
 async function runFile(): Promise<string> {
-  const dir = join(root, 'executions', 'onboard-acme')
+  const dir = join(root, 'runs', 'onboard-acme')
   const [file] = (await readdir(dir)).filter((f) => f.endsWith('_NN.md'))
   return join(dir, file!)
 }
@@ -78,9 +78,9 @@ beforeEach(async () => {
   for (const dir of ['kNNowledge', 'changes', 'specs'])
     await mkdir(join(root, dir), { recursive: true })
   // The domain carries its bluepriNNt package, as init_domain installs it.
-  await mkdir(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  await copyFile(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  await mkdir(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  await copyFile(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
 })
 
 afterEach(async () => {
@@ -92,7 +92,7 @@ afterEach(async () => {
 })
 
 describe('a procedure run is a model with state', () => {
-  it('places the first run of the domain under executions/ and fills its header', async () => {
+  it('places the first run of the domain under runs/ and fills its header', async () => {
     const created = await apply(
       CREATE_RUN +
         change(

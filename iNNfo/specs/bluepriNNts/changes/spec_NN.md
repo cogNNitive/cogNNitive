@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
 blueprint_name: "changes"
-blueprint_version: "V_0-19-0"
+blueprint_version: "V_0-19-1"
 title: "Changeset Blueprint"
 description: "Level-2 blueprint defining the normative document model for graph mutations, proposals, reviews, and version transitions in cogNNitive."
 nature:
@@ -227,7 +227,7 @@ Evidence always points outside the living knowledge graph: every value of a mode
 | An AI agent's decision or proposal | `evidence:: decision` in a changeset with `author_kind: agent`; the proposed changeset is the proposal |
 | A conversation | a citation of the transcript, `conversations/<file>.md@## <heading>` |
 | An external document | a citation of the source, `sources/<path>@<unit>` |
-| A run of a procedure | a citation of the closed run, `<run id>@<event>` (the `executions` bluepriNNt) |
+| A run of a procedure | a citation of the closed run, `<run id>@<event>` (the `runs` bluepriNNt) |
 | A computed value | a citation of the closed run that computed it: the computation is a run whose events record each input read (address, value, version) and the result |
 | Not known | `evidence:: unknown` |
 

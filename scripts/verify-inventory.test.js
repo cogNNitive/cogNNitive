@@ -213,8 +213,8 @@ blueprints:
         'blank',
         'changes',
         'domaiNN',
-        'executions',
         'procedures',
+        'runs',
         'sidecar',
         'sources',
       ].sort(),
@@ -234,7 +234,7 @@ blueprints:
       'nn-blueprint-package engine skill must exist under skills/',
     )
     // OD-2: the packaging procedure lives in the domaiNN core bluepriNNt, which every domaiNN
-    // carries, so list_blueprint_procedures finds it and its runs are recorded under executions/.
+    // carries, so list_blueprint_procedures finds it and its runs are recorded under runs/.
     assert.strictEqual(
       fs.existsSync(
         path.join(
@@ -280,7 +280,7 @@ blueprints:
       'sources',
       'artifacts',
       'procedures',
-      'executions',
+      'runs',
       'blank',
     ])
     for (const [name, entry] of Object.entries(catalog.blueprints)) {
@@ -351,7 +351,7 @@ blueprints:
         'innfo',
         'innfo',
         'procedures',
-        'executions',
+        'runs',
         'sidecar',
         'sources',
         'artifacts',
@@ -383,7 +383,7 @@ blueprints:
       'DOMAINN_SPEC_CONTENT',
       'BLANK_SPEC_CONTENT',
       'PROCEDURES_SPEC_CONTENT',
-      'EXECUTIONS_SPEC_CONTENT',
+      'RUNS_SPEC_CONTENT',
       'SOURCES_SPEC_CONTENT',
       'ARTIFACTS_SPEC_CONTENT',
       'SIDECAR_SPEC_CONTENT',

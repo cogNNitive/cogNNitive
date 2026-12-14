@@ -1504,7 +1504,7 @@ function slugifyWorkspaceId(text) {
  * export, every other procedure a run names (read from its domain-relative path). A run whose
  * procedure lives in a bluepriNNt package (`bluepriNNt:<pkg>/<doc>`) or cannot be read keeps
  * an entry with a null graph and no state, so it is listed, never dropped. Runs are the
- * `executions` instance models of the domaiNN, ordered by id.
+ * `runs` instance models of the domaiNN, ordered by id.
  *
  * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
  *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
@@ -1666,7 +1666,7 @@ function inlineListOf(value) {
  * export, every other procedure a run names (read from its domain-relative path). A run whose
  * procedure lives in a bluepriNNt package (`bluepriNNt:<pkg>/<doc>`) or cannot be read keeps
  * an entry with a null graph and no state, so it is listed, never dropped. Runs are the
- * `executions` instance models of the domaiNN, ordered by id.
+ * `runs` instance models of the domaiNN, ordered by id.
  *
  * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
  *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
@@ -1714,7 +1714,7 @@ export function collectProcedureRuns({
       addEntry(file, m.content)
   }
   const runs = models
-    .filter((m) => blueprintOf(m) === 'executions')
+    .filter((m) => blueprintOf(m) === 'runs')
     .map((m) => ({ file: relOf(m), record: helper.runModelOf(helper.parseKnowledge(m.content)) }))
     .filter((r) => r.record !== null)
     .map((r) => ({ ...r, id: r.file.split('/').slice(-2, -1)[0] || r.file }))
@@ -1969,7 +1969,7 @@ export function slotDeclarationsOf(frontmatter) {
 
 /** The run rows the console projects onto: the header and one row per step and artifact. */
 /**
- * The handoff an import recorded for a run (`executions/<run>/handoff.json`, written by nn-mcp
+ * The handoff an import recorded for a run (`runs/<run>/handoff.json`, written by nn-mcp
  * `run-handoff-record.ts`), as `{ handoff }`, or `{}` when there is none or it is not a valid
  * record. Read-only, like the rest of the export.
  */
@@ -3082,7 +3082,7 @@ export async function writeConsole(opts = {}) {
         // checkout exporting against the blueprints it carries: otherwise the same commit
         // exports two consoles, one from the repository's `procedures` package and one from
         // whatever that machine installed (observed in batch b18: a domain with
-        // `parent_spec: procedures_V_0-4-0` resolved a full Procedure/Work schema here and a
+        // `parent_spec: procedures_V_0-4-0` resolved a full Procedure/Step schema here and a
         // derived one on CI, 11 KB apart in the schema slot).
         globalDir: consolePackagesDir(consoleDir),
       })

@@ -12,14 +12,14 @@ title: "Run Slot"
 ## NN Procedure: Run Slot
 slug:: runslot-procedure
 
-### NN Work: Stamp
+### NN Step: Stamp
 slug:: stamp
 executor:: engine
 command:: node -e "require('fs').writeFileSync('stamp-{run}.txt', 'stamped')"
 output:: @stamp-file
 next:: @check
 
-### NN Work: Check
+### NN Step: Check
 slug:: check
 step_type:: decision
 executor:: human

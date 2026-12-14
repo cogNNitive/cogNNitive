@@ -25,10 +25,10 @@ const CONCEPT = 'Note'
 
 const FIELD = 'status'
 const CHANGE_ID = 'ops_changes_NN#c-01'
-const EXECUTION_MODEL = 'procedure_executions'
-const EXECUTION_SLUG = 'run-01'
-const EXECUTION_ID = `${EXECUTION_MODEL}@${EXECUTION_SLUG}`
-const EXECUTION_STEP = 'review'
+const RUN_MODEL = 'procedure_runs'
+const RUN_SLUG = 'run-01'
+const RUN_ID = `${RUN_MODEL}@${RUN_SLUG}`
+const RUN_STEP = 'review'
 
 const model = {
   meta: {
@@ -37,8 +37,8 @@ const model = {
     models: [
       { id: MODEL_ID, title: 'Ops notes', storage: { kind: 'compact' }, elementCount: 2 },
       {
-        id: EXECUTION_MODEL,
-        title: 'Procedure executions',
+        id: RUN_MODEL,
+        title: 'Procedure runs',
         storage: { kind: 'compact' },
         elementCount: 1,
       },
@@ -56,11 +56,11 @@ const model = {
       fields: {},
     },
     {
-      id: EXECUTION_ID,
-      slug: EXECUTION_SLUG,
+      id: RUN_ID,
+      slug: RUN_SLUG,
       name: 'Run 01',
-      concept: 'Procedure Execution',
-      modelId: EXECUTION_MODEL,
+      concept: 'Procedure Run',
+      modelId: RUN_MODEL,
       fields: {},
     },
     {
@@ -77,7 +77,7 @@ const model = {
 const schema = {
   concepts: [
     { name: CONCEPT, fields: [{ name: FIELD, type: 'string', description: 'Lifecycle' }] },
-    { name: 'Procedure Execution', fields: [] },
+    { name: 'Procedure Run', fields: [] },
   ],
 }
 
@@ -216,9 +216,9 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
       .replaceAll('{model}', MODEL_ID)
       .replaceAll('{concept}', CONCEPT)
       .replaceAll('{field}', FIELD)
-      .replaceAll('{execution_model}', EXECUTION_MODEL)
-      .replaceAll('{execution_id}', encodeURIComponent(EXECUTION_ID))
-      .replaceAll('{step}', EXECUTION_STEP)
+      .replaceAll('{run_model}', RUN_MODEL)
+      .replaceAll('{run_id}', encodeURIComponent(RUN_ID))
+      .replaceAll('{step}', RUN_STEP)
       .replaceAll('{change_id}', encodeURIComponent(CHANGE_ID))
       .replaceAll('{view}', 'metamodel')
       .replaceAll('{query}', encodeURIComponent('Call 60'))
@@ -231,10 +231,10 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
     const panel = ({ document }) => document.querySelector('#nn-tab-navigator')
     const stepSheets = nnConsole.createSheetRegistry()
     stepSheets.register({
-      id: 'procedure-execution',
-      title: 'Execution',
+      id: 'procedure-run',
+      title: 'Run',
       unit: 'element',
-      concept: 'Procedure Execution',
+      concept: 'Procedure Run',
       order: 90,
       mount(sheetCtx) {
         sheetCtx.container.setAttribute('data-focused-step', sheetCtx.viewData.focusStep || '')
@@ -245,14 +245,14 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
         assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
       'navigator-element-encoded': (ctx) =>
         assert.ok(panel(ctx).querySelector('[data-nn-component="element-card"]')),
-      'navigator-execution-step': (ctx) => {
+      'navigator-run-step': (ctx) => {
         const card = panel(ctx).querySelector('[data-nn-component="element-card"]')
-        assert.ok(card, 'the execution element opens')
+        assert.ok(card, 'the run element opens')
         card.__mountBody()
         assert.equal(
           card.querySelector('[data-focused-step]')?.getAttribute('data-focused-step'),
-          EXECUTION_STEP,
-          'the execution sheet receives the requested step focus',
+          RUN_STEP,
+          'the run sheet receives the requested step focus',
         )
       },
       'navigator-concept': (ctx) =>
@@ -271,12 +271,9 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
     const known = new Set(Object.keys(resolvers))
     for (const { name, template } of forms) {
       assert.ok(known.has(name), `"${name}" is a form this suite knows how to prove`)
-      const ctx = open(
-        fill(template),
-        name === 'navigator-execution-step' ? { sheets: stepSheets } : {},
-      )
+      const ctx = open(fill(template), name === 'navigator-run-step' ? { sheets: stepSheets } : {})
       resolvers[name](ctx)
-      if (name === 'navigator-execution-step') ctx.dom.window.close()
+      if (name === 'navigator-run-step') ctx.dom.window.close()
     }
     assert.deepEqual(
       [...new Set(forms.map((f) => f.name))].sort(),

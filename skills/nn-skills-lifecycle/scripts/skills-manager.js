@@ -9340,7 +9340,7 @@ var require_naming_contract_generated = __commonJS({
       artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
       procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
       changes: { structure: "members", ownership: "derived", role: "changeset" },
-      executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+      runs: { structure: "members", ownership: "authored", role: "procedure-run" },
       sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
     };
     function natureOfBlueprint(blueprintName) {
@@ -9514,12 +9514,12 @@ var require_naming_contract_generated = __commonJS({
       if (isUnderRootSources(f.path)) return false;
       if (parseName(baseOf(f.path)).kind !== "nn") return false;
       const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) });
-      return role === "knowledge" || role === "procedure-execution";
+      return role === "knowledge" || role === "procedure-run";
     }
     var ROOT_SOURCES_CONTENT_ROLES = /* @__PURE__ */ new Set([
       "knowledge",
       "procedure",
-      "procedure-execution"
+      "procedure-run"
     ]);
     function isConsoleModel(f) {
       const parentSpecName = parentSpecNameOf(f.frontmatter);
@@ -10134,14 +10134,14 @@ var require_blueprint_publish = __commonJS({
       }
     }
     function readGate(domain, name, digest) {
-      const executions = join(domain, "executions");
+      const runsDir = join(domain, "runs");
       const missing = [];
-      const runs = existsSync(executions) ? readdirSync(executions, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
+      const runs = existsSync(runsDir) ? readdirSync(runsDir, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
       for (const entry of runs) {
-        const dir = join(executions, entry.name);
-        for (const file of readdirSync(dir).filter((f) => f.endsWith("_executions_NN.md"))) {
+        const dir = join(runsDir, entry.name);
+        for (const file of readdirSync(dir).filter((f) => f.endsWith("_runs_NN.md"))) {
           const elements = elementsOf(readFileSync(join(dir, file), "utf-8"));
-          const header = elements.find((e) => e.concept === "Procedure Execution");
+          const header = elements.find((e) => e.concept === "Procedure Run");
           if (!header) continue;
           const procedure = (header.fields.procedure || "").replace(/\\/g, "/");
           if (!procedure.endsWith(`/${PACKAGING_PROCEDURE}`)) continue;
@@ -10176,7 +10176,7 @@ var require_blueprint_publish = __commonJS({
           ), run };
         }
       }
-      const what = missing.length > 0 ? missing.join("; ") : `no run of package-domain-as-blueprint for ${name} under ${executions}`;
+      const what = missing.length > 0 ? missing.join("; ") : `no run of package-domain-as-blueprint for ${name} under ${runsDir}`;
       return {
         ok: false,
         detail: `${what}. Complete the package-domain-as-blueprint procedure for this candidate, showcase check included.`
@@ -14387,7 +14387,7 @@ Commands:
             distributed concept created and check_domain run; only then are the zip and versions.json written.
             On failure nothing is written and the throwaway domaiNN is kept for inspection.
   publish   Deliver the candidate generate wrote; it never builds. Gate: a completed package-domain-as-blueprint
-            run under <domain>/executions/ whose package-report digest is the archive's and which recorded a
+            run under <domain>/runs/ whose package-report digest is the archive's and which recorded a
             passing showcase check (GATE_NOT_PASSED otherwise; no flag skips it). Also refuses NO_CANDIDATE,
             DIGEST_MISMATCH, VERSION_EXISTS and PACKAGE_MISMATCH.
             --to curated: needs gh (GH_UNAVAILABLE otherwise); clones cogNNitive/cogNNitive_blueprints, commits

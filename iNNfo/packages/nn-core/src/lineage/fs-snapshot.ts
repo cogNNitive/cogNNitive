@@ -92,7 +92,7 @@ export function readLineageSnapshot(root: string, parses?: SnapshotParses): File
     if (isNNName(rel) && !isSidecarName(rel)) {
       const parsed = parsedKnowledgeOf(parses, rel, content)
       const role = roleOf({ path: rel, parentSpecName: parsed.frontmatter?.parent_spec?.name })
-      if (role !== 'knowledge' && role !== 'changeset' && role !== 'procedure-execution') {
+      if (role !== 'knowledge' && role !== 'changeset' && role !== 'procedure-run') {
         continue
       }
     }

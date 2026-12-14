@@ -2422,7 +2422,7 @@
    *   `members`, `projection`). A model without it is content.
    * - `storage` says whether an instance collection can nest (Series holds Videos).
    * - `lifecycle.terminal` says whether the work is finished. It is the bluepriNNt own
-   *   declaration, so a Procedure Execution (`state`) reads exactly like a Video (`status`).
+   *   declaration, so a Procedure Run (`state`) reads exactly like a Video (`status`).
    *
    * A model with no lifecycle at all is never terminal: silence in the schema is not
    * evidence that work is finished.
@@ -5330,7 +5330,7 @@
     // A model built before the declaration was exported carries neither, and the origin
     // mark is cosmetic: it falls back to the blueprint name only to keep that badge, and
     // never to decide what a model IS.
-    var NAV_CORE_FALLBACK = { sources: 1, artifacts: 1, procedures: 1, changes: 1, executions: 1, sidecar: 1 }
+    var NAV_CORE_FALLBACK = { sources: 1, artifacts: 1, procedures: 1, changes: 1, runs: 1, sidecar: 1 }
     function natureOf(kind) { return NAV_NATURE[kind] || 'content' }
     function isCoreModel(entry) {
       if (!entry) return false
@@ -5760,7 +5760,7 @@
         ? {
             payload: {
               viewData: {
-                'procedure-execution': { focusStep: current.step },
+                'procedure-run': { focusStep: current.step },
                 'procedure-card': { focusStep: current.step },
               },
             },
@@ -11452,7 +11452,7 @@
     }
     if (op !== 'add_element') return Object.assign({}, plan, { blocks: [lines.join('\n')] })
     // A caller that already holds the element's fields as one JSON value (the procedure
-    // runner builds its `Execution Event` that way) emits them verbatim: `apply_change`
+    // runner builds its `Step Run` that way) emits them verbatim: `apply_change`
     // writes `to` in the same `add_element` mutation, so element and values are one change.
     if (!isObject(d.proposed)) {
       if (typeof d.proposed === 'string' && d.proposed.trim() !== '') {
@@ -14266,14 +14266,14 @@
 
     // The element concepts a run-recording blueprint declares, ceded to the view that
     // owns them. The concept stays model-scoped: `storage.kind` is a placement rule (a
-    // compact Procedure Execution and a distributed Step Run can live in one model, and
+    // compact Procedure Run and a distributed Step Run can live in one model, and
     // the step-status table is the useful case), so it cannot decide ownership. The model
     // in the payload carries both facts this needs: its declared `nature.role` and its
     // `conceptNames`. Selecting by the declared role keeps this view free of any domaiNN
     // or blueprint literal, so a blueprint that starts declaring the role is picked up
     // without an edit here. Returns null when no such model exists, in which case
     // Knowledge keeps rendering every content card instead of guessing which types drop.
-    var RUN_ROLE = 'procedure-execution'
+    var RUN_ROLE = 'procedure-run'
     function executionTypeSet() {
       var list = meta && Array.isArray(meta.models) ? meta.models : []
       var concepts = {}
@@ -14377,9 +14377,9 @@
       //
       // An element belongs to the view that owns its model, because that is the same
       // declaration (`natureOfBlueprint`, CORE_BLUEPRINT_NATURE in nn-core: sources,
-      // artifacts and procedures are `catalog`; changes, executions and sidecar are
-      // `members`). The issue's 36 header-only shells were the Procedure Execution and
-      // Step Run elements of `executions` and the change-sheet elements of `changes`:
+      // artifacts and procedures are `catalog`; changes, runs and sidecar are
+      // `members`). The issue's 36 header-only shells were the Procedure Run and
+      // Step Run elements of `runs` and the change-sheet elements of `changes`:
       // a card with no body, because the view that owns them is Structure.
       var structuralTab = structureTabActive()
       var railModels = scopedModelsOf(structuralTab)

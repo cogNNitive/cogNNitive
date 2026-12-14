@@ -1,10 +1,10 @@
-/* executions/assets/console-sheet-step-run.js - the Step Run concept, read as a run log.
+/* runs/assets/console-sheet-step-run.js - the Step Run concept, read as a run log.
 
-   A Step Run is one step of one execution: what it is waiting for, what it produced,
+   A Step Run is one step of one run: what it is waiting for, what it produced,
    and why it failed. The generic card shows it as a list of unlabelled values; this
    sheet shows the state first, then the facts in the order an operator reads them.
 
-   It also covers the other execution KUs through the same shape, because they share
+   It also covers the other run KUs through the same shape, because they share
    the vocabulary: a run is a state, a sequence and a set of artifacts. */
 
 /* global registerSheet */

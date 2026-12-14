@@ -906,7 +906,7 @@ scenarioMonths:: 12
       'type:: list',
       'color:: blue',
       'storage:: distributed',
-      'placement:: "executions/{slug}/"',
+      'placement:: "runs/{slug}/"',
       '',
       '# NN Field Definition',
       '',
@@ -947,12 +947,8 @@ scenarioMonths:: 12
         ['done-run', 'completed'],
         ['live-run', 'open'],
       ]) {
-        await mkdir(join(tempDir, 'executions', slug), { recursive: true })
-        await writeFile(
-          join(tempDir, 'executions', slug, slug + '_run_NN.md'),
-          RUN(slug, state),
-          'utf-8',
-        )
+        await mkdir(join(tempDir, 'runs', slug), { recursive: true })
+        await writeFile(join(tempDir, 'runs', slug, slug + '_run_NN.md'), RUN(slug, state), 'utf-8')
       }
 
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
@@ -2124,8 +2120,8 @@ parent_spec:
   name: "procedures_V_0-4-0"
 ---
 
-# NN Work
-## NN Work: Intake
+# NN Step
+## NN Step: Intake
 slug:: intake
 `,
       'utf-8',
@@ -2135,12 +2131,12 @@ slug:: intake
     assert.equal(res.code, 0, res.stderr)
 
     const schema = schemaOf(await readFile(join(domain, 'domaiNN_console.html'), 'utf-8'))
-    const work = schema.concepts.find((c) => c.name === 'Work')
-    assert.ok(work, 'the repository blueprint supplied the Work concept')
+    const work = schema.concepts.find((c) => c.name === 'Step')
+    assert.ok(work, 'the repository blueprint supplied the Step concept')
     assert.ok(
       Array.isArray(work.fields) &&
         work.fields.some((f) => f.declaredBy?.family === 'procedures-app'),
-      `Work carries the blueprint's own fields: ${JSON.stringify(work).slice(0, 200)}`,
+      `Step carries the blueprint's own fields: ${JSON.stringify(work).slice(0, 200)}`,
     )
     assert.deepEqual(
       schema.procedures.map((p) => p.id),
@@ -2289,14 +2285,14 @@ slug:: add-music-group
 short_name:: Add a music group
 summary:: Adds one music group to the domain.
 
-### NN Work: Name the group
+### NN Step: Name the group
 slug:: name-the-group
 next:: @confirm-the-group
 step_type:: decision
 executor:: human
 decision:: the name of the group
 
-### NN Work: Confirm the group
+### NN Step: Confirm the group
 slug:: confirm-the-group
 step_type:: task
 executor:: human
@@ -2308,14 +2304,14 @@ spec_url: "https://example.com/iNNfo_V_0-9-0_NN.md"
 knowledge_slug: "add-music-group-20261201t100000z"
 level: 3
 parent_spec:
-  name: "executions"
-  url: "https://example.com/executions/spec_NN.md"
+  name: "runs"
+  url: "https://example.com/runs/spec_NN.md"
 knowledge_version: "V_0-7-4"
 title: "add-music-group-20261201t100000z"
 ---
 
-# NN Procedure Execution
-## NN Procedure Execution: add-music-group-20261201t100000z
+# NN Procedure Run
+## NN Procedure Run: add-music-group-20261201t100000z
 slug:: add-music-group-20261201t100000z
 procedure:: specs/bluepriNNts/bands/procedures/add_music_group_procedures_NN.md
 params:: "{}"
@@ -2345,13 +2341,9 @@ describe('a run whose procedure lives under specs/ keeps its graph and its folde
     const procedures = join(root, 'specs', 'bluepriNNts', 'bands', 'procedures')
     await mkdir(procedures, { recursive: true })
     await writeFile(join(procedures, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
-    const runDir = join(root, 'executions', 'add-music-group-20261201t100000z')
+    const runDir = join(root, 'runs', 'add-music-group-20261201t100000z')
     await mkdir(runDir, { recursive: true })
-    await writeFile(
-      join(runDir, 'add-music-group-20261201t100000z_executions_NN.md'),
-      RUN_DOC,
-      'utf-8',
-    )
+    await writeFile(join(runDir, 'add-music-group-20261201t100000z_runs_NN.md'), RUN_DOC, 'utf-8')
   })
 
   after(async () => {
@@ -2417,10 +2409,10 @@ describe('installed bluepriNNt procedures are not listed as the domaiNN’s own'
       'utf-8',
     )
     const runId = 'document-sop-20261201t100000z'
-    const runDir = join(root, 'executions', runId)
+    const runDir = join(root, 'runs', runId)
     await mkdir(runDir, { recursive: true })
     await writeFile(
-      join(runDir, `${runId}_executions_NN.md`),
+      join(runDir, `${runId}_runs_NN.md`),
       RUN_DOC.replace(/add-music-group/g, 'document-sop').replace(
         'specs/bluepriNNts/bands/procedures/add_music_group_procedures_NN.md',
         'specs/bluepriNNts/procedures/procedures/document_sop_procedures_NN.md',

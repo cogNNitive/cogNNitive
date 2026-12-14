@@ -731,7 +731,7 @@ async function generateBlueprint(options) {
  *
  * `publish` delivers the candidate `generate` wrote and never builds: the bytes it ships are the
  * bytes whose digest `generate` recorded. Its gate is the packaging procedure's evidence, read
- * from the run files `procedure_record` writes under `executions/`.
+ * from the run files `procedure_record` writes under `runs/`.
  */
 
 const CURATED_REPO = 'cogNNitive/cogNNitive_blueprints'
@@ -783,16 +783,16 @@ function runParams(raw) {
  * @returns {{ ok: true, run: string } | { ok: false, detail: string }}
  */
 function readGate(domain, name, digest) {
-  const executions = join(domain, 'executions')
+  const runsDir = join(domain, 'runs')
   const missing = []
-  const runs = existsSync(executions)
-    ? readdirSync(executions, { withFileTypes: true }).filter((e) => e.isDirectory())
+  const runs = existsSync(runsDir)
+    ? readdirSync(runsDir, { withFileTypes: true }).filter((e) => e.isDirectory())
     : []
   for (const entry of runs) {
-    const dir = join(executions, entry.name)
-    for (const file of readdirSync(dir).filter((f) => f.endsWith('_executions_NN.md'))) {
+    const dir = join(runsDir, entry.name)
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('_runs_NN.md'))) {
       const elements = elementsOf(readFileSync(join(dir, file), 'utf-8'))
-      const header = elements.find((e) => e.concept === 'Procedure Execution')
+      const header = elements.find((e) => e.concept === 'Procedure Run')
       if (!header) continue
       const procedure = (header.fields.procedure || '').replace(/\\/g, '/')
       if (!procedure.endsWith(`/${PACKAGING_PROCEDURE}`)) continue
@@ -832,7 +832,7 @@ function readGate(domain, name, digest) {
   const what =
     missing.length > 0
       ? missing.join('; ')
-      : `no run of package-domain-as-blueprint for ${name} under ${executions}`
+      : `no run of package-domain-as-blueprint for ${name} under ${runsDir}`
   return {
     ok: false,
     detail: `${what}. Complete the package-domain-as-blueprint procedure for this candidate, showcase check included.`,

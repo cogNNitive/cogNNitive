@@ -119,7 +119,7 @@ function matricesOf(content: string): DomainModelInput['matrices'] {
  * The value each concept's own elements declare, keyed by `<concept>.<field>` in lower case.
  *
  * Every declared field is recorded, not only `status`: which field carries a concept's
- * lifecycle is the bluepriNNt's decision (`status` in coNNtent, `state` in executions), so
+ * lifecycle is the bluepriNNt's decision (`status` in coNNtent, `state` in runs), so
  * discovery records them all and the index asks for the one the bluepriNNt declares. The
  * first element of a concept wins, which is its instance root for a distributed model.
  */

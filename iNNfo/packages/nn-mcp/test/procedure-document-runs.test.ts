@@ -21,7 +21,7 @@ import { carryMetaSpecs } from './helpers/core-blueprints'
 
 const REPO = join(import.meta.dirname!, '..', '..', '..', '..')
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'executions', 'spec_NN.md')
+const RUNS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'runs', 'spec_NN.md')
 const DOC = 'procedures/guide_procedures_NN.md'
 
 const GUIDE = `---
@@ -39,13 +39,13 @@ title: "Guide"
 slug:: guide
 summary:: Plans and dry-runs an episode.
 
-### NN Work: Name it
+### NN Step: Name it
 slug:: name-it
 next:: @dry-run
 step_type:: task
 executor:: human
 
-### NN Work: Dry run
+### NN Step: Dry run
 slug:: dry-run
 executor:: engine
 command:: node -e "process.exit(0)"
@@ -75,9 +75,9 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-containers-')))
   scratch.push(root)
   cpSync(FIXTURE, root, { recursive: true })
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   writeFileSync(join(root, DOC), GUIDE)
   writeFileSync(join(root, DECLARED_DOC), DECLARED)
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
@@ -115,12 +115,12 @@ describe('procedure_start on a procedure document', () => {
   it('refuses a <doc>@<container> address and writes nothing', async () => {
     const refused = await call('procedure_start', { procedure: `${DOC}@name-it` })
     expect(refused).toMatchObject({ ok: false, code: 'PROCEDURE_NOT_FOUND' })
-    expect(existsSync(join(root, 'executions'))).toBe(false)
+    expect(existsSync(join(root, 'runs'))).toBe(false)
   })
 
   it('refuses a declared procedure with PROCEDURE_NOT_IMPLEMENTED and writes nothing', async () => {
     const refused = await call('procedure_start', { procedure: DECLARED_DOC })
     expect(refused).toMatchObject({ ok: false, code: 'PROCEDURE_NOT_IMPLEMENTED' })
-    expect(existsSync(join(root, 'executions'))).toBe(false)
+    expect(existsSync(join(root, 'runs'))).toBe(false)
   })
 })

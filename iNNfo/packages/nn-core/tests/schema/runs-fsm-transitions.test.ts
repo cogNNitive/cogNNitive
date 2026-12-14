@@ -13,8 +13,8 @@ import {
   TRANSITION_NOT_ALLOWED,
 } from '../../src/changeset/transitions.js'
 
-describe('Executions FSM concept-scoped status transitions (D7)', () => {
-  const content = getCanonicalSpecContent('executions')!
+describe('Runs FSM concept-scoped status transitions (D7)', () => {
+  const content = getCanonicalSpecContent('runs')!
   const { schema } = resolveBlueprintSchema(content, () => null)
   const transitions = buildDeclaredTransitions(schema.concepts)
 

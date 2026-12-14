@@ -207,7 +207,7 @@ title: "Workflows"
 category:: transformation
 summary:: Runs the import.
 
-### NN Work: Step One
+### NN Step: Step One
 step_type:: task
 Do the thing.
 `,
@@ -231,7 +231,7 @@ title: "Audio import"
 ## NN Procedure: Audio Import
 summary:: Imports and transcribes audio.
 
-### NN Work: Transcribe
+### NN Step: Transcribe
 step_type:: task
 Transcribe it.
 `,

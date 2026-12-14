@@ -36,20 +36,20 @@ function runModel(options) {
   return `---
 level: 3
 parent_spec:
-  name: "executions"
-  url: "specs/bluepriNNts/executions/spec_NN.md"
+  name: "runs"
+  url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "${options.id}"
 ---
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
   * [[Run Artifact]]
 
-# NN Procedure Execution
+# NN Procedure Run
 
-## NN Procedure Execution: ${options.id}
+## NN Procedure Run: ${options.id}
 procedure:: kNNowledge/goal_NN.md
 def_rev:: V_0-1-0
 params:: "{}"
@@ -80,14 +80,14 @@ describe('the console Artifacts view is derived', () => {
     try {
       const digest = createHash('sha256').update('# Draft\n').digest('hex')
       write(root, 'kNNowledge/goal_NN.md', MODEL)
-      write(root, 'executions/run-1/outputs/draft-doc/draft.md', '# Draft\n')
+      write(root, 'runs/run-1/outputs/draft-doc/draft.md', '# Draft\n')
       write(
         root,
-        'executions/run-1/run-1_executions_NN.md',
+        'runs/run-1/run-1_runs_NN.md',
         runModel({
           id: 'run-1',
           slug: 'draft-doc',
-          value: 'executions/run-1/outputs/draft-doc/draft.md',
+          value: 'runs/run-1/outputs/draft-doc/draft.md',
           rev: digest,
           step: 'draft',
           status: 'validated',
@@ -95,11 +95,9 @@ describe('the console Artifacts view is derived', () => {
       )
 
       const view = core.buildArtifactView(root, [
-        { path: 'executions/run-1/outputs/draft-doc/draft.md', size: 8 },
+        { path: 'runs/run-1/outputs/draft-doc/draft.md', size: 8 },
       ])
-      const entry = view.find(
-        (a) => a.artifact_ref === 'executions/run-1/outputs/draft-doc/draft.md',
-      )
+      const entry = view.find((a) => a.artifact_ref === 'runs/run-1/outputs/draft-doc/draft.md')
       assert.ok(entry, 'the run output is an artifact')
       assert.equal(entry.origin, 'run')
       assert.equal(entry.status, 'validated')

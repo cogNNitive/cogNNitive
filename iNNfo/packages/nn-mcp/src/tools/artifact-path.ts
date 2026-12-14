@@ -6,7 +6,7 @@ import { fail, slotValuesOf, substitute } from './procedure-state.js'
 import type { FoldedRun, ToolError } from './procedure-state.js'
 
 /**
- * The one rule for where a procedure's file artifact lives (executions spec, "Artifacts").
+ * The one rule for where a procedure's file artifact lives (runs spec, "Artifacts").
  *
  * The path comes from untrusted text: an agent-supplied `value`, or an `at` / `verify: file:`
  * declaration filled from run params the caller chose at `procedure_start`. Every such path

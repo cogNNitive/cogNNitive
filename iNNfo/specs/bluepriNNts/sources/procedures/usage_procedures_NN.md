@@ -18,7 +18,7 @@ tags:: [procedure, sources, import]
 
 Use the import workflow for the material at hand: media and tabular sources, multimodal video, audio, visual sources, or tabular data. These workflows belong to the Sources blueprint and are available when that blueprint is installed.
 
-### NN Work: Choose a source workflow
+### NN Step: Choose a source workflow
 slug:: choose-a-source-workflow
 step_type:: task
 output:: @imported-source

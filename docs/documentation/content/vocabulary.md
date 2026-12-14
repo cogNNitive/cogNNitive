@@ -408,6 +408,11 @@ This mapping is documentation-only; no runtime aliases exist.
 | `independent blueprint` | `blueprint package` | package | The archive of one owned bluepriNNt is a blueprint package. |
 | `artifacts_NN.md (Artifact rows curated by hand)` | `the derived Artifact view (read_lineage + runs)` | artifact | The manual catalog duplicated what the change log and the runs already record. Retired with the derived Artifacts view; an existing artifacts_NN.md keeps validating as an ordinary model. |
 | `skills-manager.js publish <name> --domain <dir>` | `skills-manager.js generate <name> --domain <dir>` | operation | Building a package is `generate`; `publish` is reserved for delivering a candidate to its package address. |
+| `executions/` | `runs/` | path | Retired run placement folder. Hard cutover: legacy domains carrying `executions/` are refused with an actionable diagnostic pointing to `migrate-domain.js --import-as-source`. |
+| `executions` | `runs` | blueprint | Core blueprint renamed from `executions` to `runs` (`specs/bluepriNNts/runs/spec_NN.md`, role `procedure-run`). |
+| `Procedure Execution` | `Procedure Run` | concept | Root concept of the `runs` blueprint, renamed from `Procedure Execution` to unify terminology on the Run family. |
+| `Input` | `Run Input` | concept | External input row concept on `runs`, renamed from `Input` to match `Step Run` and `Run Artifact`. |
+| `Work` | `Step` | concept | Step concept on `procedures` (`### NN Work:` -> `### NN Step:`, matrices `work-roles` / `work-tools` / `work-artifacts` -> `step-roles` / `step-tools` / `step-artifacts`). Standalone procedures with no run history can be updated with `migrate-domain.js --procedure-steps`. |
 
 ## Consumer Notes
 

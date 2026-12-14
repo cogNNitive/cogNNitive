@@ -524,10 +524,10 @@ describe('Domain tab', () => {
           {
             id: 'exec-1',
             title: 'Exec 1',
-            blueprint: 'executions',
+            blueprint: 'runs',
             storage: {
               kind: 'instance',
-              concept: 'Procedure Execution',
+              concept: 'Procedure Run',
               container: null,
               slug: 'exec-1',
             },
@@ -563,7 +563,7 @@ describe('Domain tab', () => {
         {
           id: 'exec-1@exec-1',
           modelId: 'exec-1',
-          concept: 'Procedure Execution',
+          concept: 'Procedure Run',
           slug: 'exec-1',
           name: 'Exec 1',
           fields: { state: 'completed' },
@@ -588,9 +588,9 @@ describe('Domain tab', () => {
           declaredBy: { family: 'testlab', name: 'TestLab_V_0-32-7' },
         },
         {
-          name: 'Procedure Execution',
-          storage: { mode: 'distributed', placement: 'executions/{slug}/' },
-          declaredBy: { family: 'executions', name: 'executions_V_0-7-2' },
+          name: 'Procedure Run',
+          storage: { mode: 'distributed', placement: 'runs/{slug}/' },
+          declaredBy: { family: 'runs', name: 'runs_V_0-7-2' },
         },
       ],
     }
@@ -610,7 +610,7 @@ describe('Domain tab', () => {
     )
     assert.equal(
       instCard.querySelector('.kpi-sub').textContent,
-      'Shelf 1 · Book 2 · Procedure Execution 1',
+      'Shelf 1 · Book 2 · Procedure Run 1',
     )
 
     // Section headers
@@ -631,7 +631,7 @@ describe('Domain tab', () => {
         '#nn-tab-domain .nn-summary-instances > .nn-summary-instance-group',
       ),
     ]
-    assert.equal(rootGroups.length, 2, 'Shelf and Procedure Execution root groups')
+    assert.equal(rootGroups.length, 2, 'Shelf and Procedure Run root groups')
 
     // Shelf group
     const seriesGroup = rootGroups[0]

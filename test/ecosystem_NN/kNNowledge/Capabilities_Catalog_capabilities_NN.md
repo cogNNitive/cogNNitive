@@ -253,7 +253,7 @@ Intelligent evaluation of model logical consistency, completeness, and structura
 
 Automated conversion of PDF, Word, Excel, and raw text into clean, structured Markdown with frontmatter.
 
-## NN Capability: CAP-18: Guided Procedure Execution
+## NN Capability: CAP-18: Guided Procedure Run
   cap_code:: "CAP-18"
   domain:: @dom-04-ai-pair-modeling-intelligent-assistance
   primary_benefit:: @ben-04-hallucination-free-ai-collaboration
@@ -346,7 +346,7 @@ Compilation of living models into portable, standalone HTML apps with embedded s
 | CAP-15: Deterministic AI MCP Interoperability | - | - | - | X | - | - |
 | CAP-16: Architecture Assistant & Semantic Auditor | - | - | - | X | - | - |
 | CAP-17: Multiformat Ingestion & Normalization | - | - | - | X | - | - |
-| CAP-18: Guided Procedure Execution | - | - | - | X | - | - |
+| CAP-18: Guided Procedure Run | - | - | - | X | - | - |
 | CAP-19: Assisted Semantic Search & Navigation | - | - | - | X | - | - |
 | CAP-20: Hierarchical Visual Navigation Tree | - | - | - | - | X | - |
 | CAP-21: 2D/3D Topological Graph Visualization | - | - | - | - | X | - |
@@ -376,7 +376,7 @@ Compilation of living models into portable, standalone HTML apps with embedded s
 | CAP-15: Deterministic AI MCP Interoperability | - | - | - | X | - | - |
 | CAP-16: Architecture Assistant & Semantic Auditor | - | - | - | X | - | - |
 | CAP-17: Multiformat Ingestion & Normalization | - | X | - | - | - | - |
-| CAP-18: Guided Procedure Execution | - | - | - | X | - | - |
+| CAP-18: Guided Procedure Run | - | - | - | X | - | - |
 | CAP-19: Assisted Semantic Search & Navigation | - | - | - | - | X | - |
 | CAP-20: Hierarchical Visual Navigation Tree | - | - | - | - | X | - |
 | CAP-21: 2D/3D Topological Graph Visualization | - | - | - | - | X | - |

@@ -34,14 +34,14 @@ import { carryMetaSpecs } from './helpers/core-blueprints'
 const SLOW = { timeout: 120_000 }
 
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(
+const RUNS_SPEC = join(
   import.meta.dirname!,
   '..',
   '..',
   '..',
   'specs',
   'bluepriNNts',
-  'executions',
+  'runs',
   'spec_NN.md',
 )
 
@@ -66,10 +66,10 @@ async function deadPid(): Promise<number> {
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-procedure-runner-')))
   cpSync(FIXTURE, root, { recursive: true })
-  // The domain carries the executions bluepriNNt package, as procedure-execution.test.ts does.
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  // The domain carries the runs bluepriNNt package, as procedure-execution.test.ts does.
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   writeFileSync(join(root, 'spec.md'), SPEC_CONTENT, 'utf-8')
   writeFileSync(join(root, 'draft.md'), DRAFT_CONTENT, 'utf-8')
   writeFileSync(join(root, 'report.md'), REPORT_CONTENT, 'utf-8')
@@ -98,7 +98,7 @@ const changesets = async (): Promise<string[]> =>
   (await readdir(join(root, 'changes'))).filter((f) => f.endsWith('_changes_NN.md'))
 
 async function runText(run: string): Promise<string> {
-  const dir = join(root, 'executions', run)
+  const dir = join(root, 'runs', run)
   const [file] = (await readdir(dir)).filter((f) => f.endsWith('_NN.md'))
   return readFile(join(dir, file!), 'utf-8')
 }
@@ -125,7 +125,7 @@ const startReview = () =>
  * `holder`) live only on the element, because the row reader projects them away.
  */
 async function stepField(run: string, step: string, field: string): Promise<string | undefined> {
-  const dir = join(root, 'executions', run)
+  const dir = join(root, 'runs', run)
   const [file] = (await readdir(dir)).filter((f) => f.endsWith('_NN.md'))
   const text = await readFile(join(dir, file!), 'utf-8')
   const heading = text.indexOf(`slug:: ${step}\n`)
@@ -194,15 +194,15 @@ describe('procedure_start', SLOW, () => {
     expect(await changesets()).toHaveLength(1)
   })
 
-  it('refuses a domaiNN without the executions bluepriNNt package and writes nothing', async () => {
+  it('refuses a domaiNN without the runs bluepriNNt package and writes nothing', async () => {
     rmSync(join(root, 'specs'), { recursive: true, force: true })
     const before = await snapshot()
     const refused = await startReview()
     // The refusal names the tool call that fixes it, so an agent does not have to guess.
     expect(refused).toMatchObject({
       ok: false,
-      code: 'EXECUTIONS_NOT_INSTALLED',
-      fix: { tool: 'hydrate_blueprint', args: { blueprint_name: 'executions' } },
+      code: 'RUNS_NOT_INSTALLED',
+      fix: { tool: 'hydrate_blueprint', args: { blueprint_name: 'runs' } },
     })
     expect(String((refused as { detail: string }).detail)).toMatch(/hydrate_blueprint/)
     expect(await snapshot()).toEqual(before)
@@ -276,9 +276,9 @@ slots:
 ## NN Procedure: Add Music Group
 slug:: add-music-group-procedure
 
-# NN Work
+# NN Step
 
-## NN Work: Lineup
+## NN Step: Lineup
 slug:: lineup
 step_type:: task
 executor:: agent
@@ -358,7 +358,7 @@ describe('procedure_start: a procedure only a bluepriNNt package ships', SLOW, (
     const detail = String((refused as { detail: string }).detail)
     expect(detail).toContain('music-bands')
     expect(detail).toContain('other-bands')
-    expect(existsSync(join(root, 'executions'))).toBe(false)
+    expect(existsSync(join(root, 'runs'))).toBe(false)
   })
 
   it('still refuses an id nobody declares', async () => {
@@ -847,7 +847,7 @@ describe('procedure_record', SLOW, () => {
     // Attempt 2 is the live claim; a completion guarded on attempt 1 finds a different
     // attempt and conflicts, so a late report from the dead attempt never lands.
     ok(await procedureRecord(root, { run: 'r1', action: 'start' }))
-    const file = (await readdir(join(root, 'executions', 'r1'))).find((f) => f.endsWith('_NN.md'))!
+    const file = (await readdir(join(root, 'runs', 'r1'))).find((f) => f.endsWith('_NN.md'))!
     void file
     const done = ok(await procedureRecord(root, { run: 'r1', action: 'complete' }))
     expect(done.state.steps.draft).toMatchObject({ status: 'done', attempt: 2 })
@@ -1002,7 +1002,7 @@ describe('engine steps', SLOW, () => {
         '## NN Procedure: Spawns',
         'slug:: spawns-procedure',
         '',
-        '### NN Work: Count',
+        '### NN Step: Count',
         'slug:: count',
         'executor:: engine',
         `command:: node -e "require('fs').appendFileSync('spawns.txt', 'x')"`,
@@ -1306,11 +1306,11 @@ describe('private run outputs', SLOW, () => {
   const sha256 = (bytes: Buffer | string): string =>
     createHash('sha256').update(bytes).digest('hex')
 
-  /** Every file outside `executions/` and `changes/`: what a private output must never touch. */
+  /** Every file outside `runs/` and `changes/`: what a private output must never touch. */
   const canonical = async (): Promise<Record<string, string>> =>
     Object.fromEntries(
       Object.entries(await snapshot()).filter(
-        ([f]) => !f.startsWith('executions/') && !f.startsWith('changes/'),
+        ([f]) => !f.startsWith('runs/') && !f.startsWith('changes/'),
       ),
     )
 
@@ -1371,7 +1371,7 @@ describe('private run outputs', SLOW, () => {
         outputs: { sop: { name: '../My SOP!.md', text } },
       }),
     )
-    const rel = 'executions/d1/outputs/sop/My-SOP-.md'
+    const rel = 'runs/d1/outputs/sop/My-SOP-.md'
     const bytes = await readFile(join(root, rel))
     expect(bytes.toString('utf-8')).toBe(text)
     expect(done.state.steps['write']).toMatchObject({ status: 'done' })
@@ -1400,7 +1400,7 @@ describe('private run outputs', SLOW, () => {
     })
     const canonicalBefore = await canonical()
     const done = ok(await procedureRecord(root, { run: 'd1', request: 'q1' }))
-    const rel = 'executions/d1/outputs/sop/sop.md'
+    const rel = 'runs/d1/outputs/sop/sop.md'
     const bytes = await readFile(join(root, rel))
     expect(bytes.toString('utf-8')).toBe(outputs.sop.text)
     expect(done.state.artifacts['sop']).toMatchObject({
@@ -1460,7 +1460,7 @@ describe('private run outputs', SLOW, () => {
       }),
     ).toMatchObject({ ok: false, code: 'INVALID_OUTPUT' })
     expect(await snapshot()).toEqual(before)
-    expect(existsSync(join(root, 'executions', 'd1', 'outputs'))).toBe(false)
+    expect(existsSync(join(root, 'runs', 'd1', 'outputs'))).toBe(false)
   })
 
   it('accepts a text of exactly 256 KiB of UTF-8 and refuses one byte more', async () => {
@@ -1481,7 +1481,7 @@ describe('private run outputs', SLOW, () => {
         outputs: JSON.stringify({ sop: { text: limit } }),
       }),
     )
-    expect(await readFile(join(root, 'executions/d1/outputs/sop/sop.md'), 'utf-8')).toBe(limit)
+    expect(await readFile(join(root, 'runs/d1/outputs/sop/sop.md'), 'utf-8')).toBe(limit)
   })
 
   it('a refused request is marked rejected with INVALID_OUTPUT and writes no output', async () => {
@@ -1513,7 +1513,7 @@ describe('private run outputs', SLOW, () => {
       code: 'INVALID_OUTPUT',
     })
     expect(await requestOf('q2')).toMatchObject({ status: 'rejected' })
-    expect(existsSync(join(root, 'executions', 'd1', 'outputs'))).toBe(false)
+    expect(existsSync(join(root, 'runs', 'd1', 'outputs'))).toBe(false)
     const state = ok(await procedureState(root, { run: 'd1' }))
     expect(state.state.steps['write']!.status).toBe('active')
     expect(state.state.artifacts['sop']!.status).toBe('expected')
@@ -1537,7 +1537,7 @@ describe('private run outputs', SLOW, () => {
       outputs: { sop: { text: 'draft' } },
     })
     expect(res).toMatchObject({ ok: false, code: 'APPLY_FAILED' })
-    expect(existsSync(join(root, 'executions/d1/outputs/sop/sop.md'))).toBe(false)
+    expect(existsSync(join(root, 'runs/d1/outputs/sop/sop.md'))).toBe(false)
     expect(ok(await procedureState(root, { run: 'd1' })).state.steps['write']!.status).toBe(
       'active',
     )
@@ -1565,7 +1565,7 @@ describe('external inputs, slot kinds, and foldRun staleness', SLOW, () => {
       '## NN Procedure: External File',
       'slug:: external-file',
       '',
-      '### NN Work: Summarize',
+      '### NN Step: Summarize',
       'slug:: summarize',
       'step_type:: task',
       'executor:: agent',
@@ -1573,7 +1573,7 @@ describe('external inputs, slot kinds, and foldRun staleness', SLOW, () => {
       'output:: @summary-doc',
       'next:: @approve',
       '',
-      '### NN Work: Approve',
+      '### NN Step: Approve',
       'slug:: approve',
       'step_type:: task',
       'executor:: human',
@@ -1670,7 +1670,7 @@ describe('external inputs, slot kinds, and foldRun staleness', SLOW, () => {
         '## NN Procedure: Invalid',
         'slug:: invalid-proc',
         '',
-        '### NN Work: Step',
+        '### NN Step: Step',
         'slug:: step',
         'input:: @orphan-in',
         'output:: @bad-out',
