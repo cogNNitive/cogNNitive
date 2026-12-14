@@ -148,6 +148,20 @@ function adoptedFor(parentUrl, catalog) {
 }
 
 /**
+ * The provenance a model is classified with when no caller supplies one: its own
+ * `blueprint_version` is the installed pin and the catalog's adopted version is the target.
+ * The URL is the same for the whole domaiNN, so without the pin every model reads as
+ * `current` and a domain sits several versions behind while the audit reports nothing to do.
+ * Both `scanWorkspaceUpgrades` and `planUpgrade` classify through this, so the report and the
+ * plan cannot disagree (issue #1578). Undefined when the model carries no pin: the URL decides.
+ */
+function pinProvenance(model, catalog) {
+  return model.blueprintVersion
+    ? { installed: model.blueprintVersion, published: adoptedFor(model.parentUrl, catalog) }
+    : undefined
+}
+
+/**
  * Where the globally installed bluepriNNt packages live. Hydration sources only this store,
  * so it is what a domaiNN's copy must still match (issue #1490).
  */
@@ -303,15 +317,8 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
     const cls = classifyAgainstCatalog(
       model.parentUrl,
       catalog,
-      // When no explicit provenance is supplied, the model's own blueprint_version is
-      // the pin. Without it every model classified as current because the URL is the
-      // same for the whole domain, which is how a domain sat several versions behind
-      // while this audit reported nothing to do.
-      provenanceFor
-        ? provenanceFor(model)
-        : model.blueprintVersion
-          ? { installed: model.blueprintVersion, published: adoptedFor(model.parentUrl, catalog) }
-          : undefined,
+      // When no explicit provenance is supplied, the model's own blueprint_version is the pin.
+      provenanceFor ? provenanceFor(model) : pinProvenance(model, catalog),
     )
 
     if (cls.status === 'current') summary.current++
@@ -390,7 +397,7 @@ function planUpgrade(workspaceDir, catalog) {
   const contentStale = contentStaleBlueprints(workspaceDir)
   const groups = new Map()
   for (const model of models) {
-    const cls = classifyAgainstCatalog(model.parentUrl, catalog)
+    const cls = classifyAgainstCatalog(model.parentUrl, catalog, pinProvenance(model, catalog))
     // A unit is the WHOLE bluepriNNt group, not just its stale members: consent
     // to upgrade a bluepriNNt has to cover every model that pins it, and a group
     // that already holds two pins is the skew this plan resolves.

@@ -366,6 +366,45 @@ async function runTests() {
     }
   }
 
+  // Test: the plan classifies each model by its own blueprint_version, like the scan (#1578).
+  {
+    const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'upgrade-pinned-'))
+    fs.mkdirSync(path.join(ws, 'models'), { recursive: true })
+    try {
+      // The URL names the adopted version for the whole domain; only blueprint_version
+      // says where each model really sits.
+      const model = (name, blueprintVersion) =>
+        fs.writeFileSync(
+          path.join(ws, 'models', name),
+          `---\nlevel: 3\nblueprint_version: "${blueprintVersion}"\nparent_spec:\n  name: "business"\n  url: "https://x/main/iNNfo/specs/bluepriNNts/business/business_V_0-2-0_NN.md"\n---\n`,
+          'utf-8',
+        )
+      model('a_business_NN.md', 'V_0-1-0')
+      model('b_business_NN.md', 'V_0-1-0')
+      model('c_business_NN.md', 'V_0-1-0')
+
+      const scan = scanWorkspaceUpgrades(ws, CATALOG)
+      assert.strictEqual(scan.summary.upgradeAvailable, 3, JSON.stringify(scan.summary))
+      const plan = planUpgrade(ws, CATALOG)
+      assert.strictEqual(plan.units.length, 1, 'the scan sees upgrades, so the plan has a unit')
+      assert.strictEqual(plan.units[0].blueprint, 'business')
+      assert.strictEqual(plan.units[0].adopted, 'V_0-2-0')
+      assert.deepStrictEqual(plan.units[0].pinned, ['V_0-1-0'])
+      assert.deepStrictEqual(
+        plan.units[0].members.map((m) => m.path),
+        ['models/a_business_NN.md', 'models/b_business_NN.md', 'models/c_business_NN.md'],
+        'every member is listed',
+      )
+
+      // A model already at the adopted version has nothing to plan.
+      for (const f of ['a', 'b', 'c']) model(`${f}_business_NN.md`, 'V_0-2-0')
+      assert.strictEqual(planUpgrade(ws, CATALOG).units.length, 0, 'adopted models yield no unit')
+      console.log('✔ planUpgrade classifies by each model blueprint_version, like the scan')
+    } finally {
+      fs.rmSync(ws, { recursive: true, force: true })
+    }
+  }
+
   // Test: the audit emits the canonical lineage key alongside the deprecated alias.
   {
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'lineage-audit-'))
