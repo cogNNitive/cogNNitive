@@ -3,7 +3,7 @@
   "blueprints": {
     "artifacts": {
       "name": "artifacts",
-      "adopted": "V_0-7-0",
+      "adopted": "V_0-7-1",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -11,16 +11,16 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-7-0",
+          "blueprint_version": "V_0-7-1",
           "spec_version": "V_0-5-0",
-          "title": "Artifacts Catalog App",
+          "title": "Artifacts Catalog Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/artifacts/spec_NN.md"
         }
       ]
     },
     "blank": {
       "name": "blank",
-      "adopted": "V_0-4-3",
+      "adopted": "V_0-4-4",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -28,9 +28,9 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-4-3",
+          "blueprint_version": "V_0-4-4",
           "spec_version": "V_0-5-0",
-          "title": "Blank App",
+          "title": "Blank Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/blank/spec_NN.md"
         }
       ]
@@ -54,7 +54,7 @@
     },
     "domaiNN": {
       "name": "domaiNN",
-      "adopted": "V_0-4-2",
+      "adopted": "V_0-4-3",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -62,7 +62,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-4-2",
+          "blueprint_version": "V_0-4-3",
           "spec_version": "V_0-5-0",
           "title": "DomaiNN Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md"
@@ -71,7 +71,7 @@
     },
     "procedures": {
       "name": "procedures",
-      "adopted": "V_0-11-0",
+      "adopted": "V_0-11-1",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -79,16 +79,16 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-11-0",
+          "blueprint_version": "V_0-11-1",
           "spec_version": "V_0-5-0",
-          "title": "Procedures App",
+          "title": "Procedures Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
         }
       ]
     },
     "runs": {
       "name": "runs",
-      "adopted": "V_0-9-0",
+      "adopted": "V_0-9-1",
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model.",
@@ -96,16 +96,16 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-9-0",
+          "blueprint_version": "V_0-9-1",
           "spec_version": "V_0-5-0",
-          "title": "Runs App",
+          "title": "Runs Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
         }
       ]
     },
     "sidecar": {
       "name": "sidecar",
-      "adopted": "V_0-3-0",
+      "adopted": "V_0-3-1",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -113,16 +113,16 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-3-0",
+          "blueprint_version": "V_0-3-1",
           "spec_version": "V_0-5-0",
-          "title": "Sidecar App",
+          "title": "Sidecar Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sidecar/spec_NN.md"
         }
       ]
     },
     "sources": {
       "name": "sources",
-      "adopted": "V_0-5-0",
+      "adopted": "V_0-5-1",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -130,9 +130,9 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-5-0",
+          "blueprint_version": "V_0-5-1",
           "spec_version": "V_0-5-0",
-          "title": "Sources Catalog App",
+          "title": "Sources Catalog Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md"
         }
       ]

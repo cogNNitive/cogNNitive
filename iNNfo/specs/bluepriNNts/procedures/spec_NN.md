@@ -5,8 +5,8 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-11-0"
-title: "Procedures App"
+blueprint_version: "V_0-11-1"
+title: "Procedures Blueprint"
 relationship_types:
   hierarchy:
     enabled: true
@@ -200,13 +200,13 @@ source:: Step
 target:: Artifact
 values:: [Creates, Modifies, Validates, Reviews]
 
-# Procedures Template
+# Procedures Blueprint
 
-## A template for modeling procedure catalogs and structured workflows with sequenced steps, roles, artifacts, tools, and RACI matrices
+## A blueprint for modeling procedure catalogs and structured workflows with sequenced steps, roles, artifacts, tools, and RACI matrices
 
 ## Philosophy
 
-The Procedures Template operates on two complementary tiers:
+The Procedures Blueprint operates on two complementary tiers:
 1. **Header (Procedure)**: Every procedure document holds exactly one `Procedure` element, its header. Its `short_name` is the label a list, a run header and a caller show for it, and its `summary` and `category` are what the derived procedure catalog shows, so an agent can route by summary without opening the steps (progressive disclosure). Its inputs and outputs are derived from its steps, never declared in the header.
 2. **Steps (Step, Artifact, Tools, Roles)**: The `Step` elements nest under the header and are linked by `next`; artifacts, tools and the RACI matrices describe what each step consumes, produces, uses and who answers for it.
 

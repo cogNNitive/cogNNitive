@@ -5,8 +5,8 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-3-0"
-title: "Sidecar App"
+blueprint_version: "V_0-3-1"
+title: "Sidecar Blueprint"
 relationship_types:
   hierarchy:
     enabled: true
@@ -87,9 +87,9 @@ concept:: Sidecar
 type:: string
 description:: Optional. ISO-8601 UTC instant at which the subject was copied or downloaded from its origin.
 
-# Sidecar Template
+# Sidecar Blueprint
 
-## A level-2 template for the co-located metadata document that makes any workspace file a citable source
+## A level-2 blueprint for the co-located metadata document that makes any workspace file a citable source
 
 ## Philosophy
 

@@ -5,8 +5,8 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-7-0"
-title: "Artifacts Catalog App"
+blueprint_version: "V_0-7-1"
+title: "Artifacts Catalog Blueprint"
 relationship_types:
   hierarchy:
     enabled: true
@@ -121,9 +121,9 @@ concept:: Collection
 type:: string
 description:: Optional field of the collection's Concept the members are ordered by. Without it, members keep the index's deterministic order.
 
-# Artifacts Catalog Template
+# Artifacts Catalog Blueprint
 
-## A level-2 template for indexing derivative deliverables, generated reports, structured models, and export artifacts with progressive disclosure summaries
+## A level-2 blueprint for indexing derivative deliverables, generated reports, structured models, and export artifacts with progressive disclosure summaries
 
 ## Philosophy
 

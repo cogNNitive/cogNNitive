@@ -5,8 +5,8 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-4-3"
-title: "Blank App"
+blueprint_version: "V_0-4-4"
+title: "Blank Blueprint"
 relationship_types:
   hierarchy:
     enabled: true
@@ -46,21 +46,21 @@ description:: Free-form one-line summary or label for the content block.
 
 # NN Matrix Definition
 
-# Blank Template
+# Blank Blueprint
 
 ## A minimal starting point for defining new concepts and fields from scratch
 
 ## Philosophy
 
-The Blank Template is the empty canvas of the iNNfo ecosystem. Where domain blueprints ship pre-built domain concepts, the Blank Template declares a single minimal `Content` concept and leaves every other Concept, Field, and Matrix Definition to the model author. Use it to model a domain that has no dedicated template yet, or to bootstrap a custom specialization without inheriting unrelated structure.
+The Blank Blueprint is the empty canvas of the iNNfo ecosystem. Where domain blueprints ship pre-built domain concepts, the Blank Blueprint declares a single minimal `Content` concept and leaves every other Concept, Field, and Matrix Definition to the model author. Use it to model a domain that has no dedicated blueprint yet, or to bootstrap a custom specialization without inheriting unrelated structure.
 
 By design it keeps model creation unopinionated: you add `# NN Concept Definition`, `# NN Field Definition`, and `# NN Matrix Definition` elements to this page to shape your own schema, then author Level 3 models against them.
 
 ## Objectives
 
-- Provide a minimal, valid Level 2 template that can be used as `parent_spec` for any new or exploratory model.
+- Provide a minimal, valid Level 2 blueprint that can be used as `parent_spec` for any new or exploratory model.
 - Avoid forcing any domain vocabulary onto the model author.
-- Keep the body valid against the `iNNfo_V_0-6-0` meta-template (the root primitives instantiated in the body, no `concepts:`/`fields:` frontmatter).
+- Keep the body valid against the `iNNfo_V_0-6-0` meta-blueprint (the root primitives instantiated in the body, no `concepts:`/`fields:` frontmatter).
 - Serve as the starting point for authoring a specialization that still follows iNNfo conventions.
 
 ## Specification
@@ -71,7 +71,7 @@ By design it keeps model creation unopinionated: you add `# NN Concept Definitio
 |---|---|---|
 | **Content** | `text` | A single free-form container for notes, prose, or unstructured content |
 
-The `Content` concept exists so the template has a non-empty, resolvable `# NN index` and a place for the model author to put opening content. Additional Concepts are added by the author through `# NN Concept Definition` elements.
+The `Content` concept exists so the blueprint has a non-empty, resolvable `# NN index` and a place for the model author to put opening content. Additional Concepts are added by the author through `# NN Concept Definition` elements.
 
 ### Fields
 
@@ -116,24 +116,24 @@ title: "<Your Model Name>"
 Your opening content here.
 ```
 
-The application will resolve the `parent` URL, download this template, and use its Concept, Field, Marker, and Matrix Definitions to validate and render your model. To model a richer domain, extend the template (or create a specialization) with additional `# NN Concept Definition` and `# NN Field Definition` elements following the `iNNfo_V_0-6-0` meta-template.
+The application will resolve the `parent` URL, download this blueprint, and use its Concept, Field, Marker, and Matrix Definitions to validate and render your model. To model a richer domain, extend the blueprint (or create a specialization) with additional `# NN Concept Definition` and `# NN Field Definition` elements following the `iNNfo_V_0-6-0` meta-blueprint.
 
 ## Examples
 
 ### Canonical Sample
 
-The Blank Template intentionally ships without a domain sample, because a blank model is defined entirely by its author. For a guided example of a fully populated template, see the Procedures template (`specs/bluepriNNts/procedures/`).
+The Blank Blueprint intentionally ships without a domain sample, because a blank model is defined entirely by its author. For a guided example of a fully populated blueprint, see the Procedures blueprint (`specs/bluepriNNts/procedures/`).
 
 ### Parent Chain
 
 ```yaml
-# This template's parent:
+# This blueprint's parent:
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
 ```
 
-Models targeting this template set:
+Models targeting this blueprint set:
 
 ```yaml
 parent_spec:
@@ -149,4 +149,4 @@ parent_spec:
 A free-form container for the model author's opening content, notes, or prose.
 
 ### Description
-The `Content` concept is the only concept the Blank Template declares. It is a single-instance `text` block where you can place an introduction, a summary, or unstructured notes before you define your own purposeful Concepts and Fields. Extend the template as needed to model your domain.
+The `Content` concept is the only concept the Blank Blueprint declares. It is a single-instance `text` block where you can place an introduction, a summary, or unstructured notes before you define your own purposeful Concepts and Fields. Extend the blueprint as needed to model your domain.
