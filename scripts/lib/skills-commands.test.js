@@ -133,6 +133,7 @@ async function fixture({
   arms = 'published',
   withDigests = false,
   source = null,
+  manifest = MANIFEST,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-commands-bp-'))
   const home = path.join(root, 'home')
@@ -233,7 +234,7 @@ async function fixture({
       },
     }),
   )
-  const server = await serve(MANIFEST)
+  const server = await serve(manifest)
   const env = {
     ...process.env,
     HOME: home,
@@ -787,6 +788,42 @@ test('install --blueprint consults the built-in channel when the catalog has no 
     assert.ok(out.includes('built-in defaults'), out)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+const MANIFEST_WITH_BLUEPRINT = `---
+agent-bootstrap:
+  version: "2.0"
+  skills:
+    - name: nn-sample
+      repo: cogNNitive/actioNN
+      path: skills/nn-sample
+      version: "1.0.0"
+      commit: "${COMMIT}"
+  blueprints:
+    - name: TestLab
+      repo: cogNNitive/actioNN
+      path: ${BLUEPRINT_PATH}
+      version: "V_0-18-0"
+      commit: "${PUBLISHED_COMMIT}"
+---
+# Manifest`
+
+test('a manifest blueprint missing on disk counts as outdated, like an absent MCP bundle (T7a)', async () => {
+  const f = await fixture({
+    installed: 'V_0-18-0',
+    published: 'V_0-18-0',
+    manifest: MANIFEST_WITH_BLUEPRINT,
+  })
+  try {
+    // The blueprint directory disappears after being installed: update must select it
+    // to reinstall rather than reporting it up to date.
+    fs.rmSync(f.pkgDir, { recursive: true, force: true })
+    const res = await run(['update', ...f.flags], f.env)
+    assert.strictEqual(res.status, 2, `${res.stdout}\n${res.stderr}`)
+    assert.ok(/needs decision: .*template:TestLab/.test(res.stdout), res.stdout)
+  } finally {
+    await f.close()
   }
 })
 

@@ -13482,7 +13482,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       const isOutdatedBlueprint = (template) => {
         const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
         const pathPresent = fs.existsSync(path2.join(args.blueprintsDir, fileName)) || fs.existsSync(path2.join(args.blueprintsDir, template.name));
-        if (!pathPresent) return false;
+        if (!pathPresent) return true;
         const verdict = verdicts.get(template.name);
         if (verdict && verdict.recorded)
           return verdict.status === "update-available" || verdict.status === "unknown" || forceReplace && verdict.status === "modified-locally";
