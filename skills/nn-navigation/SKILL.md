@@ -250,10 +250,12 @@ inside a unit.
 The console is still one offline file; the server only adds a clickable transport for its deep
 links so a chat client that mangles `file:` links (T3 Code) can open a unit on one click.
 
-- **Start it once per session, per domaiNN** (loopback only, read-only):
+- **Start it once per session, per domaiNN** (loopback only, read-only). The script ships inside
+  the skill, at `skills/nn-navigation/scripts/serve-console.mjs` (a byte-identical copy lives at
+  the repository root `scripts/serve-console.mjs` so a repo checkout can run it from there):
 
   ```bash
-  node scripts/serve-console.mjs <domaiNN folder> [--port 8899] [--host 127.0.0.1]
+  node <skill-dir>/scripts/serve-console.mjs <domaiNN folder> [--port 8899] [--host 127.0.0.1]
   ```
 
   It prints `console: http://127.0.0.1:<port>/domaiNN_console.html` and keeps running in the
