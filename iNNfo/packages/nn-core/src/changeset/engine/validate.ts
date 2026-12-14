@@ -14,6 +14,7 @@ import {
   resolveBlueprintSchema,
   SpecResolutionError,
   BlueprintNotHydratedError,
+  AncestorSpecNotCarriedError,
   parseFrontmatter,
   recursiveParse,
   buildWorkspaceIndex,
@@ -859,6 +860,7 @@ export async function validateKnowledge(
   let resolveInclude: (ref: { name: string; url: string }) => string | null = () => null
   let resolutionDetail: string | null = null
   let notHydrated: BlueprintNotHydratedError | null = null
+  let ancestorNotCarried: AncestorSpecNotCarriedError | null = null
   let specCache: SpecCache | null = null
   let freshness: FreshnessResult | null = null
   const parentRef = model.frontmatter.parent_spec
@@ -887,6 +889,8 @@ export async function validateKnowledge(
   } catch (err) {
     if (err instanceof BlueprintNotHydratedError) {
       notHydrated = err
+    } else if (err instanceof AncestorSpecNotCarriedError) {
+      ancestorNotCarried = err
     } else if (
       err instanceof Error &&
       (err.name === 'SpecResolutionError' || err instanceof SpecResolutionError)
@@ -911,14 +915,25 @@ export async function validateKnowledge(
           severity: 'error',
           filePath: modelPath,
         }
-      : {
-          path: 'parent_spec',
-          code: 'PARENT_RESOLUTION_FAILED',
-          message: `[PARENT_RESOLUTION_FAILED] Parent template could not be resolved from parent_spec.url "${parentUrl}" (searched: ${rootDir}/specs)${detailSuffix}`,
-          promptHint: 'Correct parent_spec to a bluepriNNt the domaiNN carries in specs/.',
-          severity: 'error',
-          filePath: modelPath,
-        }
+      : ancestorNotCarried
+        ? {
+            // #1525: the bluepriNNt is carried; its parent spec is missing. Hydration is
+            // not the remedy, so this must not answer BLUEPRINT_NOT_HYDRATED.
+            path: 'parent_spec',
+            code: 'ANCESTOR_SPEC_NOT_CARRIED',
+            message: ancestorNotCarried.message,
+            promptHint: `Bring the "${ancestorNotCarried.missing}" ancestor spec into specs/, or re-author "${ancestorNotCarried.blueprint}" against a parent spec the domaiNN carries.`,
+            severity: 'error',
+            filePath: modelPath,
+          }
+        : {
+            path: 'parent_spec',
+            code: 'PARENT_RESOLUTION_FAILED',
+            message: `[PARENT_RESOLUTION_FAILED] Parent template could not be resolved from parent_spec.url "${parentUrl}" (searched: ${rootDir}/specs)${detailSuffix}`,
+            promptHint: 'Correct parent_spec to a bluepriNNt the domaiNN carries in specs/.',
+            severity: 'error',
+            filePath: modelPath,
+          }
 
     const initialWarnings: ValidationError[] = []
     const rawToCheck =

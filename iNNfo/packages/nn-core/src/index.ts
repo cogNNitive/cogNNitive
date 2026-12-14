@@ -73,6 +73,7 @@ export {
   getBlueprintSearchPaths,
   UnresolvedBlueprintError,
   BlueprintNotHydratedError,
+  AncestorSpecNotCarriedError,
   resolveBlueprintPackage,
   normalizeVersion,
   isVersionDirName,

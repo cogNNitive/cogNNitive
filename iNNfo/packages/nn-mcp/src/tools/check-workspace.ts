@@ -25,6 +25,7 @@ import {
   provenanceInput,
   SpecResolutionError,
   BlueprintNotHydratedError,
+  AncestorSpecNotCarriedError,
   normalizeVersion,
   projectLineage,
   type TemplateCatalog,
@@ -339,6 +340,12 @@ async function resolveBlueprintForKnowledge(
           message: err.message,
           paths: [model.path],
         })
+      return { outcome: 'unresolved', detail: err.message }
+    }
+    // #1525: the package is carried; its parent spec is not. Reporting this as
+    // BLUEPRINT_NOT_HYDRATED would name a hydrate call that cannot clear it, so it
+    // gets its own code and its own remedy in the model's errors.
+    if (err instanceof AncestorSpecNotCarriedError) {
       return { outcome: 'unresolved', detail: err.message }
     }
     if (

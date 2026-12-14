@@ -28,6 +28,9 @@ export class SpecResolutionError extends Error {
  * A model's bluepriNNt (or a spec in its parent chain) is not carried by the domaiNN. Domain
  * resolution never reads the global store, a cache, the network or a built-in registry, so
  * the fix is always hydration into the domaiNN.
+ *
+ * This is the depth-0 failure only. When the bluepriNNt *is* carried and the chain breaks at
+ * a meta-spec it pins, the remedy is not hydration: see `AncestorSpecNotCarriedError`.
  */
 export class BlueprintNotHydratedError extends SpecResolutionError {
   readonly code = 'BLUEPRINT_NOT_HYDRATED'
@@ -45,6 +48,43 @@ export class BlueprintNotHydratedError extends SpecResolutionError {
       url,
     )
     this.name = 'BlueprintNotHydratedError'
+  }
+}
+
+/**
+ * A bluepriNNt the domaiNN **does** carry pins a `parent_spec` the domaiNN does not.
+ *
+ * The typical case is a domaiNN built from a domain bluepriNNt package: the package sits at
+ * `specs/bluepriNNts/<name>/` and is extracted fine, but it was authored against a meta-spec
+ * level the domaiNN never carried (`iNNfo_V_0-7-0` next to `V_0-6-0` and `V_0-9-0`).
+ *
+ * This must not be reported as `BLUEPRINT_NOT_HYDRATED`: hydrating the package is what the
+ * reader already did, and `hydrate_blueprint` answers `BLUEPRINT_NOT_INSTALLED` for a package
+ * that only lives in the domaiNN. Naming the real gap is the whole point — the answer is the
+ * ancestor spec, not a hydrate call.
+ */
+export class AncestorSpecNotCarriedError extends SpecResolutionError {
+  readonly code = 'ANCESTOR_SPEC_NOT_CARRIED'
+  constructor(
+    readonly blueprint: string,
+    readonly missing: string,
+    /** What the domaiNN does carry for this ancestor, so the reader sees the version gap. */
+    readonly carried: string[] = [],
+    url?: string,
+  ) {
+    const carriedNote =
+      carried.length > 0
+        ? ` The domaiNN carries ${carried.map((n) => `"${n}"`).join(', ')} instead.`
+        : ''
+    super(
+      `ANCESTOR_SPEC_NOT_CARRIED: the domaiNN carries bluepriNNt "${blueprint}", but its ` +
+        `parent_spec "${missing}" is not carried, so the chain cannot resolve.${carriedNote} ` +
+        `Bring in ${missing} under specs/ (or re-author "${blueprint}" against a parent spec ` +
+        `the domaiNN carries); hydrating "${blueprint}" and hydrating "${missing}" as a ` +
+        `bluepriNNt both leave this unresolved.`,
+      url,
+    )
+    this.name = 'AncestorSpecNotCarriedError'
   }
 }
 

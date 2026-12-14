@@ -10,6 +10,7 @@ import {
   parseFrontmatter,
   SpecResolutionError,
   BlueprintNotHydratedError,
+  AncestorSpecNotCarriedError,
   SPEC_FILENAME,
   resolveBlueprintPackage,
   normalizeVersion,
@@ -576,6 +577,23 @@ function blueprintNameOf(name: string): string {
   return parseSpecName(name).version ? name.slice(0, name.lastIndexOf('_V_')) : name
 }
 
+/**
+ * #1525: the flat ancestor specs of `missingName`'s family already under `specs/`
+ * (`iNNfo_V_0-6-0`, `iNNfo_V_0-9-0` for a missing `iNNfo_V_0-7-0`). Named in the diagnostic so
+ * the reader sees it is a version gap, not a missing family.
+ */
+async function carriedAncestorSpecs(specsDir: string, missingName: string): Promise<string[]> {
+  const target = parseSpecName(missingName)
+  if (!target.version) return []
+  const flat = await readdir(specsDir).catch(() => [] as string[])
+  return flat
+    .filter((file) => /_NN\.md$/i.test(file))
+    .map((file) => ({ file, parsed: parseSpecName(file) }))
+    .filter(({ parsed }) => parsed.version && parsed.base === target.base)
+    .map(({ file }) => file.replace(/_NN\.md$/i, ''))
+    .sort()
+}
+
 export async function resolveParentChainNode(
   rootDir: string,
   parentUrl: string,
@@ -618,11 +636,19 @@ export async function resolveParentChainNode(
       // The fix is hydrating the bluepriNNt the model uses (depth 0), which also writes the
       // meta-specs it pins; deeper, the missing spec is named too.
       const blueprint = blueprintNameOf(chain[0] ?? currentName)
-      throw new BlueprintNotHydratedError(
-        blueprint,
-        chain.length === 0 ? blueprint : currentName,
-        currentUrl,
-      )
+      // #1525: `chain` holds what the domaiNN already carried. An empty chain means the
+      // bluepriNNt itself is missing, and hydration is the remedy. A non-empty chain means
+      // the package is here and only the meta-spec it pins is absent — hydrating that
+      // package cannot help, so it gets its own code and names the ancestor it does carry.
+      if (chain.length > 0) {
+        throw new AncestorSpecNotCarriedError(
+          blueprint,
+          currentName,
+          await carriedAncestorSpecs(specsDir, currentName),
+          currentUrl,
+        )
+      }
+      throw new BlueprintNotHydratedError(blueprint, blueprint, currentUrl)
     }
 
     // Every resolved source is held to the same standard: unparseable
