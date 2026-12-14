@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import {
   parseFrontmatter,
+  parseName,
   SpecResolutionError,
   BlueprintNotHydratedError,
   AncestorSpecNotCarriedError,
@@ -586,12 +587,14 @@ async function carriedAncestorSpecs(specsDir: string, missingName: string): Prom
   const target = parseSpecName(missingName)
   if (!target.version) return []
   const flat = await readdir(specsDir).catch(() => [] as string[])
-  return flat
-    .filter((file) => /_NN\.md$/i.test(file))
-    .map((file) => ({ file, parsed: parseSpecName(file) }))
-    .filter(({ parsed }) => parsed.version && parsed.base === target.base)
-    .map(({ file }) => file.replace(/_NN\.md$/i, ''))
-    .sort()
+  const carried: string[] = []
+  for (const file of flat) {
+    const parsed = parseName(file)
+    if (parsed.kind !== 'nn') continue
+    const spec = parseSpecName(parsed.stem)
+    if (spec.version && spec.base === target.base) carried.push(parsed.stem)
+  }
+  return carried.sort()
 }
 
 export async function resolveParentChainNode(
