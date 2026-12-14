@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { existsSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
@@ -16,6 +17,7 @@ import {
   parseAddress,
   parseKnowledge,
   procedureGraph,
+  procedureIdOf,
   resolveBlueprintPackage,
   runAttemptsOf,
   runModelOf,
@@ -33,6 +35,8 @@ import type { NodeDomainIndex } from './domain-index.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
+import { runBanner, runConsoleUrl } from './procedure-banner.js'
+import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 
 /**
@@ -169,8 +173,31 @@ export interface RunRecord extends RunModel {
   closed: boolean
 }
 
-export const LEGACY_EXECUTIONS_DETAIL =
+const LEGACY_MIGRATION_DETAIL =
   'This domaiNN uses the retired executions/ layout (or Procedure Execution documents). Hard cutover replaced executions/ with runs/. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>` to import sealed history into a fresh domaiNN.'
+
+const LEGACY_SPEC_FOLDER_DETAIL =
+  'This domaiNN still carries the retired specs/bluepriNNts/executions/ folder; no run history is stored in it, so no migration is needed. Fix it in two steps: delete specs/bluepriNNts/executions/ (and executions/ if it exists and is empty), then run hydrate_blueprint blueprint_name=runs.'
+
+/** Whether `executions/` holds anything: recorded executions that a new domaiNN would import. */
+function hasRecordedExecutions(root: string): boolean {
+  try {
+    return readdirSync(join(root, 'executions')).length > 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What to tell a caller whose domaiNN is a LEGACY_EXECUTIONS_DOMAIN. The migration to a new
+ * domaiNN is only worth proposing when `executions/` holds recorded executions; a leftover
+ * `specs/bluepriNNts/executions/` folder alone is deleted and the runs package hydrated.
+ */
+export function legacyExecutionsDetail(root: string): string {
+  const specFolderOnly =
+    existsSync(join(root, 'specs', 'bluepriNNts', 'executions')) && !hasRecordedExecutions(root)
+  return specFolderOnly ? LEGACY_SPEC_FOLDER_DETAIL : LEGACY_MIGRATION_DETAIL
+}
 
 /** True when `root` still carries legacy `executions/` or `specs/bluepriNNts/executions/`. */
 export function hasLegacyExecutionsDomain(root: string): boolean {
@@ -200,7 +227,7 @@ export async function readRun(
   }
   if (!file) {
     if (hasLegacyExecutionsDomain(root)) {
-      return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+      return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
     }
     return fail('RUN_NOT_FOUND', `No run "${run}" exists in this domaiNN.`)
   }
@@ -215,7 +242,7 @@ export async function readRun(
       hasLegacyExecutionsDomain(root) ||
       (model.elements.get('Procedure Execution') ?? []).length > 0
     ) {
-      return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+      return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
     }
     return fail('RUN_NOT_FOUND', `"${run}" is not a Procedure Run.`)
   }
@@ -545,11 +572,22 @@ export interface ProcedureStateResult {
   actions: RecordAction[]
   /** The person's final choice for a completed run, once an import recorded it. */
   handoff?: RunHandoff
+  /** One line naming the procedure, run and step: show it at the top of every reply while the run is active. */
+  banner: string
+  /** Absolute file:// link that opens this run's current step in the domain console. */
+  console_url: string
 }
 
 export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
   const { run, graph, state } = folded
   const step = currentStepNeeds(folded)
+  const banner: BannerInput = {
+    title: graph.procedure?.name ?? procedureIdOf(run.procedure),
+    run: run.id,
+    graph,
+    state,
+    closed: run.closed,
+  }
   if (step && state.currentStep) {
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
@@ -568,6 +606,8 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     step,
     allowedNext: state.allowedNext,
     actions: allowedActions(folded),
+    banner: runBanner(banner),
+    console_url: runConsoleUrl(folded.root, banner),
   }
 }
 

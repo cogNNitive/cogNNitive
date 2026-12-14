@@ -53,7 +53,7 @@ import {
   domainLayoutDiagnostics,
   type NodeDomainIndex,
 } from './domain-index.js'
-import { hasLegacyExecutionsDomain, LEGACY_EXECUTIONS_DETAIL } from './procedure-state.js'
+import { hasLegacyExecutionsDomain, legacyExecutionsDetail } from './procedure-state.js'
 import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
 import { deriveNameFromUrl } from './spec.js'
 import {
@@ -709,7 +709,7 @@ async function legacyDomainDiagnostics(
     diagnostics.push({
       code: 'LEGACY_EXECUTIONS_DOMAIN',
       severity: 'error',
-      message: `LEGACY_EXECUTIONS_DOMAIN: ${LEGACY_EXECUTIONS_DETAIL}`,
+      message: `LEGACY_EXECUTIONS_DOMAIN: ${legacyExecutionsDetail(rootDir)}`,
       paths: legacyPaths,
     })
   }
