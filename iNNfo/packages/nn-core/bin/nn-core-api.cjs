@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.109.0
+ * Version: 0.110.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -17728,6 +17728,11 @@ function parseChangeset(rawContent) {
         if (slugs.length > 0) currentChange.extracted_slugs = slugs;
         break;
       }
+      case "slug_rekeys": {
+        const rekeys = splitSourceFieldValue(rawVal);
+        if (rekeys.length > 0) currentChange.slug_rekeys = rekeys;
+        break;
+      }
       case "codes": {
         const codes = splitSourceFieldValue(rawVal);
         if (codes.length > 0) currentChange.codes = codes;
@@ -18009,6 +18014,13 @@ var init_references2 = __esm({
 });
 
 // iNNfo/packages/nn-core/src/changelog/fold.ts
+function parseSlugRekey(entry) {
+  const parts = entry.split("@");
+  if (parts.length !== 3) return null;
+  const [model, from, to] = parts.map((p) => p.trim());
+  if (!model || !from || !to || from.toLowerCase() === to.toLowerCase()) return null;
+  return { model, from, to };
+}
 function rekeyKey(key, from, to, slugs) {
   const at = key.indexOf("@");
   const model = at === -1 ? key : key.slice(0, at);
@@ -18075,6 +18087,7 @@ function foldChanges(changes) {
   const models = /* @__PURE__ */ new Map();
   const relinks = /* @__PURE__ */ new Map();
   const rekeys = [];
+  const slugRekeys = [];
   const sourceMoves = [];
   const acceptedWarnings = [];
   const closedModels = /* @__PURE__ */ new Set();
@@ -18086,6 +18099,31 @@ function foldChanges(changes) {
   };
   changes.forEach((change, order) => {
     if (!change.applied) return;
+    for (const entry of change.slugRekeys ?? []) {
+      const rekey = parseSlugRekey(entry);
+      if (!rekey) continue;
+      const oldKey = `${rekey.model}@${rekey.from}`;
+      const newKey = `${rekey.model}@${rekey.to}`;
+      const moveKey = (key) => key === oldKey || key.startsWith(`${oldKey}&`) ? `${newKey}${key.slice(oldKey.length)}` : key;
+      const moveMap = (map, withKey) => {
+        for (const [key, value] of [...map]) {
+          const next = moveKey(key);
+          if (next === key) continue;
+          map.delete(key);
+          map.set(next, withKey(value, next));
+        }
+      };
+      moveMap(units, (unit, key) => ({ ...unit, key }));
+      moveMap(epochs, (_value) => _value);
+      moveMap(elements, (_value) => _value);
+      for (const key of [...cleared]) {
+        const next = moveKey(key);
+        if (next === key) continue;
+        cleared.delete(key);
+        cleared.add(next);
+      }
+      slugRekeys.push({ model: rekey.model, from: rekey.from, to: rekey.to, order, change });
+    }
     const address = change.resolvedTarget ?? change.target;
     switch (change.op) {
       case "add_model":
@@ -18300,6 +18338,7 @@ function foldChanges(changes) {
     models,
     relinks,
     rekeys,
+    slugRekeys,
     sourceMoves,
     acceptedWarnings,
     closedModels
@@ -18870,6 +18909,13 @@ var init_changelog = __esm({
           const next = rekeyKey(key, rekey.from, rekey.to, rekey.slugs);
           if (next !== key) key = next;
         }
+        for (const move of this.fold.slugRekeys) {
+          if (move.order < order) continue;
+          const oldKey = `${move.model}@${move.from}`;
+          if (key === oldKey || key.startsWith(`${oldKey}&`)) {
+            key = `${move.model}@${move.to}${key.slice(oldKey.length)}`;
+          }
+        }
         return key;
       }
       origin(unit) {
@@ -19083,6 +19129,7 @@ function loggedChanges(cs) {
       evidenceSha256: facts.evidenceSha256,
       ...typeof change.artifact_sha256 === "string" ? { artifactSha256: change.artifact_sha256 } : {},
       extractedSlugs: change.extracted_slugs,
+      slugRekeys: change.slug_rekeys,
       from: change.from,
       to: change.to,
       concept: change.concept,
@@ -20353,6 +20400,7 @@ var init_hasher = __esm({
       "evidence_sha256",
       "artifact_sha256",
       "extracted_slugs",
+      "slug_rekeys",
       "provenance_accepted"
     ];
     PROPOSAL_KEYS = [
@@ -20417,6 +20465,9 @@ function annotationLines(item) {
   }
   if (item.extracted_slugs !== void 0 && item.extracted_slugs.length > 0) {
     lines.push(`extracted_slugs:: ${formatShaList(item.extracted_slugs)}`);
+  }
+  if (item.slug_rekeys !== void 0 && item.slug_rekeys.length > 0) {
+    lines.push(`slug_rekeys:: ${formatShaList(item.slug_rekeys)}`);
   }
   if (item.provenance_accepted !== void 0) {
     lines.push(`provenance_accepted:: ${JSON.stringify(item.provenance_accepted)}`);
