@@ -27,7 +27,7 @@ slug:: triage-proposal-scope
 step_type:: decision
 executor:: human
 decision:: Is this change a minor field patch or a structural concept refactor?
-next:: [@patch-field-value, @restructure-concept-schema]
+next:: [minor → @patch-field-value, major → @restructure-concept-schema]
 scope:: internal
 Evaluate whether the requested edit modifies existing field values or requires adding or modifying concepts.
 
@@ -35,7 +35,6 @@ Evaluate whether the requested edit modifies existing field values or requires a
 slug:: patch-field-value
 step_type:: task
 executor:: human
-condition:: outcome == minor
 next:: @validate-inline-patch
 scope:: internal
 Update element field directly in the review modal.
@@ -52,7 +51,6 @@ Run automated schema validators against the proposed field edit.
 slug:: restructure-concept-schema
 step_type:: task
 executor:: human
-condition:: outcome == major
 next:: @simulate-migration-impact
 scope:: internal
 Draft a new concept or modify relation targets in the blueprint schema.

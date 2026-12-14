@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-11-1"
+  name: "procedures_V_0-12-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Audio Source Import & Transcription Procedure"
@@ -63,7 +63,7 @@ Convert each queued recording to 16 kHz mono WAV, in chunks when the file is lon
 ### NN Step: Review the Transcripts
 slug:: review-the-transcripts
 step_type:: decision
-next:: [@stage-transcriptions-with-media-link, @record-the-rejected-batch]
+next:: [approve → @stage-transcriptions-with-media-link, reject → @record-the-rejected-batch]
 input:: @raw-transcript-and-subtitles
 tool:: @console
 executor:: human
@@ -75,7 +75,6 @@ Read each transcript against its recording. A transcript faithful enough to stan
 slug:: stage-transcriptions-with-media-link
 step_type:: task
 next:: @cognitivize-the-staged-transcripts
-condition:: outcome == approve
 input:: @raw-transcript-and-subtitles
 output:: @staged-source-import-files
 output_status:: verified
@@ -123,7 +122,6 @@ Run `validate_knowledge` on the target model. A broken reference or a schema vio
 ### NN Step: Record the Rejected Batch
 slug:: record-the-rejected-batch
 step_type:: task
-condition:: outcome == reject
 input:: @raw-transcript-and-subtitles
 output:: @rejected-batch-note
 output_status:: verified

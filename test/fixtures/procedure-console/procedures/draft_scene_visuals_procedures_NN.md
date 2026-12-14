@@ -69,19 +69,17 @@ step_type:: decision
 executor:: human
 decision:: Is the video script and scene draft for {series}/{episode} approved for production?
 input:: @video-script-draft
-next:: [@seal-for-production, @redraft-scenes]
+next:: [approve → @seal-for-production, reject → @redraft-scenes]
 
 ### NN Step: Seal for production
 slug:: seal-for-production
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 
 ### NN Step: Redraft scenes
 slug:: redraft-scenes
 step_type:: task
 executor:: agent
-condition:: outcome == reject
 
 # NN Artifact
 

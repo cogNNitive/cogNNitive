@@ -23,14 +23,13 @@ slug:: mesh-split
 step_type:: decision
 executor:: human
 decision:: Which of the four tracks run?
-next:: [@mesh-a, @mesh-b, @mesh-c, @mesh-d]
+next:: [again → @mesh-a, @mesh-b, @mesh-c, @mesh-d]
 The widest split the view has to draw.
 
 ### NN Step: Track A
 slug:: mesh-a
 step_type:: task
 executor:: engine
-condition:: outcome == again
 next:: @mesh-join-ab
 First track, and the target `mesh-join-ab` returns to.
 
@@ -60,7 +59,7 @@ slug:: mesh-join-ab
 step_type:: decision
 executor:: engine
 decision:: Did both A and B finish?
-next:: [@mesh-final, @mesh-a]
+next:: [@mesh-final, again → @mesh-a]
 A join that can loop back into one of its own inputs.
 
 ### NN Step: Join CD

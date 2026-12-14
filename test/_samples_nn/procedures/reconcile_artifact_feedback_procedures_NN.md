@@ -30,90 +30,97 @@ It starts when: Reviewed deliverable dropped in artifacts/ directory.
 slug:: step-0-dual-emission-deliverable-generation
 step_type:: task
 next:: @step-1-forensic-ingestion-and-attribution-extraction
-condition:: Generator procedure triggered (e.g. Lean Business Plan compilation)
 input:: @updated-domain-model
 output:: @review-scaffold-deliverable
 output_status:: verified
 tool:: @pandoc-converter
 scope:: internal
 tags:: [dual-emission, generation, templates, reviewer-banner]
+
+Precondition: Generator procedure triggered (e.g. Lean Business Plan compilation).
 Compiles two paired artifacts: (1) Clean published deliverable `{Stem}_V_{Version}.docx` without editorial meta-instructions, and (2) Review scaffold `{Stem}_V_{Version}_reviewer_review.docx` embedding the localized Reviewer Instruction Cover Sheet.
 
 ### NN Step: Step 1 - Forensic Ingestion and Attribution Extraction
 slug:: step-1-forensic-ingestion-and-attribution-extraction
 step_type:: task
 next:: @step-2-lineage-and-upstream-dependency-mapping
-condition:: Reviewed file matching *_review.docx dropped in artifacts/
 input:: artifacts/
 output:: @normalized-extraction-and-annotation-bundle
 output_status:: verified
 tool:: @pandoc-converter
 scope:: internal
 tags:: [forensics, attribution, pandoc, xml, comments, track-changes]
+
+Precondition: Reviewed file matching *_review.docx dropped in artifacts/.
 Parses filename grammar `^{Stem}_V_{Version}_{reviewer_slug}_review\.docx$` to extract `reviewer_slug`. Converts document to Markdown/Plain text via Pandoc and unzips XML to harvest `<w:comments w:author="...">`, `<w:ins>`, `<w:del>`, highlights, and embedded media.
 
 ### NN Step: Step 2 - Lineage and Upstream Dependency Mapping
 slug:: step-2-lineage-and-upstream-dependency-mapping
 step_type:: task
 next:: @step-3-four-layer-discrepancy-triaging
-condition:: Extraction bundle completed
 input:: domaiNN_NN.md
 output:: @upstream-dependency-map
 output_status:: verified
 tool:: @innfo-mcp-server
 scope:: internal
 tags:: [lineage, provenance, derived-from, dependencies]
+
+Precondition: Extraction bundle completed.
 Reads baseline artifact registration in `domaiNN_NN.md` to map `sources::`, determining whether changed data originates in domain models, satellite financial models, or raw transcripts.
 
 ### NN Step: Step 3 - Four-Layer Discrepancy Triaging
 slug:: step-3-four-layer-discrepancy-triaging
 step_type:: task
 next:: @step-4-user-intent-decision-gate
-condition:: Upstream map resolved
 input:: @normalized-extraction-and-annotation-bundle
 output:: @four-layer-triage-report
 output_status:: verified
 tool:: @semantic-diff-engine
 scope:: internal
 tags:: [triage, classification, layers, domain-vs-presentation]
+
+Precondition: Upstream map resolved.
 Classifies harvested changes into 4 orthogonal buckets: (1) Scope & Deliverable Format [SCOPE/FORMAT], (2) Satellite Data/Financial Sources [DATA], (3) Domain Knowledge & Business Truth [DECISION], and (4) Reviewer Anomalies/Defects.
 
 ### NN Step: Step 4 - User Intent Decision Gate
 slug:: step-4-user-intent-decision-gate
 step_type:: decision
 next:: @step-5-upstream-model-and-template-mutation
-condition:: Layer 3 domain discrepancies without explicit [DECISION] tag identified
 input:: @four-layer-triage-report
 output:: @user-reconciliation-decisions
 output_status:: verified
 tool:: @engram-persistent-memory
 scope:: external
 tags:: [decision-gate, human-in-the-loop, intent-verification]
+
+Precondition: Layer 3 domain discrepancies without explicit [DECISION] tag identified.
 If reviewer comments contain explicit tags (`[DECISION]`, `[SCOPE]`), intent is resolved automatically. If untagged direct deletions exist, prompts user with a single focused question: *"Is this an editorial cut for this document only, or has the domain reality changed?"*.
 
 ### NN Step: Step 5 - Upstream Model and Template Mutation
 slug:: step-5-upstream-model-and-template-mutation
 step_type:: task
 next:: @step-6-artifact-sanitization-and-lineage-registration
-condition:: Decisions confirmed
 input:: @user-reconciliation-decisions
 output:: @updated-domain-model
 output_status:: verified
 tool:: @innfo-mcp-server
 scope:: internal
 tags:: [mcp, mutation, refactoring, validation]
+
+Precondition: Decisions confirmed.
 Executes deterministic mutations on Level 3 domain models via `nn-mcp_apply_change` or file tools, re-validates schemas with `nn-mcp_validate_knowledge`, and updates generator templates if deliverable scope changed.
 
 ### NN Step: Step 6 - Artifact Sanitization and Lineage Registration
 slug:: step-6-artifact-sanitization-and-lineage-registration
 step_type:: task
-condition:: Upstream models validated
 input:: @updated-domain-model
 output:: @published-final-deliverable
 output_status:: verified
 tool:: @innfo-mcp-server
 scope:: internal
 tags:: [lineage-registration, manifest, version-bump, closing]
+
+Precondition: Upstream models validated.
 Sanitizes artifact defects (truncated text, unresolved placeholders), regenerates the clean final deliverable (`_final.docx` or canonical stem), registers both the review file and final deliverable in `## NN Artifacts` with attribution `reviewer:: [[Human Reviewer]]`, and bumps version.
 
 # NN Artifact

@@ -43,7 +43,7 @@ slug:: diagnose-root-cause
 step_type:: decision
 executor:: human
 decision:: What is the severity classification of the detected flux anomaly?
-next:: [@emergency-quarantine-vault, @apply-kernel-hotfix, @suppress-intermittent-noise]
+next:: [critical → @emergency-quarantine-vault, degraded → @apply-kernel-hotfix, transient → @suppress-intermittent-noise]
 scope:: internal
 Triage diagnostic readouts into critical failure, degraded operational state, or transient background noise.
 
@@ -51,7 +51,6 @@ Triage diagnostic readouts into critical failure, degraded operational state, or
 slug:: emergency-quarantine-vault
 step_type:: task
 executor:: human
-condition:: outcome == critical
 scope:: internal
 Terminal dead-letter path: critical breach imminent, immediately jettison unstable nodes into the isolated subterranean vault.
 
@@ -59,7 +58,6 @@ Terminal dead-letter path: critical breach imminent, immediately jettison unstab
 slug:: apply-kernel-hotfix
 step_type:: task
 executor:: agent
-condition:: outcome == degraded
 next:: @test-hotfix-stability
 scope:: internal
 Deploy dynamic patch into runtime containment controllers to stabilize oscillating voltages.
@@ -77,7 +75,6 @@ Re-entry evaluation: if stable proceed to mesh sync, otherwise loop back to deep
 slug:: suppress-intermittent-noise
 step_type:: task
 executor:: agent
-condition:: outcome == transient
 next:: @synchronize-containment-mesh
 scope:: internal
 Filter transient sensory noise spikes and normalize telemetry thresholds without code changes.
@@ -111,7 +108,7 @@ slug:: final-containment-audit
 step_type:: decision
 executor:: human
 decision:: Does the synchronized mesh pass safety certification, or has breach threshold been crossed?
-next:: [@commit-recovery-log, @emergency-power-cutoff]
+next:: [verified → @commit-recovery-log, breach → @emergency-power-cutoff]
 scope:: internal
 Final safety audit before declaring operational recovery or initiating emergency cutoff.
 
@@ -119,7 +116,6 @@ Final safety audit before declaring operational recovery or initiating emergency
 slug:: commit-recovery-log
 step_type:: task
 executor:: human
-condition:: outcome == verified
 scope:: internal
 Certified recovery exit: write cryptographic recovery attestation to the immutable domain ledger.
 
@@ -127,6 +123,5 @@ Certified recovery exit: write cryptographic recovery attestation to the immutab
 slug:: emergency-power-cutoff
 step_type:: task
 executor:: human
-condition:: outcome == breach
 scope:: internal
 Catastrophic abort exit: severance of all power conduits to physically prevent facility meltdown.

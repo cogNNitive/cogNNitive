@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-11-1"
+  name: "procedures_V_0-12-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Standard Operating Procedure: Documenting Procedures in iNNfo"
@@ -52,7 +52,7 @@ step_type:: decision
 executor:: human
 decision:: Approve the proposed scope, or reject it and stop this run?
 input:: @procedure-scope-definition
-next:: [@workflow-step-decomposition, @stop-unapproved-scope]
+next:: [approve → @workflow-step-decomposition, reject → @stop-unapproved-scope]
 
 Record `approve` only after the domain operations lead approves the scope. Otherwise record `reject` and leave the target SOP untouched.
 
@@ -60,7 +60,6 @@ Record `approve` only after the domain operations lead approves the scope. Other
 slug:: stop-unapproved-scope
 step_type:: task
 executor:: agent
-condition:: outcome == reject
 
 Record the reason in the run and finish with outcome `failed`. A revised intake starts a new run.
 
@@ -68,7 +67,6 @@ Record the reason in the run and finish with outcome `failed`. A revised intake 
 slug:: workflow-step-decomposition
 step_type:: task
 next:: @artifact-tool-attachment
-condition:: outcome == approve
 input:: @procedure-scope-definition
 output:: @decomposed-step-hierarchy
 tool:: @innfo-fsm-stepper-view
@@ -108,7 +106,7 @@ Populate the functional roles of the process and record the value each one holds
 slug:: integrity-syntax-verification
 step_type:: decision
 decision:: Has the SOP model passed validation and been recorded, or is it invalid?
-next:: [@confirm-validated-sop, @stop-invalid-model]
+next:: [valid → @confirm-validated-sop, invalid → @stop-invalid-model]
 input:: @raci-accountability-matrix
 tool:: @nn-mcp-server
 executor:: agent
@@ -121,7 +119,6 @@ Write the new procedure to the domain-relative `{sop}` path, without overwriting
 slug:: confirm-validated-sop
 step_type:: task
 executor:: agent
-condition:: outcome == valid
 input:: @raci-accountability-matrix
 output:: @validated-innfo-level-3-model
 
@@ -131,7 +128,6 @@ Record the validated output, with its path and SHA-256 revision, at `{sop}`. Com
 slug:: stop-invalid-model
 step_type:: task
 executor:: agent
-condition:: outcome == invalid
 
 Record the unresolved validation findings and finish with outcome `failed`. Leave the model unvalidated.
 

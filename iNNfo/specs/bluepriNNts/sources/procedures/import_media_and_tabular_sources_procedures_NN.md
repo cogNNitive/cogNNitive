@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-11-1"
+  name: "procedures_V_0-12-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Media and Tabular Source Ingestion Procedure"
@@ -32,7 +32,7 @@ List every input the person named: local file paths, folder paths, and URLs. Kee
 ### NN Step: Import each source
 slug:: import-each-source
 step_type:: decision
-next:: [@process-video, @process-audio, @process-tabular, @process-visual]
+next:: [video → @process-video, audio → @process-audio, tabular → @process-tabular, visual → @process-visual]
 input:: @source-locators
 output:: @source-outcome
 tool:: @ai-agent
@@ -44,7 +44,6 @@ Copy the file into `sources/import/` and record its sidecar. Each source takes o
 slug:: process-video
 step_type:: task
 next:: @report-outcomes
-condition:: outcome == video
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -57,7 +56,6 @@ call:: import-and-process-multimodal-video
 slug:: process-audio
 step_type:: task
 next:: @report-outcomes
-condition:: outcome == audio
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -70,7 +68,6 @@ call:: import-and-transcribe-audio-sources
 slug:: process-tabular
 step_type:: task
 next:: @report-outcomes
-condition:: outcome == tabular
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent
@@ -83,7 +80,6 @@ call:: import-and-structure-tabular-data
 slug:: process-visual
 step_type:: task
 next:: @report-outcomes
-condition:: outcome == visual
 input:: @source-outcome
 output:: @import-outcome
 tool:: @ai-agent

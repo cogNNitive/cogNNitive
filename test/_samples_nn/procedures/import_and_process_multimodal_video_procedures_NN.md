@@ -30,95 +30,103 @@ It starts when: Video recordings or screencasts present in import folder.
 slug:: discover-raw-video-files
 step_type:: task
 next:: @verify-and-deduplicate-video-sources
-condition:: Ingestion workflow triggered
 input:: sources/import/
 output:: @unprocessed-video-list
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Ingestion workflow triggered.
 Scan sources/import/ or drop directories for video files (.mp4, .mkv, .webm, .mov) lacking transcription or visual summary.
 
 ### NN Step: Verify and Deduplicate Video Sources
 slug:: verify-and-deduplicate-video-sources
 step_type:: decision
 next:: @extract-audio-and-key-visual-slides
-condition:: Video list generated
 input:: @unprocessed-video-list
 output:: @verified-video-ingestion-queue
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Video list generated.
 Compute SHA-256 hashes for video files and verify against existing normalized sources in sources/nn/ to avoid duplicate compute.
 
 ### NN Step: Extract Audio and Key Visual Slides
 slug:: extract-audio-and-key-visual-slides
 step_type:: task
 next:: @transcribe-speech-and-ocr-slides
-condition:: Ingestion queue validated
 input:: @verified-video-ingestion-queue
 output:: @extracted-audio-and-keyframe-images
 output_status:: verified
 tool:: @media-processing-tool
 scope:: external
+
+Precondition: Ingestion queue validated.
 Extract audio track to 16 kHz mono WAV and extract key visual slides or chapter scene changes using ffmpeg.
 
 ### NN Step: Transcribe Speech and OCR Slides
 slug:: transcribe-speech-and-ocr-slides
 step_type:: task
 next:: @stage-consolidated-multimodal-document
-condition:: Audio and keyframes extracted
 input:: @extracted-audio-and-keyframe-images
 output:: @consolidated-transcript-and-visual-text
 output_status:: verified
 tool:: @multimodal-extraction-engine
 scope:: external
+
+Precondition: Audio and keyframes extracted.
 Run speech-to-text on the audio track and OCR on extracted keyframes to generate aligned speech transcripts with embedded slide summaries.
 
 ### NN Step: Stage Consolidated Multimodal Document
 slug:: stage-consolidated-multimodal-document
 step_type:: task
 next:: @normalize-multimodal-source-with-media-link
-condition:: Multimodal text synthesized
 input:: @consolidated-transcript-and-visual-text
 output:: @staged-multimodal-import-files
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Multimodal text synthesized.
 Stage generated Markdown document in sources/import/ matching the base name of the source video for companion media pairing.
 
 ### NN Step: Normalize Multimodal Source with Media Link
 slug:: normalize-multimodal-source-with-media-link
 step_type:: task
 next:: @bind-video-source-to-target-entity
-condition:: Multimodal document staged
 input:: @staged-multimodal-import-files
 output:: @normalized-markdown-sources
 output_status:: verified
 tool:: @nn-sources-scanner
 scope:: internal
+
+Precondition: Multimodal document staged.
 Run nn-sources scanner to produce sources/nn/ Markdown with media_file companion linking and provenance frontmatter.
 
 ### NN Step: Bind Video Source to Target Entity
 slug:: bind-video-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized source created
 input:: @normalized-markdown-sources
 output:: @updated-domain-model
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Normalized source created.
 Update the sources:: field of the target Element (e.g. Procedures, Training, Documentation) in the active domain model.
 
 ### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
 tool:: @nn-mcp
 scope:: internal
+
+Precondition: Domain model updated.
 Validate updated domain model via nn-mcp to ensure reference integrity.
 
 # NN Tools
