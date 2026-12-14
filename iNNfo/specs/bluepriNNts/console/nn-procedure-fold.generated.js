@@ -188,7 +188,10 @@ var nnProcedureFold = (() => {
       steps,
       artifacts,
       allowedNext: current
-        ? graph.steps[current].next.map((to) => ({ to, guard: guardOf(graph, to, artifacts) }))
+        ? graph.steps[current].next.map((to) => ({
+            to,
+            guard: guardOf(graph, current, to, artifacts),
+          }))
         : [],
       stale,
       reopened,
@@ -231,23 +234,15 @@ var nnProcedureFold = (() => {
     }
     return seen
   }
-  function guardOf(graph, step, artifacts) {
-    const condition = graph.steps[step]?.condition?.trim()
-    if (!condition) return { kind: 'none' }
-    const outcome = /^outcome\s*==\s*["']?([\w-]+)["']?$/.exec(condition)
-    if (outcome) return { kind: 'outcome', token: outcome[1] }
-    const art = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/.exec(condition)
-    const ref = art ? (art[1] ?? art[2]).trim() : void 0
-    const slug =
-      ref === void 0
-        ? void 0
-        : graph.artifacts[ref]
-          ? ref
-          : Object.values(graph.artifacts).find((a) => a.name.toLowerCase() === ref.toLowerCase())
-              ?.slug
-    if (slug)
-      return { kind: 'artifact', artifact: slug, holds: artifacts[slug]?.status === 'validated' }
-    return { kind: 'prose', text: condition }
+  function guardOf(graph, from, to, artifacts) {
+    const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard
+    if (!guard || guard.kind === 'none') return { kind: 'none' }
+    if (guard.kind === 'outcome') return guard
+    return {
+      kind: 'artifact',
+      artifact: guard.artifact,
+      holds: artifacts[guard.artifact]?.status === 'validated',
+    }
   }
   return __toCommonJS(fold_exports)
 })()

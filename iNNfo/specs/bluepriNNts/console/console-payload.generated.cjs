@@ -30465,6 +30465,10 @@ function parseConceptSection(conceptName, content) {
             headingStack[headingStack.length - 1].slug = current.slug;
           }
         } else {
+          if (Object.prototype.hasOwnProperty.call(current.fields, prop[0])) {
+            current.duplicateFields = current.duplicateFields ?? [];
+            if (!current.duplicateFields.includes(prop[0])) current.duplicateFields.push(prop[0]);
+          }
           current.fields[prop[0]] = parsePropertyValue(prop[1]);
           current.rawFields = current.rawFields ?? {};
           current.rawFields[prop[0]] = prop[1];
@@ -40367,7 +40371,8 @@ function procedureGraph(model) {
       stepType: str2(n.fields["step_type"]),
       executor: resolvedExecutor,
       next: [],
-      condition: str2(n.fields["condition"]),
+      edges: [],
+      fills: fillsOf2(n.fields["fills"], toArtifact).fills,
       decision: str2(n.fields["decision"]),
       command: str2(n.fields["command"]),
       call: str2(n.fields["call"]),
@@ -40387,22 +40392,39 @@ function procedureGraph(model) {
       });
     }
   }
+  const invalidLabels = /* @__PURE__ */ new Set();
   for (const n of stepNodes) {
     const step = steps[n.slug ?? ""];
     if (!step) continue;
-    for (const token of referenceTokens(n.fields["next"])) {
-      const target = toStep(token);
-      if (target && steps[target]) step.next.push(target);
-      else
+    for (const item of nextItems(n.fields["next"])) {
+      const target = toStep(item.target);
+      if (!target || !steps[target]) {
         diagnostics.push({
           code: "UNKNOWN_NEXT",
           severity: "error",
           step: step.slug,
-          detail: `Step "${step.slug}" names next "${token}", which is not a step of this procedure.`
+          detail: `Step "${step.slug}" names next "${item.target}", which is not a step of this procedure.`
         });
+        continue;
+      }
+      let guard = { kind: "none" };
+      if (item.label !== void 0) {
+        const parsed = edgeGuardOf(item.label, toArtifact);
+        if (parsed) guard = parsed;
+        else {
+          invalidLabels.add(`${step.slug}>${target}`);
+          diagnostics.push({
+            code: "INVALID_EDGE_LABEL",
+            severity: "error",
+            step: step.slug,
+            detail: `Step "${step.slug}" labels its next "${target}" with "${item.label}". A label is one outcome token (bind \u2192 @${target}) or an artifact guard (@artifact validated \u2192 @${target}); explain a condition in the step body instead.`
+          });
+        }
+      }
+      step.next.push(target);
+      step.edges.push({ to: target, guard });
     }
   }
-  diagnostics.push(...stepTypeDiagnostics(stepNodes, steps));
   const artifacts = {};
   for (const n of artifactNodes) {
     const slug = n.slug ?? "";
@@ -40459,6 +40481,18 @@ function procedureGraph(model) {
       detail: `Several steps have no incoming next: ${starts.join(", ")}.`
     });
   diagnostics.push(...cycles.diagnostics);
+  diagnostics.push(
+    ...designDiagnostics({
+      stepNodes,
+      steps,
+      artifacts,
+      toArtifact,
+      invalidLabels,
+      start: starts.length === 1 ? starts[0] : null,
+      backEdges: cycles.backEdges,
+      sound: cycles.diagnostics.length === 0 && starts.length === 1
+    })
+  );
   const declaredSlots = [];
   const rawSlots = model.frontmatter["slots"];
   if (rawSlots !== void 0) {
@@ -40553,21 +40587,91 @@ function deriveOutputs(steps, artifacts) {
     items: [...final.map((s) => item(s, true)), ...handoffs.map((s) => item(s, false))]
   };
 }
-var EVALUABLE_OUTCOME = /^outcome\s*==\s*["']?([\w-]+)["']?$/;
-var EVALUABLE_ARTIFACT = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/;
-function isEvaluable(condition) {
-  if (!condition) return false;
-  const c = condition.trim();
-  return EVALUABLE_OUTCOME.test(c) || EVALUABLE_ARTIFACT.test(c);
-}
-function stepTypeDiagnostics(work, steps) {
+var LABEL_ARTIFACT = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/;
+var LABEL_OUTCOME = /^([\w-]+)$/;
+var ARROW = /\s*(?:→|->)\s*/;
+function nextItems(value) {
+  if (value === void 0 || value === null || value === "") return [];
+  const entries = Array.isArray(value) ? value.map(String) : [String(value)];
   const out = [];
-  for (const n of work) {
+  for (const entry of entries) {
+    if (!ARROW.test(entry)) {
+      for (const target of referenceTokens(entry)) out.push({ target });
+      continue;
+    }
+    const inner = /^\s*\[(?!\[)/.test(entry) ? entry.replace(/^\s*\[|\]\s*$/g, "") : entry;
+    for (const part of inner.split(",")) {
+      const [label, target] = part.split(ARROW, 2);
+      if (target === void 0) {
+        for (const t of referenceTokens(part)) out.push({ target: t });
+        continue;
+      }
+      const targets = referenceTokens(target);
+      if (targets.length === 0) continue;
+      out.push({ label: label.trim(), target: targets[0] });
+    }
+  }
+  return out;
+}
+function edgeGuardOf(label, toArtifact) {
+  const art = LABEL_ARTIFACT.exec(label);
+  if (art) {
+    const ref = (art[1] ?? art[2]).trim();
+    return { kind: "artifact", artifact: toArtifact(ref) ?? ref };
+  }
+  const token = LABEL_OUTCOME.exec(label);
+  return token ? { kind: "outcome", token: token[1] } : void 0;
+}
+function fillsOf2(value, toArtifact) {
+  const fills = [];
+  const malformed2 = [];
+  for (const token of referenceTokens(value)) {
+    const dot = token.indexOf(".");
+    const ref = dot > 0 ? token.slice(0, dot) : "";
+    const field = dot > 0 ? token.slice(dot + 1) : "";
+    if (ref === "" || !/^[\w-]+$/.test(field)) {
+      malformed2.push(token);
+      continue;
+    }
+    const fill = { artifact: toArtifact(ref) ?? ref, field };
+    if (!fills.some((f) => f.artifact === fill.artifact && f.field === fill.field)) fills.push(fill);
+  }
+  return { fills, malformed: malformed2 };
+}
+function designDiagnostics(ctx) {
+  const { stepNodes, steps, artifacts } = ctx;
+  const out = [];
+  for (const n of stepNodes) {
     const slug = n.slug ?? "";
     const step = steps[slug];
     if (!step) continue;
-    const evaluable = isEvaluable(step.condition);
-    const prose = step.condition !== void 0 && !evaluable;
+    if (n.fields["condition"] !== void 0)
+      out.push(conditionRemoved(slug, String(n.fields["condition"]), steps));
+    for (const field of n.duplicateFields ?? [])
+      out.push({
+        code: "DUPLICATE_FIELD",
+        severity: "warning",
+        step: slug,
+        detail: `Step "${slug}" writes "${field}::" on more than one line; only the last one counts, so the earlier lines are silently lost.`
+      });
+    for (const bad of fillsOf2(n.fields["fills"], ctx.toArtifact).malformed)
+      out.push({
+        code: "INVALID_FILLS",
+        severity: "error",
+        step: slug,
+        detail: `Step "${slug}" fills "${bad}", which is not @artifact.field.`
+      });
+    for (const fill of step.fills) {
+      const artifact = artifacts[fill.artifact];
+      const problem = !artifact ? `"${fill.artifact}" is not an artifact of this procedure` : artifact.kind !== "element" ? `"${fill.artifact}" is kind:: ${artifact.kind}, and only an element has fields to fill` : !step.outputs.includes(fill.artifact) ? `"${fill.artifact}" is not an output of this step; add output:: @${fill.artifact}` : void 0;
+      if (problem)
+        out.push({
+          code: "INVALID_FILLS",
+          severity: "error",
+          step: slug,
+          detail: `Step "${slug}" fills "@${fill.artifact}.${fill.field}", but ${problem}.`
+        });
+    }
     if (step.stepType === "event") {
       const carriesWork = ["executor", "command", "output", "call"].filter(
         (f) => n.fields[f] !== void 0 && String(n.fields[f]).trim() !== ""
@@ -40579,55 +40683,129 @@ function stepTypeDiagnostics(work, steps) {
           step: slug,
           detail: `Step "${slug}" is an event but carries "${field}"; a milestone runs no work, so make it a task.`
         });
-      if (prose)
+    }
+    if (step.next.length > 1) {
+      const unlabelled = step.edges.filter(
+        (e) => e.guard.kind === "none" && !ctx.invalidLabels.has(`${slug}>${e.to}`)
+      );
+      if (unlabelled.length > 0)
         out.push({
-          code: "EVENT_NEEDS_JUDGE",
+          code: "UNLABELLED_BRANCH",
           severity: "error",
           step: slug,
-          detail: `Step "${slug}" is an event with a prose condition; a milestone observes an evaluable fact. Make the judging a task or decision, and the milestone observe its output.`
+          detail: `Step "${slug}" has ${step.next.length} successors but ${unlabelled.map((e) => `"${e.to}"`).join(", ")} carry no label; a branch is written on the step that branches: next:: [outcome \u2192 @${unlabelled[0].to}, ...].`
         });
     }
-    if (prose && step.executor === "engine" && step.next.length > 1)
-      out.push({
-        code: "ENGINE_CANNOT_JUDGE",
-        severity: "error",
-        step: slug,
-        detail: `Step "${slug}" runs on the engine and branches, but its condition is prose; an engine cannot judge.`
-      });
-    if (prose)
-      out.push({
-        code: "PROSE_CONDITION",
-        severity: "warning",
-        step: slug,
-        detail: `Step "${slug}" is offered to the actor: its condition is prose the fold does not evaluate.`
-      });
-    if (step.stepType === "decision" && step.next.length > 1) {
-      const targets = step.next.map((s) => steps[s]).filter((s) => s !== void 0);
-      if (targets.length > 0 && !targets.some((s) => isEvaluable(s.condition)))
+    const tokens = /* @__PURE__ */ new Map();
+    for (const edge of step.edges)
+      if (edge.guard.kind === "outcome")
+        tokens.set(edge.guard.token, (tokens.get(edge.guard.token) ?? 0) + 1);
+    for (const [token, count] of tokens)
+      if (count > 1)
         out.push({
-          code: "PROSE_DEPENDENTS",
+          code: "AMBIGUOUS_BRANCH",
           severity: "warning",
           step: slug,
-          detail: `Decision "${slug}" branches on targets with no evaluable condition; no branch can be chosen deterministically.`
+          detail: `Step "${slug}" has ${count} edges labelled "${token}"; the runner refuses more than one.`
         });
-      const tokens = /* @__PURE__ */ new Map();
-      for (const target of targets) {
-        const m = EVALUABLE_OUTCOME.exec((target.condition ?? "").trim());
-        if (!m) continue;
-        const token = m[1];
-        tokens.set(token, (tokens.get(token) ?? 0) + 1);
-      }
-      for (const [token, count] of tokens)
-        if (count > 1)
+    const produced = new Set(
+      Object.values(step.exitCodes ?? {}).filter((o) => o !== "waiting" && o !== "failed")
+    );
+    for (const edge of step.edges) {
+      const g = edge.guard;
+      if (g.kind === "artifact" && (artifacts[g.artifact]?.producers.length ?? 0) === 0)
+        out.push({
+          code: "UNPRODUCIBLE_LABEL",
+          severity: "error",
+          step: slug,
+          detail: `Step "${slug}" labels "${edge.to}" with "@${g.artifact} validated", but no step of this procedure produces "${g.artifact}", so the label can never hold.`
+        });
+      if (g.kind === "outcome" && step.executor === "engine") {
+        if (g.token === "waiting" || g.token === "failed")
           out.push({
-            code: "AMBIGUOUS_BRANCH",
+            code: "UNPRODUCIBLE_LABEL",
+            severity: "error",
+            step: slug,
+            detail: `Step "${slug}" labels "${edge.to}" with "${g.token}", which on an engine step is the stop an exit code maps to (a wait or a failure), never an outcome the run branches on.`
+          });
+        else if (step.exitCodes && !produced.has(g.token))
+          out.push({
+            code: "UNPRODUCIBLE_LABEL",
             severity: "warning",
             step: slug,
-            detail: `Decision "${slug}" has ${count} targets that accept "${token}"; the runner refuses more than one.`
+            detail: `Step "${slug}" labels "${edge.to}" with "${g.token}", but none of its exit_codes produces "${g.token}"; only an explicit outcome can take that branch. Map an exit code to it ("exit_codes:: {\\"2\\": \\"${g.token}\\"}").`
           });
+      }
+    }
+  }
+  for (const artifact of Object.values(artifacts))
+    if (artifact.kind === "file" && artifact.producers.length >= 3)
+      out.push({
+        code: "FILE_ARTIFACT_MANY_WRITERS",
+        severity: "warning",
+        detail: `File artifact "${artifact.slug}" is the output of ${artifact.producers.length} steps (${artifact.producers.join(", ")}). A data object several steps build up is an element: declare it kind:: element and let each step name its part with fills:: @${artifact.slug}.<field>.`
+      });
+  if (ctx.sound && ctx.start) out.push(...availabilityDiagnostics(ctx, ctx.start));
+  return out;
+}
+function availabilityDiagnostics(ctx, start) {
+  const { steps, artifacts, backEdges } = ctx;
+  const preds = /* @__PURE__ */ new Map();
+  for (const s of Object.values(steps))
+    for (const t of s.next)
+      if (!backEdges.has(`${s.slug}>${t}`)) preds.set(t, [...preds.get(t) ?? [], s.slug]);
+  const reachable2 = /* @__PURE__ */ new Set();
+  const order = [];
+  const visit = (slug) => {
+    if (reachable2.has(slug)) return;
+    reachable2.add(slug);
+    for (const t of steps[slug].next) if (!backEdges.has(`${slug}>${t}`)) visit(t);
+    order.unshift(slug);
+  };
+  visit(start);
+  const availOut = /* @__PURE__ */ new Map();
+  const availIn = /* @__PURE__ */ new Map();
+  for (const slug of order) {
+    const from = (preds.get(slug) ?? []).filter((p) => reachable2.has(p));
+    let inSet;
+    if (from.length === 0) inSet = /* @__PURE__ */ new Set();
+    else {
+      inSet = new Set(availOut.get(from[0]));
+      for (const p of from.slice(1))
+        for (const a of [...inSet]) if (!availOut.get(p).has(a)) inSet.delete(a);
+    }
+    availIn.set(slug, inSet);
+    availOut.set(slug, /* @__PURE__ */ new Set([...inSet, ...steps[slug].outputs]));
+  }
+  const out = [];
+  for (const slug of order) {
+    for (const input of steps[slug].inputs) {
+      const artifact = artifacts[input];
+      if (!artifact || artifact.producers.length === 0 || artifact.required === false) continue;
+      if (steps[slug].outputs.includes(input)) continue;
+      if (availIn.get(slug).has(input)) continue;
+      out.push({
+        code: "INPUT_NOT_ALWAYS_PRODUCED",
+        severity: "error",
+        step: slug,
+        detail: `Step "${slug}" reads "${input}", which is produced by ${artifact.producers.map((p) => `"${p}"`).join(", ")} but not on every path that reaches "${slug}"; on a path that skips it the step waits for an artifact that never arrives. Produce it on every branch, or move the step.`
+      });
     }
   }
   return out;
+}
+function conditionRemoved(slug, condition, steps) {
+  const text2 = condition.trim();
+  const sources = Object.values(steps).filter((s) => s.next.includes(slug)).map((s) => s.slug);
+  const outcome = /^outcome\s*==\s*["']?([\w-]+)["']?$/.exec(text2);
+  const artifact = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/.exec(text2);
+  const hint = outcome ? sources.length > 0 ? `The guard belongs on the step that branches: edit ${sources.map((s) => `"${s}"`).join(" and ")} and write next:: [${outcome[1]} \u2192 @${slug}, ...].` : `The guard belongs on the step that branches to "${slug}": write next:: [${outcome[1]} \u2192 @${slug}, ...] there.` : artifact ? `A precondition is an input: write input:: @${(artifact[1] ?? artifact[2]).trim()} on this step (it starts once that artifact is validated), or label the edge: next:: [@${(artifact[1] ?? artifact[2]).trim()} validated \u2192 @${slug}].` : "A prose condition is documentation: move the sentence into the step body, under its fields.";
+  return {
+    code: "CONDITION_REMOVED",
+    severity: "error",
+    step: slug,
+    detail: `Step "${slug}" has "condition:: ${text2}", and procedures no longer have a condition field. ${hint} \`migrate-domain.js --procedure-branches --apply\` (nn-update) rewrites outcome guards for a whole domaiNN.`
+  };
 }
 function exitCodesOf(v) {
   if (v === null || v === void 0 || v === "") return void 0;
@@ -40661,7 +40839,9 @@ function findCycles(steps) {
   const diagnostics = [];
   const backEdges = /* @__PURE__ */ new Set();
   const state = /* @__PURE__ */ new Map();
-  const guarded = (loop) => loop.slice(0, -1).some((from, i) => steps[from].next.length > 1 && steps[loop[i + 1]].condition !== void 0);
+  const guarded = (loop) => loop.slice(0, -1).some(
+    (from, i) => steps[from].next.length > 1 && steps[from].edges.some((e) => e.to === loop[i + 1] && e.guard.kind !== "none")
+  );
   const visit = (slug, trail) => {
     state.set(slug, "visiting");
     for (const t of steps[slug].next) {
@@ -40674,7 +40854,7 @@ function findCycles(steps) {
             code: "CYCLE",
             severity: "error",
             step: slug,
-            detail: `Loop ${loop.join(" -> ")} has no guarded branch: a loop needs a decision step whose target carries a condition, so the run can leave it.`
+            detail: `Loop ${loop.join(" -> ")} has no guarded branch: a loop needs a decision step whose edge back carries a label, so the run can leave it.`
           });
       } else if (!state.has(t)) visit(t, [...trail, slug]);
     }
@@ -40827,7 +41007,10 @@ function foldRun(graph, run, opts) {
     path: path4,
     steps,
     artifacts,
-    allowedNext: current ? graph.steps[current].next.map((to) => ({ to, guard: guardOf(graph, to, artifacts) })) : [],
+    allowedNext: current ? graph.steps[current].next.map((to) => ({
+      to,
+      guard: guardOf(graph, current, to, artifacts)
+    })) : [],
     stale,
     reopened,
     drift,
@@ -40869,17 +41052,15 @@ function reachable(graph, from) {
   }
   return seen;
 }
-function guardOf(graph, step, artifacts) {
-  const condition = graph.steps[step]?.condition?.trim();
-  if (!condition) return { kind: "none" };
-  const outcome = /^outcome\s*==\s*["']?([\w-]+)["']?$/.exec(condition);
-  if (outcome) return { kind: "outcome", token: outcome[1] };
-  const art = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/.exec(condition);
-  const ref = art ? (art[1] ?? art[2]).trim() : void 0;
-  const slug = ref === void 0 ? void 0 : graph.artifacts[ref] ? ref : Object.values(graph.artifacts).find((a) => a.name.toLowerCase() === ref.toLowerCase())?.slug;
-  if (slug)
-    return { kind: "artifact", artifact: slug, holds: artifacts[slug]?.status === "validated" };
-  return { kind: "prose", text: condition };
+function guardOf(graph, from, to, artifacts) {
+  const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard;
+  if (!guard || guard.kind === "none") return { kind: "none" };
+  if (guard.kind === "outcome") return guard;
+  return {
+    kind: "artifact",
+    artifact: guard.artifact,
+    holds: artifacts[guard.artifact]?.status === "validated"
+  };
 }
 
 // iNNfo/packages/nn-core/src/procedure/run.ts
