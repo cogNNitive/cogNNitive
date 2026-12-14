@@ -169,14 +169,16 @@ const apply = (path: string | undefined, extra: Json = {}) =>
 const runDirs = (): string[] => readdirSync(join(root, 'runs')).sort()
 
 describe('an exported console writes nothing', SLOW, () => {
-  it('leaves the private run exactly as it was: only the console file appears', async () => {
+  it('leaves the private run exactly as it was: no file appears and only the console is rewritten', async () => {
     await startRun()
+    // procedure_start and procedure_record regenerate the console, so it is already there.
+    expect(existsSync(join(root, 'domaiNN_console.html'))).toBe(true)
     const before = await snapshot(root)
     await exportConsole()
     const after = await snapshot(root)
-    const added = Object.keys(after).filter((f) => !(f in before))
-    expect(added).toEqual(['domaiNN_console.html'])
-    for (const f of Object.keys(before)) expect(after[f]).toBe(before[f])
+    expect(Object.keys(after).filter((f) => !(f in before))).toEqual([])
+    for (const f of Object.keys(before).filter((f) => f !== 'domaiNN_console.html'))
+      expect(after[f]).toBe(before[f])
   })
 })
 

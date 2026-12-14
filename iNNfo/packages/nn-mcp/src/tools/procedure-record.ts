@@ -31,7 +31,7 @@ import {
   fail,
   foldStoredRun,
   hasLegacyExecutionsDomain,
-  LEGACY_EXECUTIONS_DETAIL,
+  legacyExecutionsDetail,
   readRun,
   resolveExternalInputRev,
   resolveProcedure,
@@ -143,6 +143,10 @@ export interface StartResult {
   procedure: string
   changeset: string
   state: RunState
+  /** One line naming the procedure, run and step: show it at the top of every reply while the run is active. */
+  banner: string
+  /** Absolute file:// link that opens the run's current step in the domain console. */
+  console_url: string
 }
 
 /**
@@ -165,7 +169,7 @@ export async function procedureStart(
   if (given === null || typeof given !== 'object' || Array.isArray(given))
     return fail('INVALID_ARGUMENT', 'params must be an object of slot values.')
   if (hasLegacyExecutionsDomain(root))
-    return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+    return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
   const resolved = await resolveProcedure(root, ref, text(args['path']) ?? '.')
   if (!resolved.ok) return resolved
   const { address, slots, graph } = resolved.procedure
@@ -324,7 +328,15 @@ export async function procedureStart(
   if (!committed.ok) return committed
   const after = await reload(root, run)
   if (!after.ok) return after
-  return { ok: true, run, procedure: address, changeset: committed.changeset, state: after.state }
+  return {
+    ok: true,
+    run,
+    procedure: address,
+    changeset: committed.changeset,
+    state: after.state,
+    banner: after.banner,
+    console_url: after.console_url,
+  }
 }
 
 async function reload(root: string, run: string): Promise<ProcedureStateResult | ToolError> {
