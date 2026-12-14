@@ -144,6 +144,15 @@ node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --p
 ```
 Only the `call::` lines change. Hydrated packages under `specs/` are refreshed by hydration, not by this rewrite. An `UNRESOLVED` line names a call whose target is missing or declares no Procedure slug, or whose Procedure slug another document of the same folder also declares (`ambiguous`, often a leftover `example-procedure`): give each document its own slug, then rerun. Present the dry run and get consent before `--apply`.
 
+## Procedure branches (procedures V_0-12-0)
+
+From procedures `V_0-12-0`, a step has no `condition::`. A branch is a label on the deciding step's `next::` (`next:: [approve → @publish, decline → @rework]`), and a precondition is the step's `input::`. `validate_procedure` reports a leftover `condition::` as `CONDITION_REMOVED`. Rewrite a domain's documents:
+```bash
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-branches          # dry run
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-branches --apply  # write
+```
+`condition:: outcome == x` becomes label `x` on the `next::` of the step that points at the target; `condition:: [[a]] validated` becomes `input:: @a`; a prose condition becomes a `Precondition:` sentence in the step body. An `UNRESOLVED` line names a condition with no step pointing at its target (`no-source`): add the label by hand. A step with several successors must label every edge; the rewrite leaves a partly labelled `next::` for you to complete. Present the dry run and get consent before `--apply`.
+
 ## Procedure steps (`Work` -> `Step`)
 
 For standalone procedure documents (`*_procedures_NN.md`) with **no run history** (when updating a domain that has no legacy `executions/` folder), rewrite `## NN Work:` / `### NN Work:` headings and `work-roles` / `work-tools` / `work-artifacts` matrix declarations to `Step` and `step-*`:
