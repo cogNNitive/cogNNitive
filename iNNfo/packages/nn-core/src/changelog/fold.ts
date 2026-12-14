@@ -70,6 +70,41 @@ export interface SourceMove {
  * `new@new-slug...`). An extraction carries a slug set instead: only those
  * elements move and each keeps its own slug.
  */
+/** A same-model slug move (#1515): the element's slug changed, its model did not. */
+export interface SlugRekey {
+  readonly model: string
+  readonly from: string
+  readonly to: string
+  /** Position of the change that carried it, in the canonical order. */
+  readonly order: number
+  /** The change that carried the move. */
+  readonly change?: LoggedChange
+}
+
+/**
+ * A same-model slug move (#1515): `"<model>@<old-slug>@<new-slug>"`. The element's slug
+ * changes while its model stays put — the one identity change `move_model` and
+ * `extract_instance` cannot express, because both derive the new slug from a new model id.
+ *
+ * Written by a repair as an execution fact, never by an invocable op: a sealed changeset is
+ * never rewritten, and the fold carries the identity forward from this order on, exactly as it
+ * does for a move. A malformed or partially-empty entry is ignored, so a bad annotation can
+ * never destroy an element.
+ */
+export function parseSlugRekey(entry: string): { model: string; from: string; to: string } | null {
+  const parts = entry.split('@')
+  if (parts.length !== 3) return null
+  const [model, from, to] = parts.map((p) => p.trim())
+  if (!model || !from || !to || from.toLowerCase() === to.toLowerCase()) return null
+  return { model, from, to }
+}
+
+/** The slug after `from` moved: the first segment, re-slugged when a slug rekey names it. */
+function rekeySlug(slugRekey: { from: string; to: string } | null, first: string): string {
+  if (!slugRekey || slugRekey.from.toLowerCase() !== first.toLowerCase()) return first
+  return slugRekey.to
+}
+
 export function rekeyKey(key: string, from: string, to: string, slugs?: readonly string[]): string {
   const at = key.indexOf('@')
   const model = at === -1 ? key : key.slice(0, at)
@@ -140,6 +175,8 @@ export interface FoldResult {
   readonly relinks: Map<string, Relink[]>
   /** `move_model` identity changes, in canonical order. */
   readonly rekeys: readonly Rekey[]
+  /** Same-model slug moves (#1515), in canonical order: `forwardKey` replays them after the rekeys. */
+  readonly slugRekeys: readonly SlugRekey[]
   /** `move_source` path changes, in canonical order. */
   readonly sourceMoves: readonly SourceMove[]
   /** Applied `accept_warnings` snapshots, in canonical order (re-keyed on `move_model`). */
@@ -224,6 +261,7 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
   const models = new Map<string, LoggedChange>()
   const relinks = new Map<string, Relink[]>()
   const rekeys: Rekey[] = []
+  const slugRekeys: SlugRekey[] = []
   const sourceMoves: SourceMove[] = []
   const acceptedWarnings: AcceptedWarningEntry[] = []
   const closedModels = new Set<string>()
@@ -237,6 +275,41 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
 
   changes.forEach((change, order) => {
     if (!change.applied) return
+
+    // #1515: a same-model slug move carries the identity forward from this order on, exactly as
+    // a `move_model` does, without touching the sealed changeset that spelled the old slug.
+    // Every change (this one included) then addresses the moved key.
+    for (const entry of change.slugRekeys ?? []) {
+      const rekey = parseSlugRekey(entry)
+      if (!rekey) continue
+      const oldKey = `${rekey.model}@${rekey.from}`
+      const newKey = `${rekey.model}@${rekey.to}`
+      const moveKey = (key: string): string =>
+        key === oldKey || key.startsWith(`${oldKey}&`)
+          ? `${newKey}${key.slice(oldKey.length)}`
+          : key
+      const moveMap = <V>(map: Map<string, V>, withKey: (value: V, key: string) => V): void => {
+        for (const [key, value] of [...map]) {
+          const next = moveKey(key)
+          if (next === key) continue
+          map.delete(key)
+          map.set(next, withKey(value, next))
+        }
+      }
+      moveMap(units, (unit, key) => ({ ...unit, key }))
+      moveMap(epochs, (_value) => _value)
+      moveMap(elements, (_value) => _value)
+      for (const key of [...cleared]) {
+        const next = moveKey(key)
+        if (next === key) continue
+        cleared.delete(key)
+        cleared.add(next)
+      }
+      // Register it like a move, so `forwardKey` maps an old citation forward and its
+      // pre-move history stays attached (same contract as design A10).
+      slugRekeys.push({ model: rekey.model, from: rekey.from, to: rekey.to, order, change })
+    }
+
     const address = change.resolvedTarget ?? change.target
     switch (change.op) {
       case 'add_model':
@@ -481,6 +554,7 @@ export function foldChanges(changes: readonly LoggedChange[]): FoldResult {
     models,
     relinks,
     rekeys,
+    slugRekeys,
     sourceMoves,
     acceptedWarnings,
     closedModels,

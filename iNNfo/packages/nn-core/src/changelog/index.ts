@@ -72,6 +72,8 @@ export interface LoggedChange {
    * its new model, root first. The fold re-keys exactly this set (design A11).
    */
   readonly extractedSlugs?: readonly string[]
+  /** A same-model slug move (#1515), `"<model>@<old>@<new>"`: the fold re-keys that element. */
+  readonly slugRekeys?: readonly string[]
   readonly from?: string
   readonly to?: string
   readonly concept?: string
@@ -261,6 +263,15 @@ class ChangeLogImpl implements ChangeLog {
       if (rekey.order < order) continue
       const next = rekeyKey(key, rekey.from, rekey.to, rekey.slugs)
       if (next !== key) key = next
+    }
+    // #1515: a same-model slug move maps the old element and its descendants forward, so a
+    // sealed changeset spelling the old slug resolves to the live element.
+    for (const move of this.fold.slugRekeys) {
+      if (move.order < order) continue
+      const oldKey = `${move.model}@${move.from}`
+      if (key === oldKey || key.startsWith(`${oldKey}&`)) {
+        key = `${move.model}@${move.to}${key.slice(oldKey.length)}`
+      }
     }
     return key
   }

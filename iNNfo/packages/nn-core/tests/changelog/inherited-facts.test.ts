@@ -244,4 +244,31 @@ describe('frontmatter execution facts and the seal', () => {
     expect(reparsed.frontmatter.evidence_sha256).toEqual({ 'sources/r.csv': SHA })
     expect(verifyProposalSha(reparsed)).toBe(true)
   })
+
+  // #1515: the slug-move annotation is an execution fact like `extracted_slugs`, so it must
+  // survive the round trip and stay outside the seal. Otherwise a repair would silently
+  // invalidate every proposal it touches.
+  it('carries slug_rekeys through parse and serialize without breaking the seal', () => {
+    const change: ChangeItem = {
+      id: 'c-01',
+      op: 'comment',
+      target: 'pmbok_planning_procedures',
+      notes: 'repair duplicate procedure slug',
+    }
+    const proposed = text(
+      `status: proposed\nproposal_sha: ${computeProposalSha([change])}`,
+      '## NN Change: c-01\nop:: comment\ntarget:: pmbok_planning_procedures\nnotes:: repair duplicate procedure slug\n',
+    )
+    const doc = parseChangeset(proposed)
+    doc.changes[0]!.slug_rekeys = [
+      'pmbok_planning_procedures@example-procedure@pmbok-planning',
+      'pmbok_planning_procedures@example-procedure&close-project-or-phase@pmbok-planning&close-project-or-phase',
+    ]
+    const written = serializeChangeset(doc)
+    expect(written).toContain('slug_rekeys::')
+    const reparsed = parseChangeset(written)
+    expect(reparsed.changes[0]!.slug_rekeys).toHaveLength(2)
+    // The seal covers the proposal, not the repair annotation.
+    expect(verifyProposalSha(reparsed)).toBe(true)
+  })
 })

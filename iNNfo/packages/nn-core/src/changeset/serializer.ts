@@ -54,6 +54,9 @@ function annotationLines(item: ChangeItem): string[] {
   if (item.extracted_slugs !== undefined && item.extracted_slugs.length > 0) {
     lines.push(`extracted_slugs:: ${formatShaList(item.extracted_slugs)}`)
   }
+  if (item.slug_rekeys !== undefined && item.slug_rekeys.length > 0) {
+    lines.push(`slug_rekeys:: ${formatShaList(item.slug_rekeys)}`)
+  }
   if (item.provenance_accepted !== undefined) {
     lines.push(`provenance_accepted:: ${JSON.stringify(item.provenance_accepted)}`)
   }

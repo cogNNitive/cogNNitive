@@ -280,6 +280,13 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
         if (slugs.length > 0) currentChange.extracted_slugs = slugs
         break
       }
+      case 'slug_rekeys': {
+        // #1515: a same-model slug move written by a repair, `[m@old@new]`. The fold re-keys
+        // that element so a sealed changeset spelling the old slug resolves again.
+        const rekeys = splitSourceFieldValue(rawVal)
+        if (rekeys.length > 0) currentChange.slug_rekeys = rekeys
+        break
+      }
       case 'codes': {
         const codes = splitSourceFieldValue(rawVal)
         if (codes.length > 0) currentChange.codes = codes
