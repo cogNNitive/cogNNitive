@@ -14,7 +14,7 @@ title: "g"
 ${body}`)
 
 describe('procedureGraph', () => {
-  it('reads steps, next targets, conditions, artifacts and producers from a parsed model', () => {
+  it('reads steps, labelled next edges, artifacts and producers from a parsed model', () => {
     const g = procedureGraph(parse(REVIEW_MD))
     expect(g.diagnostics).toEqual([])
     expect(g.defRev).toBe('V_1-0-0')
@@ -27,8 +27,11 @@ describe('procedureGraph', () => {
       inputs: ['draft-doc'],
     })
     expect(g.steps.draft.outputs).toEqual(['draft-doc']) // resolved by element name
+    expect(g.steps.review.edges).toEqual([
+      { to: 'publish', guard: { kind: 'outcome', token: 'approve' } },
+      { to: 'rework', guard: { kind: 'outcome', token: 'decline' } },
+    ])
     expect(g.steps.publish).toMatchObject({
-      condition: 'outcome == approve',
       executor: 'engine',
       command: 'publish {draft}',
     })
@@ -39,10 +42,10 @@ describe('procedureGraph', () => {
     })
   })
 
-  it('accepts several targets written as one comma-separated string', () => {
+  it('accepts several labelled targets, each written as a wikilink or an element name', () => {
     const g = procedureGraph(
       model(
-        `## NN Step: A\nslug:: a\nnext:: [[b]], [[C step]]\n\n## NN Step: B\nslug:: b\n\n## NN Step: C step\nslug:: c\n`,
+        `## NN Step: A\nslug:: a\nnext:: [ok → [[b]], bad → [[C step]]]\n\n## NN Step: B\nslug:: b\n\n## NN Step: C step\nslug:: c\n`,
       ),
     )
     expect(g.steps.a.next).toEqual(['b', 'c'])
@@ -81,18 +84,16 @@ describe('procedureGraph', () => {
       model(
         `## NN Step: A
 slug:: a
-condition:: outcome == again
 next:: [[b]]
 
 ` +
           `## NN Step: B
 slug:: b
-next:: [[a]], [[c]]
+next:: [again → @a, done → @c]
 
 ` +
           `## NN Step: C
 slug:: c
-condition:: outcome == done
 `,
       ),
     )
@@ -119,15 +120,13 @@ next:: [[b]]
 
 ### NN Step: B
 slug:: b
-next:: [[c]], [[d]]
+next:: [ok → @c, redo → @d]
 
 ### NN Step: C
 slug:: c
-condition:: outcome == ok
 
 ### NN Step: D
 slug:: d
-condition:: outcome == redo
 next:: [[b]]
 `),
     )
@@ -299,9 +298,7 @@ describe('milestone and discretionary rules', () => {
   const step = (body: string) => procedureGraph(model(body))
 
   it('refuses an event that carries an output', () => {
-    const g = step(
-      '## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\noutput:: @x',
-    )
+    const g = step('## NN Step: A\nslug:: a\nstep_type:: event\ninput:: @x\noutput:: @x')
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'EVENT_IS_TASK', step: 'a' }),
     )
@@ -309,48 +306,18 @@ describe('milestone and discretionary rules', () => {
 
   it('refuses an event with an explicit default executor, which the hole let through', () => {
     const g = step(
-      '## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\nexecutor:: agent\ntool:: console',
+      '## NN Step: A\nslug:: a\nstep_type:: event\ninput:: @x\nexecutor:: agent\ntool:: console',
     )
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'EVENT_IS_TASK', step: 'a' }),
     )
   })
 
-  it('refuses an event whose condition is prose', () => {
-    const g = step(
-      '## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: RACI matrix complete and reviewed',
-    )
-    expect(g.diagnostics).toContainEqual(
-      expect.objectContaining({ code: 'EVENT_NEEDS_JUDGE', step: 'a' }),
-    )
-  })
-
   it('accepts a milestone over a validated artifact', () => {
     const g = step(
-      '## NN Step: Build\nslug:: build\noutput:: @x\nnext:: [[a]]\n\n## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
+      '## NN Step: Build\nslug:: build\noutput:: @x\nnext:: [[a]]\n\n## NN Step: A\nslug:: a\nstep_type:: event\ninput:: @x\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
     )
     expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_IS_TASK')
-    expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_NEEDS_JUDGE')
-  })
-
-  it('warns on a prose condition but does not error', () => {
-    const g = step('## NN Step: A\nslug:: a\ncondition:: RACI matrix complete and reviewed')
-    const d = g.diagnostics.find((x) => x.step === 'a')
-    expect(d).toMatchObject({ code: 'PROSE_CONDITION', severity: 'warning' })
-  })
-
-  it('warns when a decision has no evaluable target', () => {
-    const g = step(
-      '## NN Step: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Step: B\nslug:: b\ncondition:: looks good\n\n## NN Step: C\nslug:: c\ncondition:: looks bad',
-    )
-    expect(g.diagnostics.map((d) => d.code)).toContain('PROSE_DEPENDENTS')
-  })
-
-  it('warns when two targets accept the same outcome', () => {
-    const g = step(
-      '## NN Step: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Step: B\nslug:: b\ncondition:: outcome == approve\n\n## NN Step: C\nslug:: c\ncondition:: outcome == approve',
-    )
-    expect(g.diagnostics.map((d) => d.code)).toContain('AMBIGUOUS_BRANCH')
   })
 
   // Procedure inputs and outputs are derived from the step graph, never declared in the header

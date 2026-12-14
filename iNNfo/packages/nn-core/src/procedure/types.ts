@@ -8,8 +8,13 @@ export interface ProcedureStep {
   executor: Executor
   /** Target step slugs, in declaration order. */
   next: string[]
-  /** Guard to enter this step. */
-  condition?: string
+  /**
+   * The same targets with the label each carries, written on THIS step (the source):
+   * `next:: [bind → @pick, export → @resolve]`. An unlabelled edge has `guard.kind` `none`.
+   */
+  edges: StepEdge[]
+  /** The fields of an `element` output artifact this step completes (`fills::`). */
+  fills: StepFill[]
   /** The question a decision step asks; its answer is the `outcome`. */
   decision?: string
   command?: string
@@ -29,6 +34,25 @@ export interface ProcedureStep {
    * Absent means `DEFAULT_MAX_ATTEMPTS`.
    */
   maxAttempts?: number
+}
+
+/**
+ * What a label on an edge tests: the outcome the step reported, or an artifact being
+ * validated. The statically declared form of a `Guard`; the fold adds `holds` for the latter.
+ */
+export type EdgeGuard =
+  { kind: 'none' } | { kind: 'outcome'; token: string } | { kind: 'artifact'; artifact: string }
+
+/** One outgoing edge of a step: its target and the label written on the source step. */
+export interface StepEdge {
+  to: string
+  guard: EdgeGuard
+}
+
+/** One field of an `element` artifact a step completes: `fills:: @artifact.field`. */
+export interface StepFill {
+  artifact: string
+  field: string
 }
 
 /** How an output artifact is carried (design §4.1). */
@@ -58,11 +82,15 @@ export type GraphDiagnosticCode =
   | 'STEP_NOT_UNDER_PROCEDURE'
   | 'LEGACY_WORK_STEP'
   | 'EVENT_IS_TASK'
-  | 'EVENT_NEEDS_JUDGE'
-  | 'ENGINE_CANNOT_JUDGE'
-  | 'PROSE_CONDITION'
-  | 'PROSE_DEPENDENTS'
+  | 'CONDITION_REMOVED'
+  | 'INVALID_EDGE_LABEL'
+  | 'UNLABELLED_BRANCH'
+  | 'UNPRODUCIBLE_LABEL'
   | 'AMBIGUOUS_BRANCH'
+  | 'INPUT_NOT_ALWAYS_PRODUCED'
+  | 'DUPLICATE_FIELD'
+  | 'FILE_ARTIFACT_MANY_WRITERS'
+  | 'INVALID_FILLS'
   | 'CALL_NOT_A_PROCEDURE_SLUG'
   | 'UNPRODUCED_ARTIFACT'
   | 'UNKNOWN_ARTIFACT_KIND'
@@ -269,12 +297,11 @@ export interface ArtifactState {
   step?: string
 }
 
-/** How a target of the current step may be entered: evaluable guards, or prose the actor asserts. */
+/** How a target of the current step may be entered: the label on its edge, evaluated against the run. */
 export type Guard =
   | { kind: 'none' }
   | { kind: 'outcome'; token: string }
   | { kind: 'artifact'; artifact: string; holds: boolean }
-  | { kind: 'prose'; text: string }
 
 export interface Transition {
   to: string
