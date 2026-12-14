@@ -28,8 +28,8 @@
       "distribution_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs",
       "digests": {
         "assets/console-sheet-step-run.js": "5b1071272becc1c28358e470cbc72816c55299281f036ca59679298aeaeb1201",
-        "blueprint.json": "9f84abf7f36abcea64b8213f77d71f29a55b05073d7d42c0a79e29edd1debf8c",
-        "spec_NN.md": "ad8803e8606753f0450aad6daed81ef50036a5efcd6482081c788480cb13af48",
+        "blueprint.json": "079d9beb296681df61c3e7f8cf54c97f78e3271587bbf8ae7b39a26f07b0de90",
+        "spec_NN.md": "5e7b53280f305979c7e6a8178ffe5e47b0831e25f4905615352f8b17dc69d829",
         "versions.json": "8ceecc85b6f0bfb89bff225498a6a0017c5632c1e326442253a38493c1b336cd",
         "assets/console-sheet-procedure-run.js": "47e14743e312dd5c40e65aba1aaf125d0b3b8cbd87501aa5f71cc60f3b6603a5"
       }
