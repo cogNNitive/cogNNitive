@@ -75,29 +75,39 @@ const str = (v: unknown): string | undefined =>
   v === undefined || v === null || v === '' ? undefined : String(v)
 
 /**
- * Parses a procedures-bluepriNNt model into its runnable steps (design §2, §3). Every Work
+ * Parses a procedures-bluepriNNt model into its runnable steps (design §2, §3). Every Step
  * element is a step: the procedure document is the container, so a run walks the whole
  * document. Structural problems are reported, never thrown. A loop is runnable only when it
  * is guarded (see `findCycles`); any other loop is reported as CYCLE.
  */
 export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
-  const work = model.elements.get('Work') ?? []
+  const stepNodes = model.elements.get('Step') ?? []
+  const legacyWork = model.elements.get('Work') ?? []
   const artifactNodes = model.elements.get('Artifact') ?? []
-  const toWork = resolver(work)
+  const toStep = resolver(stepNodes)
   const toArtifact = resolver(artifactNodes)
   const diagnostics: GraphDiagnostic[] = []
+
+  if (legacyWork.length > 0) {
+    diagnostics.push({
+      code: 'LEGACY_WORK_STEP',
+      severity: 'error',
+      detail:
+        'Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run `migrate-domain.js --procedure-steps` for standalone procedures with no run history, or `migrate-domain.js --import-as-source` for domains with run history).',
+    })
+  }
 
   const artifactRefs = (v: unknown) => referenceTokens(v).map((t) => toArtifact(t) ?? t)
 
   const steps: Record<string, ProcedureStep> = {}
-  for (const n of work) {
+  for (const n of stepNodes) {
     const slug = n.slug ?? ''
     if (!n.slugExplicit) {
       diagnostics.push({
         code: 'MISSING_SLUG',
         severity: 'error',
         step: slug,
-        detail: `Work "${n.name}" has no slug:: line; runs reference steps by slug (R4).`,
+        detail: `Step "${n.name}" has no slug:: line; runs reference steps by slug (R4).`,
       })
     }
     const executor = str(n.fields['executor'])
@@ -137,11 +147,11 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     }
   }
 
-  for (const n of work) {
+  for (const n of stepNodes) {
     const step = steps[n.slug ?? '']
     if (!step) continue
     for (const token of referenceTokens(n.fields['next'])) {
-      const target = toWork(token)
+      const target = toStep(token)
       if (target && steps[target]) step.next.push(target)
       else
         diagnostics.push({
@@ -153,7 +163,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     }
   }
 
-  diagnostics.push(...stepTypeDiagnostics(work, steps))
+  diagnostics.push(...stepTypeDiagnostics(stepNodes, steps))
 
   const artifacts: Record<string, ProcedureArtifact> = {}
   for (const n of artifactNodes) {
@@ -180,7 +190,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       diagnostics.push({
         code: 'UNPRODUCED_ARTIFACT',
         severity: 'error',
-        detail: `Artifact "${slug || n.name}" has no producer step; Artifact elements represent produced outputs only. Reference external inputs directly in Work.input instead.`,
+        detail: `Artifact "${slug || n.name}" has no producer step; Artifact elements represent produced outputs only. Reference external inputs directly in Step.input instead.`,
       })
     }
     artifacts[slug] = {

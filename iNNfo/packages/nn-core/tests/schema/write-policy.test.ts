@@ -35,7 +35,7 @@ const scope = (id: string, value?: string, isolate = false): ScopeNode => ({
 describe('write_policy declaration', () => {
   it('is read from a Concept Definition and kept on the concept', () => {
     const [proc, exec] = extractBlueprintSchemaFromContent(
-      L2(['Procedure', ''], ['Procedure Execution', 'write_policy:: append-only']),
+      L2(['Procedure', ''], ['Procedure Run', 'write_policy:: append-only']),
     ).concepts
     expect(proc.writePolicy).toBeUndefined()
     expect(exec.writePolicy).toEqual({ policy: 'append-only' })
@@ -137,10 +137,10 @@ describe('write_policy and changeset operations', () => {
   })
 
   it('allows only additions on an append-only concept', () => {
-    expect(writePolicyViolation('append-only', 'add_element', 'Procedure Execution')).toBeNull()
-    const denied = writePolicyViolation('append-only', 'update_field', 'Procedure Execution')
+    expect(writePolicyViolation('append-only', 'add_element', 'Procedure Run')).toBeNull()
+    const denied = writePolicyViolation('append-only', 'update_field', 'Procedure Run')
     expect(denied?.code).toBe('WRITE_POLICY_DENIED')
-    expect(denied?.message).toContain('"Procedure Execution" is append-only')
+    expect(denied?.message).toContain('"Procedure Run" is append-only')
   })
 
   it('allows nothing on a read-only concept and everything on a mutable one', () => {

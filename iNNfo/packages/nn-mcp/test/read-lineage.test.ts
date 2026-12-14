@@ -130,7 +130,7 @@ describe('read_lineage', () => {
   })
 
   it('names the run and step that produced an artifact, and its staleness', async () => {
-    const runDir = join(root, 'executions', 'run-1')
+    const runDir = join(root, 'runs', 'run-1')
     const outputsDir = join(runDir, 'outputs', 'draft-doc')
     await mkdir(outputsDir, { recursive: true })
     await mkdir(join(root, 'templates'), { recursive: true })
@@ -141,20 +141,20 @@ describe('read_lineage', () => {
       '---',
       'level: 3',
       'parent_spec:',
-      '  name: "executions"',
-      '  url: "specs/bluepriNNts/executions/spec_NN.md"',
+      '  name: "runs"',
+      '  url: "specs/bluepriNNts/runs/spec_NN.md"',
       'knowledge_version: "V_0-3-0"',
       'title: "run-1"',
       '---',
       '',
       '# NN index',
       '',
-      '* [[Procedure Execution]]',
+      '* [[Procedure Run]]',
       '  * [[Run Artifact]]',
       '',
-      '# NN Procedure Execution',
+      '# NN Procedure Run',
       '',
-      '## NN Procedure Execution: run-1',
+      '## NN Procedure Run: run-1',
       'procedure:: kNNowledge/goal_NN.md',
       'def_rev:: V_0-1-0',
       'params:: "{}"',
@@ -166,17 +166,17 @@ describe('read_lineage', () => {
       '## NN Run Artifact: draft-doc',
       'slug:: draft-doc',
       'kind:: file',
-      'value:: executions/run-1/outputs/draft-doc/draft.md',
+      'value:: runs/run-1/outputs/draft-doc/draft.md',
       'rev:: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
       'step:: draft',
       'status:: validated',
       '',
     ].join('\n')
-    await writeFile(join(runDir, 'run-1_executions_NN.md'), runModel, 'utf-8')
+    await writeFile(join(runDir, 'run-1_runs_NN.md'), runModel, 'utf-8')
 
     const view = await readLineageTool(root, { section: 'artifacts' })
     const entry = view.artifacts!.find(
-      (a) => a.artifact_ref === 'executions/run-1/outputs/draft-doc/draft.md',
+      (a) => a.artifact_ref === 'runs/run-1/outputs/draft-doc/draft.md',
     )
     expect(entry).toBeDefined()
     expect(entry!.origin).toBe('run')

@@ -14,8 +14,8 @@ The cogNNitive repository ships only the structural core bluepriNNts below. Doma
 | `blank` | `V_0-4-2` | core |
 | `changes` | `V_0-17-0` | core |
 | `domaiNN` | `V_0-4-2` | core |
-| `executions` | `V_0-7-3` | core |
-| `procedures` | `V_0-9-0` | core |
+| `procedures` | `V_0-11-0` | core |
+| `runs` | `V_0-7-3` | core |
 | `sidecar` | `V_0-2-2` | core |
 | `sources` | `V_0-4-1` | core |
 
@@ -64,11 +64,11 @@ nature:
 |---|---|---|---|
 | `structure` | `catalog` \| `members` \| `projection` | yes | Where a collection's elements come from. `catalog` keeps its instances as elements of one document; `members` gives each instance its own document; `projection` synthesises them from elsewhere. |
 | `ownership` | `authored` \| `derived` | yes | Whether the content is authored and therefore proposable through a change, or `derived` and read-only because something else generates it. |
-| `role` | `catalog` \| `changeset` \| `sidecar` \| `procedure` \| `procedure-execution` \| `knowledge` | **no** | The kind of document the bluepriNNt produces. |
+| `role` | `catalog` \| `changeset` \| `sidecar` \| `procedure` \| `procedure-run` \| `knowledge` | **no** | The kind of document the bluepriNNt produces. |
 
 `role` names what the bluepriNNt *produces*, which is a different question from what it
 *installs*: it is the value `roleOf` reads to decide which surface renders the bluepriNNt's
-documents (the console selects models by a `role` such as `procedure-execution`). It is
+documents (the console selects models by a `role` such as `procedure-run`). It is
 optional because a document's own name already decides its shape in several cases. A
 bluepriNNt that declares no `role` falls back to its document shape — a `_procedures` catalog,
 a changeset, a sidecar — and then to `knowledge`. Omitting `role` is therefore a declaration
@@ -85,7 +85,7 @@ The allowed pairs are fixed:
 | `procedure` | `catalog` |
 | `changeset` | `members` |
 | `sidecar` | `members` |
-| `procedure-execution` | `members` |
+| `procedure-run` | `members` |
 | `knowledge` | either one |
 
 A contradiction is a hard error, not a warning: a `catalog` role on a `members` collection is
@@ -98,7 +98,7 @@ that is not a mapping is `NATURE_INVALID_SHAPE`.
 ### Why `domaiNN` and `blank` declare no collection
 
 Of the core bluepriNNts, six declare their nature — `artifacts`, `sources`, `procedures`,
-`changes`, `executions` and `sidecar` — and two declare **nothing on purpose**: `domaiNN`, the
+`changes`, `runs` and `sidecar` — and two declare **nothing on purpose**: `domaiNN`, the
 container, and `blank`, the starting point.
 
 Declaring a collection for either one would take the Knowledge view away from a domain created

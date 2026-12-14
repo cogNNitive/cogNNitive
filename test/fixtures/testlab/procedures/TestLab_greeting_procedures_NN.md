@@ -28,7 +28,7 @@ Covers capturing the name and rendering one greeting file from its template.
 It does not cover editing the template or choosing another placeholder.
 It starts when a person asks for a greeting in the Procedures tab of this domaiNN console.
 
-### NN Work: Capture
+### NN Step: Capture
 slug:: capture
 step_type:: task
 next:: @render
@@ -41,7 +41,7 @@ executor:: human
 Enter the name the greeting addresses in the field form the console opens for this step, and complete the step.
 The console saves the value on the instance, so the template reads exactly what you wrote.
 
-### NN Work: Render
+### NN Step: Render
 slug:: render
 step_type:: task
 input:: @instance-element
@@ -82,5 +82,5 @@ The Greeting element whose field the document shows.
 ## NN Artifact: Rendered Document
 slug:: rendered-document
 kind:: file
-at:: executions/{run}/outputs/rendered-document/rendered-document.md
+at:: runs/{run}/outputs/rendered-document/rendered-document.md
 The greeting file the render writes inside the run private outputs.

@@ -24,14 +24,14 @@ import { carryMetaSpecs } from './helpers/core-blueprints'
  */
 
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(
+const RUNS_SPEC = join(
   import.meta.dirname!,
   '..',
   '..',
   '..',
   'specs',
   'bluepriNNts',
-  'executions',
+  'runs',
   'spec_NN.md',
 )
 
@@ -51,16 +51,16 @@ slots:
 ## NN Procedure: Contained
 slug:: contained-proc
 
-# NN Work
+# NN Step
 
-## NN Work: Generate
+## NN Step: Generate
 slug:: generate
 step_type:: task
 executor:: agent
 next:: @review
 output:: @deliverable
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -99,9 +99,9 @@ async function start(target: string): Promise<void> {
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-artifact-paths-')))
   cpSync(FIXTURE, root, { recursive: true })
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   writeFileSync(join(root, 'procedures', 'contained_procedures_NN.md'), PROCEDURE, 'utf-8')
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')

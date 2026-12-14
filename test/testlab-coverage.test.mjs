@@ -33,8 +33,8 @@ describe('TestLab coverage domain fixtures', () => {
       'artifacts/testlab-review.json',
       // The records the derived Artifacts view reads: a run that produced a render, and the
       // applied change that recorded the report. No artifacts catalog document exists.
-      'executions/greeting-1/greeting-1_executions_NN.md',
-      'executions/greeting-1/outputs/rendered-document/rendered-document.md',
+      'runs/greeting-1/greeting-1_runs_NN.md',
+      'runs/greeting-1/outputs/rendered-document/rendered-document.md',
       'changes/testlab_lucas_20261012T173500Z_changes_NN.md',
       'README.md',
     ]) {
@@ -183,7 +183,7 @@ describe('TestLab coverage domain fixtures', () => {
     for (const [slug, step] of Object.entries(entry.graph.steps)) {
       assert.equal(step.executor, 'human', `${slug} must declare executor:: human`)
     }
-    // The run is stored in the current `executions` shape (state + seq + Step Run rows),
+    // The run is stored in the current `runs` shape (state + seq + Step Run rows),
     // so the fold resumes it at the decision instead of showing a brand-new run.
     const [run] = entry.runs
     assert.ok(run, 'the console carries the run')

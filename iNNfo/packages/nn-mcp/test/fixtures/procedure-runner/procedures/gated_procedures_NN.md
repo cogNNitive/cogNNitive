@@ -15,14 +15,14 @@ slots:
 ## NN Procedure: Review
 slug:: gated-procedure
 
-### NN Work: Draft
+### NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
 next:: @review
 output:: @draft-doc
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -30,14 +30,14 @@ decision:: Approve {doc}?
 input:: @draft-doc
 next:: [@publish, @rework]
 
-### NN Work: Publish
+### NN Step: Publish
 slug:: publish
 step_type:: task
 executor:: agent
 condition:: outcome == approve
 input:: @draft-doc
 
-### NN Work: Rework
+### NN Step: Rework
 slug:: rework
 step_type:: task
 executor:: agent

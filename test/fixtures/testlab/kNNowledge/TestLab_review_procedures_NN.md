@@ -14,7 +14,7 @@ slug:: review-proposal-pipeline
 category:: transformation
 summary:: Intake review comments, triage proposal scope, choose between minor field patch and major schema restructuring, validate and stage changeset.
 
-### NN Work: Intake Change Request
+### NN Step: Intake Change Request
 slug:: intake-change-request
 step_type:: task
 executor:: human
@@ -22,7 +22,7 @@ next:: @triage-proposal-scope
 scope:: internal
 Review feedback submitted via console review mode or issue ticket.
 
-### NN Work: Triage Proposal Scope
+### NN Step: Triage Proposal Scope
 slug:: triage-proposal-scope
 step_type:: decision
 executor:: human
@@ -31,7 +31,7 @@ next:: [@patch-field-value, @restructure-concept-schema]
 scope:: internal
 Evaluate whether the requested edit modifies existing field values or requires adding or modifying concepts.
 
-### NN Work: Patch Field Value
+### NN Step: Patch Field Value
 slug:: patch-field-value
 step_type:: task
 executor:: human
@@ -40,7 +40,7 @@ next:: @validate-inline-patch
 scope:: internal
 Update element field directly in the review modal.
 
-### NN Work: Validate Inline Patch
+### NN Step: Validate Inline Patch
 slug:: validate-inline-patch
 step_type:: task
 executor:: agent
@@ -48,7 +48,7 @@ next:: @stage-changeset-proposal
 scope:: internal
 Run automated schema validators against the proposed field edit.
 
-### NN Work: Restructure Concept Schema
+### NN Step: Restructure Concept Schema
 slug:: restructure-concept-schema
 step_type:: task
 executor:: human
@@ -57,7 +57,7 @@ next:: @simulate-migration-impact
 scope:: internal
 Draft a new concept or modify relation targets in the blueprint schema.
 
-### NN Work: Simulate Migration Impact
+### NN Step: Simulate Migration Impact
 slug:: simulate-migration-impact
 step_type:: task
 executor:: agent
@@ -65,7 +65,7 @@ next:: @stage-changeset-proposal
 scope:: internal
 Run dry-run migration check across all existing elements.
 
-### NN Work: Stage Changeset Proposal
+### NN Step: Stage Changeset Proposal
 slug:: stage-changeset-proposal
 step_type:: task
 executor:: human
@@ -73,7 +73,7 @@ next:: @sign-off-proposal
 scope:: internal
 Rejoin point: generate the changeset markdown document from pending drafts.
 
-### NN Work: Sign Off Proposal
+### NN Step: Sign Off Proposal
 slug:: sign-off-proposal
 step_type:: task
 executor:: human

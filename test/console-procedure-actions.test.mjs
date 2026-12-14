@@ -32,27 +32,27 @@ title: "Review"
 ## NN Procedure: Review
 slug:: review-procedure
 
-# NN Work
+# NN Step
 
-## NN Work: Draft
+## NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
 next:: @review
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
 decision:: Approve the draft?
 next:: [@publish, @rework]
 
-## NN Work: Publish
+## NN Step: Publish
 slug:: publish
 step_type:: task
 condition:: outcome == approve
 
-## NN Work: Rework
+## NN Step: Rework
 slug:: rework
 step_type:: task
 condition:: outcome == decline
@@ -64,7 +64,7 @@ function runOf(id, graph, events, opts = {}) {
   const defRev = opts.defRev || 'V_1-0-0'
   return {
     id,
-    file: `executions/${id}/${id}_executions_NN.md`,
+    file: `runs/${id}/${id}_runs_NN.md`,
     closed: !!opts.closed,
     defRev,
     params: {},

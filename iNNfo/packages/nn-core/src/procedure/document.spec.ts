@@ -12,7 +12,7 @@ title: "d"
 ${body}`)
 
 describe('procedureDocumentDiagnostics', () => {
-  it('accepts one Procedure header with every Work nested under it', () => {
+  it('accepts one Procedure header with every Step nested under it', () => {
     const d = procedureDocumentDiagnostics(
       doc(`# NN Procedure
 
@@ -20,11 +20,11 @@ describe('procedureDocumentDiagnostics', () => {
 slug:: review-a-draft
 summary:: Reviews one draft.
 
-### NN Work: Draft
+### NN Step: Draft
 slug:: draft
 next:: [[review]]
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 `),
     )
@@ -38,7 +38,7 @@ slug:: review
   })
 
   it('rejects a document with no Procedure header', () => {
-    const d = procedureDocumentDiagnostics(doc(`# NN Work\n\n## NN Work: A\nslug:: a\n`))
+    const d = procedureDocumentDiagnostics(doc(`# NN Step\n\n## NN Step: A\nslug:: a\n`))
     expect(d).toContainEqual(expect.objectContaining({ code: 'PROCEDURE_HEADER_COUNT' }))
   })
 
@@ -51,21 +51,41 @@ slug:: review
     )
   })
 
-  it('rejects a Work that is not nested under the Procedure header', () => {
+  it('rejects a Step that is not nested under the Procedure header', () => {
     const d = procedureDocumentDiagnostics(
       doc(`# NN Procedure
 
 ## NN Procedure: P
 slug:: p
 
-# NN Work
+# NN Step
 
-## NN Work: Loose
+## NN Step: Loose
 slug:: loose
 `),
     )
     expect(d).toContainEqual(
-      expect.objectContaining({ code: 'WORK_NOT_UNDER_PROCEDURE', step: 'loose' }),
+      expect.objectContaining({ code: 'STEP_NOT_UNDER_PROCEDURE', step: 'loose' }),
+    )
+  })
+
+  it('flags a legacy Work procedure with an actionable LEGACY_WORK_STEP diagnostic', () => {
+    const d = procedureDocumentDiagnostics(
+      doc(`# NN Procedure
+
+## NN Procedure: P
+slug:: p
+
+### NN Work: Legacy Step
+slug:: legacy-step
+`),
+    )
+    expect(d).toContainEqual(
+      expect.objectContaining({
+        code: 'LEGACY_WORK_STEP',
+        severity: 'error',
+        detail: expect.stringContaining('--procedure-steps'),
+      }),
     )
   })
 })

@@ -1,5 +1,5 @@
 // The declared `nature.structure` of a model's blueprint reaches the console payload:
-// every structural collection (changes, procedures, executions) carries it in
+// every structural collection (changes, procedures, runs) carries it in
 // `meta.models[]`, and a content model carries none. Read from the committed TestLab
 // fixture, so the exporter and the payload builder are both exercised end to end.
 import { describe, it } from 'node:test'
@@ -22,7 +22,7 @@ describe('console payload carries the blueprint-declared structure', () => {
       const expected = [
         'changes',
         'procedures',
-        'executions',
+        'runs',
         'sources',
         'artifacts',
         'sidecar',
@@ -45,7 +45,7 @@ describe('console payload carries the blueprint-declared structure', () => {
   it('splits the fixture into structural and content models', () => {
     assert.ok(structural.some((m) => m.blueprint === 'changes'))
     assert.ok(structural.some((m) => m.blueprint === 'procedures'))
-    assert.ok(structural.some((m) => m.blueprint === 'executions'))
+    assert.ok(structural.some((m) => m.blueprint === 'runs'))
     assert.ok(content.some((m) => m.blueprint === 'TestLab'))
   })
 })

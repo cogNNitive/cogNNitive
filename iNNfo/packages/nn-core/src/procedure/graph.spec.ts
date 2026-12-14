@@ -9,7 +9,7 @@ knowledge_version: "V_0-1-0"
 title: "g"
 ---
 
-# NN Work
+# NN Step
 
 ${body}`)
 
@@ -42,7 +42,7 @@ describe('procedureGraph', () => {
   it('accepts several targets written as one comma-separated string', () => {
     const g = procedureGraph(
       model(
-        `## NN Work: A\nslug:: a\nnext:: [[b]], [[C step]]\n\n## NN Work: B\nslug:: b\n\n## NN Work: C step\nslug:: c\n`,
+        `## NN Step: A\nslug:: a\nnext:: [[b]], [[C step]]\n\n## NN Step: B\nslug:: b\n\n## NN Step: C step\nslug:: c\n`,
       ),
     )
     expect(g.steps.a.next).toEqual(['b', 'c'])
@@ -50,7 +50,7 @@ describe('procedureGraph', () => {
   })
 
   it('reports an unknown next target', () => {
-    const g = procedureGraph(model(`## NN Work: A\nslug:: a\nnext:: [[ghost]]\n`))
+    const g = procedureGraph(model(`## NN Step: A\nslug:: a\nnext:: [[ghost]]\n`))
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'UNKNOWN_NEXT', step: 'a' }),
     )
@@ -59,7 +59,7 @@ describe('procedureGraph', () => {
 
   it('reports a cycle and no start, without looping', () => {
     const g = procedureGraph(
-      model(`## NN Work: A\nslug:: a\nnext:: [[b]]\n\n## NN Work: B\nslug:: b\nnext:: [[a]]\n`),
+      model(`## NN Step: A\nslug:: a\nnext:: [[b]]\n\n## NN Step: B\nslug:: b\nnext:: [[a]]\n`),
     )
     const codes = g.diagnostics.map((d) => d.code)
     expect(codes).toContain('CYCLE')
@@ -79,18 +79,18 @@ describe('procedureGraph', () => {
   it('accepts a guarded loop back to the start step without losing the start', () => {
     const g = procedureGraph(
       model(
-        `## NN Work: A
+        `## NN Step: A
 slug:: a
 condition:: outcome == again
 next:: [[b]]
 
 ` +
-          `## NN Work: B
+          `## NN Step: B
 slug:: b
 next:: [[a]], [[c]]
 
 ` +
-          `## NN Work: C
+          `## NN Step: C
 slug:: c
 condition:: outcome == done
 `,
@@ -113,19 +113,19 @@ title: "g"
 ## NN Procedure: Proc
 slug:: proc
 
-### NN Work: A
+### NN Step: A
 slug:: a
 next:: [[b]]
 
-### NN Work: B
+### NN Step: B
 slug:: b
 next:: [[c]], [[d]]
 
-### NN Work: C
+### NN Step: C
 slug:: c
 condition:: outcome == ok
 
-### NN Work: D
+### NN Step: D
 slug:: d
 condition:: outcome == redo
 next:: [[b]]
@@ -139,16 +139,16 @@ next:: [[b]]
   it('still reports an unguarded cycle: a loop with no decision branch into it', () => {
     const g = procedureGraph(
       model(
-        `## NN Work: A
+        `## NN Step: A
 slug:: a
 next:: [[b]]
 
-## NN Work: B
+## NN Step: B
 slug:: b
 next:: [[c]]
 
 ` +
-          `## NN Work: C
+          `## NN Step: C
 slug:: c
 next:: [[b]]
 `,
@@ -158,7 +158,7 @@ next:: [[b]]
   })
 
   it('reports several starts and a missing slug', () => {
-    const g = procedureGraph(model(`## NN Work: A\nslug:: a\n\n## NN Work: Loose Step\n`))
+    const g = procedureGraph(model(`## NN Step: A\nslug:: a\n\n## NN Step: Loose Step\n`))
     expect(g.diagnostics).toContainEqual(expect.objectContaining({ code: 'MULTIPLE_STARTS' }))
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'MISSING_SLUG', step: 'loose-step' }),
@@ -166,13 +166,13 @@ next:: [[b]]
     expect(g.start).toBeNull()
   })
 
-  it('treats every Work as a step: a Work with children is no longer a container', () => {
+  it('treats every Step as a step: a Step with children is no longer a container', () => {
     const g = procedureGraph(
-      model(`## NN Work: Proc
+      model(`## NN Step: Proc
 slug:: proc
 next:: [[a]]
 
-## NN Work: A
+## NN Step: A
 slug:: a
 parent:: [[proc]]
 `),
@@ -184,12 +184,12 @@ parent:: [[proc]]
   it('reads the procedure a step calls, as a Procedure slug or as a procedure slot', () => {
     const g = procedureGraph(
       model(
-        `## NN Work: Set up
+        `## NN Step: Set up
 slug:: set-up
 call:: set-up-the-domain
 next:: [[review]]
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 call:: {post_step}
 `,
@@ -204,7 +204,7 @@ call:: {post_step}
   // Issue #1502: a call names the called Procedure by its slug, never by its file.
   it('reports a call that names a file instead of a Procedure slug', () => {
     const g = procedureGraph(
-      model(`## NN Work: Set up
+      model(`## NN Step: Set up
 slug:: set-up
 call:: set_up_the_domain_procedures_NN.md
 `),
@@ -225,22 +225,22 @@ title: "p"
 ## NN Procedure: Review a draft
 slug:: review-a-draft
 
-### NN Work: Read
+### NN Step: Read
 slug:: read
 `),
     )
     expect(g.procedure).toEqual({ slug: 'review-a-draft', name: 'Review a draft' })
-    expect(procedureGraph(model('## NN Work: A\nslug:: a\n')).procedure).toBeNull()
+    expect(procedureGraph(model('## NN Step: A\nslug:: a\n')).procedure).toBeNull()
   })
 
   it('performs a step with no executor by an agent, whatever its tool says', () => {
     const g = procedureGraph(
-      model(`## NN Work: A
+      model(`## NN Step: A
 slug:: a
 tool:: console
 next:: [[b]]
 
-## NN Work: B
+## NN Step: B
 slug:: b
 executor:: human
 `),
@@ -257,8 +257,8 @@ knowledge_version: "V_0-1-0"
 title: "defaults"
 ---
 
-# NN Work
-## NN Work: S1
+# NN Step
+## NN Step: S1
 slug:: s1
 output:: @f1, @e1, @c1
 
@@ -300,7 +300,7 @@ describe('milestone and discretionary rules', () => {
 
   it('refuses an event that carries an output', () => {
     const g = step(
-      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\noutput:: @x',
+      '## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\noutput:: @x',
     )
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'EVENT_IS_TASK', step: 'a' }),
@@ -309,7 +309,7 @@ describe('milestone and discretionary rules', () => {
 
   it('refuses an event with an explicit default executor, which the hole let through', () => {
     const g = step(
-      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\nexecutor:: agent\ntool:: console',
+      '## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\nexecutor:: agent\ntool:: console',
     )
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'EVENT_IS_TASK', step: 'a' }),
@@ -318,7 +318,7 @@ describe('milestone and discretionary rules', () => {
 
   it('refuses an event whose condition is prose', () => {
     const g = step(
-      '## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: RACI matrix complete and reviewed',
+      '## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: RACI matrix complete and reviewed',
     )
     expect(g.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'EVENT_NEEDS_JUDGE', step: 'a' }),
@@ -327,28 +327,28 @@ describe('milestone and discretionary rules', () => {
 
   it('accepts a milestone over a validated artifact', () => {
     const g = step(
-      '## NN Work: Build\nslug:: build\noutput:: @x\nnext:: [[a]]\n\n## NN Work: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
+      '## NN Step: Build\nslug:: build\noutput:: @x\nnext:: [[a]]\n\n## NN Step: A\nslug:: a\nstep_type:: event\ncondition:: [[x]] validated\n\n# NN Artifact\n## NN Artifact: X\nslug:: x',
     )
     expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_IS_TASK')
     expect(g.diagnostics.map((d) => d.code)).not.toContain('EVENT_NEEDS_JUDGE')
   })
 
   it('warns on a prose condition but does not error', () => {
-    const g = step('## NN Work: A\nslug:: a\ncondition:: RACI matrix complete and reviewed')
+    const g = step('## NN Step: A\nslug:: a\ncondition:: RACI matrix complete and reviewed')
     const d = g.diagnostics.find((x) => x.step === 'a')
     expect(d).toMatchObject({ code: 'PROSE_CONDITION', severity: 'warning' })
   })
 
   it('warns when a decision has no evaluable target', () => {
     const g = step(
-      '## NN Work: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Work: B\nslug:: b\ncondition:: looks good\n\n## NN Work: C\nslug:: c\ncondition:: looks bad',
+      '## NN Step: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Step: B\nslug:: b\ncondition:: looks good\n\n## NN Step: C\nslug:: c\ncondition:: looks bad',
     )
     expect(g.diagnostics.map((d) => d.code)).toContain('PROSE_DEPENDENTS')
   })
 
   it('warns when two targets accept the same outcome', () => {
     const g = step(
-      '## NN Work: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Work: B\nslug:: b\ncondition:: outcome == approve\n\n## NN Work: C\nslug:: c\ncondition:: outcome == approve',
+      '## NN Step: A\nslug:: a\nstep_type:: decision\nnext:: [[b]], [[c]]\n\n## NN Step: B\nslug:: b\ncondition:: outcome == approve\n\n## NN Step: C\nslug:: c\ncondition:: outcome == approve',
     )
     expect(g.diagnostics.map((d) => d.code)).toContain('AMBIGUOUS_BRANCH')
   })
@@ -376,13 +376,13 @@ ${body}
     it('lists every external input a step reads, plus the declared slots, without requiring unproduced Artifact elements', () => {
       const g = contract(
         'slots:\n  - name: "run"\n  - name: "owner"\n  - { name: "template", kind: reference, required: true }\n  - { name: "instance", kind: address, required: true }\n',
-        `### NN Work: Gather
+        `### NN Step: Gather
 slug:: gather
 next:: [[write]]
 input:: [{template}, sources/brief.md, catalog@row]
 output:: [[draft]]
 
-### NN Work: Write
+### NN Step: Write
 slug:: write
 input:: [[draft]]
 output:: [[report]]
@@ -412,7 +412,7 @@ slug:: report
     it('reports UNPRODUCED_ARTIFACT when an Artifact has zero producer steps', () => {
       const g = contract(
         '',
-        `### NN Work: Read
+        `### NN Step: Read
 slug:: read
 input:: @template-element
 output:: @report
@@ -437,7 +437,7 @@ slug:: report
     it('reports UNKNOWN_ARTIFACT_KIND instead of degrading unknown kind:: values to file', () => {
       const g = contract(
         '',
-        `### NN Work: Gather
+        `### NN Step: Gather
 slug:: gather
 output:: @bad-art
 
@@ -472,12 +472,12 @@ kind:: value
     it('splits a final output from an intermediate handoff', () => {
       const g = contract(
         '',
-        `### NN Work: Gather
+        `### NN Step: Gather
 slug:: gather
 next:: [[write]]
 output:: [[draft]]
 
-### NN Work: Write
+### NN Step: Write
 slug:: write
 input:: [[draft]]
 output:: [[report]]
@@ -509,7 +509,7 @@ slug:: report
     it('ignores the removed header fields entirely', () => {
       const g = contract(
         '',
-        `### NN Work: A
+        `### NN Step: A
 slug:: a
 inputs_required:: a draft request
 outputs_expected:: a published draft
@@ -519,6 +519,17 @@ produces:: draft.md
       expect(g.inputs.items).toEqual([])
       expect(g.outputs.items).toEqual([])
       expect(g.steps.a).not.toHaveProperty('produces')
+    })
+
+    it('emits actionable LEGACY_WORK_STEP diagnostic when a procedure uses retired NN Work headings', () => {
+      const g = contract('', '### NN Work: Old\nslug:: old\n')
+      expect(g.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: 'LEGACY_WORK_STEP',
+          severity: 'error',
+          detail: expect.stringContaining('--procedure-steps'),
+        }),
+      )
     })
   })
 })

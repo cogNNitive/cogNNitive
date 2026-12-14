@@ -21,10 +21,10 @@ const core = require(join(consoleDir, 'console-payload.generated.cjs'))
 
 const VIEW = join(specs, 'procedures', 'assets', 'console-view-procedure.js')
 const SHEETS = {
-  step: ['procedures', 'Work', 'Step'],
+  step: ['procedures', 'Step', 'Step'],
   'procedure-card': ['procedures', 'Procedure', 'Flow'],
-  'step-run': ['executions', 'Step Run', 'Run'],
-  'procedure-execution': ['executions', 'Procedure Execution', 'Execution'],
+  'step-run': ['runs', 'Step Run', 'Run'],
+  'procedure-run': ['runs', 'Procedure Run', 'Run'],
   source: ['sources', 'Source', 'Source'],
 }
 const sheetFile = (id) => join(specs, SHEETS[id][0], 'assets', `console-sheet-${id}.js`)
@@ -46,9 +46,9 @@ title: "Review"
 slug:: review-procedure
 summary:: Reviews a draft before it is published.
 
-# NN Work
+# NN Step
 
-### NN Work: Draft
+### NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
@@ -56,7 +56,7 @@ next:: @review
 output:: @draft-doc
 Write the draft of **Publish**.
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -65,13 +65,13 @@ input:: @draft-doc
 next:: [@publish, @rework]
 Check the {topic} draft.
 
-### NN Work: Publish
+### NN Step: Publish
 slug:: publish
 step_type:: task
 condition:: outcome == approve
 output:: @published-doc
 
-### NN Work: Rework
+### NN Step: Rework
 slug:: rework
 step_type:: task
 condition:: outcome == decline
@@ -92,9 +92,9 @@ title: "Publish"
 slug:: publish-procedure
 summary:: Publishes an approved draft.
 
-# NN Work
+# NN Step
 
-### NN Work: Upload
+### NN Step: Upload
 slug:: upload
 step_type:: task
 executor:: engine
@@ -129,11 +129,11 @@ function payload({ runs = [], extraProcedure = false } = {}) {
     elements.push({
       id: `${r.id}@${r.id}`,
       slug: r.id,
-      concept: 'Procedure Execution',
+      concept: 'Procedure Run',
       name: r.id,
       description: '',
       fields: { procedure: FILE, state: (r.state && r.state.status) || 'open' },
-      modelFile: `executions/${r.id}/${r.id}_executions_NN.md`,
+      modelFile: `runs/${r.id}/${r.id}_runs_NN.md`,
       modelId: r.id,
     })
   }
@@ -276,15 +276,15 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.ok(firstTd.querySelector('[data-element-table-open]'), 'Open sits in the first column')
   })
 
-  it('opens a Procedure sheet with Flow, Executions (N), Overview sections and a right-aligned Generic info icon', () => {
+  it('opens a Procedure sheet with Flow, Runs (N), Overview sections and a right-aligned Generic info icon', () => {
     openFirstProcedure(payload({ runs: [AT_REVIEW] }))
     const outerCard = container.querySelector('.ptv-outer-sheet-card')
     const outerTabs = [...outerCard.querySelector('.nn-sheet-tabs').children].map(
       (tab) => tab.getAttribute('aria-label') || tab.textContent,
     )
-    assert.deepEqual(outerTabs, ['Flow', 'Executions (1)', 'Overview', 'Generic'])
+    assert.deepEqual(outerTabs, ['Flow', 'Runs (1)', 'Overview', 'Generic'])
 
-    // Work step card inside Flow opens with Step + Generic icon
+    // Step card inside Flow opens with Step + Generic icon
     assert.equal(container.querySelectorAll('.ptv-row').length, 4)
     assert.equal(card().getAttribute('data-step'), 'draft')
     assert.deepEqual(
@@ -296,11 +296,11 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.equal(stepPanel().hidden, false)
     assert.equal(stepPanel().querySelector('.exec-step-desc strong').textContent, 'Publish')
 
-    // Executions section inside the Procedure sheet shows this procedure's runs table
-    outerCard.querySelector('[data-sheet-id="procedure-card:executions"]').click()
+    // Runs section inside the Procedure sheet shows this procedure's runs table
+    outerCard.querySelector('[data-sheet-id="procedure-card:runs"]').click()
     assert.ok(
-      outerCard.querySelector('[data-procedure-executions] [data-all-execution-open="r1"]'),
-      'Executions section lists r1',
+      outerCard.querySelector('[data-procedure-runs] [data-all-run-open="r1"]'),
+      'Runs section lists r1',
     )
   })
 
@@ -425,12 +425,12 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.ok(openTurn, 'Pending lists the waiting turn')
     openTurn.click()
 
-    // Now the Procedure Execution custom sheet is mounted with Execution | Details | Generic (ⓘ)
+    // Now the Procedure Run custom sheet is mounted with Run | Details | Generic (ⓘ)
     const outerCard = container.querySelector('.ptv-outer-sheet-card')
     const outerTabs = [...outerCard.querySelector('.nn-sheet-tabs').children].map(
       (tab) => tab.getAttribute('aria-label') || tab.textContent,
     )
-    assert.deepEqual(outerTabs, ['Execution', 'Details', 'Generic'])
+    assert.deepEqual(outerTabs, ['Run', 'Details', 'Generic'])
     assert.equal(container.querySelector('[data-ptv-run]'), null)
     assert.equal(card().getAttribute('data-step'), 'review')
     assert.match(stepPanel().querySelector('.exec-step-desc').textContent, /Check the Q4 draft/)

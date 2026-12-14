@@ -33,7 +33,7 @@
     "anchors": [["nn-doc"], ["nn-doc-view"], ["doc-view"], ["doc-body"]]
   },
   "guided-procedure": {
-    "description": "Guided Procedure Execution (fsm-stepper): navigable tree of root Work elements and their step chains with condition guards, I/O, tools, and role assignment.",
+    "description": "Guided Procedure Run (fsm-stepper): navigable tree of root Step elements and their step chains with condition guards, I/O, tools, and role assignment.",
     "anchors": [["view-procedures"], ["proc-tabs"], ["view-stepper"], ["wizard-body"], ["procedure-root"]],
     "renderer": "procedure-stepper"
   },

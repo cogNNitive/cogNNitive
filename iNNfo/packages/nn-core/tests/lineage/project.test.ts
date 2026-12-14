@@ -272,12 +272,12 @@ sources:
         content: '# Entregable\nDeliverable content\n',
       },
       {
-        path: 'executions/entregable-acme/entregable-acme_executions_NN.md',
+        path: 'runs/entregable-acme/entregable-acme_runs_NN.md',
         content: `---
 level: 3
 knowledge_version: "V_0-7-7"
 parent_spec:
-  name: "executions"
+  name: "runs"
 ---
 # NN Run Artifact
 ## NN Run Artifact: Entregable

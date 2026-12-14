@@ -18,5 +18,5 @@ slots:
 slug:: status-report
 summary:: Status Report
 
-### NN Work: Compile Health Dashboard
+### NN Step: Compile Health Dashboard
 slug:: compile-health-dashboard

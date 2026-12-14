@@ -78,7 +78,7 @@ export function validateTaxonomyHierarchy(
       .filter((edge) => edge.parent && edge.child.toLowerCase() === conceptLower)
       .map((edge) => edge.parent)
     const heldParents = parentNames.filter((p) => (model.elements.get(p)?.length ?? 0) > 0)
-    // One candidate parent element (a run's single Procedure Execution beside its flat
+    // One candidate parent element (a run's single Procedure Run beside its flat
     // Step Runs) is an unambiguous, established layout. Two or more (a Layer beside two
     // Presets, or a Preset and a Scene) leave the child with no knowable parent.
     const candidates = heldParents.reduce((n, p) => n + (model.elements.get(p)?.length ?? 0), 0)

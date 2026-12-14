@@ -79,9 +79,9 @@ blueprints:
     path: iNNfo/specs/bluepriNNts/procedures/spec_NN.md
     version: "V_0-11-0"
     ref_key: blueprints
-  - name: executions
+  - name: runs
     repo: cogNNitive/cogNNitive-web
-    path: iNNfo/specs/bluepriNNts/executions/spec_NN.md
+    path: iNNfo/specs/bluepriNNts/runs/spec_NN.md
     ref_key: blueprints
   - name: blank
     repo: cogNNitive/cogNNitive-web

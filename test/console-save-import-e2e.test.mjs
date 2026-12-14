@@ -290,10 +290,7 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
           const saved = await page.send(inbox)
 
           // The refusal of a completion that carries no output is the runner's, whatever the console.
-          const before = await readFile(
-            join(agent.domain, 'executions', 'd1', 'd1_executions_NN.md'),
-            'utf8',
-          )
+          const before = await readFile(join(agent.domain, 'runs', 'd1', 'd1_runs_NN.md'), 'utf8')
           const bare = await agent.call('procedure_record', {
             run: 'd1',
             action: 'complete',
@@ -302,7 +299,7 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
           assert.equal(bare.ok, false)
           assert.equal(bare.code, 'MISSING_OUTPUT')
           assert.equal(
-            await readFile(join(agent.domain, 'executions', 'd1', 'd1_executions_NN.md'), 'utf8'),
+            await readFile(join(agent.domain, 'runs', 'd1', 'd1_runs_NN.md'), 'utf8'),
             before,
             'the refusal wrote nothing',
           )
@@ -314,7 +311,7 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
           })
           assert.equal(imported.ok, true, JSON.stringify(imported).slice(0, 500))
 
-          const rel = 'executions/d1/outputs/sop/Our-SOP.md'
+          const rel = 'runs/d1/outputs/sop/Our-SOP.md'
           const bytes = await readFile(join(agent.domain, rel))
           assert.equal(bytes.toString('utf8'), text, 'the deliverable is on disk, byte for byte')
           const state = (await agent.ok('procedure_state', { run: 'd1' })).state

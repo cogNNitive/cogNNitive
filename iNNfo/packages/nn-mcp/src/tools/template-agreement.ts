@@ -2,7 +2,7 @@
  * How a run names the template it renders (design D5, D8).
  *
  * A procedure declares its template as a run parameter and the render step's output as
- * `executions/{run}/outputs/<slug>/`; the tool only needs to read the `Template` element
+ * `runs/{run}/outputs/<slug>/`; the tool only needs to read the `Template` element
  * that the domaiNN already holds. This module is the one place that turns that element into
  * the declaration the render reads, so the validator, the render and the publish cannot
  * disagree about which file a template names.

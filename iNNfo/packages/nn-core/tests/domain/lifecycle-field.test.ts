@@ -26,7 +26,7 @@ const RUNS: ReadonlyMap<string, ConceptStorage> = new Map<string, ConceptStorage
     'Run',
     {
       mode: 'distributed',
-      placement: 'executions/{slug}/',
+      placement: 'runs/{slug}/',
       lifecycleField: 'state',
       lifecycleTransitions: RUN_TRANSITIONS,
     },
@@ -47,7 +47,7 @@ const resolver: StorageDeclarationsResolver = ({ name }) =>
   blueprintNameOf(name).toLowerCase() === 'runs' ? RUNS : new Map()
 
 const run = (slug: string, state: string): DomainModelInput => ({
-  path: `executions/${slug}/${slug}_runs_NN.md`,
+  path: `runs/${slug}/${slug}_runs_NN.md`,
   frontmatter: { level: 3, parent_spec: { name: 'runs_V_0-1-0' } },
   elements: [
     { concept: 'Step', slug: 'solo' },
@@ -84,7 +84,7 @@ describe('the lifecycle field is declared, not named (lifecycle-field)', () => {
     const index = buildDomainIndex(
       [
         {
-          path: 'executions/f/f_runs_NN.md',
+          path: 'runs/f/f_runs_NN.md',
           frontmatter: { level: 3, parent_spec: { name: 'runs_V_0-1-0' } },
           elements: [{ concept: 'Run', slug: 'f' }],
         },

@@ -168,7 +168,7 @@ describe('UP-06: add_element nests a child under its parent', () => {
 
 describe('UP-06: validate_knowledge refuses an orphan child element', () => {
   it('keeps a flat child valid when the model holds a single parent it can belong to', () => {
-    // The procedures layout: one Procedure Execution, its Step Runs flat beside it.
+    // The procedures layout: one Procedure Run, its Step Runs flat beside it.
     const model = parseKnowledge(`${MODEL}
 # NN Layer
 

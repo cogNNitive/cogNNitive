@@ -102,12 +102,12 @@ title: "Render Procedure"
 ## NN Procedure: render-flow
 slug:: render-flow
 
-### NN Work: step-one
+### NN Step: step-one
 slug:: step-one
 executor:: agent
 next:: @step-two
 
-### NN Work: step-two
+### NN Step: step-two
 slug:: step-two
 executor:: engine
 command:: echo ok

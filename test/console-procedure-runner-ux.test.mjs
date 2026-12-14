@@ -38,9 +38,9 @@ slots:
 ## NN Procedure: Ingest
 slug:: ingest
 
-# NN Work
+# NN Step
 
-## NN Work: Transcribe
+## NN Step: Transcribe
 slug:: transcribe
 step_type:: task
 executor:: engine
@@ -48,7 +48,7 @@ command:: node transcribe.js staging/{batch}.wav
 output:: @raw-transcript
 next:: @review
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -56,13 +56,13 @@ decision:: Is batch {batch} good enough?
 input:: @raw-transcript
 next:: [@normalize, @discard]
 
-## NN Work: Normalize
+## NN Step: Normalize
 slug:: normalize
 step_type:: task
 executor:: agent
 condition:: outcome == approve
 
-## NN Work: Discard
+## NN Step: Discard
 slug:: discard
 step_type:: task
 executor:: agent
@@ -116,16 +116,16 @@ title: "Document"
 ## NN Procedure: Document
 slug:: document
 
-# NN Work
+# NN Step
 
-## NN Work: Write SOP
+## NN Step: Write SOP
 slug:: write-sop
 step_type:: task
 executor:: human
 output:: [@sop, @notes]
 next:: @publish
 
-## NN Work: Publish
+## NN Step: Publish
 slug:: publish
 step_type:: task
 executor:: agent
@@ -154,7 +154,7 @@ function runOf(id, events, opts = {}) {
     model.steps.transcribe = { ...model.steps.transcribe, claimedAt: opts.claimedAt }
   return {
     id,
-    file: `executions/${id}/${id}_executions_NN.md`,
+    file: `runs/${id}/${id}_runs_NN.md`,
     closed: !!opts.closed,
     defRev,
     params: model.params,
@@ -706,14 +706,14 @@ describe('procedure runner UX (standalone console)', () => {
     assert.deepEqual(shown(), ['r-a', 'r-c'])
   })
 
-  it('shows this procedure’s executions in the shared sortable table and opens a selected run', () => {
+  it('shows this procedure’s runs in the shared sortable table and opens a selected run', () => {
     stepper.mount(
       container,
       payload([runOf('r-open', AT_TRANSCRIBE), runOf('r-wait', WAITING_REVIEW)]),
       storeSpy().ctx,
     )
     const tableHost = container.querySelector('[data-proc-runs-table]')
-    assert.ok(tableHost, 'the definition exposes its execution table')
+    assert.ok(tableHost, 'the definition exposes its runs table')
     const table = tableHost.querySelector('.nn-element-table')
     assert.ok(table, 'the console element-table renderer is reused')
     const keys = [...table.querySelectorAll('thead th')].map((th) =>
@@ -849,7 +849,7 @@ describe('procedure runner UX (standalone console)', () => {
     )
   })
 
-  it('provides a separate all-executions view and opens a run in its owning procedure', () => {
+  it('provides a separate all-runs view and opens a run in its owning procedure', () => {
     const parentGraph = graph()
     parentGraph.steps.transcribe.call = 'publish_procedures_NN.md'
     const data = payload([runOf('r-parent', AT_TRANSCRIBE)], parentGraph)
@@ -862,10 +862,10 @@ describe('procedure runner UX (standalone console)', () => {
     })
 
     stepper.mount(container, data, storeSpy().ctx)
-    click(container.querySelector('[data-procedure-mode="executions"]'))
+    click(container.querySelector('[data-procedure-mode="runs"]'))
 
-    const table = container.querySelector('[data-all-executions] .nn-element-table')
-    assert.ok(table, 'all executions use the shared console table')
+    const table = container.querySelector('[data-all-runs] .nn-element-table')
+    assert.ok(table, 'all runs use the shared console table')
     const keys = [...table.querySelectorAll('thead th')].map((th) =>
       th.getAttribute('data-sort-key'),
     )
@@ -877,7 +877,7 @@ describe('procedure runner UX (standalone console)', () => {
       ['r-parent', 'r-child'],
     )
 
-    click(container.querySelector('[data-all-execution-open="r-child"]'))
+    click(container.querySelector('[data-all-run-open="r-child"]'))
     assert.equal(
       container.querySelector('[data-procedure-mode="procedures"]').getAttribute('aria-pressed'),
       'true',
@@ -1008,7 +1008,7 @@ describe('procedure runner UX (standalone console)', () => {
       assert.match(modal.textContent, /administrator/i)
       assert.match(modal.textContent, /send or share the saved HTML file/i)
       assert.equal(modal.querySelector('[data-proc-handoff-copy]'), null, 'no prompt to copy here')
-      assert.match(modal.textContent, /executions\/r-z\/outputs\//, 'it names the private outputs')
+      assert.match(modal.textContent, /runs\/r-z\/outputs\//, 'it names the private outputs')
       assert.match(modal.textContent, /travel with the run/)
       assert.equal(modalOf('agent'), null)
 
@@ -1060,7 +1060,7 @@ describe('procedure runner UX (standalone console)', () => {
       assert.doesNotMatch(copied, /nn-drafts|\{slot\}/)
       // The private outputs of the run: published where the procedure declares them, after
       // the choice is recorded.
-      assert.match(copied, /executions\/r-z\/outputs\//)
+      assert.match(copied, /runs\/r-z\/outputs\//)
       assert.match(copied, /after .*record.*publish|publish .*after/is)
       assert.match(copied, /where the procedure declares/)
       assert.equal(shown.value, copied, 'what is shown is what is copied')
@@ -1264,7 +1264,7 @@ describe('procedure runner UX (standalone console)', () => {
         {
           kind: 'artifact_validated',
           field: 'sop',
-          value: 'executions/r1/outputs/sop/sop.md',
+          value: 'runs/r1/outputs/sop/sop.md',
           rev: REV,
           step: 'write-sop',
         },
@@ -1420,14 +1420,14 @@ describe('collectProcedureRuns carries what the standalone console needs', () =>
   const runDoc = (artifactValue, rev = REV) => `---
 level: 3
 parent_spec:
-  name: "executions"
-  url: "specs/bluepriNNts/executions/spec_NN.md"
+  name: "runs"
+  url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-1-0"
 title: "r1"
 ---
 
-# NN Procedure Execution
-## NN Procedure Execution: r1
+# NN Procedure Run
+## NN Procedure Run: r1
 slug:: r1
 def_rev:: V_1-0-0
 params:: "{\\"batch\\":\\"b1\\"}"
@@ -1488,7 +1488,7 @@ reason:: moved
       customRev ??
       (fileContent != null ? createHash('sha256').update(fileContent).digest('hex') : REV)
     const procedure = model(FILE, INGEST)
-    const run = model('executions/r1/r1_executions_NN.md', runDoc(artifactValue, rev))
+    const run = model('runs/r1/r1_runs_NN.md', runDoc(artifactValue, rev))
     return collectProcedureRuns({
       root,
       models: [procedure, run],
@@ -1527,19 +1527,19 @@ reason:: moved
       at: '2026-11-25T10:00:00.000Z',
     }
     const [entry] = await exportOf(context, 'staging/b1-transcript.md', {
-      'executions/r1/handoff.json': JSON.stringify(handoff),
+      'runs/r1/handoff.json': JSON.stringify(handoff),
     })
     assert.deepEqual(entry.runs[0].handoff, handoff)
     for (const broken of ['{', JSON.stringify({ ...handoff, choice: 'publish' })]) {
       const [again] = await exportOf(context, 'staging/b1-transcript.md', {
-        'executions/r1/handoff.json': broken,
+        'runs/r1/handoff.json': broken,
       })
       assert.equal(again.runs[0].handoff, undefined, broken)
     }
   })
 
-  it('embeds a private run output, a file the run keeps under executions/<run>/outputs/', async (context) => {
-    const value = 'executions/r1/outputs/raw-transcript/notes.md'
+  it('embeds a private run output, a file the run keeps under runs/<run>/outputs/', async (context) => {
+    const value = 'runs/r1/outputs/raw-transcript/notes.md'
     const [entry] = await exportOf(context, value, { [value]: '# Notes\nwritten by a person' })
     assert.deepEqual(entry.runs[0].embeds['raw-transcript'], {
       path: value,

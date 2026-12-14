@@ -266,8 +266,65 @@ async function rewriteProcedureCalls(domainDir, options = {}) {
   return { scanned: files.length, rewritten, unresolved }
 }
 
+/**
+ * Rewrites standalone procedure documents from retired `Work` steps and `work-*` matrices
+ * to `Step` and `step-*` matrices (issue #1535). Only edits non-ignored workspace procedure
+ * documents (`*_procedures_NN.md`), leaving `specs/`, `sources/`, `runs/`, and `executions/`
+ * untouched.
+ *
+ * @param {string} domainDir
+ * @param {{ dryRun?: boolean }} [options]
+ */
+async function rewriteProcedureSteps(domainDir, options = {}) {
+  const dryRun = options.dryRun === true
+  const ws = path.resolve(domainDir)
+  const skip = new Set(['specs', 'sources', 'runs', 'executions', 'node_modules'])
+  const files = []
+  const walk = (dir, top) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue
+      const abs = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (top && skip.has(entry.name)) continue
+        walk(abs, false)
+      } else if (entry.isFile() && entry.name.endsWith('_procedures_NN.md')) {
+        files.push(abs)
+      }
+    }
+  }
+  walk(ws, true)
+
+  const rewritten = []
+  for (const file of files.sort()) {
+    const rel = path.relative(ws, file).replace(/\\/g, '/')
+    const text = fs.readFileSync(file, 'utf-8')
+    const edits = []
+    let next = text.replace(/^(#{1,6}) NN Work(:|\b)/gm, (line, hashes, suffix) => {
+      const updated = `${hashes} NN Step${suffix}`
+      edits.push({ from: line, to: updated })
+      return updated
+    })
+    next = next.replace(/^# NN matrices:[ \t]*.*$/gm, (line) =>
+      line.replace(/\bwork-(roles|tools|artifacts)\b/g, (m, kind) => {
+        const updated = `step-${kind}`
+        edits.push({ from: m, to: updated })
+        return updated
+      }),
+    )
+    next = next.replace(/\bwork-(roles|tools|artifacts) matrix\b/g, (m, kind) => {
+      const updated = `step-${kind} matrix`
+      edits.push({ from: m, to: updated })
+      return updated
+    })
+    if (edits.length === 0 || next === text) continue
+    rewritten.push({ file: rel, edits })
+    if (!dryRun) fs.writeFileSync(file, next, 'utf-8')
+  }
+  return { scanned: files.length, rewritten }
+}
+
 const USAGE =
-  'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --procedure-calls [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
+  'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --procedure-calls [--apply] [--json] | --procedure-steps [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
 
 /** Every option the CLI accepts; anything else starting with "--" is rejected. */
 const OPTIONS_WITH_VALUE = new Set([
@@ -280,19 +337,23 @@ const OPTIONS_WITH_VALUE = new Set([
 const OPTIONS_FLAG = new Set([
   '--freeze-slugs',
   '--procedure-calls',
+  '--procedure-steps',
   '--import-as-source',
   '--json',
 ])
 
 /**
  * Returns the first unknown option in `argv`, or null. `--apply` is only valid with
- * `--freeze-slugs` or `--procedure-calls` (the write switch of those modes).
+ * `--freeze-slugs`, `--procedure-calls`, or `--procedure-steps` (the write switch of those modes).
  *
  * @param {string[]} argv
  * @returns {string | null}
  */
 function findUnknownOption(argv) {
-  const isFreeze = argv.includes('--freeze-slugs') || argv.includes('--procedure-calls')
+  const isFreeze =
+    argv.includes('--freeze-slugs') ||
+    argv.includes('--procedure-calls') ||
+    argv.includes('--procedure-steps')
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (!arg.startsWith('--')) continue
@@ -378,6 +439,25 @@ async function main() {
     return
   }
 
+  // Procedure steps flow (Work -> Step, work-* matrices -> step-* matrices)
+  if (process.argv.includes('--procedure-steps')) {
+    const dryRun = !isApply
+    const result = await rewriteProcedureSteps(ws, { dryRun })
+    if (isJson) {
+      console.log(JSON.stringify(result, null, 2))
+    } else {
+      console.log(dryRun ? 'Procedure Steps (DRY RUN):' : 'Procedure Steps (APPLIED):')
+      console.log(`  Scanned: ${result.scanned} procedure documents`)
+      for (const r of result.rewritten) {
+        console.log(`    ${r.file}: ${r.edits.length} replacement(s)`)
+      }
+      if (dryRun && result.rewritten.length > 0) {
+        console.log('\nRun with --apply to rewrite Work steps to Step in place.')
+      }
+    }
+    return
+  }
+
   // Import as source flow
   if (importAsSourceArg) {
     if (!newDomainDirArg) {
@@ -406,5 +486,6 @@ module.exports = {
   main,
   freezeDomainSlugs,
   rewriteProcedureCalls,
+  rewriteProcedureSteps,
   findUnknownOption,
 }

@@ -29,6 +29,8 @@ import {
   ARTIFACT_REPORTING,
   fail,
   foldStoredRun,
+  hasLegacyExecutionsDomain,
+  LEGACY_EXECUTIONS_DETAIL,
   readRun,
   resolveExternalInputRev,
   resolveProcedure,
@@ -49,8 +51,8 @@ import type { FoldedRun, ProcedureStateResult, RecordAction, ToolError } from '.
  * completion from an older attempt. There is no run lock and no event log.
  */
 
-/** Where a domain carries the `executions` bluepriNNt package. There is no URL fallback. */
-const EXECUTIONS_LOCAL = 'specs/bluepriNNts/executions/spec_NN.md'
+/** Where a domain carries the `runs` bluepriNNt package. There is no URL fallback. */
+const RUNS_LOCAL = 'specs/bluepriNNts/runs/spec_NN.md'
 const RUN_ID = /^[a-z0-9][a-z0-9-]*$/
 
 type Change = Omit<ChangeItem, 'id'>
@@ -160,9 +162,19 @@ export async function procedureStart(
   const given = args['params'] ?? {}
   if (given === null || typeof given !== 'object' || Array.isArray(given))
     return fail('INVALID_ARGUMENT', 'params must be an object of slot values.')
+  if (hasLegacyExecutionsDomain(root))
+    return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
   const resolved = await resolveProcedure(root, ref, text(args['path']) ?? '.')
   if (!resolved.ok) return resolved
   const { address, slots, graph } = resolved.procedure
+
+  // Start-time refusal (design §3.1): structural errors (including legacy `NN Work:` detection)
+  // are checked before `PROCEDURE_NOT_IMPLEMENTED`, because a legacy `NN Work:` document parses
+  // zero `Step` elements and must emit the actionable `LEGACY_WORK_STEP` error instead.
+  const errors = graph.diagnostics.filter((d) => d.severity === 'error')
+  const legacyWork = errors.find((d) => d.code === 'LEGACY_WORK_STEP')
+  if (legacyWork)
+    return fail('LEGACY_WORK_STEP', legacyWork.detail, { diagnostics: graph.diagnostics })
 
   // A procedure with no steps is declared, not implemented: it is listed, never started.
   if (Object.keys(graph.steps).length === 0)
@@ -171,9 +183,6 @@ export async function procedureStart(
       `Procedure "${ref}" declares no steps, so it cannot be run.`,
     )
 
-  // Start-time refusal (design §3.1): structural errors are fatal to a run, because the
-  // runner is the only validator of the run-to-procedure relation.
-  const errors = graph.diagnostics.filter((d) => d.severity === 'error')
   if (errors.length > 0)
     return fail(
       'PROCEDURE_NOT_RUNNABLE',
@@ -210,7 +219,7 @@ export async function procedureStart(
     text(args['run'])?.trim().toLowerCase() ??
     `${procId}-${formatUtcStamp(new Date()).toLowerCase()}`
   if (!RUN_ID.test(run)) return fail('INVALID_ARGUMENT', `run "${run}" must be a lowercase slug.`)
-  let taken = existsSync(join(root, 'executions', run))
+  let taken = existsSync(join(root, 'runs', run))
   try {
     taken ||= (await findKnowledgeFile(root, run)) !== null
   } catch {
@@ -219,15 +228,15 @@ export async function procedureStart(
   if (taken) return fail('RUN_EXISTS', `A model "${run}" already exists.`)
 
   // add_model places a run from the declarations it resolves; without them the run would not
-  // land at its `executions/{slug}/` placement, so refuse before writing anything.
-  const declared = existsSync(join(root, EXECUTIONS_LOCAL))
-    ? await loadDeclarations(root, { name: 'executions', url: EXECUTIONS_LOCAL })
+  // land at its `runs/{slug}/` placement, so refuse before writing anything.
+  const declared = existsSync(join(root, RUNS_LOCAL))
+    ? await loadDeclarations(root, { name: 'runs', url: RUNS_LOCAL })
     : null
-  if (declared?.get('Procedure Execution')?.mode !== 'distributed')
+  if (declared?.get('Procedure Run')?.mode !== 'distributed')
     return fail(
-      'EXECUTIONS_NOT_INSTALLED',
-      `The domaiNN does not carry the executions bluepriNNt package (${EXECUTIONS_LOCAL}). Install it with hydrate_blueprint (blueprint_name: "executions"), then start the run again.`,
-      { fix: { tool: 'hydrate_blueprint', args: { blueprint_name: 'executions' } } },
+      'RUNS_NOT_INSTALLED',
+      `The domaiNN does not carry the runs bluepriNNt package (${RUNS_LOCAL}). Install it with hydrate_blueprint (blueprint_name: "runs"), then start the run again.`,
+      { fix: { tool: 'hydrate_blueprint', args: { blueprint_name: 'runs' } } },
     )
 
   const actor = text(args['actor']) ?? 'agent'
@@ -255,7 +264,7 @@ export async function procedureStart(
     externalInputChanges.push({
       op: 'add_element',
       target: run,
-      concept: 'Input',
+      concept: 'Run Input',
       name: rawRef,
       slug,
       to: JSON.stringify({
@@ -270,9 +279,9 @@ export async function procedureStart(
     {
       op: 'add_model',
       target: run,
-      concept: 'Procedure Execution',
-      blueprint_name: 'executions',
-      blueprint_url: EXECUTIONS_LOCAL,
+      concept: 'Procedure Run',
+      blueprint_name: 'runs',
+      blueprint_url: RUNS_LOCAL,
       name: run,
       evidence: 'decision',
     },
@@ -646,7 +655,7 @@ function planStepStart(
   const seenStepInputs = new Set<string>()
   const slots = slotValuesOf(f.run)
   // The revision the step reads is the stored row's for internal handoffs, and the live
-  // revision for external inputs (frozen into both Step Run.inputs and the Input row).
+  // revision for external inputs (frozen into both Step Run.inputs and the Run Input row).
   for (const a of f.graph.steps[step]!.inputs) {
     if (f.graph.artifacts[a] && f.graph.artifacts[a].producers.length > 0) {
       const artRow = f.run.artifacts[a]
@@ -680,7 +689,7 @@ function planStepStart(
             : {
                 op: 'add_element',
                 target: f.run.id,
-                concept: 'Input',
+                concept: 'Run Input',
                 name: a,
                 slug: inpSlug,
                 to: JSON.stringify(fields),
@@ -786,7 +795,7 @@ function plan(
             : {
                 op: 'add_element',
                 target: run.id,
-                concept: 'Input',
+                concept: 'Run Input',
                 name: field,
                 slug,
                 to: JSON.stringify(fields),
@@ -1598,7 +1607,7 @@ function overlayRun(f: FoldedRun, changes: Change[]): FoldedRun['run'] {
   const inputs = { ...f.run.inputs }
   const prefix = `${f.run.id}@`
   for (const c of changes) {
-    if (c.op === 'add_element' && c.concept === 'Input' && c.slug && typeof c.to === 'string') {
+    if (c.op === 'add_element' && c.concept === 'Run Input' && c.slug && typeof c.to === 'string') {
       const to = JSON.parse(c.to) as { value?: string; rev?: string }
       inputs[c.slug] = {
         ...(to.value !== undefined ? { value: to.value } : {}),
@@ -1808,7 +1817,7 @@ export async function procedureRecord(
     }
   }
 
-  // Private outputs (executions spec, "Artifacts") travel only with a completion, from a
+  // Private outputs (runs spec, "Artifacts") travel only with a completion, from a
   // request's requested_outputs or the outputs argument alike. They are validated before
   // anything is written, and the completion is planned against the run with their artifact
   // rows applied, so the MISSING_OUTPUT gate sees them as recorded by this step. A step the

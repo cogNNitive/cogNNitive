@@ -4,9 +4,9 @@
  * Top-level operational index with three horizontal tabs:
  *   1. Definition (N) -- generic element table of procedures; Open navigates straight into
  *                        the console Navigator on that Procedure's custom sheet.
- *   2. Executions (M) -- generic element table of all executions; Open navigates straight
- *                        into the console Navigator on that Procedure Execution's custom sheet.
- *   3. Pending (K)    -- always visible (visually inactive when 0); lists only executions
+ *   2. Runs (M)       -- generic element table of all runs; Open navigates straight
+ *                        into the console Navigator on that Procedure Run's custom sheet.
+ *   3. Pending (K)    -- always visible (visually inactive when 0); lists only runs
  *                        waiting on a human turn ("Your turn") and jumps directly to the
  *                        execution at the exact step awaiting action.
  */
@@ -66,13 +66,13 @@ registerView({
       return null
     }
 
-    function executionElementOf(run) {
+    function runElementOf(run) {
       if (!run) return null
       for (var i = 0; i < elements.length; i++) {
         var el = elements[i]
         if (
           el &&
-          el.concept === 'Procedure Execution' &&
+          el.concept === 'Procedure Run' &&
           (String(el.slug) === String(run.id) || (run.file && el.modelFile === run.file))
         ) {
           return el
@@ -83,9 +83,14 @@ registerView({
 
     function procDisplayName(entry) {
       var el = procedureElementOf(entry)
+      // The document's own title comes before the file name: an entry the scope chain reports
+      // (a scope procedure under `procedures/` that no model loop carried) has no Procedure
+      // element in this export, and `entry.file` alone spelled a file stem where the document
+      // already carries its title.
       return (
         (el && el.name) ||
         (entry && entry.title) ||
+        (entry && entry.name) ||
         shortProcName(entry && entry.file) ||
         (entry && entry.file) ||
         'Procedure'
@@ -186,12 +191,12 @@ registerView({
       render()
     }
 
-    function openExecutionTarget(entry, run, stepSlug) {
-      var execEl = executionElementOf(run) || {
+    function openRunTarget(entry, run, stepSlug) {
+      var runEl = runElementOf(run) || {
         id: String(run.id) + '@' + String(run.id),
         slug: String(run.id),
         name: String(run.id),
-        concept: 'Procedure Execution',
+        concept: 'Procedure Run',
         fields: { procedure: entry.file || '', state: runStatusCode(run) },
         modelFile: run.file || '',
         modelId: String(run.id),
@@ -203,17 +208,17 @@ registerView({
         stepper.navigateToElementInConsole(
           doc,
           model,
-          execEl,
+          runEl,
           stepSlug ? { step: stepSlug } : undefined,
         )
       ) {
         return
       }
       inlineDetail = {
-        kind: 'execution',
+        kind: 'run',
         entry: entry,
         run: run,
-        element: execEl,
+        element: runEl,
         focusStep: stepSlug || null,
       }
       render()
@@ -227,7 +232,7 @@ registerView({
       }
       var defs = [
         { id: 'definition', label: 'Definition', count: entries.length, inactive: false },
-        { id: 'executions', label: 'Executions', count: runs.length, inactive: false },
+        { id: 'runs', label: 'Runs', count: runs.length, inactive: false },
         {
           id: 'pending',
           label: 'Pending',
@@ -269,10 +274,10 @@ registerView({
 
     function renderInlineFallbackDetail() {
       var bar = makeEl('div', 'ptv-stage-bar')
-      var backLabel = inlineDetail.kind === 'execution' ? '← All executions' : '← All procedures'
+      var backLabel = inlineDetail.kind === 'run' ? '← All runs' : '← All procedures'
       var backBtn = makeEl('button', 'ptv-back-btn', backLabel)
       backBtn.type = 'button'
-      backBtn.setAttribute(inlineDetail.kind === 'execution' ? 'data-exec-back' : 'data-def-back', '')
+      backBtn.setAttribute(inlineDetail.kind === 'run' ? 'data-run-back' : 'data-def-back', '')
       backBtn.addEventListener('click', function () {
         inlineDetail = null
         render()
@@ -282,10 +287,10 @@ registerView({
 
       var rt = host && host.nnConsole
       var ui = host && host.nnUI
-      var sheetId = inlineDetail.kind === 'execution' ? 'procedure-execution' : 'procedure-card'
+      var sheetId = inlineDetail.kind === 'run' ? 'procedure-run' : 'procedure-card'
       var viewData = {}
       viewData[sheetId] =
-        inlineDetail.kind === 'execution'
+        inlineDetail.kind === 'run'
           ? {
               entry: inlineDetail.entry,
               run: inlineDetail.run,
@@ -298,8 +303,8 @@ registerView({
           : {
               entry: inlineDetail.entry,
               store: store,
-              onOpenExecution: function (entry, run) {
-                openExecutionTarget(entry, run)
+              onOpenRun: function (entry, run) {
+                openRunTarget(entry, run)
               },
             }
 
@@ -332,8 +337,8 @@ registerView({
       var fallbackHost = makeEl('div', 'ptv-outer-sheet-fallback')
       var stepper = getStepper()
       var fn =
-        inlineDetail.kind === 'execution'
-          ? stepper && stepper.mountExecutionSheet
+        inlineDetail.kind === 'run'
+          ? stepper && stepper.mountRunSheet
           : stepper && stepper.mountProcedureSheet
       if (typeof fn === 'function') {
         fn({
@@ -382,7 +387,7 @@ registerView({
             modelId: (el && el.modelId) || String(meta.modelId || meta.model || ''),
             fields: {
               steps: String(stepCount),
-              executions: String(runCount),
+              runs: String(runCount),
               category: fields.category ? String(fields.category) : '',
               summary: fields.summary ? String(fields.summary) : '',
             },
@@ -452,9 +457,9 @@ registerView({
       refreshTable()
     }
 
-    function renderExecutionsTable(runs, inbox) {
+    function renderRunsTable(runs, inbox) {
       var wrap = makeEl('section', 'ptv-index-section')
-      wrap.setAttribute('data-all-executions', '')
+      wrap.setAttribute('data-all-runs', '')
 
       var turnByRun = {}
       inbox.forEach(function (item) {
@@ -465,9 +470,9 @@ registerView({
       var search = makeEl('input', 'ptv-search')
       search.type = 'search'
       search.value = execSearch
-      search.placeholder = 'Search executions...'
-      search.setAttribute('aria-label', 'Search all executions')
-      search.setAttribute('data-all-executions-search', '')
+      search.placeholder = 'Search runs...'
+      search.setAttribute('aria-label', 'Search all runs')
+      search.setAttribute('data-all-runs-search', '')
       filters.appendChild(search)
 
       var procFilterSel = makeEl('select', 'ptv-select')
@@ -509,7 +514,7 @@ registerView({
       filters.appendChild(chips)
       wrap.appendChild(filters)
 
-      var tableHost = makeEl('div', 'proc-all-executions-table ptv-exec-table-host')
+      var tableHost = makeEl('div', 'proc-all-runs-table ptv-exec-table-host')
       wrap.appendChild(tableHost)
       stage.appendChild(wrap)
 
@@ -534,7 +539,7 @@ registerView({
           rows.push({
             id: String(run.id),
             name: String(run.id),
-            concept: 'Procedure Execution',
+            concept: 'Procedure Run',
             modelId: String(run.id),
             fields: {
               procedure: procDisplayName(entry),
@@ -568,8 +573,8 @@ registerView({
               'div',
               'empty-state',
               runs.length
-                ? 'No executions match the current filter.'
-                : 'No executions recorded yet. Open a procedure in Definition to request a run.',
+                ? 'No runs match the current filter.'
+                : 'No runs recorded yet. Open a procedure in Definition to request a run.',
             ),
           )
           return
@@ -595,17 +600,17 @@ registerView({
             {
               target: tableHost,
               actionLabel: 'Open',
-              actionClass: 'proc-all-execution-open',
+              actionClass: 'proc-all-run-open',
               actionAttributes: function (element) {
                 return {
-                  'data-all-execution-open': element.id,
+                  'data-all-run-open': element.id,
                   'data-run-id': element.id,
-                  'aria-label': 'Open execution ' + element.id,
+                  'aria-label': 'Open run ' + element.id,
                 }
               },
               onPick: function (element) {
                 var pair = owners[String(element.id)]
-                if (pair) openExecutionTarget(pair.entry, pair.run)
+                if (pair) openRunTarget(pair.entry, pair.run)
               },
             },
           )
@@ -647,7 +652,7 @@ registerView({
         )
         if (item.question) btn.appendChild(makeEl('span', 'proc-inbox-question', item.question))
         btn.addEventListener('click', function () {
-          openExecutionTarget(item.entry, item.run, item.step || null)
+          openRunTarget(item.entry, item.run, item.step || null)
         })
         li.appendChild(btn)
         list.appendChild(li)
@@ -666,7 +671,7 @@ registerView({
         renderInlineFallbackDetail()
         return
       }
-      if (activeTab === 'executions') renderExecutionsTable(runs, inbox)
+      if (activeTab === 'runs') renderRunsTable(runs, inbox)
       else if (activeTab === 'pending') renderPendingList(inbox)
       else renderDefinitionTable()
     }

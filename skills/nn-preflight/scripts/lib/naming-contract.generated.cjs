@@ -70,7 +70,7 @@ var CORE_BLUEPRINT_NATURE = {
   artifacts: { structure: "catalog", ownership: "derived", role: "catalog" },
   procedures: { structure: "catalog", ownership: "derived", role: "procedure" },
   changes: { structure: "members", ownership: "derived", role: "changeset" },
-  executions: { structure: "members", ownership: "authored", role: "procedure-execution" },
+  runs: { structure: "members", ownership: "authored", role: "procedure-run" },
   sidecar: { structure: "members", ownership: "derived", role: "sidecar" }
 };
 function natureOfBlueprint(blueprintName) {
@@ -246,12 +246,12 @@ function isModelCandidate(f) {
   if (isUnderRootSources(f.path)) return false;
   if (parseName(baseOf(f.path)).kind !== "nn") return false;
   const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) });
-  return role === "knowledge" || role === "procedure-execution";
+  return role === "knowledge" || role === "procedure-run";
 }
 var ROOT_SOURCES_CONTENT_ROLES = /* @__PURE__ */ new Set([
   "knowledge",
   "procedure",
-  "procedure-execution"
+  "procedure-run"
 ]);
 function isConsoleModel(f) {
   const parentSpecName = parentSpecNameOf(f.frontmatter);

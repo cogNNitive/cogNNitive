@@ -39,7 +39,7 @@ summary:: Render one instance of a concept into a document with its template.
 
 Covers one render.
 
-### NN Work: Render
+### NN Step: Render
 slug:: render
 step_type:: task
 executor:: agent
@@ -54,7 +54,7 @@ Render the instance with the template.
 slug:: deliverable
 kind:: file
 required:: false
-at:: executions/{run}/outputs/deliverable/deliverable_V_1-0-0.md
+at:: runs/{run}/outputs/deliverable/deliverable_V_1-0-0.md
 `
 
 const CATALOG = `---

@@ -153,7 +153,7 @@ export const LIFECYCLE_FLAG = 'lifecycle'
  * 3. otherwise none. An ambiguous or silent concept has no lifecycle, and a value under it
  *    is never read as terminal.
  *
- * The coNNtent Video calls this field `status`; a Procedure Execution calls it `state`.
+ * The coNNtent Video calls this field `status`; a Procedure Run calls it `state`.
  * Both resolve here, so the engine and every reader see the same life.
  */
 export function lifecycleFieldOf(

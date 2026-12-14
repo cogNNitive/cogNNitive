@@ -358,15 +358,15 @@ knowledge_version: "V_1-0-0"
 title: "External"
 ---
 
-# NN Work
+# NN Step
 
-## NN Work: Render
+## NN Step: Render
 slug:: render
 input:: sources/template.md
 output:: @doc
 next:: @review
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 executor:: human
 input:: @doc
@@ -420,14 +420,14 @@ knowledge_version: "V_1-0-0"
 title: "ExternalNoOut"
 ---
 
-# NN Work
+# NN Step
 
-## NN Work: Check
+## NN Step: Check
 slug:: check
 input:: {template}
 next:: @done
 
-## NN Work: Done
+## NN Step: Done
 slug:: done
 executor:: human
 `),
@@ -456,9 +456,9 @@ knowledge_version: "V_1-0-0"
 title: "Legacy"
 ---
 
-# NN Work
+# NN Step
 
-## NN Work: Step
+## NN Step: Step
 slug:: step
 input:: @ext-input
 output:: @prod-out

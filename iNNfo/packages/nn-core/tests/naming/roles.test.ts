@@ -37,9 +37,7 @@ describe('roleOf', () => {
   it('reads the role a blueprint declares in its nature', () => {
     // A blueprint that declares `nature.role` decides its own role; the compiled map
     // is only the core blueprints' projection of the same declaration.
-    expect(roleOf({ path: 'executions/run_a_NN.md', parentSpecName: 'executions' })).toBe(
-      'procedure-execution',
-    )
+    expect(roleOf({ path: 'runs/run_a_NN.md', parentSpecName: 'runs' })).toBe('procedure-run')
   })
 
   it('treats a procedures document that is not the catalog as a procedure', () => {

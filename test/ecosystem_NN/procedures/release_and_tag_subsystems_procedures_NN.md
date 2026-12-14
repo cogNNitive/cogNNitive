@@ -15,7 +15,7 @@ category:: transformation
 summary:: Orchestration procedure for bumper management, stable manifest generation, immutable git tagging, and GitHub Release publication.
 The procedure is carried out by the `nn-dev-development` agent skill. It covers a release by merge to `main`, not the development that precedes it.
 
-### NN Work: Release the merged subsystems
+### NN Step: Release the merged subsystems
 slug:: release-the-merged-subsystems
 step_type:: task
 executor:: agent

@@ -1,4 +1,4 @@
-/* procedures/assets/console-sheet-step.js — the Step sheet of a Work element
+/* procedures/assets/console-sheet-step.js — the Step sheet of a Step element
    (bluepriNNt convention: flat under assets/, prefix console-sheet-). Every card that
    opens a step, in the Procedure view or anywhere else, shows it through this sheet:
    nnProcedureStepper.mountStepSheet draws what the step defines, from the element and,
@@ -6,7 +6,7 @@
 registerSheet({
   title: 'Step',
   unit: 'element',
-  concept: 'Work',
+  concept: 'Step',
   order: 10,
   mount: function (ctx) {
     var stepper = typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null

@@ -26,7 +26,7 @@ tags:: [procedure, dual-emission, review, feedback, reconciliation, docx, lineag
 
 It starts when: Reviewed deliverable dropped in artifacts/ directory.
 
-### NN Work: Step 0 - Dual-Emission Deliverable Generation
+### NN Step: Step 0 - Dual-Emission Deliverable Generation
 slug:: step-0-dual-emission-deliverable-generation
 step_type:: task
 next:: @step-1-forensic-ingestion-and-attribution-extraction
@@ -39,7 +39,7 @@ scope:: internal
 tags:: [dual-emission, generation, templates, reviewer-banner]
 Compiles two paired artifacts: (1) Clean published deliverable `{Stem}_V_{Version}.docx` without editorial meta-instructions, and (2) Review scaffold `{Stem}_V_{Version}_reviewer_review.docx` embedding the localized Reviewer Instruction Cover Sheet.
 
-### NN Work: Step 1 - Forensic Ingestion and Attribution Extraction
+### NN Step: Step 1 - Forensic Ingestion and Attribution Extraction
 slug:: step-1-forensic-ingestion-and-attribution-extraction
 step_type:: task
 next:: @step-2-lineage-and-upstream-dependency-mapping
@@ -52,7 +52,7 @@ scope:: internal
 tags:: [forensics, attribution, pandoc, xml, comments, track-changes]
 Parses filename grammar `^{Stem}_V_{Version}_{reviewer_slug}_review\.docx$` to extract `reviewer_slug`. Converts document to Markdown/Plain text via Pandoc and unzips XML to harvest `<w:comments w:author="...">`, `<w:ins>`, `<w:del>`, highlights, and embedded media.
 
-### NN Work: Step 2 - Lineage and Upstream Dependency Mapping
+### NN Step: Step 2 - Lineage and Upstream Dependency Mapping
 slug:: step-2-lineage-and-upstream-dependency-mapping
 step_type:: task
 next:: @step-3-four-layer-discrepancy-triaging
@@ -65,7 +65,7 @@ scope:: internal
 tags:: [lineage, provenance, derived-from, dependencies]
 Reads baseline artifact registration in `domaiNN_NN.md` to map `sources::`, determining whether changed data originates in domain models, satellite financial models, or raw transcripts.
 
-### NN Work: Step 3 - Four-Layer Discrepancy Triaging
+### NN Step: Step 3 - Four-Layer Discrepancy Triaging
 slug:: step-3-four-layer-discrepancy-triaging
 step_type:: task
 next:: @step-4-user-intent-decision-gate
@@ -78,7 +78,7 @@ scope:: internal
 tags:: [triage, classification, layers, domain-vs-presentation]
 Classifies harvested changes into 4 orthogonal buckets: (1) Scope & Deliverable Format [SCOPE/FORMAT], (2) Satellite Data/Financial Sources [DATA], (3) Domain Knowledge & Business Truth [DECISION], and (4) Reviewer Anomalies/Defects.
 
-### NN Work: Step 4 - User Intent Decision Gate
+### NN Step: Step 4 - User Intent Decision Gate
 slug:: step-4-user-intent-decision-gate
 step_type:: decision
 next:: @step-5-upstream-model-and-template-mutation
@@ -91,7 +91,7 @@ scope:: external
 tags:: [decision-gate, human-in-the-loop, intent-verification]
 If reviewer comments contain explicit tags (`[DECISION]`, `[SCOPE]`), intent is resolved automatically. If untagged direct deletions exist, prompts user with a single focused question: *"Is this an editorial cut for this document only, or has the domain reality changed?"*.
 
-### NN Work: Step 5 - Upstream Model and Template Mutation
+### NN Step: Step 5 - Upstream Model and Template Mutation
 slug:: step-5-upstream-model-and-template-mutation
 step_type:: task
 next:: @step-6-artifact-sanitization-and-lineage-registration
@@ -104,7 +104,7 @@ scope:: internal
 tags:: [mcp, mutation, refactoring, validation]
 Executes deterministic mutations on Level 3 domain models via `nn-mcp_apply_change` or file tools, re-validates schemas with `nn-mcp_validate_knowledge`, and updates generator templates if deliverable scope changed.
 
-### NN Work: Step 6 - Artifact Sanitization and Lineage Registration
+### NN Step: Step 6 - Artifact Sanitization and Lineage Registration
 slug:: step-6-artifact-sanitization-and-lineage-registration
 step_type:: task
 condition:: Upstream models validated
@@ -203,7 +203,7 @@ slug:: workspace-owner
 scope:: internal
 description:: Project lead making definitive decisions on business truth and approving model mutations.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 | Work \ Roles | Human Reviewer | Senior AI Architect | Workspace Owner |
 | :--- | :---: | :---: | :---: |
 | Step 0 - Dual-Emission Deliverable Generation | Informed | Responsible | Accountable |
@@ -214,7 +214,7 @@ description:: Project lead making definitive decisions on business truth and app
 | Step 5 - Upstream Model and Template Mutation | Informed | Responsible | Accountable |
 | Step 6 - Artifact Sanitization and Lineage Registration | Informed | Responsible | Accountable |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 | Work \ Tools | Pandoc Converter | iNNfo MCP Server | Semantic Diff Engine | Engram Persistent Memory |
 | :--- | :---: | :---: | :---: | :---: |
 | Step 0 - Dual-Emission Deliverable Generation | Uses | Uses | - | - |
@@ -225,7 +225,7 @@ description:: Project lead making definitive decisions on business truth and app
 | Step 5 - Upstream Model and Template Mutation | - | Uses | - | Uses |
 | Step 6 - Artifact Sanitization and Lineage Registration | Uses | Uses | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 | Work \ Artifact | Review Scaffold Deliverable | Four-Layer Triage Report | Updated Domain Model | Published Final Deliverable |
 | :--- | :---: | :---: | :---: | :---: |
 | Step 0 - Dual-Emission Deliverable Generation | Creates | - | Reviews | Creates |

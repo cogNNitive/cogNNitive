@@ -68,10 +68,10 @@ describe('core blueprint role decisions (characterization pin)', () => {
       role: 'catalog',
     },
     {
-      label: 'executions -> procedure-execution',
-      path: 'executions/run_a_NN.md',
-      parentSpecName: 'executions',
-      role: 'procedure-execution',
+      label: 'runs -> procedure-run',
+      path: 'runs/run_a_NN.md',
+      parentSpecName: 'runs',
+      role: 'procedure-run',
     },
     {
       label: 'procedures submodel -> procedure',

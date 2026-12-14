@@ -76,14 +76,14 @@ function fixture(link: { next: string; output: string }): string {
     'slug:: assemble-the-fixture',
     'summary:: Assembles the fixture and accepts it.',
     '',
-    '### NN Work: Build the fixture',
+    '### NN Step: Build the fixture',
     'slug:: build-the-fixture',
     'step_type:: task',
     `output:: ${link.output}`,
     'next:: @check-the-fixture',
     'Assemble every part of the fixture.',
     '',
-    '### NN Work: Check the fixture',
+    '### NN Step: Check the fixture',
     'slug:: check-the-fixture',
     `next:: ${link.next}`,
     'step_type:: decision',
@@ -91,7 +91,7 @@ function fixture(link: { next: string; output: string }): string {
     'decision:: accept the fixture or send it back',
     'The single human gate of the fixture.',
     '',
-    '### NN Work: Accept the fixture',
+    '### NN Step: Accept the fixture',
     'slug:: accept-the-fixture',
     'step_type:: event',
     'executor:: agent',
@@ -132,8 +132,8 @@ describe('procedure references: the address form is the one accepted form', () =
     const malformed = result.errors.filter((error) => error.code === 'ADDRESS_MALFORMED')
     expect(malformed.map((error) => error.path).sort()).toEqual(
       [
-        'elements.Work.Build the fixture.fields.output',
-        'elements.Work.Check the fixture.fields.next',
+        'elements.Step.Build the fixture.fields.output',
+        'elements.Step.Check the fixture.fields.next',
       ].sort(),
     )
     // The message names the removal and the form to write instead.
@@ -154,7 +154,7 @@ describe.skipIf(!existsSync(PROCEDURES_DIR))(
     })
 
     it.each(SHIPPED)(
-      '%s writes every Work reference as an address, never a wikilink',
+      '%s writes every Step reference as an address, never a wikilink',
       (fileName) => {
         const text = readFileSync(join(PROCEDURES_DIR, fileName), 'utf-8')
         const offenders: string[] = []

@@ -27,7 +27,7 @@ tags:: [procedure, template, document, render, lineage]
 
 Covers one document rendered from a `Template` element and one instance of the Concept it targets, from selecting the instance to the review that closes the run. It does not cover editing the instance outside the run, and it does not cover publication: publishing is `publish_render` on the closed run, because a closed run is the citable record of what was rendered and approved. Start when a document has to be produced from model data that already exists.
 
-### NN Work: Instantiate
+### NN Step: Instantiate
 slug:: instantiate
 step_type:: task
 next:: @capture
@@ -39,7 +39,7 @@ executor:: agent
 scope:: internal
 Select the instance the template renders, or create it when it does not exist yet. The instance is one element of the Concept the template's `target_concept` names, and it is the only data root of the render. Record it as an `element` artifact whose value is `model@element`; a distributed Concept's root is normalized to `model@element` first, because a bare model id names no element and the artifact cannot pin one. An element whose origin change is not in the change log is refused: a document is always backed by an element the domaiNN recorded.
 
-### NN Work: Capture
+### NN Step: Capture
 slug:: capture
 step_type:: task
 next:: @render
@@ -51,7 +51,7 @@ executor:: human
 scope:: internal
 Fill the fields the template needs: its `required` list plus every field a placeholder reads. The console opens the instance in the element form with the template's fields first, and saves one change with the values that differ. A person, or an agent proposing the same change, may also do this before the run starts; the step exists so the gap between the data and the template is closed inside the run that renders it, never after the render.
 
-### NN Work: Render
+### NN Step: Render
 slug:: render
 step_type:: task
 next:: @review
@@ -63,7 +63,7 @@ executor:: agent
 scope:: internal
 Run `render_template` with the run, this step's slug and the artifact it writes. The tool reads the `Template` element the run carries, builds the context from the instance (its fields, the elements its reference fields name, and its declared collections), validates the template against that context, renders the file and records it in the run's private outputs with its sha256 and a `context_rev`. A required field left empty refuses the render before anything is written; a placeholder the target Concept does not declare refuses it too. Read the rendered file and compare it with the instance before moving on.
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 step_type:: decision
 input:: @rendered-document
@@ -99,7 +99,7 @@ The element of the template's target Concept whose values the document shows, re
 ## NN Artifact: Rendered Document
 slug:: rendered-document
 kind:: file
-at:: executions/{run}/outputs/rendered-document/rendered-document
+at:: runs/{run}/outputs/rendered-document/rendered-document
 The file `render_template` writes inside the run's private outputs, pinned by its sha256.
 
 # NN Tools

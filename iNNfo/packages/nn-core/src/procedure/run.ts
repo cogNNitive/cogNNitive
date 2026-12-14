@@ -153,16 +153,16 @@ function artifactRowOf(fields: Record<string, unknown>): ArtifactRow {
 }
 
 /**
- * Reads a parsed `executions` instance model as the run it holds (design §3.1): the header
- * (`state`, `seq`, `procedure`, `def_rev`, `params`) and one row per `Step Run` and per
- * `Run Artifact` element, by slug. Null when the model holds no run header.
+ * Reads a parsed `runs` instance model as the run it holds (design §3.1): the header
+ * (`state`, `seq`, `procedure`, `def_rev`, `params`) and one row per `Step Run`, per
+ * `Run Artifact`, and per `Run Input` element, by slug. Null when the model holds no run header.
  *
  * The model is the state; its history is the change log of that model, never a second ledger.
  * `attempts` is that history, so it is empty here: a reader with the change log fills it with
  * `runAttemptsOf`.
  */
 export function runModelOf(model: ParsedKnowledge): RunModel | null {
-  const header = model.elements.get('Procedure Execution')?.[0]
+  const header = model.elements.get('Procedure Run')?.[0]
   if (!header) return null
   const steps: Record<string, StepRow> = {}
   for (const el of model.elements.get('Step Run') ?? []) {
@@ -173,7 +173,7 @@ export function runModelOf(model: ParsedKnowledge): RunModel | null {
     if (el.slug) artifacts[el.slug] = artifactRowOf(el.fields)
   }
   const inputs: Record<string, { value?: string; rev?: string }> = {}
-  for (const el of model.elements.get('Input') ?? []) {
+  for (const el of model.elements.get('Run Input') ?? []) {
     if (!el.slug) continue
     // A template seed writes placeholders; it is not an input the run recorded.
     if (isTemplatePlaceholder(el.fields['rev'])) continue

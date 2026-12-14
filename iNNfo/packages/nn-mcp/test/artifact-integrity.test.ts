@@ -9,14 +9,14 @@ import { embedRunArtifacts } from '../../../../scripts/export-console.mjs'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(
+const RUNS_SPEC = join(
   import.meta.dirname!,
   '..',
   '..',
   '..',
   'specs',
   'bluepriNNts',
-  'executions',
+  'runs',
   'spec_NN.md',
 )
 
@@ -31,9 +31,9 @@ function ok<T extends Result>(r: T): T {
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-artifact-integrity-')))
   cpSync(FIXTURE, root, { recursive: true })
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
   process.env.INNFO_SKILLS_DIR = join(root, '.skills')
@@ -157,16 +157,16 @@ slots:
 ## NN Procedure: DeclaredAt
 slug:: declared-at-proc
 
-# NN Work
+# NN Step
 
-## NN Work: Generate
+## NN Step: Generate
 slug:: generate
 step_type:: task
 executor:: agent
 next:: @review
 output:: @deliverable
 
-## NN Work: Review
+## NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human

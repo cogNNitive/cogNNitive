@@ -9,7 +9,7 @@ import type { ChangeItem } from '../../src/changeset/types.js'
 import type { ParsedKnowledge } from '../../src/types/index.js'
 
 /**
- * Decision D7 (2026-11-27 core-blueprint review): the executions blueprint declares ONE
+ * Decision D7 (2026-11-27 core-blueprint review): the runs blueprint declares ONE
  * `status` field, read by both `Step Run` and `Run Artifact`. This suite proves the real
  * apply engine refuses a write that takes an edge belonging to the other concept's
  * lifecycle, rather than only asserting the declaration in isolation.
@@ -18,7 +18,7 @@ import type { ParsedKnowledge } from '../../src/types/index.js'
  * `getCanonicalSpecContent`, and the decision comes from `partitionChangeset`.
  */
 
-const RUN_SLUG = 'executions-d7-run'
+const RUN_SLUG = 'runs-d7-run'
 
 type ElementMap = Record<string, Record<string, Record<string, unknown>>>
 
@@ -52,7 +52,7 @@ function createRunModel(rows: ElementMap): ParsedKnowledge {
     frontmatter: {
       knowledge_slug: RUN_SLUG,
       knowledge_version: 'V_0-1-0',
-      parent_blueprint: 'executions',
+      parent_blueprint: 'runs',
       blueprint_version: 'V_0-7-4',
     },
     rawFrontmatter: {},
@@ -107,7 +107,7 @@ function statusOnCreate(id: string, concept: string, rowSlug: string, status: st
 }
 
 async function decide(changes: ChangeItem[]) {
-  const content = getCanonicalSpecContent('executions')!
+  const content = getCanonicalSpecContent('runs')!
   const { schema } = resolveBlueprintSchema(content, () => null)
   const declaredTransitions = buildDeclaredTransitions(schema.concepts)
   const models = new Map([[RUN_SLUG, runModel()]])
@@ -122,7 +122,7 @@ async function decide(changes: ChangeItem[]) {
   )
 }
 
-describe('Executions D7: the real apply engine keeps the two status lifecycles apart', () => {
+describe('Runs D7: the real apply engine keeps the two status lifecycles apart', () => {
   it('refuses a Run Artifact taking a Step Run-only edge', async () => {
     // `active` exists only in Step Run's lifecycle: a Run Artifact has no such state.
     const result = await decide([statusWrite('c1', 'Run Artifact', 'report', 'active')])

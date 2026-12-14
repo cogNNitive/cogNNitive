@@ -28,7 +28,7 @@ function writeDoc(root, rel, body) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(
     file,
-    `---\nlevel: 3\nknowledge_version: "V_0-1-0"\n---\n\n# NN Work\n\n${body}`,
+    `---\nlevel: 3\nknowledge_version: "V_0-1-0"\n---\n\n# NN Step\n\n${body}`,
     'utf8',
   )
 }
@@ -37,12 +37,12 @@ const RUNNABLE = `## NN Procedure: Do It
 slug:: do-it
 summary:: Does it.
 
-### NN Work: First
+### NN Step: First
 slug:: first
 next:: @second
 executor:: agent
 
-### NN Work: Second
+### NN Step: Second
 slug:: second
 executor:: human
 `
@@ -62,11 +62,11 @@ test('an old-form procedure fails with MISSING_SLUG naming the file and the step
     root,
     'demo/procedures/old_procedures_NN.md',
     `## NN Procedure: Old
-### NN Work: Step One
+### NN Step: Step One
 next:: [[Step Two]]
 tool:: [[AI Agent]]
 
-### NN Work: Step Two
+### NN Step: Step Two
 `,
   )
   const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
@@ -107,25 +107,43 @@ test('a loop back to an earlier step fails with CYCLE', async () => {
 
 test('a document without a Procedure header fails with PROCEDURE_HEADER_COUNT', async () => {
   const root = fixtureRoot()
-  writeDoc(root, 'demo/procedures/bare_procedures_NN.md', '## NN Work: A\nslug:: a\n')
+  writeDoc(root, 'demo/procedures/bare_procedures_NN.md', '## NN Step: A\nslug:: a\n')
   const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
   assert.ok(res.failures.some((f) => f.code === 'PROCEDURE_HEADER_COUNT'))
 })
 
-test('a step left outside the header fails with WORK_NOT_UNDER_PROCEDURE', async () => {
+test('a step left outside the header fails with STEP_NOT_UNDER_PROCEDURE', async () => {
   const root = fixtureRoot()
   writeDoc(
     root,
     'demo/procedures/loose_procedures_NN.md',
     `${RUNNABLE}
-# NN Work
+# NN Step
 
-## NN Work: Loose
+## NN Step: Loose
 slug:: loose
 `,
   )
   const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
-  assert.ok(res.failures.some((f) => f.code === 'WORK_NOT_UNDER_PROCEDURE' && f.step === 'loose'))
+  assert.ok(res.failures.some((f) => f.code === 'STEP_NOT_UNDER_PROCEDURE' && f.step === 'loose'))
+})
+
+test('a legacy Work procedure fails with actionable LEGACY_WORK_STEP diagnostic', async () => {
+  const root = fixtureRoot()
+  writeDoc(
+    root,
+    'demo/procedures/legacy_work_procedures_NN.md',
+    `## NN Procedure: Legacy
+slug:: legacy
+
+### NN Work: Old Step
+slug:: old-step
+`,
+  )
+  const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
+  const legacy = res.failures.find((f) => f.code === 'LEGACY_WORK_STEP')
+  assert.ok(legacy, 'LEGACY_WORK_STEP expected')
+  assert.ok(legacy.detail.includes('--procedure-steps'), legacy.detail)
 })
 
 test('a declared procedure with no steps passes', async () => {
@@ -147,7 +165,7 @@ test('a call to a Procedure slug of the same folder passes; a missing one or a f
     root,
     'demo/procedures/usage_procedures_NN.md',
     use(
-      '### NN Work: Do it\nslug:: call-do-it\ncall:: do-it\nnext:: @call-slot\n\n### NN Work: Slot\nslug:: call-slot\ncall:: {post_step}\n',
+      '### NN Step: Do it\nslug:: call-do-it\ncall:: do-it\nnext:: @call-slot\n\n### NN Step: Slot\nslug:: call-slot\ncall:: {post_step}\n',
     ),
   )
   const ok = await checkProceduresRunnable({ blueprintsRoot: root, core })
@@ -157,7 +175,7 @@ test('a call to a Procedure slug of the same folder passes; a missing one or a f
     root,
     'demo/procedures/usage_procedures_NN.md',
     use(
-      '### NN Work: Gone\nslug:: gone\ncall:: gone\nnext:: @file\n\n### NN Work: File\nslug:: file\ncall:: do_it_procedures_NN.md\n',
+      '### NN Step: Gone\nslug:: gone\ncall:: gone\nnext:: @file\n\n### NN Step: File\nslug:: file\ncall:: do_it_procedures_NN.md\n',
     ),
   )
   const bad = await checkProceduresRunnable({ blueprintsRoot: root, core })
@@ -177,7 +195,7 @@ test('two documents of one folder sharing a Procedure slug fail, and so does a c
   writeDoc(
     root,
     'demo/procedures/usage_procedures_NN.md',
-    '## NN Procedure: Use\nslug:: use\nsummary:: Uses it.\n\n### NN Work: Do it\nslug:: call-do-it\ncall:: do-it\n',
+    '## NN Procedure: Use\nslug:: use\nsummary:: Uses it.\n\n### NN Step: Do it\nslug:: call-do-it\ncall:: do-it\n',
   )
   const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
   assert.deepEqual(
@@ -193,11 +211,11 @@ test('two documents of one folder sharing a Procedure slug fail, and so does a c
 test('only *_procedures_NN.md documents directly under procedures/ are checked', async () => {
   const root = fixtureRoot()
   writeDoc(root, 'demo/procedures/do_it_procedures_NN.md', RUNNABLE)
-  writeDoc(root, 'demo/procedures/notes_NN.md', '## NN Work: Loose\n')
-  writeDoc(root, 'demo/samples/Sample_V_0-1-0_procedures_NN.md', '## NN Work: Loose\n')
+  writeDoc(root, 'demo/procedures/notes_NN.md', '## NN Step: Loose\n')
+  writeDoc(root, 'demo/samples/Sample_V_0-1-0_procedures_NN.md', '## NN Step: Loose\n')
   // A suite fixture: shipped inside procedures/ so the runner can copy it, but broken on
   // purpose. It is never a shipped procedure.
-  writeDoc(root, 'demo/procedures/tests/broken_procedures_NN.md', '## NN Work: Loose\n')
+  writeDoc(root, 'demo/procedures/tests/broken_procedures_NN.md', '## NN Step: Loose\n')
   const res = await checkProceduresRunnable({ blueprintsRoot: root, core })
   assert.equal(res.checked, 1)
   assert.equal(res.ok, true)

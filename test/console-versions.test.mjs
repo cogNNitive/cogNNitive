@@ -58,23 +58,17 @@ describe('versions at export', () => {
       INNFO_STATE_FILE: join(scratch, 'none.json'),
     })
     const rows = Object.fromEntries(model.meta.versions.blueprints.map((b) => [b.name, b]))
-    assert.deepEqual(Object.keys(rows), [
-      'artifacts',
-      'changes',
-      'executions',
-      'procedures',
-      'TestLab',
-    ])
+    assert.deepEqual(Object.keys(rows), ['artifacts', 'changes', 'procedures', 'runs', 'TestLab'])
     // The changesets follow the changes bluepriNNt: it is listed like any other, once.
     assert.equal(rows.changes.status, 'current')
     assert.equal(rows.changes.adopted, 'V_0-15-0')
     assert.deepEqual(rows.changes.models, ['changes'])
-    assert.equal(rows.executions.status, 'current')
-    assert.equal(rows.executions.adopted, 'V_0-6-0')
+    assert.equal(rows.runs.status, 'current')
+    assert.equal(rows.runs.adopted, 'V_0-6-0')
     // The topology probes add four runs beside the lineage one, and the greeting run the
     // template procedure produced; the list is derived, so it grows with the fixture
     // rather than naming a single procedure.
-    assert.deepEqual(rows.executions.models, [
+    assert.deepEqual(rows.runs.models, [
       'greeting-1',
       'topology-cycle-fail',
       'topology-mesh-running',
@@ -101,8 +95,8 @@ describe('versions at export', () => {
         INNFO_CATALOG: undefined,
         INNFO_STATE_FILE: join(scratch, 'none.json'),
       })
-      const executions = model.meta.versions.blueprints.find((b) => b.name === 'executions')
-      assert.equal(executions.adopted, repoCatalog.blueprints.executions.adopted)
+      const runs = model.meta.versions.blueprints.find((b) => b.name === 'runs')
+      assert.equal(runs.adopted, repoCatalog.blueprints.runs.adopted)
     } finally {
       writeFileSync(own, saved)
     }

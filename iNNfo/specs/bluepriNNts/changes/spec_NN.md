@@ -227,7 +227,7 @@ Evidence always points outside the living knowledge graph: every value of a mode
 | An AI agent's decision or proposal | `evidence:: decision` in a changeset with `author_kind: agent`; the proposed changeset is the proposal |
 | A conversation | a citation of the transcript, `conversations/<file>.md@## <heading>` |
 | An external document | a citation of the source, `sources/<path>@<unit>` |
-| A run of a procedure | a citation of the closed run, `<run id>@<event>` (the `executions` bluepriNNt) |
+| A run of a procedure | a citation of the closed run, `<run id>@<event>` (the `runs` bluepriNNt) |
 | A computed value | a citation of the closed run that computed it: the computation is a run whose events record each input read (address, value, version) and the result |
 | Not known | `evidence:: unknown` |
 

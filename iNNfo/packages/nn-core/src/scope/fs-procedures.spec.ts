@@ -200,7 +200,7 @@ describe('loadScopeProcedures over a temporary tree', () => {
   describe('slot step references (L2.5.4)', () => {
     const stepDoc = (slotLine: string) =>
       procedureDoc(`slots:\n  - { name: ok, kind: value, required: false }\n  - ${slotLine}\n`) +
-      '\n## NN Procedure: P\nslug:: p\n\n## NN Work: Compile Health Dashboard\nslug:: compile-health-dashboard\n\n## NN Work: Send It\n'
+      '\n## NN Procedure: P\nslug:: p\n\n## NN Step: Compile Health Dashboard\nslug:: compile-health-dashboard\n\n## NN Step: Send It\n'
     const loadSlots = (slotLine: string) => {
       write('acme/domaiNN_NN.md', '# acme\n')
       write('acme/procedures/p_procedures_NN.md', stepDoc(slotLine))

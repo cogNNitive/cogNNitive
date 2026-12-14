@@ -14,7 +14,7 @@ slots:
 ## NN Procedure: Wait
 slug:: wait-procedure
 
-### NN Work: Probe
+### NN Step: Probe
 slug:: probe
 executor:: engine
 command:: node -e "require('fs').writeFileSync('probe-{name}.txt', 'probed'); process.exit(2)"
@@ -22,7 +22,7 @@ exit_codes:: {"2": "waiting"}
 output:: @probe-log
 next:: @land
 
-### NN Work: Land
+### NN Step: Land
 slug:: land
 step_type:: task
 executor:: agent

@@ -19,7 +19,7 @@ summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe sl
 
 Covers one batch of video recordings or screencasts from the import folder to a multimodal Markdown source cited in the domain model. It does not cover the external tooling that decodes, transcribes and reads the frames, and it does not cover model edits beyond the `sources::` citations. It starts when video files sit in the import folder without a transcript or a visual summary.
 
-### NN Work: Discover Raw Video Files
+### NN Step: Discover Raw Video Files
 slug:: discover-raw-video-files
 step_type:: task
 next:: @verify-and-deduplicate-video-sources
@@ -31,7 +31,7 @@ executor:: agent
 scope:: internal
 Scan `sources/import/` and the drop folders for `.mp4`, `.mkv`, `.webm` and `.mov` files with no transcript and no visual summary.
 
-### NN Work: Verify and Deduplicate Video Sources
+### NN Step: Verify and Deduplicate Video Sources
 slug:: verify-and-deduplicate-video-sources
 step_type:: decision
 next:: @extract-audio-and-key-visual-slides
@@ -44,7 +44,7 @@ executor:: agent
 scope:: internal
 Hash each video with SHA-256. A video is new when no normalized source in `sources/nn/` already carries its hash. Only the new videos enter the processing queue.
 
-### NN Work: Extract Audio and Key Visual Slides
+### NN Step: Extract Audio and Key Visual Slides
 slug:: extract-audio-and-key-visual-slides
 step_type:: task
 next:: @transcribe-speech-and-ocr-slides
@@ -56,7 +56,7 @@ executor:: agent
 scope:: external
 Extract the audio track to 16 kHz mono WAV. Extract the key visual slides, or the scene changes that mark each chapter.
 
-### NN Work: Transcribe Speech and OCR Slides
+### NN Step: Transcribe Speech and OCR Slides
 slug:: transcribe-speech-and-ocr-slides
 step_type:: task
 next:: @stage-consolidated-multimodal-document
@@ -68,7 +68,7 @@ executor:: agent
 scope:: external
 Transcribe the audio track with speech-to-text. OCR the extracted keyframes. Align both so that each transcript passage carries its slide summary.
 
-### NN Work: Stage Consolidated Multimodal Document
+### NN Step: Stage Consolidated Multimodal Document
 slug:: stage-consolidated-multimodal-document
 step_type:: task
 next:: @normalize-multimodal-source-with-media-link
@@ -80,7 +80,7 @@ executor:: agent
 scope:: internal
 Write the Markdown document into `sources/import/` under the base name of the source video. That shared base name pairs the document with its companion media.
 
-### NN Work: Normalize Multimodal Source with Media Link
+### NN Step: Normalize Multimodal Source with Media Link
 slug:: normalize-multimodal-source-with-media-link
 step_type:: task
 next:: @bind-video-source-to-target-entity
@@ -92,7 +92,7 @@ executor:: agent
 scope:: internal
 Run the nn-trannsform scanner over the staged files. It writes `sources/nn/` Markdown with a `media_file` companion link and provenance frontmatter.
 
-### NN Work: Bind Video Source to Target Entity
+### NN Step: Bind Video Source to Target Entity
 slug:: bind-video-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
@@ -104,7 +104,7 @@ executor:: agent
 scope:: internal
 Cite the normalized source in the `sources::` field of its target element, such as Procedures, Training or Documentation.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 input:: @updated-domain-model
@@ -214,7 +214,7 @@ slug:: workspace-maintainer
 scope:: external
 Human maintainer reviewing synthesized video summaries and approving model updates.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -228,7 +228,7 @@ Human maintainer reviewing synthesized video summaries and approving model updat
 | Bind Video Source to Target Entity | Responsible | Accountable |
 | Validate Target Model | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | Media Processing Tool | Multimodal Extraction Engine | nn-trannsform Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -242,7 +242,7 @@ Human maintainer reviewing synthesized video summaries and approving model updat
 | Bind Video Source to Target Entity | - | - | - | - | - | Uses | - |
 | Validate Target Model | - | - | - | - | - | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

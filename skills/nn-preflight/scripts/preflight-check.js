@@ -1211,7 +1211,11 @@ function auditModifiedSkills(state, skillsDir) {
 
 /** Invalid domaiNN models or an engine older than the domaiNN declares need action; an unsynced manifest only warns. */
 function hasDomainIssues(summary) {
-  return (summary.domainModelsInvalid || 0) > 0 || (summary.blueprintEnginesBehind || 0) > 0
+  return (
+    (summary.domainModelsInvalid || 0) > 0 ||
+    (summary.blueprintEnginesBehind || 0) > 0 ||
+    (summary.domainLegacyBlockers || 0) > 0
+  )
 }
 
 async function runCheck(options = {}) {
@@ -1265,6 +1269,7 @@ async function runCheck(options = {}) {
       domainModelsInvalid: 0,
       domainManifestUnregistered: 0,
       blueprintEnginesBehind: 0,
+      domainLegacyBlockers: 0,
       templateCatalogOffline: 0,
       templatesCompositionValid: 0,
       templatesCompositionBlockers: 0,
@@ -1403,6 +1408,7 @@ async function runCheck(options = {}) {
     results.summary.domainModelsInvalid = domain.summary.invalid
     results.summary.domainManifestUnregistered = domain.summary.unregistered
     results.summary.blueprintEnginesBehind = domain.summary.enginesBehind
+    results.summary.domainLegacyBlockers = domain.summary.legacyBlockers || 0
     results.items.push(...domain.items)
   }
 
@@ -1748,7 +1754,8 @@ function printHumanReport(results) {
   if (
     results.summary.blueprintEnginesBehind > 0 ||
     results.summary.domainModelsInvalid > 0 ||
-    results.summary.domainManifestUnregistered > 0
+    results.summary.domainManifestUnregistered > 0 ||
+    results.summary.domainLegacyBlockers > 0
   ) {
     console.log('\nWARNING: domaiNN issues detected:')
     for (const item of results.items) {
@@ -1762,6 +1769,9 @@ function printHumanReport(results) {
         console.log(`    ${item.detail}`)
       } else if (item.type === 'domain-manifest' && item.status === 'warning') {
         console.log(`  - [MANIFEST UNSYNCED] ${item.detail}`)
+      } else if (item.type === 'legacy-layout' && item.status === 'blocker') {
+        console.log(`  - [LEGACY BLOCKED] ${item.name} (${item.code})`)
+        console.log(`    ${item.detail}`)
       }
     }
     console.log('')

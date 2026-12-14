@@ -28,13 +28,13 @@ Today `guardOf` returns four variants (iNNfo/packages/nn-core/src/procedure/fold
 
 ## 2. The shape
 
-A procedure document holds **one `Procedure` header** and nests its **`Work` steps** under it. The header is what a list, a run header and a caller show; the steps are the plan. The two tiers exist so an agent can route by `summary` without opening the steps: progressive disclosure.
+A procedure document holds **one `Procedure` header** and nests its **`Step` elements** under it. The header is what a list, a run header and a caller show; the steps are the plan. The two tiers exist so an agent can route by `summary` without opening the steps: progressive disclosure.
 
 ## 3. How a run works, today
 
 These are facts about the code, each with its source. They come first because every decision below depends on them, and because an earlier draft of this page got several of them wrong by describing the design it wanted instead of the engine that exists.
 
-**A failed step blocks the run; it does not fail it.** The fold sets the derived status blocked when the current step is failed, and the Step Run lifecycle declares a failed row going back to active, so the same step can be retried inside the same run. procedure-state offers start on a current step that is not active or waiting. A new run is not the only way to retry. Sources: the fold at lines 150 to 157, the executions spec at line 106, procedure-state at lines 285 to 287.
+**A failed step blocks the run; it does not fail it.** The fold sets the derived status blocked when the current step is failed, and the Step Run lifecycle declares a failed row going back to active, so the same step can be retried inside the same run. procedure-state offers start on a current step that is not active or waiting. A new run is not the only way to retry. Sources: the fold at lines 150 to 157, the runs spec at line 106, procedure-state at lines 285 to 287.
 
 **A stale output reopens its producer and blocks the close.** A done step whose own output went stale becomes reopened and the walk moves back to it, and canComplete requires no current step, so finish is refused with CANNOT_COMPLETE until the producer runs again. Staleness is not a passive badge: it forces a regeneration inside the same run. Sources: the fold at lines 115 to 121 and at line 174, procedure-record at lines 957 to 962.
 
@@ -73,13 +73,13 @@ An engine cannot judge. It runs a command and reports an exit code; it has nobod
 
 ### D4. One editable matrix, and two derived views
 
-**Today** all three matrices are stored tables in the procedure document: `work-roles`, `work-tools` and `work-artifacts` (see `document_sop_procedures_NN.md` at line 216 and following).
+**Today** all three matrices are stored tables in the procedure document: `step-roles`, `step-tools` and `step-artifacts` (see `document_sop_procedures_NN.md` at line 216 and following).
 
-In `work-artifacts` the columns are the Artifact elements and the cells carry `Creates`, `Modifies`, `Validates` or `Reviews` (iNNfo/specs/bluepriNNts/procedures/spec_NN.md:213-216). `Creates` is a cell value, not a column. An earlier draft of this page called it a column and was wrong.
+In `step-artifacts` the columns are the Artifact elements and the cells carry `Creates`, `Modifies`, `Validates` or `Reviews` (iNNfo/specs/bluepriNNts/procedures/spec_NN.md:213-216). `Creates` is a cell value, not a column. An earlier draft of this page called it a column and was wrong.
 
-**In this round** only `work-roles` stays a stored matrix in full. The `Creates` cells of `work-artifacts` become a derived view of each step's `output::`, and `work-tools` becomes a derived view of each step's `tool::`. The other three values, `Modifies`, `Validates` and `Reviews`, stay stored, because no field can express them.
+**In this round** only `step-roles` stays a stored matrix in full. The `Creates` cells of `step-artifacts` become a derived view of each step's `output::`, and `step-tools` becomes a derived view of each step's `tool::`. The other three values, `Modifies`, `Validates` and `Reviews`, stay stored, because no field can express them.
 
-So a document after this round holds: a stored `work-roles`, a stored `work-artifacts` carrying only three of its four values, and no stored `work-tools`. That is the exact split, stated so nobody has to infer it.
+So a document after this round holds: a stored `step-roles`, a stored `step-artifacts` carrying only three of its four values, and no stored `step-tools`. That is the exact split, stated so nobody has to infer it.
 
 *Trade-off:* editing the derived rows means editing the step field. Accepted: the field is the source, and two sources on the same fact is how a matrix starts lying.
 
@@ -94,7 +94,7 @@ The fold walks a single current step. There is no fork, no join, no concurrent b
 
 ### D6. Failures retry in the same run; there is no compensation
 
-**Today** a failed step blocks the run and the same step can be started again, incrementing its attempt (executions/spec_NN.md:106). What does not exist is a way to undo the work of the steps before it.
+**Today** a failed step blocks the run and the same step can be started again, incrementing its attempt (runs/spec_NN.md:106). What does not exist is a way to undo the work of the steps before it.
 
 *Trade-off:* no saga, no rollback, no compensating action. A run that fails half-way leaves its earlier outputs in place and their dependents visible as stale. Accepted: compensation is an orchestration concern, and its absence removes an entire category of engine complexity. An earlier draft of this page said a failure ends the run and a new run covers the retry; that was wrong about the engine and is corrected here.
 
@@ -160,15 +160,15 @@ Three of the rules change what is accepted, and that is a breaking change for ex
 
 |Code|Severity|Condition|Changes acceptance|
 |---|---|---|---|
-|`PROSE_CONDITION`|warning|a Work has a condition that matches neither evaluable form; reported as a discretionary step|No|
+|`PROSE_CONDITION`|warning|a Step has a condition that matches neither evaluable form; reported as a discretionary step|No|
 |`PROSE_DEPENDENTS`|warning|a decision lists several next and none of its targets carries an evaluable condition|No|
 |`AMBIGUOUS_BRANCH`|warning|under a given outcome, zero or more than one target guard holds, which the runner already refuses at run time|No|
 |`EVENT_IS_TASK`|error|an event carries executor, command, output or call|Yes|
 |`EVENT_NEEDS_JUDGE`|error|an event carries a prose condition|Yes|
 |`ENGINE_CANNOT_JUDGE`|error|an engine step carries a prose condition or exit|Yes|
 |`EXIT_UNRESOLVED`|warning|an exit names an artifact the step does not declare|No|
-|`MATRIX_DRIFT`|warning|while a document still stores work-tools or Creates as a table, a field is absent from it|No|
-|`UNANSWERED_BRANCH`|warning|a branching step next targets carry no Responsible or Accountable role in work-roles|No|
+|`MATRIX_DRIFT`|warning|while a document still stores step-tools or Creates as a table, a field is absent from it|No|
+|`UNANSWERED_BRANCH`|warning|a branching step next targets carry no Responsible or Accountable role in step-roles|No|
 
 Two codes from the previous draft are gone, and the reason matters. **DETERMINISM_BROKEN** compared an outcome token to a producer's next targets, which is tautological: a target bearing that token satisfies the check by construction. **AMBIGUOUS_BRANCH** replaces it with a condition the runner already evaluates and refuses (	ransitions.ts:45-46), moved earlier so an author sees it before a run does. **EXIT_UNRESOLVED** lost its second half: a procedure declares no emitted outcome tokens, so nothing can be checked against them. Only the artifact half survives, because an artifact the step does not declare is a real defect.
 
@@ -250,7 +250,7 @@ Two claims are absent from this section because they were not defensible. Learni
 
 1. Does a disabled step block the walk when it is a decision, or does the run continue past it, and who decides?
 2. What does rebase do when a definition removes or edits a step a run already walked, given that rebase does not validate at all?
-3. Should UNANSWERED_BRANCH become an error once work-roles covers every step, rather than a warning?
+3. Should UNANSWERED_BRANCH become an error once step-roles covers every step, rather than a warning?
 4. Is disabled the right terminal status name, or should it reuse cancelled?
 5. Does the milestone-in-sequence rule in 4.1 hold for a procedure that needs a fact noticed outside its order?
 6. Should a guard on a single-successor step be an error, now that section 3 records that the fold never consults it?

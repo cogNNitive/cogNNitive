@@ -9,7 +9,7 @@ slots:
   - { name: name, kind: value, required: true }
 ---
 
-> The procedure owns the decisions and the consent; `skills-manager.js generate` owns the bytes and the throwaway verification. Nothing here computes a hash, renders copy, or writes an archive by hand — those are one reproducible engine command. Every step that runs a command records what it produced with `procedure_record`, so the run under `executions/` is the evidence of what was packaged.
+> The procedure owns the decisions and the consent; `skills-manager.js generate` owns the bytes and the throwaway verification. Nothing here computes a hash, renders copy, or writes an archive by hand — those are one reproducible engine command. Every step that runs a command records what it produced with `procedure_record`, so the run under `runs/` is the evidence of what was packaged.
 
 # NN Procedure
 
@@ -19,7 +19,7 @@ short_name:: Package a domaiNN
 summary:: Consolidate what a domaiNN already declares into an owned bluepriNNt and generate a verified portable package. A package ships no samples.
 Covers one owned bluepriNNt `{name}` of this domaiNN, from its declared structure to a candidate: `<slug>_<version>.zip` and the `versions.json` that names its package, written to `<parent of the domaiNN>/_packages/<slug>/`, and a passing showcase check of that candidate. Delivering the candidate is the `publish-blueprint-package` procedure, whose gate is a completed run of this one. It starts when an owned bluepriNNt is ready to leave its authoring domaiNN as a distributable package.
 
-### NN Work: Consolidate the Declared Structure
+### NN Step: Consolidate the Declared Structure
 slug:: consolidate-the-declared-structure
 step_type:: task
 next:: @resolve-consolidation-conflicts
@@ -31,7 +31,7 @@ executor:: agent
 scope:: internal
 Read the `parent_spec` chain of every model, the domaiNN's own `specs/bluepriNNts/{name}/spec_NN.md` declarations, and the fields the models actually use. The result is one Level 2 specification inside `specs/bluepriNNts/{name}/spec_NN.md` (with no `.blueprint-lock.json` entry) that declares every concept and field the package will ship — nothing is inferred from element values, because the engine refuses a property no bluepriNNt declares.
 
-### NN Work: Resolve Consolidation Conflicts
+### NN Step: Resolve Consolidation Conflicts
 slug:: resolve-consolidation-conflicts
 step_type:: decision
 next:: @confirm-the-public-story
@@ -42,7 +42,7 @@ scope:: internal
 decision:: Two specializations declare the same concept or field differently. Which declaration wins, and is the loser dropped or renamed? The conflict is never merged silently; the author answers, and the answer is recorded as `decision` evidence.
 Ask only about definitions that actually collide. A clean consolidation moves straight on.
 
-### NN Work: Confirm the Public Story
+### NN Step: Confirm the Public Story
 slug:: confirm-the-public-story
 step_type:: task
 next:: @list-the-package
@@ -54,7 +54,7 @@ executor:: agent
 scope:: internal
 Draft each public section in `specs/bluepriNNts/{name}/blueprint.json` — `tagline`, `problem`, `value`, `install`, `usage`, `license`, `author` — from what the domaiNN actually contains (its procedures, its artifacts, its applied changes, its concepts), then ask the author to confirm or correct each one. Package metadata lives exclusively in `blueprint.json`. No section is published unconfirmed; a blank section stays absent rather than invented.
 
-### NN Work: List the Package
+### NN Step: List the Package
 slug:: list-the-package
 step_type:: task
 next:: @gate-private-data
@@ -72,7 +72,7 @@ node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js generate {na
 
 A package carries `spec_NN.md`, `blueprint.json`, `README.md`, `procedures/`, `skills/` and `assets/`, plus the paths `blueprint.json` lists under `ship`. Any other file or folder in the bluepriNNt folder refuses the listing with `UNDECLARED_PACKAGE_PATH`: move it out, or ask the author whether it belongs under `ship`. Complete this step with `procedure_record` (`action: complete`), passing the printed listing as the `package-listing` output.
 
-### NN Work: Gate Private Data
+### NN Step: Gate Private Data
 slug:: gate-private-data
 step_type:: decision
 next:: @generate-and-verify-the-package
@@ -83,7 +83,7 @@ scope:: internal
 decision:: Does the package contain anything that belongs to a third party — a client name, a price, a quotation, a URL, a citation to a private source?
 Walk every file of the recorded listing with that question: the specification, `blueprint.json`, the procedures, the embedded skills and the assets. The author answers; the package is theirs and the responsibility for what it carries is theirs. `origin` is always stripped from published bytes, but it is not a substitute for this review. A package ships no samples, so no kNNowledge model of the domaiNN is part of it.
 
-### NN Work: Generate and Verify the Package
+### NN Step: Generate and Verify the Package
 slug:: generate-and-verify-the-package
 step_type:: task
 next:: @showcase-check
@@ -105,7 +105,7 @@ Before writing anything to `--out` (default `<parent of the domaiNN>/_packages/<
 
 Complete this step with `procedure_record` (`action: complete`), passing the `package-report` output: the archive path, its `sha256:` digest and the file count the command printed. `publish` matches that digest against the candidate archive, so record it exactly as printed.
 
-### NN Work: Showcase Check
+### NN Step: Showcase Check
 slug:: showcase-check
 step_type:: decision
 input:: @package-report

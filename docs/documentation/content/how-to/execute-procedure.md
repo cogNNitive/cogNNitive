@@ -4,7 +4,7 @@ A **procedure** is a reusable, step-by-step way of working that lives inside you
 
 ## What a procedure is
 
-A procedure is a Level-3 kNNowledge document that conforms to the `procedures` bluepriNNt. Its body declares ordered **Work** steps, each with an input, an output, and a `next::` pointer to the following step. Because it is an ordinary kNNowledge document, it validates, versions, and is cited like any other.
+A procedure is a Level-3 kNNowledge document that conforms to the `procedures` bluepriNNt. Its body declares ordered **Step** elements, each with an input, an output, and a `next::` pointer to the following step. Because it is an ordinary kNNowledge document, it validates, versions, and is cited like any other.
 
 ## 1. Ask for the available procedures
 

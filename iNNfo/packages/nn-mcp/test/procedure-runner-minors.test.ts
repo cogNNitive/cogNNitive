@@ -18,14 +18,14 @@ import { carryMetaSpecs } from './helpers/core-blueprints'
 const SLOW = { timeout: 120_000 }
 
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(
+const RUNS_SPEC = join(
   import.meta.dirname!,
   '..',
   '..',
   '..',
   'specs',
   'bluepriNNts',
-  'executions',
+  'runs',
   'spec_NN.md',
 )
 
@@ -37,9 +37,9 @@ let root: string
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-runner-minors-')))
   cpSync(FIXTURE, root, { recursive: true })
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   writeFileSync(join(root, 'spec.md'), SPEC_CONTENT, 'utf-8')
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
@@ -66,7 +66,7 @@ const startReview = () =>
   procedureStart(root, { procedure: 'review', params: { doc: 'spec' }, run: 'r1' })
 
 const runFile = async (run: string): Promise<string> => {
-  const dir = join(root, 'executions', run)
+  const dir = join(root, 'runs', run)
   const [file] = (await readdir(dir)).filter((f) => f.endsWith('_NN.md'))
   return readFile(join(dir, file!), 'utf-8')
 }
@@ -155,7 +155,7 @@ describe('rebase creates the rows a grown definition needs', () => {
     // A step the run never had a row for.
     await writeFile(
       doc,
-      `${grown}\n## NN Work: Archive\nslug:: archive\nstep_type:: task\nexecutor:: agent\n`,
+      `${grown}\n## NN Step: Archive\nslug:: archive\nstep_type:: task\nexecutor:: agent\n`,
     )
     const drifted = ok(await procedureState(root, { run: 'r1' }))
     expect(drifted.state).toMatchObject({ status: 'drifted' })

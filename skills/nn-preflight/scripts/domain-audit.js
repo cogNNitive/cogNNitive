@@ -196,7 +196,28 @@ function invalidReason(doc) {
 function auditDomain(workspaceDir, options) {
   const blueprintsDir = options.blueprintsDir
   const items = []
-  const summary = { modelsScanned: 0, invalid: 0, unregistered: 0, enginesBehind: 0 }
+  const summary = {
+    modelsScanned: 0,
+    invalid: 0,
+    unregistered: 0,
+    enginesBehind: 0,
+    legacyBlockers: 0,
+  }
+
+  if (
+    fs.existsSync(path.join(workspaceDir, 'executions')) ||
+    fs.existsSync(path.join(workspaceDir, 'specs', 'bluepriNNts', 'executions'))
+  ) {
+    summary.legacyBlockers++
+    items.push({
+      type: 'legacy-layout',
+      name: 'executions/',
+      status: 'blocker',
+      code: 'LEGACY_EXECUTIONS_DOMAIN',
+      detail:
+        'Retired executions/ folder (or specs/bluepriNNts/executions/) detected; hard cutover replaced executions/ with runs/. Run `node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>` to import sealed history into a fresh domaiNN.',
+    })
+  }
 
   const docs = readNNDocuments(workspaceDir)
   const byRel = new Map(docs.map((d) => [d.rel, d]))
@@ -310,6 +331,29 @@ function auditDomain(workspaceDir, options) {
           'Sync it (nn-mcp `sync_domain_manifest`).',
       })
     }
+  }
+
+  const workFiles = docs
+    .filter((d) => !d.rel.startsWith('specs/') && !d.rel.startsWith('sources/'))
+    .filter((d) => {
+      try {
+        const text = fs.readFileSync(path.join(workspaceDir, d.rel), 'utf-8')
+        return /^#{1,6} NN Work(?::|\s|$)/m.test(text)
+      } catch {
+        return false
+      }
+    })
+    .map((d) => d.rel)
+  if (workFiles.length > 0) {
+    summary.legacyBlockers++
+    items.push({
+      type: 'legacy-layout',
+      name: workFiles[0],
+      files: workFiles,
+      status: 'blocker',
+      code: 'LEGACY_WORK_STEP',
+      detail: `Procedure document(s) use retired "NN Work:" steps (${workFiles.join(', ')}). For standalone procedures with no run history, run \`node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps --apply\`; for domains with run history, use \`--import-as-source\`.`,
+    })
   }
 
   return { summary, items }

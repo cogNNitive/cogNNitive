@@ -120,7 +120,7 @@ describe('init_domain core bluepriNNts', () => {
         'sidecar',
         'artifacts',
         'procedures',
-        'executions',
+        'runs',
         'blank',
       ].sort(),
     )
@@ -143,18 +143,21 @@ describe('init_domain core bluepriNNts', () => {
   })
 
   it('refuses before writing anything when a core bluepriNNt is not installed, naming the install command', async () => {
-    await rm(join(globalDir, 'executions'), { recursive: true, force: true })
+    await rm(join(globalDir, 'runs'), { recursive: true, force: true })
 
     const result = await initDomain(domainDir, 'ACME')
 
     expect(result.success).toBe(false)
     expect(result.errors?.[0].code).toBe('BLUEPRINT_NOT_INSTALLED')
-    expect(result.errors?.[0].message).toContain('skills-manager.js install --blueprint executions')
+    expect(result.errors?.[0].message).toContain('skills-manager.js install --blueprint runs')
     expect(existsSync(domainDir)).toBe(false)
   })
 
   it('scenario: a new domaiNN checks clean with the global store gone and no network', async () => {
     expect((await initDomain(domainDir, 'ACME')).success).toBe(true)
+    expect(existsSync(join(domainDir, 'executions'))).toBe(false)
+    expect(existsSync(join(domainDir, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))).toBe(true)
+    expect(existsSync(join(domainDir, 'specs', 'bluepriNNts', 'executions'))).toBe(false)
     await rename(globalDir, `${globalDir}-away`)
 
     const report = await checkDomain(domainDir, { offline: true })

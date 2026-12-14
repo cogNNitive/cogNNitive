@@ -19,7 +19,7 @@ summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, white
 
 Covers one batch of diagrams, architecture charts, UI mockups or whiteboards from the import folder to a validated domain model that cites them. It does not cover catalog identity and dedupe, and it does not cover model edits beyond the `sources::` citations. It starts when visual files sit in the import folder with no semantic description.
 
-### NN Work: Discover Raw Visual Files
+### NN Step: Discover Raw Visual Files
 slug:: discover-raw-visual-files
 step_type:: task
 next:: @verify-and-deduplicate-visual-sources
@@ -31,7 +31,7 @@ executor:: agent
 scope:: internal
 Scan `sources/import/` and the drop folders for `.png`, `.jpg`, `.svg` and `.webp` files that still lack a semantic description.
 
-### NN Work: Verify and Deduplicate Visual Sources
+### NN Step: Verify and Deduplicate Visual Sources
 slug:: verify-and-deduplicate-visual-sources
 step_type:: decision
 next:: @extract-visual-semantics-via-vision-llm
@@ -44,7 +44,7 @@ executor:: agent
 scope:: internal
 Hash each visual asset with SHA-256. A file is new when no sidecar under `sources/import/` and no asset in `assets/` carries its hash. Only the files that stay new go forward to analysis.
 
-### NN Work: Extract Visual Semantics via Vision LLM
+### NN Step: Extract Visual Semantics via Vision LLM
 slug:: extract-visual-semantics-via-vision-llm
 step_type:: task
 next:: @stage-visual-markdown-description
@@ -56,7 +56,7 @@ executor:: agent
 scope:: external
 Analyze each image with the external vision engine or OCR. Extract the architecture components, their relationships, the UI elements, the text annotations and the layout hierarchy as structured Markdown.
 
-### NN Work: Stage Visual Markdown Description
+### NN Step: Stage Visual Markdown Description
 slug:: stage-visual-markdown-description
 step_type:: task
 next:: @cognitivize-visual-source-with-sidecar-provenance
@@ -68,7 +68,7 @@ executor:: agent
 scope:: internal
 Write the generated Markdown description into `sources/import/`. Copy the companion image into `assets/`, or keep it where it already sits.
 
-### NN Work: Cognitivize Visual Source with Sidecar Provenance
+### NN Step: Cognitivize Visual Source with Sidecar Provenance
 slug:: cognitivize-visual-source-with-sidecar-provenance
 step_type:: task
 next:: @bind-visual-source-to-target-entity
@@ -80,7 +80,7 @@ executor:: agent
 scope:: internal
 Cognitivize the staged descriptions and the raw images in place through the nn-sources scanner. Every co-located sidecar records the SHA-256, the dimensions and the origin metadata.
 
-### NN Work: Bind Visual Source to Target Entity
+### NN Step: Bind Visual Source to Target Entity
 slug:: bind-visual-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
@@ -92,7 +92,7 @@ executor:: agent
 scope:: internal
 Cite each normalized source in the `sources::` field of its concept element, such as Solutions, Features or Infrastructure.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 input:: @updated-domain-model
@@ -192,7 +192,7 @@ slug:: workspace-maintainer
 scope:: external
 Human maintainer reviewing extracted descriptions and approving domain model changes.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -205,7 +205,7 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 | Bind Visual Source to Target Entity | Responsible | Accountable |
 | Validate Target Model | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | Vision Analysis Engine | nn-sources Ingestion Engine | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -218,7 +218,7 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 | Bind Visual Source to Target Entity | - | - | - | - | Uses | - |
 | Validate Target Model | - | - | - | - | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

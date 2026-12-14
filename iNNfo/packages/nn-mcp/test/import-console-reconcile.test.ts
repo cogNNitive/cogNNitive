@@ -28,7 +28,7 @@ import { carryMetaSpecs } from './helpers/core-blueprints'
 const SLOW = { timeout: 180_000 }
 const REPO = join(import.meta.dirname!, '..', '..', '..', '..')
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
-const EXECUTIONS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'executions', 'spec_NN.md')
+const RUNS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'runs', 'spec_NN.md')
 
 const scratch: string[] = []
 let root: string
@@ -38,9 +38,9 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'nn-reconcile-')))
   scratch.push(root)
   cpSync(FIXTURE, root, { recursive: true })
-  mkdirSync(join(root, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
-  cpSync(EXECUTIONS_SPEC, join(root, 'specs', 'bluepriNNts', 'executions', 'spec_NN.md'))
-  carryMetaSpecs(root, EXECUTIONS_SPEC)
+  mkdirSync(join(root, 'specs', 'bluepriNNts', 'runs'), { recursive: true })
+  cpSync(RUNS_SPEC, join(root, 'specs', 'bluepriNNts', 'runs', 'spec_NN.md'))
+  carryMetaSpecs(root, RUNS_SPEC)
   // The fixture predates the ancestor specs init_domain now writes; check_domain warns without them.
   for (const f of ['defiNNition_V_0-1-0_NN.md', 'iNNfo_V_0-10-0_NN.md'])
     cpSync(join(REPO, 'iNNfo', 'specs', f), join(root, 'specs', f))
@@ -166,7 +166,7 @@ async function saved(name: string, drafts: unknown[], savedAt?: string): Promise
 const apply = (path: string | undefined, extra: Json = {}) =>
   call('import_console', { ...(path ? { path } : {}), apply: true, consume: true, ...extra })
 
-const runDirs = (): string[] => readdirSync(join(root, 'executions')).sort()
+const runDirs = (): string[] => readdirSync(join(root, 'runs')).sort()
 
 describe('an exported console writes nothing', SLOW, () => {
   it('leaves the private run exactly as it was: only the console file appears', async () => {
@@ -241,7 +241,7 @@ describe('repeated imports of the same profile', SLOW, () => {
       expect.objectContaining({ request: 'q-001', status: 'done' }),
     ])
     const seq1 = await seqOf('r1')
-    const before = await snapshot(join(root, 'executions'))
+    const before = await snapshot(join(root, 'runs'))
     const changes = await readdir(join(root, 'changes'))
 
     const again = await apply(file)
@@ -253,7 +253,7 @@ describe('repeated imports of the same profile', SLOW, () => {
       { run: 'r1', request: 'q-001', status: 'duplicate', row_status: 'done' },
     ])
     expect(await seqOf('r1')).toBe(seq1)
-    expect(await snapshot(join(root, 'executions'))).toEqual(before)
+    expect(await snapshot(join(root, 'runs'))).toEqual(before)
     expect(await readdir(join(root, 'changes'))).toEqual(changes)
   })
 
@@ -376,7 +376,7 @@ describe('repeated imports of the same profile', SLOW, () => {
 })
 
 /**
- * What the domaiNN publishes: its models and procedures. The private run area (executions/),
+ * What the domaiNN publishes: its models and procedures. The private run area (runs/),
  * the changes ledger and the regenerated manifest and console are bookkeeping of an import and
  * are checked apart (`ledgerModels`).
  */
@@ -384,7 +384,7 @@ async function canonical(): Promise<Record<string, string>> {
   const all = await snapshot(root)
   for (const f of Object.keys(all))
     if (
-      f.startsWith('executions/') ||
+      f.startsWith('runs/') ||
       f.startsWith('changes/') ||
       f === 'domaiNN_NN.md' ||
       f === 'domaiNN_console.html'
@@ -457,7 +457,7 @@ describe('the final handoff of a completed run', SLOW, () => {
       ),
     )
     expect((await ok('procedure_state', { run: 'r1' }))['handoff']).toBeUndefined()
-    // The runs live under executions/; no model, procedure or changeset of the domaiNN moved.
+    // The runs live under runs/; no model, procedure or changeset of the domaiNN moved.
     const after = await canonical()
     const moved = Object.keys({ ...before, ...after }).filter((f) => before[f] !== after[f])
     expect(moved).toEqual([])
@@ -516,9 +516,9 @@ describe('the final handoff of a completed run', SLOW, () => {
     expect(Date.parse(state['handoff'].at)).not.toBeNaN()
     // The only new file is the private record beside the run; the domaiNN's own files are as they were.
     expect(await canonical()).toEqual(before)
-    expect(Object.keys(await snapshot(join(root, 'executions', 'r1'))).sort()).toEqual([
+    expect(Object.keys(await snapshot(join(root, 'runs', 'r1'))).sort()).toEqual([
       'handoff.json',
-      'r1_executions_NN.md',
+      'r1_runs_NN.md',
     ])
     // The domaiNN still validates with the record in place.
     const checked = await call('check_domain')
@@ -541,7 +541,7 @@ describe('the final handoff of a completed run', SLOW, () => {
     const conflict = await apply(other)
     expect(conflict).toMatchObject({ ok: false, code: 'HANDOFF_CONFLICT' })
     expect(await snapshot(root)).toEqual(mid)
-    expect(mid['executions/r1/handoff.json']).toBe(before['executions/r1/handoff.json'])
+    expect(mid['runs/r1/handoff.json']).toBe(before['runs/r1/handoff.json'])
     expect((await ok('procedure_state', { run: 'r1' }))['handoff']).toEqual(recorded)
   })
 
@@ -561,9 +561,7 @@ describe('the final handoff of a completed run', SLOW, () => {
     expect(res['requests']).toEqual([expect.objectContaining({ request: 'q-003', status: 'done' })])
     expect((await ok('procedure_state', { run: 'r1' }))['handoff']).toBeUndefined()
     expect(runDirs()).toEqual(['r1'])
-    expect(Object.keys(await snapshot(join(root, 'executions', 'r1')))).not.toContain(
-      'handoff.json',
-    )
+    expect(Object.keys(await snapshot(join(root, 'runs', 'r1')))).not.toContain('handoff.json')
   })
 
   it('without apply it reports what it would record and writes nothing', async () => {
@@ -600,7 +598,7 @@ describe('a private run output written in the console', SLOW, () => {
     Object.fromEntries(
       Object.entries(await snapshot(root)).filter(
         ([f]) =>
-          !f.startsWith('executions/') && !f.startsWith('changes/') && f !== 'domaiNN_console.html',
+          !f.startsWith('runs/') && !f.startsWith('changes/') && f !== 'domaiNN_console.html',
       ),
     )
 
@@ -633,7 +631,7 @@ describe('a private run output written in the console', SLOW, () => {
     expect(imported['requests']).toEqual([
       expect.objectContaining({ run: 'd1', request: 'q-001', status: 'done' }),
     ])
-    const rel = 'executions/d1/outputs/sop/Our-SOP.md'
+    const rel = 'runs/d1/outputs/sop/Our-SOP.md'
     const bytes = await readFile(join(root, rel))
     // The long one-line JSON field survived the save, the changeset and the run model intact.
     expect(bytes.toString('utf-8')).toBe(longText)
@@ -652,14 +650,14 @@ describe('a private run output written in the console', SLOW, () => {
 
     // Importing the same save again is a duplicate: the file is not written a second time.
     const written = statSync(join(root, rel)).mtimeMs
-    const runBefore = await snapshot(join(root, 'executions'))
+    const runBefore = await snapshot(join(root, 'runs'))
     const again = await apply(file)
     expect(again['duplicates']).toBe(1)
     expect(again['requests']).toEqual([
       { run: 'd1', request: 'q-001', status: 'duplicate', row_status: 'done' },
     ])
     expect(statSync(join(root, rel)).mtimeMs).toBe(written)
-    expect(await snapshot(join(root, 'executions'))).toEqual(runBefore)
+    expect(await snapshot(join(root, 'runs'))).toEqual(runBefore)
   })
 
   it('the same request name with another deliverable is a conflict, writing nothing', async () => {
@@ -698,7 +696,7 @@ describe('a private run output written in the console', SLOW, () => {
         code: 'INVALID_OUTPUT',
       }),
     ])
-    expect(existsSync(join(root, 'executions', 'd1', 'outputs'))).toBe(false)
+    expect(existsSync(join(root, 'runs', 'd1', 'outputs'))).toBe(false)
     const state = (await ok('procedure_state', { run: 'd1' }))['state'] as Json
     expect(state.steps.write.status).toBe('active')
     expect(await canonical()).toEqual(canonicalBefore)

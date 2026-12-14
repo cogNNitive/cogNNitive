@@ -1,12 +1,12 @@
 ---
 spec_version: "V_0-5-0"
-spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/executions/spec_NN.md"
+spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
 level: 2
 parent_spec:
   name: "iNNfo_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
 blueprint_version: "V_0-8-0"
-title: "Executions App"
+title: "Runs App"
 description: "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model."
 relationship_types:
   hierarchy:
@@ -21,26 +21,26 @@ relationship_types:
 nature:
   structure: members
   ownership: authored
-  role: procedure-execution
+  role: procedure-run
 ---
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
   * [[Step Run]]
   * [[Run Artifact]]
-  * [[Input]]
+  * [[Run Input]]
   * [[Step Request]]
 
 # NN Concept Definition
 
-## NN Concept Definition: Procedure Execution
+## NN Concept Definition: Procedure Run
 icon:: play-circle
 type:: list
 color:: purple
 weight:: 100
 storage:: distributed
-placement:: "executions/{slug}/"
+placement:: "runs/{slug}/"
 
 ## NN Concept Definition: Step Run
 icon:: list-checks
@@ -56,7 +56,7 @@ color:: orange
 weight:: 80
 description:: One row per artifact of the procedure. Its slug is the artifact slug. Mutable: verification and staleness move it.
 
-## NN Concept Definition: Input
+## NN Concept Definition: Run Input
 icon:: log-in
 type:: list
 color:: grey
@@ -73,27 +73,27 @@ description:: One row per human request that an action be recorded on a step. In
 # NN Field Definition
 
 ## NN Field Definition: procedure
-concept:: Procedure Execution
+concept:: Procedure Run
 type:: address
-description:: Address of the Procedure or root Work this run executes (model@element or document@container).
+description:: Address of the Procedure or root Step this run executes (model@element or document@container).
 
 ## NN Field Definition: def_rev
-concept:: Procedure Execution
+concept:: Procedure Run
 type:: string
 description:: knowledge_version of the procedure model when the run started; the run follows that revision to the end.
 
 ## NN Field Definition: params
-concept:: Procedure Execution
+concept:: Procedure Run
 type:: string
 description:: Opaque parameters the run was started with (a JSON object of slot values).
 
 ## NN Field Definition: seq
-concept:: Procedure Execution
+concept:: Procedure Run
 type:: number
 description:: The run's write counter. Every runner changeset increments it with a from guard, so any concurrent write to the same run conflicts the whole changeset.
 
 ## NN Field Definition: state
-concept:: Procedure Execution
+concept:: Procedure Run
 type:: select
 options:: [open, paused, completed, failed, cancelled]
 transitions:: {"": ["open"], "open": ["paused", "completed", "failed", "cancelled"], "paused": ["open", "completed", "failed", "cancelled"], "completed": [], "failed": [], "cancelled": []}
@@ -213,22 +213,22 @@ options:: [file, element, changeset]
 description:: How the artifact is carried: a file, a model element, or a changeset of several elements.
 
 ## NN Field Definition: value
-concept:: [Run Artifact, Input]
+concept:: [Run Artifact, Run Input]
 type:: string
 description:: Where the artifact is (a path, a model@element address, or a changeset path) or the recorded value of an input.
 
 ## NN Field Definition: rev
-concept:: [Run Artifact, Input]
+concept:: [Run Artifact, Run Input]
 type:: string
 description:: The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).
 
-# Executions App
+# Runs App
 
 ## A blueprint for recording runs of procedures as models with state
 
 ## Philosophy
 
-A procedure (the `procedures` bluepriNNt) says what should happen; an execution records the state of what is happening in one run. The two are kept in separate bluepriNNts on purpose: a procedures document is a definition the procedure loaders read, while a run is ordinary kNNowledge, discovered, listed and versioned like any other model.
+A procedure (the `procedures` bluepriNNt) says what should happen; a run records the state of what is happening in one execution. The two are kept in separate bluepriNNts on purpose: a procedures document is a definition the procedure loaders read, while a run is ordinary kNNowledge, discovered, listed and versioned like any other model.
 
 A run stores state, not a second ledger. Its history is the change log of its own model, like every other model: who moved which step, when, and from what is read from the applied changes, never from an event concept the runner invents.
 
@@ -238,10 +238,10 @@ A run stores state, not a second ledger. Its history is the change log of its ow
 
 | Concept | Type | Purpose |
 |---|---|---|
-| **Procedure Execution** | `list`, distributed | One run of a procedure, stored as its own instance model under `executions/{slug}/`. Its header: `procedure`, `def_rev`, `params`, `seq`, `state` |
+| **Procedure Run** | `list`, distributed | One run of a procedure, stored as its own instance model under `runs/{slug}/`. Its header: `procedure`, `def_rev`, `params`, `seq`, `state` |
 | **Step Run** | `list` | One row per step, slug = step slug. Mutable |
 | **Run Artifact** | `list` | One row per artifact, slug = artifact slug. Mutable |
-| **Input** | `list` | One row per recorded input, with its value and revision |
+| **Run Input** | `list` | One row per recorded input, with its value and revision |
 | **Step Request** | `list` | One row per human request that an action be recorded on a step. Append-only in practice: a resolved request is marked, never removed |
 
 ### Run Header
@@ -280,7 +280,7 @@ A procedure may loop back to an earlier step when the loop is guarded: a decisio
 
 - A `file` artifact is a hash-verified reference, not frozen bytes: a file changed after it was recorded is detected (its rev no longer matches, so dependents go stale), not prevented.
 - An `element` artifact's `rev` is the element's origin change id, computed by the runner.
-- A private run output is a `file` artifact a person wrote in the console (`requested_outputs`). The runner writes it to `executions/<run>/outputs/<slug>/<name>`, where `name` is a basename of `[A-Za-z0-9._-]` (anything else becomes `-`, no leading dots) defaulting to `<slug>.md`, right before the atomic commit that completes the step, and removes it if that commit does not apply. The same changeset sets the artifact row `validated`, with that domain-relative path as `value`, its sha256 as `rev` and the completing step as `step`, so the step's required-output gate counts it as recorded by that step. Nothing is written outside `executions/<run>/` and `changes/`; publishing the output where the procedure declares it is a later decision of the person.
+- A private run output is a `file` artifact a person wrote in the console (`requested_outputs`). The runner writes it to `runs/<run>/outputs/<slug>/<name>`, where `name` is a basename of `[A-Za-z0-9._-]` (anything else becomes `-`, no leading dots) defaulting to `<slug>.md`, right before the atomic commit that completes the step, and removes it if that commit does not apply. The same changeset sets the artifact row `validated`, with that domain-relative path as `value`, its sha256 as `rev` and the completing step as `step`, so the step's required-output gate counts it as recorded by that step. Nothing is written outside `runs/<run>/` and `changes/`; publishing the output where the procedure declares it is a later decision of the person.
 - A `changeset` artifact is a multi-element output whose `value` is the changeset path: `produced` while it is proposed, `validated` when it is applied, `rejected` when it is rejected.
 
 ### Closing
@@ -289,13 +289,13 @@ After its terminal `state`, the run is closed with the `close_model` change; a c
 
 A closed run is a record, so it can be cited as evidence (`<run id>@<step-slug>`), like a source; an open run cannot (CITATION_NOT_CLOSED). The run context a step's changesets carry (`run:: <run-id>@<step-slug>`) is what makes "what did this step produce" a run-scoped read of the change log.
 
-## Procedure Execution
+## Procedure Run
 
 ### Summary
 The header of one run of a procedure: what runs, the definition revision it follows, its parameters, its write counter and its state.
 
 ### Description
-A Procedure Execution is the root element of a run's instance model, stored under `executions/{slug}/`. It carries `procedure`, `def_rev`, `params`, `seq` and `state`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `state`.
+A Procedure Run is the root element of a run's instance model, stored under `runs/{slug}/`. It carries `procedure`, `def_rev`, `params`, `seq` and `state`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `state`.
 
 ### Methodologies
 **State Machine Execution**
@@ -349,13 +349,13 @@ The completing step is recorded on the row, so a required-output gate counts onl
 `Which artifacts went stale after this source changed?`
 `Where is the output this step wrote?`
 
-## Input
+## Run Input
 
 ### Summary
 A computed or entered input the run recorded, with its value and revision.
 
 ### Description
-An Input is one row per input name. It freezes what a step read when it ran, so a later change to that input is detectable against the recorded revision instead of silently altering the run.
+A Run Input is one row per input name. It freezes what a step read when it ran, so a later change to that input is detectable against the recorded revision instead of silently altering the run.
 
 ### Methodologies
 **Input Freezing**
@@ -387,28 +387,28 @@ A request whose `base_seq` no longer matches the run's `seq` is marked `stale` r
 
 ## Template
 
-### Level 3 Execution Template
+### Level 3 Run Template
 
 ```markdown
 ---
 spec_version: "V_0-5-0"
 level: 3
 parent_spec:
-  name: executions
-  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/executions/spec_NN.md"
-blueprint_version: "V_0-7-4"
+  name: runs
+  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
+blueprint_version: "V_0-8-0"
 status: active
 ---
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
   * [[Step Run]]
   * [[Run Artifact]]
 
-# NN Procedure Execution
+# NN Procedure Run
 
-## NN Procedure Execution: <title>
+## NN Procedure Run: <title>
 procedure:: <model>@<element>
 def_rev:: <version>
 params:: {json}

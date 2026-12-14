@@ -96,7 +96,7 @@ function makeCandidate({ version = VERSION } = {}) {
 }
 
 /**
- * A packaging run under executions/, in the shape `procedure_record` writes it (one test below
+ * A packaging run under runs/, in the shape `procedure_record` writes it (one test below
  * records a real one through the engine, so this shape is checked against it).
  */
 function recordRun({
@@ -107,7 +107,7 @@ function recordRun({
   showcase = true,
   procedure = 'bluepriNNt:domainn/procedures/package_domain_as_blueprint_procedures_NN.md',
 }) {
-  const dir = join(domain, 'executions', run)
+  const dir = join(domain, 'runs', run)
   mkdirSync(join(dir, 'outputs', 'package-report'), { recursive: true })
   mkdirSync(join(dir, 'outputs', 'showcase-report'), { recursive: true })
   writeFileSync(
@@ -119,11 +119,11 @@ function recordRun({
     ? `\n## NN Step Run: Showcase Check\nslug:: showcase-check\nstatus:: done\nattempt:: 1\n`
     : ''
   const showcaseArtifact = showcase
-    ? `\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: executions/${run}/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`
+    ? `\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: runs/${run}/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`
     : ''
   writeFileSync(
-    join(dir, `${run}_executions_NN.md`),
-    `---\nlevel: 3\ntitle: "${run}"\nclosed: true\n---\n\n# NN Procedure Execution\n## NN Procedure Execution: ${run}\nslug:: ${run}\nprocedure:: ${procedure}\nparams:: ${JSON.stringify(JSON.stringify({ name }))}\nseq:: 8\nstate:: ${state}\n\n# NN Step Run\n\n## NN Step Run: Generate and Verify the Package\nslug:: generate-and-verify-the-package\nstatus:: done\nattempt:: 1\nnext:: showcase-check\n${showcaseRows}\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: executions/${run}/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n${showcaseArtifact}`,
+    join(dir, `${run}_runs_NN.md`),
+    `---\nlevel: 3\ntitle: "${run}"\nclosed: true\n---\n\n# NN Procedure Run\n## NN Procedure Run: ${run}\nslug:: ${run}\nprocedure:: ${procedure}\nparams:: ${JSON.stringify(JSON.stringify({ name }))}\nseq:: 8\nstate:: ${state}\n\n# NN Step Run\n\n## NN Step Run: Generate and Verify the Package\nslug:: generate-and-verify-the-package\nstatus:: done\nattempt:: 1\nnext:: showcase-check\n${showcaseRows}\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: runs/${run}/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n${showcaseArtifact}`,
   )
 }
 
@@ -486,7 +486,7 @@ test('mixed-case bluepriNNt preserves canonical directory name and versions.json
   )
 
   // Record a passing packaging run in mixedDomain.
-  const runDir = join(mixedDomain, 'executions', 'pkg-mixed')
+  const runDir = join(mixedDomain, 'runs', 'pkg-mixed')
   mkdirSync(join(runDir, 'outputs', 'package-report'), { recursive: true })
   mkdirSync(join(runDir, 'outputs', 'showcase-report'), { recursive: true })
   writeFileSync(
@@ -495,8 +495,8 @@ test('mixed-case bluepriNNt preserves canonical directory name and versions.json
   )
   writeFileSync(join(runDir, 'outputs', 'showcase-report', 'showcase-report.md'), 'shown\n')
   writeFileSync(
-    join(runDir, 'pkg-mixed_executions_NN.md'),
-    `---\nlevel: 3\ntitle: "pkg-mixed"\nclosed: true\n---\n\n# NN Procedure Execution\n## NN Procedure Execution: pkg-mixed\nslug:: pkg-mixed\nprocedure:: bluepriNNt:domainn/procedures/package_domain_as_blueprint_procedures_NN.md\nparams:: ${JSON.stringify(JSON.stringify({ name: bpName }))}\nseq:: 8\nstate:: completed\n\n# NN Step Run\n\n## NN Step Run: Showcase Check\nslug:: showcase-check\nstatus:: done\nattempt:: 1\n\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: executions/pkg-mixed/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: executions/pkg-mixed/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`,
+    join(runDir, 'pkg-mixed_runs_NN.md'),
+    `---\nlevel: 3\ntitle: "pkg-mixed"\nclosed: true\n---\n\n# NN Procedure Run\n## NN Procedure Run: pkg-mixed\nslug:: pkg-mixed\nprocedure:: bluepriNNt:domainn/procedures/package_domain_as_blueprint_procedures_NN.md\nparams:: ${JSON.stringify(JSON.stringify({ name: bpName }))}\nseq:: 8\nstate:: completed\n\n# NN Step Run\n\n## NN Step Run: Showcase Check\nslug:: showcase-check\nstatus:: done\nattempt:: 1\n\n# NN Run Artifact\n\n## NN Run Artifact: Package Report\nslug:: package-report\nkind:: file\nstatus:: validated\nvalue:: runs/pkg-mixed/outputs/package-report/package-report.md\nrev:: 00\nstep:: generate-and-verify-the-package\n\n## NN Run Artifact: Showcase Report\nslug:: showcase-report\nkind:: file\nstatus:: validated\nvalue:: runs/pkg-mixed/outputs/showcase-report/showcase-report.md\nrev:: 00\nstep:: showcase-check\n`,
   )
 
   const oldArchive = `${slug}_V_0-37-0.zip`

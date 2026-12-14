@@ -11,7 +11,7 @@ import * as publishRenderTool from '../src/tools/publish-render.js'
  */
 
 const ARGS = {
-  path: 'executions/demo-run/outputs/sheet/sheet_V_1-0-0.md',
+  path: 'runs/demo-run/outputs/sheet/sheet_V_1-0-0.md',
   run: 'no-such-run',
   step: 'render',
 }

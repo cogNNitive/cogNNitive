@@ -123,8 +123,8 @@ parent_spec:
 knowledge_version: V_0-1-0
 title: Ingest Pipeline Stepper
 ---
-# NN Work
-## NN Work: Step 1
+# NN Step
+## NN Step: Step 1
 next:: Step 2
 `,
       'artifacts_NN.md': `---

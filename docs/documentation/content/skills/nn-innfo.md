@@ -3,7 +3,7 @@
 `nn-innfo` is the authoring, editing, and validation skill for **iNNfo** knowledge. It guides an
 agent through creating and maintaining `*_NN.md` documents — both the Level-2 bluepriNNts that
 define a domain schema and the Level-3 kNNowledge documents that instantiate it — and it owns the
-canonical **Procedure Execution Protocol** that every other skill delegates to.
+canonical **Procedure Run Protocol** that every other skill delegates to.
 
 ## The `nn-mcp` dependency
 
@@ -86,7 +86,7 @@ impact with a one-click fix.
 
 ## Procedure execution
 
-`nn-innfo` owns the canonical **Procedure Execution Protocol**: discovery from the active
+`nn-innfo` owns the canonical **Procedure Run Protocol**: discovery from the active
 document's `## NN Procedure:` sections, bluepriNNt `procedures:` frontmatter, and
 `procedures/*_NN.md`; step ordering from the `next::` chain; output routing to `artifacts/`; and
 delegation to the owning skill when a step declares an NN Tool or embedded skill. Other skills link

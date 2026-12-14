@@ -18,14 +18,14 @@ summary:: A step declared third that skips the row below it, so its edge crosses
 If the list follows the Markdown, an edge can point over a row it does not enter. If the
 list follows the graph, the rows stop matching the document. Only one can be true.
 
-### NN Work: Checklist Step
+### NN Step: Checklist Step
 slug:: order-checklist
 step_type:: task
 executor:: human
 next:: @order-optional-scan
 The first step a person does, written first.
 
-### NN Work: Optional Scan
+### NN Step: Optional Scan
 slug:: order-optional-scan
 step_type:: decision
 executor:: engine
@@ -33,7 +33,7 @@ decision:: Is a scan needed?
 next:: [@order-collect, @order-finish]
 Written second and reads second, so this one agrees with the document.
 
-### NN Work: Finish Early
+### NN Step: Finish Early
 slug:: order-finish
 step_type:: task
 executor:: agent
@@ -41,14 +41,14 @@ next:: @order-sign
 Declared third. It skips `order-collect`: it only runs when the scan was skipped, so its
 edge has to travel over the row below without entering it.
 
-### NN Work: Collect
+### NN Step: Collect
 slug:: order-collect
 step_type:: task
 executor:: engine
 next:: @order-sign
 Declared fourth, reached only when the scan ran. Both branches land on `order-sign`.
 
-### NN Work: Sign
+### NN Step: Sign
 slug:: order-sign
 step_type:: task
 executor:: human

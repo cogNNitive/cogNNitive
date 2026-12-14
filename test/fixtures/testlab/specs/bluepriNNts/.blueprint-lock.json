@@ -7,31 +7,31 @@
       "commit": "8f450b7dbb8a68a4a510e4a76f5c7ae093bc4201",
       "distribution_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures",
       "digests": {
-        "assets/console-sheet-procedure-card.js": "19030aeca0895348f636446a3133cf9562fc318540dfc0ea2bb7be0f48881b36",
-        "assets/console-sheet-step.js": "6e7e9ce61d43f584b995dbdb36e1da9fe033a07e5af695ebc295e42f4579559a",
-        "assets/console-view-procedure.css": "d7be5e1c4d59f9f4457bce80c408bd32056161b5fa2ff3de057ca9d2031fd4dd",
-        "assets/console-view-procedure.js": "25b450f21bcc30968c3ad523f8d9557b2b09f505cc40df2c70446cb13f26282f",
-        "blueprint.json": "0731078a1d46331263d02457a219676e4d17281e420e4ca5163a9b96d724865f",
-        "procedures/document_sop_procedures_NN.md": "f0089e59358e22f80bf1a94633d85ece993579dc97b771b92b644c030ec9c2f1",
-        "procedures/generate_document_from_template_procedures_NN.md": "cc0d5ed5537bdcb994df06dffcaca3a698f9a33e0948ea53a114f7fe0dd1288a",
-        "procedures/tests/reconcile_artifact_feedback_procedures_NN.md": "b8835778f254e92b6ab17b613c0f0d48f60064e2a63c3e5b38a66dbeb631d919",
-        "procedures/tests/upgrade_and_migrate_legacy_workspace_procedures_NN.md": "118bd687beef5542ddabf7f0a59c7469ef25f32028577649887344695e7cc4f7",
-        "procedures/usage_procedures_NN.md": "5fc40e49d46186b2af3a3e4a54108dfda9d8e8cc1d0bc900f4a74c888248d038",
-        "spec_NN.md": "c10d2fdcd3d0faaa9bffdf92f31c6d4cf3e095b0e14998903611527138982ea8",
+        "assets/console-sheet-procedure-card.js": "e6dcc27d7d67c7516ed55472225f8d503cfa027fc23e77b8802c9c8b49bfdf64",
+        "assets/console-sheet-step.js": "0742a9aeb55e8e16ef5f7e7678252d80488b604d95030b3faed43de69760892c",
+        "assets/console-view-procedure.css": "2b89278a5ed41503f3cc45f10cf7a7ee94578d2c8020a138274abb2f5c078b31",
+        "assets/console-view-procedure.js": "c30f2b1173cd56297b1c57e9296c72cc3490cf800082633f7d92d7a8b132f6c2",
+        "blueprint.json": "9feb6b0b9578fe36e642d5999bb9f40d3e61e3e35753a5a5d695c152d3da6aa0",
+        "procedures/document_sop_procedures_NN.md": "76875c78ae35b03f121587a1bf02c24a63cb1c3611dd90a4530b1d4512a6ca58",
+        "procedures/generate_document_from_template_procedures_NN.md": "433da64c0fae472babdda641cb23cccd33346631a85ba330605dd1b8fb5b96b7",
+        "procedures/tests/reconcile_artifact_feedback_procedures_NN.md": "74e4b35d0ec95b4d9f61ee6825283fcdb0ffec8ce1e9b90123afdec177035744",
+        "procedures/tests/upgrade_and_migrate_legacy_workspace_procedures_NN.md": "765fb69da9c7607f00fbe456c2156b74a97173f715a9d2f05cec2fb3c9636ee5",
+        "procedures/usage_procedures_NN.md": "12021826494457d151e6399a4e7307d870d039d5a772e0bcb880b9e4d120de1c",
+        "spec_NN.md": "64a49bd42cee4f4d509308f2a2b38d6b95cabdfb727ef6bbb2b03920332c1d67",
         "versions.json": "d3c8b7c7866d9e68390a9e62ed7ed2cfe95561d24470f595741825a9dada6899"
       }
     },
-    "executions": {
+    "runs": {
       "version": "V_0-8-0",
       "tag": "blueprints-v0.154.1",
       "commit": "8f450b7dbb8a68a4a510e4a76f5c7ae093bc4201",
-      "distribution_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/executions",
+      "distribution_url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs",
       "digests": {
-        "assets/console-sheet-procedure-execution.js": "0320801b690ea08bc00cd03d317187224679dea40b14b53c212a300e62a0b00d",
-        "assets/console-sheet-step-run.js": "706ce15d23d50c442879758ed3c2639cb3cf3b0d49f67ed46d0fdae36bea1000",
-        "blueprint.json": "6aefabe8cbacfaebb19d6d403c5c44f55ba6def35ae78c000b42230c8991fbb8",
-        "spec_NN.md": "b5d355e3201b5ca443b3f643d17e886706c4da89484cde19aa8352bc5279c490",
-        "versions.json": "8ceecc85b6f0bfb89bff225498a6a0017c5632c1e326442253a38493c1b336cd"
+        "assets/console-sheet-step-run.js": "5b1071272becc1c28358e470cbc72816c55299281f036ca59679298aeaeb1201",
+        "blueprint.json": "9f84abf7f36abcea64b8213f77d71f29a55b05073d7d42c0a79e29edd1debf8c",
+        "spec_NN.md": "ad8803e8606753f0450aad6daed81ef50036a5efcd6482081c788480cb13af48",
+        "versions.json": "8ceecc85b6f0bfb89bff225498a6a0017c5632c1e326442253a38493c1b336cd",
+        "assets/console-sheet-procedure-run.js": "47e14743e312dd5c40e65aba1aaf125d0b3b8cbd87501aa5f71cc60f3b6603a5"
       }
     }
   }

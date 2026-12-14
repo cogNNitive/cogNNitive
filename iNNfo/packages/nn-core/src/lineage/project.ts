@@ -328,10 +328,10 @@ interface RunArtifactRow {
 }
 
 /**
- * Every `Run Artifact` row the runs under `executions/` record. The run id is the model
- * id of the instance (`executions/{id}/{id}_executions_NN.md`), the step is the row's own
+ * Every `Run Artifact` row the runs under `runs/` record. The run id is the model
+ * id of the instance (`runs/{id}/{id}_runs_NN.md`), the step is the row's own
  * `step::` when it carries one, and a private output the runner wrote is readable from
- * its own path. Rows of a run model that is not a `Procedure Execution` are ignored.
+ * its own path. Rows of a run model that is not a `Procedure Run` are ignored.
  */
 function runArtifactRows(
   live: ReadonlyArray<{ path: string; content: string }>,
@@ -344,7 +344,7 @@ function runArtifactRows(
     const parsed = parsedKnowledgeOf(parses, file.path, file.content)
     const fm = (parsed.frontmatter ?? {}) as Record<string, unknown>
     const elements = [...parsed.elements.entries()]
-    const runElement = elements.find(([concept]) => /^procedure[\s_]*execution$/i.test(concept))
+    const runElement = elements.find(([concept]) => /^procedure[\s_]*run$/i.test(concept))
     const artifactElements = elements.filter(([concept]) => /^run[\s_]*artifact$/i.test(concept))
     if (!runElement || artifactElements.length === 0) continue
     const runRow = runElement[1][0]

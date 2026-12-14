@@ -73,8 +73,8 @@ describe('Metaschema (Self-Description)', () => {
       'bluepriNNts/blank/spec_NN.md',
       'bluepriNNts/changes/spec_NN.md',
       'bluepriNNts/domaiNN/spec_NN.md',
-      'bluepriNNts/executions/spec_NN.md',
       'bluepriNNts/procedures/spec_NN.md',
+      'bluepriNNts/runs/spec_NN.md',
       'bluepriNNts/sidecar/spec_NN.md',
       'bluepriNNts/sources/spec_NN.md',
     ]

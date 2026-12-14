@@ -331,16 +331,16 @@ field:: other
         '## NN Procedure: Master',
         'slug:: master',
         '',
-        '### NN Work: Plan',
+        '### NN Step: Plan',
         'slug:: plan',
         'call:: planning_procedures_NN.md',
         'next:: @gone',
         '',
-        '### NN Work: Gone',
+        '### NN Step: Gone',
         'slug:: gone',
         'call:: missing_procedures_NN.md',
         '',
-        '### NN Work: Slot',
+        '### NN Step: Slot',
         'slug:: slot',
         'call:: {post_step}',
         '',
@@ -348,7 +348,7 @@ field:: other
       fs.writeFileSync(caller, callerText)
       fs.writeFileSync(
         path.join(k, 'planning_procedures_NN.md'),
-        '# NN Procedure\n## NN Procedure: Planning\nslug:: pmbok-planning\n\n### NN Work: A\nslug:: a\n',
+        '# NN Procedure\n## NN Procedure: Planning\nslug:: pmbok-planning\n\n### NN Step: A\nslug:: a\n',
       )
       // A hydrated package is refreshed by hydration, never by this rewrite.
       const packaged = path.join(pkg, 'x_procedures_NN.md')
@@ -406,6 +406,67 @@ field:: other
       ])
       assert.strictEqual(fs.readFileSync(callerTwo, 'utf8'), 'call:: planning_procedures_NN.md\n')
       console.log('✔ rewriteProcedureCalls names each called procedure by its Procedure slug')
+    }
+
+    // 4-bis. rewriteProcedureSteps rewrites Work -> Step and work-* -> step-* (#1535)
+    {
+      const { rewriteProcedureSteps } = require('./migrate-domain.js')
+      const dir = path.join(tmpRoot, 'domain-steps')
+      const k = path.join(dir, 'kNNowledge')
+      const pkg = path.join(dir, 'specs', 'bluepriNNts', 'procedures', 'procedures')
+      fs.mkdirSync(k, { recursive: true })
+      fs.mkdirSync(pkg, { recursive: true })
+      const procFile = path.join(k, 'review_procedures_NN.md')
+      const legacyText = [
+        '---',
+        'parent_spec: procedures',
+        '---',
+        '# NN Procedure',
+        '## NN Procedure: Review',
+        'slug:: review',
+        '',
+        '# NN Work',
+        '### NN Work: Draft',
+        'slug:: draft',
+        '',
+        '# NN matrices: work-roles, work-tools, work-artifacts',
+        '## work-roles matrix',
+        '',
+        '## work-tools matrix',
+        '',
+        '## work-artifacts matrix',
+        '',
+      ].join('\n')
+      fs.writeFileSync(procFile, legacyText)
+      const pkgProc = path.join(pkg, 'shipped_procedures_NN.md')
+      fs.writeFileSync(pkgProc, '### NN Work: Keep\nslug:: keep\n')
+
+      const dry = await rewriteProcedureSteps(dir, { dryRun: true })
+      assert.strictEqual(dry.scanned, 1)
+      assert.strictEqual(dry.rewritten.length, 1)
+      assert.strictEqual(fs.readFileSync(procFile, 'utf8'), legacyText, 'dryRun must not write')
+
+      const cliDry = runCli(['--domain-dir', dir, '--procedure-steps', '--json'])
+      assert.strictEqual(cliDry.status, 0, cliDry.stderr)
+      assert.strictEqual(JSON.parse(cliDry.stdout).rewritten.length, 1)
+      assert.strictEqual(fs.readFileSync(procFile, 'utf8'), legacyText, 'CLI dryRun must not write')
+
+      const cliApply = runCli(['--domain-dir', dir, '--procedure-steps', '--apply', '--json'])
+      assert.strictEqual(cliApply.status, 0, cliApply.stderr)
+      const updated = fs.readFileSync(procFile, 'utf8')
+      assert.ok(updated.includes('# NN Step\n'), 'replaces # NN Work header')
+      assert.ok(updated.includes('### NN Step: Draft'), 'replaces ### NN Work: heading')
+      assert.ok(
+        updated.includes('# NN matrices: step-roles, step-tools, step-artifacts'),
+        'replaces matrix declaration list',
+      )
+      assert.ok(updated.includes('## step-roles matrix'), 'replaces work-roles matrix')
+      assert.ok(updated.includes('## step-tools matrix'), 'replaces work-tools matrix')
+      assert.ok(updated.includes('## step-artifacts matrix'), 'replaces work-artifacts matrix')
+      assert.ok(!/\bWork\b/.test(updated), 'no stray Work token left')
+      assert.strictEqual(fs.readFileSync(pkgProc, 'utf8'), '### NN Work: Keep\nslug:: keep\n')
+      assert.strictEqual((await rewriteProcedureSteps(dir, { dryRun: false })).rewritten.length, 0)
+      console.log('✔ rewriteProcedureSteps rewrites Work and work-* matrices cleanly')
     }
 
     // 4. ESM host: skill scripts must still load as CommonJS when the consuming

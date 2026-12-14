@@ -1,5 +1,5 @@
 // Issue #912 — Knowledge must skip the element types the Structure view owns.
-// The 36 header-only shells are Procedure Execution / Step Run / Change elements
+// The 36 header-only shells are Procedure Run / Step Run / Change elements
 // re-rendered empty in a view that does not own them. The rule is by element TYPE, never
 // by structure: every card has `nn-card-head` + `nn-card-collapsed-strip`, so a shape
 // classifier deletes all 93 (issue #912 measured both attempts and reverted the patch).
@@ -43,9 +43,9 @@ const MODEL = {
       {
         id: 'verify-lineage-1',
         title: 'verify-lineage-1',
-        blueprint: 'executions',
-        role: 'procedure-execution',
-        conceptNames: ['Procedure Execution', 'Step Run', 'Run Artifact'],
+        blueprint: 'runs',
+        role: 'procedure-run',
+        conceptNames: ['Procedure Run', 'Step Run', 'Run Artifact'],
       },
       {
         id: 'coverage',
@@ -57,7 +57,7 @@ const MODEL = {
   },
   elements: [
     // Execution-owned types (the shells the issue counted).
-    element('verify-lineage-1', 'verify-lineage-1', 'Procedure Execution', 'verify-lineage-1'),
+    element('verify-lineage-1', 'verify-lineage-1', 'Procedure Run', 'verify-lineage-1'),
     element('verify-lineage-1', 'open-the-domain-console', 'Step Run', 'Open the Domain Console'),
     element('verify-lineage-1', 'build-report', 'Run Artifact', 'Build Report'),
     // Content, including one whose body row the reverted structure patch removed.
@@ -73,7 +73,7 @@ describe('#912 Knowledge skips the element types of a run-recording blueprint ow
   it('renders no card for an execution-type element', () => {
     const cards = ids()
 
-    for (const type of ['Procedure Execution', 'Step Run', 'Run Artifact']) {
+    for (const type of ['Procedure Run', 'Step Run', 'Run Artifact']) {
       const expected = MODEL.elements.filter((e) => e.concept === type).map((e) => e.id)
       assert.ok(expected.length > 0)
       for (const id of expected) {
@@ -95,9 +95,9 @@ describe('#912 Knowledge skips the element types of a run-recording blueprint ow
     const renamed = JSON.parse(JSON.stringify(MODEL))
     const runModel = renamed.meta.models.find((m) => m.id === 'verify-lineage-1')
     runModel.blueprint = 'some-other-run-blueprint'
-    runModel.role = 'procedure-execution'
+    runModel.role = 'procedure-run'
     const cards = cardIds(bootConsole({ model: renamed }).document)
-    for (const type of ['Procedure Execution', 'Step Run', 'Run Artifact']) {
+    for (const type of ['Procedure Run', 'Step Run', 'Run Artifact']) {
       for (const e of renamed.elements.filter((x) => x.concept === type)) {
         assert.ok(!cards.includes(e.id), `Knowledge must not render ${type} ${e.id}`)
       }

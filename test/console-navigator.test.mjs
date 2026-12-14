@@ -105,21 +105,21 @@ it('groups the domain root by content, collections and records instead of listin
         {
           id: 'run-open',
           title: 'run-open',
-          storage: { kind: 'instance', concept: 'Procedure Execution', slug: 'run-open' },
+          storage: { kind: 'instance', concept: 'Procedure Run', slug: 'run-open' },
           structure: 'members',
           lifecycle: { field: 'state', value: 'open', terminal: false },
         },
         {
           id: 'run-done',
           title: 'run-done',
-          storage: { kind: 'instance', concept: 'Procedure Execution', slug: 'run-done' },
+          storage: { kind: 'instance', concept: 'Procedure Run', slug: 'run-done' },
           structure: 'members',
           lifecycle: { field: 'state', value: 'completed', terminal: true },
         },
         {
           id: 'run-failed',
           title: 'run-failed',
-          storage: { kind: 'instance', concept: 'Procedure Execution', slug: 'run-failed' },
+          storage: { kind: 'instance', concept: 'Procedure Run', slug: 'run-failed' },
           structure: 'members',
           lifecycle: { field: 'state', value: 'failed', terminal: true },
         },
@@ -482,7 +482,7 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   const { dom, document } = bootConsole({
     model,
     schema,
-    url: 'http://localhost/#navigator&focus=verify-lineage-1&concept=Procedure+Execution',
+    url: 'http://localhost/#navigator&focus=verify-lineage-1&concept=Procedure+Run',
   })
   const panel = document.querySelector('#nn-tab-navigator')
   const row = panel.querySelector('[data-element-table-open="verify-lineage-1@verify-lineage-1"]')
@@ -498,7 +498,7 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   assert.match(decodeURIComponent(dom.window.location.hash), /field=procedure/)
   assert.match(panel.textContent, /Address of the Procedure/)
   const conceptCrumb = [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].find((link) =>
-    link.textContent.includes('Procedure Execution'),
+    link.textContent.includes('Procedure Run'),
   )
   assert.ok(conceptCrumb)
   conceptCrumb.click()

@@ -61,7 +61,7 @@ target:: ${options.target}
 ${evidence}${sha}`
 }
 
-/** A run model with one `Run Artifact` row, shaped like `executions/{id}/{id}_executions_NN.md`. */
+/** A run model with one `Run Artifact` row, shaped like `runs/{id}/{id}_runs_NN.md`. */
 function runModel(options: {
   id: string
   slug: string
@@ -76,20 +76,20 @@ function runModel(options: {
   return `---
 level: 3
 parent_spec:
-  name: "executions"
-  url: "specs/bluepriNNts/executions/spec_NN.md"
+  name: "runs"
+  url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "${options.id}"
 ---
 
 # NN index
 
-* [[Procedure Execution]]
+* [[Procedure Run]]
   * [[Run Artifact]]
 
-# NN Procedure Execution
+# NN Procedure Run
 
-## NN Procedure Execution: ${options.id}
+## NN Procedure Run: ${options.id}
 slug:: ${options.id}
 procedure:: kNNowledge/goal_NN.md
 def_rev:: V_0-1-0
@@ -192,21 +192,21 @@ describe('the derived Artifacts view', () => {
   it('carries a validated Run Artifact row as its producer, with the run path it lives in', async () => {
     const root = await workspace({
       'kNNowledge/goal_NN.md': MODEL,
-      'executions/run-2/run-2_executions_NN.md': runModel({
+      'runs/run-2/run-2_runs_NN.md': runModel({
         id: 'run-2',
         slug: 'draft-doc',
         kind: 'file',
-        value: 'executions/run-2/outputs/draft-doc/draft.md',
+        value: 'runs/run-2/outputs/draft-doc/draft.md',
         rev: SHA_OF_DELIVERED,
         status: 'validated',
         step: 'draft',
       }),
-      'executions/run-2/outputs/draft-doc/draft.md': '# Draft\n',
+      'runs/run-2/outputs/draft-doc/draft.md': '# Draft\n',
     })
     try {
       const view = projectLineage(readLineageSnapshot(root))
       const entry = view.artifacts.find(
-        (a) => a.artifact_ref === 'executions/run-2/outputs/draft-doc/draft.md',
+        (a) => a.artifact_ref === 'runs/run-2/outputs/draft-doc/draft.md',
       )
       expect(entry).toBeDefined()
       expect(entry!.origin).toBe('run')
@@ -222,7 +222,7 @@ describe('the derived Artifacts view', () => {
   it('lists an expected Run Artifact row before its file exists, so the view is not empty', async () => {
     const root = await workspace({
       'kNNowledge/goal_NN.md': MODEL,
-      'executions/run-3/run-3_executions_NN.md': runModel({
+      'runs/run-3/run-3_runs_NN.md': runModel({
         id: 'run-3',
         slug: 'published-file',
         kind: 'file',
@@ -249,20 +249,20 @@ describe('the derived Artifacts view', () => {
   it('rejects a Run Artifact row the run never recorded a file for', async () => {
     const root = await workspace({
       'kNNowledge/goal_NN.md': MODEL,
-      'executions/run-4/run-4_executions_NN.md': runModel({
+      'runs/run-4/run-4_runs_NN.md': runModel({
         id: 'run-4',
         slug: 'draft-doc',
         kind: 'file',
-        value: 'executions/run-4/outputs/draft-doc/draft.md',
+        value: 'runs/run-4/outputs/draft-doc/draft.md',
         status: 'rejected',
         step: 'draft',
       }),
-      'executions/run-4/outputs/draft-doc/draft.md': '# Draft\n',
+      'runs/run-4/outputs/draft-doc/draft.md': '# Draft\n',
     })
     try {
       const view = projectLineage(readLineageSnapshot(root))
       const entry = view.artifacts.find(
-        (a) => a.artifact_ref === 'executions/run-4/outputs/draft-doc/draft.md',
+        (a) => a.artifact_ref === 'runs/run-4/outputs/draft-doc/draft.md',
       )
       expect(entry!.status).toBe('rejected')
     } finally {
@@ -274,7 +274,7 @@ describe('the derived Artifacts view', () => {
     const root = await workspace({
       'kNNowledge/goal_NN.md': MODEL,
       'artifacts/delivered_V_1-0-0.md': '# Delivered\n',
-      'executions/run-5/run-5_executions_NN.md': runModel({
+      'runs/run-5/run-5_runs_NN.md': runModel({
         id: 'run-5',
         slug: 'delivered',
         kind: 'file',

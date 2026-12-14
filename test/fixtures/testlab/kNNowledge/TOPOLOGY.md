@@ -35,7 +35,7 @@ the loop, which is what a real procedure would need too.
 
 ## The runs they carry
 
-`executions/` holds one run per state the view must render:
+`runs/` holds one run per state the view must render:
 
 | Run | Procedure | State | What it exercises |
 |---|---|---|---|

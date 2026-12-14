@@ -50,6 +50,7 @@ import {
   domainLayoutDiagnostics,
   type NodeDomainIndex,
 } from './domain-index.js'
+import { hasLegacyExecutionsDomain, LEGACY_EXECUTIONS_DETAIL } from './procedure-state.js'
 import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
 import { deriveNameFromUrl } from './spec.js'
 import {
@@ -655,6 +656,87 @@ async function ancestorDiagnostics(rootDir: string): Promise<LayoutDiagnostic[]>
   }))
 }
 
+async function walkProcedureFiles(dir: string, rootDir: string, out: string[]): Promise<void> {
+  let entries: import('node:fs').Dirent[]
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    const full = join(dir, entry.name)
+    const rel = relative(rootDir, full).replace(/\\/g, '/')
+    if (entry.isDirectory()) {
+      if (
+        entry.name.startsWith('.') ||
+        entry.name === 'node_modules' ||
+        rel === 'specs' ||
+        rel === 'sources' ||
+        rel === 'archive' ||
+        rel === 'staging' ||
+        rel === 'runs' ||
+        rel === 'changes'
+      ) {
+        continue
+      }
+      await walkProcedureFiles(full, rootDir, out)
+    } else if (entry.name.endsWith('_procedures_NN.md')) {
+      out.push(rel)
+    }
+  }
+}
+
+async function legacyDomainDiagnostics(
+  rootDir: string,
+  models: ReadonlyArray<{ path: string }>,
+): Promise<LayoutDiagnostic[]> {
+  const diagnostics: LayoutDiagnostic[] = []
+  const legacyPaths: string[] = []
+  if (existsSync(join(rootDir, 'executions'))) legacyPaths.push('executions')
+  if (existsSync(join(rootDir, 'specs', 'bluepriNNts', 'executions'))) {
+    legacyPaths.push('specs/bluepriNNts/executions')
+  }
+  if (hasLegacyExecutionsDomain(rootDir) && legacyPaths.length > 0) {
+    diagnostics.push({
+      code: 'LEGACY_EXECUTIONS_DOMAIN',
+      severity: 'error',
+      message: `LEGACY_EXECUTIONS_DOMAIN: ${LEGACY_EXECUTIONS_DETAIL}`,
+      paths: legacyPaths,
+    })
+  }
+  const candidatePaths = new Set<string>(models.map((m) => m.path.replace(/\\/g, '/')))
+  const procFiles: string[] = []
+  await walkProcedureFiles(rootDir, rootDir, procFiles)
+  for (const p of procFiles) candidatePaths.add(p)
+
+  const workProcedurePaths: string[] = []
+  for (const rel of candidatePaths) {
+    if (
+      rel.startsWith('specs/') ||
+      rel.startsWith('sources/') ||
+      rel.startsWith('archive/') ||
+      rel.startsWith('staging/')
+    )
+      continue
+    const text = await readFile(join(rootDir, rel), 'utf-8').catch(() => null)
+    if (!text || !text.includes('Work')) continue
+    const parsed = parseKnowledge(text)
+    if ((parsed.elements.get('Work') ?? []).length > 0) {
+      workProcedurePaths.push(rel)
+    }
+  }
+  if (workProcedurePaths.length > 0) {
+    diagnostics.push({
+      code: 'LEGACY_WORK_STEP',
+      severity: 'error',
+      message:
+        'LEGACY_WORK_STEP: Procedure document(s) use retired "NN Work:" steps instead of "NN Step:". For standalone procedures with no run history, run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps --apply`. For domains with run history, run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>`.',
+      paths: workProcedurePaths,
+    })
+  }
+  return diagnostics
+}
+
 export async function checkWorkspace(
   rootDir: string,
   options: CheckWorkspaceOptions = {},
@@ -714,6 +796,7 @@ export async function checkWorkspace(
   const layoutDiagnostics = [
     ...(await domainLayoutDiagnostics(rootDir, { index })).diagnostics,
     ...(await ancestorDiagnostics(rootDir)),
+    ...(await legacyDomainDiagnostics(rootDir, ctx.models)),
   ]
   const hydration = await hydrationDiagnostics(ctx)
   const report = {

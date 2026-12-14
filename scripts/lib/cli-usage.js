@@ -43,7 +43,7 @@ Commands:
             distributed concept created and check_domain run; only then are the zip and versions.json written.
             On failure nothing is written and the throwaway domaiNN is kept for inspection.
   publish   Deliver the candidate generate wrote; it never builds. Gate: a completed package-domain-as-blueprint
-            run under <domain>/executions/ whose package-report digest is the archive's and which recorded a
+            run under <domain>/runs/ whose package-report digest is the archive's and which recorded a
             passing showcase check (GATE_NOT_PASSED otherwise; no flag skips it). Also refuses NO_CANDIDATE,
             DIGEST_MISMATCH, VERSION_EXISTS and PACKAGE_MISMATCH.
             --to curated: needs gh (GH_UNAVAILABLE otherwise); clones cogNNitive/cogNNitive_blueprints, commits

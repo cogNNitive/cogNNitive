@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { scaffoldBodyFromSchema } from './knowledge.js'
 
-/** The executions shape: a distributed run root and an append-only event log. */
+/** The runs shape: a distributed run root and an append-only event log. */
 const schema = {
   concepts: [
     {
-      name: 'Procedure Execution',
+      name: 'Procedure Run',
       type: 'list',
       storage: { mode: 'distributed' },
       fields: [{ name: 'def_rev', type: 'string' }],
@@ -23,7 +23,7 @@ const schema = {
 
 describe('scaffoldBodyFromSchema and write policies', () => {
   const body = scaffoldBodyFromSchema(schema, {
-    concept: 'Procedure Execution',
+    concept: 'Procedure Run',
     slug: 'onboard-acme',
     name: 'Onboard ACME',
   })
@@ -47,7 +47,7 @@ describe('scaffoldBodyFromSchema and write policies', () => {
   })
 
   it('seeds only the root element in an instance model, not placeholders of other mutable concepts', () => {
-    expect(body).toContain('## NN Procedure Execution: Onboard ACME')
+    expect(body).toContain('## NN Procedure Run: Onboard ACME')
     expect(body).not.toContain('## NN Note: Example Note')
     expect(body).not.toContain('body:: <string>')
   })

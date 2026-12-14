@@ -126,7 +126,7 @@ export type Role =
   | 'source'
   | 'artifact'
   | 'changeset'
-  | 'procedure-execution'
+  | 'procedure-run'
 
 /**
  * Workspace roots whose contents are never discovered, cited, or projected.
@@ -317,7 +317,7 @@ export function isUnderRootSources(path: string): boolean {
 
 /**
  * THE discovery predicate: an `_NN.md` document that is content (the `knowledge` role) or
- * the root of a run (`procedure-execution`), Level 3 with a `parent_spec`, outside every
+ * the root of a run (`procedure-run`), Level 3 with a `parent_spec`, outside every
  * excluded path. Sidecars, lineage records, catalogs, procedures, the entrypoint and specs
  * are never models: a role says what a document IS, so a new content role is added here
  * once, deliberately, instead of being picked up by an implicit fallback.
@@ -331,11 +331,11 @@ export function isModelCandidate(f: {
   if (isExcludedPath(f.path)) return false
   if (isUnderRootSources(f.path)) return false
   if (parseName(baseOf(f.path)).kind !== 'nn') return false
-  // A run-recording blueprint declares 'procedure-execution' and is still a model: the role
+  // A run-recording blueprint declares 'procedure-run' and is still a model: the role
   // names what a document IS, never whether it is content. Only shapes that are not
   // standalone documents are excluded.
   const role = roleOf({ path: f.path, parentSpecName: parentSpecNameOf(f.frontmatter) })
-  return role === 'knowledge' || role === 'procedure-execution'
+  return role === 'knowledge' || role === 'procedure-run'
 }
 
 /**
@@ -357,7 +357,7 @@ export function isModelCandidate(f: {
 const ROOT_SOURCES_CONTENT_ROLES: ReadonlySet<string> = new Set([
   'knowledge',
   'procedure',
-  'procedure-execution',
+  'procedure-run',
 ])
 
 export function isConsoleModel(f: { path: string; frontmatter: Record<string, unknown> }): boolean {

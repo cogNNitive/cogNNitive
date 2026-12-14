@@ -1,10 +1,16 @@
-import { fail, foldStoredRun, readRun } from './procedure-state.js'
+import {
+  fail,
+  foldStoredRun,
+  hasLegacyExecutionsDomain,
+  LEGACY_EXECUTIONS_DETAIL,
+  readRun,
+} from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { buildNodeDomainIndex } from './domain-index.js'
 import type { StepRequestRow } from '@cognnitive/nn-core'
 
 /**
- * `procedure_pending`: the queue a person fills and the runner drains (executions spec,
+ * `procedure_pending`: the queue a person fills and the runner drains (runs spec,
  * "Requests, not writes"). A request is intent, never state, so this tool only reads: it lists
  * the `Step Request` rows of one run, or of every run in the domaiNN.
  */
@@ -29,6 +35,9 @@ export async function procedurePending(
   const runArg = args['run']
   if (runArg !== undefined && (typeof runArg !== 'string' || runArg.trim() === ''))
     return fail('INVALID_ARGUMENT', 'run must be a non-empty run id when given.')
+  if (runArg === undefined && hasLegacyExecutionsDomain(root)) {
+    return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+  }
 
   const runs = runArg === undefined ? await listRuns(root) : [String(runArg).trim()]
   const requests: Array<PendingRequest & { run: string }> = []
@@ -59,12 +68,12 @@ export async function procedurePending(
   }
 }
 
-/** The run ids under `executions/`, in name order. */
+/** The run ids under `runs/`, in name order. */
 async function listRuns(root: string): Promise<string[]> {
   const { readdir } = await import('node:fs/promises')
   const { join } = await import('node:path')
   try {
-    const entries = await readdir(join(root, 'executions'), { withFileTypes: true })
+    const entries = await readdir(join(root, 'runs'), { withFileTypes: true })
     return entries
       .filter((e) => e.isDirectory())
       .map((e) => e.name)

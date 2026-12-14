@@ -26,7 +26,7 @@ summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, white
 
 It starts when: Visual files, diagrams, or mockups present in import folder.
 
-### NN Work: Discover Raw Visual Files
+### NN Step: Discover Raw Visual Files
 slug:: discover-raw-visual-files
 step_type:: task
 next:: @verify-and-deduplicate-visual-sources
@@ -38,7 +38,7 @@ tool:: @command-line-interface
 scope:: internal
 Scan sources/import/ or drop directories for visual files (.png, .jpg, .svg, .webp) that require semantic extraction.
 
-### NN Work: Verify and Deduplicate Visual Sources
+### NN Step: Verify and Deduplicate Visual Sources
 slug:: verify-and-deduplicate-visual-sources
 step_type:: decision
 next:: @extract-visual-semantics-via-vision-llm
@@ -50,7 +50,7 @@ tool:: @command-line-interface
 scope:: internal
 Compute SHA-256 hashes of visual assets to avoid re-analyzing images already registered in sources/import/ sidecars or assets/.
 
-### NN Work: Extract Visual Semantics via Vision LLM
+### NN Step: Extract Visual Semantics via Vision LLM
 slug:: extract-visual-semantics-via-vision-llm
 step_type:: task
 next:: @stage-visual-markdown-description
@@ -62,7 +62,7 @@ tool:: @vision-analysis-engine
 scope:: external
 Analyze images via Vision LLM or OCR to extract architecture components, relationships, UI elements, text annotations, and layout hierarchy in structured Markdown format.
 
-### NN Work: Stage Visual Markdown Description
+### NN Step: Stage Visual Markdown Description
 slug:: stage-visual-markdown-description
 step_type:: task
 next:: @cognitivize-visual-source-with-sidecar-provenance
@@ -74,7 +74,7 @@ tool:: @file-editor
 scope:: internal
 Stage generated Markdown description in sources/import/ and ensure the companion image is preserved or copied into assets/.
 
-### NN Work: Cognitivize Visual Source with Sidecar Provenance
+### NN Step: Cognitivize Visual Source with Sidecar Provenance
 slug:: cognitivize-visual-source-with-sidecar-provenance
 step_type:: task
 next:: @bind-visual-source-to-target-entity
@@ -86,7 +86,7 @@ tool:: @nn-sources-ingestion-engine
 scope:: internal
 Run nn-sources to cognitivize staged visual descriptions and raw images in place, generating co-located sidecars with SHA-256, dimensions, and origin metadata.
 
-### NN Work: Bind Visual Source to Target Entity
+### NN Step: Bind Visual Source to Target Entity
 slug:: bind-visual-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
@@ -98,7 +98,7 @@ tool:: @file-editor
 scope:: internal
 Add normalized visual source citations to the sources:: field of the corresponding concept element (e.g. Solutions, Features, Infrastructure) in the domain model.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 condition:: Domain model updated
@@ -197,7 +197,7 @@ slug:: workspace-maintainer
 scope:: external
 Human maintainer reviewing extracted descriptions and approving domain model changes.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -210,7 +210,7 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 | Bind Visual Source to Target Entity | Responsible | Accountable |
 | Validate Target Model | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | Vision Analysis Engine | nn-sources Ingestion Engine | File Editor | innfo-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -223,7 +223,7 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 | Bind Visual Source to Target Entity | - | - | - | - | Uses | - |
 | Validate Target Model | - | - | - | - | - | Uses |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

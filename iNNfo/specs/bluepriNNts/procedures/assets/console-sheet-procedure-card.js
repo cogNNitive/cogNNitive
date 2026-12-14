@@ -1,7 +1,7 @@
 /* procedures/assets/console-sheet-procedure-card.js - the Procedure custom sheet.
    Delegates to nnProcedureStepper.mountProcedureSheet so Definition inside the
    Procedures view and Procedure element cards inside Knowledge render the same
-   authoritative sheet (diagram spine, step list, selected Work step, and Run action). */
+   authoritative sheet (diagram spine, step list, selected Step, and Run action). */
 
 /* global registerSheet */
 registerSheet({

@@ -27,7 +27,7 @@ title: "Review Monthly Inventory"
 slug:: review-monthly-inventory
 summary:: Reconciles the last physical stock count with the monthly inventory ledger.
 
-### NN Work: Compare Counts
+### NN Step: Compare Counts
 slug:: compare-counts
 step_type:: task
 executor:: human
@@ -35,7 +35,7 @@ next:: @record-discrepancies
 
 Compare the last physical stock count to the monthly inventory ledger.
 
-### NN Work: Record Discrepancies
+### NN Step: Record Discrepancies
 slug:: record-discrepancies
 step_type:: task
 executor:: human
@@ -60,7 +60,7 @@ test(
           return (
             !rel ||
             /^\/[^/]+\.md$/.test(rel) ||
-            /^\/bluepriNNts(?:\/(?:procedures|executions|changes)(?:\/spec_NN\.md)?)?$/.test(rel)
+            /^\/bluepriNNts(?:\/(?:procedures|runs|changes)(?:\/spec_NN\.md)?)?$/.test(rel)
           )
         },
       })
@@ -254,11 +254,11 @@ test(
       assert.equal(await readFile(join(domain, definition), 'utf8'), source)
       const generated = await ok('procedure_start', { procedure: output, run: 'try-inventory-sop' })
       assert.equal(generated.state.currentStep, 'compare-counts')
-      const [runFile] = (await readdir(join(domain, 'executions/inventory-sop'))).filter((file) =>
+      const [runFile] = (await readdir(join(domain, 'runs/inventory-sop'))).filter((file) =>
         file.endsWith('_NN.md'),
       )
       assert.match(
-        await readFile(join(domain, 'executions/inventory-sop', runFile), 'utf8'),
+        await readFile(join(domain, 'runs/inventory-sop', runFile), 'utf8'),
         /^state:: completed$/m,
       )
     } finally {

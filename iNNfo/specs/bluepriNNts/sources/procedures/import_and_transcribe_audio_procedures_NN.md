@@ -22,7 +22,7 @@ summary:: Ingest unprocessed audio recordings, orchestrate speech-to-text transc
 
 Covers one intake batch from the audio files in `{import_dir}` to a validated domain model that cites their transcripts. It does not cover the external ASR tooling or the review console, and it never stages an unapproved transcript. It starts when raw audio recordings sit in the import folder or an external drop folder.
 
-### NN Work: Discover Raw Audio Files
+### NN Step: Discover Raw Audio Files
 slug:: discover-raw-audio-files
 step_type:: task
 next:: @verify-and-deduplicate-sources
@@ -35,7 +35,7 @@ command:: node -e "const fs=require('fs'),p=require('path');const [d,o]=process.
 scope:: internal
 Running the command lists every audio file under `{import_dir}` that has no same-stem transcript. The audio extensions are `.mp3`, `.wav`, `.m4a`, `.ogg`, `.flac` and `.opus`; the transcript extensions are `.txt`, `.srt`, `.vtt` and `.md`. A folder with no audio to transcribe fails the step, so an empty batch never starts.
 
-### NN Work: Verify and Deduplicate Sources
+### NN Step: Verify and Deduplicate Sources
 slug:: verify-and-deduplicate-sources
 step_type:: task
 next:: @transcribe-audio-via-external-asr
@@ -48,7 +48,7 @@ command:: node -e "const fs=require('fs'),p=require('path'),c=require('crypto');
 scope:: internal
 Running the command hashes every listed file with SHA-256. A file drops out when a sidecar under `sources/` already records its bytes as `sha256` or `media_sha256`, or when the same batch repeats it. Each queued entry carries the transcript path the next step writes, `artifacts/intake/{batch}/transcripts/<stem>.txt`, and the place it is staged, beside its audio. Nothing left to transcribe fails the step.
 
-### NN Work: Transcribe Audio via External ASR
+### NN Step: Transcribe Audio via External ASR
 slug:: transcribe-audio-via-external-asr
 step_type:: task
 next:: @review-the-transcripts
@@ -60,7 +60,7 @@ executor:: agent
 scope:: external
 Convert each queued recording to 16 kHz mono WAV, in chunks when the file is long. Transcribe the speech with the external ASR engine, such as faster-whisper, the Whisper API or whisper.cpp. Write nothing to the import folder at this stage.
 
-### NN Work: Review the Transcripts
+### NN Step: Review the Transcripts
 slug:: review-the-transcripts
 step_type:: decision
 next:: [@stage-transcriptions-with-media-link, @record-the-rejected-batch]
@@ -71,7 +71,7 @@ decision:: Are the transcripts in artifacts/intake/{batch}/transcripts/ faithful
 scope:: internal
 Read each transcript against its recording. A transcript faithful enough to stand as a citable source earns `approve`; anything less earns `reject`. Approval, performed by the Workspace Maintainer, is the only path into the import folder. A rejected batch leaves the domaiNN untouched, and a corrected batch starts a new run.
 
-### NN Work: Stage Transcriptions with Media Link
+### NN Step: Stage Transcriptions with Media Link
 slug:: stage-transcriptions-with-media-link
 step_type:: task
 next:: @cognitivize-the-staged-transcripts
@@ -85,7 +85,7 @@ command:: node -e "const fs=require('fs');const [q,o]=process.argv.slice(1);cons
 scope:: internal
 Running the command copies every approved `.txt` transcript into the import folder beside its audio, under the audio's base name. An existing file of that name is never overwritten. A queued entry whose transcript is missing fails the step.
 
-### NN Work: Cognitivize the Staged Transcripts
+### NN Step: Cognitivize the Staged Transcripts
 slug:: cognitivize-the-staged-transcripts
 step_type:: task
 next:: @bind-normalized-source-to-target-entity
@@ -97,7 +97,7 @@ executor:: agent
 scope:: internal
 Cognitivize every staged transcript in place through the nn-sources scanner, with `--scan` or `--cognitivize <file>`. The MCP `cognitivize` tool reaches the same scanner. Each transcript gains a co-located sidecar recording `source_file`, `sha256` and `normalized_at`. The raw audio stays untouched.
 
-### NN Work: Bind Normalized Source to Target Entity
+### NN Step: Bind Normalized Source to Target Entity
 slug:: bind-normalized-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
@@ -109,7 +109,7 @@ executor:: agent
 scope:: internal
 Cite the transcript source path in the `sources::` field of the target element, through a proposed changeset. An ambiguous entity mapping is confirmed with the Workspace Maintainer before that changeset applies.
 
-### NN Work: Validate Target Model
+### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
 input:: @updated-domain-model
@@ -120,7 +120,7 @@ executor:: agent
 scope:: internal
 Run `validate_knowledge` on the target model. A broken reference or a schema violation blocks the run.
 
-### NN Work: Record the Rejected Batch
+### NN Step: Record the Rejected Batch
 slug:: record-the-rejected-batch
 step_type:: task
 condition:: outcome == reject
@@ -237,7 +237,7 @@ slug:: workspace-maintainer
 scope:: external
 Human owner reviewing transcripts, confirming entity mappings, and approving model changes.
 
-# NN matrices: work-roles matrix
+# NN matrices: step-roles matrix
 
 | Work \ Roles | iNNfo Agent | Workspace Maintainer |
 | :--- | :---: | :---: |
@@ -252,7 +252,7 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 | Validate Target Model | Responsible | Informed |
 | Record the Rejected Batch | Responsible | Informed |
 
-# NN matrices: work-tools matrix
+# NN matrices: step-tools matrix
 
 | Work \ Tools | AI Agent | Command Line Interface | ASR Transcription Engine | Console | nn-sources Scanner | File Editor | nn-mcp |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -267,7 +267,7 @@ Human owner reviewing transcripts, confirming entity mappings, and approving mod
 | Validate Target Model | - | - | - | - | - | - | Uses |
 | Record the Rejected Batch | Uses | - | - | - | - | - | - |
 
-# NN matrices: work-artifacts matrix
+# NN matrices: step-artifacts matrix
 
 | Work \ Artifact | Unprocessed Audio List | Verified Audio Ingestion Queue | Raw Transcript and Subtitles | Staged Source Import Files | Cognitivized Transcript Sources | Updated Domain Model | Verified Target Domain Model | Rejected Batch Note |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

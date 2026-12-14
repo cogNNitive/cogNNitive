@@ -10916,7 +10916,7 @@ pre.nn-file-preview-code {
   color: #7dd3fc;
 }
 
-/* ---- Step Request queue (procedure runner, executions spec "Requests, not writes") ---- */
+/* ---- Step Request queue (procedure runner, runs spec "Requests, not writes") ---- */
 .proc-run-requests {
   display: flex;
   flex-direction: column;
@@ -12266,7 +12266,7 @@ table.proc-artifacts-table tbody tr:hover {
   margin: 0 0 10px;
 }
 
-/* Pages of one procedure: Steps & flow and its Executions, as a small underline strip
+/* Pages of one procedure: Steps & flow and its Runs, as a small underline strip
    under the action row. Rendered by renderProcedurePageTabs. */
 .proc-page-tabs {
   display: flex;
@@ -12308,7 +12308,7 @@ table.proc-artifacts-table tbody tr:hover {
   line-height: 1.25;
 }
 
-.proc-all-executions {
+.proc-all-runs {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
@@ -12460,7 +12460,7 @@ table.proc-artifacts-table tbody tr:hover {
   font-size: var(--nn-text-body);
 }
 .proc-navigator-search,
-.proc-all-executions-search {
+.proc-all-runs-search {
   box-sizing: border-box;
   width: 100%;
   margin-bottom: 10px;
@@ -12555,18 +12555,18 @@ table.proc-artifacts-table tbody tr:hover {
 .proc-explorer-content > .proc-top {
   align-items: center;
 }
-.proc-all-executions {
+.proc-all-runs {
   min-width: 0;
   padding: 0 4px;
 }
-.proc-all-executions-title {
+.proc-all-runs-title {
   margin: 0 0 4px;
 }
-.proc-all-executions-help {
+.proc-all-runs-help {
   margin: 0 0 14px;
   color: var(--muted, #667085);
 }
-.proc-all-executions-table {
+.proc-all-runs-table {
   min-width: 0;
 }
 .proc-run-list {
@@ -13170,7 +13170,7 @@ button.proc-run.active {
 .nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
 .nn-navigator-sheet-heading + .nn-navigator-row { margin-top: 16px; }
 
-/* ---------- Shared Procedure & Execution Custom Sheets (spine + list + step panel) ---------- */
+/* ---------- Shared Procedure & Run Custom Sheets (spine + list + step panel) ---------- */
 .nn-proc-sheet {
   --ptv-row: 44px;
   --ptv-rail: 168px;
@@ -13569,12 +13569,12 @@ button.proc-run.active {
 .ptv-link-btn:hover {
   background: color-mix(in srgb, var(--nn-concept-8, #6366f1) 10%, transparent);
 }
-.ptv-proc-executions-section {
+.ptv-proc-runs-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.ptv-proc-executions-section .ptv-search {
+.ptv-proc-runs-section .ptv-search {
   font: inherit;
   font-size: var(--nn-text-small);
   padding: 6px 10px;

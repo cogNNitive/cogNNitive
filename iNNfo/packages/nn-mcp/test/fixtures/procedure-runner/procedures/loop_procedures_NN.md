@@ -12,14 +12,14 @@ title: "Loop"
 ## NN Procedure: Loop
 slug:: loop-procedure
 
-### NN Work: Draft
+### NN Step: Draft
 slug:: draft
 step_type:: task
 executor:: agent
 next:: @review
 output:: @draft-doc
 
-### NN Work: Review
+### NN Step: Review
 slug:: review
 step_type:: decision
 executor:: human
@@ -28,13 +28,13 @@ max_attempts:: 2
 input:: @draft-doc
 next:: [@publish, @redraft]
 
-### NN Work: Publish
+### NN Step: Publish
 slug:: publish
 step_type:: task
 executor:: agent
 condition:: outcome == approve
 
-### NN Work: Redraft
+### NN Step: Redraft
 slug:: redraft
 step_type:: task
 executor:: agent

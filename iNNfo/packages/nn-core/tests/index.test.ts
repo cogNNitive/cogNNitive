@@ -191,8 +191,8 @@ describe('validator', () => {
     '  url: "https://example.com/procedures"',
     '---',
     '',
-    '# NN Work',
-    '## NN Work: Step One',
+    '# NN Step',
+    '## NN Step: Step One',
     'step_type:: task',
     '',
   ].join('\n')

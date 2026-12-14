@@ -35,7 +35,7 @@ export async function openSession({ procedures = {}, blueprints = [] } = {}) {
       join(domain, 'domaiNN_NN.md'),
       '---\ntitle: Session probe\n---\n# Session probe\n',
     )
-    const wanted = new Set(['procedures', 'executions', 'changes', ...blueprints])
+    const wanted = new Set(['procedures', 'runs', 'changes', ...blueprints])
     await cp(specs, join(domain, 'specs'), {
       recursive: true,
       filter: (path) => {
