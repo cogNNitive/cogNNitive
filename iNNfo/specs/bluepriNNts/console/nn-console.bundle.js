@@ -31410,6 +31410,47 @@ if (typeof window !== 'undefined') {
     return ''
   }
 
+  /**
+   * The artifact a `[[artifact]] validated` guard waits on, by its readable name: the declared
+   * name of the artifact (the guard names it by slug or by name), else its slug as words.
+   * '' when the condition is not an artifact guard.
+   */
+  function artifactGuardName(condition, artifacts) {
+    var m = /^(?:\[\[([^\]]+)\]\]|@([\w-]+))\s+validated$/.exec(String(condition || '').trim())
+    if (!m) return ''
+    var ref = (m[1] || m[2]).trim()
+    var defs = artifacts || {}
+    if (defs[ref] && defs[ref].name) return defs[ref].name
+    var named = Object.keys(defs).filter(function (k) {
+      return String(defs[k].name || '').toLowerCase() === ref.toLowerCase()
+    })[0]
+    if (named) return defs[named].name
+    return ref
+      .replace(/[-_]+/g, ' ')
+      .replace(/(^|\s)\S/g, function (c) {
+        return c.toUpperCase()
+      })
+  }
+
+  /** A condition a person can read: an artifact guard as a sentence, anything else as written. */
+  function guardSentence(condition, artifacts) {
+    var name = artifactGuardName(condition, artifacts)
+    return name ? 'when ' + name + ' is validated' : String(condition || '')
+  }
+
+  /** A step as a target a person can click to select it; plain text when nothing selects. */
+  function stepTarget(doc, steps, slug, onSelectStep) {
+    var label = (steps[slug] && steps[slug].name) || slug
+    if (typeof onSelectStep !== 'function' || !steps[slug]) return doc.createTextNode(label)
+    var b = makeNode(doc, 'button', 'ptv-step-target', label)
+    b.setAttribute('type', 'button')
+    b.setAttribute('data-step-target', slug)
+    b.addEventListener('click', function () {
+      onSelectStep(slug)
+    })
+    return b
+  }
+
   // A `step-roles matrix` row names its step the way the procedure graph resolves a
   // reference: by slug first, then by element name (case-insensitive).
   function rolesIn(matrices, file, step) {
@@ -31549,7 +31590,7 @@ if (typeof window !== 'undefined') {
   }
 
   /** Artifact names in a labeled row: what a step reads or writes, with no run to report on. */
-  function artifactNamesRow(doc, artifacts) {
+  function artifactNamesRow(doc, artifacts, openArtifact) {
     return function (hostEl, label, slugs) {
       if (!Array.isArray(slugs) || !slugs.length) return
       var row = makeNode(doc, 'div', 'proc-artifact-row')
@@ -31557,8 +31598,15 @@ if (typeof window !== 'undefined') {
       row.appendChild(makeNode(doc, 'div', 'proc-artifact-row-label', label))
       var list = makeNode(doc, 'div', 'proc-artifact-list')
       slugs.forEach(function (slug) {
-        var chip = makeNode(doc, 'div', 'proc-artifact')
+        var open = typeof openArtifact === 'function' ? openArtifact(slug) : null
+        var chip = makeNode(doc, open ? 'button' : 'div', 'proc-artifact')
         chip.setAttribute('data-proc-artifact', slug)
+        if (open) {
+          chip.setAttribute('type', 'button')
+          chip.classList.add('proc-artifact-link')
+          chip.setAttribute('title', 'Open this artifact in the Navigator')
+          chip.addEventListener('click', open)
+        }
         chip.appendChild(
           makeNode(doc, 'span', 'proc-artifact-name', (artifacts[slug] || {}).name || slug),
         )
@@ -31750,37 +31798,33 @@ if (typeof window !== 'undefined') {
     var facts = makeNode(doc, 'div', 'exec-step-facts')
     var calls = callFact(doc, o)
     if (calls) facts.appendChild(calls)
-    var artifactRow = o.artifactRow || artifactNamesRow(doc, o.artifacts || {})
+    var artifactRow =
+      o.artifactRow || artifactNamesRow(doc, o.artifacts || {}, o.openArtifact)
     artifactRow(facts, 'Inputs', step.inputs)
     artifactRow(facts, 'Outputs', step.outputs)
     if (facts.children.length) node.appendChild(facts)
 
     var next = Array.isArray(step.next) ? step.next : []
     if (next.length === 1) {
-      node.appendChild(
-        makeNode(
-          doc,
-          'div',
-          'exec-step-fact exec-step-next',
-          'Next: ' + ((steps[next[0]] && steps[next[0]].name) || next[0]),
-        ),
-      )
+      var nextFact = makeNode(doc, 'div', 'exec-step-fact exec-step-next', 'Next: ')
+      nextFact.appendChild(stepTarget(doc, steps, next[0], o.onSelectStep))
+      node.appendChild(nextFact)
     }
     if (next.length > 1) {
       var branches = makeNode(doc, 'div', 'branch-outcomes')
       next.forEach(function (t) {
         var target = steps[t]
         var tok = outcomeTokenOn(steps, step.slug, t)
-        branches.appendChild(
-          makeNode(
-            doc,
-            'div',
-            'branch-outcome',
-            (tok ? labelOfToken(tok) : artifactLabelOn(steps, step.slug, t) || 'Otherwise') +
-              ' → ' +
-              ((target && target.name) || t),
-          ),
+        var art = artifactLabelOn(steps, step.slug, t)
+        var outcome = makeNode(
+          doc,
+          'div',
+          'branch-outcome',
+          (tok ? labelOfToken(tok) : (art && guardSentence('@' + art, o.artifacts)) || 'Otherwise') +
+            ' → ',
         )
+        outcome.appendChild(stepTarget(doc, steps, t, o.onSelectStep))
+        branches.appendChild(outcome)
       })
       node.appendChild(branches)
     }
@@ -31804,6 +31848,16 @@ if (typeof window !== 'undefined') {
       node.appendChild(details)
     }
     return { node: node, head: head }
+  }
+
+  /** The Artifact element a step names by slug, preferring the one in the procedure's own file. */
+  function artifactElementOf(model, file, slug) {
+    var found = null
+    ;((model && model.elements) || []).forEach(function (el) {
+      if (!el || el.concept !== 'Artifact' || el.slug !== slug) return
+      if (!found || el.modelFile === file) found = el
+    })
+    return found
   }
 
   /**
@@ -31867,6 +31921,15 @@ if (typeof window !== 'undefined') {
       model: model,
       description: element.description,
       values: (ctx.viewData && ctx.viewData.values) || {},
+      onSelectStep: (ctx.viewData && ctx.viewData.onSelectStep) || null,
+      openArtifact: function (slug) {
+        var artifact = artifactElementOf(model, found.file, slug)
+        return artifact
+          ? function () {
+              navigateToElementInConsole(doc, model, artifact)
+            }
+          : null
+      },
       prose: proseKit(doc, model, page.schema, openRef),
     })
     ctx.container.appendChild(drawn.node)
@@ -35991,19 +36054,30 @@ if (typeof window !== 'undefined') {
     return base ? base.charAt(0).toUpperCase() + base.slice(1) : ''
   }
 
+  /**
+   * The rows of the spine: a topological order of the steps the start reaches, so every
+   * forward edge points down. The first successor of a step follows it directly (its branch
+   * stays on the trunk) and a join comes after every branch that reaches it. Steps the start
+   * does not reach follow, in declaration order.
+   */
   function spineOrderOf(graph) {
     var steps = (graph && graph.steps) || {}
+    var back = spineBackEdges(graph)
     var seen = {}
-    var out = []
+    var post = []
     function walk(slug) {
       if (!slug || seen[slug] || !steps[slug]) return
       seen[slug] = true
-      out.push(slug)
-      ;(steps[slug].next || []).forEach(function (t) {
-        walk(t)
-      })
+      ;(steps[slug].next || [])
+        .slice()
+        .reverse()
+        .forEach(function (t) {
+          if (!back[slug + '>' + t]) walk(t)
+        })
+      post.push(slug)
     }
     walk(graph && graph.start)
+    var out = post.reverse()
     Object.keys(steps).forEach(function (k) {
       if (!seen[k]) out.push(k)
     })
@@ -36029,26 +36103,58 @@ if (typeof window !== 'undefined') {
     return back
   }
 
+  /**
+   * The lane of every row. The first successor of a step stays in its lane; each further
+   * successor opens a new lane to the right, which it keeps until its branch ends or joins; a
+   * join returns to the lowest lane of the branches that reach it.
+   */
   function spineLanesOf(graph, order) {
     var steps = (graph && graph.steps) || {}
     var back = spineBackEdges(graph)
-    var lane = {}
-    var used = {}
-    var width = 1
+    var rowOf = {}
     order.forEach(function (slug, i) {
-      var preds = []
-      Object.keys(steps).forEach(function (s) {
-        if (back[s + '>' + slug]) return
-        if ((steps[s].next || []).indexOf(slug) >= 0) preds.push(s)
+      rowOf[slug] = i
+    })
+    function forward(slug) {
+      return (steps[slug].next || []).filter(function (t) {
+        return steps[t] && !back[slug + '>' + t]
       })
-      var prefer
-      preds.forEach(function (p) {
-        if (lane[p] === undefined) return
-        if (prefer === undefined || lane[p] < prefer) prefer = lane[p]
+    }
+    var lane = {}
+    var width = 1
+    // A lane is taken at row i by a branch that is still running (an edge leaves it for a row
+    // below i) and, below the fork, by any step standing in it.
+    function free(l, i, forkRow) {
+      return order.every(function (s) {
+        if (rowOf[s] >= i || lane[s] !== l) return true
+        if (rowOf[s] > forkRow) return false
+        return !forward(s).some(function (t) {
+          return rowOf[t] > i
+        })
       })
-      var pick = prefer === undefined ? 0 : prefer
-      while (used[pick + ':' + i]) pick++
-      used[pick + ':' + i] = true
+    }
+    order.forEach(function (slug, i) {
+      var preds = order.filter(function (p) {
+        return rowOf[p] < i && forward(p).indexOf(slug) >= 0
+      })
+      var pick = 0
+      if (preds.length === 1) {
+        var p = preds[0]
+        pick = lane[p]
+        if (forward(p)[0] !== slug) {
+          pick = lane[p] + 1
+          while (!free(pick, i, rowOf[p])) pick++
+        }
+      } else if (preds.length > 1) {
+        pick = Math.min.apply(
+          null,
+          preds.map(function (p) {
+            return lane[p]
+          }),
+        )
+      } else {
+        while (!free(pick, i, i)) pick++
+      }
       lane[slug] = pick
       if (pick + 1 > width) width = pick + 1
     })
@@ -36245,7 +36351,11 @@ if (typeof window !== 'undefined') {
     var state = opts.state || null
     var dimOff = opts.dimOff !== false
     var selected = opts.selected || null
-    var onSelect = opts.onSelect || function () {}
+    var onSelectStep = opts.onSelect || function () {}
+    function onSelect(slug) {
+      writeStepToHash(doc, slug)
+      onSelectStep(slug)
+    }
     var model = opts.model || {}
     var schema = opts.schema || {}
     var elements = Array.isArray(model.elements) ? model.elements : []
@@ -36291,19 +36401,75 @@ if (typeof window !== 'undefined') {
       return 'pending'
     }
 
+    function offPathOf(slug) {
+      return statusOf(slug) === 'off_path'
+    }
+
     var rail = makeNode(doc, 'div', 'ptv-rail')
     var list = makeNode(doc, 'div', 'ptv-list')
     var panel = makeNode(doc, 'div', 'ptv-panel')
     body.style.gridTemplateColumns = SPINE_RAIL_W + 'px minmax(0,1fr) minmax(0,1fr)'
 
     var yOf = {}
+    var rowOf = {}
     order.forEach(function (slug, i) {
       yOf[slug] = i * SPINE_ROW + SPINE_ROW / 2
+      rowOf[slug] = i
     })
-    var laneGap = 24
-    var centre = SPINE_RAIL_W / 2 - ((lanes.width - 1) * laneGap) / 2
+    var back = spineBackEdges(graph)
+    var laneOf = function (slug) {
+      return lanes.lane[slug] || 0
+    }
+
+    // How each forward edge is routed. A step-to-step edge stays a line or an S-curve; an edge
+    // that skips rows leaves its lane at the fork (or enters the target's lane at the join), and
+    // one that would run through steps of its own lane bulges to the right of them.
+    var edges = []
+    var arcs = []
+    Object.keys(steps).forEach(function (from) {
+      ;(steps[from].next || []).forEach(function (to) {
+        if (!steps[to] || back[from + '>' + to]) return
+        var a = rowOf[from]
+        var b = rowOf[to]
+        var edge = { from: from, to: to, kind: 'line' }
+        if (a === undefined || b === undefined) return
+        if (b - a === 1) {
+          edge.kind = laneOf(from) === laneOf(to) ? 'line' : 'curve'
+        } else if (b > a + 1 && laneOf(from) !== laneOf(to)) {
+          edge.kind = laneOf(from) < laneOf(to) ? 'fork' : 'join'
+        } else if (b > a + 1) {
+          var rel = laneOf(from)
+          var blocked = false
+          for (var r = a + 1; r < b; r++) {
+            var lr = laneOf(order[r])
+            if (lr === laneOf(from)) blocked = true
+            if (lr > rel) rel = lr
+          }
+          if (blocked) {
+            var stack = arcs.filter(function (o) {
+              return o.a < b && a < o.b
+            }).length
+            edge.kind = 'arc'
+            edge.lane = rel
+            edge.stack = stack
+            arcs.push({ a: a, b: b })
+          }
+        }
+        edges.push(edge)
+      })
+    })
+
+    var laneGap = lanes.width > 1 ? Math.min(24, Math.floor((SPINE_RAIL_W - 68) / (lanes.width - 1))) : 24
+    var reach = (lanes.width - 1) * laneGap
+    edges.forEach(function (e) {
+      if (e.kind === 'arc') {
+        e.bulge = e.lane * laneGap + 16 + 6 * e.stack
+        if (e.bulge > reach) reach = e.bulge
+      }
+    })
+    var centre = SPINE_RAIL_W / 2 - reach / 2
     function xOf(slug) {
-      return centre + (lanes.lane[slug] || 0) * laneGap
+      return centre + laneOf(slug) * laneGap
     }
 
     var totalH = order.length * SPINE_ROW
@@ -36313,36 +36479,51 @@ if (typeof window !== 'undefined') {
     svg.setAttribute('width', String(SPINE_RAIL_W))
     rail.appendChild(svg)
 
-    var back = spineBackEdges(graph)
-
-    Object.keys(steps).forEach(function (from) {
-      ;(steps[from].next || []).forEach(function (to) {
-        if (!steps[to] || back[from + '>' + to]) return
-        var taken = !run ? true : !!walked[from] && !!walked[to]
-        var x1 = xOf(from)
-        var y1 = yOf[from]
-        var x2 = xOf(to)
-        var y2 = yOf[to]
-        var d
-        if (Math.abs(x1 - x2) < 0.5) {
-          d = 'M ' + x1 + ' ' + y1 + ' L ' + x2 + ' ' + y2
-        } else {
-          var my = (y1 + y2) / 2
-          d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + my + ', ' + x2 + ' ' + my + ', ' + x2 + ' ' + y2
-        }
-        var p = doc.createElementNS(SPINE_SVG_NS, 'path')
-        p.setAttribute('d', d)
-        p.setAttribute('fill', 'none')
-        p.setAttribute(
-          'stroke',
-          run && taken ? 'var(--nn-status-applied, #16a34a)' : 'var(--nn-muted, #a1a1aa)',
+    function edgePath(e) {
+      var x1 = xOf(e.from)
+      var y1 = yOf[e.from]
+      var x2 = xOf(e.to)
+      var y2 = yOf[e.to]
+      var h = SPINE_ROW
+      if (e.kind === 'line') return 'M ' + x1 + ' ' + y1 + ' L ' + x2 + ' ' + y2
+      if (e.kind === 'curve') {
+        var my = (y1 + y2) / 2
+        return 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + my + ', ' + x2 + ' ' + my + ', ' + x2 + ' ' + y2
+      }
+      if (e.kind === 'fork') {
+        return (
+          'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + (y1 + h / 2) + ', ' + x2 + ' ' + (y1 + h / 2) + ', ' + x2 + ' ' + (y1 + h) + ' L ' + x2 + ' ' + y2
         )
-        p.setAttribute('stroke-width', run && taken ? '2' : '1.5')
-        p.setAttribute('stroke-opacity', !run ? '0.55' : taken ? '1' : dimOff ? '0.3' : '0.08')
-        p.setAttribute('stroke-linecap', 'round')
-        if (run && !taken) p.setAttribute('stroke-dasharray', '3 3')
-        svg.appendChild(p)
-      })
+      }
+      if (e.kind === 'join') {
+        return (
+          'M ' + x1 + ' ' + y1 + ' L ' + x1 + ' ' + (y2 - h) + ' C ' + x1 + ' ' + (y2 - h / 2) + ', ' + x2 + ' ' + (y2 - h / 2) + ', ' + x2 + ' ' + y2
+        )
+      }
+      var xb = centre + e.bulge
+      var cx = x1 + ((xb - x1) * 4) / 3
+      return 'M ' + x1 + ' ' + y1 + ' C ' + cx + ' ' + y1 + ', ' + cx + ' ' + y2 + ', ' + x2 + ' ' + y2
+    }
+
+    edges.forEach(function (e) {
+      var taken = !run ? true : !!walked[e.from] && !!walked[e.to]
+      var offPath = run && (offPathOf(e.from) || offPathOf(e.to))
+      var p = doc.createElementNS(SPINE_SVG_NS, 'path')
+      p.setAttribute('d', edgePath(e))
+      p.setAttribute('data-edge', e.from + '>' + e.to)
+      p.setAttribute('fill', 'none')
+      p.setAttribute(
+        'stroke',
+        run && taken ? 'var(--nn-status-applied, #16a34a)' : 'var(--nn-muted, #a1a1aa)',
+      )
+      p.setAttribute('stroke-width', run && taken ? '2' : '1.5')
+      p.setAttribute(
+        'stroke-opacity',
+        !run ? '0.55' : taken ? '1' : offPath ? (dimOff ? '0.3' : '0.08') : '0.55',
+      )
+      p.setAttribute('stroke-linecap', 'round')
+      if (run && !taken) p.setAttribute('stroke-dasharray', '3 3')
+      svg.appendChild(p)
     })
 
     Object.keys(back).forEach(function (key) {
@@ -36359,6 +36540,7 @@ if (typeof window !== 'undefined') {
         'M ' + x + ' ' + y1 + ' C ' + xr + ' ' + (y1 - 6) + ', ' + xr + ' ' + (y2 + 6) + ', ' + x + ' ' + y2
       var p = doc.createElementNS(SPINE_SVG_NS, 'path')
       p.setAttribute('d', d)
+      p.setAttribute('data-edge', key)
       p.setAttribute('fill', 'none')
       p.setAttribute(
         'stroke',
@@ -36382,8 +36564,12 @@ if (typeof window !== 'undefined') {
           : actor === 'engine'
             ? 'var(--nn-concept-1, #3b82f6)'
             : 'var(--nn-concept-2, #8b5cf6)'
-      var off = run && (st === 'pending' || st === 'off_path')
+      // Only a step the run left behind is dimmed; one still ahead is hollow, not faded.
+      var off = !!run && st === 'off_path'
+      var hollow = off || (!!run && st === 'pending')
       var g = doc.createElementNS(SPINE_SVG_NS, 'g')
+      g.setAttribute('data-step', slug)
+      g.setAttribute('data-lane', String(laneOf(slug)))
       if (off) g.setAttribute('opacity', dimOff ? '0.5' : '0.14')
       if (run && state && state.currentStep === slug && !TERMINAL_RUN[state.status]) {
         g.setAttribute('class', 'ptv-cur')
@@ -36403,14 +36589,14 @@ if (typeof window !== 'undefined') {
         shape.setAttribute('cy', String(y))
         shape.setAttribute('r', '12')
       }
-      shape.setAttribute('fill', off ? 'var(--nn-surface, #fff)' : colour)
+      shape.setAttribute('fill', hollow ? 'var(--nn-surface, #fff)' : colour)
       shape.setAttribute('stroke', colour)
       shape.setAttribute('stroke-width', '2.4')
       g.appendChild(shape)
       var glyph = doc.createElementNS(SPINE_SVG_NS, 'g')
       glyph.setAttribute('transform', 'translate(' + (x - 6.5) + ' ' + (y - 6.5) + ') scale(0.54)')
       glyph.setAttribute('fill', 'none')
-      glyph.setAttribute('stroke', off ? colour : 'var(--nn-surface, #fff)')
+      glyph.setAttribute('stroke', hollow ? colour : 'var(--nn-surface, #fff)')
       glyph.setAttribute('stroke-width', '2.4')
       glyph.setAttribute('stroke-linecap', 'round')
       glyph.setAttribute('stroke-linejoin', 'round')
@@ -36430,7 +36616,12 @@ if (typeof window !== 'undefined') {
       var step = steps[slug]
       var st = statusOf(slug)
       var isCurrent = !!(run && state && state.currentStep === slug && !TERMINAL_RUN[state.status])
-      var row = makeNode(doc, 'button', 'ptv-row' + (slug === focus ? ' sel' : ''))
+      var dim = !!run && dimOff && st === 'off_path'
+      var row = makeNode(
+        doc,
+        'button',
+        'ptv-row' + (slug === focus ? ' sel' : '') + (dim ? ' ptv-dim' : ''),
+      )
       row.setAttribute('type', 'button')
       row.setAttribute('data-step', slug)
       row.setAttribute('data-status', st)
@@ -36475,7 +36666,11 @@ if (typeof window !== 'undefined') {
       if (!ui || typeof ui.ElementCard !== 'function') return null
       var values = slotValuesOf(run)
       var sheet = rt.elementSheetMount(doc, el, null, {
-        payload: { schema: schema, model: model, viewData: { step: { values: values } } },
+        payload: {
+          schema: schema,
+          model: model,
+          viewData: { step: { values: values, onSelectStep: onSelect } },
+        },
       })
       if (!sheet) return null
       var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
@@ -36541,6 +36736,21 @@ if (typeof window !== 'undefined') {
     }
 
     return card
+  }
+
+  /**
+   * Writes the step a person picked into the Navigator hash (`&step=<slug>`), so the address
+   * is a deep link to that step. It replaces the entry: picking steps adds no history.
+   */
+  function writeStepToHash(doc, slug) {
+    var loc = doc && doc.location
+    var hist = doc && doc.defaultView && doc.defaultView.history
+    if (!loc || !hist || typeof hist.replaceState !== 'function') return
+    var hash = String(loc.hash || '')
+    if (!/^#navigator(&|$)/.test(hash)) return
+    var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
+    params.set('step', slug)
+    hist.replaceState(null, '', '#navigator&' + params.toString())
   }
 
   /** Resolves the model id of an element and navigates to it in the generic Navigator. */

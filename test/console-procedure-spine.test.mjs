@@ -1,0 +1,367 @@
+import { describe, it, beforeEach, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { JSDOM } from 'jsdom'
+
+// The spine view of a procedure (`.ptv-rail` + `.ptv-list` + `.ptv-panel`): lanes for branches,
+// navigable artifacts and branch targets, a deep link per step, and what "Dim untaken" dims.
+
+const here = dirname(fileURLToPath(import.meta.url))
+const specs = join(resolve(here, '..'), 'iNNfo', 'specs', 'bluepriNNts')
+const consoleDir = join(specs, 'console')
+const require = createRequire(import.meta.url)
+const runtime = require(join(consoleDir, 'nn-runtime.js'))
+const stepper = require(join(consoleDir, 'render-procedure-stepper.js'))
+const ui = require(join(consoleDir, 'ui-kit.js'))
+const core = require(join(consoleDir, 'console-payload.generated.cjs'))
+
+const SHEETS = {
+  step: ['procedures', 'Step'],
+  'procedure-card': ['procedures', 'Procedure'],
+  'step-run': ['runs', 'Step Run'],
+  'procedure-run': ['runs', 'Procedure Run'],
+}
+const sheetFile = (id) => join(specs, SHEETS[id][0], 'assets', `console-sheet-${id}.js`)
+
+const FILE = 'kNNowledge/procedures/triage_procedures_NN.md'
+const HEADER = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Triage"
+---
+
+# NN Procedure
+
+## NN Procedure: Triage
+slug:: triage-procedure
+`
+
+// A decision with two branches of different length that join again.
+const TRIAGE = `${HEADER}
+# NN Step
+
+### NN Step: Triage
+slug:: triage
+step_type:: decision
+executor:: human
+decision:: Which way?
+output:: @inbox-messages
+next:: [@inbox-messages validated → @fast, slow → @slow]
+
+### NN Step: Fast
+slug:: fast
+next:: @merge
+
+### NN Step: Slow
+slug:: slow
+input:: @inbox-messages
+next:: @check
+
+### NN Step: Check
+slug:: check
+next:: @merge
+
+### NN Step: Merge
+slug:: merge
+
+# NN Artifact
+
+### NN Artifact: Inbox Messages
+slug:: inbox-messages
+`
+
+// Step "a" forks to "b" and straight to "f", which the chain b → c → d → e also reaches.
+const SKIP = `${HEADER}
+# NN Step
+
+### NN Step: A
+slug:: a
+step_type:: decision
+next:: [long → @b, short → @f]
+
+### NN Step: B
+slug:: b
+next:: @c
+
+### NN Step: C
+slug:: c
+next:: @d
+
+### NN Step: D
+slug:: d
+next:: @e
+
+### NN Step: E
+slug:: e
+next:: @f
+
+### NN Step: F
+slug:: f
+`
+
+function payloadOf(text, runs = []) {
+  const parsed = core.parseKnowledge(text)
+  const elements = []
+  for (const [concept, nodes] of parsed.elements) {
+    for (const n of nodes) {
+      elements.push({
+        id: `triage@${n.slug}`,
+        slug: n.slug,
+        concept,
+        name: n.name,
+        description: n.description || '',
+        fields: Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, String(v)])),
+        modelFile: FILE,
+      })
+    }
+  }
+  const entry = { file: FILE, title: 'Triage', graph: core.procedureGraph(parsed), runs }
+  return {
+    entry,
+    payload: {
+      schema: { concepts: [] },
+      model: { meta: { title: 'Domain' }, elements, matrices: [], procedureGraphs: [entry] },
+    },
+  }
+}
+
+const RUN = {
+  id: 'r1',
+  state: {
+    status: 'open',
+    currentStep: 'fast',
+    path: ['triage', 'fast'],
+    steps: {
+      triage: { status: 'done' },
+      fast: { status: 'active' },
+      slow: { status: 'off_path' },
+      check: { status: 'off_path' },
+    },
+  },
+}
+
+function evaluate(file, name, arg) {
+  new Function(name, readFileSync(file, 'utf8'))(arg)
+}
+
+describe('procedure spine view', () => {
+  let dom
+  let doc
+  let container
+  let opened
+
+  beforeEach(() => {
+    dom = new JSDOM('<!doctype html><html><body><div id="c"></div></body></html>', {
+      url: 'https://example.test/console.html#navigator&focus=triage&element=triage%40triage-procedure',
+    })
+    doc = dom.window.document
+    container = doc.getElementById('c')
+    opened = []
+    const sheets = runtime.createSheetRegistry()
+    for (const id of Object.keys(SHEETS)) {
+      evaluate(sheetFile(id), 'registerSheet', sheets.registrar(id, `test:${id}`))
+    }
+    const page = {
+      ...runtime,
+      openInNavigator: (d, target) => {
+        opened.push(target)
+        return true
+      },
+      elementSheetMount: (d, element, incoming, options) =>
+        runtime.elementSheetMount(d, element, incoming, { ...options, sheets }),
+    }
+    for (const scope of [dom.window, global]) {
+      scope.nnConsole = page
+      scope.nnUI = ui
+      scope.nnProcedureStepper = stepper
+    }
+    global.document = doc
+  })
+
+  afterEach(() => {
+    delete global.document
+    delete global.nnConsole
+    delete global.nnUI
+    delete global.nnProcedureStepper
+  })
+
+  function mountDefinition(text) {
+    const { entry, payload } = payloadOf(text)
+    const unit = payload.model.elements.find((e) => e.concept === 'Procedure')
+    stepper.mountProcedureSheet({
+      doc,
+      container,
+      unitData: unit,
+      payload,
+      viewData: { entry },
+    })
+  }
+
+  function mountRun(text = TRIAGE) {
+    const { entry, payload } = payloadOf(text, [RUN])
+    stepper.mountRunSheet({
+      doc,
+      container,
+      unitData: { id: 'r1@r1', slug: 'r1', name: 'r1', concept: 'Procedure Run', fields: {} },
+      payload,
+      viewData: { entry, run: RUN },
+    })
+  }
+
+  const rowOf = (slug) => container.querySelector(`.ptv-row[data-step="${slug}"]`)
+  const nodeOf = (slug) => container.querySelector(`.ptv-rail svg g[data-step="${slug}"]`)
+  const shapeX = (slug) => {
+    const shape = nodeOf(slug).firstElementChild
+    return shape.tagName === 'circle'
+      ? Number(shape.getAttribute('cx'))
+      : Number(shape.getAttribute('x')) + 8.5
+  }
+  const stepCard = () => container.querySelector('.ptv-panel .ptv-step-card')
+  const hashParams = () =>
+    new URLSearchParams(dom.window.location.hash.replace(/^#navigator&?/, ''))
+
+  describe('C1: rail lanes', () => {
+    it('opens a lane for the second branch of a fork and merges it back at the join', () => {
+      mountDefinition(TRIAGE)
+      const lane = (slug) => Number(nodeOf(slug).getAttribute('data-lane'))
+      assert.equal(lane('triage'), 0)
+      assert.equal(lane('fast'), 0, 'the first branch stays on the trunk')
+      assert.equal(lane('slow'), 1, 'the second branch opens a lane')
+      assert.equal(lane('check'), 1, 'the branch keeps its lane until it ends')
+      assert.equal(lane('merge'), 0, 'the join returns to the trunk')
+      assert.notEqual(shapeX('slow'), shapeX('fast'), 'the lanes sit at different x')
+      assert.equal(shapeX('merge'), shapeX('fast'))
+    })
+
+    it('draws one connector per edge, including the ones that skip rows', () => {
+      mountDefinition(TRIAGE)
+      const edges = [...container.querySelectorAll('.ptv-rail svg path[data-edge]')].map((p) =>
+        p.getAttribute('data-edge'),
+      )
+      assert.deepEqual(edges.sort(), [
+        'check>merge',
+        'fast>merge',
+        'slow>check',
+        'triage>fast',
+        'triage>slow',
+      ])
+    })
+
+    it('routes a skip edge around the nodes it would run through', () => {
+      mountDefinition(SKIP)
+      const skip = container.querySelector('.ptv-rail svg path[data-edge="a>f"]')
+      assert.ok(skip, 'the a → f connector is drawn')
+      const numbers = skip
+        .getAttribute('d')
+        .match(/-?\d+(\.\d+)?/g)
+        .map(Number)
+      const xs = numbers.filter((_, i) => i % 2 === 0)
+      assert.ok(Math.max(...xs) > shapeX('c') + 12, 'it bulges clear of the chain on its own lane')
+    })
+  })
+
+  describe('C2: artifact badges', () => {
+    it('opens the artifact element in the Navigator', () => {
+      mountDefinition(TRIAGE)
+      const chip = stepCard().querySelector('[data-proc-artifact="inbox-messages"]')
+      assert.equal(chip.tagName, 'BUTTON')
+      chip.click()
+      assert.equal(opened.length, 1)
+      assert.equal(opened[0].concept, 'Artifact')
+      assert.equal(opened[0].element, 'triage@inbox-messages')
+    })
+
+    it('leaves an artifact that has no element in this export as a plain label', () => {
+      mountDefinition(SKIP.replace('step_type:: decision', 'step_type:: decision\ninput:: @ghost'))
+      const chip = stepCard().querySelector('[data-proc-artifact="ghost"]')
+      assert.ok(chip)
+      assert.notEqual(chip.tagName, 'BUTTON')
+    })
+  })
+
+  describe('C3: branch and next targets', () => {
+    it('selects the target step when a branch target is clicked', () => {
+      mountDefinition(TRIAGE)
+      const targets = [...stepCard().querySelectorAll('.branch-outcome [data-step-target]')]
+      assert.deepEqual(
+        targets.map((t) => t.getAttribute('data-step-target')),
+        ['fast', 'slow'],
+      )
+      targets[1].click()
+      assert.equal(stepCard().getAttribute('data-step'), 'slow')
+      assert.ok(rowOf('slow').classList.contains('sel'))
+    })
+
+    it('selects the next step when the Next target is clicked', () => {
+      mountDefinition(TRIAGE)
+      rowOf('slow').click()
+      const next = stepCard().querySelector('.exec-step-next [data-step-target]')
+      assert.equal(next.getAttribute('data-step-target'), 'check')
+      next.click()
+      assert.equal(stepCard().getAttribute('data-step'), 'check')
+    })
+  })
+
+  describe('C4: step deep link', () => {
+    it('writes the picked step into the hash without adding history', () => {
+      mountDefinition(TRIAGE)
+      const before = dom.window.history.length
+      rowOf('slow').click()
+      assert.equal(hashParams().get('step'), 'slow')
+      assert.equal(hashParams().get('focus'), 'triage', 'the rest of the address survives')
+      assert.equal(hashParams().get('element'), 'triage@triage-procedure')
+      assert.equal(dom.window.history.length, before)
+    })
+
+    it('does the same for a Procedure Run', () => {
+      mountRun()
+      rowOf('merge').click()
+      assert.equal(hashParams().get('step'), 'merge')
+    })
+
+    it('writes the step when a branch target is clicked too', () => {
+      mountDefinition(TRIAGE)
+      stepCard().querySelector('.branch-outcome [data-step-target="slow"]').click()
+      assert.equal(hashParams().get('step'), 'slow')
+    })
+  })
+
+  describe('C5: Dim untaken', () => {
+    it('dims only off-path steps, never a step that is still pending', () => {
+      mountRun()
+      assert.equal(rowOf('slow').getAttribute('data-status'), 'off_path')
+      assert.equal(rowOf('merge').getAttribute('data-status'), 'pending')
+      assert.ok(rowOf('slow').classList.contains('ptv-dim'))
+      assert.ok(rowOf('check').classList.contains('ptv-dim'))
+      assert.ok(!rowOf('merge').classList.contains('ptv-dim'), 'pending is not struck')
+      assert.ok(!rowOf('fast').classList.contains('ptv-dim'))
+      assert.ok(nodeOf('slow').getAttribute('opacity'), 'the off-path node is dimmed in the rail')
+      assert.equal(nodeOf('merge').getAttribute('opacity'), null, 'a pending node is not')
+    })
+
+    it('dims nothing once the toggle is off', () => {
+      mountRun()
+      const toggle = container.querySelector('.ptv-check input')
+      toggle.checked = false
+      toggle.dispatchEvent(new dom.window.Event('change'))
+      assert.equal(container.querySelectorAll('.ptv-row.ptv-dim').length, 0)
+    })
+  })
+
+  describe('guard labels', () => {
+    it('reads an artifact guard as a sentence, never as raw [[...]] text', () => {
+      mountDefinition(TRIAGE)
+      const labels = [...stepCard().querySelectorAll('.branch-outcome')].map((b) => b.textContent)
+      assert.deepEqual(labels, ['when Inbox Messages is validated → Fast', 'Slow → Slow'])
+      // The Step sheet is what a person reads: no raw guard text anywhere on it.
+      const sheet = stepCard().querySelector('.nn-sheet-panel[data-sheet-id="step"]')
+      assert.doesNotMatch(sheet.textContent, /\[\[/)
+    })
+  })
+})
