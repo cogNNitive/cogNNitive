@@ -42,6 +42,7 @@
     "verify:fast": "node scripts/verify.js --fast",
     "test:console": "node --test test/console-*.test.mjs && npm --workspace=@cognnitive/nn-core exec -- vitest run tests/console-",
     "pr:board": "node scripts/pr-board.mjs",
+    "channel:report": "node scripts/t3-channel.mjs",
     "worktree:setup": "node scripts/worktree-setup.mjs"
   },
   "devDependencies": {

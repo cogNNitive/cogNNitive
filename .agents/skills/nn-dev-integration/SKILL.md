@@ -77,6 +77,26 @@ Report these fields together, never one alone:
 `has_cost: false` means the model is unpriced in AgentView. In that case the unit is the
 token, not the dollar, and the report must say so instead of claiming a cost.
 
+## Reading the orchestrator ledger (every session, every turn)
+
+An orchestrator ruling reaches a worker by one of two routes, and the worker must accept
+both. The message (`t3_thread_send`) is the fast one and can be refused: the sender needs a
+live run of its own at the instant of the call, which a finished turn does not have. The
+ledger is the durable one, and it is the contract:
+
+```
+# one search, then the full topic (never the preview)
+mem_search(query: "orchestration/", project: "<project>")
+mem_get_observation(id)
+```
+
+- **Before the first action of a turn**, look for a row that names your thread. An
+  `undelivered` order is still an instruction; the delivery column says how it travelled,
+  not whether it counts.
+- **Write back one line**, `done <#>` or `blocked <#>`, in the same topic. Nothing else.
+- **A refused send is not a permission question.** If this session coordinates, a refusal
+  changes nothing about the ruling: record it and move on (`nn-dev-orchestrator` §6.1).
+
 ## How to activate
 
 Load this skill at the start of any session that has an external process skill installed.

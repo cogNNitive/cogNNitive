@@ -1,6 +1,6 @@
 ---
 name: nn-dev-orchestrator
-version: "1.6.1"
+version: "1.7.0"
 description: Internal developer skill for cogNNitive maintainers. One thread coordinates every other live agent session. It takes a census of the threads, worktrees and open PRs, assigns file ownership, decides who waits for whom, steers or pauses sessions, plans how PRs are grouped so landings and releases stay cheap, is the only place PRs get merged, settles finished sessions, snoozes waiting ones, and revives sessions stopped by a model error on the default model. Trigger: orchestrate sessions, coordinate threads, "que no se pisen", merge PRs, merge plan, release batching, settle threads, model quota error, nn-dev-orchestrator.
 ---
 
@@ -212,15 +212,16 @@ Write the rulings down before you send them:
 - **Blocked items:** the items in a session's plan that must wait, and what unblocks
   them, such as "after #N merges" or "after an explicit go-ahead".
 
-Then message every affected session:
+Then write the ruling to the ledger **before** you send it (§6). The ledger line is the
+order; the message is the notification:
 
 - a running thread gets `t3_thread_send` with `mode: "steer"`;
 - an idle thread gets `mode: "queue"` only when it has work to do now. Otherwise leave it
-  idle and send nothing.
-
-A send that comes back `parent_not_active` means this thread lost its turn: follow §6.1
-instead of retrying. Its message is lost, so re-send it from the emission channel and say
-which deliveries had to be repeated.
+  idle and send nothing;
+- **when the send is refused, the order still stands.** A refusal never changes the ruling
+  and never becomes the reason to ask the maintainer for permission again. Follow §6.1:
+  record the delivery as `undelivered`, say so in one line, and let the worker pick the
+  order up from the ledger on its next turn.
 
 Every message starts with
 `[Orchestrator <threadId> — the maintainer gave me authority to coordinate all open sessions.]`
@@ -321,9 +322,28 @@ compaction, resume without re-deriving the map. Start it with its own identity, 
 that finds it knows what it is holding:
 
 ```
-# Orchestrator ledger — <yyyy-mm-dd> — <repository>
+# Orchestrator ledger
 Orchestrator thread: <threadId>
+
+## Orders
+| # | thread | ruling | delivery |
+| --- | --- | --- | --- |
+| 1 | <threadId or title> | <what it must do, and the event that unblocks it> | undelivered |
 ```
+
+**The orders table is the emission channel, not a copy of it.** That table is what makes a
+ruling survive a refused send: a worker reads its own row on its next turn, so an
+undelivered order still arrives, only later. Three rules follow from it:
+
+- **Write the order before you send it**, and leave it undelivered until a send comes back
+  success. A refused send changes only the delivery column; it never rewrites the ruling
+  and never becomes a reason to ask the maintainer for permission again.
+- **A worker reads the ledger before its first action of a turn.** One search on
+  orchestration/ and one read of the full topic. A row naming its thread that it has not
+  acted on is an instruction, not a suggestion. If the message also arrives, the two say
+  the same thing.
+- **The ledger is not a chat.** A worker writes back one line, done or blocked, with the
+  order number, and nothing else; anything longer is the ordinary report.
 
 **Resume before you re-derive.** On the first turn of a session, and on every turn after a
 compaction, look for the ledger *before* running the census:
@@ -339,68 +359,81 @@ the map once and the first thing you write is the new one. Never rebuild the map
 memory — after a compaction the ledger and `git log` are the two things still true, and
 your recollection of the rulings is not one of them.
 
-## 6.1 Emission channel: when the orchestrator can no longer send
+## 6.1 Emission channel: one run per send
 
-Sending is not a property of this skill or of a title. `t3_thread_send`,
-`t3_thread_launch`, `t3_thread_organize`, `link_pull_request` and `watch_pull_request` all
-require that the calling provider still owns an **active run of its own thread**. When it
-does not, the server answers:
+Sending is not a property of this skill or of a title. `t3_thread_send`, `t3_thread_launch`,
+`t3_thread_organize`, `link_pull_request`, `delegate_task` and `settle` all require that the
+calling provider owns an **active run of its own thread at the instant of the call**. When
+it does not, the server answers:
 
 ```
 parent_not_active - "The calling provider no longer owns an active thread run."
 ```
 
-Read it backwards. It does not say "the target is closed"; it says **you lost the turn**.
-The target is irrelevant. Measured 2026-12-02 to 2026-12-10, seven sessions across
-`opencode` and `codex`, every one of them a coordinator:
+Read it literally. It does not say "the target is closed". It says **the caller has no live
+run right now**, and the target is irrelevant. Two facts follow, both mechanical:
 
-| Cause | How it appears | Evidence |
-| --- | --- | --- |
-| The process's owner thread moved | `t3_thread_list` returns a `currentThreadId` that is not the orchestrator thread, often a probe or a subagent created in this process | 2026-12-10: `currentThreadId` became `mcp:56938bf0` ("probe3", created by the agent) and every send, launch and settle from the orchestrator was refused |
-| The run already ended | the call is issued after `turn.complete`; the run is closed and cannot be reclaimed | 2026-12-07: a hook meant to report the coordinator's answer after the turn was rejected every time |
-| No parent/child relation | sending to a thread that is not the caller's active child, or whose parent run is `waiting` with no run | 2026-12-06, and 2026-12-09 in `codex`: the worker could not deliver, the coordinator could not be woken |
+- **You can only speak while you are generating.** The end of your turn closes the channel:
+  the next send, in a later turn, is refused until something starts a run in this thread.
+- **Any run in this thread opens the channel, and its end closes it.** If another session
+  works in this thread (a subagent, a delegated continuation), its run keeps the channel
+  open while it lasts; when that run finishes while the thread is not answering, the
+  channel is gone. That is why a channel that "worked a minute ago" is refused now: the
+  run that made it work belonged to somebody else.
+
+What the server actually checks (read from the T3 Code server bundle, unchanged since
+2026-12-10): `assertLiveCaller` passes only when the caller shell has `archivedAt === null`,
+a matching `providerInstanceId`, and `activeRunId !== null` or a pending background task
+that belongs to that provider. **`currentThreadId` is not part of that test.** Blaming it is
+the wrong diagnosis and has cost whole sessions: on 2026-12-13 the orchestrator reported a
+"rotating owner thread" while its own traces showed every send accepted.
 
 ### The rules
 
-1. **Never loop on `parent_not_active`.** A retry cannot restore ownership. It burns turns
-   and drops deliveries. Measured 2026-12-04: three consecutive sends lost in one wave,
-   and the sessions they were meant to unblock sat idle while the orchestrator retried.
-2. **Read the owner before blaming the target.** Run `t3_thread_list` and compare
-   `currentThreadId` with the thread the ledger records on
-   `Orchestrator thread: <threadId>`. A mismatch is the diagnosis, not a guess.
-3. **Keep emission separate from decision.** Authority is granted per thread
-   (see "Authority is granted per thread"), but *emission* may be handed to a second
-   thread when the first loses its turn:
+1. **Write the order to the ledger, then try to send it** (§6). A refused send downgrades
+   the delivery to `undelivered`; it never rewrites the ruling and never becomes a reason to
+   ask the maintainer for permission again.
+2. **Never loop on `parent_not_active`.** A retry inside the same turn cannot create a run.
+   Do the listing and the sending in one run, and send before you report: a message emitted
+   after `turn.complete` is a lost message.
+3. **Diagnose with evidence, not from memory.** Before you explain a refusal, run
+   `node scripts/t3-channel.mjs` (or `--all`). It reads the server trace logs, read-only,
+   and says which emissions were refused, when, and how the last one ended. A `clean`
+   verdict with successful sends is proof the channel worked; `no-emissions` proves nothing
+   either way and must be reported as such.
+4. **Tell the worker through the ledger.** An `undelivered` order still arrives: the worker
+   reads its row on its next turn. State the refusal in one line, name the threads it holds,
+   and stop. Never read the ruling in a later turn as if the worker had received it.
+5. **Keep emission separate from decision.** Authority is granted per thread (see "Authority
+   is granted per thread"), but *emission* may be handed to a second thread when the first
+   loses its turn:
    - the thread the maintainer invoked holds the authority, the ledger and the rulings;
    - when it loses emission it records the ledger line
      `Emission channel: <threadId> (from <threadId>, since <yyyy-mm-dd>)` and keeps
      deciding and reading;
-   - the emission thread only forwards messages and reports "started", "delivered" or
-     "refused". It never makes rulings, never merges and never edits the ledger;
-   - when the original thread regains its turn it takes emission back and deletes the
-     line. Two live emission channels is the same failure as two orchestrators.
-4. **Probes and subagents are born outside the orchestrator process.** Creating one from
-   the orchestrator thread is what reassigns `currentThreadId`. Never let a probe own
-   coordination work.
-5. **One orchestrator thread per project.** Two threads holding coordination lost two
+   - the emission thread only forwards messages and reports "delivered" or "refused". It
+     never makes rulings, never merges and never edits the ledger;
+   - when the original thread regains its turn it takes emission back and deletes the line.
+     Two live emission channels is the same failure as two orchestrators.
+6. **Probes and subagents are born outside the orchestrator process.** Creating one from
+   the orchestrator thread is what moves work off it. Never let a probe own coordination
+   work.
+7. **One orchestrator thread per project.** Two threads holding coordination lost two
    deliveries on 2026-12-04 because each assumed the other had sent it. When you find a
    second one, the ledger decides which is real; the other becomes a mirror that reports
    and does not send.
-6. **A report emitted after the turn is a lost report.** Anything addressed to the
-   coordinator has to be sent **before** `turn.complete`. After it the run is closed and
-   the call is refused. Measured 2026-12-07 while designing persistent memory for T3 Code:
-   the only working point is `Stop`, before the run closes.
-7. **The maintainer is the cheapest reset.** A message from the maintainer in the
-   orchestrator thread restores its ownership of the run. When rule 2 does not clear with
-   a fresh `t3_thread_list`, say so in one line and ask for that message instead of
-   improvising. Measured 2026-12-10: the orchestrator reported the refused channels with
-   evidence, the maintainer wrote in the thread, and emission came back on the next turn.
+8. **The maintainer is the cheapest reset.** A message from the maintainer in the
+   orchestrator thread starts a run and restores the channel. Ask for it once, in one line,
+   when nothing else can carry the order; do not make it the default reaction to the first
+   refusal.
 
 ### What this is not
 
 It is not permission to spawn a second coordinator, and it is not a reason to restart the
-T3 server. A restart drops every live session and its in-memory state. It is the last
-resort, after a new thread and after the maintainer's message.
+T3 server. A restart drops every live session and its in-memory state, and it is not the
+fix: the message you type afterwards is. When someone says a restart helped, the cause was
+the run that message started, and `scripts/t3-channel.mjs` shows it.
+
 ## 7. Wait without polling
 
 Between events, use `watch_pull_request` on the PRs you are going to merge and react to
@@ -496,28 +529,32 @@ is never fixed by switching the model. Handle it through the ordinary rulings.
 
 `parent_not_active` ("The calling provider no longer owns an active thread run") is not a
 task failure and not a model error. It means the orchestrator thread has no live run of its
-own, so `t3_thread_send`, `create_threads`, `delegate_task`, `link_pull_request` and `settle`
-are refused for a reason that has nothing to do with the work being dispatched.
-
-What the server actually checks (read from the T3 Code server bundle, 2026-12-10):
-`assertLiveCaller` passes only when the caller shell has `archivedAt === null`, a matching
-`providerInstanceId`, and `activeRunId !== null` or a pending background task. A thread that
-has finished its turn fails that test, and `create_threads` moves ownership to the child it
-creates, so each probe makes the orphan it was meant to diagnose.
+own at that instant, so `t3_thread_send`, `create_threads`, `delegate_task`,
+`link_pull_request` and `settle` are refused for a reason that has nothing to do with the
+work being dispatched. The full model is §6.1; this section is the sequence to follow when it
+already happened.
 
 - **Never probe the API by creating threads.** Use `t3_thread_list` (read-only) to read
   state; a probe thread strands itself in `preparing` or `interrupted` with nobody to
   settle it. Measured 2026-12-10: `probe3`, `probe6` and a launch that never started were
   all created this way.
-- **Keep the dispatch inside one run.** Do the listing, then the sending, without ending
-  the turn in between to report progress.
-- **Treat it as state, not as a puzzle.** If the refusal already happened, say so in one
-  short reply: what is blocked, which threads it is holding, and ask the maintainer for a
-  single message in this thread, which starts a new run and restores ownership.
-- **Re-dispatch in that same run**, before replying again. Do not answer the maintainer's
-  unblocking message with a report of the refusal you just hit.
+- **Confirm with traces, not with a theory.** Run `node scripts/t3-channel.mjs --all`
+  before writing the report. This is what separates "the last send was refused because this
+  thread had no live run" from "the target is closed" and from "the server is broken"; the
+  third one was reported on 2026-12-13 and the traces did not support it.
+- **Record, do not re-decide.** The orders already in the ledger stand. Mark the refused
+  ones `undelivered` and move on: the workers pick them up from the ledger on their next
+  turn, so a refusal costs latency, never a lost ruling.
+- **Keep the dispatch inside one run.** Do the listing, then the sending, and send before
+  you report. Do not end the turn between deciding and sending to narrate progress.
+- **Ask for a message only as the last resort.** One line, naming what is blocked and which
+  threads hold it. Do not ask a second time, and never open a new thread or restart the
+  server to restore the channel (§6.1, "What this is not").
+- **Re-dispatch in that same run.** When the maintainer does write, send from the new run
+  before replying again; do not answer the unblocking message with a report of the refusal
+  you just hit.
 - **Hand the orphans over once.** Probes left behind by earlier attempts are the
-  maintainer's to delete; name them and stop retrying.
+  maintainer to delete; name them and stop retrying.
 
 ## 10. Snooze waiting sessions
 
