@@ -38,12 +38,15 @@ the generated block inside a `SKILL.md` by hand — the drift check will reject 
 2. **Close triggers**: conclude the session on natural-language triggers such as
    `/close`, `cerrar`, `terminar sesión`, `listo por hoy`, or `done`.
 3. **Zero Discard**: transcripts are retained unconditionally.
-4. **3-title prompt**: on close, present 3 suggested titles plus a manual entry
-   option `[m]`, e.g. `[1] user-auth-design`, `[2] api-gateway-refactor`,
-   `[3] telemetry-setup`.
+4. **Automatic title, no prompt**: on close, read the whole transcript and title
+   it yourself in one pass, then apply that title immediately. Never present
+   candidate titles and never ask which one to keep; the user is told the title
+   only after it is applied (step 6). The announcement names the title and the
+   `conversations/` file it was kept in, and is the only title message of the session:
+   nothing about a title is said when the session starts or during it.
 5. **Finalize**: rename the file to `conversations/YYYY-MM-DD_<slug>.md`, set the
-   frontmatter `title` to the chosen title, `status: completed`, and `ended_at`
-   to the ISO 8601 completion timestamp.
+   frontmatter `title` to the title you derived, `status: completed`, and
+   `ended_at` to the ISO 8601 completion timestamp.
 6. **Promote**: auto-promote the transcript to `sources/conversations/` (announce
    it; `[none]` opts out).
 

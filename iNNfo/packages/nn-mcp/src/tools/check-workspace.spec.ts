@@ -349,6 +349,8 @@ describe('checkWorkspace (AD-5)', () => {
     const report = await checkWorkspace(rootDir, { offline: true })
     expect(report.offline).toBe(true)
     expect(report.catalogSource).toBe('offline')
+    // #1321: no catalog means no release to name, and the report says null rather than guessing.
+    expect(report.catalogTag).toBeNull()
     expect(report.models.every((m) => m.versionStatus === 'unknown')).toBe(true)
     expect(report.models.every((m) => m.freshness === 'not-checked')).toBe(true)
     // Local validation still ran: the model has no errors.

@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.108.1
+ * Version: 0.109.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -46639,7 +46639,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   }
   return null;
 }
-var SpecResolutionError, BlueprintNotHydratedError, PACKAGE_NON_VERSION_DIRS;
+var SpecResolutionError, BlueprintNotHydratedError, AncestorSpecNotCarriedError, PACKAGE_NON_VERSION_DIRS;
 var init_resolver = __esm({
   "iNNfo/packages/nn-core/src/resolver.ts"() {
     "use strict";
@@ -46665,6 +46665,23 @@ var init_resolver = __esm({
       blueprint;
       missing;
       code = "BLUEPRINT_NOT_HYDRATED";
+    };
+    AncestorSpecNotCarriedError = class extends SpecResolutionError {
+      constructor(blueprint, missing, carried = [], url) {
+        const carriedNote = carried.length > 0 ? ` The domaiNN carries ${carried.map((n) => `"${n}"`).join(", ")} instead.` : "";
+        super(
+          `ANCESTOR_SPEC_NOT_CARRIED: the domaiNN carries bluepriNNt "${blueprint}", but its parent_spec "${missing}" is not carried, so the chain cannot resolve.${carriedNote} Bring in ${missing} under specs/ (or re-author "${blueprint}" against a parent spec the domaiNN carries); hydrating "${blueprint}" and hydrating "${missing}" as a bluepriNNt both leave this unresolved.`,
+          url
+        );
+        this.blueprint = blueprint;
+        this.missing = missing;
+        this.carried = carried;
+        this.name = "AncestorSpecNotCarriedError";
+      }
+      blueprint;
+      missing;
+      carried;
+      code = "ANCESTOR_SPEC_NOT_CARRIED";
     };
     PACKAGE_NON_VERSION_DIRS = /* @__PURE__ */ new Set([
       "procedures",
@@ -48383,6 +48400,19 @@ function isExcludedPackageMember(relPath) {
 function blueprintNameOf2(name) {
   return parseSpecName(name).version ? name.slice(0, name.lastIndexOf("_V_")) : name;
 }
+async function carriedAncestorSpecs(specsDir, missingName) {
+  const target = parseSpecName(missingName);
+  if (!target.version) return [];
+  const flat = await (0, import_promises4.readdir)(specsDir).catch(() => []);
+  const carried = [];
+  for (const file of flat) {
+    const parsed = parseName(file);
+    if (parsed.kind !== "nn") continue;
+    const spec = parseSpecName(parsed.stem);
+    if (spec.version && spec.base === target.base) carried.push(parsed.stem);
+  }
+  return carried.sort();
+}
 async function resolveParentChainNode(rootDir, parentUrl, parentName, options = {}) {
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT;
   const specsDir = (0, import_node_path14.join)(rootDir, "specs");
@@ -48409,11 +48439,15 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
     }
     if (content === null) {
       const blueprint = blueprintNameOf2(chain[0] ?? currentName);
-      throw new BlueprintNotHydratedError(
-        blueprint,
-        chain.length === 0 ? blueprint : currentName,
-        currentUrl
-      );
+      if (chain.length > 0) {
+        throw new AncestorSpecNotCarriedError(
+          blueprint,
+          currentName,
+          await carriedAncestorSpecs(specsDir, currentName),
+          currentUrl
+        );
+      }
+      throw new BlueprintNotHydratedError(blueprint, blueprint, currentUrl);
     }
     const fm = parseFrontmatter(content);
     if (fm === null) {
