@@ -3224,6 +3224,100 @@
     return ta
   }
 
+  /**
+   * One typed editor for one field value, built from the widgets above (the edit dialog
+   * draws the same ones). `data`: `type`, `value`, `options`, `multiple`, `candidates`,
+   * `modelId` and `onChange(read)`, called whenever the person commits a change.
+   * Returns `{ node, editable, read }`; `read()` is `{ value }` or `{ error }`. A list or
+   * object value has no editor: `editable` is false and `node` shows the value as text.
+   */
+  function FieldEditor(data, opts) {
+    data = data || {}
+    var doc = resolveDoc(opts)
+    var type = data.type || 'string'
+    var value = data.value
+    var isText = function (v) {
+      return typeof v === 'string'
+    }
+    var editableList =
+      Boolean(data.multiple) &&
+      (value == null || isText(value) || (Array.isArray(value) && value.every(isText)))
+    if (!editableList && value !== null && value !== undefined && typeof value === 'object') {
+      return {
+        node: makeEl(doc, 'span', 'nn-edit-note', fieldValueText(value)),
+        editable: false,
+        read: function () {
+          return { value: value }
+        },
+      }
+    }
+    var listValues = Array.isArray(value) ? value.slice() : isText(value) && value.trim() ? [value] : []
+    var node
+    if (editableList) {
+      node = ChipEditor(
+        {
+          values: listValues,
+          options: data.options,
+          onChange: function (values) {
+            listValues = values
+            notify()
+          },
+        },
+        opts,
+      )
+    } else if (type === 'number') node = FieldNumberWidget(value, opts)
+    else if (type === 'boolean') node = FieldBooleanWidget(value, opts)
+    else if (type === 'select') node = FieldSelectWidget(value, data.options, opts)
+    else if (type === 'multiselect') node = FieldMultiSelectWidget(value, data.options, opts)
+    else if (type === 'reference')
+      node = FieldReferenceWidget(value, data.candidates, { doc: doc, modelId: data.modelId })
+    else if (type === 'markdown' || type === 'markdown_inline')
+      node = FieldMarkdownWidget(value, opts)
+    else node = FieldStringWidget(value, opts)
+
+    function read() {
+      if (editableList) return { value: listValues.slice() }
+      if (type === 'number') {
+        var raw = String(node.value == null ? '' : node.value).trim()
+        if (raw === '') return { value: '' }
+        var num = Number(raw)
+        return isFinite(num) ? { value: num } : { error: 'Enter a valid number.' }
+      }
+      if (type === 'boolean') {
+        var cb = node.querySelector('input[type="checkbox"]')
+        return { value: cb ? cb.checked : false }
+      }
+      if (type === 'multiselect') {
+        var boxes = node.querySelectorAll('input[type="checkbox"]:checked')
+        return {
+          value: Array.prototype.map.call(boxes, function (b) {
+            return b.value
+          }),
+        }
+      }
+      if (type === 'reference') {
+        var inp = node.querySelector('input')
+        var typed = inp ? inp.value : ''
+        if (typed === String(value == null ? '' : value) || String(typed).trim() === '')
+          return { value: typed }
+        var address = refAddressOf(typed, data.candidates, data.modelId)
+        if (address === null)
+          return { error: referenceError(typed, data.candidates, data.modelId) }
+        return { value: relativeAddress(address, data.modelId) }
+      }
+      return { value: node.value }
+    }
+    function notify() {
+      if (typeof data.onChange === 'function') data.onChange(read())
+    }
+    if (!editableList) {
+      node.addEventListener('change', notify)
+      // A reference option is picked with a click that sets the text without an event.
+      if (type === 'reference') node.addEventListener('click', notify)
+    }
+    return { node: node, editable: true, read: read }
+  }
+
   function EditModal(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.EditModal: data required')
     var doc = resolveDoc(opts)
@@ -6014,6 +6108,7 @@
     CitationIcon: CitationIcon,
     CitationIcons: CitationIcons,
     FieldRow: FieldRow,
+    FieldEditor: FieldEditor,
     FieldValue: FieldValue,
     Markdown: Markdown,
     safeHref: safeHref,
