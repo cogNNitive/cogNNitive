@@ -2135,7 +2135,7 @@ slug:: intake
     assert.ok(work, 'the repository blueprint supplied the Step concept')
     assert.ok(
       Array.isArray(work.fields) &&
-        work.fields.some((f) => f.declaredBy?.family === 'procedures-app'),
+        work.fields.some((f) => f.declaredBy?.family === 'procedures-blueprint'),
       `Step carries the blueprint's own fields: ${JSON.stringify(work).slice(0, 200)}`,
     )
     assert.deepEqual(
