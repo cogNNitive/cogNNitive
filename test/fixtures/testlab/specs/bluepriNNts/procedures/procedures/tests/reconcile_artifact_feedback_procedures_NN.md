@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-11-0"
+  name: "procedures_V_0-11-1"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Artifact Dual-Emission, Review & Feedback Reconciliation Procedure"

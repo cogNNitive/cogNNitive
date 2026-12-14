@@ -26,7 +26,7 @@ describe('sidecar bluepriNNt', () => {
     expect(fm.parent_spec?.name).toBe('iNNfo_V_0-6-0')
     expect(fm.blueprint_version).toMatch(/^V_\d+-\d+-\d+$/)
     expect(fm.spec_url).toContain('/bluepriNNts/sidecar/spec_NN.md')
-    expect(fm.title).toBe('Sidecar App')
+    expect(fm.title).toBe('Sidecar Blueprint')
   })
 
   it('defines the Sidecar concept with every sidecar field', () => {

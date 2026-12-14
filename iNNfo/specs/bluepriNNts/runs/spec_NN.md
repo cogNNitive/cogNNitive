@@ -5,8 +5,8 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
-blueprint_version: "V_0-9-0"
-title: "Runs App"
+blueprint_version: "V_0-9-1"
+title: "Runs Blueprint"
 description: "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model."
 relationship_types:
   hierarchy:
@@ -222,7 +222,7 @@ concept:: [Run Artifact, Run Input]
 type:: string
 description:: The revision that pins the artifact or input (sha256 for a file, the element's origin change id for an element, or the applied change for a changeset).
 
-# Runs App
+# Runs Blueprint
 
 ## A blueprint for recording runs of procedures as models with state
 
@@ -396,7 +396,7 @@ level: 3
 parent_spec:
   name: runs
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
-blueprint_version: "V_0-9-0"
+blueprint_version: "V_0-9-1"
 status: active
 ---
 

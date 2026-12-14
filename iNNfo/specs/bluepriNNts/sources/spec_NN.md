@@ -5,8 +5,8 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-5-0"
-title: "Sources Catalog App"
+blueprint_version: "V_0-5-1"
+title: "Sources Catalog Blueprint"
 relationship_types:
   hierarchy:
     enabled: true
@@ -106,9 +106,9 @@ concept:: Source
 type:: knowledge
 description:: Relative link to the source's co-located sidecar, `<file>.<ext>_sidecar_NN.md` under sources/import/.
 
-# Sources Catalog Template
+# Sources Catalog Blueprint
 
-## A level-2 template for indexing polymorphic primary sources and normalized source models with progressive disclosure summaries
+## A level-2 blueprint for indexing polymorphic primary sources and normalized source models with progressive disclosure summaries
 
 ## Philosophy
 
