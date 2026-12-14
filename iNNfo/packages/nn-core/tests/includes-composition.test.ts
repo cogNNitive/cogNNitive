@@ -141,6 +141,96 @@ values:: [X]
   })
 })
 
+// #1526: `business` includes five bluepriNNts a domaiNN need not carry. When they are
+// missing the composition was reported once per include as a generic "could not be
+// resolved", and every matrix declared locally then failed with source/target noise that
+// only exists because those includes never arrived. The diagnostic must name the
+// hydrate_blueprint call for EACH missing include, and the matrix noise must go.
+const BUSINESS_LIKE = `---
+level: 2
+title: "Business App"
+parent_spec:
+  name: "iNNfo_V_0-1-0"
+  url: "https://example.test/iNNfo_V_0-1-0_NN.md"
+includes:
+  - name: "business-model"
+    url: "https://example.test/business-model_NN.md"
+  - name: "organization"
+    url: "https://example.test/organization_NN.md"
+---
+
+# NN Project Definition
+## NN Project Definition: Project
+type:: list
+
+# NN Matrix Definition
+## NN Matrix Definition: Metrics-Organizational goals Matrix
+source:: Metrics
+target:: Organizational goals
+values:: [Max, High, Neutral, Low, Min]
+`
+
+describe('resolveBlueprintSchema — unhydrated includes are named and actionable (#1526)', () => {
+  const nothing = (): string | null => null
+
+  it('names the hydrate_blueprint call for EACH missing include, not one for the group', () => {
+    const { errors } = resolveBlueprintSchema(BUSINESS_LIKE, nothing)
+    const hints = errors.filter((e) => e.code === 'MISSING_INCLUDE')
+    expect(hints.map((e) => e.meta?.include).sort()).toEqual(['business-model', 'organization'])
+    for (const name of ['business-model', 'organization']) {
+      const diag = hints.find((e) => e.meta?.include === name)!
+      // One call per include: a reader who hydrates one must be told about the other.
+      expect(diag.promptHint).toContain(`"blueprint_name": "${name}"`)
+      // The call must also be in the text: the workspace report does not carry promptHint.
+      expect(diag.message).toContain(`hydrate_blueprint { "blueprint_name": "${name}" }`)
+    }
+  })
+
+  it('keeps one MISSING_INCLUDE per include and no duplicate generic include error', () => {
+    const { errors } = resolveBlueprintSchema(BUSINESS_LIKE, nothing)
+    const includeErrors = errors.filter((e) => e.path.startsWith('includes.'))
+    expect(includeErrors).toHaveLength(2)
+    expect(includeErrors.every((e) => e.code === 'MISSING_INCLUDE')).toBe(true)
+  })
+
+  it('suppresses matrix source/target noise caused by the unresolved includes', () => {
+    const { errors } = resolveBlueprintSchema(BUSINESS_LIKE, nothing)
+    const matrix = errors.filter((e) => e.path.startsWith('matrix.'))
+    expect(matrix).toEqual([])
+  })
+
+  it('still reports matrix errors when every include resolved, so the suppression is not global', () => {
+    const broken =
+      BUSINESS_LIKE +
+      `
+# NN Matrix Definition
+## NN Matrix Definition: Ghost Matrix
+source:: GhostSource
+target:: GhostTarget
+values:: [X]
+`
+    const lookupAll = (): string =>
+      `---
+level: 2
+title: "Stub"
+parent_spec:
+  name: "iNNfo_V_0-1-0"
+  url: "https://example.test/iNNfo_V_0-1-0_NN.md"
+---
+
+# NN Concept Definition
+## NN Concept Definition: Stub
+type:: list
+`
+    const { errors } = resolveBlueprintSchema(broken, lookupAll)
+    expect(errors.filter((e) => e.code === 'MISSING_INCLUDE')).toEqual([])
+    // The locally-broken matrix is still reported: includes resolved, so nothing is blamed on them.
+    expect(
+      errors.some((e) => e.path.includes('Ghost Matrix') && /GhostTarget/.test(e.message)),
+    ).toBe(true)
+  })
+})
+
 describe('checkWidgetConfig', () => {
   it('errors when widget:: scale is missing min/max, errors on stray keys', () => {
     const parsed = parseKnowledge(`---

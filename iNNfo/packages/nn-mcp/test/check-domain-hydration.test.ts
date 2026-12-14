@@ -132,6 +132,70 @@ describe('check_domain reports hydration state', () => {
     expect(report.hydration.diagnostics).toEqual([])
   })
 
+  // #1526: `business` includes five bluepriNNts a domaiNN need not carry. Each missing
+  // one used to surface as a generic "could not be resolved", plus matrix source/target
+  // errors that only existed because those includes never arrived.
+  it('names every unhydrated include with its own hydrate call and drops the matrix noise', async () => {
+    const composite = [
+      '---',
+      'spec_version: "V_0-5-0"',
+      'level: 2',
+      'parent_spec:',
+      '  name: "iNNfo_V_0-10-0"',
+      '  url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md"',
+      'blueprint_version: "V_0-5-3"',
+      'title: "Business App"',
+      'includes:',
+      '  - name: "business-model"',
+      '    url: "https://example.com/business-model/spec_NN.md"',
+      '  - name: "metrics"',
+      '    url: "https://example.com/metrics/spec_NN.md"',
+      '---',
+      '',
+      '# NN Matrix Definition',
+      '## NN Matrix Definition: Metrics-Organizational goals Matrix',
+      'source:: Metrics',
+      'target:: Organizational goals',
+      'values:: [Max, High, Neutral, Low, Min]',
+      'widget:: set',
+      '',
+    ].join('\n')
+    await mkdir(join(domain, 'specs', 'bluepriNNts', 'business'), { recursive: true })
+    await writeFile(join(domain, 'specs', 'bluepriNNts', 'business', 'spec_NN.md'), composite)
+    const model = join(domain, 'kNNowledge', 'business_NN.md')
+    await writeFile(
+      model,
+      [
+        '---',
+        'level: 3',
+        'parent_spec:',
+        '  name: "business"',
+        '  url: "https://example.com/business/spec_NN.md"',
+        'knowledge_version: "V_0-1-0"',
+        'title: "Library"',
+        '---',
+        '',
+        '# NN Business',
+        '## NN Business: One',
+        '',
+      ].join('\n'),
+    )
+
+    const report = await checkDomain(domain, { offline: true })
+    const errors = report.models.flatMap((m) => m.errors)
+    const missing = errors.filter((e) => e.code === 'MISSING_INCLUDE')
+
+    expect(missing.map((e) => e.path).sort()).toEqual([
+      'parent.includes.business-model',
+      'parent.includes.metrics',
+    ])
+    for (const e of missing) {
+      const name = e.path.replace('parent.includes.', '')
+      expect(e.message).toContain(`hydrate_blueprint { "blueprint_name": "${name}" }`)
+    }
+    expect(errors.filter((e) => e.path.startsWith('parent.matrix.'))).toEqual([])
+  })
+
   it('never fetches a model parent_spec URL, even online', async () => {
     await installShelf('V_0-1-0')
     await hydrateBlueprint(domain, 'shelf')
