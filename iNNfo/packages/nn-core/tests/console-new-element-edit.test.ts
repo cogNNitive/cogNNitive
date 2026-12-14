@@ -107,6 +107,14 @@ describe('NewElementModal edit mode', () => {
     expect(form.saved()!.fields).toEqual({})
   })
 
+  it('labels the save control Save values when editing an existing element', () => {
+    const form = open(EDIT)
+
+    expect((form.modal.querySelector('.nn-edit-btn-save') as HTMLButtonElement).textContent).toBe(
+      'Save values',
+    )
+  })
+
   it('shows the template fields plus required in template order', () => {
     const form = open({
       ...EDIT,
@@ -120,5 +128,21 @@ describe('NewElementModal edit mode', () => {
       el.getAttribute('data-nn-field'),
     )
     expect(shown).toEqual(['note', 'label'])
+  })
+})
+
+/**
+ * Create mode files an unsent change, never a saved element, so the save control says
+ * what the gesture actually produces. "Save draft" read as a stored draft; a proposal
+ * is the object the reviewer receives.
+ */
+describe('NewElementModal create mode', () => {
+  it('labels the save control Save proposal', () => {
+    const form = open({ concepts: CONCEPTS })
+
+    expect(form.modal.getAttribute('data-nn-mode')).toBeNull()
+    expect((form.modal.querySelector('.nn-edit-btn-save') as HTMLButtonElement).textContent).toBe(
+      'Save proposal',
+    )
   })
 })

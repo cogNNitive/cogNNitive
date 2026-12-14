@@ -3729,7 +3729,7 @@
     modal.appendChild(panelConnections)
 
     var actions = makeEl(doc, 'div', 'nn-edit-modal-actions')
-    var saveBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Save draft')
+    var saveBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Save proposal')
     saveBtn.setAttribute('type', 'button')
     var saveError = makeEl(doc, 'p', 'nn-edit-error')
     saveError.setAttribute('role', 'alert')
@@ -4109,7 +4109,12 @@
     }
 
     var actions = makeEl(doc, 'div', 'nn-edit-modal-actions')
-    var saveBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-save', edit ? 'Save values' : 'Save draft')
+    var saveBtn = makeEl(
+      doc,
+      'button',
+      'nn-edit-btn nn-edit-btn-save',
+      edit ? 'Save values' : 'Save proposal',
+    )
     saveBtn.setAttribute('type', 'button')
     saveBtn.addEventListener('click', function () {
       var name = String(nameInput.value == null ? '' : nameInput.value).trim()

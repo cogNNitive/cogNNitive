@@ -49,6 +49,18 @@ const CHANGE = (id, extra) => ({
   ...extra,
 })
 
+describe('edit modal save control contract', () => {
+  it('labels the save control Save proposal, because the modal files a proposal', () => {
+    const doc = newDoc()
+    const modal = ui.EditModal({ title: 'Alpha', elementId: 'e1' }, { doc })
+    doc.body.appendChild(modal)
+
+    const save = modal.querySelector('.nn-edit-btn-save')
+    assert.ok(save, 'the modal exposes its save control')
+    assert.equal(save.textContent, 'Save proposal')
+  })
+})
+
 describe('citation affordance contract', () => {
   it('(a) an element card paints no citation icon when the host gave no handler', () => {
     const root = card(newDoc())
