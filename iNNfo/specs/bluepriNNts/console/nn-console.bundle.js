@@ -7007,6 +7007,100 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return ta
   }
 
+  /**
+   * One typed editor for one field value, built from the widgets above (the edit dialog
+   * draws the same ones). `data`: `type`, `value`, `options`, `multiple`, `candidates`,
+   * `modelId` and `onChange(read)`, called whenever the person commits a change.
+   * Returns `{ node, editable, read }`; `read()` is `{ value }` or `{ error }`. A list or
+   * object value has no editor: `editable` is false and `node` shows the value as text.
+   */
+  function FieldEditor(data, opts) {
+    data = data || {}
+    var doc = resolveDoc(opts)
+    var type = data.type || 'string'
+    var value = data.value
+    var isText = function (v) {
+      return typeof v === 'string'
+    }
+    var editableList =
+      Boolean(data.multiple) &&
+      (value == null || isText(value) || (Array.isArray(value) && value.every(isText)))
+    if (!editableList && value !== null && value !== undefined && typeof value === 'object') {
+      return {
+        node: makeEl(doc, 'span', 'nn-edit-note', fieldValueText(value)),
+        editable: false,
+        read: function () {
+          return { value: value }
+        },
+      }
+    }
+    var listValues = Array.isArray(value) ? value.slice() : isText(value) && value.trim() ? [value] : []
+    var node
+    if (editableList) {
+      node = ChipEditor(
+        {
+          values: listValues,
+          options: data.options,
+          onChange: function (values) {
+            listValues = values
+            notify()
+          },
+        },
+        opts,
+      )
+    } else if (type === 'number') node = FieldNumberWidget(value, opts)
+    else if (type === 'boolean') node = FieldBooleanWidget(value, opts)
+    else if (type === 'select') node = FieldSelectWidget(value, data.options, opts)
+    else if (type === 'multiselect') node = FieldMultiSelectWidget(value, data.options, opts)
+    else if (type === 'reference')
+      node = FieldReferenceWidget(value, data.candidates, { doc: doc, modelId: data.modelId })
+    else if (type === 'markdown' || type === 'markdown_inline')
+      node = FieldMarkdownWidget(value, opts)
+    else node = FieldStringWidget(value, opts)
+
+    function read() {
+      if (editableList) return { value: listValues.slice() }
+      if (type === 'number') {
+        var raw = String(node.value == null ? '' : node.value).trim()
+        if (raw === '') return { value: '' }
+        var num = Number(raw)
+        return isFinite(num) ? { value: num } : { error: 'Enter a valid number.' }
+      }
+      if (type === 'boolean') {
+        var cb = node.querySelector('input[type="checkbox"]')
+        return { value: cb ? cb.checked : false }
+      }
+      if (type === 'multiselect') {
+        var boxes = node.querySelectorAll('input[type="checkbox"]:checked')
+        return {
+          value: Array.prototype.map.call(boxes, function (b) {
+            return b.value
+          }),
+        }
+      }
+      if (type === 'reference') {
+        var inp = node.querySelector('input')
+        var typed = inp ? inp.value : ''
+        if (typed === String(value == null ? '' : value) || String(typed).trim() === '')
+          return { value: typed }
+        var address = refAddressOf(typed, data.candidates, data.modelId)
+        if (address === null)
+          return { error: referenceError(typed, data.candidates, data.modelId) }
+        return { value: relativeAddress(address, data.modelId) }
+      }
+      return { value: node.value }
+    }
+    function notify() {
+      if (typeof data.onChange === 'function') data.onChange(read())
+    }
+    if (!editableList) {
+      node.addEventListener('change', notify)
+      // A reference option is picked with a click that sets the text without an event.
+      if (type === 'reference') node.addEventListener('click', notify)
+    }
+    return { node: node, editable: true, read: read }
+  }
+
   function EditModal(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.EditModal: data required')
     var doc = resolveDoc(opts)
@@ -9797,6 +9891,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     CitationIcon: CitationIcon,
     CitationIcons: CitationIcons,
     FieldRow: FieldRow,
+    FieldEditor: FieldEditor,
     FieldValue: FieldValue,
     Markdown: Markdown,
     safeHref: safeHref,
@@ -37237,6 +37332,8 @@ if (typeof window !== 'undefined') {
     var activeCardTab = 'summary'
     var actionError = ''
     var outputDrafts = {}
+    // The fills editors of the step panel on screen, or null when it draws none.
+    var fillsCtl = null
 
     ctx.container.innerHTML = ''
     var root = makeNode(doc, 'div', 'nn-proc-sheet nn-exec-sheet nn-proc-sheet-' + surface)
@@ -37324,8 +37421,18 @@ if (typeof window !== 'undefined') {
       return out
     }
 
+    /**
+     * The edges leaving the current step, each with its label. They are a property of the
+     * procedure graph, so they do not depend on the fold that produced `state`.
+     */
+    function edgesOf(state) {
+      var def = state && state.currentStep ? stepsMap()[state.currentStep] : null
+      if (def && Array.isArray(def.edges) && def.edges.length) return def.edges
+      return Array.isArray(state && state.allowedNext) ? state.allowedNext : []
+    }
+
     function outcomeChoicesFor(state) {
-      var targets = Array.isArray(state && state.allowedNext) ? state.allowedNext : []
+      var targets = edgesOf(state)
       var choices = []
       targets.forEach(function (t) {
         if (!t.guard || t.guard.kind !== 'outcome') return
@@ -37334,9 +37441,268 @@ if (typeof window !== 'undefined') {
       return choices
     }
 
+    /** The edges that wait on an artifact: shown as information, never as a button. */
+    function guardedEdgesOf(state) {
+      return edgesOf(state).filter(function (t) {
+        return t.guard && t.guard.kind === 'artifact'
+      })
+    }
+
     function outputDefOf(slug) {
       var defs = (entry && entry.graph && entry.graph.artifacts) || {}
       return defs[slug] || null
+    }
+
+    // ---- fills:: the fields of an element artifact a step completes ----
+
+    /** The element address of an `element` artifact in this run, or '' while it is unknown. */
+    function fillAddressOf(artifact, state) {
+      var row = state && state.artifacts && state.artifacts[artifact]
+      var def = outputDefOf(artifact)
+      var address = row && row.value ? String(row.value) : ''
+      if (!address && def && def.at) {
+        var values = slotValuesOf(run)
+        var unresolved = false
+        address = String(def.at).replace(SLOT_RE, function (whole, name) {
+          if (!Object.prototype.hasOwnProperty.call(values, name)) unresolved = true
+          return values[name]
+        })
+        if (unresolved) address = ''
+      }
+      var at = address.indexOf('@')
+      return at > 0 && at < address.length - 1 ? address : ''
+    }
+
+    function fillElementOf(address) {
+      var at = address.indexOf('@')
+      var modelPart = address.slice(0, at)
+      var slug = address.slice(at + 1)
+      var elements = Array.isArray(model.elements) ? model.elements : []
+      var bySlug = null
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i]
+        if (!el) continue
+        if (String(el.id) === address) return el
+        if (
+          !bySlug &&
+          String(el.slug) === slug &&
+          (String(el.modelId) === modelPart || String(el.id).split('@')[0] === modelPart)
+        )
+          bySlug = el
+      }
+      return bySlug
+    }
+
+    function fillFieldValueOf(el, field) {
+      var raw = el.rawFields && typeof el.rawFields === 'object' ? el.rawFields : null
+      if (raw && Object.prototype.hasOwnProperty.call(raw, field)) return raw[field]
+      return el.fields && typeof el.fields === 'object' ? el.fields[field] : undefined
+    }
+
+    /** The correction drafts the person holds on one field of one element. */
+    function fieldDraftsOf(el, field) {
+      return allDrafts().filter(function (d) {
+        return (
+          d &&
+          d.kind === 'correction' &&
+          d.field === field &&
+          String(d.element_id) === String(el.id)
+        )
+      })
+    }
+
+    function fillIsFilled(value) {
+      if (value === undefined || value === null) return false
+      if (Array.isArray(value)) return value.length > 0
+      return String(value).trim() !== ''
+    }
+
+    function fillValueText(value) {
+      if (!fillIsFilled(value)) return ''
+      return Array.isArray(value) ? value.join(', ') : String(value)
+    }
+
+    function fillSameValue(a, b) {
+      return fillValueText(a) === fillValueText(b)
+    }
+
+    /** One entry per field the step fills: where it lives, its definition, and what it holds. */
+    function fillViewsOf(step, state) {
+      var rt = host.nnConsole || GLOBAL.nnConsole
+      return ((step && step.fills) || []).map(function (f) {
+        var address = fillAddressOf(f.artifact, state)
+        var el = address ? fillElementOf(address) : null
+        var stored = el ? fillFieldValueOf(el, f.field) : undefined
+        var drafts = el ? fieldDraftsOf(el, f.field) : []
+        var draft = drafts.length ? drafts[drafts.length - 1] : null
+        var def = el && rt && typeof rt.fieldDefOf === 'function' ? rt.fieldDefOf(schema, el.concept, f.field) : null
+        var value = draft ? draft.proposed : stored
+        return {
+          key: f.artifact + '.' + f.field,
+          artifact: f.artifact,
+          field: f.field,
+          label: labelOfToken(f.field),
+          address: address,
+          element: el,
+          def: def,
+          stored: stored,
+          value: value,
+          current: value,
+        }
+      })
+    }
+
+    function fillDraftCountOf(step, state) {
+      var n = 0
+      fillViewsOf(step, state).forEach(function (v) {
+        if (v.element) n += fieldDraftsOf(v.element, v.field).length
+      })
+      return n
+    }
+
+    /**
+     * The editors of a step's fields, appended to `hostEl`. An edit becomes a correction draft
+     * on the element field (the draft any edit of that element makes, sent with the rest in
+     * one changeset); `flush()` takes what was typed but not committed yet, `missing()` lists
+     * the fields that still hold nothing.
+     */
+    function renderFillEditors(hostEl, step, slug, state, onChange) {
+      var UI = host.nnUI || GLOBAL.nnUI
+      var views = fillViewsOf(step, state)
+      var section = makeNode(doc, 'div', 'proc-fills')
+      section.setAttribute('data-proc-fills', slug)
+      var names = []
+      views.forEach(function (v) {
+        var who = v.element ? v.element.name || v.element.slug : v.address || v.artifact
+        if (names.indexOf(who) === -1) names.push(who)
+      })
+      section.appendChild(makeNode(doc, 'div', 'proc-start-label', 'Fill in: ' + names.join(', ')))
+      var errorLine = makeNode(doc, 'div', 'proc-action-error proc-fills-error')
+      var editors = []
+
+      function setValue(v, value) {
+        fieldDraftsOf(v.element, v.field).forEach(function (d) {
+          if (typeof store.remove === 'function') store.remove(d.id)
+        })
+        if (!fillSameValue(value, v.stored)) {
+          store.propose({
+            kind: 'correction',
+            elementId: v.element.id,
+            field: v.field,
+            proposed: value,
+          })
+        }
+        v.current = value
+      }
+
+      function commit(v, res) {
+        if (res.error) {
+          errorLine.textContent = v.label + ': ' + res.error
+          onChange()
+          return
+        }
+        errorLine.textContent = ''
+        try {
+          setValue(v, res.value)
+        } catch (err) {
+          errorLine.textContent = String(err && err.message ? err.message : err)
+        }
+        onChange()
+      }
+
+      views.forEach(function (v) {
+        var row = makeNode(doc, 'div', 'proc-fill proc-start-field')
+        row.setAttribute('data-proc-fill', v.key)
+        row.appendChild(makeNode(doc, 'div', 'proc-start-label', v.label))
+        var type =
+          (v.def && v.def.type) ||
+          (typeof v.value === 'number' ? 'number' : typeof v.value === 'boolean' ? 'boolean' : 'string')
+        var editor =
+          v.element && UI && typeof UI.FieldEditor === 'function'
+            ? UI.FieldEditor(
+                {
+                  type: type,
+                  value: v.value,
+                  options: v.def && v.def.options,
+                  multiple: !!(v.def && v.def.multiple),
+                  candidates: [],
+                  modelId: v.element.modelId || (model.meta && model.meta.modelId),
+                  onChange: function (res) {
+                    commit(v, res)
+                  },
+                },
+                { doc: doc },
+              )
+            : null
+        if (editor && editor.editable) {
+          editor.node.setAttribute('data-nn-field', v.field)
+          editor.node.setAttribute('aria-label', v.label)
+          row.appendChild(editor.node)
+          editors.push({ view: v, editor: editor })
+        } else if (editor) {
+          row.appendChild(editor.node)
+        } else {
+          row.appendChild(
+            makeNode(
+              doc,
+              'div',
+              'proc-hint',
+              'The element ' + (v.address || v.artifact) + ' is not in this export.',
+            ),
+          )
+        }
+        section.appendChild(row)
+      })
+      section.appendChild(errorLine)
+      hostEl.appendChild(section)
+
+      return {
+        views: views,
+        flush: function () {
+          for (var i = 0; i < editors.length; i++) {
+            var res = editors[i].editor.read()
+            if (res.error) return { error: editors[i].view.label + ': ' + res.error }
+            if (!fillSameValue(res.value, editors[i].view.current)) {
+              try {
+                setValue(editors[i].view, res.value)
+              } catch (err) {
+                return { error: String(err && err.message ? err.message : err) }
+              }
+            }
+          }
+          return {}
+        },
+        missing: function () {
+          return views.filter(function (v) {
+            return !fillIsFilled(v.current)
+          })
+        },
+      }
+    }
+
+    /** The same fields as plain values: a step that is not the person's turn, or a closed run. */
+    function renderFillValues(panel, step, slug, state) {
+      var views = fillViewsOf(step, state)
+      if (!views.length) return
+      var section = makeNode(doc, 'section', 'exec-step-card proc-fills proc-fills-values')
+      section.setAttribute('data-proc-fills', slug)
+      section.appendChild(makeNode(doc, 'div', 'proc-start-label', 'Fields this step fills'))
+      views.forEach(function (v) {
+        var row = makeNode(doc, 'div', 'proc-fill exec-step-fact')
+        row.setAttribute('data-proc-fill', v.key)
+        row.appendChild(makeNode(doc, 'span', 'proc-fill-label', v.label + ': '))
+        var text = fillValueText(v.value)
+        var value = makeNode(
+          doc,
+          'span',
+          text ? 'proc-fill-value' : 'proc-fill-value proc-fill-empty',
+          text || 'Not filled yet',
+        )
+        value.setAttribute('data-proc-fill-value', '')
+        row.appendChild(value)
+        section.appendChild(row)
+      })
+      panel.appendChild(section)
     }
 
     function outputLabelOf(slug) {
@@ -37437,7 +37803,7 @@ if (typeof window !== 'undefined') {
         reqFields.requested_value = given
       }
       if (action === 'complete') {
-        var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
+        var targets = edgesOf(state)
         if (targets.length > 1) {
           if (!pickedOutcome) {
             if (errorEl) {
@@ -37459,6 +37825,25 @@ if (typeof window !== 'undefined') {
           reqFields.requested_outcome = chosen.outcome
         }
         if (given) reqFields.requested_value = given
+        if (fillsCtl) {
+          var flushed = fillsCtl.flush()
+          var empty = fillsCtl.missing()
+          var fillError =
+            flushed.error ||
+            (empty.length
+              ? 'Fill these fields before completing: ' +
+                empty
+                  .map(function (v) {
+                    return v.label
+                  })
+                  .join(', ') +
+                '.'
+              : '')
+          if (fillError) {
+            if (errorEl) errorEl.textContent = fillError
+            return
+          }
+        }
         var outs = requestedOutputsOf(state, step)
         if (outs.error) {
           if (errorEl) errorEl.textContent = outs.error
@@ -37495,18 +37880,43 @@ if (typeof window !== 'undefined') {
       render()
     }
 
+    /** What a pending request on a step records, said as the fact it is. */
+    function recordedSentence(req, step, state) {
+      var edits = fillDraftCountOf(step, state)
+      var what =
+        req.action === 'complete'
+          ? req.outcome
+            ? "Decision '" + req.outcome + "'"
+            : 'Completion'
+          : req.action === 'start'
+            ? 'Start'
+            : req.action === 'wait'
+              ? 'Waiting'
+              : req.action === 'fail'
+                ? 'Failure'
+                : 'Request "' + req.action + '"'
+      return (
+        what +
+        ' recorded as a draft' +
+        (edits ? ', together with ' + edits + (edits === 1 ? ' field edit' : ' field edits') : '') +
+        '. Press Send in the top menu to send it.'
+      )
+    }
+
+    /** Draws the step's answer controls; true when it drew the fields as editors. */
     function renderResponseCard(panel, step, slug, state) {
-      if (!run || !state) return
+      fillsCtl = null
+      if (!run || !state) return false
       var isCurrent = state.currentStep === slug && !TERMINAL_RUN[state.status]
       var waitingReq = pendingRequestForStep(slug)
-      if (!isCurrent && !waitingReq) return
+      if (!isCurrent && !waitingReq) return false
 
       var box = makeNode(doc, 'section', 'exec-step-card ptv-response-card')
       box.setAttribute('data-proc-step-response', slug)
 
       if (waitingReq) {
         var msg = waitingReq.isDraft
-          ? 'Your answer on this step is recorded as a draft. Press Send in the top menu to send it.'
+          ? recordedSentence(waitingReq, step, state)
           : 'Waiting for the agent: a "' + waitingReq.action + '" request on this step is pending.'
         var note = makeNode(doc, 'div', 'proc-action-waiting', msg)
         note.setAttribute('data-proc-waiting', waitingReq.action)
@@ -37525,7 +37935,7 @@ if (typeof window !== 'undefined') {
           box.appendChild(undo)
         }
         panel.appendChild(box)
-        return
+        return false
       }
 
       if (isSystemStep(step)) {
@@ -37545,7 +37955,7 @@ if (typeof window !== 'undefined') {
         hint.appendChild(makeNode(doc, 'pre', 'proc-agent-hint-text', instruction))
         box.appendChild(hint)
         panel.appendChild(box)
-        return
+        return false
       }
 
       if (!store) {
@@ -37558,7 +37968,7 @@ if (typeof window !== 'undefined') {
           ),
         )
         panel.appendChild(box)
-        return
+        return false
       }
 
       var allowed = allowedActionsFor(state)
@@ -37566,7 +37976,7 @@ if (typeof window !== 'undefined') {
         if (a === 'start') return isHumanStep(step)
         return a === 'wait' || a === 'complete' || a === 'fail'
       })
-      if (!askable.length) return
+      if (!askable.length) return false
 
       var actionsBox = makeNode(doc, 'div', 'proc-actions')
       var headRow = makeNode(doc, 'div', 'ptv-turn-head')
@@ -37577,27 +37987,46 @@ if (typeof window !== 'undefined') {
       actionsBox.appendChild(headRow)
 
       var err = makeNode(doc, 'div', 'proc-action-error', actionError)
-      var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
+      var targets = edgesOf(state)
       var choices = outcomeChoicesFor(state)
       var startFirst =
         askable.indexOf('start') !== -1 &&
-        (choices.length > 1 || (step.stepType === 'task' && targets.length <= 1))
+        (choices.length > 0 || (step.stepType === 'task' && targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
       var gated = []
       var outputHint = makeNode(doc, 'div', 'proc-hint proc-output-hint')
       outputHint.setAttribute('data-proc-output-hint', '')
       outputHint.setAttribute('aria-live', 'polite')
 
+      var fillsHint = makeNode(doc, 'div', 'proc-hint proc-fills-hint')
+      fillsHint.setAttribute('data-proc-fills-hint', '')
+      fillsHint.setAttribute('aria-live', 'polite')
+
       function syncOutputs() {
         var missing = missingOutputsOf(state, slug)
+        var unfilled = fillsCtl ? fillsCtl.missing() : []
         gated.forEach(function (b) {
-          b.disabled = missing.length > 0
+          b.disabled = missing.length > 0 || unfilled.length > 0
         })
         outputHint.textContent = missing.length
           ? 'Write or load the required deliverable before completing: ' +
             missing.map(outputLabelOf).join(', ') +
             '.'
           : ''
+        fillsHint.textContent = unfilled.length
+          ? 'Fill these fields before completing: ' +
+            unfilled
+              .map(function (v) {
+                return v.label
+              })
+              .join(', ') +
+            '.'
+          : ''
+      }
+
+      if (completes && (step.fills || []).length) {
+        fillsCtl = renderFillEditors(actionsBox, step, slug, state, syncOutputs)
+        actionsBox.appendChild(fillsHint)
       }
 
       if (completes && pendingOutputsOf(state, slug).length) {
@@ -37679,7 +38108,7 @@ if (typeof window !== 'undefined') {
       }
 
       var primary = makeNode(doc, 'div', 'proc-branches')
-      if (completes && choices.length > 1) {
+      if (completes && choices.length > 0) {
         choices.forEach(function (c) {
           var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
           b.type = 'button'
@@ -37708,6 +38137,24 @@ if (typeof window !== 'undefined') {
         primary.appendChild(doneBtn)
       }
       syncOutputs()
+
+      // An edge that waits on an artifact is not something the person picks: say so.
+      if (completes) {
+        guardedEdgesOf(state).forEach(function (t) {
+          var line = makeNode(
+            doc,
+            'div',
+            'proc-hint proc-branch-info',
+            'Goes to ' +
+              stepNameOf(t.to) +
+              ' ' +
+              guardSentence('@' + t.guard.artifact + ' validated', (entry.graph && entry.graph.artifacts) || {}) +
+              '.',
+          )
+          line.setAttribute('data-proc-guard-info', t.guard.artifact)
+          actionsBox.appendChild(line)
+        })
+      }
 
       if (!startFirst && askable.indexOf('start') !== -1) {
         var startBtn = makeNode(
@@ -37758,6 +38205,7 @@ if (typeof window !== 'undefined') {
       actionsBox.appendChild(err)
       box.appendChild(actionsBox)
       panel.appendChild(box)
+      return !!fillsCtl
     }
 
     function renderHandoffBanner(target, state) {
@@ -38010,7 +38458,7 @@ if (typeof window !== 'undefined') {
           model: model,
           schema: schema,
           renderBeforeStepCard: function (panel, step, slug, st) {
-            renderResponseCard(panel, step, slug, st)
+            if (!renderResponseCard(panel, step, slug, st)) renderFillValues(panel, step, slug, st)
           },
           renderAfterStepCard: function (panel, step, slug, st) {
             renderStepFacts(panel, step, slug, st)
