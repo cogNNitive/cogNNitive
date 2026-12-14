@@ -66,6 +66,14 @@ The details live in [nn-update](../skills/nn-update.md). The rule that matters h
 upgrade restores itself, and an upgrade that would remove information reports it instead of
 doing it.
 
+The **Detect** step can only answer against the catalog it actually read, so a report names it:
+`catalogSource` says where the catalog came from (`remote`, `in-repo` or `offline`) and
+`catalogTag` names the release it was published in, for example `blueprints-v0.159.1`. A null
+`catalogTag` means the answer has no single release behind it — the catalog was offline, carried
+no release stamp, or mixed entries from more than one release, which the report calls out in
+`degraded`. Read it before concluding a domaiNN is current: "everything up to date" against an
+old catalog is the one answer this model of checking cannot detect on its own.
+
 ## Backups are yours
 
 cogNNitive makes backups when it changes something on your behalf, but a backup made for one

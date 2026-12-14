@@ -62,6 +62,8 @@ export interface TemplateCatalogEntry {
   name: string
   adopted: string
   versions: TemplateCatalogVersion[]
+  /** The release the entry was published in (`blueprints-v0.159.1`), when the generator stamped one. */
+  release_tag?: string
   package_url?: string
   digest?: string
   author?: string
