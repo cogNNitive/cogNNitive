@@ -55,6 +55,7 @@ export interface ChangeLike {
   artifact_sha256?: string
   resolved_target?: string
   extracted_slugs?: readonly string[]
+  slug_rekeys?: readonly string[]
   from?: string
   to?: string
   concept?: string
@@ -240,6 +241,7 @@ function loggedChanges(cs: ChangesetLike): LoggedChange[] {
         ? { artifactSha256: change.artifact_sha256 }
         : {}),
       extractedSlugs: change.extracted_slugs,
+      slugRekeys: change.slug_rekeys,
       from: change.from,
       to: change.to,
       concept: change.concept,

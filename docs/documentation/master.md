@@ -3456,10 +3456,15 @@ aborts the run. When a group is already skewed, the whole group goes to the adop
   therefore fixed for its lifetime. This only became a correctness problem once a `call::`
   started naming a Procedure *slug* within a folder: four procedure documents sharing one
   slug now collide (`DUPLICATE_PROCEDURE_SLUG` / `CALL_TARGET_AMBIGUOUS`, the typed-call
-  contract), and the only in-place repair is to re-add every Work under a fresh element and
-  `remove_element` the old one — about 40 Works for a real procedures package, with the
-  change ledger already holding 64 recorded targets under the old ids. Tracked in
-  [#1515](https://github.com/cogNNitive/cogNNitive/issues/1515).
+  contract), and the in-place repair is to re-add every Work under a fresh element and
+  `remove_element` the old one — 47 Works across the four documents in the reported package.
+  Measured on that package, the change ledger holds **four** recorded targets under the old
+  slug, not the 64 the issue estimated (110 `resolved_target` lines in total; the other 106
+  name Works and other elements, which a Procedure-slug repair never touches).
+  A narrow alternative exists and is being landed separately: a `slug_rekeys` annotation that
+  moves the element's slug while its model stays put, applied by the fold in memory so sealed
+  changesets are never rewritten and history stays attached — the same contract `move_model`
+  already relies on. Tracked in [#1515](https://github.com/cogNNitive/cogNNitive/issues/1515).
 - **Staleness checks scan the newest 50 changesets.** A pending change older than that window is
   not checked for a stale target. This was already the case.
 

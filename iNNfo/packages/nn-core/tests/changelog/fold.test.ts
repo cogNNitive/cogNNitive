@@ -547,6 +547,109 @@ describe('fold: move_model rekeys the identity (distributed-storage S6b)', () =>
   })
 })
 
+describe('fold: slug_rekeys carries a same-model slug move (#1515)', () => {
+  // A compact element's slug is immutable, and no op may change it. When two elements of one
+  // folder end up sharing a slug (pre-existing, created before creation refused duplicates),
+  // the repair is an annotation that moves the ELEMENT's slug without moving its model — the one
+  // shape `move_model` and `extract_instance` cannot express.
+  const collide = (rekey: Partial<ChangeLike> | undefined) =>
+    logOf([
+      {
+        changes: [
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'pmbok_planning_procedures@Procedure',
+            name: 'Procedure',
+            resolved_target: 'pmbok_planning_procedures@example-procedure',
+          },
+          {
+            id: 'c-02',
+            op: 'update_element_text',
+            target: 'pmbok_planning_procedures@example-procedure',
+            to: 'A real body',
+            resolved_target: 'pmbok_planning_procedures@example-procedure&#body',
+          },
+        ],
+      },
+      {
+        changes: [
+          {
+            id: 'c-03',
+            op: 'comment',
+            target: 'pmbok_planning_procedures',
+            notes: 'repair duplicate procedure slug',
+            ...rekey,
+          },
+        ],
+      },
+    ])
+
+  it('resolves a sealed citation of the old slug to the live element, not a tombstone', () => {
+    const log = collide({
+      slug_rekeys: ['pmbok_planning_procedures@example-procedure@pmbok-planning'],
+    })
+
+    // The sealed change still spells the old slug; the fold moved the identity.
+    expect(log.history('pmbok_planning_procedures@pmbok-planning&#body').map((c) => c.id)).toEqual([
+      'c-02',
+    ])
+    expect([...log.units('pmbok_planning_procedures')].map((u) => u.key)).toEqual([
+      'pmbok_planning_procedures@pmbok-planning&#body',
+    ])
+    // The old identity is dead, and it is NOT a tombstone: nothing was removed.
+    expect(
+      [...log.units('pmbok_planning_procedures')].some((u) => u.key.includes('example-procedure')),
+    ).toBe(false)
+    expect(log.tombstones.filter((t) => t.id === 'c-01' || t.id === 'c-02')).toEqual([])
+  })
+
+  it('replay of the full log is unchanged by the annotation', () => {
+    const before = logOf([
+      {
+        changes: [
+          {
+            id: 'c-01',
+            op: 'add_element',
+            target: 'm@Procedure',
+            name: 'Procedure',
+            resolved_target: 'm@example-procedure',
+          },
+          {
+            id: 'c-02',
+            op: 'update_element_text',
+            target: 'm@example-procedure',
+            to: 'body',
+            resolved_target: 'm@example-procedure&#body',
+          },
+        ],
+      },
+    ])
+    // Same changes, no animation — the values the annotation cannot legitimately touch.
+    expect([...before.units('m')].map((u) => [u.key, u.value])).toEqual([
+      ['m@example-procedure&#body', 'body'],
+    ])
+    expect(before.tombstones).toEqual([])
+  })
+
+  it('an empty or malformed slug_rekeys destroys nothing', () => {
+    for (const bad of [
+      [],
+      ['not-a-valid-key'],
+      ['m@'],
+      ['@example-procedure@new'],
+      ['m@example-procedure@'],
+    ]) {
+      const log = collide({ slug_rekeys: bad as string[] })
+      // The element keeps its identity and its body is still reachable.
+      expect([...log.units('pmbok_planning_procedures')].map((u) => u.key)).toEqual([
+        'pmbok_planning_procedures@example-procedure&#body',
+      ])
+      expect(log.tombstones).toEqual([])
+    }
+  })
+})
+
 describe('fold: remove_model drops the model and records the tombstone', () => {
   it('removes the units and element origins of the removed model, and keeps the change', () => {
     const log = logOf([

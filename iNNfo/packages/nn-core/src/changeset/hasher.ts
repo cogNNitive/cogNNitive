@@ -11,6 +11,7 @@ export const EXECUTION_FACT_KEYS = [
   'evidence_sha256',
   'artifact_sha256',
   'extracted_slugs',
+  'slug_rekeys',
   'provenance_accepted',
 ] as const
 
