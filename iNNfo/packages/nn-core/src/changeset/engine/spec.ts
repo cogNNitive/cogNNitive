@@ -555,7 +555,16 @@ export async function listBlueprints(
             'assets',
             'web',
           ]
-          if (!skip.includes(file.name.toLowerCase())) {
+          const listed = !skip.includes(file.name.toLowerCase())
+          // `procedures` names two different folders: a bluepriNNt package that ships runnable
+          // procedures, and the plain `procedures/` folder inside every other package (its
+          // procedure documents hold no `spec_NN.md` of their own). Only a folder carrying its
+          // own package spec is a package; a plain one stays skipped (#1601).
+          const isProceduresFolder =
+            !listed &&
+            file.name.toLowerCase() === 'procedures' &&
+            (await findSpecInPackageDir(join(dir, file.name), file.name)) !== null
+          if (listed || isProceduresFolder) {
             const pkgDir = join(dir, file.name)
             const specFile = await findSpecInPackageDir(pkgDir, file.name)
             if (specFile && !seenNames.has(file.name)) {

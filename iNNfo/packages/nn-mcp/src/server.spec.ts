@@ -420,6 +420,99 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     )
   })
 
+  describe('list_blueprint_procedures: package procedures are visible (#1601)', () => {
+    /** A root with the `procedures` package carried flat: an undeclared SOP and the guide. */
+    async function domainWithProceduresPackage(): Promise<void> {
+      await writeFile(join(rootDir, 'domaiNN_NN.md'), ENTRYPOINT, 'utf-8')
+      const pkg = join(rootDir, 'specs', 'bluepriNNts', 'procedures')
+      await mkdir(join(pkg, 'procedures'), { recursive: true })
+      await writeFile(
+        join(pkg, 'spec_NN.md'),
+        '---\nlevel: 2\nspec_version: "V_0-1-0"\nblueprint_version: "V_0-1-0"\ntitle: "Procedures"\n---\n',
+        'utf-8',
+      )
+      for (const name of ['document_sop_procedures_NN.md', 'usage_procedures_NN.md']) {
+        await writeFile(
+          join(pkg, 'procedures', name),
+          `---\nlevel: 3\ntitle: "${name}"\n---\n\n# NN Procedure\n`,
+          'utf-8',
+        )
+      }
+    }
+
+    it('the unscoped listing discovers a procedures folder that is itself a bluepriNNt package', async () => {
+      await domainWithProceduresPackage()
+
+      const result = await client.callTool({
+        name: 'list_blueprint_procedures',
+        arguments: { domain: rootDir },
+      })
+      expect(result.isError).toBeFalsy()
+      const procedures = JSON.parse(textOf(result as CallToolResult)).procedures as Array<{
+        id: string
+        source_template?: string
+        path?: string
+      }>
+      expect(procedures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: 'document-sop',
+            path: 'procedures/document_sop_procedures_NN.md',
+            source_template: 'procedures',
+          }),
+        ]),
+      )
+    })
+
+    it('the scoped listing carries the floor of a root whose scope document names its package', async () => {
+      await domainWithProceduresPackage()
+      // The scope marker's `parent_spec` is the innermost values document: the floor follows it.
+      await writeFile(
+        join(rootDir, 'note_NN.md'),
+        '---\nlevel: 3\ntitle: "Note"\nscope: true\nparent_spec:\n  name: "procedures_V_0-1-0"\n  url: "specs/bluepriNNts/procedures/spec_NN.md"\n---\n',
+        'utf-8',
+      )
+
+      // The scoped listing is bound to the server root and refuses `domain`; point the root here.
+      const previous = process.env.INNFO_DOMAIN_DIR
+      process.env.INNFO_DOMAIN_DIR = rootDir
+      let scoped: CallToolResult
+      try {
+        scoped = await client.callTool({
+          name: 'list_blueprint_procedures',
+          arguments: { path: 'note_NN.md' },
+        })
+      } finally {
+        if (previous === undefined) delete process.env.INNFO_DOMAIN_DIR
+        else process.env.INNFO_DOMAIN_DIR = previous
+      }
+      expect(scoped.isError).toBeFalsy()
+      const procedures = JSON.parse(textOf(scoped as CallToolResult)).procedures as Array<{
+        id: string
+        source_kind: string
+        source: string
+        status: string
+      }>
+      expect(procedures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: 'document-sop',
+            source_kind: 'blueprint',
+            source: 'bluepriNNt:procedures',
+            status: 'selected',
+          }),
+          // `procedureIdOf` strips the `_procedures` suffix of the guide's file too.
+          expect.objectContaining({
+            id: 'usage',
+            source_kind: 'blueprint',
+            source: 'bluepriNNt:procedures',
+            status: 'selected',
+          }),
+        ]),
+      )
+    })
+  })
+
   describe('apply_change dispatch (changeset vs legacy bare calls)', () => {
     it('rejects when neither changeset nor (id, op) is provided', async () => {
       const result = await client.callTool({ name: 'apply_change', arguments: {} })
