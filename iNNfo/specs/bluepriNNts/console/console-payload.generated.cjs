@@ -40953,7 +40953,8 @@ function foldRun(graph, run, opts) {
     if (a.status !== "validated") return false;
     const producer = a.step ?? graph.artifacts[slug]?.producers[0];
     const consumed = producer && startedInputs[producer] || {};
-    return Object.entries(consumed).some(([inp, rev]) => isInputStale(inp, rev));
+    const own = new Set(producer ? graph.steps[producer]?.outputs ?? [] : []);
+    return Object.entries(consumed).some(([inp, rev]) => !own.has(inp) && isInputStale(inp, rev));
   });
   const runsAgain = reachable(graph, current);
   for (const [slug, row] of Object.entries(run.artifacts)) {
