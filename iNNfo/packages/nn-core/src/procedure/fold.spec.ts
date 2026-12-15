@@ -194,6 +194,54 @@ describe('foldRun', () => {
     expect(s.currentStep).toBe('write')
     expect(s.status).toBe('open')
   })
+  it('self output: a step that writes the same artifact it reads is not stale by its own new rev', () => {
+    const SELF_MD = [
+      '---',
+      'level: 3',
+      'parent_spec:',
+      '  name: "procedures_V_0-11-0"',
+      '  url: "https://example.invalid/procedures/spec_NN.md"',
+      'knowledge_version: "V_1-0-0"',
+      'title: "Self fixture"',
+      '---',
+      '# NN Step',
+      '',
+      '## NN Step: Fill',
+      'slug:: fill',
+      'step_type:: task',
+      'executor:: human',
+      'input:: [[Sheet]]',
+      'output:: [[Sheet]]',
+      'next:: [[done]]',
+      '',
+      '## NN Step: Done',
+      'slug:: done',
+      'step_type:: task',
+      'executor:: human',
+      '',
+      '# NN Artifact',
+      '',
+      '## NN Artifact: Sheet',
+      'slug:: sheet',
+      'kind:: element',
+      'at:: {run}@sheet',
+      '',
+    ].join(String.fromCharCode(10))
+    const self = procedureGraph(parse(SELF_MD))
+    const r = run({
+      steps: {
+        fill: step({ status: 'done', attempt: 1, inputs: { sheet: 'a' } }),
+      },
+      artifacts: {
+        sheet: { kind: 'element', status: 'validated', rev: 'b', value: 'r@sheet', step: 'fill' },
+      },
+    })
+    const s = foldRun(self, r, { defRev: 'V_1-0-0' })
+    expect(s.stale).toEqual([])
+    expect(s.reopened).toEqual([])
+    expect(s.steps.fill.status).toBe('done')
+    expect(s.currentStep).toBe('done')
+  })
 
   it('loop: a span the runner reopened walks back to its target, and its outputs are stale', () => {
     // The back-edge redraft -> review was taken: review and redraft are pending again with
