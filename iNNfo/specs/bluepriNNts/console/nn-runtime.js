@@ -9720,6 +9720,42 @@
       }
     }
 
+    // Blueprint procedures: the first page a person sees after installing a blueprint must
+    // name the procedures that tell them how to start. The exporter aggregates the model's
+    // parent_spec catalog here (schema.procedures), so they exist even before any run or
+    // procedure graph does.
+    var bpProcedures = (Array.isArray(schema && schema.procedures) ? schema.procedures : []).filter(
+      function (p) {
+        return p && p.status !== 'shadowed'
+      },
+    )
+    if (bpProcedures.length) {
+      var bpSection = el('section', 'nn-summary-procedures')
+      bpSection.setAttribute('data-nn-summary-procedures', '')
+      bpSection.appendChild(el('h3', 'nn-summary-section', 'Blueprint procedures'))
+      var bpList = el('ul', 'nn-summary-procedure-list')
+      bpProcedures
+        .slice()
+        .sort(function (a, b) {
+          var aGuide = a.guide || a.id === 'usage'
+          var bGuide = b.guide || b.id === 'usage'
+          if (aGuide === bGuide) return 0
+          return aGuide ? -1 : 1
+        })
+        .forEach(function (p) {
+          var li = el('li', 'nn-summary-procedure')
+          li.setAttribute('data-procedure-id', p.id || '')
+          li.appendChild(el('span', 'nn-summary-procedure-name', p.name || p.id || p.path || ''))
+          if (p.path) li.appendChild(el('code', 'nn-summary-procedure-path', p.path))
+          var by = String(p.source || '')
+          if (by.indexOf('bluepriNNt:') === 0) by = by.slice('bluepriNNt:'.length)
+          if (by) li.appendChild(el('span', 'nn-summary-procedure-source', by))
+          bpList.appendChild(li)
+        })
+      bpSection.appendChild(bpList)
+      root.appendChild(bpSection)
+    }
+
     host.appendChild(root)
   }
 

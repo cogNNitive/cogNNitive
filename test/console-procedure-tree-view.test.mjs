@@ -253,6 +253,36 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.equal(def.kind, 'editable')
   })
 
+  it('lists the blueprint procedures when the export carries no procedure graph yet', () => {
+    const page = {
+      schema: {
+        concepts: [{ name: 'Work', weight: 100 }],
+        procedures: [
+          {
+            id: 'usage',
+            name: 'Using the Innovation Blueprint',
+            path: 'procedures/usage_procedures_NN.md',
+            source: 'bluepriNNt:innovation',
+            status: 'selected',
+          },
+          {
+            id: 'score-innovation-pipeline',
+            name: 'Score Innovation Pipeline',
+            path: 'procedures/score_innovation_pipeline_procedures_NN.md',
+            source: 'bluepriNNt:innovation',
+            status: 'selected',
+          },
+        ],
+      },
+      model: { meta: { title: 'Review Domain' }, elements: [], matrices: [] },
+    }
+    loadView().mount({ container, payload: page })
+    assert.match(container.textContent, /blueprint procedures/i)
+    assert.match(container.textContent, /Using the Innovation Blueprint/)
+    assert.match(container.textContent, /Score Innovation Pipeline/)
+    assert.doesNotMatch(container.textContent, /No procedures in this export/)
+  })
+
   it('shows an empty state when the export carries no procedure graph', () => {
     loadView().mount({ container, payload: { schema: {}, model: { elements: [] } } })
     assert.match(container.textContent, /No procedures in this export/)

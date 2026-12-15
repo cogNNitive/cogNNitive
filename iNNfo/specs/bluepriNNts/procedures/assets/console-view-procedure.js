@@ -36,7 +36,28 @@ registerView({
       return el
     }
 
-    if (!entries.length) {
+    // Blueprint procedures reach the console through `schema.procedures` (the model's
+    // parent_spec catalog: the blueprint's own `procedures/` folder, aggregated across every
+    // model) even when the export carries no `procedureGraphs` yet: a domaiNN straight after
+    // installing a blueprint has models but no runs, and its procedures must be the first
+    // thing a newcomer sees. Only entries no graph covers are listed here; once a graph
+    // exists for a procedure, the full Definition/Runs/Pending view owns it.
+    var blueprintProcedures = (Array.isArray(schema.procedures) ? schema.procedures : []).filter(
+      function (p) {
+        return p && p.status !== 'shadowed'
+      },
+    )
+    function hasGraphFor(p) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i] && entries[i].file === p.path) return true
+      }
+      return false
+    }
+    var listedBlueprintProcedures = blueprintProcedures.filter(function (p) {
+      return !hasGraphFor(p)
+    })
+
+    if (!entries.length && !listedBlueprintProcedures.length) {
       container.appendChild(makeEl('div', 'empty-state', 'No procedures in this export.'))
       return {
         ok: true,
@@ -45,6 +66,34 @@ registerView({
           container.innerHTML = ''
         },
       }
+    }
+
+    function renderBlueprintProcedures(hostEl) {
+      if (!listedBlueprintProcedures.length) return
+      var section = makeEl('section', 'ptv-blueprint-procedures')
+      section.setAttribute('data-nn-procedures', 'blueprint')
+      section.appendChild(makeEl('h3', 'ptv-blueprint-label', 'Blueprint procedures'))
+      var list = makeEl('ul', 'ptv-blueprint-list')
+      listedBlueprintProcedures.forEach(function (p) {
+        var li = makeEl('li', 'ptv-blueprint-item')
+        li.setAttribute('data-procedure-id', p.id || '')
+        var name = p.name || p.id || p.path
+        var by = String(p.source || '')
+        if (by.indexOf('bluepriNNt:') === 0) by = by.slice('bluepriNNt:'.length)
+        li.appendChild(makeEl('span', 'ptv-blueprint-name', name))
+        if (p.path) li.appendChild(makeEl('code', 'ptv-blueprint-path', p.path))
+        if (by) li.appendChild(makeEl('span', 'ptv-blueprint-source', by))
+        list.appendChild(li)
+      })
+      section.appendChild(list)
+      section.appendChild(
+        makeEl(
+          'p',
+          'ptv-blueprint-hint',
+          'Run a procedure with the agent (procedure_start) or open its document in the blueprint.',
+        ),
+      )
+      hostEl.appendChild(section)
     }
 
     function shortProcName(file) {
@@ -162,12 +211,26 @@ registerView({
     var execSort = { key: 'name', dir: 'asc' }
 
     var root = makeEl('div', 'ptv-root')
+    if (!entries.length) {
+      // No procedure graph yet (a domaiNN right after installing its blueprint): the
+      // blueprint's own procedures are the page, not an empty state.
+      renderBlueprintProcedures(root)
+      container.appendChild(root)
+      return {
+        ok: true,
+        procedures: listedBlueprintProcedures.length,
+        unmount: function () {
+          container.innerHTML = ''
+        },
+      }
+    }
     var topTabs = makeEl('nav', 'ptv-top-tabs')
     topTabs.setAttribute('role', 'tablist')
     topTabs.setAttribute('aria-label', 'Procedures sections')
     var stage = makeEl('div', 'ptv-stage')
     root.appendChild(topTabs)
     root.appendChild(stage)
+    renderBlueprintProcedures(root)
     container.appendChild(root)
 
     function openProcedureTarget(entry) {
