@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -217,10 +218,17 @@ export async function writeProposedChangeset(
   await mkdir(changesDir, { recursive: true })
   const stamp = formatUtcStamp(input.now ?? new Date())
   const prefix = `${fileSegment(workspaceId, 'domain')}_${fileSegment(author, 'agent')}_${stamp}`
-  // A second already taken by this author gets the naming contract's `-<seq>` suffix
-  // (`_<stamp>-2_changes_NN.md`), never a shifted second: the stamp stays the real time.
+  // Two checkouts of one domaiNN, by the same author, in the same second, write
+  // different changesets with the same `<prefix>`. The id carries a short hash of the
+  // content (the sealed text), so different proposals never share an id and rebase
+  // never yields an add/add conflict; identical bytes still share the id (the same
+  // proposal replayed on two checkouts). A second checkout already holding a
+  // changeset with that content hash gets the naming contract's `-<seq>` suffix
+  // (`_<stamp>-<hash>-2_changes_NN.md`), never a shifted second: the stamp stays real.
+  const suffix = changesetIdSuffix(text)
   for (let seq = 1; seq <= MAX_CHANGESETS_PER_SECOND; seq++) {
-    const fileName = `${prefix}${seq > 1 ? `-${seq}` : ''}_changes_NN.md`
+    const tail = `${suffix}${seq > 1 ? `-${seq}` : ''}`
+    const fileName = `${prefix}${tail}_changes_NN.md`
     const absolutePath = join(changesDir, fileName)
     try {
       // 'wx': never overwrite a changeset written in the same second.
@@ -228,9 +236,20 @@ export async function writeProposedChangeset(
       return { path: `changes/${fileName}`, absolutePath, document }
     } catch (err) {
       if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') throw err
+      // A name that already holds these exact bytes is the same changeset written
+      // by this or another checkout: reuse no path, move to the next suffix.
     }
   }
   throw new Error('Could not allocate a unique changeset file name in changes/')
+}
+
+/**
+ * Short content-hash suffix of a changeset id: the first 8 hex chars of the sha256 of
+ * the sealed text. Same text -> same suffix, so two checkouts recovering the same
+ * proposal choose the same id; different text -> different suffix, so never a collision.
+ */
+function changesetIdSuffix(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8)
 }
 
 /** Sanity bound on one author's changesets within one UTC second. */
