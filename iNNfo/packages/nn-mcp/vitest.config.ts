@@ -37,7 +37,8 @@ export default defineConfig({
   test: {
     clearMocks: true,
     // No test may open a browser: regeneration after apply honors this kill switch.
-    env: { INNFO_CONSOLE_NO_OPEN: '1' },
+    // Nor may one leave a detached console refresh running into a temp folder it deletes.
+    env: { INNFO_CONSOLE_NO_OPEN: '1', INNFO_CONSOLE_REFRESH: 'off' },
     // No test may write the machine's shared resolver cache.
     setupFiles: ['./test/setup-isolated-cache.ts'],
     // Several suite tests resolve blueprints and touch the filesystem; on a
