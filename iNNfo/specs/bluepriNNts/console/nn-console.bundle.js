@@ -1138,7 +1138,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
  * nn-icons.js — the concept icon catalog of the console.
  *
  * GENERATED FILE - DO NOT EDIT BY HAND.
- * Source: lucide-static 1.87.0, every icons/*.svg (aliases included).
+ * Source: lucide-static 1.90.0, every icons/*.svg (aliases included).
  * Regenerate: node scripts/generate-nn-icons.mjs
  * Runtime half: scripts/lib/nn-icons.template.txt
  *
@@ -1542,11 +1542,14 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   "calendar-plus": "<path d=\"M16 18h6\" /> <path d=\"M16 2v3\" /> <path d=\"M19 15v6\" /> <path d=\"M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" />",
   "calendar-plus-2": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M10 15h4\" /> <path d=\"M12 13v4\" />",
   "calendar-range": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M16 2v3\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" /> <path d=\"M17 13h-6\" /> <path d=\"M13 17H7\" /> <path d=\"M7 13h.01\" /> <path d=\"M17 17h.01\" />",
+  "calendar-rss": "<path d=\"M13 13a8 8 0 0 1 8 8\" /> <path d=\"M13 17a4 4 0 0 1 4 4\" /> <path d=\"M13 21h.01\" /> <path d=\"M16 2v3\" /> <path d=\"M21 12.05V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" />",
   "calendar-search": "<path d=\"M16 2v3\" /> <path d=\"M21 10.69V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7.25\" /> <path d=\"m22 21-1.875-1.875\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" /> <circle cx=\"18\" cy=\"17\" r=\"3\" />",
   "calendar-sync": "<path d=\"M11 10v4h4\" /> <path d=\"m11 14 1.535-1.605a5 5 0 0 1 8 1.5\" /> <path d=\"M16 2v3\" /> <path d=\"m21 18-1.535 1.605a5 5 0 0 1-8-1.5\" /> <path d=\"M21 22v-4h-4\" /> <path d=\"M21 8.517V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.517\" /> <path d=\"M3 9h4\" /> <path d=\"M8 2v3\" />",
   "calendar-x": "<path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"m14 13-4 4\" /> <path d=\"m10 13 4 4\" />",
   "calendar-x-2": "<path d=\"M16 2v3\" /> <path d=\"m17 16 5 5\" /> <path d=\"m17 21 5-5\" /> <path d=\"M21 12V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" />",
   "calendars": "<path d=\"M12 2v2\" /> <path d=\"M15.726 21.01A2 2 0 0 1 14 22H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2\" /> <path d=\"M18 2v2\" /> <path d=\"M2 13h2\" /> <path d=\"M8 8h14\" /> <rect x=\"8\" y=\"3\" width=\"14\" height=\"14\" rx=\"2\" />",
+  "camcorder": "<path d=\"M12 14.472V18a2 2 0 0 1-2 2H5.914a2 2 0 0 1-2-2v-3.606\" /> <path d=\"M12 16h8a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-6.341\" /> <circle cx=\"8\" cy=\"10\" r=\"2\" /> <circle cx=\"8\" cy=\"10\" r=\"6\" />",
+  "camcorder-off": "<path d=\"M10 10a2 2 0 1 1-2-2\" /> <path d=\"M10.002 4.344A6 6 0 0 1 13.659 8H20a2 2 0 0 1 2 2v4a2 2 0 0 1-.767 1.575\" /> <path d=\"M12 14.472V18a2 2 0 0 1-2 2H5.914a2 2 0 0 1-2-2v-3.606\" /> <path d=\"M12 16h4\" /> <path d=\"M13.123 13.123a6 6 0 1 1-8.246-8.246\" /> <path d=\"m2 2 20 20\" />",
   "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />",
   "camera-off": "<path d=\"M14.564 14.558a3 3 0 1 1-4.122-4.121\" /> <path d=\"m2 2 20 20\" /> <path d=\"M20 20H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 .819-.175\" /> <path d=\"M9.695 4.024A2 2 0 0 1 10.004 4h3.993a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v7.344\" />",
   "can": "<path d=\"M21 10.5a9 2.5 0 0 1-18 0v8a9 2.5 0 0 0 18 0z\" /> <path d=\"M21 10.5A9 2.5 25.32 0 0 4.59 3.47 9 2.5 25.32 0 0 21 10.5\" /> <path d=\"M3 10.5a9 2.5 0 0 1 6.527-2.405\" /> <path d=\"M9 16.858a31 31 0 0 0 6 0\" />",
@@ -2352,6 +2355,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   "id-card-lanyard": "<path d=\"M13.5 8h-3\" /> <path d=\"m15 2-1 2h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3\" /> <path d=\"M16 22a4 4 0 0 0-8 0\" /> <path d=\"m9 2 3 6\" /> <circle cx=\"12\" cy=\"15\" r=\"3\" />",
   "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" /> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />",
   "image-down": "<path d=\"M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21\" /> <path d=\"m14 19 3 3v-5.5\" /> <path d=\"m17 22 3-3\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" />",
+  "image-exclamation-point": "<path d=\"M16.99 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4\" /> <path d=\"M17.286 11.49a2 2 0 0 0-2.2.424L6 21\" /> <path d=\"M20.99 13v4\" /> <path d=\"M20.99 21H21\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" />",
   "image-minus": "<path d=\"M21 9v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7\" /> <line x1=\"16\" x2=\"22\" y1=\"5\" y2=\"5\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" /> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />",
   "image-off": "<line x1=\"2\" x2=\"22\" y1=\"2\" y2=\"22\" /> <path d=\"M10.41 10.41a2 2 0 1 1-2.83-2.83\" /> <line x1=\"13.5\" x2=\"6\" y1=\"13.5\" y2=\"21\" /> <line x1=\"18\" x2=\"21\" y1=\"12\" y2=\"15\" /> <path d=\"M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59\" /> <path d=\"M21 15V5a2 2 0 0 0-2-2H9\" />",
   "image-play": "<path d=\"M15 15.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z\" /> <path d=\"M21 12.17V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6\" /> <path d=\"m6 21 5-5\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" />",
@@ -2673,8 +2677,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   "mosque": "<path d=\"M12.268 2a2 2 0 0 0 3.465 2\" /> <path d=\"M14 5v3\" /> <path d=\"M16 22v-3a2 2 0 0 0-4 0v3\" /> <path d=\"M21 13c-.662-1.497-1.666-2.753-2.9-3.63C16.825 8.47 15.422 8 14 8s-2.826.47-4.1 1.37C8.668 10.248 7.663 11.504 7 13z\" /> <path d=\"M3 9h4\" /> <path d=\"M7 22V6a5 5 0 0 0-2-4 5 5 0 0 0-2 4v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\" />",
   "motorbike": "<path d=\"m18 14-1-3\" /> <path d=\"m3 9 6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81\" /> <path d=\"M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5\" /> <circle cx=\"19\" cy=\"17\" r=\"3\" /> <circle cx=\"5\" cy=\"17\" r=\"3\" />",
   "mound-shovel": "<path d=\"m16 16 1.553-3.106a1 1 0 0 0-.447-1.341l-2.212-1.106a1 1 0 0 0-1.341.447l-1.193 2.387\" /> <path d=\"m20 3-4 8\" /> <path d=\"M21 21a1 1 0 0 0 .599-1.801c-1.333-.998-.992-4.21-3.599-4.199-1.271.006-1.5 1-2 1-2.5 0-3.209-4-6.5-4-5.106 0-4 5.107-7.059 7.17A1 1 0 0 0 3 21z\" /> <path d=\"m22 4-4-2\" />",
-  "mountain": "<path d=\"m8 3 4 8 5-5 5 15H2z\" />",
-  "mountain-snow": "<path d=\"m8 3 4 8 5-5 5 15H2z\" /> <path d=\"M4.14 15.08q3.93-2.355 7.86.42c2.74 1.94 5.49 2 8.23.19\" />",
+  "mountain": "<path d=\"M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z\" />",
+  "mountain-snow": "<path d=\"m4.557 12.585 3.161 3.1a1 1 0 0 0 1.475-.082l1.835-2.248a1 1 0 0 1 1.49-.068l1.407 1.438a1 1 0 0 0 1.347.076l3.821-3.114\" /> <path d=\"M9.895 2.553a1 1 0 0 0-1.777-.021l-.06.135-6 17A1 1 0 0 0 3.001 21h18a1 1 0 0 0 .941-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z\" />",
   "mouse": "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"7\" /> <path d=\"M12 6v4\" />",
   "mouse-left": "<path d=\"M12 7.318V10\" /> <path d=\"M5 10v5a7 7 0 0 0 14 0V9c0-3.527-2.608-6.515-6-7\" /> <circle cx=\"7\" cy=\"4\" r=\"2\" />",
   "mouse-off": "<path d=\"M12 6v.343\" /> <path d=\"M18.218 18.218A7 7 0 0 1 5 15V9a7 7 0 0 1 .782-3.218\" /> <path d=\"M19 13.343V9A7 7 0 0 0 8.56 2.902\" /> <path d=\"M22 22 2 2\" />",

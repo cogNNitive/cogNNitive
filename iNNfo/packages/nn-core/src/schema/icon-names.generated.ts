@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE - DO NOT EDIT BY HAND.
- * Source: lucide-static 1.87.0, every icons/*.svg (aliases included).
+ * Source: lucide-static 1.90.0, every icons/*.svg (aliases included).
  * Regenerate: node scripts/generate-nn-icons.mjs
  *
  * The names the console map (iNNfo/specs/bluepriNNts/console/nn-icons.js)
@@ -395,11 +395,14 @@ export const CONSOLE_ICONS: readonly string[] = [
   'calendar-plus',
   'calendar-plus-2',
   'calendar-range',
+  'calendar-rss',
   'calendar-search',
   'calendar-sync',
   'calendar-x',
   'calendar-x-2',
   'calendars',
+  'camcorder',
+  'camcorder-off',
   'camera',
   'camera-off',
   'can',
@@ -1205,6 +1208,7 @@ export const CONSOLE_ICONS: readonly string[] = [
   'id-card-lanyard',
   'image',
   'image-down',
+  'image-exclamation-point',
   'image-minus',
   'image-off',
   'image-play',
