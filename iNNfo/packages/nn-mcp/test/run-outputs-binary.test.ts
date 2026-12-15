@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FoldedRun } from '../src/tools/procedure-state.js'
-import { stageOutputs } from '../src/tools/run-outputs.js'
+import { OUTPUT_LIMIT_ENV, outputLimit, stageOutputs } from '../src/tools/run-outputs.js'
 
 /**
  * A run's private outputs carry two kinds of deliverable: text a person wrote, and bytes a
@@ -103,5 +103,45 @@ describe('a binary output survives the private-output path', () => {
       deliverable: { text: 'a'.repeat(256 * 1024 + 1) },
     })
     expect(staged).toMatchObject({ ok: false, code: 'INVALID_OUTPUT' })
+  })
+})
+
+describe('an output over its limit explains how to go on', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  const stageBinary = (size: number) =>
+    stageOutputs(process.cwd(), folded(), 'render', {
+      deliverable: { text: Buffer.alloc(size, 0x61).toString('base64'), binary: true },
+    })
+
+  it('names the size, the limit and the variable that raises it, for the person to choose', () => {
+    const refused = stageBinary(1024 * 1024 + 1) as { ok: false; code: string; detail: string }
+    expect(refused.code).toBe('INVALID_OUTPUT')
+    expect(refused.detail).toContain('1024 KiB')
+    expect(refused.detail).toContain(OUTPUT_LIMIT_ENV.binary)
+    expect(refused.detail).toMatch(/Tell the person/)
+    expect(refused).toMatchObject({ limit: 1024 * 1024, limit_env: OUTPUT_LIMIT_ENV.binary })
+  })
+
+  it('takes a larger output once the limit is raised, and refuses past the new limit', () => {
+    vi.stubEnv(OUTPUT_LIMIT_ENV.binary, String(2 * 1024 * 1024))
+    const ok = stageBinary(2 * 1024 * 1024) as { outputs?: Array<{ bytes: Buffer }> }
+    expect(ok.outputs?.[0]?.bytes.length).toBe(2 * 1024 * 1024)
+    expect(stageBinary(2 * 1024 * 1024 + 1)).toMatchObject({ ok: false, code: 'INVALID_OUTPUT' })
+  })
+
+  it('raises the text limit on its own variable', () => {
+    vi.stubEnv(OUTPUT_LIMIT_ENV.text, String(512 * 1024))
+    const staged = stageOutputs(process.cwd(), folded(), 'render', {
+      deliverable: { text: 'a'.repeat(300 * 1024) },
+    }) as { outputs?: Array<{ bytes: Buffer }> }
+    expect(staged.outputs?.[0]?.bytes.length).toBe(300 * 1024)
+  })
+
+  it('ignores a value that is not a positive integer', () => {
+    for (const raw of ['', '0', '-5', 'big', '1.5', '1e6']) {
+      expect(outputLimit('binary', { [OUTPUT_LIMIT_ENV.binary]: raw })).toBe(1024 * 1024)
+      expect(outputLimit('text', { [OUTPUT_LIMIT_ENV.text]: raw })).toBe(256 * 1024)
+    }
   })
 })

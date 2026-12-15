@@ -21,15 +21,59 @@ import type { FoldedRun, ToolError } from './procedure-state.js'
  * creates: an existing model changes through a changeset, never through a run's write.
  */
 
-/** The largest text one output may carry, in UTF-8 bytes. */
+/** The largest text one output may carry by default, in UTF-8 bytes. */
 export const MAX_OUTPUT_BYTES = 256 * 1024
 
 /**
- * The largest binary output (a rendered docx), in decoded bytes. A document with a logo or two
- * is a few hundred KiB even deflated, so it needs more room than a text; the base64 it travels
- * in is a third larger.
+ * The largest binary output (a rendered docx) one output may carry by default, in decoded
+ * bytes. A document with a logo or two is a few hundred KiB even deflated, so it needs more
+ * room than a text; the base64 it travels in is a third larger.
  */
 export const MAX_BINARY_OUTPUT_BYTES = 1024 * 1024
+
+/**
+ * The environment variables that raise (or lower) the two limits. A limit is a default, not a
+ * wall: a person whose deliverable is larger sets it for the nn-mcp server and restarts it.
+ */
+export const OUTPUT_LIMIT_ENV = {
+  text: 'INNFO_MAX_OUTPUT_BYTES',
+  binary: 'INNFO_MAX_BINARY_OUTPUT_BYTES',
+} as const
+
+/** The limit in force for a kind of output: the variable when it is a positive integer, else the default. */
+export function outputLimit(
+  kind: 'text' | 'binary',
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = env[OUTPUT_LIMIT_ENV[kind]]?.trim()
+  const value = raw !== undefined && /^[0-9]+$/.test(raw) ? Number(raw) : 0
+  if (value > 0 && Number.isSafeInteger(value)) return value
+  return kind === 'binary' ? MAX_BINARY_OUTPUT_BYTES : MAX_OUTPUT_BYTES
+}
+
+const kib = (bytes: number): string => `${(bytes / 1024).toFixed(bytes % 1024 === 0 ? 0 : 1)} KiB`
+
+/**
+ * The refusal of an output over its limit. It is written for the person as much as for the
+ * agent: the step cannot complete until the output fits, so the agent must say so, offer the
+ * ways out and let the person choose, instead of retrying or shrinking the deliverable alone.
+ */
+function tooLarge(slug: string, kind: 'text' | 'binary', bytes: number, limit: number) {
+  const variable = OUTPUT_LIMIT_ENV[kind]
+  const smaller =
+    kind === 'binary'
+      ? 'make the file smaller (for a docx, lighter images in the template; it is already deflated)'
+      : 'make the text shorter, or split it across several outputs'
+  return fail(
+    'INVALID_OUTPUT',
+    `Output "${slug}" is ${kib(bytes)} and a ${kind} output may hold at most ${kib(limit)}, so this step cannot complete and the run is blocked on it. ` +
+      `Tell the person what happened and let them choose: (1) ${smaller}; ` +
+      `(2) raise the limit by setting ${variable}=<bytes> (for example ${variable}=${limit * 4}) in the environment of the nn-mcp server, in its MCP configuration, and restarting it, then retry this step; ` +
+      `the limit exists to keep a run's outputs, which live in the domaiNN and its history, from growing without notice. ` +
+      'Do not shrink, crop or alter the deliverable without saying so.',
+    { artifact: slug, bytes, limit, limit_env: variable },
+  )
+}
 
 /**
  * The bytes of a base64 `text`, or `null` when it is not base64. Node's decoder is lenient
@@ -103,7 +147,7 @@ export const artifactRowChange = (
 /**
  * Validates the outputs a completion of `step` carries, all of them before anything is
  * written: every slug is an output of that step, of kind `file`, with a string text within
- * `MAX_OUTPUT_BYTES`. Returns the files to write, the artifact rows to record, and the run
+ * its limit (`outputLimit`). Returns the files to write, the artifact rows to record, and the run
  * with those rows applied, so the completion is planned against what it records.
  */
 export function stageOutputs(
@@ -155,13 +199,9 @@ export function stageOutputs(
         `Output "${slug}" declares binary: true but its text is not base64.`,
         { artifact: slug },
       )
-    const limit = binary === true ? MAX_BINARY_OUTPUT_BYTES : MAX_OUTPUT_BYTES
-    if (bytes.length > limit)
-      return fail(
-        'INVALID_OUTPUT',
-        `Output "${slug}" holds ${bytes.length} bytes; the limit is ${limit}.`,
-        { artifact: slug, bytes: bytes.length, limit },
-      )
+    const form = binary === true ? 'binary' : 'text'
+    const limit = outputLimit(form)
+    if (bytes.length > limit) return tooLarge(slug, form, bytes.length, limit)
     const decl = f.graph.artifacts[slug]
     if (isPrivate !== undefined && typeof isPrivate !== 'boolean')
       return fail('INVALID_OUTPUT', `Output "${slug}" declares private as a boolean.`, {

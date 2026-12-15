@@ -130,6 +130,15 @@ A model's bluepriNNt resolves from the domaiNN alone:
 
 The global store, the installed skills, a temporary cache, the network and the canonical registry are never read, and a `parent_spec` URL is never fetched. A bluepriNNt the domaiNN does not carry fails with `BLUEPRINT_NOT_HYDRATED`, naming the `hydrate_blueprint` call. `hydrate_blueprint` is the one reader of the installed stores (`~/.agents/bluepriNNts/`, `~/.agents/skills/*/bluepriNNts/`).
 
+## Size of a run's outputs
+
+A step's private output is limited to 256 KiB of text, or 1 MiB of decoded bytes for a binary
+output (a rendered docx). A larger output is refused with `INVALID_OUTPUT` and the run waits on that
+step; the error tells the agent to explain it to the person and offer the ways out: a smaller
+file, or a higher limit. Set `INNFO_MAX_OUTPUT_BYTES` or `INNFO_MAX_BINARY_OUTPUT_BYTES` (a
+positive number of bytes) in the environment of the nn-mcp server, in its MCP configuration, and
+restart it. A value that is not a positive integer is ignored.
+
 ## Local caches
 
 The changeset index lives under `defaultCacheDir()`: `<os temp>/innfo-specs`, or `$INNFO_CACHE_DIR`
