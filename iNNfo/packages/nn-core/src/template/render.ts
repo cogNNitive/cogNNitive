@@ -105,5 +105,7 @@ function renderSync(
     linebreaks: true,
   })
   doc.render(context)
-  return new Uint8Array(doc.getZip().generate({ type: 'uint8array' }))
+  // Deflated, as Word stores it: the default writes every part as is, which turns a template
+  // of a few hundred KiB into a render the run refuses (a logo's PNG alone is over 100 KiB).
+  return new Uint8Array(doc.getZip().generate({ type: 'uint8array', compression: 'DEFLATE' }))
 }
