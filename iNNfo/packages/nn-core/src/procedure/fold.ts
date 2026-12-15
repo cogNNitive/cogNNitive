@@ -15,7 +15,7 @@ import { inputSlugOf } from './graph.js'
 const TERMINAL: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
 
 /**
- * Derives the state of a run from its stored rows (design §3.3): steps, outcomes, chosen
+ * Derives the state of a run from its stored rows (design Â§3.3): steps, outcomes, chosen
  * `next` and attempts are read directly from `Step Run`; artifacts from `Run Artifact`. The
  * walk, branches, guards, drift and `canComplete` are unchanged from the event fold.
  *
@@ -113,7 +113,11 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     if (a.status !== 'validated') return false
     const producer = a.step ?? graph.artifacts[slug]?.producers[0]
     const consumed = (producer && startedInputs[producer]) || {}
-    return Object.entries(consumed).some(([inp, rev]) => isInputStale(inp, rev))
+    // A step whose input and output are the SAME artifact (capture: read the element, write it
+    // back) records the new rev as its own result, not drift: skip that input when the step
+    // that holds it is the one that produced the artifact.
+    const own = new Set(producer ? (graph.steps[producer]?.outputs ?? []) : [])
+    return Object.entries(consumed).some(([inp, rev]) => !own.has(inp) && isInputStale(inp, rev))
   })
   // A loop reopened the producer (pending again after an attempt): what it produced in the
   // earlier pass is stale until the producer runs again and reports it. A producer the walk
@@ -166,7 +170,7 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     artifacts[slug] = { status: !def.required || offPath ? 'not_required' : 'expected' }
   }
 
-  // Crash derivation (design §3.3): an engine step left `active` whose holder is gone. The
+  // Crash derivation (design Â§3.3): an engine step left `active` whose holder is gone. The
   // I/O layer owns the probe; the fold only asks. Never read from the apply lock.
   let crashed = false
   if (opts.activeStepIsStale) {
