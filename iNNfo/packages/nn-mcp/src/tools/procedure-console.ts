@@ -1,22 +1,25 @@
-import { regenerateConsole } from './console-regeneration.js'
-import type { RegenerateOptions } from './console-regeneration.js'
+import { requestConsoleRefresh } from './console-refresh.js'
+import type { RefreshOptions } from './console-refresh.js'
 
 /**
- * Regenerates the domain console after a runner write, so the `console_url` the result carries
- * never opens a stale state. The write already succeeded: a console that cannot be regenerated
- * is reported as `console_warning` next to the result, never as a failure of it. Refusals
- * wrote nothing, so they regenerate nothing.
+ * Asks for the domain console to be regenerated after a runner write, WITHOUT waiting for it:
+ * a whole-domain export takes minutes on a domaiNN with sources, and a run writes once per
+ * step. The result carries `console_regenerating: true` (the `console_url` opens the console
+ * as soon as the background worker has written it; `procedure_state` reports `console_fresh`).
+ * The write already succeeded: a console that cannot even be scheduled is reported as
+ * `console_warning`, never as a failure of the write. Refusals wrote nothing, so they ask for
+ * nothing.
  */
-export async function withRunConsole<T extends { ok: boolean }>(
+export function withRunConsole<T extends { ok: boolean; run?: unknown; seq?: unknown }>(
   root: string,
   result: T,
-  opts: RegenerateOptions = {},
-): Promise<T & { console_warning?: string }> {
+  opts: RefreshOptions = {},
+): T & { console_regenerating?: true; console_warning?: string } {
   if (!result.ok) return result
-  const outcome = await regenerateConsole(root, { scope: 'domain', open: false, ...opts })
-  if (outcome.status !== 'failed') return result
-  return {
-    ...result,
-    console_warning: `The domain console could not be regenerated (${outcome.error ?? 'unknown error'}); console_url may open a stale state. Call regenerate_console to retry once the cause is fixed.`,
-  }
+  const run = typeof result.run === 'string' ? result.run : null
+  const seq = typeof result.seq === 'number' ? result.seq : 0
+  if (run === null) return result
+  const requested = requestConsoleRefresh(root, { run, seq }, opts)
+  if (requested.regenerating) return { ...result, console_regenerating: true }
+  return requested.warning ? { ...result, console_warning: requested.warning } : result
 }

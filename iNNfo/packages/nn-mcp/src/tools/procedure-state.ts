@@ -36,6 +36,7 @@ import { listScopedProcedures } from './scoped-procedures.js'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
 import { runBanner, runConsoleUrl } from './procedure-banner.js'
+import { consoleFreshness } from './console-refresh.js'
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 
@@ -576,6 +577,14 @@ export interface ProcedureStateResult {
   banner: string
   /** Absolute file:// link that opens this run's current step in the domain console. */
   console_url: string
+  /**
+   * The console on disk was written from this run's current `seq`. False while the background
+   * regeneration a procedure_start / procedure_record asked for is still running: console_url
+   * then opens the previous state until it finishes.
+   */
+  console_fresh: boolean
+  /** The regeneration that covered this `seq` failed; the write itself stands. */
+  console_warning?: string
 }
 
 export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
@@ -592,6 +601,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
   }
+  const freshness = consoleFreshness(folded.root, run.id, run.seq)
   return {
     ok: true,
     run: run.id,
@@ -608,6 +618,8 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     actions: allowedActions(folded),
     banner: runBanner(banner),
     console_url: runConsoleUrl(folded.root, banner),
+    console_fresh: freshness.fresh,
+    ...(freshness.warning ? { console_warning: freshness.warning } : {}),
   }
 }
 

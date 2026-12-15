@@ -6,15 +6,14 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
-import { withRunConsole } from '../src/tools/procedure-console.js'
-import type { ConsoleWriter } from '../src/tools/console-regeneration.js'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
  * While an agent runs a procedure, every reply must say which procedure, run and step it is
  * on, with a console deep link that opens that step: `procedure_start`, `procedure_record` and
- * `procedure_state` return a ready `banner` and `console_url`, and the writers regenerate the
- * console so the link never opens a stale state.
+ * `procedure_state` return a ready `banner` and `console_url`, and `procedure_state` says in
+ * `console_fresh` whether the console on disk already covers the run's current state (the
+ * writers refresh it in the background, see console-refresh.test.ts).
  */
 
 const SLOW = { timeout: 120_000 }
@@ -157,41 +156,37 @@ describe('banner and console_url', () => {
   )
 })
 
-describe('withRunConsole', () => {
-  const written: ConsoleWriter = vi.fn(async () => ({
-    path: join(root ?? '', 'domaiNN_console.html'),
-    status: 'written' as const,
-    opened: false,
-  }))
-
-  it('regenerates the domain console once after a successful write', SLOW, async () => {
-    const writer = vi.fn(written)
-    const result = await withRunConsole(root, { ok: true, run: 'r1' }, { writer })
-    expect(writer).toHaveBeenCalledTimes(1)
-    expect(writer.mock.calls[0]![0]).toMatchObject({ rootDir: root, scope: 'domain', open: false })
-    expect(result).toMatchObject({ ok: true, run: 'r1' })
-    expect(result).not.toHaveProperty('console_warning')
+describe('console_fresh', () => {
+  it('is false until a regeneration covers the seq the run is at', SLOW, async () => {
+    const started = ok(await startReview())
+    const before = ok(await procedureState(root, { run: 'r1' }))
+    expect(before['console_fresh']).toBe(false)
+    const dir = join(root, '.cognnitive', 'console-refresh')
+    mkdirSync(dir, { recursive: true })
+    const seq = before['seq'] as number
+    expect(seq).toBe(started['seq'])
+    const done = { token: 1, runs: { r1: seq }, status: 'written', at: new Date().toISOString() }
+    writeFileSync(join(dir, 'done.json'), JSON.stringify(done), 'utf-8')
+    expect(ok(await procedureState(root, { run: 'r1' }))['console_fresh']).toBe(true)
+    ok(await procedureRecord(root, { run: 'r1', action: 'complete' }))
+    expect(ok(await procedureState(root, { run: 'r1' }))['console_fresh']).toBe(false)
   })
 
   it(
-    'keeps the write and adds console_warning when the console cannot be regenerated',
+    'carries console_warning when the regeneration that covered the seq failed',
     SLOW,
     async () => {
-      const writer: ConsoleWriter = vi.fn(async () => {
-        throw new Error('boom')
-      })
-      const result = await withRunConsole(root, { ok: true, run: 'r1' }, { writer })
-      expect(result.ok).toBe(true)
-      expect(result.console_warning).toContain('boom')
-      expect(result.console_warning).toContain('regenerate_console')
+      ok(await startReview())
+      const { seq } = ok(await procedureState(root, { run: 'r1' })) as { seq: number }
+      const dir = join(root, '.cognnitive', 'console-refresh')
+      mkdirSync(dir, { recursive: true })
+      const done = { token: 1, runs: { r1: seq }, status: 'failed', error: 'kaput', at: 'now' }
+      writeFileSync(join(dir, 'done.json'), JSON.stringify(done), 'utf-8')
+      const state = ok(await procedureState(root, { run: 'r1' }))
+      expect(state['console_fresh']).toBe(false)
+      expect(state['console_warning']).toContain('kaput')
     },
   )
-
-  it('never regenerates after a refusal', SLOW, async () => {
-    const writer = vi.fn(written)
-    await withRunConsole(root, { ok: false, code: 'RUN_BUSY' }, { writer })
-    expect(writer).not.toHaveBeenCalled()
-  })
 })
 
 describe('LEGACY_EXECUTIONS_DOMAIN detail', () => {

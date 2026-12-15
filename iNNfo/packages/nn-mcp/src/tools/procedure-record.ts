@@ -143,6 +143,8 @@ export interface StartResult {
   procedure: string
   changeset: string
   state: RunState
+  /** The run header `seq` after the start: what a console must cover to show this state. */
+  seq: number
   /** One line naming the procedure, run and step: show it at the top of every reply while the run is active. */
   banner: string
   /** Absolute file:// link that opens the run's current step in the domain console. */
@@ -334,6 +336,7 @@ export async function procedureStart(
     procedure: address,
     changeset: committed.changeset,
     state: after.state,
+    seq: after.seq,
     banner: after.banner,
     console_url: after.console_url,
   }
