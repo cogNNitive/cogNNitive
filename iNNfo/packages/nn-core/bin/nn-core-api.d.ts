@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.112.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.112.1).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
