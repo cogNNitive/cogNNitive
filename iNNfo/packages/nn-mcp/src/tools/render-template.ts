@@ -9,7 +9,7 @@
  */
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import {
   normalizeContext,
   parseFrontmatter,
@@ -243,10 +243,16 @@ export async function instanceOf(
   return { ok: true, element, model, path }
 }
 
-/** The bluepriNNt a model pins, read from the domaiNN's own copies or the package tier. */
+/**
+ * The bluepriNNt a model pins, read from the domaiNN's own copies or the package tier.
+ *
+ * `modelPath` is the path the domain index reports, which is absolute, or a domaiNN-relative
+ * path. A relative `parent_spec.url` is domaiNN-relative too, as everywhere else in the
+ * toolchain, so a model at any depth resolves the same copy.
+ */
 export async function readSpecOf(root: string, modelPath: string): Promise<string | null> {
   try {
-    const absolute = join(root, ...modelPath.split('/'))
+    const absolute = isAbsolute(modelPath) ? modelPath : join(root, ...modelPath.split(/[\\/]/))
     const parsed = parseFrontmatter(await readFile(absolute, 'utf-8')) as {
       parent_spec?: { name?: string; url?: string }
     } | null
@@ -255,8 +261,7 @@ export async function readSpecOf(root: string, modelPath: string): Promise<strin
     if (!name) return null
     if (url && !/^https?:/i.test(url)) {
       const relative = url.replace(/^\.\//, '').split('/')
-      const local = join(dirname(absolute), ...relative)
-      return await readFile(local, 'utf-8')
+      return await readFile(join(root, ...relative), 'utf-8')
     }
     const pkg = await resolveBlueprintPackage(root, name).catch(() => null)
     return pkg ? await readFile(pkg.specFilePath, 'utf-8') : null

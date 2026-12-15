@@ -19,7 +19,7 @@
  * it never writes the folder, never exposes a directory listing, and answers 404 for
  * anything outside it.
  */
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -225,6 +225,22 @@ export async function main(argv = process.argv.slice(2)) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/**
+ * True when this module is the one Node was started on. `argv[1]` keeps a symlink as typed
+ * (`~/.claude/skills/nn-navigation` is one), while `import.meta.url` is already the real
+ * path, so the two are compared after resolving the link.
+ */
+function isMainModule() {
+  if (!process.argv[1]) return false
+  try {
+    return (
+      realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    )
+  } catch {
+    return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  }
+}
+
+if (isMainModule()) {
   await main()
 }

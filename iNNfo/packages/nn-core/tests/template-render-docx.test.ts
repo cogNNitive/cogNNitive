@@ -73,3 +73,17 @@ describe('a docx placeholder is matched however Word split it', () => {
     expect(paragraphs).toEqual(['rowA', 'rowB'])
   })
 })
+
+describe('a docx render is stored deflated', () => {
+  it('keeps a render of a large part well under its uncompressed size', async () => {
+    // A repetitive part stands for the real document.xml of a long template: stored as is, it
+    // would come out at its full size and a template that fits the run's cap would not.
+    const filler = 'lorem ipsum dolor sit amet '.repeat(20_000)
+    const template = docx([['Hello {{name}}', filler]])
+    const rendered = await renderTemplate(template, 'docx', { name: 'rowA' })
+    const part = new PizZip(rendered).file('word/document.xml')!
+    expect(part.asText().length).toBeGreaterThan(500_000)
+    expect(rendered.length).toBeLessThan(part.asText().length / 5)
+    expect(paragraphText(rendered)).toContain('Hello rowA')
+  })
+})
