@@ -3,9 +3,9 @@
 // (the `file:` scheme is turned into a file chip that drops the `#…` fragment).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, it } from 'node:test'
 
 import { deepLinkUrl, parseArgs, serveConsole } from './serve-console.mjs'
@@ -125,44 +125,65 @@ describe('parseArgs', () => {
   })
 })
 
+/** Starts the CLI on `script` and resolves with the URL it prints; the child is returned to kill. */
+async function startCli(script, dir) {
+  const child = spawn(process.execPath, [script, dir, '--port', '0'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const url = await new Promise((resolve, reject) => {
+    let out = ''
+    const timer = setTimeout(() => reject(new Error(`no url printed; output: ${out}`)), 5000)
+    child.stdout.on('data', (chunk) => {
+      out += String(chunk)
+      const m = out.match(/http:\/\/127\.0\.0\.1:\d+\//)
+      if (m) {
+        clearTimeout(timer)
+        resolve(m[0])
+      }
+    })
+    child.stderr.on('data', (chunk) => (out += String(chunk)))
+    child.once('exit', (code) => {
+      clearTimeout(timer)
+      reject(new Error(`server exited ${code}: ${out}`))
+    })
+  }).catch((error) => {
+    child.kill()
+    throw error
+  })
+  return { child, url }
+}
+
+const SCRIPT = join(HERE.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'serve-console.mjs')
+
 describe('CLI', () => {
   it('prints the URL it serves on, and serves the console on it', async () => {
     const dir = await tempDomain()
-    const child = spawn(
-      process.execPath,
-      [
-        join(HERE.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'serve-console.mjs'),
-        dir,
-        '--port',
-        '0',
-      ],
-      {
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    )
+    const { child, url } = await startCli(SCRIPT, dir)
     try {
-      const url = await new Promise((resolve, reject) => {
-        let out = ''
-        const timer = setTimeout(() => reject(new Error(`no url printed; output: ${out}`)), 5000)
-        child.stdout.on('data', (chunk) => {
-          out += String(chunk)
-          const m = out.match(/http:\/\/127\.0\.0\.1:\d+\//)
-          if (m) {
-            clearTimeout(timer)
-            resolve(m[0])
-          }
-        })
-        child.stderr.on('data', (chunk) => (out += String(chunk)))
-        child.once('exit', (code) => {
-          clearTimeout(timer)
-          reject(new Error(`server exited ${code}: ${out}`))
-        })
-      })
       const res = await get(url)
       assert.equal(res.status, 200)
     } finally {
       child.kill()
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('starts when invoked through a symlinked folder', async () => {
+    // The install lays `~/.claude/skills/nn-navigation` out as a link to the real folder; a
+    // main-module guard that compares the typed path with the resolved one exits silently.
+    // A junction needs no privilege on Windows and resolves the same way a symlink does.
+    const dir = await tempDomain()
+    const linkDir = await mkdtemp(join(tmpdir(), 'nn-serve-console-link-'))
+    const link = join(linkDir, 'nn-navigation')
+    await symlink(dirname(SCRIPT), link, 'junction')
+    const { child, url } = await startCli(join(link, 'serve-console.mjs'), dir)
+    try {
+      const res = await get(url)
+      assert.equal(res.status, 200)
+    } finally {
+      child.kill()
+      await rm(dir, { recursive: true, force: true })
+      await rm(linkDir, { recursive: true, force: true })
     }
   })
 })
