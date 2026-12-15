@@ -933,3 +933,39 @@ describe('Domain tab', () => {
     )
   })
 })
+
+describe('Domain tab: blueprint procedures', () => {
+  it('lists the blueprint procedures on the first page the console opens', () => {
+    const schemaWithProcedures = {
+      ...SCHEMA,
+      procedures: [
+        {
+          id: 'usage',
+          name: 'Using the Innovation Blueprint',
+          path: 'procedures/usage_procedures_NN.md',
+          source: 'bluepriNNt:innovation',
+          status: 'selected',
+        },
+        {
+          id: 'score-innovation-pipeline',
+          name: 'Score Innovation Pipeline',
+          path: 'procedures/score_innovation_pipeline_procedures_NN.md',
+          source: 'bluepriNNt:innovation',
+          status: 'selected',
+        },
+      ],
+    }
+    const { document } = bootConsole({ model: MODEL, schema: schemaWithProcedures })
+    const domain = document.querySelector('#nn-tab-domain')
+    assert.ok(domain, 'domain tab is rendered')
+    assert.match(domain.textContent, /Blueprint procedures/)
+    assert.match(domain.textContent, /Using the Innovation Blueprint/)
+    assert.match(domain.textContent, /Score Innovation Pipeline/)
+  })
+
+  it('does not show the blueprint procedures block when the schema carries none', () => {
+    const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
+    const domain = document.querySelector('#nn-tab-domain')
+    assert.doesNotMatch(domain.textContent, /Blueprint procedures/)
+  })
+})
