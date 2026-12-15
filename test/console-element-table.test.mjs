@@ -204,6 +204,17 @@ describe('Model Explorer element table view', () => {
 })
 
 describe('Universal Explorer Sort dropdown', () => {
+  it('restores sort from a copied link and keeps it in the URL', () => {
+    const { dom, document } = bootConsole({
+      model: MODEL,
+      url: 'http://localhost/#explorer&sort=name&dir=desc',
+    })
+    assert.match(document.getElementById('nn-sort-btn').textContent, /Sort: name/)
+    const cardIds = [...document.querySelectorAll('#nn-content .nn-card')].map((c) => c.id)
+    assert.deepEqual(cardIds, ['el-c', 'el-a', 'el-b'])
+    assert.match(dom.window.location.hash, /sort=name/)
+    dom.window.close()
+  })
   it('renders the sort dropdown in the filter bar', () => {
     const { document } = bootConsole({ model: MODEL })
     const sortBtn = document.getElementById('nn-sort-btn')
@@ -225,6 +236,8 @@ describe('Universal Explorer Sort dropdown', () => {
     )
     assert.ok(nameBtn, 'Name option present')
     click(nameBtn)
+
+    assert.match(document.location.hash, /sort=name/)
 
     cardIds = [...document.querySelectorAll('#nn-content .nn-card')].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-b', 'el-a', 'el-c'])

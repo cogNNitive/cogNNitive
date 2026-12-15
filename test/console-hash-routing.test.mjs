@@ -19,7 +19,7 @@ async function until(cond, ms = 2000) {
 function boot(url) {
   const registry = nnConsole.createViewRegistry()
   registry.register(view)
-  const booted = bootConsole({ registry, url })
+  const booted = bootConsole({ registry, url, sandboxedStorage: url.startsWith('file:') })
   const { dom, document } = booted
   return {
     ...booted,
@@ -36,6 +36,55 @@ function boot(url) {
 }
 
 describe('tab and search query share the hash', () => {
+  it('decodes form-encoded spaces in copied Navigator links', () => {
+    const t = boot('http://localhost/#navigator&focus=one&q=concept%3AAlpha+Beta')
+    assert.equal(t.query(), 'concept:Alpha Beta')
+    assert.match(t.hash(), /focus=one/)
+    t.dom.window.close()
+  })
+
+  it('retains view-specific parameters when refreshing a filtered link', () => {
+    const t = boot('http://localhost/#pipeline&path=docs%2Fnotes&q=hello')
+    assert.match(t.hash(), /path=docs%2Fnotes/)
+    t.dom.window.close()
+  })
+
+  it('coalesces rapid search URL updates in a file console', async () => {
+    const t = boot('file:///test-console.html#explorer')
+    const history = t.dom.window.history
+    let writes = 0
+    let written = ''
+    history.replaceState = (...args) => {
+      writes++
+      written = args[2]
+    }
+    t.search('one')
+    t.search('two')
+    t.search('three')
+    await until(() => written.includes('q=three'))
+    assert.equal(written, '#explorer&q=three')
+    assert.equal(writes, 1)
+    t.dom.window.close()
+  })
+
+  it('copies a link containing the current filtered view', async () => {
+    const t = boot('http://localhost/#explorer')
+    let copied = ''
+    Object.defineProperty(t.dom.window.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value) => {
+          copied = value
+        },
+      },
+    })
+    t.search('Alpha Beta')
+    t.document.querySelector('[aria-label="Copy filtered link"]').click()
+    await until(() => copied !== '')
+    assert.equal(copied, 'http://localhost/#explorer&q=Alpha%20Beta')
+    t.dom.window.close()
+  })
+
   it('keeps the query when a tab is clicked after searching', () => {
     const t = boot('http://localhost')
     t.search('ecto')

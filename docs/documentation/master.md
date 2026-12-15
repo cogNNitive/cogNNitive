@@ -675,6 +675,11 @@ the complete name. Combine alternatives with uppercase `OR`, as in
 `is:active` and `is:closed` use the concept's declared lifecycle; elements without a
 known lifecycle state match neither filter.
 
+Use **Copy link** in the filter bar to share the current view, search, and sort.
+The recipient needs access to the same console file and its underlying domaiNN data.
+An element link can reveal an element outside the active filter; the console says so
+and keeps the filter in place.
+
 The console is where the review half of every change happens. When your agent proposes a change, the console opens showing it as a diff. You read it, and you can add your own drafts — edit a field, leave a comment, or add a new element. When you are happy, you approve back in the chat with your agent (replying **OK**), and the agent applies the change. See [Review changesets](content/how-to/review-changesets.md).
 
 The console is **static**: it cannot talk back to your agent on its own, so approvals always travel through the conversation. That is what makes it safe to archive.

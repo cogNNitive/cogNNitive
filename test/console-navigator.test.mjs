@@ -307,6 +307,11 @@ it('finds and opens a member through a generic model hierarchy', () => {
   assert.ok(!panel.textContent.includes('Other'), 'and a model with no match does not')
   // Opening that model is what shows the shared bar and the elements it keeps.
   row.click()
+  assert.match(
+    decodeURIComponent(dom.window.location.hash.replace(/\+/g, ' ')),
+    /q=Task Three/,
+    'navigation keeps the current query',
+  )
   const bars = panel.querySelectorAll('.nn-navigator-filter-strip')
   assert.equal(bars.length, 1, 'one filter bar, not one per level')
   assert.ok(bars[0].querySelector('.nn-facet-dropdown'), 'the facets Knowledge shows')
@@ -318,8 +323,17 @@ it('finds and opens a member through a generic model hierarchy', () => {
   assert.ok(conceptFacet, 'the concept facet is mounted in the panel')
   const checkbox = conceptFacet.querySelector('.nn-facet-checkbox')
   checkbox.checked = true
+  const historyLength = dom.window.history.length
   checkbox.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
-  assert.match(dom.window.location.hash, /q=concept%3ATask|q=concept:Task/)
+  assert.equal(
+    dom.window.history.length,
+    historyLength,
+    'changing a facet replaces the current history entry',
+  )
+  assert.match(
+    decodeURIComponent(dom.window.location.hash.replace(/\+/g, ' ')),
+    /q=Task Three concept:Task/,
+  )
   assert.equal(
     panel.querySelectorAll('.nn-navigator-facets').length,
     1,

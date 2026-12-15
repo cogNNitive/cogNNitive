@@ -130,6 +130,51 @@ describe('#el-<qualified id> opens the element card in Knowledge', () => {
     assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
   })
 
+  it('reveals an excluded element without replacing the active filter', async () => {
+    const { dom, document } = open('#explorer&q=unmatched-query')
+    dom.window.location.hash = `#el-${ID}`
+    await tick()
+    assert.equal(document.getElementById('nn-search').value, 'unmatched-query')
+    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
+    assert.match(document.body.textContent, /outside.*filter/i)
+    dom.window.close()
+  })
+
+  it('honors an element link with a saved filter on initial load', () => {
+    const { dom, document } = bootConsole({
+      model,
+      schema,
+      url: `http://localhost/#el-${ID}`,
+      drafts: { drafts: [], uiState: { searchQuery: 'unmatched-query' } },
+    })
+    assert.equal(document.getElementById('nn-search').value, 'unmatched-query')
+    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
+    dom.window.close()
+  })
+
+  it('reveals an excluded element when navigating from Structure', async () => {
+    const structuredModel = {
+      ...model,
+      meta: {
+        ...model.meta,
+        models: model.meta.models.map((m) =>
+          m.id === 'changes' ? { ...m, structure: 'members' } : m,
+        ),
+      },
+    }
+    const { dom, document } = bootConsole({
+      model: structuredModel,
+      schema,
+      url: 'http://localhost/#structure&q=unmatched-query',
+    })
+    assert.ok(document.querySelector('[data-tab="structure"]')?.classList.contains('active'))
+    dom.window.location.hash = `#el-${ID}`
+    await tick()
+    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
+    assert.equal(document.getElementById('nn-search').value, 'unmatched-query')
+    dom.window.close()
+  })
+
   it('reports an id the console does not carry', () => {
     const { document, dom } = open('#el-ops_notes@nope')
     assert.equal(cardOf(document, 'ops_notes@nope'), undefined)

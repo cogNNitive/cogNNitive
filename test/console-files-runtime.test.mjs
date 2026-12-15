@@ -494,4 +494,13 @@ describe('Files tab runtime', () => {
       'the deep-linked file is selected',
     )
   })
+
+  it('keeps the active query when selecting a file', () => {
+    const document = bootFromShell(FILES_MODEL)
+    document.location.hash = '#files&q=alpha'
+    document.defaultView.dispatchEvent(new document.defaultView.Event('hashchange'))
+    document.querySelector('.nn-file-row[data-path="sources/import/orphan.txt"]').click()
+    assert.match(document.location.hash, /q=alpha/)
+    assert.match(document.location.hash, /path=sources%2Fimport%2Forphan.txt/)
+  })
 })
