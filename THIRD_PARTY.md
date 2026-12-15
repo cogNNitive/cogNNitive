@@ -51,7 +51,7 @@ tooling is not distributed and is not listed.
 | cookie-signature | 1.2.2 | MIT | allow | nn-mcp | Copyright (c) 2012–2024 LearnBoost <tj@learnboost.com> and other contributors; |
 | core-util-is | 1.0.3 | MIT | allow | nn-sources | (see package) |
 | cors | 2.8.6 | MIT | allow | nn-mcp | Copyright (c) 2013 Troy Goode <troygoode@gmail.com> |
-| cross-spawn | 7.0.6 | MIT | allow | nn-mcp | Copyright (c) 2018 Made With MOXY Lda <hello@moxy.studio> |
+| cross-spawn | 7.1.2 | MIT | allow | nn-mcp | Copyright (c) 2018 Made With MOXY Lda <hello@moxy.studio> |
 | debug | 4.4.3 | MIT | allow | nn-mcp | Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2018-2021 Josh Junon |
 | depd | 2.0.0 | MIT | allow | nn-mcp | Copyright (c) 2014-2018 Douglas Christopher Wilson |
 | dingbat-to-unicode | 1.0.1 | BSD-2-Clause | allow | nn-sources | (see package) |
@@ -218,9 +218,9 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### ajv@8.20.0, base64-js@1.5.1, cross-spawn@7.0.6 and 13 more
+### ajv@8.20.0, base64-js@1.5.1, cross-spawn@7.1.2 and 13 more
 
-Applies to: ajv@8.20.0, base64-js@1.5.1, cross-spawn@7.0.6, ee-first@1.1.1, http-errors@2.0.1, jose@6.2.12, kleur@3.0.3, ms@2.1.3, object-assign@4.1.1, path-to-regexp@8.4.2, pdf-parse@1.1.4, raw-body@3.0.2, require-from-string@2.0.2, safe-buffer@5.1.2, statuses@2.0.2, xmlbuilder@10.1.1.
+Applies to: ajv@8.20.0, base64-js@1.5.1, cross-spawn@7.1.2, ee-first@1.1.1, http-errors@2.0.1, jose@6.2.12, kleur@3.0.3, ms@2.1.3, object-assign@4.1.1, path-to-regexp@8.4.2, pdf-parse@1.1.4, raw-body@3.0.2, require-from-string@2.0.2, safe-buffer@5.1.2, statuses@2.0.2, xmlbuilder@10.1.1.
 
 ```text
 The MIT License (MIT)
