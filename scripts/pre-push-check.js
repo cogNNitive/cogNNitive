@@ -80,11 +80,14 @@ const FAST_PATH_PREFIXES = [
   'refs/heads/fix/',
   'refs/heads/refactor/',
   'refs/heads/docs/',
+  // Dependabot PRs: CI gates them like any PR, and their derived artifacts land through
+  // `chore/regen`, so the local freshness guards would only demand what the PR must not carry.
+  'refs/heads/dependabot/',
 ]
 
 /**
  * True when every pushed branch targets a feature/session PR branch (`session/*`,
- * `t3/*`, `feat/*`, `fix/*`, `refactor/*`, `docs/*`). Those branches are integration
+ * `t3/*`, `feat/*`, `fix/*`, `refactor/*`, `docs/*`, `dependabot/*`). Those branches are integration
  * candidates, not delivered work: CI gates their PR, so the local heavy pipeline
  * (typecheck, docs facts, freshness guards, eslint) would only duplicate it.
  * A brand-new branch qualifies on purpose — there is nothing to compare, and
