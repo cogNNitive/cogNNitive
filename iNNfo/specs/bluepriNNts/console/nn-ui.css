@@ -6497,6 +6497,26 @@ svg.dag-canvas {
   width: 100%;
   box-sizing: border-box;
 }
+/* A reference fill: the candidate elements as a compact pick list under the box */
+.proc-fills .nn-edit-reference-options {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.proc-fills .nn-edit-reference-options:empty {
+  display: none;
+}
+.proc-fills .nn-edit-reference-option {
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: var(--nn-text-small);
+}
+.proc-fills .nn-edit-reference-option:hover {
+  background: rgba(99, 102, 241, 0.12);
+}
 .proc-fills-values .proc-fill {
   flex-direction: row;
   gap: 6px;
