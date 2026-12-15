@@ -25,6 +25,13 @@ import type { FoldedRun, ToolError } from './procedure-state.js'
 export const MAX_OUTPUT_BYTES = 256 * 1024
 
 /**
+ * The largest binary output (a rendered docx), in decoded bytes. A document with a logo or two
+ * is a few hundred KiB even deflated, so it needs more room than a text; the base64 it travels
+ * in is a third larger.
+ */
+export const MAX_BINARY_OUTPUT_BYTES = 1024 * 1024
+
+/**
  * The bytes of a base64 `text`, or `null` when it is not base64. Node's decoder is lenient
  * (it skips unknown characters), so the string is checked against the alphabet and padded
  * first: a corrupt payload is refused, never written as garbage.
@@ -148,11 +155,12 @@ export function stageOutputs(
         `Output "${slug}" declares binary: true but its text is not base64.`,
         { artifact: slug },
       )
-    if (bytes.length > MAX_OUTPUT_BYTES)
+    const limit = binary === true ? MAX_BINARY_OUTPUT_BYTES : MAX_OUTPUT_BYTES
+    if (bytes.length > limit)
       return fail(
         'INVALID_OUTPUT',
-        `Output "${slug}" holds ${bytes.length} bytes; the limit is ${MAX_OUTPUT_BYTES}.`,
-        { artifact: slug, bytes: bytes.length, limit: MAX_OUTPUT_BYTES },
+        `Output "${slug}" holds ${bytes.length} bytes; the limit is ${limit}.`,
+        { artifact: slug, bytes: bytes.length, limit },
       )
     const decl = f.graph.artifacts[slug]
     if (isPrivate !== undefined && typeof isPrivate !== 'boolean')
