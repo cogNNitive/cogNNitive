@@ -242,6 +242,13 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       join(rootDir, 'specs', 'bluepriNNts', 'samples', 'ignored.md'),
       '---\nversion: V_9-9-9\n---',
     )
+    // #1601: a folder named `procedures` that is itself a bluepriNNt package (its own spec) is
+    // a package, not the plain procedures/ folder the skip list names.
+    await mkdir(join(rootDir, 'specs', 'bluepriNNts', 'procedures'), { recursive: true })
+    await writeFile(
+      join(rootDir, 'specs', 'bluepriNNts', 'procedures', 'spec_NN.md'),
+      '---\nlevel: 2\nspec_version: "V_0-1-0"\nblueprint_version: "V_0-12-0"\ntitle: "Procedures"\n---\n',
+    )
 
     const discovered = await listBlueprints(rootDir, { globalDir, skillsDir })
 
@@ -249,6 +256,10 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     expect(discovered.find((t) => t.name === 'bare')?.version).toBe('V_0-1-0')
     expect(discovered.find((t) => t.name === 'pkg_a')?.version).toBe('V_3-0-0')
     expect(discovered.some((t) => t.name === 'ignored')).toBe(false)
+    expect(discovered.find((t) => t.name === 'procedures')).toMatchObject({
+      version: 'V_0-12-0',
+      source: 'workspace',
+    })
   })
 
   it('hydrateBlueprint copies template from global or skill store into workspace ./specs/bluepriNNts/', async () => {

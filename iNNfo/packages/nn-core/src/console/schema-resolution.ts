@@ -13,15 +13,18 @@
  * it never aborts the export or the build.
  *
  * It also collects the blueprint's `procedures` catalog: the parent's frontmatter
- * `procedures` array, a synthesized `usage` entry when `procedures/usage_procedures_NN.md`
- * ships beside the resolved spec, and the same for every transitive include. The
- * `usage` entry is surfaced first by the console ("Getting started").
+ * `procedures` array, every procedure document in the package's own `procedures/` folder
+ * (the floor a run resolves against, declared in frontmatter or not), a synthesized `usage`
+ * entry when `procedures/usage_procedures_NN.md` ships beside the resolved spec, and the
+ * same for every transitive include. The `usage` entry is surfaced first by the console
+ * ("Getting started").
  */
 
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { isInsideRoot } from '../path-guard.js'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { isProcedureDocument, procedureIdOf } from '../naming/contract.js'
 import { parseFrontmatter, parseKnowledge } from '../parser/index.js'
 import { resolveBlueprintPackage, parseSpecName, normalizeVersion } from '../resolver.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
@@ -163,12 +166,38 @@ async function resolveBlueprintContent(
   return resolved
 }
 
+/** The display name of a procedure document: its frontmatter `title`, else `name`, else its title-cased stem. */
+function procedureNameOf(floorDir: string, fileName: string): string {
+  try {
+    const procFm = parseFrontmatter(readFileSync(join(floorDir, fileName), 'utf-8'))
+    if (typeof procFm?.title === 'string' && procFm.title) return procFm.title
+    if (typeof procFm?.name === 'string' && procFm.name) return procFm.name
+  } catch {
+    // An unreadable name falls back to the stem; the entry still lists.
+  }
+  return fileName
+    .replace(/\.md$/i, '')
+    .replace(/_NN$/i, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
 /**
- * The blueprint's `procedures` catalog: the frontmatter array plus a synthesized
+ * The blueprint's `procedures` catalog: the frontmatter array, the package's own `procedures/`
+ * folder (the floor a run resolves against, declared in frontmatter or not), and a synthesized
  * `usage` entry (its `usage_procedures_NN.md`), which always reads first.
  */
 function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
   const fm = parseFrontmatter(res.content)
+  // The blueprint's own name, never `basename(res.dir)`: a versioned store folder
+  // (`<pkg>/V_0-1-0/spec_NN.md`) or a flat spec file would otherwise name the floor and the
+  // guide `<V_0-1-0>-usage` instead of the package the run resolves against.
+  const blueprintKey =
+    typeof fm?.blueprint_name === 'string' && fm.blueprint_name
+      ? fm.blueprint_name
+      : res.dir
+        ? basename(res.dir)
+        : ''
   const list: ConsoleProcedure[] = Array.isArray(fm?.procedures)
     ? fm.procedures
         .filter((p: any) => p && p.id && p.path)
@@ -181,7 +210,6 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
   if (res.dir && existsSync(join(res.dir, 'procedures', 'usage_procedures_NN.md'))) {
     const guidePath = 'procedures/usage_procedures_NN.md'
     if (!list.some((p) => p.id === 'usage' || p.path === guidePath)) {
-      const blueprintKey = basename(res.dir)
       list.unshift({
         id: `${blueprintKey}-usage`,
         name: `Getting started (${blueprintKey})`,
@@ -192,9 +220,9 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
   }
 
   // The package's own `procedures/` folder is the floor of the scope chain: the definitions a
-  // run resolves against when the domaiNN declares no override. Attaching them here gives the
-  // console the same floor the scoped listing reports, so a slot's binding is resolved against
-  // the definitions that would actually run.
+  // run resolves against when the domaiNN declares no override, whether or not the spec's
+  // frontmatter declares them. Every procedure document in it is listed here — `procedure_start`
+  // resolves it by `procedureIdOf` — and its definition is the `def` a slot binds against.
   //
   // The scope id is derived from the blueprint's own name, never from `res.dir`: a path would
   // carry the exporting machine inside the payload and make the artifact differ between them.
@@ -202,14 +230,48 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
     const floorDir = join(res.dir, 'procedures')
     if (existsSync(floorDir)) {
       try {
-        const blueprintKey = basename(res.dir)
         const { procedures } = loadDirProcedures(
           floorDir,
           `bluepriNNt:${blueprintKey}`,
           'procedures',
         )
         const byDoc = new Map(procedures.map((def) => [def.doc, def]))
+        // Undeclared procedures: the folder is the runnable set, whatever the frontmatter says.
+        let onDisk: string[] = []
+        try {
+          onDisk = readdirSync(floorDir, { withFileTypes: true })
+            .filter((e) => e.isFile())
+            .map((e) => e.name)
+            .filter(isProcedureDocument)
+            .sort()
+        } catch {
+          onDisk = []
+        }
+        const undeclared: ConsoleProcedure[] = []
+        for (const fileName of onDisk) {
+          const doc = `procedures/${fileName}`
+          const id = procedureIdOf(fileName)
+          const declared = list.some((p) => p.id === id || p.path.replace(/^\.\//, '') === doc)
+          if (declared) continue
+          const entry: ConsoleProcedure = {
+            id,
+            name: procedureNameOf(floorDir, fileName),
+            path: doc,
+          }
+          const def = byDoc.get(doc)
+          if (def) entry.def = { scope: def.scope, doc: def.doc, slots: def.slots }
+          // A guide the frontmatter does not declare reads first, like the one it does.
+          if (doc === 'procedures/usage_procedures_NN.md') {
+            entry.guide = true
+            list.unshift(entry)
+          } else {
+            undeclared.push(entry)
+          }
+        }
+        // Declared entries keep their order, then the undeclared folder procedures after them.
+        list.push(...undeclared)
         for (const entry of list) {
+          if (entry.def) continue
           const stem = basename(entry.path).replace(/\.[^.]+$/, '')
           const def =
             byDoc.get(entry.path) ??

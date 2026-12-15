@@ -246,4 +246,205 @@ type:: list
     expect(current.schemaSource).toBe('blueprint')
     expect(current.warnings).toEqual([])
   })
+
+  /**
+   * #1601: a package procedure runnable without a `procedures:` declaration is listed by the
+   * console catalog. The package's own `procedures/` folder is where a run finds it; the
+   * catalog reads the same documents, under the same `procedureIdOf` rule, so what
+   * `procedure_start` accepts is what the console shows.
+   */
+  describe('package procedures not declared in frontmatter (#1601)', () => {
+    const UNDECLARED_PKG = `---
+level: 2
+spec_version: V_0-3-0
+blueprint_version: "V_0-1-0"
+title: "Host"
+---
+
+# NN Concept Definition
+## NN Concept Definition: Mission
+type:: text
+`
+    const procDoc = (title: string, extra = ''): string =>
+      `---\nlevel: 3\ntitle: "${title}"\nknowledge_version: "V_0-1-0"\n${extra}---\n\n# NN Procedure\n`
+
+    function writePackageProcs(
+      base: string,
+      files: Record<string, string>,
+      content = UNDECLARED_PKG,
+    ): string {
+      const dir = writePackage(base, content)
+      fs.mkdirSync(path.join(dir, 'procedures'), { recursive: true })
+      for (const [name, text] of Object.entries(files)) {
+        fs.writeFileSync(path.join(dir, 'procedures', name), text)
+      }
+      return dir
+    }
+
+    it('lists the procedures a package ships in its procedures/ folder, with their docs and defs', async () => {
+      writePackageProcs('host', {
+        'generate_document_from_template_procedures_NN.md': procDoc(
+          'Generate Document From Template',
+        ),
+        'document_sop_procedures_NN.md': procDoc('Document SOP'),
+      })
+
+      const result = await resolveConsoleSchema({
+        rootDir,
+        parentName: 'host',
+        globalDir,
+        skillsDir,
+      })
+
+      const byId = new Map(result.procedures.map((p) => [p.id, p]))
+      expect(byId.get('generate-document-from-template')).toMatchObject({
+        name: 'Generate Document From Template',
+        path: 'procedures/generate_document_from_template_procedures_NN.md',
+        def: {
+          scope: 'bluepriNNt:host',
+          doc: 'procedures/generate_document_from_template_procedures_NN.md',
+        },
+      })
+      expect(byId.get('document-sop')).toMatchObject({
+        name: 'Document SOP',
+        path: 'procedures/document_sop_procedures_NN.md',
+      })
+    })
+
+    it('keeps the inferred name when a procedure document has no frontmatter title', async () => {
+      writePackageProcs('host', {
+        'no_title_procedures_NN.md':
+          '---\nlevel: 3\nknowledge_version: "V_0-1-0"\n---\n\n# NN Procedure\n',
+      })
+
+      const result = await resolveConsoleSchema({
+        rootDir,
+        parentName: 'host',
+        globalDir,
+        skillsDir,
+      })
+
+      // No `title` in the document: the entry carries the stem, not `undefined` and not `_NN`.
+      // (The discovery in `list_blueprint_procedures` title-cases the same stem; the console
+      // entry is never shown bare.)
+      const entry = result.procedures.find((p) => p.id === 'no-title')
+      expect(entry?.path).toBe('procedures/no_title_procedures_NN.md')
+      expect(entry?.name).toBeTruthy()
+      expect(entry?.name).not.toMatch(/_NN/)
+    })
+
+    it('synthesizes the guide from an undeclared usage document, so every undeclared package lists it', async () => {
+      // The shipped `procedures` and `domaiNN` packages carry usage_procedures_NN.md but no
+      // `procedures:` array: the guide must still be listed, first, once.
+      writePackageProcs('host', {
+        'usage_procedures_NN.md': procDoc('Using the Host Blueprint'),
+        'generate_document_from_template_procedures_NN.md': procDoc(
+          'Generate Document From Template',
+        ),
+      })
+
+      const result = await resolveConsoleSchema({
+        rootDir,
+        parentName: 'host',
+        globalDir,
+        skillsDir,
+      })
+
+      expect(result.procedures[0]).toMatchObject({
+        id: 'host-usage',
+        name: 'Getting started (host)',
+        path: 'procedures/usage_procedures_NN.md',
+        guide: true,
+      })
+      expect(result.procedures.filter((p) => p.id === 'usage' || p.guide)).toHaveLength(1)
+    })
+
+    it('keeps only the one procedure-document rule on disk: catalogs, specs and unsuffixed docs are not procedures', async () => {
+      writePackageProcs('host', {
+        'real_procedures_NN.md': procDoc('Real Procedure'),
+        'procedures_NN.md': procDoc('Not a procedure id'),
+        'spec_NN.md': procDoc('Spec'),
+        'notes.md': procDoc('Notes'),
+      })
+
+      const result = await resolveConsoleSchema({
+        rootDir,
+        parentName: 'host',
+        globalDir,
+        skillsDir,
+      })
+
+      expect(result.procedures.map((p) => [p.id, p.path])).toEqual([
+        ['real', 'procedures/real_procedures_NN.md'],
+      ])
+    })
+
+    it('keeps one entry per procedure a frontmatter entry and the procedures/ folder both name', async () => {
+      writePackageProcs(
+        'host',
+        { 'document_sop_procedures_NN.md': procDoc('Document SOP') },
+        `---
+level: 2
+spec_version: V_0-3-0
+blueprint_version: "V_0-1-0"
+title: "Host"
+procedures:
+  - id: document-sop
+    name: "Declared name"
+    path: procedures/document_sop_procedures_NN.md
+---
+`,
+      )
+
+      const result = await resolveConsoleSchema({
+        rootDir,
+        parentName: 'host',
+        globalDir,
+        skillsDir,
+      })
+
+      expect(result.procedures.filter((p) => p.id === 'document-sop')).toEqual([
+        expect.objectContaining({
+          id: 'document-sop',
+          name: 'Declared name',
+          path: 'procedures/document_sop_procedures_NN.md',
+        }),
+      ])
+    })
+
+    it('includes undeclared procedures of transitively included blueprints too', async () => {
+      writePackageProcs(
+        'host',
+        {},
+        `---
+level: 2
+spec_version: V_0-3-0
+title: "Host"
+includes:
+  - name: "extra"
+    url: ""
+---
+
+# NN Concept Definition
+## NN Concept Definition: HostConcept
+type:: text
+`,
+      )
+      writePackageProcs('extra', {
+        'host_helper_procedures_NN.md': procDoc('Host Helper'),
+      })
+
+      const result = await resolveConsoleSchema({
+        rootDir,
+        parentName: 'host',
+        globalDir,
+        skillsDir,
+      })
+
+      expect(result.procedures.find((p) => p.id === 'host-helper')).toMatchObject({
+        path: 'procedures/host_helper_procedures_NN.md',
+        def: { scope: 'bluepriNNt:extra' },
+      })
+    })
+  })
 })
