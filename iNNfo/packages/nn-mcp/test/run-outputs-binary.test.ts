@@ -81,4 +81,27 @@ describe('a binary output survives the private-output path', () => {
     const outputs = (staged as { outputs: Array<{ bytes: Buffer }> }).outputs
     expect(outputs[0]!.bytes.toString('utf8')).toBe('line one\nline two — dash')
   })
+
+  it('takes a binary output up to 1 MiB and refuses one byte more', () => {
+    // A docx with logos is a few hundred KiB even deflated: the 256 KiB a text may carry
+    // would refuse it.
+    const limit = 1024 * 1024
+    const stage = (size: number) =>
+      stageOutputs(process.cwd(), folded(), 'render', {
+        deliverable: { text: Buffer.alloc(size, 0x61).toString('base64'), binary: true },
+      })
+
+    const atLimit = stage(limit) as { outputs?: Array<{ bytes: Buffer }> }
+    expect(atLimit.outputs?.[0]?.bytes.length).toBe(limit)
+
+    const over = stage(limit + 1) as { ok: false; code: string; limit?: number }
+    expect(over).toMatchObject({ ok: false, code: 'INVALID_OUTPUT' })
+  })
+
+  it('keeps a text output at 256 KiB', () => {
+    const staged = stageOutputs(process.cwd(), folded(), 'render', {
+      deliverable: { text: 'a'.repeat(256 * 1024 + 1) },
+    })
+    expect(staged).toMatchObject({ ok: false, code: 'INVALID_OUTPUT' })
+  })
 })
