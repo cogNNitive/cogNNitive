@@ -93,6 +93,14 @@ test('isSessionBranchPush is true for session/*, t3/* and feature PR branch push
   assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/fix/x', SHA2, SHA1))), true)
   assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/refactor/x', SHA2, SHA1))), true)
   assert.equal(isSessionBranchPush(parseRefLines(line('refs/heads/docs/x', SHA2, SHA1))), true)
+  assert.equal(
+    isSessionBranchPush(
+      parseRefLines(
+        line('refs/heads/dependabot/npm_and_yarn/development-dependencies-x', SHA2, SHA1),
+      ),
+    ),
+    true,
+  )
 })
 
 test('isSessionBranchPush is false for dev, main, and empty input', () => {
