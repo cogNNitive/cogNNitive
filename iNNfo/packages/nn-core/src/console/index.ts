@@ -63,6 +63,7 @@ export { hashParsedElement } from './element-hash.js'
 // materializes itself (the synthetic `changes` summary), so the declaration stays in
 // the blueprint frontmatter instead of a second list in the exporter.
 export { natureOfBlueprint } from '../schema/nature.js'
+export { lifecycleFieldOf } from '../schema/transitions.js'
 export type { BlueprintNature, BlueprintStructure } from '../schema/nature.js'
 
 // The domain index is the single source of model ids: the exporter addresses each

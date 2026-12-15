@@ -1759,6 +1759,13 @@ notes:: "note ${n}"
       'the Changes model is materialized',
     )
     assert.equal(slot.elements.filter((e) => e.modelId === 'changes').length, 3)
+    assert.ok(
+      slot.elements.filter((e) => e.modelId === 'changes').every((e) => e.blueprint === 'changes'),
+    )
+    assert.equal(
+      slot.elements.find((e) => e.modelId === 'changes').scope,
+      slot.meta.models.find((m) => m.id === 'changes').structure ? 'structure' : 'content',
+    )
     assert.equal(slot.elements.find((e) => e.slug === 'enterprise').history.length, 3)
     assert.doesNotMatch(html, /nn-changes-omitted/)
   })

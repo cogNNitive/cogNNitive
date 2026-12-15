@@ -16071,7 +16071,7 @@ if (typeof window !== 'undefined') {
   // run; it is never a change, so nothing here becomes an NN Change block.
   var RUN_REQUEST_BLOCK = '## NN Run Request'
   // Values the `is:` filter operator understands (see matchAtom).
-  var KNOWN_IS_VALUES = ['draft', 'reviewed', 'changed']
+  var KNOWN_IS_VALUES = ['draft', 'reviewed', 'changed', 'active', 'closed']
   var activeState = null
 
   var CITATION_ORIGIN_LABELS = (UI && UI.CITATION_ORIGIN_LABELS) || {}
@@ -16600,7 +16600,7 @@ if (typeof window !== 'undefined') {
 
     for (var i = 0; i < rawTokens.length; i++) {
       var tok = rawTokens[i]
-      var upper = tok.toUpperCase()
+      var upper = tok
 
       if (tok === '(') {
         inParen = true
@@ -16643,7 +16643,7 @@ if (typeof window !== 'undefined') {
       else textTokens.push(atom.val)
 
       // Look back: was previous token 'OR'?
-      var prev = i > 0 ? rawTokens[i - 1].toUpperCase() : ''
+      var prev = i > 0 ? rawTokens[i - 1] : ''
       if (prev === 'OR') {
         currentOrClause.push(atom)
       } else {
@@ -16796,7 +16796,7 @@ if (typeof window !== 'undefined') {
   }
 
   // Operators that address the console's own facets rather than an element field.
-  var QUERY_META_KEYS = { model: true, file: true, concept: true, is: true, has: true, tags: true }
+  var QUERY_META_KEYS = { model: true, file: true, concept: true, blueprint: true, scope: true, is: true, has: true, tags: true }
 
   // Sentences naming the parts of `query` this payload cannot answer at all: a field no
   // element declares, a target `@slug` no element is or reaches. Empty when the corpus
@@ -16857,6 +16857,8 @@ if (typeof window !== 'undefined') {
     var isNeg = op.key.charAt(0) === '!' || op.key.charAt(0) === '-'
     var key = isNeg ? op.key.slice(1) : op.key
 
+    if (!opVal && ['model', 'file', 'concept', 'blueprint', 'scope'].indexOf(key) !== -1) return true
+
     // Two forms answer this operator and they are not interchangeable. A plain value
     // (or a plain key:value, scanned over the whole element below) asks WHICH UNIT.
     // The pair form field:<field>|<target> asks WHICH RELATION, field and target
@@ -16867,20 +16869,18 @@ if (typeof window !== 'undefined') {
       return isNeg ? !pairMatch : pairMatch
     }
 
-    if (key === 'concept') {
-      var elConcept = String(el.concept || '').toLowerCase()
-      var mConcept = elConcept.indexOf(opVal) !== -1
+    if (key === 'concept' || key === 'blueprint' || key === 'scope') {
+      var elConcept = String(el[key] || '').toLowerCase()
+      var mConcept = opVal.split('|').some(function (value) { return elConcept === value.trim() })
       return isNeg ? !mConcept : mConcept
     }
     if (key === 'model' || key === 'file') {
-      var modelHaystack = (
-        String(el.modelId || '') +
-        ' ' +
-        String(el.modelFile || '') +
-        ' ' +
-        String(el.modelTitle || '')
-      ).toLowerCase()
-      var mModel = modelHaystack.indexOf(opVal) !== -1
+      var modelValues = [el.modelId, el.modelFile, el.modelTitle].map(function (value) {
+        return String(value || '').toLowerCase()
+      })
+      var mModel = opVal.split('|').some(function (value) {
+        return modelValues.indexOf(value.trim()) !== -1
+      })
       return isNeg ? !mModel : mModel
     }
     if (key === 'element' || key === 'id' || key === 'name') {
@@ -16894,11 +16894,14 @@ if (typeof window !== 'undefined') {
       else if (opVal === 'reviewed') isMatch = !!reviewedMap[el.id]
       else if (opVal === 'changed')
         isMatch = !!(reviewedMap[el.id] && reviewedMap[el.id] !== el.hash)
+      else if (opVal === 'active') isMatch = !!el.lifecycle && el.lifecycle.terminal === false
+      else if (opVal === 'closed') isMatch = !!el.lifecycle && el.lifecycle.terminal === true
       return isNeg ? !isMatch : isMatch
     }
     if (key === 'has') {
       var hasVal = getElementFieldValue(el, opVal)
-      var exists = hasVal !== null && hasVal !== undefined && hasVal !== ''
+      var exists = hasVal !== null && hasVal !== undefined && hasVal !== '' &&
+        (!Array.isArray(hasVal) || hasVal.length > 0)
       return isNeg ? !exists : exists
     }
     if (key === 'field') {
@@ -16982,75 +16985,35 @@ if (typeof window !== 'undefined') {
       })
     }
 
-    // Check if query used explicit boolean groups (e.g. parentheses or OR keyword)
-    var hasExplicitLogic =
-      parsed.groups.some(function (g) {
-        return g.length > 1
-      }) ||
-      query.indexOf('(') !== -1 ||
-      /\bOR\b/i.test(query)
-
-    if (hasExplicitLogic) {
-      return list.filter(function (el) {
-        if (!isObject(el)) return false
-        // Every group must match (AND across groups). Within each group, at least one atom must match (OR).
-        return parsed.groups.every(function (group) {
-          return group.some(function (atom) {
-            return matchAtom(el, atom, draftsById, reviewedMap, selectFields)
-          })
-        })
-      })
-    }
-
-    // Default facet rules: model/concept keep OR across selections; every other
-    // facet combines with AND. A Field named `tags` is an ordinary facet source
-    // (any-of is expressed with `|` inside one token, handled by matchAtom).
+    // Independent model/concept selections form a disjunction, including when
+    // other parts of the query contain explicit OR clauses.
     var modelOps = []
     var conceptOps = []
-    var otherOps = []
-
-    for (var k = 0; k < parsed.operators.length; k++) {
-      var oper = parsed.operators[k]
-      if (oper.key === 'model' || oper.key === 'file') {
-        modelOps.push(oper)
-      } else if (oper.key === 'concept') {
-        conceptOps.push(oper)
+    var blueprintOps = []
+    var clauses = []
+    parsed.groups.forEach(function (group) {
+      var atom = group.length === 1 ? group[0] : null
+      if (atom && atom.type === 'operator' && (atom.key === 'model' || atom.key === 'file')) {
+        modelOps.push(atom)
+      } else if (atom && atom.type === 'operator' && atom.key === 'concept') {
+        conceptOps.push(atom)
+      } else if (atom && atom.type === 'operator' && atom.key === 'blueprint') {
+        blueprintOps.push(atom)
       } else {
-        otherOps.push(oper)
+        clauses.push(group)
       }
-    }
+    })
+    if (modelOps.length) clauses.push(modelOps)
+    if (conceptOps.length) clauses.push(conceptOps)
+    if (blueprintOps.length) clauses.push(blueprintOps)
 
     return list.filter(function (el) {
       if (!isObject(el)) return false
-      var haystack = elementHaystack(el)
-
-      for (var i = 0; i < parsed.textTokens.length; i++) {
-        if (haystack.indexOf(parsed.textTokens[i]) === -1) return false
-      }
-
-      // Check model facet (OR across multiple model selections)
-      if (modelOps.length > 0) {
-        var matchesAnyModel = modelOps.some(function (op) {
-          return matchAtom(el, op, draftsById, reviewedMap, selectFields)
+      return clauses.every(function (group) {
+        return group.some(function (atom) {
+          return matchAtom(el, atom, draftsById, reviewedMap, selectFields)
         })
-        if (!matchesAnyModel) return false
-      }
-
-      // Check concept facet (OR across multiple concept selections)
-      if (conceptOps.length > 0) {
-        var matchesAnyConcept = conceptOps.some(function (op) {
-          return matchAtom(el, op, draftsById, reviewedMap, selectFields)
-        })
-        if (!matchesAnyConcept) return false
-      }
-
-      // Other fields (AND by default; a Field named `tags` is an ordinary facet,
-      // any-of lives inside one token as `tags:a|b`)
-      for (var j = 0; j < otherOps.length; j++) {
-        if (!matchAtom(el, otherOps[j], draftsById, reviewedMap, selectFields)) return false
-      }
-
-      return true
+      })
     })
   }
 
@@ -17551,6 +17514,36 @@ if (typeof window !== 'undefined') {
       (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
     var parsed = parseFilterQuery(activeQuery || '')
 
+    function queryWithoutFacet(key) {
+      return parsed.groups.filter(function (group) {
+        return !group.some(function (atom) {
+          return atom.type === 'operator' && (atom.key === key || (key === 'model' && atom.key === 'file'))
+        })
+      }).map(function (group) {
+        var terms = group.map(function (atom) { return atom.raw })
+        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+      }).join(' ')
+    }
+
+    function clearMatching(predicate) {
+      var groups = parsed.groups.map(function (group) {
+        return group.filter(function (atom) {
+          return atom.type !== 'operator' || !predicate(atom.key.replace(/^[!-]/, ''))
+        })
+      }).filter(function (group) { return group.length > 0 })
+      var query = groups.map(function (group) {
+        var terms = group.map(function (atom) { return atom.raw })
+        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+      }).join(' ')
+      if (typeof onQueryChange === 'function') onQueryChange(query)
+    }
+
+    function clearFacet(key) {
+      clearMatching(function (atomKey) {
+        return atomKey === key || (key === 'model' && atomKey === 'file')
+      })
+    }
+
     // Extract active values for model and concept
     var activeModels = []
     var activeConcepts = []
@@ -17560,37 +17553,21 @@ if (typeof window !== 'undefined') {
     })
 
     function toggleFacet(key, val, add) {
-      var newOps = []
-      var removed = false
       var lowerVal = String(val).toLowerCase()
-
-      parsed.operators.forEach(function (op) {
-        if (
-          (op.key === key || (key === 'model' && op.key === 'file')) &&
-          op.val.toLowerCase() === lowerVal
-        ) {
-          if (!add) removed = true
-          else newOps.push(op)
-        } else {
-          newOps.push(op)
-        }
-      })
-
-      if (add && !removed) {
+      var groups = parsed.groups.map(function (group) {
+        return group.filter(function (atom) {
+          return add || atom.type !== 'operator' ||
+            !((atom.key === key || (key === 'model' && atom.key === 'file')) && atom.val === lowerVal)
+        })
+      }).filter(function (group) { return group.length > 0 })
+      if (add && !parsed.operators.some(function (op) { return op.key === key && op.val === lowerVal })) {
         var needsQuote = String(val).indexOf(' ') !== -1
         var formattedVal = needsQuote ? '"' + val + '"' : val
-        newOps.push({ key: key, val: val, raw: key + ':' + formattedVal })
+        groups.push([{ raw: key + ':' + formattedVal }])
       }
-
-      var queryParts = parsed.textTokens.map(function (t) {
-        return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-      })
-      newOps.forEach(function (op) {
-        if (op.raw) queryParts.push(op.raw)
-        else {
-          var nq = String(op.val).indexOf(' ') !== -1
-          queryParts.push(op.key + ':' + (nq ? '"' + op.val + '"' : op.val))
-        }
+      var queryParts = groups.map(function (group) {
+        var terms = group.map(function (atom) { return atom.raw })
+        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
       })
 
       var nextQuery = queryParts.join(' ')
@@ -17599,6 +17576,7 @@ if (typeof window !== 'undefined') {
 
     // 1. Models Dropdown
     if (models.length > 1) {
+      var eligibleModels = filterElements(state.elements || [], queryWithoutFacet('model'), state)
       var mWrap = el('div', 'nn-facet-dropdown')
       var mBtn = el('button', 'nn-facet-btn' + (activeModels.length > 0 ? ' active' : ''))
       mBtn.setAttribute('type', 'button')
@@ -17637,7 +17615,9 @@ if (typeof window !== 'undefined') {
         var cntBadge = el(
           'span',
           'badge badge-xs badge-ghost font-mono',
-          String(m.elementCount || 0),
+          String(eligibleModels.filter(function (entry) {
+            return String(entry.modelId || '') === String(m.id || m.filePath || '')
+          }).length),
         )
 
         item.appendChild(cb)
@@ -17661,20 +17641,7 @@ if (typeof window !== 'undefined') {
         mClear.setAttribute('title', 'Clear models filter')
         mClear.addEventListener('click', function (e) {
           e.stopPropagation()
-          var newOps = parsed.operators.filter(function (op) {
-            return op['key'] !== 'model' && op['key'] !== 'file'
-          })
-          var queryParts = parsed.textTokens.map(function (t) {
-            return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-          })
-          newOps.forEach(function (op) {
-            if (op.raw) queryParts.push(op.raw)
-            else {
-              var nq = String(op.val).indexOf(' ') !== -1
-              queryParts.push(op['key'] + ':' + (nq ? '"' + op.val + '"' : op.val))
-            }
-          })
-          if (typeof onQueryChange === 'function') onQueryChange(queryParts.join(' '))
+          clearFacet('model')
         })
         mBtn.appendChild(mClear)
       }
@@ -17687,7 +17654,11 @@ if (typeof window !== 'undefined') {
     var allConcepts = []
     if (state && Array.isArray(state.elements)) {
       var conceptCounts = {}
+      var eligibleConcepts = filterElements(state.elements, queryWithoutFacet('concept'), state)
       state.elements.forEach(function (e) {
+        if (e && e.concept) conceptCounts[e.concept] = 0
+      })
+      eligibleConcepts.forEach(function (e) {
         if (e && e.concept) {
           conceptCounts[e.concept] = (conceptCounts[e.concept] || 0) + 1
         }
@@ -17762,20 +17733,7 @@ if (typeof window !== 'undefined') {
         cClear.setAttribute('title', 'Clear concepts filter')
         cClear.addEventListener('click', function (e) {
           e.stopPropagation()
-          var newOps = parsed.operators.filter(function (op) {
-            return op['key'] !== 'concept' && op['key'] !== '!concept'
-          })
-          var queryParts = parsed.textTokens.map(function (t) {
-            return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-          })
-          newOps.forEach(function (op) {
-            if (op.raw) queryParts.push(op.raw)
-            else {
-              var nq = String(op.val).indexOf(' ') !== -1
-              queryParts.push(op['key'] + ':' + (nq ? '"' + op.val + '"' : op.val))
-            }
-          })
-          if (typeof onQueryChange === 'function') onQueryChange(queryParts.join(' '))
+          clearFacet('concept')
         })
         cBtn.appendChild(cClear)
       }
@@ -17789,6 +17747,15 @@ if (typeof window !== 'undefined') {
     // complex domain unusable). The value step offers the DECLARED vocabulary when the
     // schema declares it, and the observed values (bounded) otherwise.
     var fieldCounts = {}
+    var hierarchyQuery = parsed.groups.filter(function (group) {
+      return group.every(function (atom) {
+        return atom.type === 'operator' && ['model', 'file', 'concept', 'blueprint'].indexOf(atom.key) !== -1
+      })
+    }).map(function (group) {
+      var terms = group.map(function (atom) { return atom.raw })
+      return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+    }).join(' ')
+    var scopedFieldElements = filterElements((state && state.elements) || [], hierarchyQuery, state)
     function rawFieldValue(e, fName) {
       if (!e) return undefined
       var ef = e.fields
@@ -17811,7 +17778,7 @@ if (typeof window !== 'undefined') {
     }
     function observedValues(fName) {
       var out = {}
-      var list = state && Array.isArray(state.elements) ? state.elements : []
+      var list = scopedFieldElements
       list.forEach(function (e) {
         var raw = rawFieldValue(e, fName)
         if (raw === undefined || raw === null || raw === '') return
@@ -17826,7 +17793,7 @@ if (typeof window !== 'undefined') {
       return out
     }
     if (state && Array.isArray(state.elements)) {
-      state.elements.forEach(function (e) {
+      scopedFieldElements.forEach(function (e) {
         if (!e) return
         var seen = {}
         var note = function (fName) {
@@ -17984,26 +17951,9 @@ if (typeof window !== 'undefined') {
         fClear.setAttribute('title', 'Clear fields filter')
         fClear.addEventListener('click', function (e) {
           e.stopPropagation()
-          var newOps = parsed.operators.filter(function (op) {
-            var normKey = op.key.replace(/^[!-]/, '').toLowerCase()
-            return (
-              !fieldCounts[normKey] &&
-              !fieldNames.some(function (fn) {
-                return fn.toLowerCase() === normKey
-              })
-            )
+          clearMatching(function (key) {
+            return fieldNames.some(function (name) { return name.toLowerCase() === key })
           })
-          var queryParts = parsed.textTokens.map(function (t) {
-            return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-          })
-          newOps.forEach(function (op) {
-            if (op.raw) queryParts.push(op.raw)
-            else {
-              var nq = String(op.val).indexOf(' ') !== -1
-              queryParts.push(op['key'] + ':' + (nq ? '"' + op.val + '"' : op.val))
-            }
-          })
-          if (typeof onQueryChange === 'function') onQueryChange(queryParts.join(' '))
         })
         fBtn.appendChild(fClear)
       }
@@ -18223,20 +18173,13 @@ if (typeof window !== 'undefined') {
           removeBtn.setAttribute('type', 'button')
           removeBtn.addEventListener('click', function (e) {
             e.stopPropagation()
-            var nextTokens = parsed.textTokens
-              .filter(function (t) {
-                return t !== atom.val
-              })
-              .map(function (t) {
-                return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-              })
-            var nextQuery = nextTokens
-              .concat(
-                parsed.operators.map(function (o) {
-                  return o.raw || formatFacetToken(o.key, o.val)
-                }),
-              )
-              .join(' ')
+            var groups = parsed.groups.map(function (clause) {
+              return clause.filter(function (entry) { return entry !== atom })
+            }).filter(function (clause) { return clause.length > 0 })
+            var nextQuery = groups.map(function (clause) {
+              var terms = clause.map(function (entry) { return entry.raw })
+              return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+            }).join(' ')
             if (typeof onQueryChange === 'function') onQueryChange(nextQuery)
           })
           pill.appendChild(removeBtn)
@@ -18324,6 +18267,20 @@ if (typeof window !== 'undefined') {
               ),
             ]
 
+      // The evaluator unions individual selections of the same hierarchical
+      // facet. Display those selections in the same OR clause as well.
+      var facetGroups = {}
+      displayGroups = displayGroups.reduce(function (groups, clause) {
+        var atom = clause.length === 1 ? clause[0] : null
+        var key = atom && atom.type === 'operator' ? atom.key : ''
+        if (key === 'file') key = 'model'
+        if (['model', 'concept', 'blueprint'].indexOf(key) !== -1) {
+          if (facetGroups[key]) facetGroups[key].push(atom)
+          else { facetGroups[key] = clause.slice(); groups.push(facetGroups[key]) }
+        } else groups.push(clause)
+        return groups
+      }, [])
+
       // ponytail: flat boolean model by design. Clauses join with AND, atoms with OR.
       function serializeGroups(groups) {
         return groups
@@ -18343,7 +18300,7 @@ if (typeof window !== 'undefined') {
           .join(' AND ')
       }
 
-      function createConnectorSelect(currentVal, onChange) {
+      function createConnectorSelect(currentVal, onChange, fixedOr) {
         // A segmented control, matching the rest of the console (was a native <select>).
         var group = el('span', 'nn-op-toggle')
         group.setAttribute('role', 'group')
@@ -18357,6 +18314,7 @@ if (typeof window !== 'undefined') {
           var b = el('button', 'nn-op-btn' + (val === currentVal ? ' active' : ''), val)
           b.setAttribute('type', 'button')
           b.setAttribute('aria-pressed', val === currentVal ? 'true' : 'false')
+          if (fixedOr && val === 'AND') b.disabled = true
           b.addEventListener('click', function (e) {
             e.stopPropagation()
             if (val !== currentVal) onChange(val)
@@ -18397,6 +18355,12 @@ if (typeof window !== 'undefined') {
 
         clause.forEach(function (atom, aIdx) {
           if (aIdx > 0) {
+            var sameFacet = clause.every(function (entry) {
+              var key = entry.type === 'operator' ? entry.key : ''
+              if (key === 'file') key = 'model'
+              var firstKey = clause[0].key === 'file' ? 'model' : clause[0].key
+              return key === firstKey && ['model', 'concept', 'blueprint'].indexOf(key) !== -1
+            })
             var orSelect = createConnectorSelect('OR', function (newVal) {
               if (newVal === 'AND') {
                 // Split clause into two separate AND clauses
@@ -18411,7 +18375,7 @@ if (typeof window !== 'undefined') {
                 }
                 if (typeof onQueryChange === 'function') onQueryChange(serializeGroups(newGroups))
               }
-            })
+            }, sameFacet)
             if (clauseContainer) clauseContainer.appendChild(orSelect)
             else activeHost.appendChild(orSelect)
           }
