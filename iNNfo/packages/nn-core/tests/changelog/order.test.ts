@@ -22,6 +22,15 @@ describe('changeStamp', () => {
     expect(changeStamp('changes/acme_agent_20261010T120000Z_changes_NN.md.bak')).toBe('')
     expect(changeStamp('changes/acme_agent_20261010T120000Z_other_NN.md')).toBe('')
   })
+
+  it('reads the stamp through a content-hash suffix, ignoring the hash', () => {
+    expect(changeStamp('changes/acme_agent_20261010T120000Za1b2c3d4_changes_NN.md')).toBe(
+      '20261010T120000Z',
+    )
+    expect(changeStamp('changes/acme_agent_20261010T120000Za1b2c3d4-2_changes_NN.md')).toBe(
+      '20261010T120000Z',
+    )
+  })
 })
 
 describe('compareChanges', () => {
@@ -60,11 +69,24 @@ describe('compareChanges', () => {
     expect([tenth, second, first].sort(compareChanges)).toEqual([first, second, tenth])
   })
 
+  it('orders same-second content-hash changesets by their numeric -seq suffix', () => {
+    const first = key('changes/acme_bot_20261010T120000Za1b2c3d4_changes_NN.md', 0)
+    const second = key('changes/acme_bot_20261010T120000Za1b2c3d4-2_changes_NN.md', 0)
+    const tenth = key('changes/acme_bot_20261010T120000Za1b2c3d4-10_changes_NN.md', 0)
+    expect([tenth, second, first].sort(compareChanges)).toEqual([first, second, tenth])
+  })
+
   it('breaks a stamp tie by filename, then by document index', () => {
     const b = key('changes/b_agent_20261010T120000Z_changes_NN.md', 0)
     const a = key('changes/a_agent_20261010T120000Z_changes_NN.md', 2)
     const aFirst = key('changes/a_agent_20261010T120000Z_changes_NN.md', 1)
     expect([b, a, aFirst].sort(compareChanges)).toEqual([aFirst, a, b])
+  })
+
+  it('separates two checkouts same-second changesets by content hash, deterministically', () => {
+    const left = key('changes/acme_bot_20261010T120000Za1b2c3d4_changes_NN.md', 0)
+    const right = key('changes/acme_bot_20261010T120000Zdeadbeef_changes_NN.md', 0)
+    expect([right, left].sort(compareChanges)).toEqual([left, right])
   })
 
   it('treats a missing applied_at as the earliest', () => {
