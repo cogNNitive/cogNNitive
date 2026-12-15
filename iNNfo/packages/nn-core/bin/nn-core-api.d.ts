@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.110.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.112.1).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -637,6 +637,12 @@ interface ElementNode {
      * canonical serialization.
      */
     rawFields?: Record<string, string>;
+    /**
+     * Field names this element's source wrote on more than one `key:: value` line. The last line
+     * wins in `fields`, so the earlier ones are silently lost; a reader that lints a document
+     * (`validate_procedure`) reports them. Absent when no field repeats.
+     */
+    duplicateFields?: string[];
     /** Heading depth (2 for `##`, 3 for `###`, etc.). */
     headingDepth?: number;
     /** Enclosing parent element reference tracked during hierarchical heading parsing. */

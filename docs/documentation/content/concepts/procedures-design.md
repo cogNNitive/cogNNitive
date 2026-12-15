@@ -2,6 +2,8 @@
 
 This page states the design of the procedures notation: what it is, which decisions were taken, which limits are deliberate, and how it relates to the OMG Case Management Model and Notation (CMMN). It is the document a reviewer attacks.
 
+> **Revision: edge guards replace `condition::`.** The `condition` field no longer exists. A branch is declared on the deciding step and carries its guard on the edge: `next:: [approve → @publish, decline → @rework]` (`->` is accepted), where a label is an outcome token or an artifact guard (`@draft-doc validated → @publish`). A precondition is the step's `input::`: the runner refuses to start a step whose input artifact is not validated. A condition no artifact can express goes in the step body as a `Precondition:` sentence. A step can also declare `fills::` to expose fields of an element artifact for editing while it runs. Sections that describe the `condition` mechanism below are kept as the history of the decision; the model above is the one in force. Old documents migrate with `node skills/nn-update/scripts/migrate-domain.js <domain> --procedure-branches --apply`.
+
 Every statement about behaviour carries its tense, and the tense is the fact. **Today** describes what the code does now, verified against the source at the line named. **In this round** describes what this design changes. A sentence that mixes them is a defect, and a claim about today with no line reference is an opinion.
 
 
@@ -20,11 +22,13 @@ The result is a **formalization gradient inside one file**: a single procedure d
 
 |Guard form|Evaluated by|Example|
 |---|---|---|
-|`outcome == <token>`|The fold, deterministically|`condition:: outcome == approve`|
-|`[[artifact]] validated`|The fold, on artifact state|`condition:: [[validated-model]] validated`|
-|anything else (prose)|The actor the step names|`condition:: RACI matrix complete and reviewed`|
+|Edge label|Evaluated by|Example|
+|---|---|---|
+|outcome token|The fold, deterministically|`next:: [approve → @publish, decline → @rework]`|
+|`@artifact validated`|The fold, on artifact state|`next:: [@validated-model validated → @publish, @other → @wait]`|
+|none (single successor)|Nothing: the only edge is taken|`next:: @publish`|
 
-Today `guardOf` returns four variants (iNNfo/packages/nn-core/src/procedure/fold.ts:223): `none` for no condition, `outcome` and `artifact` matched by a regular expression each, and `prose` as the fallback for everything else. Section 5 explains why this set does not grow.
+`guardOf(graph, from, to, artifacts)` (iNNfo/packages/nn-core/src/procedure/fold.ts) reads the label of the edge `from → to` and returns `none`, `outcome` or `artifact`; there is no prose variant. What used to be a prose guard is either an `input::` precondition (enforced) or a `Precondition:` sentence in the step body (documentation).
 
 ## 2. The shape
 
@@ -54,13 +58,13 @@ These are facts about the code, each with its source. They come first because ev
 
 ### D1. The order is the consequence of criteria
 
-`next` names what may follow; `condition` guards entry. A decision step lists several targets and the run records the one it took. No separate routing table, no renumbering when a threshold changes.
+`next` names what may follow, and a decision step labels each edge; the run records the label it took. `input` is the entry precondition. No separate routing table, no renumbering when a threshold changes.
 
 *Trade-off:* what a guard on a single-successor step means is limited, since today the fold never consults it (section 3). Accepted and stated rather than hidden: a one-way consequence does not need a guard, and a guard written there is documentation, not control.
 
 ### D2. Judgement is a first-class guard
 
-A prose condition is valid, recorded as such, and evaluated by the actor the step names. The fold does not settle it (`holds` returns `asserted`).
+**Superseded.** Prose guards no longer exist: a guard is an edge label the fold can settle, and anything an actor must judge is the body of the deciding step, whose answer is the outcome the run records.
 
 *Trade-off:* not every guard is analysable. What is analysable is exactly the two forms that can be, and section 6 keeps the ambiguity from being silent.
 
@@ -68,7 +72,7 @@ A prose condition is valid, recorded as such, and evaluated by the actor the ste
 
 `executor` says how a step runs: `human`, `agent` (the default) or `engine`. It also decides who evaluates a prose guard.
 
-An engine cannot judge. It runs a command and reports an exit code; it has nobody to interpret prose. **In this round** a prose `condition` on an engine step is refused with `ENGINE_CANNOT_JUDGE`, but only where the fold would consult it: a step with more than one successor. A single-successor guard is never read (section 3), so a prose line there documents the trigger of the procedure rather than guarding a decision, and refusing it would reject the shipped audio-ingestion procedure for saying when it starts.
+An engine cannot judge. It runs a command and reports an exit code, so the labels on an engine step's edges must be tokens its exit codes can produce (`UNPRODUCIBLE_LABEL`).
 
 
 ### D4. One editable matrix, and two derived views
@@ -115,7 +119,7 @@ The decision this page fixes is therefore not whether staleness acts, but **how 
 
 ### D9. Loops are bounded at the back-edge
 
-A loop is legal only when guarded: a decision step chooses the branch into it, its target carries a condition, and the other branches leave it.
+A loop is legal only when guarded: a decision step chooses the branch into it by a labelled edge, and the other branches leave it.
 
 Taking the back-edge puts the span back to pending with each row's attempt kept, not incremented; the next claim increments it, which is what makes the bound reachable. Every validated output of the span goes back to produced, so the fold reports it stale until its producer runs again.
 
@@ -153,24 +157,20 @@ D5's coordination step needs a guard true when every branch finished. The guard 
 
 ## 6. Validator rules
 
-**Today** a prose condition passes validation silently: an author believes they wrote code and wrote prose. **In this round** the rules below make it visible. They are reported by **validate_procedure**, which runs the procedure graph diagnostics (alidate-procedure.ts:141-145), not by validate_knowledge alone.
+The rules below are reported by `validate_procedure` in the edge-guard model; the older table that followed this paragraph is replaced by this one. They are reported by **validate_procedure**, which runs the procedure graph diagnostics (alidate-procedure.ts:141-145), not by validate_knowledge alone.
 
-Three of the rules change what is accepted, and that is a breaking change for existing documents, stated here rather than implied. The other four report; they refuse nothing.
-
-
-|Code|Severity|Condition|Changes acceptance|
-|---|---|---|---|
-|`PROSE_CONDITION`|warning|a Step has a condition that matches neither evaluable form; reported as a discretionary step|No|
-|`PROSE_DEPENDENTS`|warning|a decision lists several next and none of its targets carries an evaluable condition|No|
-|`AMBIGUOUS_BRANCH`|warning|under a given outcome, zero or more than one target guard holds, which the runner already refuses at run time|No|
-|`EVENT_IS_TASK`|error|an event carries executor, command, output or call|Yes|
-|`EVENT_NEEDS_JUDGE`|error|an event carries a prose condition|Yes|
-|`ENGINE_CANNOT_JUDGE`|error|an engine step carries a prose condition or exit|Yes|
-|`EXIT_UNRESOLVED`|warning|an exit names an artifact the step does not declare|No|
-|`MATRIX_DRIFT`|warning|while a document still stores step-tools or Creates as a table, a field is absent from it|No|
-|`UNANSWERED_BRANCH`|warning|a branching step next targets carry no Responsible or Accountable role in step-roles|No|
-
-Two codes from the previous draft are gone, and the reason matters. **DETERMINISM_BROKEN** compared an outcome token to a producer's next targets, which is tautological: a target bearing that token satisfies the check by construction. **AMBIGUOUS_BRANCH** replaces it with a condition the runner already evaluates and refuses (	ransitions.ts:45-46), moved earlier so an author sees it before a run does. **EXIT_UNRESOLVED** lost its second half: a procedure declares no emitted outcome tokens, so nothing can be checked against them. Only the artifact half survives, because an artifact the step does not declare is a real defect.
+|Code|Severity|Reported when|
+|---|---|---|
+|`CONDITION_REMOVED`|error|a Step still carries `condition::`; the message names the `next::` label or `input::` that replaces it|
+|`UNLABELLED_BRANCH`|error|a step has more than one successor and an edge without a label|
+|`INVALID_EDGE_LABEL`|error|a label is neither an outcome token nor `@artifact validated`|
+|`UNPRODUCIBLE_LABEL`|error / warning|a label can never be produced: an artifact nobody produces, `waiting` or `failed` on an engine step, or a token no declared exit code maps to|
+|`AMBIGUOUS_BRANCH`|warning|two edges of one step carry the same outcome token|
+|`INPUT_NOT_ALWAYS_PRODUCED`|error|a step's input artifact is not produced on every path that reaches it|
+|`DUPLICATE_FIELD`|warning|a step repeats a `key::` line (two `decision::`); the parser keeps the last|
+|`FILE_ARTIFACT_MANY_WRITERS`|warning|a `kind:: file` artifact is an output of three or more steps; model it as an element and `fills::` its fields|
+|`INVALID_FILLS`|error|`fills::` names an artifact that is not an element or not an output of the step, or a malformed entry|
+|`EVENT_IS_TASK`|error|an event carries executor, command, output or call|
 
 ## 7. Correspondence with CMMN
 

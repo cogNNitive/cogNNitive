@@ -2,7 +2,7 @@ import {
   fail,
   foldStoredRun,
   hasLegacyExecutionsDomain,
-  LEGACY_EXECUTIONS_DETAIL,
+  legacyExecutionsDetail,
   readRun,
 } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
@@ -36,7 +36,7 @@ export async function procedurePending(
   if (runArg !== undefined && (typeof runArg !== 'string' || runArg.trim() === ''))
     return fail('INVALID_ARGUMENT', 'run must be a non-empty run id when given.')
   if (runArg === undefined && hasLegacyExecutionsDomain(root)) {
-    return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+    return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
   }
 
   const runs = runArg === undefined ? await listRuns(root) : [String(runArg).trim()]

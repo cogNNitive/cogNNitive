@@ -21,24 +21,21 @@ exists throws here instead of degrading.
 ### NN Step: Bare Task
 slug:: bare-task
 step_type:: task
-condition:: outcome == repeat
-next:: @bare-decision
+next:: [back → @bare-decision]
 A task with no `executor`. The spec defaults it to agent.
 
 ### NN Step: Bare Decision
 slug:: bare-decision
 step_type:: decision
 executor:: human
-condition:: outcome == back
-next:: [@bare-task, @bare-exit]
+next:: [repeat → @bare-task, exit → @bare-exit]
 A decision with no `decision::` question.
 
 ### NN Step: Bare Terminal
 slug:: bare-terminal
 step_type:: task
 executor:: engine
-condition:: outcome == loop
-next:: @bare-decision
+next:: [back → @bare-decision]
 Closes a loop onto the step above it, with no prose anywhere.
 
 ### NN Step: Bare Exit

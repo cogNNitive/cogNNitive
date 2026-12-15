@@ -30,83 +30,90 @@ It starts when: Raw audio recordings present in import or external drop folder.
 slug:: discover-raw-audio-files
 step_type:: task
 next:: @verify-and-deduplicate-sources
-condition:: Ingestion workflow triggered
 input:: sources/import/
 output:: @unprocessed-audio-list
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Ingestion workflow triggered.
 Scan the audio drop or import folder (e.g., sources/import/ or external watch root) to identify audio files (.mp3, .wav, .m4a, .ogg) that lack corresponding transcript files (.txt, .srt).
 
 ### NN Step: Verify and Deduplicate Sources
 slug:: verify-and-deduplicate-sources
 step_type:: decision
 next:: @transcribe-audio-via-external-asr
-condition:: Unprocessed audio list generated
 input:: @unprocessed-audio-list
 output:: @verified-audio-ingestion-queue
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Unprocessed audio list generated.
 Compute SHA-256 hashes for discovered audio files and verify against existing normalized sources in sources/nn/ and sources/archive/ to prevent duplicate processing.
 
 ### NN Step: Transcribe Audio via External ASR
 slug:: transcribe-audio-via-external-asr
 step_type:: task
 next:: @stage-transcriptions-with-media-link
-condition:: Ingestion queue validated
 input:: @verified-audio-ingestion-queue
 output:: @raw-transcript-and-subtitles
 output_status:: verified
 tool:: @asr-transcription-engine
 scope:: external
+
+Precondition: Ingestion queue validated.
 Convert audio to 16 kHz mono WAV via ffmpeg (chunking long files if needed) and transcribe speech using an external ASR engine (faster-whisper, Whisper API, or whisper.cpp). Generate text transcripts and timestamped SRT subtitle files.
 
 ### NN Step: Stage Transcriptions with Media Link
 slug:: stage-transcriptions-with-media-link
 step_type:: task
 next:: @normalize-sources-via-scanner
-condition:: Transcripts generated
 input:: @raw-transcript-and-subtitles
 output:: @staged-source-import-files
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Transcripts generated.
 Place generated .txt transcriptions into sources/import/ matching the base name of the source audio file to enable automatic same-stem companion media pairing.
 
 ### NN Step: Normalize Sources via Scanner
 slug:: normalize-sources-via-scanner
 step_type:: task
 next:: @bind-normalized-source-to-target-entity
-condition:: Transcripts staged in sources/import/
 input:: @staged-source-import-files
 output:: @normalized-markdown-sources
 output_status:: verified
 tool:: @nn-sources-scanner
 scope:: internal
+
+Precondition: Transcripts staged in sources/import/.
 Run the nn-sources scanner to convert staged text into sources/nn/ Markdown files with mandatory provenance frontmatter (source_file, media_file, sha256, normalized_at).
 
 ### NN Step: Bind Normalized Source to Target Entity
 slug:: bind-normalized-source-to-target-entity
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized sources created
 input:: @normalized-markdown-sources
 output:: @updated-domain-model
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Normalized sources created.
 Update the sources:: field of the target Element in the active domain model with the normalized source path. Confirm entity mappings with the user when ambiguous.
 
 ### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model updated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
 tool:: @nn-mcp
 scope:: internal
+
+Precondition: Domain model updated.
 Execute validate_knowledge on the target domain model via nn-mcp to ensure reference integrity and schema compliance.
 
 # NN Tools

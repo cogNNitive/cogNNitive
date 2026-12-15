@@ -38,20 +38,18 @@ step_type:: decision
 executor:: human
 decision:: Is the transcript of batch {batch} good enough to normalize?
 input:: @raw-transcript
-next:: [@normalize, @discard]
+next:: [approve → @normalize, reject → @discard]
 
 ### NN Step: Normalize into a source
 slug:: normalize
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 input:: @raw-transcript
 
 ### NN Step: Discard the batch
 slug:: discard
 step_type:: task
 executor:: agent
-condition:: outcome == reject
 
 # NN Artifact
 

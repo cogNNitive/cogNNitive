@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-11-1"
+  name: "procedures_V_0-12-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
@@ -21,7 +21,7 @@ Covers one domaiNN from a preflight verdict to either a validated upgrade or a n
 ### NN Step: Route by the Preflight Verdict
 slug:: route-by-the-preflight-verdict
 step_type:: decision
-next:: [@back-up-before-upgrade, @detect-legacy-layout]
+next:: [upgrade-available → @back-up-before-upgrade, legacy-layout → @detect-legacy-layout]
 input:: domaiNN_NN.md
 tool:: @ai-agent
 executor:: agent
@@ -33,7 +33,6 @@ scope:: internal
 slug:: detect-legacy-layout
 step_type:: task
 next:: @import-legacy-domain-as-source
-condition:: outcome == legacy-layout
 input:: domaiNN_NN.md
 output:: @legacy-detection-report
 output_status:: verified
@@ -67,7 +66,6 @@ Create a new domain and import the old one as a Source:
 slug:: back-up-before-upgrade
 step_type:: task
 next:: @analyze-upgrade-impact
-condition:: outcome == upgrade-available
 input:: domaiNN_NN.md
 output:: @verified-backup
 output_status:: verified
@@ -91,7 +89,7 @@ Diff the pinned and adopted schemas. Ask a mapping question only when the diff r
 ### NN Step: Rehydrate and Validate
 slug:: rehydrate-and-validate
 step_type:: decision
-next:: [@confirm-validated-workspace, @restore-from-backup]
+next:: [valid → @confirm-validated-workspace, invalid → @restore-from-backup]
 input:: @impact-report
 tool:: @nn-mcp
 executor:: agent
@@ -102,7 +100,6 @@ Materialize the adopted bluepriNNts locally. Repoint `parent_spec`. Update `blue
 ### NN Step: Confirm Validated Workspace
 slug:: confirm-validated-workspace
 step_type:: task
-condition:: outcome == valid
 input:: @verified-backup
 output:: @validated-canonical-workspace
 output_status:: verified
@@ -114,7 +111,6 @@ Record the validated domaiNN with its path and revision. Finish the run with out
 ### NN Step: Restore From Backup
 slug:: restore-from-backup
 step_type:: task
-condition:: outcome == invalid
 input:: @verified-backup
 tool:: @ai-agent
 executor:: agent

@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-11-1"
+blueprint_version: "V_0-12-0"
 title: "Procedures Blueprint"
 relationship_types:
   hierarchy:
@@ -107,14 +107,13 @@ options:: [task, decision, event]
 
 ## NN Field Definition: next
 concept:: Step
-type:: reference
-target_concepts:: [Step]
-description:: Step or steps that may follow. A decision step lists several targets as an inline list (next:: [@approve, @decline], addresses like every reference field); the run records the one it took.
+type:: string
+description:: Step or steps that may follow, as @slug addresses. A single successor is next:: @x. A decision lists one labelled edge per successor as an inline list, next:: [approve → @publish, decline → @rework] (-> is accepted for →); the run records the label of the edge it took. A label is an outcome token (a word the deciding step can produce) or an artifact guard (@draft-doc validated → @publish), which lets the edge open only once that artifact is validated. A step with more than one successor labels every edge. The guard lives on the edge, never on the target step: there is no condition field.
 
-## NN Field Definition: condition
+## NN Field Definition: fills
 concept:: Step
 type:: string
-description:: Guard to enter the step. Evaluable forms are outcome == <token> and [[artifact]] validated; anything else is prose the actor asserts.
+description:: Fields of an element artifact the step fills, as a list of @artifact.field entries (fills:: @channel-profile.account, @channel-profile.query). The artifact must be kind element and an output of the step. The runner exposes each field with its element address and current value; the values are drafted in the console and sent in one changeset together with the step's complete request, which is refused while a listed field is empty.
 
 ## NN Field Definition: decision
 concept:: Step
@@ -260,7 +259,7 @@ slug:: review
 step_type:: decision
 decision:: Approve the draft?
 executor:: human
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 ```
 
 ### Running a Procedure
@@ -268,7 +267,7 @@ next:: [@publish, @rework]
 A procedure is run by the procedure runner, which records each run as a `runs` instance model and derives the run's state from its events; a run never writes the procedure definition.
 
 - **Parameters.** The procedure's frontmatter `slots` are the run's parameters: a required slot must be given when the run starts, and a slot's `default` applies otherwise.
-- **Steps.** A run walks every Step of one procedure document, starting at the one step with no incoming `next`; a run never addresses part of a document. Every Step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each guarded by the target's `condition`.
+- **Steps.** A run walks every Step of one procedure document, starting at the one step with no incoming `next`; a run never addresses part of a document. Every Step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each edge labelled with the outcome (or artifact guard) that takes it; a step whose `input` artifact is not yet validated cannot start, and a step with `fills` cannot complete while a listed field is empty.
 - **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
 - **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). Every `Artifact` MUST be produced by at least one `Step` (`output::`); unproduced `Artifact` elements fail graph validation. A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
@@ -282,11 +281,11 @@ A Step element's fields are its contract; the Markdown under them is its body, a
 
 - **One mood per sentence.** A sentence either states a fact or gives an instruction. A body that alternates between the two inside one sentence leaves the reader unable to tell which half is the instruction.
 - **No positional references.** `read_knowledge` returns bounded slices, so "the table below" or "the previous section" resolves to nothing in the reader's context. Name the element or the field.
-- **The body never contradicts a field.** A body may restate a field; it may not disagree with one. `input`, `output`, `tool`, `executor` and `condition` are the contract, and prose never overrides them.
+- **The body never contradicts a field.** A body may restate a field; it may not disagree with one. `input`, `output`, `tool`, `executor`, `next` labels and `fills` are the contract, and prose never overrides them.
 
 **Seven defaults.** Each carries the reason it exists. Depart from one when that reason does not apply to your step, and say why in the body or the commit.
 
-- **The element decides the mood.** The `Procedure` header documents: third person, what the procedure covers, what it does not cover, and what triggers it. It states the trigger as a sentence of its own, never as a labelled line such as `It starts when:`. A step performed by `human` or `agent` instructs: it opens with the verb the actor performs. An `engine` step describes: nobody executes it, the command does, so the body states what running that command establishes instead of ordering a person to do it. When `condition` cannot express why a step is optional, open the body with `Optional:`.
+- **The element decides the mood.** The `Procedure` header documents: third person, what the procedure covers, what it does not cover, and what triggers it. It states the trigger as a sentence of its own, never as a labelled line such as `It starts when:`. A step performed by `human` or `agent` instructs: it opens with the verb the actor performs. An `engine` step describes: nobody executes it, the command does, so the body states what running that command establishes instead of ordering a person to do it. When no field expresses why a step is optional, open the body with `Optional:`; a precondition is declared by `input::`, and one that no artifact can express goes in the body as a `Precondition:` sentence.
 - **A decision step states criteria.** Its `decision` field asks the question, and the body makes each answer checkable. A command the decider must run first belongs in a step of its own, not inside the question.
 - **A body does not restate a field.** Repeating `output` or `tool` in prose creates a second source of truth, and the two drift. Restate one when the reader cannot see the fields at all — an exported runbook — and say that is why.
 - **A body does not restate the grammar.** When a step applies a rule the blueprint already defines, cite the field definition instead of re-explaining it: an explanation that lives in two places ages in one.
@@ -340,7 +339,7 @@ Structures procedure categorization and I/O contracts into clean business proces
 One step of a procedure: a task, a decision gate or an event, nested under the document's Procedure header.
 
 ### Description
-Step represents one step of a procedure: a task, a decision gate or an event, nested under the document's `Procedure` header. The document is the container, so a step never names its parent. Each Step element defines its operational character through `step_type` (task, decision, event), establishes execution ordering via `next` and `condition`, links consumed inputs and produced outputs via `input` and `output`, and associates execution tooling via `tool`.
+Step represents one step of a procedure: a task, a decision gate or an event, nested under the document's `Procedure` header. The document is the container, so a step never names its parent. Each Step element defines its operational character through `step_type` (task, decision, event), establishes execution ordering via `next` (labelled edges), enforced preconditions via `input`, and element fields to fill via `fills`, links consumed inputs and produced outputs via `input` and `output`, and associates execution tooling via `tool`.
 
 ### Methodologies
 **Hierarchical Task Analysis (HTA)**

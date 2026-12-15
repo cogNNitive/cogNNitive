@@ -1,8 +1,8 @@
 ---
 name: nn-navigation
 description: "How a domaiNN is structured, how its console works, and how to link a person to any knowledge unit. HARD RULE: whenever you name the console or refer to ANY knowledge unit (element, kNNowledge document, concept, field, procedure, run, source, view) in ANY reply, ALWAYS include a console link with a deep link to that unit or view. Holds the verified deep-link forms (Navigator first), how to get a unit's id, and the traps that make a link silently open nothing. Triggers: console, domaiNN_console, deep link, link to the console, open in the console, show me, where is, knowledge unit, element, kNNowledge document, concept, Navigator, navigate, domain structure, how is the domain organised, hierarchical id, qualified id."
-version: "V_0-1-0"
-last_updated: 2026-12-10
+version: "V_0-2-0"
+last_updated: 2026-12-14
 license: MIT
 metadata:
   source_type: original
@@ -31,23 +31,35 @@ How to apply it:
 2. **When a specific unit is the subject, the link goes to that unit.** "Open the console and search
    for X" is never the answer; the link opens X. A link to the console itself, with no deep link,
    is fine when no unit is the subject (for example, telling the person where the console file is).
-3. **Hand the URL over as copyable text in a fenced code block, never as a markdown link.** Chat
-   clients turn a `file:` markdown link, and a file path in inline code, into a "file" chip that
-   opens the console's home page and **discards the `#…` fragment** (verified in T3 Code: the
-   markdown link opened the home page; the same URL in a fenced block, pasted into Chrome or Edge,
-   opened the unit). The person copies the line into the address bar.
+3. **Hand the URL over smartly: an HTTP deep link is clickable, a `file:///` link is copyable text.**
+   - **Preferred — the console server.** Chat clients (T3 Code verified) turn a `file:` markdown
+     link, and a file path in inline code, into a "file" chip that opens the console's home page
+     and **discards the `#…` fragment**. An `http://127.0.0.1:<port>/…` URL is an ordinary web
+     link: it is not intercepted, reaches the browser with the fragment intact and opens the unit
+     on one click. Start the server for the domaiNN **once per session** (§7) and hand the deep
+     link over as a normal markdown link (`[label](http://127.0.0.1:8899/domaiNN_console.html#…)`).
+     The server is loopback-only and read-only.
+   - **Fallback — the fenced `file:///` URL.** When the server is not running (or the client
+     forbids localhost), hand the same deep link over as a `file:///` URL alone in a fenced code
+     block: never as a markdown link, and never inline in a sentence. The person pastes it into
+     the address bar. The same fenced block also works while the server is up: give both.
+   - Never give the unit link in a form the client will mangle (a `file:` markdown link, or a
+     fragmentless `http://…/domaiNN_console.html`).
 4. **Never invent a link you could not build.** If you cannot build it (no console file yet, the
    unit's id is unknown), say so, build it first (§1) and then give the link. Do not guess an id.
 5. **This rule does not wait for the activation gate.** Do not postpone a link to run preflight.
 
 After you change the domaiNN, link every unit the change touched **and** the applied change itself (§2).
 
-Format to hand over: the unit's name in bold, then its URL alone in a fenced block. One block per
-unit; for more than five units, print the list of names and then one block with one URL per line,
-in the same order. A plain `file:///…/domaiNN_console.html` link with no fragment is fine for "open
-the console" (it opens the home page).
+Format to hand over: the unit's name in bold, then the HTTP link as a normal markdown link and the
+same deep link as a `file:///` URL alone in a fenced block. One pair per unit; for more than five
+units, print the list of names and then one block with one URL per line, in the same order. A plain
+`http://127.0.0.1:<port>/domaiNN_console.html` (or the fenced `file:///…/domaiNN_console.html`
+with no fragment) is fine for "open the console" (it opens the home page).
 
 **Call 57** (`ops_notes@call-57`)
+
+[Open in the console](http://127.0.0.1:8899/domaiNN_console.html#navigator&focus=ops_notes&concept=Note&element=ops_notes%40call-57)
 
 ```text
 file:///D:/work/ops/domaiNN_console.html#navigator&focus=ops_notes&concept=Note&element=ops_notes%40call-57
@@ -136,7 +148,7 @@ Verified facts that decide how you write the link:
 | "Element not found in this model." in the Navigator | `element=` got the slug, not `<model>@<slug>` | the `@` |
 | Link opens the console but no card | the id is not in the payload: wrong id, or the unit is newer than the console (regenerate) | async decoding of the payload |
 | Link opens a different view than asked | a scoped export carries one view only; any other `#…` falls back to it | the browser |
-| The link opens the console's home page, not the unit | the client made the `file:` markdown link a file chip and dropped `#…` (verified in T3 Code); the same URL pasted from a fenced block works | the console, the id, the `@` |
+| The link opens the console's home page, not the unit | the client made the `file:` markdown link a file chip and dropped `#…` (verified in T3 Code); the same URL pasted from a fenced block works, and an `http://127.0.0.1:<port>/…` link (§7) is not intercepted | the console, the id, the `@` |
 
 Two hypotheses were tested and **refuted**, do not report them as causes: the `@` in an id breaking
 the fragment (a raw `@` and `%40` both open the card), and the compressed `nn-model` slot being
@@ -232,3 +244,45 @@ inside a unit.
 - `docs/documentation/content/concepts/storage-and-identity.md` explains compact and distributed
   storage and hierarchical ids in depth; `docs/documentation/content/vocabulary.md` the terms.
 - `skills/nn-console` (maintainer-side) covers authoring custom views, not linking.
+
+## 7. The console server (clickable HTTP deep links)
+
+The console is still one offline file; the server only adds a clickable transport for its deep
+links so a chat client that mangles `file:` links (T3 Code) can open a unit on one click.
+
+- **Start it once per session, per domaiNN** (loopback only, read-only). The script ships inside
+  the skill, at `skills/nn-navigation/scripts/serve-console.mjs` (a byte-identical copy lives at
+  the repository root `scripts/serve-console.mjs` so a repo checkout can run it from there):
+
+  ```bash
+  node <skill-dir>/scripts/serve-console.mjs <domaiNN folder> [--port 8899] [--host 127.0.0.1]
+  ```
+
+  It prints `console: http://127.0.0.1:<port>/domaiNN_console.html` and keeps running in the
+  background until stopped (Ctrl+C, or kill the pid at the end of the session). The default port
+  is **8899** on purpose: a link handed to the person in one turn still resolves in the next.
+  `--port 0` picks a free port and prints it. It refuses to bind a non-loopback host and refuses
+  a folder with no `domaiNN_console.html` (regenerate the console first). It answers `404` for
+  anything outside the folder and serves with `cache-control: no-store`, so a regenerated console
+  is picked up on the next click without a hard reload.
+- **Deep link form**: same hash as the `file:///` link, different origin.
+
+  ```text
+  http://127.0.0.1:8899/domaiNN_console.html#navigator&focus=<model>&concept=<Concept>&element=<id_encoded>
+  ```
+
+  Example (the same Call 57 as §0):
+
+  [Open Call 57](http://127.0.0.1:8899/domaiNN_console.html#navigator&focus=ops_notes&concept=Note&element=ops_notes%40call-57)
+
+  `scripts/serve-console.mjs` exports `serveConsole(domain, { port, host })` (resolves to
+  `{ url, port, host, consoleFile, close }`) and `deepLinkUrl(origin, hash)` for callers that
+  need the server in-process.
+- **What to hand over**: with the server up, give the markdown HTTP link (clickable) **and** the
+  fenced `file:///` URL (copy-paste fallback). If the server cannot run (no port free, a client
+  that blocks localhost), give the fenced `file:///` URL alone and say the server is not up. Never
+  hand over a fragmentless `http://…/domaiNN_console.html` when the subject is a unit: it lands
+  on the home page exactly like the mangled `file:` link.
+- **One server per domaiNN folder**: a second start on the same port fails (port in use) and the
+  first server keeps serving its own folder. If a link opens the wrong domaiNN, check which folder
+  the running server was started on before rebuilding the link.

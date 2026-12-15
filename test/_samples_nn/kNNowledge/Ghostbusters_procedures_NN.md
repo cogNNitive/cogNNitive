@@ -24,7 +24,6 @@ Covers one spectral emergency from the intake call to the containment log. It do
 slug:: emergency-call-triage
 step_type:: event
 next:: @site-pke-scanning
-condition:: Client accepts billing retainer terms
 input:: dispatch_console@intake-call
 output:: @dispatch-ticket
 output_status:: verified
@@ -33,13 +32,14 @@ executor:: human
 tags:: [procedure, triage, dispatch, intake]
 complexity:: 1
 
+Precondition: Client accepts billing retainer terms.
+
 Log the incoming call, confirm the commercial billing terms and dispatch the Ecto-1 field crew.
 
 ### NN Step: Site PKE Scanning
 slug:: site-pke-scanning
 step_type:: task
 next:: @proton-stream-target-lock
-condition:: Crew arrives at target location
 input:: @dispatch-ticket
 output:: @pke-survey-map
 output_status:: verified
@@ -47,6 +47,8 @@ tool:: @pke-meter
 executor:: agent
 tags:: [procedure, field-recon, pke-scanning, telemetry]
 complexity:: 2
+
+Precondition: Crew arrives at target location.
 
 Scan the target location with the PKE meter to measure psychokinetic energy intensity and locate spectral class-V entities.
 
@@ -69,7 +71,6 @@ Ceiling check first: a class IV entity inside a grid above 90% load is refused a
 slug:: muon-trap-deployment
 step_type:: task
 next:: @subterranean-facility-transfer
-condition:: Entity immobilized by proton beam
 input:: @class-v-entity-entrapment-beam
 output:: @sealed-ghost-trap-unit
 output_status:: verified
@@ -78,12 +79,13 @@ executor:: human
 tags:: [procedure, trap-deployment, capture, muon]
 complexity:: 3
 
+Precondition: Entity immobilized by proton beam.
+
 Slide the muon trap beneath the entrapped entity and press the foot pedal to seal it inside the canister.
 
 ### NN Step: Subterranean Facility Transfer
 slug:: subterranean-facility-transfer
 step_type:: task
-condition:: Sealed trap returned to headquarters
 input:: @sealed-ghost-trap-unit
 output:: @vault-containment-log
 output_status:: verified
@@ -91,6 +93,8 @@ tool:: @high-voltage-subterranean-containment-grid
 executor:: human
 tags:: [procedure, facility-transfer, vault, permanent-containment]
 complexity:: 2
+
+Precondition: Sealed trap returned to headquarters.
 
 Return to headquarters, insert the sealed trap into the containment vault access port and open the deposit valve.
 
@@ -108,7 +112,6 @@ The protocol above never covers grid repair. This one exists because the vault l
 slug:: alarm-acknowledgement
 step_type:: event
 next:: @fault-diagnostic-run
-condition:: Grid pressure drops below the configured threshold
 input:: dispatch_console@power-failure-alarm
 output:: @system-fault-diagnostic
 output_status:: verified
@@ -116,6 +119,8 @@ tool:: @grid-status-warning-panel
 executor:: agent
 tags:: [procedure, incident-response, alarm]
 complexity:: 1
+
+Precondition: Grid pressure drops below the configured threshold.
 
 Acknowledge the optical and acoustic alarm and freeze every pending trap deposit until the vault is stable.
 
@@ -187,7 +192,6 @@ A clean reconciliation closes the audit for the night. Any orphan record moves t
 ### NN Step: Discrepancy Escalation
 slug:: discrepancy-escalation
 step_type:: event
-condition:: At least one entity has no matching trap serial
 input:: @containment-audit-report
 output:: @system-fault-diagnostic
 output_status:: verified
@@ -195,6 +199,8 @@ tool:: @grid-status-warning-panel
 executor:: human
 tags:: [procedure, audit, escalation]
 complexity:: 4
+
+Precondition: At least one entity has no matching trap serial.
 
 Escalate to the Chief Science Officer with the chamber number and the last known timestamp, never to the client.
 

@@ -54,19 +54,17 @@ step_type:: decision
 executor:: human
 decision:: Is batch {batch} good enough?
 input:: @raw-transcript
-next:: [@normalize, @discard]
+next:: [approve → @normalize, reject → @discard]
 
 ## NN Step: Normalize
 slug:: normalize
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 
 ## NN Step: Discard
 slug:: discard
 step_type:: task
 executor:: agent
-condition:: outcome == reject
 
 # NN Artifact
 
@@ -1853,9 +1851,9 @@ describe('procedure flow graph through the shared chart API', () => {
     loop.model.procedureGraphs[0].graph = payloadCore.procedureGraph(
       payloadCore.parseKnowledge(
         INGEST.replace(
-          'next:: [@normalize, @discard]',
-          'max_attempts:: 2\nnext:: [@normalize, @discard]',
-        ).replace('condition:: outcome == reject', 'condition:: outcome == reject\nnext:: @review'),
+          'next:: [approve → @normalize, reject → @discard]',
+          'max_attempts:: 2\nnext:: [approve → @normalize, reject → @discard]',
+        ).replace('slug:: discard\n', 'slug:: discard\nnext:: @review\n'),
       ),
     )
     assert.deepEqual(loop.model.procedureGraphs[0].graph.steps.discard.next, ['review'])

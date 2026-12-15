@@ -25,16 +25,18 @@ import { artifactFileRev, artifactPathCandidate, resolveArtifactPath } from './a
 import { loadDeclarations } from './domain-index.js'
 import {
   describeRun,
+  elementAddressOf,
   elementLiveRev,
   ARTIFACT_REPORTING,
   fail,
   foldStoredRun,
   hasLegacyExecutionsDomain,
-  LEGACY_EXECUTIONS_DETAIL,
+  legacyExecutionsDetail,
   readRun,
   resolveExternalInputRev,
   resolveProcedure,
   slotValuesOf,
+  stepFills,
   substitute,
 } from './procedure-state.js'
 import type { FoldedRun, ProcedureStateResult, RecordAction, ToolError } from './procedure-state.js'
@@ -141,6 +143,12 @@ export interface StartResult {
   procedure: string
   changeset: string
   state: RunState
+  /** The run header `seq` after the start: what a console must cover to show this state. */
+  seq: number
+  /** One line naming the procedure, run and step: show it at the top of every reply while the run is active. */
+  banner: string
+  /** Absolute file:// link that opens the run's current step in the domain console. */
+  console_url: string
 }
 
 /**
@@ -163,7 +171,7 @@ export async function procedureStart(
   if (given === null || typeof given !== 'object' || Array.isArray(given))
     return fail('INVALID_ARGUMENT', 'params must be an object of slot values.')
   if (hasLegacyExecutionsDomain(root))
-    return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+    return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
   const resolved = await resolveProcedure(root, ref, text(args['path']) ?? '.')
   if (!resolved.ok) return resolved
   const { address, slots, graph } = resolved.procedure
@@ -322,14 +330,23 @@ export async function procedureStart(
   if (!committed.ok) return committed
   const after = await reload(root, run)
   if (!after.ok) return after
-  return { ok: true, run, procedure: address, changeset: committed.changeset, state: after.state }
+  return {
+    ok: true,
+    run,
+    procedure: address,
+    changeset: committed.changeset,
+    state: after.state,
+    seq: after.seq,
+    banner: after.banner,
+    console_url: after.console_url,
+  }
 }
 
 async function reload(root: string, run: string): Promise<ProcedureStateResult | ToolError> {
   const read = await readRun(root, run)
   if (!read.ok) return read
   const folded = await foldStoredRun(root, read.run)
-  return folded.ok ? describeRun(folded.folded) : folded
+  return folded.ok ? await describeRun(folded.folded) : folded
 }
 
 /* ── procedure_record ────────────────────────────────────────── */
@@ -632,6 +649,59 @@ function unrecordedRequiredOutputs(
     .map((slug) => ({ slug, name: f.graph.artifacts[slug]!.name }))
 }
 
+/**
+ * The fields a completing step `fills::`. Every field of every element it names must hold a
+ * value by now: the person's drafts and the `complete` request travel in one changeset, so the
+ * runner reads the element as that changeset left it. A step that fills nothing plans nothing.
+ * Once all are filled, the runner records the element output itself (validated, at the revision
+ * the change log gives it), so the step is not asked to report an artifact it just completed.
+ */
+async function planFills(
+  f: FoldedRun,
+  step: string,
+  root: string,
+): Promise<{ changes: Change[]; artifacts: Set<string> } | ToolError> {
+  const artifacts = new Set<string>()
+  const def = f.graph.steps[step]!
+  if (def.fills.length === 0) return { changes: [], artifacts }
+  const view = await stepFills(f, step)
+  const missing = def.fills
+    .filter(
+      (fill) =>
+        !view.some((v) => v.artifact === fill.artifact && v.field === fill.field && v.filled),
+    )
+    .map((fill) => {
+      const element = elementAddressOf(f, fill.artifact)
+      return {
+        artifact: fill.artifact,
+        field: fill.field,
+        ...(element !== undefined ? { target: `${element}&${fill.field}` } : {}),
+      }
+    })
+  if (missing.length > 0)
+    return fail(
+      'FILLS_INCOMPLETE',
+      `Step "${step}" fills ${missing.map((m) => `"${m.artifact}.${m.field}"`).join(', ')}, which hold no value yet; write them with update_field (a console sends them in the same changeset as the request) and complete again.`,
+      { step, missing },
+    )
+  const changes: Change[] = []
+  const log = loadChangeLog(root)
+  for (const slug of new Set(def.fills.map((fill) => fill.artifact))) {
+    const element = elementAddressOf(f, slug)!
+    const rev = elementLiveRev(log, element)
+    changes.push(
+      artifactRowChange(f.run.id, slug, {
+        status: 'validated',
+        value: element,
+        ...(rev !== undefined ? { rev } : {}),
+        step,
+      }),
+    )
+    artifacts.add(slug)
+  }
+  return { changes, artifacts }
+}
+
 function planStepStart(
   f: FoldedRun,
   step: string,
@@ -649,6 +719,23 @@ function planStepStart(
     holder === AGENT_HOLDER
   )
     return fail('STEP_ALREADY_STARTED', `Step "${step}" is already active.`)
+  // A precondition is an `input::`: a step does not start until every artifact it reads that
+  // another step of this procedure produces is validated. An optional one (`required:: false`)
+  // may legitimately be missing, so it never blocks.
+  const unvalidated = f.graph.steps[step]!.inputs.filter(
+    (a) => (f.graph.artifacts[a]?.producers.length ?? 0) > 0,
+  )
+    .filter((a) => f.graph.artifacts[a]?.required !== false)
+    // The stored status, not the fold's: a loop marks an artifact `stale` while the step that
+    // validated it is still reopened, and that artifact is still the one the step must read.
+    .map((a) => ({ artifact: a, status: f.run.artifacts[a]?.status ?? 'expected' }))
+    .filter((a) => a.status !== 'validated')
+  if (unvalidated.length > 0)
+    return fail(
+      'INPUT_NOT_VALIDATED',
+      `Step "${step}" reads ${unvalidated.map((u) => `"${u.artifact}" (${u.status})`).join(', ')}, which must be validated before the step starts.`,
+      { step, inputs: unvalidated },
+    )
   const row = rowOf(f, step)
   const inputs: Record<string, string> = {}
   const inputRowChanges: Change[] = []
@@ -749,12 +836,12 @@ function planStepStart(
   }
 }
 
-function plan(
+async function plan(
   f: FoldedRun,
   action: RecordAction,
   args: Record<string, unknown>,
   root: string,
-): Planned | ToolError | Promise<Planned | ToolError> {
+): Promise<Planned | ToolError> {
   const { state, graph, run } = f
   if (run.closed || ['completed', 'failed', 'cancelled'].includes(state.status))
     return fail('RUN_CLOSED', `Run "${run.id}" is closed (${state.status}).`)
@@ -1140,7 +1227,9 @@ function plan(
   // writes nothing, so the step stays active and the actor can attach the output and retry.
   // This check runs before the transition is chosen on purpose: a missing output is the
   // actionable answer, and reporting a transition problem first would hide it.
-  const missing = unrecordedRequiredOutputs(f, step)
+  const filled = await planFills(f, step, root)
+  if ('ok' in filled) return filled
+  const missing = unrecordedRequiredOutputs(f, step).filter((m) => !filled.artifacts.has(m.slug))
   if (missing.length > 0)
     return fail(
       'MISSING_OUTPUT',
@@ -1223,6 +1312,7 @@ function plan(
     attempt: row.attempt,
     changes: [
       ...(loop?.changes ?? []),
+      ...filled.changes,
       {
         op: 'set_fields',
         target: `${run.id}@${step}`,
@@ -1428,7 +1518,7 @@ function planEngineRun(
         // A named outcome branches exactly like a human one: it is what the guards test.
         const targets = def.next.map((to) => ({
           to,
-          guard: guardOf(f.graph, to, f.state.artifacts),
+          guard: guardOf(f.graph, step, to, f.state.artifacts),
         }))
         const chosen = chooseNext(targets, mapped, text(args['next']))
         if (!chosen.ok && chosen.reason === 'ambiguous')
@@ -1504,7 +1594,10 @@ function planEngineRun(
       }
     }
     // A step with no declared target never asks for one, so nothing can be ambiguous.
-    const targets = def.next.map((to) => ({ to, guard: guardOf(f.graph, to, f.state.artifacts) }))
+    const targets = def.next.map((to) => ({
+      to,
+      guard: guardOf(f.graph, step, to, f.state.artifacts),
+    }))
     const chosen = chooseNext(targets, text(args['outcome']), text(args['next']))
     if (!chosen.ok && targets.length > 0)
       return fail(

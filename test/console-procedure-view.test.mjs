@@ -61,17 +61,15 @@ step_type:: decision
 executor:: human
 decision:: Approve the draft?
 input:: @draft-doc
-next:: [@publish, @rework]
+next:: [approve → @publish, decline → @rework]
 
 ### NN Step: Publish
 slug:: publish
 step_type:: task
-condition:: outcome == approve
 
 ### NN Step: Rework
 slug:: rework
 step_type:: task
-condition:: outcome == decline
 
 # NN Artifact
 
@@ -283,7 +281,10 @@ describe('procedure stepper', () => {
   })
 
   it('shows the graph diagnostics instead of hiding them', (context) => {
-    const broken = REVIEW.replace('next:: [@publish, @rework]', 'next:: [@publish, @ghost]')
+    const broken = REVIEW.replace(
+      'next:: [approve → @publish, decline → @rework]',
+      'next:: [approve → @publish, decline → @ghost]',
+    )
     mount(payload({ text: broken }), context)
     const items = [...container.querySelectorAll('.proc-defect-item')]
     assert.ok(

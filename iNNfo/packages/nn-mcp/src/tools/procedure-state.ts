@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { existsSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
@@ -16,6 +17,7 @@ import {
   parseAddress,
   parseKnowledge,
   procedureGraph,
+  procedureIdOf,
   resolveBlueprintPackage,
   runAttemptsOf,
   runModelOf,
@@ -33,6 +35,9 @@ import type { NodeDomainIndex } from './domain-index.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
+import { runBanner, runConsoleUrl } from './procedure-banner.js'
+import { consoleFreshness } from './console-refresh.js'
+import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 
 /**
@@ -169,8 +174,31 @@ export interface RunRecord extends RunModel {
   closed: boolean
 }
 
-export const LEGACY_EXECUTIONS_DETAIL =
+const LEGACY_MIGRATION_DETAIL =
   'This domaiNN uses the retired executions/ layout (or Procedure Execution documents). Hard cutover replaced executions/ with runs/. Run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>` to import sealed history into a fresh domaiNN.'
+
+const LEGACY_SPEC_FOLDER_DETAIL =
+  'This domaiNN still carries the retired specs/bluepriNNts/executions/ folder; no run history is stored in it, so no migration is needed. Fix it in two steps: delete specs/bluepriNNts/executions/ (and executions/ if it exists and is empty), then run hydrate_blueprint blueprint_name=runs.'
+
+/** Whether `executions/` holds anything: recorded executions that a new domaiNN would import. */
+function hasRecordedExecutions(root: string): boolean {
+  try {
+    return readdirSync(join(root, 'executions')).length > 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What to tell a caller whose domaiNN is a LEGACY_EXECUTIONS_DOMAIN. The migration to a new
+ * domaiNN is only worth proposing when `executions/` holds recorded executions; a leftover
+ * `specs/bluepriNNts/executions/` folder alone is deleted and the runs package hydrated.
+ */
+export function legacyExecutionsDetail(root: string): string {
+  const specFolderOnly =
+    existsSync(join(root, 'specs', 'bluepriNNts', 'executions')) && !hasRecordedExecutions(root)
+  return specFolderOnly ? LEGACY_SPEC_FOLDER_DETAIL : LEGACY_MIGRATION_DETAIL
+}
 
 /** True when `root` still carries legacy `executions/` or `specs/bluepriNNts/executions/`. */
 export function hasLegacyExecutionsDomain(root: string): boolean {
@@ -200,7 +228,7 @@ export async function readRun(
   }
   if (!file) {
     if (hasLegacyExecutionsDomain(root)) {
-      return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+      return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
     }
     return fail('RUN_NOT_FOUND', `No run "${run}" exists in this domaiNN.`)
   }
@@ -215,7 +243,7 @@ export async function readRun(
       hasLegacyExecutionsDomain(root) ||
       (model.elements.get('Procedure Execution') ?? []).length > 0
     ) {
-      return fail('LEGACY_EXECUTIONS_DOMAIN', LEGACY_EXECUTIONS_DETAIL)
+      return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
     }
     return fail('RUN_NOT_FOUND', `"${run}" is not a Procedure Run.`)
   }
@@ -431,7 +459,6 @@ export function currentStepNeeds({ run, graph, state }: FoldedRun): Record<strin
   const optional = {
     stepType: def.stepType,
     executor: def.executor,
-    condition: def.condition,
     decision: substitute(def.decision, slots),
     command: substitute(def.command, slots),
   }
@@ -453,6 +480,82 @@ export function currentStepNeeds({ run, graph, state }: FoldedRun): Record<strin
   }
 }
 
+/** One field a step completes (`fills::`), with the element it belongs to and what it holds now. */
+export interface FillView {
+  artifact: string
+  field: string
+  /** The element's address, `model@element`. */
+  element: string
+  /** The address of the field itself, the `target` of the `update_field` change that fills it. */
+  target: string
+  /** What the field holds now; absent while the element or the field has no value. */
+  value?: string
+  filled: boolean
+}
+
+/**
+ * The element address of an `element` artifact for this run: the row's recorded value, else the
+ * artifact's `at` with the run's slots substituted.
+ */
+export function elementAddressOf(f: FoldedRun, artifact: string): string | undefined {
+  const recorded = f.run.artifacts[artifact]?.value
+  const address = recorded ?? substitute(f.graph.artifacts[artifact]?.at, slotValuesOf(f.run))
+  const at = address?.indexOf('@') ?? -1
+  return address !== undefined && at > 0 && at < address.length - 1 ? address : undefined
+}
+
+/** The values the fields of one element hold now, or null when the element cannot be read. */
+async function readElementFields(
+  root: string,
+  address: string,
+): Promise<Record<string, unknown> | null> {
+  const at = address.indexOf('@')
+  const model = address.slice(0, at)
+  const slug = address.slice(at + 1)
+  let file: string | null
+  try {
+    file = await findKnowledgeFile(root, model)
+  } catch {
+    return null
+  }
+  if (!file) return null
+  const parsed = parseKnowledge(await readFile(file, 'utf-8'))
+  for (const [, list] of parsed.elements.entries())
+    for (const el of list) if (el.slug === slug) return el.fields
+  return null
+}
+
+const fieldText = (v: unknown): string | undefined => {
+  if (v === undefined || v === null) return undefined
+  const text = Array.isArray(v) ? v.join(', ') : String(v)
+  return text.trim() === '' ? undefined : text
+}
+
+/**
+ * The fields the step completes, each with the element it belongs to and the value it holds now,
+ * read from the domaiNN. A console renders them as editable and sends the values as
+ * `update_field` changes on `target`.
+ */
+export async function stepFills(f: FoldedRun, step: string): Promise<FillView[]> {
+  const out: FillView[] = []
+  const cache = new Map<string, Record<string, unknown> | null>()
+  for (const fill of f.graph.steps[step]?.fills ?? []) {
+    const element = elementAddressOf(f, fill.artifact)
+    if (element === undefined) continue
+    if (!cache.has(element)) cache.set(element, await readElementFields(f.root, element))
+    const value = fieldText(cache.get(element)?.[fill.field])
+    out.push({
+      artifact: fill.artifact,
+      field: fill.field,
+      element,
+      target: `${element}&${fill.field}`,
+      ...(value !== undefined ? { value } : {}),
+      filled: value !== undefined,
+    })
+  }
+  return out
+}
+
 export interface ProcedureStateResult {
   ok: true
   run: string
@@ -470,10 +573,35 @@ export interface ProcedureStateResult {
   actions: RecordAction[]
   /** The person's final choice for a completed run, once an import recorded it. */
   handoff?: RunHandoff
+  /** One line naming the procedure, run and step: show it at the top of every reply while the run is active. */
+  banner: string
+  /** Absolute file:// link that opens this run's current step in the domain console. */
+  console_url: string
+  /**
+   * The console on disk was written from this run's current `seq`. False while the background
+   * regeneration a procedure_start / procedure_record asked for is still running: console_url
+   * then opens the previous state until it finishes.
+   */
+  console_fresh: boolean
+  /** The regeneration that covered this `seq` failed; the write itself stands. */
+  console_warning?: string
 }
 
-export function describeRun(folded: FoldedRun): ProcedureStateResult {
+export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
   const { run, graph, state } = folded
+  const step = currentStepNeeds(folded)
+  const banner: BannerInput = {
+    title: graph.procedure?.name ?? procedureIdOf(run.procedure),
+    run: run.id,
+    graph,
+    state,
+    closed: run.closed,
+  }
+  if (step && state.currentStep) {
+    const fills = await stepFills(folded, state.currentStep)
+    if (fills.length > 0) step['fills'] = fills
+  }
+  const freshness = consoleFreshness(folded.root, run.id, run.seq)
   return {
     ok: true,
     run: run.id,
@@ -485,9 +613,13 @@ export function describeRun(folded: FoldedRun): ProcedureStateResult {
     seq: run.seq,
     diagnostics: graph.diagnostics,
     state,
-    step: currentStepNeeds(folded),
+    step,
     allowedNext: state.allowedNext,
     actions: allowedActions(folded),
+    banner: runBanner(banner),
+    console_url: runConsoleUrl(folded.root, banner),
+    console_fresh: freshness.fresh,
+    ...(freshness.warning ? { console_warning: freshness.warning } : {}),
   }
 }
 
@@ -510,5 +642,5 @@ export async function procedureState(
   const folded = await foldStoredRun(root, read.run)
   if (!folded.ok) return folded
   const handoff = await readHandoff(root, read.run.id)
-  return { ...describeRun(folded.folded), ...(handoff ? { handoff } : {}) }
+  return { ...(await describeRun(folded.folded)), ...(handoff ? { handoff } : {}) }
 }

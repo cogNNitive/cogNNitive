@@ -29,13 +29,12 @@ step_type:: decision
 executor:: human
 decision:: Approve the draft?
 input:: [[draft-doc]]
-next:: [ [[publish]], [[rework]] ]
+next:: [approve → @publish, decline → @rework]
 
 ## NN Step: Publish
 slug:: publish
 step_type:: task
 executor:: engine
-condition:: outcome == approve
 command:: publish {draft}
 input:: [[draft-doc]]
 output:: [[published]]
@@ -44,7 +43,6 @@ output:: [[published]]
 slug:: rework
 step_type:: task
 executor:: agent
-condition:: outcome == decline
 
 # NN Artifact
 
@@ -70,14 +68,14 @@ output:: [[brief]]
 ## NN Step: Write
 slug:: write
 executor:: agent
-next:: [[finish]]
+next:: [@report validated → @finish]
 input:: [[brief]]
 output:: [[report]]
 
 ## NN Step: Finish
 slug:: finish
 executor:: human
-condition:: [[report]] validated
+input:: [[report]]
 
 # NN Artifact
 
@@ -92,7 +90,7 @@ verify:: file:report.md
 
 /**
  * draft -> review (decision) -> publish | redraft; redraft goes back to review (a bounded loop).
- * The loop is guarded: review chooses redraft only on `outcome == send-back`.
+ * The loop is guarded: review chooses redraft only on the `send-back` outcome.
  */
 export const LOOP_MD = `${header('V_1-0-0')}
 # NN Step
@@ -109,17 +107,15 @@ step_type:: decision
 executor:: human
 decision:: approve or send-back?
 max_attempts:: 2
-next:: [ [[publish]], [[redraft]] ]
+next:: [approve → @publish, send-back → @redraft]
 
 ## NN Step: Publish
 slug:: publish
 executor:: agent
-condition:: outcome == approve
 
 ## NN Step: Redraft
 slug:: redraft
 executor:: agent
-condition:: outcome == send-back
 next:: [[review]]
 output:: [[draft-doc]]
 

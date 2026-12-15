@@ -123,19 +123,18 @@ describe('procedure references: the address form is the one accepted form', () =
     expect(result.valid).toBe(true)
   })
 
-  it('rejects the removed `[[Name]]` form on both reference fields', () => {
+  it('rejects the removed `[[Name]]` form on the output reference field', () => {
+    // `next` is a labelled edge list (string field) since procedures V_0-12-0; its targets
+    // are checked by validate_procedure (UNKNOWN_NEXT), not by the reference-field validator.
     const result = validateFixture({
-      next: '[[Accept the Fixture]]',
+      next: '@accept-the-fixture',
       output: '[[Fixture Bundle]]',
     })
     expect(result.valid).toBe(false)
     const malformed = result.errors.filter((error) => error.code === 'ADDRESS_MALFORMED')
-    expect(malformed.map((error) => error.path).sort()).toEqual(
-      [
-        'elements.Step.Build the fixture.fields.output',
-        'elements.Step.Check the fixture.fields.next',
-      ].sort(),
-    )
+    expect(malformed.map((error) => error.path)).toEqual([
+      'elements.Step.Build the fixture.fields.output',
+    ])
     // The message names the removal and the form to write instead.
     for (const error of malformed) {
       expect(error.message).toContain('wikilink')

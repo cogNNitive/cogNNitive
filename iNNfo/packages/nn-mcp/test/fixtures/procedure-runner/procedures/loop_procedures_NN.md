@@ -26,19 +26,17 @@ executor:: human
 decision:: approve, or send-back with a reason
 max_attempts:: 2
 input:: @draft-doc
-next:: [@publish, @redraft]
+next:: [approve → @publish, send-back → @redraft]
 
 ### NN Step: Publish
 slug:: publish
 step_type:: task
 executor:: agent
-condition:: outcome == approve
 
 ### NN Step: Redraft
 slug:: redraft
 step_type:: task
 executor:: agent
-condition:: outcome == send-back
 next:: @review
 output:: @draft-doc
 

@@ -31,83 +31,90 @@ It starts when: Tabular data files (.csv, .xlsx, .json) present in import folder
 slug:: discover-raw-tabular-files
 step_type:: task
 next:: @verify-and-deduplicate-tabular-sources
-condition:: Ingestion workflow triggered
 input:: sources/import/
 output:: @unprocessed-tabular-list
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Ingestion workflow triggered.
 Scan sources/import/ or drop folders for tabular spreadsheets (.xlsx, .csv, .tsv, .json).
 
 ### NN Step: Verify and Deduplicate Tabular Sources
 slug:: verify-and-deduplicate-tabular-sources
 step_type:: decision
 next:: @parse-and-synthesize-tabular-schema
-condition:: Tabular list generated
 input:: @unprocessed-tabular-list
 output:: @verified-tabular-ingestion-queue
 output_status:: verified
 tool:: @command-line-interface
 scope:: internal
+
+Precondition: Tabular list generated.
 Compute SHA-256 hashes of tabular files to ensure updated or new files only are processed.
 
 ### NN Step: Parse and Synthesize Tabular Schema
 slug:: parse-and-synthesize-tabular-schema
 step_type:: task
 next:: @map-table-rows-to-domain-model-elements
-condition:: Ingestion queue validated
 input:: @verified-tabular-ingestion-queue
 output:: @tabular-schema-and-data-summary
 output_status:: verified
 tool:: @tabular-data-parser
 scope:: external
+
+Precondition: Ingestion queue validated.
 Parse tabular columns, data types, header rows, and aggregated statistical summaries using external data parsing tools.
 
 ### NN Step: Map Table Rows to Domain Model Elements
 slug:: map-table-rows-to-domain-model-elements
 step_type:: decision
 next:: @normalize-tabular-source-to-markdown
-condition:: Schema parsed
 input:: @tabular-schema-and-data-summary
 output:: @model-entity-mapping-plan
 output_status:: verified
 tool:: @ai-agent
 scope:: internal
+
+Precondition: Schema parsed.
 Map table columns to concept fields and table rows to target Level 3 model elements. Confirm field mappings with the workspace maintainer.
 
 ### NN Step: Normalize Tabular Source to Markdown
 slug:: normalize-tabular-source-to-markdown
 step_type:: task
 next:: @populate-and-bind-domain-model-elements
-condition:: Mapping plan approved
 input:: @model-entity-mapping-plan
 output:: @normalized-markdown-sources
 output_status:: verified
 tool:: @nn-sources-scanner
 scope:: internal
+
+Precondition: Mapping plan approved.
 Convert raw tabular files into structured Markdown tables under sources/nn/ with scanner provenance frontmatter.
 
 ### NN Step: Populate and Bind Domain Model Elements
 slug:: populate-and-bind-domain-model-elements
 step_type:: task
 next:: @validate-target-model
-condition:: Normalized table created
 input:: @normalized-markdown-sources
 output:: @updated-domain-model
 output_status:: verified
 tool:: @file-editor
 scope:: internal
+
+Precondition: Normalized table created.
 Instantiate or update Level 3 model elements with properties extracted from table rows and bind provenance citations in sources::.
 
 ### NN Step: Validate Target Model
 slug:: validate-target-model
 step_type:: task
-condition:: Domain model populated
 input:: @updated-domain-model
 output:: @verified-target-domain-model
 output_status:: verified
 tool:: @nn-mcp
 scope:: internal
+
+Precondition: Domain model populated.
 Validate the populated domain model using nn-mcp to ensure reference integrity and schema compliance.
 
 # NN Tools
