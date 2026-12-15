@@ -36,7 +36,7 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     ]
 
     // Match by model facet
-    const byModel = nnConsole.filterElements(elements, 'model:business')
+    const byModel = nnConsole.filterElements(elements, 'model:business-model')
     assert.equal(byModel.length, 1)
     assert.equal(byModel[0].id, 'el-1')
 
@@ -51,12 +51,12 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     assert.equal(byTag[0].id, 'el-2')
 
     // Combined multi-facet query (AND between facets; tags: is AND, model: is OR)
-    const combined = nnConsole.filterElements(elements, 'model:business tags:executive')
+    const combined = nnConsole.filterElements(elements, 'model:business-model tags:executive')
     assert.equal(combined.length, 1)
     assert.equal(combined[0].id, 'el-1')
 
     // Multi-model OR filtering
-    const multiModel = nnConsole.filterElements(elements, 'model:business model:analysis')
+    const multiModel = nnConsole.filterElements(elements, 'model:business-model model:analysis')
     assert.equal(multiModel.length, 2)
 
     // Non-matching facet

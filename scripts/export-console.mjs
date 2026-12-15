@@ -3236,6 +3236,9 @@ export async function writeConsole(opts = {}) {
         (payload.model.meta && (payload.model.meta.title || payload.model.meta.model)) || modelStem
       const mId = (payload.model.meta && payload.model.meta.modelId) || modelStem
       const modelConcepts = new Set()
+      const conceptsByName = new Map(
+        (payload.schema?.concepts || []).filter((c) => c?.name).map((c) => [c.name, c]),
+      )
       // Element ids are only unique inside one model; the console keys drafts,
       // review marks and relations by id, so qualify them with the model id (the
       // model part of a changeset target), making the id the D5 element address.
@@ -3256,6 +3259,12 @@ export async function writeConsole(opts = {}) {
             el.modelTitle = mTitle
             el.modelFile = relPath
             el.modelDir = dirname(relPath)
+            const lifecycle = payloadHelper.lifecycleFieldOf(conceptsByName.get(el.concept)?.fields)
+            const value = lifecycle && el.fields?.[lifecycle.name]
+            const transitions = lifecycle && lifecycle.transitions[value]
+            if (Array.isArray(transitions)) {
+              el.lifecycle = { field: lifecycle.name, value, terminal: transitions.length === 0 }
+            }
             const cName = el.concept || 'Element'
             const eName = el.name || el.id || ''
             el.location = `${fileName}@## ${cName}: ${eName}`
@@ -3562,6 +3571,14 @@ export async function writeConsole(opts = {}) {
       })
       scopeModelIds.push(CHANGES_MODEL_ID)
     }
+  }
+
+  // Keep the owning blueprint on each element so every view uses the same identity.
+  const modelsById = new Map(modelSummaries.map((model) => [model.id, model]))
+  for (const element of allElements) {
+    const owner = modelsById.get(element.modelId)
+    if (owner?.blueprint) element.blueprint = owner.blueprint
+    if (owner) element.scope = owner.structure ? 'structure' : 'content'
   }
 
   // A field may declare `options_from:: models:<capability>` or `options_from:: voices`: its

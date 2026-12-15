@@ -664,6 +664,17 @@ The agent generates the page (or reports that it is already up to date) and open
 
 ## What you do there
 
+Search accepts filters such as `model:business-model`, `concept:Task`, and
+`blueprint:projects`. Model, concept, and blueprint filters match complete names or
+identifiers, ignoring case; use `|` to select alternatives, for example
+`concept:Task|Decision`. Existing links using a partial model or concept name need
+the complete name. Combine alternatives with uppercase `OR`, as in
+`(status:open OR status:paused)`. Ordinary lowercase `or` is search text.
+
+`has:owner` finds values and `!has:owner` finds empty values, including empty lists.
+`is:active` and `is:closed` use the concept's declared lifecycle; elements without a
+known lifecycle state match neither filter.
+
 The console is where the review half of every change happens. When your agent proposes a change, the console opens showing it as a diff. You read it, and you can add your own drafts — edit a field, leave a comment, or add a new element. When you are happy, you approve back in the chat with your agent (replying **OK**), and the agent applies the change. See [Review changesets](content/how-to/review-changesets.md).
 
 The console is **static**: it cannot talk back to your agent on its own, so approvals always travel through the conversation. That is what makes it safe to archive.
