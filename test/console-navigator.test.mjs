@@ -310,6 +310,7 @@ it('finds and opens a member through a generic model hierarchy', () => {
   const bars = panel.querySelectorAll('.nn-navigator-filter-strip')
   assert.equal(bars.length, 1, 'one filter bar, not one per level')
   assert.ok(bars[0].querySelector('.nn-facet-dropdown'), 'the facets Knowledge shows')
+  assert.equal(document.querySelectorAll('#nn-sort-btn').length, 1, 'sort button id is unique')
   // The same facets Knowledge shows are here, and choosing one writes the same token.
   const conceptFacet = [...bars[0].querySelectorAll('.nn-facet-dropdown')].find(
     (d) => d.classList.contains('nn-facet-dropdown') && d.textContent.includes('Concepts'),
@@ -319,6 +320,16 @@ it('finds and opens a member through a generic model hierarchy', () => {
   checkbox.checked = true
   checkbox.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
   assert.match(dom.window.location.hash, /q=concept%3ATask|q=concept:Task/)
+  assert.equal(
+    panel.querySelectorAll('.nn-navigator-facets').length,
+    1,
+    'rerender replaces facet controls',
+  )
+  assert.equal(
+    panel.querySelectorAll('.nn-navigator-chips').length,
+    1,
+    'rerender replaces active chips',
+  )
   // A reader reaches that element the way the view offers: through the concept it names.
   const conceptRow = [...panel.querySelectorAll('button')].find(
     (b) => b.querySelector('.nn-navigator-row-label')?.textContent === 'Task',

@@ -7529,6 +7529,9 @@ var SIDECAR_BLUEPRINT = "sidecar";
 var NN_SUFFIX_RE = /_NN\.md$/i;
 var SIDECAR_PATH_RE = /^(.*\.[^./\\]+)_sidecar_NN\.md$/i;
 var STAMP_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z)(?:-(\d+))?$/;
+var CHANGESET_STEM_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z(?:[0-9a-f]{8})?(?:-\d+)?)$/;
+var CHANGESET_STAMP_RE = /^(\d{8}T\d{6}Z)/;
+var CHANGESET_SEQ_RE = /-(\d+)$/;
 function baseOf(path6) {
   const i = Math.max(path6.lastIndexOf("/"), path6.lastIndexOf("\\"));
   return i < 0 ? path6 : path6.slice(i + 1);
@@ -7639,8 +7642,11 @@ function changesetStampOf(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
   if (parsed.kind !== "nn" || parsed.sidecarOf !== void 0) return null;
   if (!/_changes$/i.test(parsed.stem)) return null;
-  const m = STAMP_SUFFIX_RE.exec(parsed.stem.slice(0, -"_changes".length));
-  return m ? { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 } : null;
+  const m = CHANGESET_STEM_SUFFIX_RE.exec(parsed.stem.slice(0, -"_changes".length));
+  if (!m) return null;
+  const sm = CHANGESET_STAMP_RE.exec(m[2]);
+  const qm = CHANGESET_SEQ_RE.exec(m[2]);
+  return sm ? { stamp: sm[1], seq: qm ? Number(qm[1]) : 1 } : null;
 }
 function compareMembers(a, b) {
   const pa = parseName(baseOf(a));

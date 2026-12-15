@@ -20,6 +20,14 @@ const NN_SUFFIX_RE = /_NN\.md$/i
 const SIDECAR_PATH_RE = /^(.*\.[^./\\]+)_sidecar_NN\.md$/i
 /** Terminal write-once suffix of a stem: `_<YYYYMMDDTHHmmssZ>[-<seq>]`. */
 const STAMP_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z)(?:-(\d+))?$/
+/**
+ * Terminal changeset stem: `<prefix>_<stamp>[-<contentHash>][-<seq>]`. The content hash
+ * is the 8-hex-char sha256 prefix that keeps two checkouts writing different changes in
+ * the same second apart; a name without it keeps reading as `seq` 1 (legacy ids).
+ */
+const CHANGESET_STEM_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z(?:[0-9a-f]{8})?(?:-\d+)?)$/
+const CHANGESET_STAMP_RE = /^(\d{8}T\d{6}Z)/
+const CHANGESET_SEQ_RE = /-(\d+)$/
 
 export interface UtcStamp {
   /** `YYYYMMDDTHHmmssZ` */
@@ -236,15 +244,19 @@ export function familyOf(path: string): { dir: string; key: string; ext: string 
 }
 
 /**
- * The UTC stamp a changeset document name carries, `<prefix>_<stamp>_changes_NN.md`.
- * `null` for any other name. The single definition of the changeset stamp.
+ * The UTC stamp a changeset document name carries, `<prefix>_<stamp>[-<hash>][-<seq>]_changes_NN.md`.
+ * `null` for any other name. The single definition of the changeset stamp. The optional
+ * 8-hex content hash is ignored here: the stamp and `seq` order the change log.
  */
 export function changesetStampOf(nameOrPath: string): UtcStamp | null {
   const parsed = parseName(baseOf(nameOrPath))
   if (parsed.kind !== 'nn' || parsed.sidecarOf !== undefined) return null
   if (!/_changes$/i.test(parsed.stem)) return null
-  const m = STAMP_SUFFIX_RE.exec(parsed.stem.slice(0, -'_changes'.length))
-  return m ? { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 } : null
+  const m = CHANGESET_STEM_SUFFIX_RE.exec(parsed.stem.slice(0, -'_changes'.length))
+  if (!m) return null
+  const sm = CHANGESET_STAMP_RE.exec(m[2])
+  const qm = CHANGESET_SEQ_RE.exec(m[2])
+  return sm ? { stamp: sm[1], seq: qm ? Number(qm[1]) : 1 } : null
 }
 
 /** Name-only order within a family: unsuffixed first, then `(stamp, seq)` numerically. Never reads mtime. */ export function compareMembers(

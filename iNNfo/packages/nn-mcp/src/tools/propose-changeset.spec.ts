@@ -98,7 +98,7 @@ describe('propose_changeset writes a sealed proposed changeset', () => {
     expect(result.status).toBe('proposed')
     const files = await readdir(changesDir)
     expect(files).toHaveLength(1)
-    expect(files[0]).toMatch(/^temp-test-propose_tester_\d{8}T\d{6}Z_changes_NN\.md$/)
+    expect(files[0]).toMatch(/^temp-test-propose_tester_\d{8}T\d{6}Z[0-9a-f]{8}_changes_NN\.md$/)
     expect(result.changeset).toBe(`changes/${files[0]}`)
 
     const doc = parseChangeset(await readFile(join(changesDir, files[0]), 'utf-8'))
@@ -344,7 +344,7 @@ describe('single proposed-changeset writer', () => {
     expect(res.success).toBe(true)
     const files = await readdir(changesDir)
     expect(files).toHaveLength(1)
-    expect(files[0]).toMatch(/^temp-test-propose_tester_\d{8}T\d{6}Z_changes_NN\.md$/)
+    expect(files[0]).toMatch(/^temp-test-propose_tester_\d{8}T\d{6}Z[0-9a-f]{8}_changes_NN\.md$/)
     const doc = parseChangeset(await readFile(join(changesDir, files[0]), 'utf-8'))
     expect(doc.frontmatter.level).toBe(3)
     expect(doc.frontmatter.parent_spec.name).toBe('changes')
@@ -363,6 +363,54 @@ describe('single proposed-changeset writer', () => {
     expect(a.path).not.toBe(b.path)
   })
 
+  it('two checkouts proposing different changes in the same second get distinct ids', async () => {
+    // Two checkouts share a history. Each writes a different changeset in the same UTC
+    // second (same workspace, same author): the ids must not collide on rebase.
+    const now = new Date('2026-10-14T12:00:00Z')
+    const checkoutA = join(root, 'checkout-a')
+    const checkoutB = join(root, 'checkout-b')
+    await rm(checkoutA, { recursive: true, force: true })
+    await rm(checkoutB, { recursive: true, force: true })
+    for (const dir of [checkoutA, checkoutB]) {
+      await mkdir(join(dir, 'changes'), { recursive: true })
+      await writeFile(
+        join(dir, 'domaiNN_NN.md'),
+        '---\nspec_version: "V_0-4-0"\nlevel: 3\nworkspace_id: "temp-test-propose"\n---\n',
+        'utf-8',
+      )
+    }
+    const base = { author: 'tester', now }
+    const a = await writeProposedChangeset(checkoutA, {
+      ...base,
+      changes: [{ id: 'x', op: 'comment', target: 'strategy@Vision', notes: 'checkout a' }],
+    })
+    const b = await writeProposedChangeset(checkoutB, {
+      ...base,
+      changes: [{ id: 'x', op: 'comment', target: 'strategy@Vision', notes: 'checkout b' }],
+    })
+    expect(a.path).not.toBe(b.path)
+  })
+
+  it('two checkouts writing one identical changeset in the same second get the same id', async () => {
+    const now = new Date('2026-10-14T12:00:00Z')
+    const checkoutA = join(root, 'same-a')
+    const checkoutB = join(root, 'same-b')
+    for (const dir of [checkoutA, checkoutB]) {
+      await rm(dir, { recursive: true, force: true })
+      await mkdir(join(dir, 'changes'), { recursive: true })
+      await writeFile(
+        join(dir, 'domaiNN_NN.md'),
+        '---\nspec_version: "V_0-4-0"\nlevel: 3\nworkspace_id: "temp-test-propose"\n---\n',
+        'utf-8',
+      )
+    }
+    const base = { author: 'tester', now }
+    const change = [{ id: 'x', op: 'comment' as const, target: 'strategy@Vision', notes: 'same' }]
+    const a = await writeProposedChangeset(checkoutA, { ...base, changes: change })
+    const b = await writeProposedChangeset(checkoutB, { ...base, changes: change })
+    expect(a.path).toBe(b.path)
+  })
+
   it('a burst past 60 proposals in one second keeps the real stamp and numbers them', async () => {
     const now = new Date('2026-10-14T12:00:00Z')
     const input = {
@@ -372,9 +420,9 @@ describe('single proposed-changeset writer', () => {
     const paths: string[] = []
     for (let i = 0; i < 75; i++) paths.push((await writeProposedChangeset(root, input)).path)
     expect(new Set(paths).size).toBe(75)
-    expect(paths[0]).toMatch(/_20261014T120000Z_changes_NN\.md$/)
-    expect(paths[1]).toMatch(/_20261014T120000Z-2_changes_NN\.md$/)
-    expect(paths[74]).toMatch(/_20261014T120000Z-75_changes_NN\.md$/)
+    expect(paths[0]).toMatch(/_20261014T120000Z[0-9a-f]{8}_changes_NN\.md$/)
+    expect(paths[1]).toMatch(/_20261014T120000Z[0-9a-f]{8}-2_changes_NN\.md$/)
+    expect(paths[74]).toMatch(/_20261014T120000Z[0-9a-f]{8}-75_changes_NN\.md$/)
   })
 })
 
