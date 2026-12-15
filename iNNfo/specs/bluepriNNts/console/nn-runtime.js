@@ -2013,7 +2013,7 @@
       var isSorted = Boolean(sortState && sortState.key)
       var sBtn = el('button', 'nn-facet-btn' + (isSorted ? ' active' : ''))
       sBtn.setAttribute('type', 'button')
-      sBtn.id = 'nn-sort-btn'
+      if (!named.facetsHost) sBtn.id = 'nn-sort-btn'
 
       var sortIconName = !isSorted
         ? 'arrow-up-down'
@@ -5426,6 +5426,7 @@
     function mountFilterBar() {
       var strip = liveBar || el('div', 'nn-navigator-filter-strip')
       liveBar = strip
+      strip.innerHTML = ''
       var facets = el('div', 'nn-navigator-facets')
       var chips = el('div', 'nn-navigator-chips')
       strip.setAttribute('role', 'group')
