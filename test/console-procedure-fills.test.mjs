@@ -84,6 +84,36 @@ const AGENT_FILLS = CHANNEL.replace(
   'slug:: describe\nstep_type:: task\nexecutor:: agent',
 )
 
+// A human decision with ONE exit that fills fields (no labelled outcome): pick a mailbox.
+const PICK = `${HEADER}
+# NN Step
+
+### NN Step: Pick
+slug:: pick
+step_type:: decision
+executor:: human
+decision:: Which mailbox?
+fills:: @profile.account, @profile.channel, @profile.active
+next:: @after
+
+### NN Step: After
+slug:: after
+executor:: agent
+
+# NN Artifact
+
+### NN Artifact: Profile
+slug:: profile
+kind:: element
+at:: channel@profile
+`
+
+// The same fields on a task: the editors show from the start, so the gaps below stay separate.
+const PICK_TASK = PICK.replace(
+  'step_type:: decision\nexecutor:: human\ndecision:: Which mailbox?',
+  'step_type:: task\nexecutor:: human',
+)
+
 const STARTED = [{ kind: 'started', actor: 'engine' }]
 const AT_DESCRIBE = [...STARTED, { kind: 'step_started', step: 'describe', attempt: 1 }]
 const AT_DECIDE = [
@@ -98,6 +128,13 @@ const SCHEMA = {
     { concept: 'Channel Profile', name: 'account', type: 'string' },
     { concept: 'Channel Profile', name: 'tier', type: 'select', options: ['free', 'pro'] },
     { concept: 'Channel Profile', name: 'subscribers', type: 'number' },
+    {
+      concept: 'Channel Profile',
+      name: 'channel',
+      type: 'reference',
+      target_concepts: ['Export Channel'],
+    },
+    { concept: 'Channel Profile', name: 'active', type: 'boolean' },
   ],
 }
 
@@ -113,6 +150,21 @@ function profileElement(fields) {
     modelFile: 'kNNowledge/channel_NN.md',
     fields,
     rawFields: fields,
+  }
+}
+
+function exportElement(slug, name, modelId = 'channel') {
+  return {
+    id: `${modelId}@${slug}`,
+    slug,
+    concept: 'Export Channel',
+    name,
+    description: '',
+    hash: 'b'.repeat(64),
+    modelId,
+    modelFile: `kNNowledge/${modelId}_NN.md`,
+    fields: {},
+    rawFields: {},
   }
 }
 
@@ -183,7 +235,11 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
     for (const k of ['nnConsole', 'nnUI', 'nnProcedureStepper', 'nnProcedureCore']) delete global[k]
   })
 
-  function mount(text, events, { fields, closed, noAllowedNext, spy = storeSpy() } = {}) {
+  function mount(
+    text,
+    events,
+    { fields, closed, noAllowedNext, extraElements = [], spy = storeSpy() } = {},
+  ) {
     const parsed = payloadCore.parseKnowledge(text)
     const graph = payloadCore.procedureGraph(parsed)
     const run = runOf(graph, events, { closed })
@@ -193,7 +249,10 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
       schema: SCHEMA,
       model: {
         meta: { title: 'Domain', modelId: 'channel' },
-        elements: [profileElement(fields ?? { account: 'acme', tier: '', subscribers: '' })],
+        elements: [
+          profileElement(fields ?? { account: 'acme', tier: '', subscribers: '' }),
+          ...extraElements,
+        ],
         matrices: [],
         procedureGraphs: [entry],
       },
@@ -365,5 +424,156 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
       fill('profile.account').querySelector('[data-proc-fill-value]').textContent,
       'acme',
     )
+  })
+  describe('a human decision with one exit that fills fields', () => {
+    const PENDING = STARTED
+    const ACTIVE = [...STARTED, { kind: 'step_started', step: 'pick', attempt: 1 }]
+    const exports = [exportElement('main', 'Main mailbox'), exportElement('backup', 'Backup box')]
+    const requestsOf = (spy) =>
+      spy.drafts.filter((d) => d.concept === 'Step Request').map((d) => JSON.parse(d.proposed))
+
+    for (const [label, events] of [
+      ['pending', PENDING],
+      ['started', ACTIVE],
+    ]) {
+      it(`offers the editors as soon as it is the person's turn (${label})`, () => {
+        mount(PICK, events, { fields: { account: '' }, extraElements: exports })
+        assert.ok(input('profile.account'), 'the account editor is there')
+        assert.ok(input('profile.channel'), 'the channel editor is there')
+        assert.equal(container.querySelector('[data-proc-action="start"]'), null, 'no bare start')
+        assert.ok(complete(), 'the person can complete from here')
+      })
+    }
+
+    it('starts, fills and completes in one send', () => {
+      const spy = mount(PICK, PENDING, { fields: { account: '' }, extraElements: exports })
+      input('profile.account').value = 'me@example.test'
+      change(input('profile.account'))
+      assert.equal(complete().disabled, true, 'the channel is still empty')
+      click(fill('profile.channel').querySelector('[data-nn-reference-option]'))
+      assert.equal(complete().disabled, false)
+      click(complete())
+      assert.deepEqual(
+        spy.drafts.map((d) => d.kind),
+        ['correction', 'correction', 'correction', 'new', 'new'],
+        'field drafts (account, channel, active), then start, then complete',
+      )
+      assert.deepEqual(
+        requestsOf(spy).map((r) => r.action),
+        ['start', 'complete'],
+      )
+    })
+
+    it('does not offer a start on a decision that fills nothing', () => {
+      // An agent-only fills step keeps showing values; a plain single-exit decision still
+      // completes in one go, exactly like a task.
+      const text = PICK.replace('fills:: @profile.account, @profile.channel, @profile.active\n', '')
+      mount(text, PENDING, { extraElements: exports })
+      assert.equal(container.querySelector('[data-proc-action="start"]'), null)
+      assert.ok(complete())
+    })
+  })
+
+  describe('a reference fill', () => {
+    const PENDING = STARTED
+    const exports = [
+      exportElement('main', 'Main mailbox'),
+      exportElement('backup', 'Backup box'),
+      exportElement('far', 'Far mailbox', 'other'),
+    ]
+    const options = () =>
+      [...fill('profile.channel').querySelectorAll('[data-nn-reference-option]')].map((o) =>
+        o.textContent.trim(),
+      )
+
+    it('lists the candidate elements of the referenced concept, by name and id', () => {
+      mount(PICK_TASK, PENDING, {
+        fields: { account: 'a' },
+        extraElements: [...exports, { ...exportElement('x', 'Not a channel'), concept: 'Other' }],
+      })
+      assert.deepEqual(options(), [
+        'Backup box - channel@backup',
+        'Far mailbox - other@far',
+        'Main mailbox - channel@main',
+      ])
+    })
+
+    it('writes the address of the chosen element as the draft value', () => {
+      const spy = mount(PICK_TASK, PENDING, { fields: { account: 'a' }, extraElements: exports })
+      const pick = (title) =>
+        [...fill('profile.channel').querySelectorAll('[data-nn-reference-option]')].find((o) =>
+          o.textContent.startsWith(title),
+        )
+      click(pick('Main mailbox'))
+      assert.equal(corrections(spy).at(-1).field, 'channel')
+      assert.equal(corrections(spy).at(-1).proposed, '@main', 'same model: the relative address')
+      // The list collapses after a pick; focusing the box opens it again.
+      input('profile.channel').dispatchEvent(new dom.window.Event('focus'))
+      click(pick('Far mailbox'))
+      assert.deepEqual(
+        corrections(spy)
+          .filter((d) => d.field === 'channel')
+          .map((d) => d.proposed),
+        ['other@far'],
+        'one draft; another model: the full address',
+      )
+    })
+
+    it('still takes a typed address that no candidate names', () => {
+      const spy = mount(PICK_TASK, PENDING, { fields: { account: 'a' }, extraElements: exports })
+      input('profile.channel').value = 'elsewhere@mailbox'
+      change(input('profile.channel'))
+      assert.equal(corrections(spy).at(-1).proposed, 'elsewhere@mailbox')
+      assert.equal(container.querySelector('.proc-fills-error').textContent, '')
+    })
+
+    it('refuses text that is not an address', () => {
+      const spy = mount(PICK_TASK, PENDING, { fields: { account: 'a' }, extraElements: exports })
+      input('profile.channel').value = 'just words'
+      change(input('profile.channel'))
+      assert.equal(corrections(spy).length, 0)
+      assert.match(container.querySelector('.proc-fills-error').textContent, /Channel/)
+    })
+  })
+
+  describe('a boolean fill', () => {
+    const PENDING = STARTED
+    const ready = { account: 'a', channel: '@main' }
+
+    it('counts an untouched checkbox as filled: false is a value', () => {
+      const spy = mount(PICK_TASK, PENDING, {
+        fields: ready,
+        extraElements: [exportElement('main', 'Main mailbox')],
+      })
+      assert.equal(input('profile.active').checked, false)
+      assert.equal(complete().disabled, false, 'nothing else is missing')
+      assert.equal(container.querySelector('[data-proc-fills-hint]').textContent, '')
+      click(complete())
+      assert.equal(
+        corrections(spy).find((d) => d.field === 'active').proposed,
+        false,
+        'the false the person saw is recorded',
+      )
+    })
+
+    it('counts a stored false as filled, as nn-mcp does', () => {
+      const spy = mount(PICK_TASK, PENDING, {
+        fields: { ...ready, active: false },
+        extraElements: [exportElement('main', 'Main mailbox')],
+      })
+      assert.equal(complete().disabled, false)
+      click(complete())
+      assert.equal(corrections(spy).length, 0, 'the stored false needs no draft')
+    })
+
+    it('still holds a missing non-boolean value as unfilled', () => {
+      mount(PICK_TASK, PENDING, {
+        fields: { channel: '@main' },
+        extraElements: [exportElement('main', 'Main mailbox')],
+      })
+      assert.equal(complete().disabled, true)
+      assert.match(container.querySelector('[data-proc-fills-hint]').textContent, /Account/)
+      assert.doesNotMatch(container.querySelector('[data-proc-fills-hint]').textContent, /Active/)
+    })
   })
 })

@@ -6372,6 +6372,33 @@
       return String(value).trim() !== ''
     }
 
+    /** The elements a `reference` field may name, as the console payload lists them. */
+    var fillRefIndex = null
+    function fillReferenceCandidates(def) {
+      var UI = host.nnUI || GLOBAL.nnUI
+      if (!UI || typeof UI.buildReferenceIndex !== 'function') return []
+      if (typeof UI.referenceCandidates !== 'function') return []
+      if (!fillRefIndex) {
+        var elements = Array.isArray(model.elements) ? model.elements : []
+        var collections =
+          model.collections && typeof model.collections === 'object' ? model.collections : {}
+        if (!Object.keys(collections).length) {
+          collections = {}
+          elements.forEach(function (e) {
+            if (!e || !e.concept || !e.id) return
+            var list = collections[e.concept] || (collections[e.concept] = [])
+            if (list.indexOf(e.id) === -1) list.push(e.id)
+          })
+        }
+        fillRefIndex = UI.buildReferenceIndex({
+          models: model.meta && model.meta.models,
+          collections: collections,
+          elements: elements,
+        })
+      }
+      return UI.referenceCandidates(fillRefIndex, def && def.target_concepts, '')
+    }
+
     function fillValueText(value) {
       if (!fillIsFilled(value)) return ''
       return Array.isArray(value) ? value.join(', ') : String(value)
@@ -6480,7 +6507,8 @@
                   value: v.value,
                   options: v.def && v.def.options,
                   multiple: !!(v.def && v.def.multiple),
-                  candidates: [],
+                  candidates: type === 'reference' ? fillReferenceCandidates(v.def) : [],
+                  allowAddress: true,
                   modelId: v.element.modelId || (model.meta && model.meta.modelId),
                   onChange: function (res) {
                     commit(v, res)
@@ -6489,7 +6517,9 @@
                 { doc: doc },
               )
             : null
+        v.type = type
         if (editor && editor.editable) {
+          v.hasControl = true
           editor.node.setAttribute('data-nn-field', v.field)
           editor.node.setAttribute('aria-label', v.label)
           row.appendChild(editor.node)
@@ -6528,7 +6558,11 @@
           return {}
         },
         missing: function () {
+          // A checkbox is an explicit control: unticked it says false, and false is a value
+          // (nn-mcp's FILLS_INCOMPLETE counts a stored false as filled). Completing writes the
+          // false the person saw, so the element holds it when the runner reads it.
           return views.filter(function (v) {
+            if (v.type === 'boolean' && v.hasControl) return false
             return !fillIsFilled(v.current)
           })
         },
@@ -6844,9 +6878,13 @@
       var err = makeNode(doc, 'div', 'proc-action-error', actionError)
       var targets = edgesOf(state)
       var choices = outcomeChoicesFor(state)
+      // The person's turn on a step they can answer in one go: one labelled button per outcome,
+      // or a single exit on a task or a decision. The start travels with the answer, so the
+      // fills editors are there before anything was started.
       var startFirst =
         askable.indexOf('start') !== -1 &&
-        (choices.length > 0 || (step.stepType === 'task' && targets.length <= 1))
+        (choices.length > 0 ||
+          ((step.stepType === 'task' || step.stepType === 'decision') && targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
       var gated = []
       var outputHint = makeNode(doc, 'div', 'proc-hint proc-output-hint')

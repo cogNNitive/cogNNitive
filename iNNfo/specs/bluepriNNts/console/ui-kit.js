@@ -3227,6 +3227,7 @@
   /**
    * One typed editor for one field value, built from the widgets above (the edit dialog
    * draws the same ones). `data`: `type`, `value`, `options`, `multiple`, `candidates`,
+   * `allowAddress` (a reference also takes a well-formed address no candidate names),
    * `modelId` and `onChange(read)`, called whenever the person commits a change.
    * Returns `{ node, editable, read }`; `read()` is `{ value }` or `{ error }`. A list or
    * object value has no editor: `editable` is false and `node` shows the value as text.
@@ -3301,6 +3302,10 @@
         if (typed === String(value == null ? '' : value) || String(typed).trim() === '')
           return { value: typed }
         var address = refAddressOf(typed, data.candidates, data.modelId)
+        // `allowAddress`: an address no candidate names is still an address (`model@slug`,
+        // or `@slug` in the element's own model); the runner checks it on completion.
+        if (address === null && data.allowAddress && /^[^@\s&]*@[^@\s&]+$/.test(typed.trim()))
+          return { value: typed.trim() }
         if (address === null)
           return { error: referenceError(typed, data.candidates, data.modelId) }
         return { value: relativeAddress(address, data.modelId) }
