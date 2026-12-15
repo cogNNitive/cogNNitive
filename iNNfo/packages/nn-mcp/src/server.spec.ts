@@ -478,10 +478,10 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       process.env.INNFO_DOMAIN_DIR = rootDir
       let scoped: CallToolResult
       try {
-        scoped = await client.callTool({
+        scoped = (await client.callTool({
           name: 'list_blueprint_procedures',
           arguments: { path: 'note_NN.md' },
-        })
+        })) as CallToolResult
       } finally {
         if (previous === undefined) delete process.env.INNFO_DOMAIN_DIR
         else process.env.INNFO_DOMAIN_DIR = previous
