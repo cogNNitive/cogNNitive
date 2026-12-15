@@ -1,17 +1,18 @@
 {
   "$comment": "Third-party license policy read by scripts/check-licenses.mjs. Verdicts: allow passes; review FAILS unless the exact package@version is listed in the reviewed array with a reason (after reading its license text); deny and unknown fail. packageOverrides entries require an exact version. The license of every vendored entry is classified too. Entries are SPDX ids (case-insensitive) or PREFIX* patterns. Deny wins over allow, allow over review. A compound expression is judged per SPDX semantics (OR: best branch, AND: worst branch). Each vendored entry also states its copyright lines, a committed copy of the upstream license text (licenseFile), the verbatim upstream NOTICE text when there is one (notice), and the third-party code it embeds (includes: [{ name, license, copyright }]); THIRD_PARTY.md reproduces all of them, note stays internal.",
   "allow": [
-    "MIT",
-    "ISC",
+    "0BSD",
+    "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
-    "Apache-2.0",
-    "0BSD",
     "BlueOak-1.0.0",
     "CC0-1.0",
+    "ISC",
+    "MIT",
+    "PSF-2.0",
+    "Python-2.0",
     "Unlicense",
-    "Zlib",
-    "Python-2.0"
+    "Zlib"
   ],
   "review": ["LGPL-*", "MPL-*", "EPL-*", "CDDL-*", "CC-BY-*", "Artistic-*", "OFL-*"],
   "deny": ["GPL-*", "AGPL-*", "SSPL-*", "BUSL-*", "CC-BY-NC*", "Commons-Clause", "UNLICENSED"],
