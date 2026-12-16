@@ -716,3 +716,85 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
     dom.window.close()
   })
 })
+
+describe('Navigator model sheet lists only the concepts the filter keeps', () => {
+  it('shows only concept rows with matching elements when concepts are filtered', () => {
+    const model = {
+      meta: {
+        title: 'Filter Lab',
+        modelId: 'filter-lab',
+        models: [{ id: 'portfolio', title: 'Portfolio', blueprint: 'project' }],
+      },
+      elements: [
+        {
+          id: 'p@a',
+          concept: 'Artifact',
+          name: 'A',
+          modelId: 'portfolio',
+          blueprint: 'project',
+          fields: {},
+        },
+        {
+          id: 'p@d',
+          concept: 'Deliverable',
+          name: 'D',
+          modelId: 'portfolio',
+          blueprint: 'project',
+          fields: {},
+        },
+        {
+          id: 'p@r',
+          concept: 'Risk',
+          name: 'R',
+          modelId: 'portfolio',
+          blueprint: 'project',
+          fields: {},
+        },
+        {
+          id: 'p@t',
+          concept: 'Task',
+          name: 'T',
+          modelId: 'portfolio',
+          blueprint: 'project',
+          fields: {},
+        },
+        {
+          id: 'p@l',
+          concept: 'Lesson',
+          name: 'L',
+          modelId: 'portfolio',
+          blueprint: 'project',
+          fields: {},
+        },
+      ],
+      matrices: [],
+    }
+    const { dom, document } = bootConsole({
+      model,
+      schema: {
+        concepts: [
+          { name: 'Artifact' },
+          { name: 'Deliverable' },
+          { name: 'Risk' },
+          { name: 'Task' },
+          { name: 'Lesson' },
+        ],
+      },
+      url: 'http://localhost/#navigator&focus=portfolio&q=blueprint:project%20concept:Artifact%20concept:Deliverable',
+    })
+
+    const panel = document.getElementById('nn-tab-navigator')
+    const conceptRows = [
+      ...panel.querySelectorAll(
+        '.nn-navigator-row[data-navigator-nature="structure"] .nn-navigator-row-label',
+      ),
+    ].map((n) => n.textContent.trim())
+    assert.deepEqual(
+      conceptRows.sort(),
+      ['Artifact', 'Deliverable'],
+      'concept rows follow the filtered element list',
+    )
+
+    dom.window.close()
+  })
+})
