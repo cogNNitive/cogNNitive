@@ -305,19 +305,48 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
   const complete = () => container.querySelector('[data-proc-action="complete"]')
   const corrections = (spy) => spy.drafts.filter((d) => d.kind === 'correction')
 
-  it('opens the send handoff when a human answer leads to an agent step', () => {
+  it('opens the one Send dialog when a human answer leads to an agent step', async () => {
     mount(PICK_TASK, STARTED, { fields: { account: 'a', channel: 'channel@export', active: true } })
     click(complete())
     const dialog = doc.querySelector('[data-proc-send-handoff]')
-    assert.ok(dialog && dialog.hasAttribute('open'))
-    assert.match(dialog.textContent, /send|notify/i)
-    assert.ok(dialog.querySelector('[data-proc-send-changes]'))
-    let sent = false
-    dom.window.nnConsole.sendPending = (activeDoc) => {
-      sent = activeDoc === doc
+    assert.ok(dialog && dialog.hasAttribute('open'), 'the Send dialog is open')
+    assert.equal(dialog.getAttribute('role'), 'dialog')
+    assert.equal(dialog.getAttribute('aria-modal'), 'true')
+    // The one Send dialog offers Copy (the changeset on the clipboard) and Download (.md):
+    // no second menu, no separate HTML snapshot button.
+    const copy = dialog.querySelector('[data-proc-send-copy]')
+    const download = dialog.querySelector('[data-proc-send-download]')
+    assert.ok(copy, 'a Copy button')
+    assert.ok(download, 'a Download button')
+    assert.equal(
+      dialog.querySelector('[data-proc-send-changes]'),
+      null,
+      'the old button is retired',
+    )
+    let copied = null
+    Object.defineProperty(dom.window.navigator, 'clipboard', {
+      value: {
+        writeText: (t) => {
+          copied = t
+          return Promise.resolve()
+        },
+      },
+      configurable: true,
+    })
+    // A live console state: the changeset composer reads the model meta and the drafts.
+    doc.__nnConsoleState = {
+      meta: { changesBlueprintVersion: 'V_0-1-0', modelId: 'channel', title: 'Channel' },
+      modelTitle: 'Channel',
+      modelId: 'channel',
+      elements: [],
+      store: { drafts: () => dom.window.nnConsole.stateDrafts || [] },
     }
-    click(dialog.querySelector('[data-proc-send-changes]'))
-    assert.equal(sent, true, 'uses the console send action')
+    dom.window.nnConsole.getReviewerName = () => 'Ana'
+    click(copy)
+    await Promise.resolve()
+    await Promise.resolve()
+    assert.match(dialog.querySelector('[data-proc-send-status]').textContent, /Copied/i)
+    assert.ok(copied, 'the changeset (or the prompt) reached the clipboard')
   })
 
   it('does not open a handoff when the next step is human', () => {

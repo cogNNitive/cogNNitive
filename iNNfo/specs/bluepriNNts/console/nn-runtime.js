@@ -14457,7 +14457,9 @@
     }
     lines.push('---', '', '# NN index', '', '* [[Change]]', '', '# NN Change', '')
     var modelName = fallbackModel || meta.source_knowledge || 'model'
-    var includeRunRequests = Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL)
+    var includeRunRequests =
+      Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL) ||
+      Boolean(meta && meta.includeRunRequests)
     var blocks = []
     drafts.forEach(function (d, i) {
       blocks = blocks.concat(draftToChanges(d, i, modelName, author, elements))
@@ -14585,6 +14587,120 @@
     // addresses resolve exactly as they do in the live page.
     if (Array.isArray(i.elements)) state.elements = i.elements
     return composeExport(state, nonEmptyString(i.reviewer) ? i.reviewer : DEFAULT_REVIEWER_NAME)
+  }
+
+  /**
+   * The changeset document of the console state as it is right now (not of a saved file):
+   * the same bytes the review dialog's preview and the download carry, plus the pending run
+   * requests (so Copy/Download hands over everything pending in one .md). The reviewer name
+   * comes from the argument, else the stored reviewer; the placeholder is refused. Accepts
+   * either the live state object or the console document (a sheet beside the console holds a
+   * store of its own: the document is resolved to the state console booted, or the last one
+   * active, with the sheet's own drafts travelling on `__nnSheetDrafts`).
+   */
+  function composePendingChangeset(state, identifier) {
+    if (state && typeof state.getElementById === 'function') {
+      // A document: the booted state lives on it; the sheet's own drafts travel on
+      // `state.__nnSheetDrafts` (set by the caller that owns them).
+      var docState = state.__nnConsoleState || activeState || {}
+      if (Array.isArray(state.__nnSheetDrafts)) {
+        var sheetDrafts = state.__nnSheetDrafts.slice()
+        docState = Object.assign({}, docState, {
+          store: {
+            drafts: function () {
+              return sheetDrafts.slice()
+            },
+          },
+        })
+      }
+      state = docState
+    }
+    var current =
+      state || (typeof document !== 'undefined' && document.__nnConsoleState) || activeState || {}
+    var id = identifier && String(identifier).trim() ? String(identifier).trim() : getReviewerName()
+    // This one changeset carries the run requests too, so Copy/Download hands over everything
+    // pending in the same .md (the review dialog's download stays model changes only).
+    var withMeta = Object.assign({}, current, {
+      meta: Object.assign({}, current && current.meta, { includeRunRequests: true }),
+    })
+    return composeExport(withMeta, id)
+  }
+
+  /**
+   * Copies the pending changeset .md to the clipboard, the same bytes the review dialog's
+   * download carries. opts: { identifier, onStatus(message) }. Returns a promise when the
+   * clipboard is asynchronous, otherwise { ok, text, filename, items }.
+   */
+  function copyPendingChangeset(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var composed = composePendingChangeset(state, o.identifier)
+    function announce(msg) {
+      if (typeof o.onStatus === 'function') o.onStatus(msg)
+      else if (active) showToast(active, msg, /fail|error|cannot|nothing/i.test(msg) ? 'error' : 'success')
+    }
+    if (!composed.ok) {
+      announce('Nothing to copy: ' + (composed.errors || []).join(' '))
+      return { ok: false, errors: composed.errors || [] }
+    }
+    var text = composed.changesetText
+    var win = (active && active.defaultView) || (typeof window !== 'undefined' ? window : null)
+    var clip = win && win.navigator && win.navigator.clipboard
+    if (clip && typeof clip.writeText === 'function') {
+      return clip.writeText(text).then(
+        function () {
+          announce('Copied the changeset to the clipboard.')
+          return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
+        },
+        function () {
+          var ok = execCopyFallback(active, text)
+          announce(
+            ok
+              ? 'Copied the changeset to the clipboard.'
+              : 'Copy failed. Select the text and press Ctrl+C.',
+          )
+          return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+        },
+      )
+    }
+    var ok = execCopyFallback(active, text)
+    announce(
+      ok ? 'Copied the changeset to the clipboard.' : 'Copy failed. Select the text and press Ctrl+C.',
+    )
+    return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+  }
+
+  /**
+   * Downloads the pending changeset .md as a file, the same bytes copyPendingChangeset
+   * puts on the clipboard. opts: { identifier, onStatus(message) }.
+   */
+  function downloadPendingChangeset(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var composed = composePendingChangeset(state, o.identifier)
+    function announce(msg) {
+      if (typeof o.onStatus === 'function') o.onStatus(msg)
+      else if (active) showToast(active, msg, /fail|error|cannot|nothing/i.test(msg) ? 'error' : 'success')
+    }
+    if (!composed.ok) {
+      announce('Nothing to download: ' + (composed.errors || []).join(' '))
+      return { ok: false, errors: composed.errors || [] }
+    }
+    if (active && active.body && typeof Blob !== 'undefined') {
+      var blob = new Blob([composed.changesetText], { type: 'text/markdown;charset=utf-8' })
+      var url = URL.createObjectURL(blob)
+      var anchor = active.createElement('a')
+      anchor.href = url
+      anchor.download = composed.changesetFilename
+      active.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(function () {
+        URL.revokeObjectURL(url)
+      }, 1000)
+    }
+    announce('Downloaded ' + composed.changesetFilename + '.')
+    return { ok: true, filename: composed.changesetFilename, items: composed.items }
   }
 
   function composeExport(state, identifier) {
@@ -17790,6 +17906,10 @@
     verdictDraft: verdictDraft,
     downloadChangesetExport: downloadChangesetExport,
     copyChangesetPrompt: copyChangesetPrompt,
+    openExportReview: openExportModal,
+    composePendingChangeset: composePendingChangeset,
+    copyPendingChangeset: copyPendingChangeset,
+    downloadPendingChangeset: downloadPendingChangeset,
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,

@@ -30572,7 +30572,9 @@ if (typeof window !== 'undefined') {
     }
     lines.push('---', '', '# NN index', '', '* [[Change]]', '', '# NN Change', '')
     var modelName = fallbackModel || meta.source_knowledge || 'model'
-    var includeRunRequests = Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL)
+    var includeRunRequests =
+      Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL) ||
+      Boolean(meta && meta.includeRunRequests)
     var blocks = []
     drafts.forEach(function (d, i) {
       blocks = blocks.concat(draftToChanges(d, i, modelName, author, elements))
@@ -30700,6 +30702,120 @@ if (typeof window !== 'undefined') {
     // addresses resolve exactly as they do in the live page.
     if (Array.isArray(i.elements)) state.elements = i.elements
     return composeExport(state, nonEmptyString(i.reviewer) ? i.reviewer : DEFAULT_REVIEWER_NAME)
+  }
+
+  /**
+   * The changeset document of the console state as it is right now (not of a saved file):
+   * the same bytes the review dialog's preview and the download carry, plus the pending run
+   * requests (so Copy/Download hands over everything pending in one .md). The reviewer name
+   * comes from the argument, else the stored reviewer; the placeholder is refused. Accepts
+   * either the live state object or the console document (a sheet beside the console holds a
+   * store of its own: the document is resolved to the state console booted, or the last one
+   * active, with the sheet's own drafts travelling on `__nnSheetDrafts`).
+   */
+  function composePendingChangeset(state, identifier) {
+    if (state && typeof state.getElementById === 'function') {
+      // A document: the booted state lives on it; the sheet's own drafts travel on
+      // `state.__nnSheetDrafts` (set by the caller that owns them).
+      var docState = state.__nnConsoleState || activeState || {}
+      if (Array.isArray(state.__nnSheetDrafts)) {
+        var sheetDrafts = state.__nnSheetDrafts.slice()
+        docState = Object.assign({}, docState, {
+          store: {
+            drafts: function () {
+              return sheetDrafts.slice()
+            },
+          },
+        })
+      }
+      state = docState
+    }
+    var current =
+      state || (typeof document !== 'undefined' && document.__nnConsoleState) || activeState || {}
+    var id = identifier && String(identifier).trim() ? String(identifier).trim() : getReviewerName()
+    // This one changeset carries the run requests too, so Copy/Download hands over everything
+    // pending in the same .md (the review dialog's download stays model changes only).
+    var withMeta = Object.assign({}, current, {
+      meta: Object.assign({}, current && current.meta, { includeRunRequests: true }),
+    })
+    return composeExport(withMeta, id)
+  }
+
+  /**
+   * Copies the pending changeset .md to the clipboard, the same bytes the review dialog's
+   * download carries. opts: { identifier, onStatus(message) }. Returns a promise when the
+   * clipboard is asynchronous, otherwise { ok, text, filename, items }.
+   */
+  function copyPendingChangeset(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var composed = composePendingChangeset(state, o.identifier)
+    function announce(msg) {
+      if (typeof o.onStatus === 'function') o.onStatus(msg)
+      else if (active) showToast(active, msg, /fail|error|cannot|nothing/i.test(msg) ? 'error' : 'success')
+    }
+    if (!composed.ok) {
+      announce('Nothing to copy: ' + (composed.errors || []).join(' '))
+      return { ok: false, errors: composed.errors || [] }
+    }
+    var text = composed.changesetText
+    var win = (active && active.defaultView) || (typeof window !== 'undefined' ? window : null)
+    var clip = win && win.navigator && win.navigator.clipboard
+    if (clip && typeof clip.writeText === 'function') {
+      return clip.writeText(text).then(
+        function () {
+          announce('Copied the changeset to the clipboard.')
+          return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
+        },
+        function () {
+          var ok = execCopyFallback(active, text)
+          announce(
+            ok
+              ? 'Copied the changeset to the clipboard.'
+              : 'Copy failed. Select the text and press Ctrl+C.',
+          )
+          return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+        },
+      )
+    }
+    var ok = execCopyFallback(active, text)
+    announce(
+      ok ? 'Copied the changeset to the clipboard.' : 'Copy failed. Select the text and press Ctrl+C.',
+    )
+    return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+  }
+
+  /**
+   * Downloads the pending changeset .md as a file, the same bytes copyPendingChangeset
+   * puts on the clipboard. opts: { identifier, onStatus(message) }.
+   */
+  function downloadPendingChangeset(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var composed = composePendingChangeset(state, o.identifier)
+    function announce(msg) {
+      if (typeof o.onStatus === 'function') o.onStatus(msg)
+      else if (active) showToast(active, msg, /fail|error|cannot|nothing/i.test(msg) ? 'error' : 'success')
+    }
+    if (!composed.ok) {
+      announce('Nothing to download: ' + (composed.errors || []).join(' '))
+      return { ok: false, errors: composed.errors || [] }
+    }
+    if (active && active.body && typeof Blob !== 'undefined') {
+      var blob = new Blob([composed.changesetText], { type: 'text/markdown;charset=utf-8' })
+      var url = URL.createObjectURL(blob)
+      var anchor = active.createElement('a')
+      anchor.href = url
+      anchor.download = composed.changesetFilename
+      active.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(function () {
+        URL.revokeObjectURL(url)
+      }, 1000)
+    }
+    announce('Downloaded ' + composed.changesetFilename + '.')
+    return { ok: true, filename: composed.changesetFilename, items: composed.items }
   }
 
   function composeExport(state, identifier) {
@@ -33905,6 +34021,10 @@ if (typeof window !== 'undefined') {
     verdictDraft: verdictDraft,
     downloadChangesetExport: downloadChangesetExport,
     copyChangesetPrompt: copyChangesetPrompt,
+    openExportReview: openExportModal,
+    composePendingChangeset: composePendingChangeset,
+    copyPendingChangeset: copyPendingChangeset,
+    downloadPendingChangeset: downloadPendingChangeset,
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,
@@ -34856,41 +34976,216 @@ if (typeof window !== 'undefined') {
     return {}
   }
 
-  function openSendHandoff(doc, host) {
-      var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
-      dialog.setAttribute('data-proc-send-handoff', '')
-      dialog.setAttribute('aria-label', 'Send your answer')
-      dialog.appendChild(makeNode(doc, 'h2', null, 'Send your answer to continue'))
-      dialog.appendChild(makeNode(doc, 'p', null, 'The next step is handled by the agent. Send your pending changes to the cogNNitive administrator or AI assistant so they can be applied and the run can continue.'))
-      var send = makeNode(doc, 'button', 'proc-action', 'Send pending changes')
-      send.type = 'button'
-      send.setAttribute('data-proc-send-changes', '')
-      send.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-        else dialog.removeAttribute('open')
-        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-        if (rt && typeof rt.sendPending === 'function') rt.sendPending(doc)
-      })
-      dialog.appendChild(send)
-      var copy = makeNode(doc, 'button', 'proc-action', 'Copy prompt for AI')
-      copy.type = 'button'
-      copy.addEventListener('click', function () {
-        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-        if (rt && typeof rt.copyAgentPrompt === 'function') rt.copyAgentPrompt(doc)
-      })
-      dialog.appendChild(copy)
-      var close = makeNode(doc, 'button', 'proc-action', 'Not now')
-      close.type = 'button'
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-        else dialog.removeAttribute('open')
-      })
-      dialog.appendChild(close)
-      doc.body.appendChild(dialog)
-      dialog.addEventListener('close', function () { dialog.remove() })
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', '')
+  /**
+   * The ONE Send dialog. It opens whenever the person's turn ends and the next step belongs
+   * to the agent (after a human answer leads to a system step, or when the run is complete
+   * and waits on a handoff choice), and from a run sheet, so the person sees, before they
+   * leave the console, what to hand over. Two actions, no menu:
+   *   - Copy: puts the pending changeset .md (changes + run requests) on the clipboard;
+   *   - Download: writes the same .md as a file for an e-mail attachment.
+   * It writes nothing to the domaiNN: the agent imports what the person pastes or attaches.
+   * Returns the dialog element so callers (and tests) can inspect it.
+   */
+  function openSendHandoff(doc, host, options) {
+    var opts = options || {}
+    var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    var existing = doc.querySelector && doc.querySelector('dialog[data-proc-send-handoff]')
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
+    // In a booted console the dialog reads the live console state; in a standalone run sheet
+    // (not inside the console chrome) the drafts come from the sheet's own store, passed in.
+    if (Array.isArray(opts.drafts) && doc) doc.__nnSheetDrafts = opts.drafts.slice()
+    var composedState = doc
+    var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
+    dialog.setAttribute('data-proc-send-handoff', '')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    dialog.setAttribute('aria-label', 'Send your answer to continue')
+    var titleId = 'proc-send-dialog-title'
+    var head = makeNode(doc, 'div', 'nn-edit-modal-head')
+    var title = makeNode(doc, 'h2', null, 'Send your answer to continue')
+    title.id = titleId
+    dialog.setAttribute('aria-labelledby', titleId)
+    head.appendChild(title)
+    var x = makeNode(doc, 'button', 'nn-edit-modal-close', '\u00d7')
+    x.type = 'button'
+    x.setAttribute('aria-label', 'Close dialog')
+    x.addEventListener('click', function () { dismiss() })
+    head.appendChild(x)
+    dialog.appendChild(head)
+
+    var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
+    var lead =
+      opts.lead ||
+      'The next step is handled by the agent. Your changes and requests are ready to hand over in one file: copy the changeset and paste it to your AI assistant, or download it and attach it to your message.'
+    body.appendChild(makeNode(doc, 'p', null, lead))
+    var summary = null
+    if (rt && typeof rt.pendingSummary === 'function') {
+      try {
+        summary = Array.isArray(opts.drafts)
+          ? rt.summarizePending(opts.drafts)
+          : rt.pendingSummary()
+      } catch (e) {
+        summary = null
+      }
     }
+    if (summary && summary.items && summary.items.length) {
+      var list = makeNode(doc, 'ul', 'proc-send-list')
+      summary.items.forEach(function (item) {
+        var li = makeNode(doc, 'li', null, item.label)
+        li.setAttribute('data-nn-pending-kind', item.kind)
+        list.appendChild(li)
+      })
+      body.appendChild(list)
+    } else if (summary && summary.total === 0 && opts.empty) {
+      body.appendChild(makeNode(doc, 'p', 'proc-hint', 'Nothing is pending to send.'))
+    }
+    var status = makeNode(doc, 'div', 'proc-hint proc-send-status', '')
+    status.setAttribute('role', 'status')
+    status.setAttribute('aria-live', 'polite')
+    status.setAttribute('data-proc-send-status', '')
+    body.appendChild(status)
+    dialog.appendChild(body)
+
+    var actions = makeNode(doc, 'div', 'nn-edit-modal-actions proc-send-actions')
+    var copy = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Copy changeset')
+    copy.type = 'button'
+    copy.setAttribute('data-proc-send-copy', '')
+    copy.title = 'Put the pending changeset .md on the clipboard to paste to your AI assistant'
+    copy.addEventListener('click', function () {
+      if (!rt || typeof rt.copyPendingChangeset !== 'function') {
+        status.textContent = 'Copy is not available in this console.'
+        return
+      }
+      var res = rt.copyPendingChangeset(doc, composedState, {
+        identifier:
+          typeof rt.getReviewerName === 'function' ? rt.getReviewerName() : undefined,
+      })
+      if (res && typeof res.then === 'function') {
+        res.then(
+          function (out) {
+            status.textContent =
+              (out && out.ok === false && out.errors && out.errors.join(' ')) ||
+              'Copied the changeset to the clipboard.'
+          },
+          function () {
+            status.textContent = 'Copy failed. Select the text and press Ctrl+C.'
+          },
+        )
+      } else if (res && res.ok === false) {
+        status.textContent = (res.errors || []).join(' ') || 'Nothing to copy.'
+      } else {
+        status.textContent = 'Copied the changeset to the clipboard.'
+      }
+    })
+    actions.appendChild(copy)
+
+    var download = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Download .md')
+    download.type = 'button'
+    download.setAttribute('data-proc-send-download', '')
+    download.title = 'Save the pending changeset .md as a file to attach or keep'
+    download.addEventListener('click', function () {
+      if (!rt || typeof rt.downloadPendingChangeset !== 'function') {
+        status.textContent = 'Download is not available in this console.'
+        return
+      }
+      var res = rt.downloadPendingChangeset(doc, composedState, {
+        identifier:
+          typeof rt.getReviewerName === 'function' ? rt.getReviewerName() : undefined,
+      })
+      if (res && typeof res.then === 'function') {
+        res.then(
+          function (out) {
+            status.textContent =
+              (out && out.ok === false && out.errors && out.errors.join(' ')) ||
+              'Downloaded ' + ((out && out.filename) || 'the changeset') + '.'
+          },
+          function () {
+            status.textContent = 'Download failed.'
+          },
+        )
+      } else if (res && res.ok === false) {
+        status.textContent = (res.errors || []).join(' ') || 'Nothing to download.'
+      } else {
+        status.textContent = 'Downloaded ' + ((res && res.filename) || 'the changeset') + '.'
+      }
+    })
+    actions.appendChild(download)
+
+    if (rt && typeof rt.sendPending === 'function') {
+      var sendFile = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Send console file')
+      sendFile.type = 'button'
+      sendFile.setAttribute('data-proc-send-file', '')
+      sendFile.title = 'Save this console, with every pending answer inside, as the one file the agent imports (import_console)'
+      sendFile.addEventListener('click', function () {
+        dismiss()
+        try {
+          Promise.resolve(rt.sendPending(doc, undefined)).then(function () {}, function () {})
+        } catch (e) {
+          /* ignore */
+        }
+      })
+      actions.appendChild(sendFile)
+    }
+    if (rt && typeof rt.openExportReview === 'function') {
+      var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review what you send')
+      review.type = 'button'
+      review.setAttribute('data-proc-send-review', '')
+      review.title = 'Read-only list of what will be sent, with per-item discard'
+      review.addEventListener('click', function () {
+        dismiss()
+        try {
+          rt.openExportReview(doc, undefined)
+        } catch (e) {
+          /* ignore */
+        }
+      })
+      actions.appendChild(review)
+    }
+    var close = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Close')
+    close.type = 'button'
+    close.setAttribute('data-proc-send-close', '')
+    close.addEventListener('click', function () { dismiss() })
+    actions.appendChild(close)
+    dialog.appendChild(actions)
+
+    function dismiss() {
+      if (typeof dialog.close === 'function') {
+        try {
+          if (dialog.open) dialog.close()
+          else dialog.removeAttribute('open')
+        } catch (e) {
+          dialog.removeAttribute('open')
+        }
+      } else dialog.removeAttribute('open')
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+    }
+    dialog.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return
+      ev.preventDefault()
+      dismiss()
+    })
+    dialog.addEventListener('click', function (ev) {
+      if (ev.target === dialog) dismiss()
+    })
+    dialog.addEventListener('close', function () {
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+    })
+    ;(doc.body || doc.documentElement).appendChild(dialog)
+    try {
+      if (typeof dialog.showModal === 'function') dialog.showModal()
+      else dialog.setAttribute('open', 'open')
+    } catch (e) {
+      dialog.setAttribute('open', 'open')
+    }
+    if (typeof copy.focus === 'function') {
+      try {
+        copy.focus()
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    return dialog
+  }
 
 
   function mount(container, payload, viewCtx) {
@@ -37641,6 +37936,39 @@ if (typeof window !== 'undefined') {
 
       var actions = make('div', 'nn-edit-modal-actions')
       if (copyBtn) actions.appendChild(copyBtn)
+      var rtHandoff = runtime && typeof runtime.copyPendingChangeset === 'function' ? runtime : null
+      if (rtHandoff) {
+        var handoffStatus = bodyEl.querySelector('[data-proc-handoff-status]')
+        var say = function (msg) {
+          if (handoffStatus) handoffStatus.textContent = msg
+        }
+        actions.appendChild(
+          button(
+            'nn-edit-btn nn-edit-btn-secondary',
+            'Copy changeset',
+            function () {
+              var res = rtHandoff.copyPendingChangeset(document, undefined, { onStatus: say })
+              if (res && typeof res.then === 'function') res.then(function () {}, function () {
+                say('Copy failed. Select the text and press Ctrl+C.')
+              })
+            },
+            { 'data-proc-handoff-copy-changeset': '' },
+          ),
+        )
+        actions.appendChild(
+          button(
+            'nn-edit-btn nn-edit-btn-secondary',
+            'Download .md',
+            function () {
+              var res = rtHandoff.downloadPendingChangeset(document, undefined, { onStatus: say })
+              if (res && typeof res.then === 'function') res.then(function () {}, function () {
+                say('Download failed.')
+              })
+            },
+            { 'data-proc-handoff-download-changeset': '' },
+          ),
+        )
+      }
       actions.appendChild(
         button('nn-edit-btn nn-edit-btn-cancel', 'Close', dismiss, {
           'data-proc-handoff-close': '',
@@ -37971,7 +38299,12 @@ if (typeof window !== 'undefined') {
       selectedStep = null
       savedNote = null
       render()
-      if (handoff) openSendHandoff(document, host)
+      if (handoff)
+        openSendHandoff(
+          document,
+          host,
+          store && typeof store.drafts === 'function' ? { drafts: store.drafts() } : undefined,
+        )
     }
 
     // ---- Capture: the template fields a run asks its person for ----
@@ -40838,7 +41171,12 @@ if (typeof window !== 'undefined') {
       var needsHandoff = action === 'complete' && isHumanStep(stepsMap()[step]) && nextStep && isSystemStep(nextStep)
       selectedStep = null
       render()
-      if (needsHandoff) openSendHandoff(doc, host)
+      if (needsHandoff)
+        openSendHandoff(
+          doc,
+          host,
+          store && typeof store.drafts === 'function' ? { drafts: store.drafts() } : undefined,
+        )
     }
 
     /** What a pending request on a step records, said as the fact it is. */
@@ -41225,6 +41563,18 @@ if (typeof window !== 'undefined') {
           row.appendChild(undo)
         }
         box.appendChild(row)
+        // The one Send dialog: the choice is a draft; the person hands it the same way
+        // (Copy or Download the changeset) from here, beside the pending answer.
+        var sendTo = makeNode(doc, 'button', 'proc-action proc-send-open', 'Copy changeset to the agent')
+        sendTo.type = 'button'
+        sendTo.setAttribute('data-proc-send-open', draft.choice)
+        sendTo.addEventListener('click', function () {
+          openSendHandoff(doc, host, {
+            lead:
+              'Your choice is recorded in this console. Copy or download the changeset and hand it to your AI assistant so the choice is registered and the run can be closed.',
+          })
+        })
+        box.appendChild(sendTo)
       } else if (store) {
         box.appendChild(
           makeNode(
@@ -41625,5 +41975,6 @@ if (typeof window !== 'undefined') {
     inboxOf: inboxOf,
     eventsOfRequests: eventsOfRequests,
     projectRun: projectRun,
+    openSendHandoff: openSendHandoff,
   }
 })
