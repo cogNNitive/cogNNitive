@@ -2083,6 +2083,58 @@ function insideRoot(root, path) {
   }
 }
 
+/** A user picture is a thumbnail: larger files fall back to initials (#1637). */
+const AVATAR_CAP = 48 * 1024
+
+/** The image formats an avatar may be, recognised by their leading bytes, never the name. */
+function avatarMimeOf(bytes) {
+  const at = (i, hex) => bytes.subarray(i, i + hex.length / 2).toString('hex') === hex
+  if (at(0, '89504e470d0a1a0a')) return 'image/png'
+  if (at(0, 'ffd8ff')) return 'image/jpeg'
+  if (at(0, '47494638')) return 'image/gif'
+  if (at(0, '52494646') && at(8, '57454250')) return 'image/webp'
+  return null
+}
+
+/**
+ * Embeds each User's `avatar` as `avatarData: { mime, data }` (#1637). The path must stay
+ * inside the domaiNN (symlinks resolved), the file must be at most AVATAR_CAP bytes (checked
+ * before reading) and its bytes must be a PNG, JPEG, GIF or WebP. Anything else is warned
+ * about and left out, so the console draws the user's initials.
+ */
+export function embedUserAvatars(root, elements, warn = writeExportWarning) {
+  for (const el of elements) {
+    if (!el || el.concept !== 'User' || (el.blueprint && el.blueprint !== 'users')) continue
+    const path = typeof el.fields?.avatar === 'string' ? el.fields.avatar.trim() : ''
+    if (!path) continue
+    const who = el.slug || el.id
+    const skip = (why) => warn(`avatar of user "${who}" not embedded: ${why} (${path})`)
+    const abs = insideRoot(root, path)
+    if (!abs) {
+      skip(existsSync(resolve(root, path)) ? 'outside the domaiNN' : 'missing or outside the domaiNN')
+      continue
+    }
+    let size
+    try {
+      size = statSync(abs).size
+    } catch {
+      skip('unreadable')
+      continue
+    }
+    if (size > AVATAR_CAP) {
+      skip(`larger than ${AVATAR_CAP} bytes`)
+      continue
+    }
+    const bytes = readFileSync(abs)
+    const mime = avatarMimeOf(bytes)
+    if (!mime) {
+      skip('not a PNG, JPEG, GIF or WebP image')
+      continue
+    }
+    el.avatarData = { mime, data: bytes.toString('base64') }
+  }
+}
+
 /**
  * The run's file artifacts the console embeds, by artifact slug: `{ path, kind, bytes }` plus
  * `text` (text files) or `data` (base64 of an image, audio or video), or `omitted` with the
@@ -3776,6 +3828,7 @@ export async function writeConsole(opts = {}) {
   // (`domainId`) is deliberately NOT content-derived, or drafts would vanish on every
   // edit; a scoped console appends `::scope:<hash8 of sorted model ids>` so different
   // scopes never share a draft store (the runtime appends `::view:<id>`).
+  embedUserAvatars(root, allElements, warn)
   const baseDomainId = `${basename(root)}-${hashSlice(domainIdSourcePath(root), 8)}`
   const domainId = scoped
     ? `${baseDomainId}::scope:${hashSlice([...scopeModelIds].sort().join('\n'), 8)}`

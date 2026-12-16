@@ -138,12 +138,114 @@
   // mode), so a person asked for their name once is not asked again before the page closes.
   var memoryReviewerName = ''
 
+  // The domaiNN users (#1637): who may be offered as the reviewer, and the identity key.
+  // Both are set once per boot by installConsoleIdentity; a console without a domaiNN id
+  // keeps the bare key it always had.
+  var consoleUsers = []
+  var identityScope = ''
+  // Placeholders the changeset gate and the runner use: they name nobody, so a User with
+  // one of these slugs is never offered or matched.
+  var RESERVED_USERNAMES = ['reviewer', 'agent', 'engine', 'unknown']
+
+  function reviewerStorageKey() {
+    return identityScope ? REVIEWER_STORAGE_KEY + ':' + identityScope : REVIEWER_STORAGE_KEY
+  }
+
+  /** The User elements of the payload, minus reserved and slug-less ones. */
+  function usersOf(elements) {
+    var out = []
+    ;(Array.isArray(elements) ? elements : []).forEach(function (el) {
+      if (!el || el.concept !== 'User') return
+      var username = String(el.slug || el.id || '').trim()
+      if (!username || RESERVED_USERNAMES.indexOf(username.toLowerCase()) !== -1) return
+      var fields = isObject(el.fields) ? el.fields : {}
+      var steward = fields.steward_of
+      out.push({
+        username: username,
+        name: String(el.name || username),
+        role: String(fields.role || 'member'),
+        avatar: el.avatarData && el.avatarData.data ? el.avatarData : null,
+        stewardOf: (Array.isArray(steward) ? steward : steward ? [steward] : [])
+          .map(function (v) {
+            return String(v).trim()
+          })
+          .filter(Boolean),
+      })
+    })
+    return out
+  }
+
+  /**
+   * The user a reviewer, author or actor string names, or null. Display-only: exact and
+   * case-insensitive on the username, a prefixed reviewer (chat:lucas) by its name part.
+   */
+  function userNamed(value) {
+    var text = String(value == null ? '' : value).trim()
+    var colon = text.indexOf(':')
+    if (colon > 0) text = text.slice(colon + 1).trim()
+    var key = text.toLowerCase()
+    if (!key || RESERVED_USERNAMES.indexOf(key) !== -1) return null
+    for (var i = 0; i < consoleUsers.length; i++) {
+      if (consoleUsers[i].username.toLowerCase() === key) return consoleUsers[i]
+    }
+    return null
+  }
+
+  function hashParam(doc, name) {
+    var hash = String((doc && doc.location && doc.location.hash) || '').replace(/^#/, '')
+    var parts = hash.split('&')
+    if (parts[0] && parts[0].indexOf('=') === -1) parts.shift()
+    try {
+      return new URLSearchParams(parts.join('&')).get(name)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Once per boot: who the users are, which domaiNN the identity belongs to (a scoped
+   * console shares its domaiNN's), the #user= deep link, and the datalist every reviewer
+   * input points at. The deep link is read here only: tab navigation rebuilds the hash.
+   */
+  function installConsoleIdentity(doc, meta, elements) {
+    consoleUsers = usersOf(elements)
+    var domainId = String((meta && meta.domainId) || '').trim()
+    identityScope = domainId ? domainId.split('::')[0] : ''
+    memoryReviewerName = ''
+    var linked = hashParam(doc, 'user')
+    if (linked && linked.trim()) setReviewerName(linked.trim())
+    if (!doc || !doc.body) return
+    var list = doc.getElementById('nn-users-list')
+    if (!consoleUsers.length) {
+      if (list) list.remove()
+      return
+    }
+    if (!list) {
+      list = doc.createElement('datalist')
+      list.id = 'nn-users-list'
+      doc.body.appendChild(list)
+    }
+    list.innerHTML = ''
+    consoleUsers.forEach(function (u) {
+      var opt = doc.createElement('option')
+      opt.setAttribute('value', u.username)
+      opt.textContent = u.name
+      list.appendChild(opt)
+    })
+  }
+
+  /** Points a reviewer input at the users list when the domaiNN declares users. */
+  function offerUsers(input) {
+    if (input && consoleUsers.length) input.setAttribute('list', 'nn-users-list')
+    return input
+  }
+
   function getReviewerName() {
     var store = null
     try {
       store = safeLocalStorage()
       if (store) {
-        var stored = store.getItem(REVIEWER_STORAGE_KEY)
+        var stored = store.getItem(reviewerStorageKey())
         if (stored && typeof stored === 'string' && stored.trim()) {
           var trimmed = stored.trim()
           return trimmed.toLowerCase() === DEFAULT_REVIEWER_NAME ? DEFAULT_REVIEWER_NAME : trimmed
@@ -162,7 +264,7 @@
     try {
       var store = safeLocalStorage()
       if (store) {
-        store.setItem(REVIEWER_STORAGE_KEY, val)
+        store.setItem(reviewerStorageKey(), val)
         return val
       }
     } catch {
@@ -204,7 +306,7 @@
         '<button class="nn-export-btn" data-nn="reviewer-cancel" type="button">Cancel</button>' +
         '<button class="nn-export-btn nn-export-primary" data-nn="reviewer-confirm" type="button">Send</button>' +
         '</footer>'
-      var input = dialog.querySelector('[data-nn="reviewer-name"]')
+      var input = offerUsers(dialog.querySelector('[data-nn="reviewer-name"]'))
       var error = dialog.querySelector('[data-nn="reviewer-error"]')
       var settled = false
       function finish(result) {
@@ -1370,6 +1472,7 @@
     var input = doc.createElement('input')
     input.className = 'nn-reviewer-name'
     input.type = 'text'
+    offerUsers(input)
     input.setAttribute('aria-label', 'Reviewer name')
     var current = getReviewerName()
     // Nudge: the default is a SHARED pseudonym, so several reviewers would collapse
@@ -12467,6 +12570,7 @@
       })
     }
 
+    offerUsers(modal.querySelector('[data-nn="identifier"]'))
     root.appendChild(modal)
 
     // Single-header layout: the feedback controls live inside the top navbar
@@ -15175,6 +15279,7 @@
     input.className = 'nn-actions-menu-reviewer-input'
     input.type = 'text'
     input.setAttribute('data-nn', 'reviewer-menu-input')
+    offerUsers(input)
     input.setAttribute('aria-label', 'Reviewer identifier')
     input.placeholder = 'your name'
     var current = getReviewerName()
@@ -15526,6 +15631,7 @@
     // console exported without the index slot falls back to the elements it
     // already holds, addressed the compact way (`<model-id>@<slug>`).
     var elements = Array.isArray(model.elements) ? model.elements : []
+    installConsoleIdentity(active, meta, elements)
     var payloadCollections = isObject(model.collections) ? model.collections : {}
     if (!Object.keys(payloadCollections).length)
       payloadCollections = collectionsFromElements(elements, meta)
@@ -16589,6 +16695,8 @@
     draftStoreId: draftStoreId,
     getReviewerName: getReviewerName,
     setReviewerName: setReviewerName,
+    usersOf: usersOf,
+    userNamed: userNamed,
     parseConfig: parseConfig,
     hasNeed: hasNeed,
     parseSlots: parseSlots,
