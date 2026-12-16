@@ -13975,7 +13975,7 @@ button.proc-artifact-link {
   padding: 0 5px;
   border-radius: 999px;
   font-family: var(--mono, monospace);
-  font-size: 10.5px;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--primary, #4d0e4e) 14%, transparent);
@@ -14006,7 +14006,7 @@ button.proc-artifact-link {
   gap: 6px;
 }
 .nn-filter-hub-title {
-  font-size: 10.5px;
+  font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -14049,7 +14049,7 @@ button.proc-artifact-link {
   background: transparent;
   color: var(--muted, #64748b);
   font: inherit;
-  font-size: var(--nn-text-micro, 12px);
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 5px;
@@ -14074,7 +14074,7 @@ button.proc-artifact-link {
   background: var(--surface-2, #f8fafc);
   color: var(--muted, #475569);
   font: inherit;
-  font-size: var(--nn-text-micro, 12px);
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -14098,7 +14098,7 @@ button.proc-artifact-link {
   background: transparent;
   color: var(--muted, #64748b);
   font: inherit;
-  font-size: var(--nn-text-micro, 12px);
+  font-size: var(--nn-text-micro);
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 5px;
