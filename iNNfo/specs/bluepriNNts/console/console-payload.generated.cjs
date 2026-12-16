@@ -38670,6 +38670,8 @@ function changesetLikeOf(path4, doc) {
     appliedAt: fm.applied_at,
     ...typeof fm.batch === "string" ? { batch: fm.batch } : {},
     ...typeof fm.run === "string" && fm.run !== "" ? { run: fm.run } : {},
+    ...typeof fm.reviewer === "string" && fm.reviewer !== "" ? { reviewer: fm.reviewer } : {},
+    ...typeof fm.origin === "string" && fm.origin !== "" ? { origin: fm.origin } : {},
     ...fm.evidence_sha256 && typeof fm.evidence_sha256 === "object" ? { evidenceSha256: fm.evidence_sha256 } : {},
     changes: doc.changes
   };
@@ -38742,6 +38744,8 @@ function loggedChanges(cs) {
       appliedAt: facts.appliedAt,
       batch: facts.batch,
       ...cs.run !== void 0 ? { run: cs.run } : {},
+      ...cs.reviewer !== void 0 ? { reviewer: cs.reviewer } : {},
+      ...cs.origin !== void 0 ? { origin: cs.origin } : {},
       author: facts.author,
       op: change.op,
       target: change.target,
@@ -41551,6 +41555,9 @@ async function loadChangesetRecords(rootDir) {
       title: fm.title,
       status: fm.status,
       author: fm.author,
+      reviewer: fm.reviewer,
+      origin: fm.origin,
+      run: fm.run,
       appliedAt: fm.applied_at,
       resolution: fm.resolution,
       changes: doc.changes.map((c) => {
@@ -41571,6 +41578,7 @@ async function loadChangesetRecords(rootDir) {
           to: c.to,
           concept: c.concept,
           name: c.name,
+          ...c.blueprint_name ? { blueprint_name: c.blueprint_name } : {},
           fields: c.fields,
           resolution: c.resolution
         };
@@ -41592,6 +41600,9 @@ function historyItem(change, resolveEvidence) {
     target: unitOf(change),
     ...change.batch !== void 0 ? { batch: change.batch } : {},
     author: change.author,
+    ...change.reviewer !== void 0 ? { reviewer: change.reviewer } : {},
+    ...change.origin !== void 0 ? { origin: change.origin } : {},
+    ...change.run !== void 0 ? { run: change.run } : {},
     timestamp: change.appliedAt,
     notes: stripWrappingQuotes(change.notes),
     status: change.status,
@@ -42346,6 +42357,7 @@ function buildConsolePayload(options) {
         fields,
         markers,
         hash,
+        ...node.parentSlug ? { parentSlug: String(node.parentSlug) } : {},
         ...Object.keys(inheritedDelta).length > 0 ? { inherited: inheritedDelta } : {}
       };
       rawElements.push({ elem, rawFields: { ...fields } });
