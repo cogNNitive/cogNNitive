@@ -14055,3 +14055,24 @@ button.proc-artifact-link {
 .nn-export-inspect-btn {
   margin-right: auto;
 }
+
+/* User avatars (#1637): the embedded image or initials on a username-derived colour. */
+.nn-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+  color: #0f172a;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  vertical-align: middle;
+}
+.nn-reviewer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

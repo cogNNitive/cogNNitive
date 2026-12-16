@@ -156,6 +156,7 @@
     var out = []
     ;(Array.isArray(elements) ? elements : []).forEach(function (el) {
       if (!el || el.concept !== 'User') return
+      if (el.blueprint && String(el.blueprint).toLowerCase() !== 'users') return
       var username = String(el.slug || el.id || '').trim()
       if (!username || RESERVED_USERNAMES.indexOf(username.toLowerCase()) !== -1) return
       var fields = isObject(el.fields) ? el.fields : {}
@@ -189,6 +190,57 @@
       if (consoleUsers[i].username.toLowerCase() === key) return consoleUsers[i]
     }
     return null
+  }
+
+  /** Up to two initials for an avatar fallback (#1637). */
+  function initialsOf(name, username) {
+    var parts = String(name == null ? '' : name)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (!parts.length) parts = [String(username || '')]
+    return (
+      parts
+        .slice(0, 2)
+        .map(function (part) {
+          return part.charAt(0).toUpperCase()
+        })
+        .join('') || '?'
+    )
+  }
+
+  /**
+   * The user's picture (#1637): the embedded image when the exporter carried one,
+   * otherwise the initials on a colour derived from the username, so the same user
+   * looks the same across boots.
+   */
+  function renderAvatar(doc, user, size) {
+    var u = isObject(user) ? user : {}
+    var px = Math.max(1, Number(size) || 24)
+    var label = String(u.name || u.username || '').trim()
+    var username = String(u.username || '').trim()
+    var node
+    if (u.avatar && u.avatar.data) {
+      node = doc.createElement('img')
+      node.className = 'nn-avatar'
+      node.setAttribute(
+        'src',
+        'data:' + String(u.avatar.mime || 'image/png') + ';base64,' + u.avatar.data,
+      )
+      node.setAttribute('alt', label || username)
+      node.style.width = px + 'px'
+      node.style.height = px + 'px'
+      return node
+    }
+    node = doc.createElement('span')
+    node.className = 'nn-avatar'
+    node.textContent = initialsOf(label, username)
+    var hue = parseInt(shortHash(username || label), 16) % 360
+    node.style.backgroundColor = 'hsl(' + hue + ', 62%, 72%)'
+    node.style.width = px + 'px'
+    node.style.height = px + 'px'
+    node.style.fontSize = Math.max(9, Math.round(px * 0.42)) + 'px'
+    return node
   }
 
   function hashParam(doc, name) {
@@ -1483,12 +1535,22 @@
     }
     input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
     input.placeholder = DEFAULT_REVIEWER_NAME
+    var avatarSlot = doc.createElement('span')
+    avatarSlot.className = 'nn-reviewer-avatar'
+    function syncAvatar() {
+      avatarSlot.innerHTML = ''
+      var chosen = userNamed(getReviewerName())
+      if (chosen) avatarSlot.appendChild(renderAvatar(doc, chosen, 18))
+    }
     input.addEventListener('change', function () {
       setReviewerName(input.value)
       input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
+      syncAvatar()
     })
     chip.appendChild(label)
     chip.appendChild(input)
+    chip.appendChild(avatarSlot)
+    syncAvatar()
     return chip
   }
 
@@ -16697,6 +16759,7 @@
     setReviewerName: setReviewerName,
     usersOf: usersOf,
     userNamed: userNamed,
+    renderAvatar: renderAvatar,
     parseConfig: parseConfig,
     hasNeed: hasNeed,
     parseSlots: parseSlots,
