@@ -14087,3 +14087,42 @@ button.proc-artifact-link {
   gap: 6px;
   margin: 8px 0;
 }
+.nn-change-party-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nn-my-content-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  font-size: 0.8rem;
+}
+.nn-my-content-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid #d97706;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #78350f;
+  font-weight: 600;
+}
+.nn-my-content-show-all {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.nn-my-content-hidden,
+.nn-element-empty-hidden {
+  color: #64748b;
+  font-size: 0.78rem;
+}

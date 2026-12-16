@@ -1511,6 +1511,22 @@
       var mEl = elHaystack.indexOf(opVal) !== -1
       return isNeg ? !mEl : mEl
     }
+    if (key === 'author') {
+      if (String(el.concept || '') !== 'Change') return isNeg
+      var authorRaw = getElementFieldValue(el, 'author')
+      var authorText = String(authorRaw == null ? '' : authorRaw).trim()
+      var authorColon = authorText.indexOf(':')
+      if (authorColon > 0) authorText = authorText.slice(authorColon + 1).trim()
+      var wantedAuthors = opVal
+        .split('|')
+        .map(function (s) {
+          return s.trim().toLowerCase()
+        })
+        .filter(Boolean)
+      var mAuthor =
+        wantedAuthors.length > 0 && wantedAuthors.indexOf(authorText.toLowerCase()) !== -1
+      return isNeg ? !mAuthor : mAuthor
+    }
     if (key === 'steward') {
       var stewardNames = stewardsOf(el, consoleUsers, consoleElements)
       var wantedSteward = opVal.trim().toLowerCase()
@@ -1646,6 +1662,92 @@
         })
       })
     })
+  }
+
+  // ---- "My content" filter clause (#1637) ------------------------------
+  // The toggle adds one OR clause to the query: units the chosen user stewards
+  // plus Change elements they authored (and, once exported, their pending
+  // work). It is ordinary query text, so the active-pills row shows it and the
+  // filter runs through the same evaluator.
+  var MY_CONTENT_OPERATOR_KEYS = ['steward', 'author', 'pending']
+
+  function myContentOperatorKey(atom) {
+    if (!atom || atom.type !== 'operator') return ''
+    return String(atom.key || '').replace(/^[!-]/, '').toLowerCase()
+  }
+
+  function isMyContentAtom(atom, username) {
+    if (!atom || atom.type !== 'operator') return false
+    var key = myContentOperatorKey(atom)
+    if (MY_CONTENT_OPERATOR_KEYS.indexOf(key) === -1) return false
+    var val = String(atom.val || '').trim().toLowerCase()
+    if (!val) return false
+    if (username && val !== String(username).trim().toLowerCase()) return false
+    return true
+  }
+
+  function isMyContentGroup(group, username) {
+    if (!Array.isArray(group) || !group.length) return false
+    var values = {}
+    for (var i = 0; i < group.length; i++) {
+      if (!isMyContentAtom(group[i], username)) return false
+      values[String(group[i].val || '').trim().toLowerCase()] = true
+    }
+    return Object.keys(values).length === 1
+  }
+
+  function myContentClauseFor(username) {
+    var u = String(username || '').trim().toLowerCase()
+    if (!u) return ''
+    return '(steward:' + u + ' OR author:' + u + ')'
+  }
+
+  function serializeMyContentGroups(groups) {
+    return (Array.isArray(groups) ? groups : [])
+      .map(function (group) {
+        var terms = group.map(function (atom) {
+          return atom.raw || formatFacetToken(atom.key, atom.val)
+        })
+        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+      })
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  function queryHasMyContent(query, username) {
+    var parsed = parseFilterQuery(query)
+    return parsed.groups.some(function (group) {
+      return isMyContentGroup(group, username)
+    })
+  }
+
+  function withMyContent(query, username) {
+    var current = String(query == null ? '' : query).trim()
+    var u = String(username == null ? '' : username).trim().toLowerCase()
+    if (!u) return current
+    if (queryHasMyContent(current, u)) return current
+    var clause = myContentClauseFor(u)
+    return current ? current + ' ' + clause : clause
+  }
+
+  function withoutMyContent(query) {
+    var raw = String(query == null ? '' : query).trim()
+    if (!raw) return ''
+    var parsed = parseFilterQuery(raw)
+    var kept = parsed.groups.filter(function (group) {
+      return !isMyContentGroup(group, '')
+    })
+    if (kept.length === parsed.groups.length) return raw
+    return serializeMyContentGroups(kept)
+  }
+
+  function chosenUserNow() {
+    return userNamed(getReviewerName())
+  }
+
+  function chosenUsernameNow() {
+    var chosen = chosenUserNow()
+    return chosen && chosen.username ? String(chosen.username).toLowerCase() : ''
   }
 
   // ---- Generic tree / sequence helpers (DOM-free, concept-agnostic) ----
@@ -2048,6 +2150,8 @@
       setReviewerName(input.value)
       input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
       syncAvatar()
+      var st = doc.__nnConsoleState || activeState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
     })
     chip.appendChild(label)
     chip.appendChild(input)
@@ -4126,7 +4230,33 @@
       host.appendChild(rWrap)
     }
 
-    // 6. Clear filters button if any filter is active
+    // 6. My content toggle (#1637): visible only when the chosen reviewer is a
+    // domaiNN user. On adds the clause `(steward:<me> OR author:<me>)` to the
+    // query itself, so the active-pills row shows it like any other filter.
+    var myUsername = chosenUsernameNow()
+    var myOn = !!myUsername && queryHasMyContent(activeQuery || '', myUsername)
+    var hiddenByMyContent = 0
+    if (myOn) {
+      var withoutMyQuery = withoutMyContent(activeQuery || '')
+      var withoutMyCount = filterElements(elements, withoutMyQuery, filterCtx).length
+      hiddenByMyContent = Math.max(0, withoutMyCount - matchedCount)
+    }
+    if (myUsername) {
+      var myBtn = el('button', 'nn-facet-btn' + (myOn ? ' active' : ''), 'My content')
+      myBtn.type = 'button'
+      myBtn.setAttribute('data-nn-my-content-toggle', 'true')
+      myBtn.setAttribute('aria-pressed', myOn ? 'true' : 'false')
+      myBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var next = myOn
+          ? withoutMyContent(activeQuery || '')
+          : withMyContent(activeQuery || '', myUsername)
+        emitQuery(next)
+      })
+      host.appendChild(myBtn)
+    }
+
+    // 7. Clear filters button if any filter is active
     if (activeQuery) {
       var clearBtn = el(
         'button',
@@ -4148,6 +4278,41 @@
         host.appendChild(fallbackSort)
       }
       host.appendChild(buildCopyLinkButton())
+    }
+
+    // Banner for My content (#1637): always visible while the filter is on, with
+    // the count of matches it removed and a one-click Show all.
+    var oldMyBar = doc.getElementById ? doc.getElementById('nn-my-content-bar') : null
+    if (oldMyBar && oldMyBar.parentNode) oldMyBar.parentNode.removeChild(oldMyBar)
+    if (myOn) {
+      var myBar = el('div', 'nn-my-content-bar')
+      myBar.id = 'nn-my-content-bar'
+      myBar.setAttribute('data-nn-my-content-bar', 'true')
+      var myBanner = el('div', 'nn-my-content-banner')
+      myBanner.setAttribute('data-nn-my-content-banner', 'true')
+      myBanner.setAttribute('role', 'status')
+      myBanner.appendChild(el('span', 'nn-my-content-banner-text', 'Showing only your content'))
+      myBanner.appendChild(el('span', 'nn-my-content-sep', ' \u00b7 '))
+      var myShowAll = el('button', 'nn-my-content-show-all', 'Show all')
+      myShowAll.type = 'button'
+      myShowAll.setAttribute('data-nn-my-content-show-all', 'true')
+      myShowAll.addEventListener('click', function (e) {
+        e.stopPropagation()
+        emitQuery(withoutMyContent(activeQuery || ''))
+      })
+      myBanner.appendChild(myShowAll)
+      myBar.appendChild(myBanner)
+      var hiddenCount = el(
+        'span',
+        'nn-my-content-hidden',
+        hiddenByMyContent +
+          (hiddenByMyContent === 1 ? ' result hidden by My content' : ' results hidden by My content'),
+      )
+      hiddenCount.setAttribute('data-nn-my-content-hidden', 'true')
+      hiddenCount.setAttribute('data-count', String(hiddenByMyContent))
+      myBar.appendChild(hiddenCount)
+      var myBarMount = toolbarZone || (host && host.parentNode) || doc.body
+      if (myBarMount) myBarMount.appendChild(myBar)
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
@@ -5020,6 +5185,28 @@
       })
       why.appendChild(list)
       empty.appendChild(why)
+    }
+
+    var myChosen = chosenUsernameNow()
+    if (myChosen && queryHasMyContent(activeSearchQuery || '', myChosen)) {
+      var withoutMyStateQuery = withoutMyContent(activeSearchQuery || '')
+      var withoutMyStateCount = filterElements(
+        universe,
+        withoutMyStateQuery,
+        filterCtx,
+      ).length
+      if (withoutMyStateCount > 0) {
+        var hiddenNote = el(
+          'div',
+          'nn-element-empty-hidden',
+          withoutMyStateCount +
+            (withoutMyStateCount === 1
+              ? ' result hidden by My content.'
+              : ' results hidden by My content.'),
+        )
+        hiddenNote.setAttribute('data-nn-my-content-hidden-note', 'true')
+        empty.appendChild(hiddenNote)
+      }
     }
 
     if (q && typeof onQueryChange === 'function') {
@@ -16763,6 +16950,12 @@
     }
     if (!initialQuery && uiState && uiState.searchQuery) {
       initialQuery = String(uiState.searchQuery)
+    }
+    // A deep link may turn My content on for this session (#1637): read once at
+    // boot, never persisted. The filter is an ordinary query clause.
+    if (!scopedView && hashParam(active, 'mine') === '1') {
+      var linkedMineUser = chosenUsernameNow()
+      if (linkedMineUser) initialQuery = withMyContent(initialQuery, linkedMineUser)
     }
 
     var searchBox = active.getElementById('nn-search')
