@@ -8913,6 +8913,31 @@ select {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
 }
+.nn-element-table[role='treegrid'] tbody tr[hidden] {
+  display: none !important;
+}
+.nn-treegrid-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 0.35em;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted, #64748b);
+  font: inherit;
+  cursor: pointer;
+}
+.nn-treegrid-toggle:hover {
+  background: var(--surface-2, #f1f5f9);
+  color: var(--text, #0f172a);
+}
+.nn-treegrid-toggle:focus-visible {
+  outline: 2px solid var(--primary, #4d0e4e);
+  outline-offset: 1px;
+}
 
 .nn-load-more {
   margin: 16px 24px;
@@ -14021,6 +14046,17 @@ button.proc-artifact-link {
 .nn-filter-hub-facets .nn-facet-dropdown {
   position: static;
   flex-wrap: wrap;
+}
+.nn-structure-facet-label {
+  display: grid;
+  gap: 3px;
+  color: var(--muted, #64748b);
+  font-size: var(--nn-text-small);
+}
+.nn-structure-facet-select {
+  max-width: 260px;
+  color: var(--text, #0f172a);
+  font: inherit;
 }
 .nn-filter-hub-facets .nn-facet-menu.open {
   position: static;

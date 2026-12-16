@@ -1872,6 +1872,151 @@
     return null
   }
 
+  // Resolve the immediate parent for a declared hierarchy axis. A view can
+  // provide one resolver or an ordered chain (for example container, then
+  // parentSlug); each resolver is data, so the table renderer stays generic.
+  function resolveAxisParent(element, elements, axis, context) {
+    if (!element || !Array.isArray(elements)) return null
+    var rawSteps =
+      axis && typeof axis === 'object' && !Array.isArray(axis) && (axis.resolver || axis.resolvers)
+        ? axis.resolver || axis.resolvers
+        : axis
+    var steps = Array.isArray(rawSteps) ? rawSteps : [rawSteps]
+    var fields = element.fields && isObject(element.fields) ? element.fields : {}
+    var ctx = context && typeof context === 'object' ? context : {}
+    var models = Array.isArray(ctx.models) ? ctx.models : []
+    var fallbackTarget = null
+
+    function findTarget(raw, sameModel) {
+      var ref = cleanRefValue(raw)
+      if (!ref) return null
+      var wanted = ref.toLowerCase()
+      var modelId = elementModelIdOf(element).toLowerCase()
+      var exact = elements.find(function (candidate) {
+        if (!candidate || candidate === element) return false
+        var id = String(candidate.id || '').toLowerCase()
+        var slug = String(elementSlugOf(candidate) || '').toLowerCase()
+        if (sameModel && modelId && elementModelIdOf(candidate).toLowerCase() !== modelId) return false
+        return id === wanted || slug === wanted
+      })
+      if (exact) return exact
+      if (wanted.indexOf('@') !== -1) {
+        return (
+          elements.find(function (candidate) {
+            return (
+              candidate &&
+              candidate !== element &&
+              elementAddressOf(candidate).toLowerCase() === wanted
+            )
+          }) || null
+        )
+      }
+      return null
+    }
+
+    function modelInstanceElement(model) {
+      if (!model || !model.storage || model.storage.kind !== 'instance') return null
+      var mId = String(model.id || '')
+      var storage = model.storage
+      var expectedSlug = String(storage.slug || mId.slice(mId.lastIndexOf('/') + 1)).toLowerCase()
+      var expectedConcept = storage.concept ? String(storage.concept).toLowerCase() : ''
+      return (
+        elements.find(function (candidate) {
+          if (!candidate) return false
+          if (elementModelIdOf(candidate) !== mId) return false
+          if (expectedConcept && String(candidate.concept || '').toLowerCase() !== expectedConcept)
+            return false
+          return !expectedSlug || String(elementSlugOf(candidate) || '').toLowerCase() === expectedSlug
+        }) || null
+      )
+    }
+
+    for (var i = 0; i < steps.length; i++) {
+      var step = steps[i]
+      if (!step) continue
+      if (typeof step === 'object' && Array.isArray(step.resolver || step.resolvers)) {
+        var nested = resolveAxisParent(element, elements, step.resolver || step.resolvers, ctx)
+        if (nested) return nested
+        continue
+      }
+      var resolver = typeof step === 'string' ? step : step.resolver || step.kind || step.field
+      var sameModel = typeof step === 'object' ? !!step.sameModel : false
+      var target = null
+      if (resolver === 'parentSlug') {
+        target = findTarget(element.parentSlug || fields.parentSlug, true)
+      } else if (resolver === 'container') {
+        var containerRef = element.container || fields.container
+        target = findTarget(containerRef, false)
+        // Distributed instances encode their containing model in the model
+        // address; non-instance children inside an instance model fall back to
+        // that instance element only after any finer resolver (e.g. parentSlug).
+        if (!target) {
+          var modelId = elementModelIdOf(element)
+          var model = models.find(function (candidate) {
+            return String(candidate.id || '') === modelId
+          })
+          var storage = model && model.storage
+          var ownInstance = modelInstanceElement(model)
+          var isOwnInstance = ownInstance
+            ? ownInstance === element ||
+              (element.id != null && String(ownInstance.id) === String(element.id))
+            : true
+          if (storage && storage.kind === 'instance' && isOwnInstance && storage.container) {
+            var slash = modelId.lastIndexOf('/')
+            var parentId = slash >= 0 ? modelId.slice(0, slash) : ''
+            var parentModel = parentId
+              ? models.find(function (candidate) {
+                  return String(candidate.id || '') === parentId
+                })
+              : null
+            if (parentModel && parentId) {
+              target =
+                modelInstanceElement(parentModel) ||
+                findTarget(parentId.slice(parentId.lastIndexOf('/') + 1), false)
+            }
+          } else if (ownInstance && ownInstance !== element && !fallbackTarget) {
+            fallbackTarget = ownInstance
+          }
+        }
+      } else if (typeof resolver === 'string' && resolver) {
+        target = findTarget(fields[resolver] || element[resolver], sameModel)
+      }
+      if (target) return target
+    }
+    return fallbackTarget
+  }
+
+  function buildAxisTree(elements, hierarchy) {
+    var list = Array.isArray(elements) ? elements : []
+    var nodes = list.map(function (element, index) {
+      return { element: element, index: index, parent: null, children: [] }
+    })
+    nodes.forEach(function (node) {
+      var parent = resolveAxisParent(node.element, list, hierarchy.resolver || hierarchy.resolvers || hierarchy, hierarchy)
+      if (!parent || parent === node.element) return
+      node.parent = nodes.find(function (candidate) { return candidate.element === parent }) || null
+    })
+    // Break cycles at the first encountered node so every element remains
+    // reachable from a root and a malformed axis cannot recurse forever.
+    nodes.forEach(function (node) {
+      var path = []
+      var current = node
+      while (current && current.parent) {
+        if (path.indexOf(current) !== -1) {
+          current.parent = null
+          break
+        }
+        path.push(current)
+        current = current.parent
+      }
+    })
+    nodes.forEach(function (node) {
+      if (node.parent) node.parent.children.push(node)
+    })
+    var roots = nodes.filter(function (node) { return !node.parent })
+    return { roots: roots, nodes: nodes }
+  }
+
   // The parent tree of a model's elements, children in document order. Procedure steps are
   // never walked here: their graph and run state come from nn-core `procedureGraph` /
   // `foldRun`, computed at export time (`model.procedureGraphs`, render-procedure-stepper.js).
@@ -4245,6 +4390,62 @@
       else hubFacetNodes.push(pWrap)
     })
 
+    // Structure is a view lens, not a content filter. Its selected axis lives
+    // beside the query in the URL so copied links restore the same hierarchy.
+    var hierarchyConfig = named.hierarchy && typeof named.hierarchy === 'object' ? named.hierarchy : null
+    var hierarchyAxes = hierarchyConfig && Array.isArray(hierarchyConfig.axes) ? hierarchyConfig.axes : []
+    if (hierarchyAxes.length) {
+      var currentHashState = parseViewHash(doc.location ? doc.location.hash : '')
+      var selectedAxis = currentHashState.hasG
+        ? currentHashState.g
+        : hierarchyConfig.value != null
+          ? String(hierarchyConfig.value)
+          : ''
+      var structureWrap = el('div', 'nn-facet-dropdown nn-structure-facet')
+      structureWrap.setAttribute('data-facet', 'structure')
+      var structureLabel = el('label', 'nn-structure-facet-label', 'Structure')
+      var structureSelect = el('select', 'nn-structure-facet-select')
+      structureSelect.setAttribute('aria-label', 'Structure')
+      structureSelect.setAttribute('data-hierarchy-select', '')
+      var flatOption = el('option', null, 'Flat')
+      flatOption.value = ''
+      structureSelect.appendChild(flatOption)
+      hierarchyAxes.forEach(function (axis) {
+        if (!axis || !axis.id) return
+        var option = el('option', null, axis.label || axis.id)
+        option.value = String(axis.id)
+        structureSelect.appendChild(option)
+      })
+      structureSelect.value = selectedAxis
+      structureSelect.addEventListener('change', function () {
+        var next = structureSelect.value
+        var location = doc.location
+        if (location) {
+          var parsedHash = parseViewHash(location.hash)
+          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'explorer'
+          var nextHash = buildViewHash(targetTab, parsedHash.q, location.hash, { g: next })
+          var history = doc.defaultView && doc.defaultView.history
+          if (history && history.replaceState) {
+            try { history.replaceState(null, '', nextHash || location.pathname + location.search) }
+            catch (_) { location.hash = nextHash }
+          } else {
+            location.hash = nextHash
+          }
+        }
+        if (typeof hierarchyConfig.onChange === 'function') {
+          var chosen = hierarchyAxes.find(function (axis) { return String(axis.id) === next }) || null
+          hierarchyConfig.onChange(next, chosen)
+        }
+        if (typeof named.onHierarchyChange === 'function') {
+          named.onHierarchyChange(next)
+        }
+      })
+      structureLabel.appendChild(structureSelect)
+      structureWrap.appendChild(structureLabel)
+      if (facetMount) facetMount.appendChild(structureWrap)
+      else hubFacetNodes.push(structureWrap)
+    }
+
     // 4. Contextual Lifecycle toggle (`Active only` -> explicit `is:active`, OFF by default)
     var hasTerminalLifecycle =
       elements.some(function (e) {
@@ -6378,6 +6579,20 @@
     var actionClass = options && options.actionClass ? String(options.actionClass) : ''
     var actionAttributes = options && options.actionAttributes
     var selectedId = options && options.selectedId != null ? String(options.selectedId) : null
+    var hierarchyDeclaration = options && options.hierarchy && typeof options.hierarchy === 'object' ? options.hierarchy : null
+    var hierarchy = hierarchyDeclaration
+    if (hierarchyDeclaration && Array.isArray(hierarchyDeclaration.axes)) {
+      var selectedHash = parseViewHash(doc.location ? doc.location.hash : '')
+      var selectedAxisId = selectedHash.hasG
+        ? selectedHash.g
+        : hierarchyDeclaration.value != null
+          ? String(hierarchyDeclaration.value)
+          : ''
+      var selectedAxis = hierarchyDeclaration.axes.find(function (axis) {
+        return axis && String(axis.id) === selectedAxisId
+      })
+      hierarchy = selectedAxis ? Object.assign({}, hierarchyDeclaration, selectedAxis) : null
+    }
     var content = target
     if (!content) return
     content.innerHTML = ''
@@ -6385,6 +6600,7 @@
     var projected = projectElements(elements, drafts)
     var table = el('table', 'nn-element-table')
     if (!table) return
+    if (hierarchy) table.setAttribute('role', 'treegrid')
 
     var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
     var conceptList = Array.isArray(concepts) ? concepts : []
@@ -6480,6 +6696,32 @@
 
     var tbody = el('tbody')
     var sorted = sortTableElements(projected, sortState)
+    var renderRows = sorted.map(function (element) { return { element: element, depth: 0, children: [] } })
+    var axisTree = null
+    var axisNodeByElement = new Map()
+    if (hierarchy) {
+      axisTree = buildAxisTree(projected, Object.assign({}, hierarchy, { models: hierarchy.models || (options && options.models) || [] }))
+      axisTree.nodes.forEach(function (node) { axisNodeByElement.set(node.element, node) })
+      var ranks = {}
+      sorted.forEach(function (element, index) { ranks[String(element.id)] = index })
+      function sortAxisNodes(nodes) {
+        nodes.sort(function (a, b) {
+          var ar = ranks[String(a.element.id)]
+          var br = ranks[String(b.element.id)]
+          return (ar == null ? a.index : ar) - (br == null ? b.index : br)
+        })
+        nodes.forEach(function (node) { sortAxisNodes(node.children) })
+      }
+      sortAxisNodes(axisTree.roots)
+      renderRows = []
+      function flattenAxis(nodes, depth) {
+        nodes.forEach(function (node) {
+          renderRows.push({ element: node.element, depth: depth, children: node.children })
+          flattenAxis(node.children, depth + 1)
+        })
+      }
+      flattenAxis(axisTree.roots, 0)
+    }
     if (!sorted.length) {
       var emptyTr = el('tr')
       var emptyTd = el('td', 'nn-element-table-empty', EMPTY_FILTER_MESSAGE)
@@ -6487,9 +6729,23 @@
       emptyTr.appendChild(emptyTd)
       tbody.appendChild(emptyTr)
     }
-    var buildRow = function (element) {
+    var rowRecords = new Map()
+    var collapsedAxis = new Set()
+    var buildRow = function (element, depth, childNodes) {
       var tr = el('tr')
       tr.setAttribute('data-element-id', String(element.id || ''))
+      if (hierarchy) {
+        tr.setAttribute('aria-level', String(depth + 1))
+        if (childNodes && childNodes.length) tr.setAttribute('aria-expanded', 'true')
+        var ancestorNode = axisNodeByElement.get(element)
+        while (ancestorNode && ancestorNode.parent) {
+          ancestorNode = ancestorNode.parent
+          if (collapsedAxis.has(ancestorNode.element)) {
+            tr.hidden = true
+            break
+          }
+        }
+      }
       if (element._draft) tr.classList.add('nn-element-table-draft')
 
       if (onPick) {
@@ -6526,6 +6782,27 @@
       var rowCMeta = conceptMetaOf(conceptList, element.concept)
       var rowModel = (element && element.modelId) || modelId || ''
       var nameTd = el('td', 'nn-element-table-name')
+      if (hierarchy) nameTd.style.paddingInlineStart = String(depth * 1.25) + 'em'
+      if (hierarchy && childNodes && childNodes.length) {
+        var toggle = el('button', 'nn-treegrid-toggle', '−')
+        toggle.type = 'button'
+        toggle.setAttribute('data-treegrid-toggle', '')
+        toggle.setAttribute('aria-label', 'Collapse ' + String(element.name || element.id || 'row'))
+        toggle.setAttribute('aria-expanded', 'true')
+        toggle.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault()
+          if (ev && ev.stopPropagation) ev.stopPropagation()
+          var expanded = toggle.getAttribute('aria-expanded') !== 'true'
+          toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+          tr.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+          if (expanded) collapsedAxis.delete(element)
+          else collapsedAxis.add(element)
+          toggle.textContent = expanded ? '−' : '+'
+          toggle.setAttribute('aria-label', (expanded ? 'Collapse ' : 'Expand ') + String(element.name || element.id || 'row'))
+          updateAxisVisibility()
+        })
+        nameTd.appendChild(toggle)
+      }
       var elBadge =
         UI && typeof UI.Ku === 'function'
           ? UI.Ku(
@@ -6651,6 +6928,8 @@
       if (tags) tagsTd.setAttribute('title', tags)
       tr.appendChild(tagsTd)
 
+      if (hierarchy) rowRecords.set(element, tr)
+
       return tr
     }
     table.appendChild(tbody)
@@ -6661,17 +6940,32 @@
 
     chunked(
       tbody,
-      sorted,
+      renderRows,
       function (pageElements) {
         var frag = doc.createDocumentFragment()
-        pageElements.forEach(function (element) {
-          frag.appendChild(buildRow(element))
+        pageElements.forEach(function (rowInfo) {
+          frag.appendChild(buildRow(rowInfo.element, rowInfo.depth, rowInfo.children))
         })
         return frag
       },
       RENDER_PAGE,
       wrap,
     )
+
+    function updateAxisVisibility() {
+      if (!hierarchy) return
+      function visit(nodes, ancestorsVisible) {
+        nodes.forEach(function (node) {
+          var row = rowRecords.get(node.element)
+          if (!row) return
+          row.hidden = !ancestorsVisible
+          var expanded = !collapsedAxis.has(node.element)
+          visit(node.children, ancestorsVisible && expanded)
+        })
+      }
+      visit(axisTree.roots, true)
+    }
+    if (hierarchy) updateAxisVisibility()
   }
 
   // Cards/Table toggle for the Model Explorer. Created once inside the explorer
@@ -8875,6 +9169,8 @@
     if (params.has('path')) out.path = params.get('path') || ''
     out.sort = params.get('sort') || ''
     out.dir = params.get('dir') === 'desc' ? 'desc' : 'asc'
+    out.g = params.get('g') || ''
+    out.hasG = params.has('g')
     return out
   }
 
@@ -9416,6 +9712,9 @@
             getSort: function () {
               return typeof opts.getSort === 'function' ? opts.getSort() : { key: '', dir: 'asc' }
             },
+            getHierarchy: function () {
+              return parseViewHash(doc.location ? doc.location.hash : '').g || ''
+            },
             getElements: function () {
               var m = mounted[t.id]
               if (m && m.filterConfig && Array.isArray(m.filterConfig.elements)) {
@@ -9453,6 +9752,7 @@
                 var metaInfo = {
                   query: q,
                   sort: typeof opts.getSort === 'function' ? opts.getSort() : { key: '', dir: 'asc' },
+                  hierarchy: parseViewHash(doc.location ? doc.location.hash : '').g || '',
                   total: baseEls.length,
                   matched: matched.length,
                 }
@@ -9572,7 +9872,17 @@
     }
 
     function notifyFilter(filteredElements, query, metaInfo, filterCtx) {
-      var baseMeta = metaInfo || { query: query, sort: { key: '', dir: 'asc' }, total: filteredElements.length, matched: filteredElements.length }
+      var currentAxis = parseViewHash(doc.location ? doc.location.hash : '').g || ''
+      var baseMeta = Object.assign(
+        {
+          query: query,
+          sort: { key: '', dir: 'asc' },
+          total: filteredElements.length,
+          matched: filteredElements.length,
+        },
+        metaInfo || {},
+        { hierarchy: currentAxis },
+      )
       tabs.forEach(function (t) {
         var m = mounted[t.id]
         if (m && !m.failed) {
@@ -17588,6 +17898,11 @@
           scope: activeCfg && activeCfg.scope ? activeCfg.scope : null,
           promote: activeCfg && Array.isArray(activeCfg.promote) ? activeCfg.promote : [],
           sortable: activeCfg ? activeCfg.sortable !== false : true,
+          hierarchy: activeCfg && activeCfg.hierarchy ? activeCfg.hierarchy : null,
+          activeTab: tabs && typeof tabs.current === 'function' ? tabs.current() : '',
+          onHierarchyChange: function () {
+            refresh(activeSearchQuery)
+          },
         },
       )
     }
@@ -18078,6 +18393,8 @@
     renderRail: renderRail,
     renderErrors: renderErrors,
     mountElementTable: mountElementTable,
+    parseViewHash: parseViewHash,
+    buildViewHash: buildViewHash,
     mountElementBadges: mountElementBadges,
     mountElementMiniCards: mountElementMiniCards,
     mountElementCards: mountElementCards,
@@ -18092,6 +18409,7 @@
     renderDocumentView: renderDocumentView,
     buildTree: buildTree,
     resolveParentId: resolveParentId,
+    resolveAxisParent: resolveAxisParent,
     chainOf: chainOf,
     compileChartSeries: compileChartSeries,
     monthAxis: monthAxis,
