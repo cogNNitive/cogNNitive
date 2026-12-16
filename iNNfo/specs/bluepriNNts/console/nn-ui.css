@@ -14126,3 +14126,21 @@ button.proc-artifact-link {
   color: #64748b;
   font-size: var(--nn-text-small);
 }
+
+/* The chosen user, top right (#1637). */
+.nn-navbar-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+}
+
+.nn-navbar-identity-input {
+  width: 9rem;
+  padding: 2px 6px;
+  border: 1px solid var(--nn-border, #d0d0d0);
+  border-radius: 999px;
+  font-size: var(--nn-text-small);
+  background: transparent;
+  color: inherit;
+}

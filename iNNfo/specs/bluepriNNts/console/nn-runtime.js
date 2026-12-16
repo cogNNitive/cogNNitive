@@ -16069,6 +16069,8 @@
         },
       },
     )
+    var identity = buildNavbarIdentity(active)
+    if (identity) target.appendChild(identity)
     if (actionsEl) {
       // Save Changes and the domaiNN folder are ONE section: saving needs a folder, and the
       // folder row only means something as the second half of the save. They are wrapped in
@@ -16132,6 +16134,40 @@
     return !name || name === DEFAULT_REVIEWER_NAME
       ? 'Set your reviewer identifier above: a change must name who proposed it.'
       : ''
+  }
+
+  // The identity a person sees top right (#1637): the chosen user's avatar beside a field
+  // that offers the domaiNN users and still takes free text. The header chip lives in
+  // #nn-feedback-banner, which the shell hides, so this is the visible one. Only a domaiNN
+  // that declares users gets it; every other console keeps the field inside the menu.
+  function buildNavbarIdentity(doc) {
+    if (!doc || !consoleUsers.length) return null
+    var box = doc.createElement('label')
+    box.className = 'nn-navbar-identity'
+    box.setAttribute('data-nn', 'navbar-identity')
+    box.setAttribute('title', 'Who is reviewing: pick a user of this domaiNN or type a name')
+    var input = offerUsers(doc.createElement('input'))
+    input.type = 'text'
+    input.className = 'nn-navbar-identity-input'
+    input.setAttribute('aria-label', 'Your user')
+    input.placeholder = 'Who are you?'
+    function paint() {
+      var name = getReviewerName()
+      input.value = name === DEFAULT_REVIEWER_NAME ? '' : name
+      var old = box.querySelector('.nn-avatar')
+      if (old) old.remove()
+      var user = input.value ? userNamed(input.value) : null
+      if (user) box.insertBefore(renderAvatar(doc, user, 22), input)
+    }
+    input.addEventListener('change', function () {
+      setReviewerName(input.value)
+      paint()
+      var st = doc.__nnConsoleState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    })
+    box.appendChild(input)
+    paint()
+    return box
   }
 
   // The inline field the menu renders above Save: one place to sign, next to the item
