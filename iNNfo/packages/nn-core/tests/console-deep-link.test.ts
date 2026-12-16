@@ -1,8 +1,9 @@
 // @vitest-environment node
 //
 // SCS S1.3: working element deep links. A `#el-<model-qualified id>` hash opens
-// that element's card, switching concept when the current filter hides it. An
-// unknown id is a no-op, and a view-scoped console does nothing.
+// that element's card, revealing it with a notice when the current filter hides it
+// without replacing the active filter. An unknown id is a no-op, and a view-scoped
+// console does nothing.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -87,7 +88,7 @@ describe('console deep links (#el-<id>)', () => {
     expect(env.document.getElementById('el-threat-slimer')!.getAttribute('data-open')).toBe('false')
   })
 
-  it('switches concept when the linked element is filtered out', () => {
+  it('reveals the linked element without replacing the active filter', () => {
     renderShell()
     boot()
     searchBox().value = 'concept:ParanormalThreat'
@@ -97,10 +98,11 @@ describe('console deep links (#el-<id>)', () => {
     env.window.history.replaceState(null, '', '#el-vehicle-ecto-1')
     env.window.dispatchEvent(new env.window.Event('hashchange'))
 
-    expect(searchBox().value).toContain('Vehicle')
+    expect(searchBox().value).toBe('concept:ParanormalThreat')
     const card = env.document.getElementById('el-vehicle-ecto-1')
     expect(card).not.toBeNull()
     expect(card!.getAttribute('data-open')).toBe('true')
+    expect(env.document.body.textContent).toMatch(/outside.*filter/i)
   })
 
   it('is a no-op for an unknown id', () => {

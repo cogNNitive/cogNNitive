@@ -2119,6 +2119,23 @@
       host.appendChild(sWrap)
     }
 
+    var copyLink = el('button', 'nn-facet-btn', 'Copy link')
+    copyLink.type = 'button'
+    copyLink.setAttribute('aria-label', 'Copy filtered link')
+    copyLink.addEventListener('click', function () {
+      var loc = doc.location
+      if (!loc) return
+      var tab = parseViewHash(loc.hash).tab || 'explorer'
+      var sortUpdates =
+        sortState && sortState.key ? { sort: sortState.key, dir: sortState.dir || 'asc' } : null
+      var url =
+        String(loc.href).split('#')[0] + buildViewHash(tab, activeQuery || '', loc.hash, sortUpdates)
+      copyTextToClipboard(doc, url).then(function (copied) {
+        showToast(doc, copied ? 'Link copied.' : 'Could not copy link.', copied ? 'success' : 'error')
+      })
+    })
+    host.appendChild(copyLink)
+
     // 4. Render Active Filter Pills grouped by Boolean Clause (with explicit AND / OR connectors)
     if (activeHost && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
       var schemaConcepts =
@@ -5249,11 +5266,15 @@
       var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
       return { focus: params.get('focus') || '', concept: params.get('concept') || '',
         element: params.get('element') || '', step: params.get('step') || '', from: params.get('from') || '',
-        field: params.get('field') || '', q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
+        field: params.get('field') || '', matrix: params.get('matrix') || '', address: params.get('address') || '',
+        q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
     }
     // The hash a navigation target resolves to. A crumb uses it as its real href, so it can
     // be copied or opened in a new tab and carries the same deep link `go` writes.
     function hashOf(next) {
+      ;['q', 'sort', 'dir'].forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(next, key) && current[key]) next[key] = current[key]
+      })
       if (next.focus) {
         var def = next.field && (schema.concepts || []).find(function (c) { return c.name === next.concept })
         var family = def && def.declaredBy && def.declaredBy.family
@@ -5275,6 +5296,19 @@
     }
     function go(next) {
       var nextHash = hashOf(next)
+      var sameAddress = ['focus', 'concept', 'element', 'step', 'from', 'field', 'matrix'].every(function (key) {
+        return String(next[key] || '') === String(current[key] || '')
+      })
+      if (sameAddress && doc.defaultView && doc.defaultView.history && doc.location.hash !== nextHash) {
+        try {
+          doc.defaultView.history.replaceState(null, '', nextHash)
+          current = next
+          doc.defaultView.dispatchEvent(new doc.defaultView.Event('hashchange'))
+          return
+        } catch {
+          // fall back to hash assignment in restricted contexts
+        }
+      }
       if (doc.location.hash !== nextHash) doc.location.hash = nextHash
       current = next
       render()
@@ -5839,10 +5873,10 @@
       }
     }
     function onHash() { if (String(doc.location.hash || '').indexOf('#navigator') === 0) { current = state(); render() } }
-    if (doc.defaultView) doc.defaultView.addEventListener('hashchange', onHash)
+    if (doc.defaultView) doc.defaultView.addEventListener('nn:hashchange', onHash)
     current = state()
     render()
-    return { onShow: onHash, destroy: function () { if (doc.defaultView) doc.defaultView.removeEventListener('hashchange', onHash) } }
+    return { onShow: onHash, destroy: function () { if (doc.defaultView) doc.defaultView.removeEventListener('nn:hashchange', onHash) } }
   }
 
   function localAlertRows(meta) {
@@ -6281,33 +6315,30 @@
      "#<tab>&q=<encoded query>", "#<tab>", "#q=<encoded query>" or empty. */
   function parseViewHash(hash) {
     var out = { tab: '', q: '' }
-    String(hash || '')
-      .replace(/^#/, '')
-      .split('&')
-      .forEach(function (part) {
-        if (part.indexOf('q=') === 0) {
-          try {
-            out.q = decodeURIComponent(part.slice(2))
-          } catch {
-            out.q = ''
-          }
-        } else if (part.indexOf('path=') === 0) {
-          try {
-            out.path = decodeURIComponent(part.slice(5))
-          } catch {
-            out.path = ''
-          }
-        } else if (part && !out.tab) {
-          out.tab = part
-        }
-      })
+    var parts = String(hash || '').replace(/^#/, '').split('&')
+    if (parts[0] && parts[0].indexOf('=') === -1) out.tab = parts.shift()
+    var params = new URLSearchParams(parts.join('&'))
+    out.q = params.get('q') || ''
+    if (params.has('path')) out.path = params.get('path') || ''
+    out.sort = params.get('sort') || ''
+    out.dir = params.get('dir') === 'desc' ? 'desc' : 'asc'
     return out
   }
 
-  function buildViewHash(tab, query) {
+  function buildViewHash(tab, query, previousHash, updates) {
     var parts = []
     if (tab) parts.push(tab)
-    if (query) parts.push('q=' + encodeURIComponent(query))
+    var raw = String(previousHash || '').replace(/^#/, '').split('&')
+    var previousTab = raw[0] && raw[0].indexOf('=') === -1 ? raw.shift() : ''
+    var params = new URLSearchParams(previousTab === tab ? raw.join('&') : '')
+    Object.keys(updates || {}).forEach(function (key) {
+      if (updates[key]) params.set(key, updates[key])
+      else params.delete(key)
+    })
+    if (query) params.set('q', query)
+    else params.delete('q')
+    var encoded = params.toString().replace(/\+/g, '%20')
+    if (encoded) parts.push(encoded)
     return parts.length ? '#' + parts.join('&') : ''
   }
 
@@ -7069,7 +7100,7 @@
       var id = tabFromHash()
       if (id) select(id, true)
     }
-    if (doc.defaultView) doc.defaultView.addEventListener('hashchange', onHashChange)
+    if (doc.defaultView) doc.defaultView.addEventListener('nn:hashchange', onHashChange)
     showErrors()
     return {
       tabs: tabs,
@@ -7079,7 +7110,7 @@
       select: select,
       notifyFilter: notifyFilter,
       destroy: function () {
-        if (doc.defaultView) doc.defaultView.removeEventListener('hashchange', onHashChange)
+        if (doc.defaultView) doc.defaultView.removeEventListener('nn:hashchange', onHashChange)
         observers.forEach(function (o) {
           o.disconnect()
         })
@@ -8261,14 +8292,14 @@
       if (state.selected) {
         renderFileDetail(byPath[state.selected])
         try {
-          if (doc.location) doc.location.hash = '#files&path=' + encodeURIComponent(state.selected)
+          if (doc.location) doc.location.hash = buildViewHash('files', parseViewHash(doc.location.hash).q, doc.location.hash, { path: state.selected })
         } catch {
           /* file:// may refuse hash writes */
         }
       } else {
         renderDashboard()
         try {
-          if (doc.location) doc.location.hash = '#files'
+          if (doc.location) doc.location.hash = buildViewHash('files', parseViewHash(doc.location.hash).q, doc.location.hash, { path: '' })
         } catch {
           /* ignore */
         }
@@ -8292,14 +8323,7 @@
 
     // Deep link: #files&path=<encoded workspace path>
     function hashPath() {
-      var h = doc.location ? String(doc.location.hash || '') : ''
-      var mm = /(?:^#|&)path=([^&]+)/.exec(h)
-      if (!mm) return ''
-      try {
-        return decodeURIComponent(mm[1])
-      } catch {
-        return ''
-      }
+      return parseViewHash(doc.location ? doc.location.hash : '').path || ''
     }
 
     var onHashPath = function () {
@@ -8312,7 +8336,7 @@
         selectFile('')
       }
     }
-    if (doc.defaultView) doc.defaultView.addEventListener('hashchange', onHashPath)
+    if (doc.defaultView) doc.defaultView.addEventListener('nn:hashchange', onHashPath)
 
     var initial = hashPath()
     if (initial && byPath[initial]) selectFile(initial)
@@ -14099,6 +14123,7 @@
     // Deep-link focus: the element id a `#el-<id>` hash asked to open, consumed
     // once by the next card render and then cleared.
     var focusId = null
+    var linkedOutsideFilter = null
     if (uiState) {
       if (uiState.reviewer) {
         setReviewerName(uiState.reviewer)
@@ -14112,7 +14137,8 @@
     }
     // Model Explorer view mode ('cards' | 'table') and the table sort state.
     var explorerView = 'sheets'
-    var sortState = { key: '', dir: 'asc' }
+    var initialHashState = parseViewHash(active.location ? active.location.hash : '')
+    var sortState = { key: initialHashState.sort, dir: initialHashState.dir }
 
     function draftCountsOf(currentDrafts) {
       var byConcept = {}
@@ -14354,7 +14380,11 @@
 
     // keepTab: the caller already chose the tab (hash navigation), so a
     // changed query must not switch to Explorer.
-    function refresh(query, keepTab) {
+    var pendingHashWrite = null
+    cleanups.push(function () {
+      if (pendingHashWrite !== null && active.defaultView) active.defaultView.clearTimeout(pendingHashWrite)
+    })
+    function refresh(query, keepTab, debounceHash) {
       var queryChanged = query !== undefined && query !== activeSearchQuery
       if (query !== undefined) activeSearchQuery = query
       var currentDrafts = state.store.drafts()
@@ -14407,6 +14437,10 @@
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '')
       }
+      if (linkedOutsideFilter && !filteredElements.some(function (item) { return item.id === linkedOutsideFilter.id })) {
+        filteredElements = filteredElements.concat([linkedOutsideFilter])
+      }
+      linkedOutsideFilter = null
       if (!scopedView && elements.length) {
         renderExplorerToolbar(active, explorerView, function (mode) {
           if (mode === explorerView) return
@@ -14547,17 +14581,28 @@
             ? history
             : null
       if (hist && hist.replaceState && active.location) {
-        var shownTab = tabs ? tabs.current() || tabs.hashTab() : ''
-        var nextHash = buildViewHash(shownTab, activeSearchQuery)
-        if (activeSearchQuery || parseViewHash(active.location.hash).q) {
-          if (nextHash !== active.location.hash) {
-            hist.replaceState(
-              null,
-              '',
-              nextHash || active.location.pathname + active.location.search,
-            )
+        function writeHash() {
+          pendingHashWrite = null
+          if (/^#el-/.test(String(active.location.hash || ''))) return
+          var shownTab = tabs ? tabs.current() || tabs.hashTab() : ''
+          var isExplorer = shownTab === 'explorer' || shownTab === STRUCTURE_VIEW_ID
+          var sortUpdates = isExplorer ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
+          var nextHash = buildViewHash(shownTab, activeSearchQuery, active.location.hash, sortUpdates)
+          if (activeSearchQuery || parseViewHash(active.location.hash).q || (isExplorer && (sortState.key || parseViewHash(active.location.hash).sort))) {
+            if (nextHash !== active.location.hash) {
+              try {
+                hist.replaceState(null, '', nextHash || active.location.pathname + active.location.search)
+              } catch {
+                // ignore history errors in iframe or restricted file:// contexts
+              }
+            }
           }
         }
+        if (pendingHashWrite !== null) active.defaultView.clearTimeout(pendingHashWrite)
+        pendingHashWrite = null
+        if (debounceHash && active.location.protocol === 'file:' && active.defaultView)
+          pendingHashWrite = active.defaultView.setTimeout(writeHash, 250)
+        else writeHash()
       }
 
       var content = active.getElementById('nn-content') || active.getElementById('content')
@@ -14820,7 +14865,7 @@
     var searchBox = active.getElementById('nn-search')
     if (searchBox) {
       listen(searchBox, 'input', function (event) {
-        refresh(event.target && event.target.value ? event.target.value : '')
+        refresh(event.target && event.target.value ? event.target.value : '', false, true)
       })
     }
 
@@ -14878,10 +14923,17 @@
             ? history
             : null
       if (!hist || typeof hist.replaceState !== 'function') return
-      hist.replaceState(null, '', loc.pathname + loc.search)
+      var sortUpdates = sortState.key ? { sort: sortState.key, dir: sortState.dir } : null
+      var restored = activeSearchQuery || sortState.key ? buildViewHash('explorer', activeSearchQuery, '', sortUpdates) : ''
+      try {
+        hist.replaceState(null, '', restored || loc.pathname + loc.search)
+      } catch {
+        // ignore history errors in iframe or restricted file:// contexts
+      }
     }
 
     function onHash() {
+      if (active.defaultView) active.defaultView.dispatchEvent(new active.defaultView.Event('nn:hashchange'))
       var raw = String(active.location ? active.location.hash || '' : '').replace(/^#/, '')
       // Deep link: #el-<model-qualified element id> opens that element's card.
       if (raw.indexOf('el-') === 0) {
@@ -14903,18 +14955,18 @@
           showToast(active, 'The linked element was not found in this console.', 'error')
           return
         }
-        focusId = elemId
         var query = activeSearchQuery
         var visible = filterElements([targetEl], activeSearchQuery, {
           draftsById: {},
           reviewed: {},
         })
         if (!visible.length) {
-          query = 'concept:' + String(targetEl.concept || '')
-          var searchInput = active.getElementById('nn-search')
-          if (searchInput) searchInput.value = query
+          showToast(active, 'The linked element is outside the current filter.', 'info')
         }
+        explorerView = 'sheets'
         if (tabs) tabs.select('explorer', true)
+        focusId = elemId
+        linkedOutsideFilter = targetEl
         refresh(query, true)
         var card = active.getElementById('el-' + elemId)
         if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView()
@@ -14922,7 +14974,10 @@
         return
       }
       var parsed = parseViewHash(active.location ? active.location.hash : '')
-      if (!scopedView && parsed.q !== activeSearchQuery) {
+      var isExplorerHash = parsed.tab === 'explorer' || parsed.tab === STRUCTURE_VIEW_ID
+      var sortChanged = isExplorerHash && (parsed.sort !== sortState.key || parsed.dir !== sortState.dir)
+      if (sortChanged) { sortState.key = parsed.sort; sortState.dir = parsed.dir }
+      if (!scopedView && (parsed.q !== activeSearchQuery || sortChanged)) {
         // Back/forward to an entry with a different query: follow it.
         var box = active.getElementById('nn-search')
         if (box) box.value = parsed.q
