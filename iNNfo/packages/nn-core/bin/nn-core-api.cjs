@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.113.0
+ * Version: 0.114.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -13423,8 +13423,11 @@ function changesetStampOf(nameOrPath) {
   const parsed = parseName(baseOf(nameOrPath));
   if (parsed.kind !== "nn" || parsed.sidecarOf !== void 0) return null;
   if (!/_changes$/i.test(parsed.stem)) return null;
-  const m = STAMP_SUFFIX_RE.exec(parsed.stem.slice(0, -"_changes".length));
-  return m ? { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 } : null;
+  const m = CHANGESET_STEM_SUFFIX_RE.exec(parsed.stem.slice(0, -"_changes".length));
+  if (!m) return null;
+  const sm = CHANGESET_STAMP_RE.exec(m[2]);
+  const qm = CHANGESET_SEQ_RE.exec(m[2]);
+  return sm ? { stamp: sm[1], seq: qm ? Number(qm[1]) : 1 } : null;
 }
 function formatUtcStamp(at) {
   return `${pad(at.getUTCFullYear(), 4)}${pad(at.getUTCMonth() + 1)}${pad(at.getUTCDate())}T${pad(at.getUTCHours())}${pad(at.getUTCMinutes())}${pad(at.getUTCSeconds())}Z`;
@@ -13483,7 +13486,7 @@ function isNNName(nameOrPath) {
 function isSidecarName(nameOrPath) {
   return SIDECAR_PATH_RE.test(nameOrPath);
 }
-var ENTRYPOINT_FILENAME, SPEC_FILENAME, SIDECAR_BLUEPRINT, NN_SUFFIX_RE, SIDECAR_PATH_RE, STAMP_SUFFIX_RE, IGNORED_DIRECTORIES, pad, VERSION_TOKEN_RE, STRUCTURAL_STEM_RE;
+var ENTRYPOINT_FILENAME, SPEC_FILENAME, SIDECAR_BLUEPRINT, NN_SUFFIX_RE, SIDECAR_PATH_RE, STAMP_SUFFIX_RE, CHANGESET_STEM_SUFFIX_RE, CHANGESET_STAMP_RE, CHANGESET_SEQ_RE, IGNORED_DIRECTORIES, pad, VERSION_TOKEN_RE, STRUCTURAL_STEM_RE;
 var init_contract = __esm({
   "iNNfo/packages/nn-core/src/naming/contract.ts"() {
     "use strict";
@@ -13494,6 +13497,9 @@ var init_contract = __esm({
     NN_SUFFIX_RE = /_NN\.md$/i;
     SIDECAR_PATH_RE = /^(.*\.[^./\\]+)_sidecar_NN\.md$/i;
     STAMP_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z)(?:-(\d+))?$/;
+    CHANGESET_STEM_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z(?:[0-9a-f]{8})?(?:-\d+)?)$/;
+    CHANGESET_STAMP_RE = /^(\d{8}T\d{6}Z)/;
+    CHANGESET_SEQ_RE = /-(\d+)$/;
     IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
     pad = (n, width = 2) => String(n).padStart(width, "0");
     VERSION_TOKEN_RE = /_V_\d+-\d+-\d+/i;
@@ -47610,6 +47616,7 @@ var init_schema_resolution = __esm({
   "iNNfo/packages/nn-core/src/console/schema-resolution.ts"() {
     "use strict";
     init_path_guard();
+    init_contract();
     init_parser2();
     init_resolver();
     init_canonical_registry();
@@ -47739,6 +47746,7 @@ var init_console = __esm({
     init_fs();
     init_element_hash();
     init_nature();
+    init_transitions();
     init_domain();
     init_helpers();
   }
@@ -49871,8 +49879,10 @@ async function writeProposedChangeset(rootDir, input) {
   await (0, import_promises12.mkdir)(changesDir, { recursive: true });
   const stamp = formatUtcStamp(input.now ?? /* @__PURE__ */ new Date());
   const prefix = `${fileSegment(workspaceId, "domain")}_${fileSegment(author, "agent")}_${stamp}`;
+  const suffix = changesetIdSuffix(text2);
   for (let seq = 1; seq <= MAX_CHANGESETS_PER_SECOND; seq++) {
-    const fileName = `${prefix}${seq > 1 ? `-${seq}` : ""}_changes_NN.md`;
+    const tail = `${suffix}${seq > 1 ? `-${seq}` : ""}`;
+    const fileName = `${prefix}${tail}_changes_NN.md`;
     const absolutePath = (0, import_node_path19.join)(changesDir, fileName);
     try {
       await (0, import_promises12.writeFile)(absolutePath, text2, { encoding: "utf-8", flag: "wx" });
@@ -49883,11 +49893,15 @@ async function writeProposedChangeset(rootDir, input) {
   }
   throw new Error("Could not allocate a unique changeset file name in changes/");
 }
-var import_node_child_process, import_promises12, import_node_os3, import_node_path19, CHANGES_SPEC_URL, CHANGESET_SPEC_VERSION, MAX_CHANGESETS_PER_SECOND;
+function changesetIdSuffix(text2) {
+  return (0, import_node_crypto5.createHash)("sha256").update(text2, "utf8").digest("hex").slice(0, 8);
+}
+var import_node_child_process, import_node_crypto5, import_promises12, import_node_os3, import_node_path19, CHANGES_SPEC_URL, CHANGESET_SPEC_VERSION, MAX_CHANGESETS_PER_SECOND;
 var init_propose_changeset = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/propose-changeset.ts"() {
     "use strict";
     import_node_child_process = require("node:child_process");
+    import_node_crypto5 = require("node:crypto");
     import_promises12 = require("node:fs/promises");
     import_node_os3 = require("node:os");
     import_node_path19 = require("node:path");
@@ -50426,7 +50440,7 @@ async function evidenceShas(rootDir, evidence, modelFiles = /* @__PURE__ */ new 
       return void 0;
     try {
       const bytes = await (0, import_promises15.readFile)(modelFile ?? (0, import_node_path21.join)(rootDir, filePath));
-      shas.push((0, import_node_crypto5.createHash)("sha256").update(bytes).digest("hex"));
+      shas.push((0, import_node_crypto6.createHash)("sha256").update(bytes).digest("hex"));
     } catch {
       return void 0;
     }
@@ -52557,7 +52571,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         const abs = (0, import_node_path21.join)(rootDir, refPath);
         if (!isInsideRoot(rootDir, abs)) return void 0;
         try {
-          return (0, import_node_crypto5.createHash)("sha256").update((0, import_node_fs11.readFileSync)(abs)).digest("hex");
+          return (0, import_node_crypto6.createHash)("sha256").update((0, import_node_fs11.readFileSync)(abs)).digest("hex");
         } catch {
           return void 0;
         }
@@ -52616,7 +52630,7 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
         change.resolved_target = artifactRel;
         try {
           const bytes = await (0, import_promises15.readFile)((0, import_node_path21.join)(rootDir, artifactRel));
-          const sha256 = (0, import_node_crypto5.createHash)("sha256").update(bytes).digest("hex");
+          const sha256 = (0, import_node_crypto6.createHash)("sha256").update(bytes).digest("hex");
           change.artifact_sha256 = sha256;
           producedArtifacts.push({ path: artifactRel, sha256 });
         } catch {
@@ -52687,13 +52701,13 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
     await lockHandle.release();
   }
 }
-var import_promises15, import_node_fs11, import_node_crypto5, import_node_path21, REVIEW_ORIGINS_KEY, NON_MUTATING_OPS, isNonMutating, SIMPLE_BLUEPRINT_NAME, ANNOTATION_LINE_RE, isEmptyValue;
+var import_promises15, import_node_fs11, import_node_crypto6, import_node_path21, REVIEW_ORIGINS_KEY, NON_MUTATING_OPS, isNonMutating, SIMPLE_BLUEPRINT_NAME, ANNOTATION_LINE_RE, isEmptyValue;
 var init_apply_change = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts"() {
     "use strict";
     import_promises15 = require("node:fs/promises");
     import_node_fs11 = require("node:fs");
-    import_node_crypto5 = require("node:crypto");
+    import_node_crypto6 = require("node:crypto");
     import_node_path21 = require("node:path");
     init_index();
     init_spec();
