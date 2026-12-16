@@ -37692,7 +37692,8 @@ if (typeof window !== 'undefined') {
   // The list row shows what the step IS, not who runs it: the rail node keeps the actor
   // glyph and colour, so the two columns say different things.
   function spineNatureGlyph(step) {
-    if (step && step.stepType === 'decision') return 'question'
+    var t = String((step && step.stepType) || '').trim().toLowerCase()
+    if (t === 'decision') return 'question'
     if (step && step.call) return 'link'
     return 'gear'
   }
