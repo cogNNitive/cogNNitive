@@ -58,7 +58,14 @@ describe('versions at export', () => {
       INNFO_STATE_FILE: join(scratch, 'none.json'),
     })
     const rows = Object.fromEntries(model.meta.versions.blueprints.map((b) => [b.name, b]))
-    assert.deepEqual(Object.keys(rows), ['artifacts', 'changes', 'procedures', 'runs', 'TestLab'])
+    assert.deepEqual(Object.keys(rows), [
+      'artifacts',
+      'changes',
+      'procedures',
+      'runs',
+      'TestLab',
+      'users',
+    ])
     // The changesets follow the changes bluepriNNt: it is listed like any other, once.
     assert.equal(rows.changes.status, 'current')
     assert.equal(rows.changes.adopted, 'V_0-15-0')
@@ -76,6 +83,8 @@ describe('versions at export', () => {
       'topology-order-cancelled',
       'verify-lineage-1',
     ])
+    assert.equal(rows.users.status, 'unlisted')
+    assert.deepEqual(rows.users.models, ['users'])
     assert.equal(rows.TestLab.status, 'unlisted')
     assert.equal(rows.TestLab.pinned, 'V_0-1-0')
     assert.deepEqual(rows.TestLab.models, [

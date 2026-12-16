@@ -2094,16 +2094,14 @@
         badge.textContent = copyBadgeText(origin)
         host.appendChild(badge)
       }
-      // A scoped console shows one view, not the domaiNN, so it skips the glossary.
-      var showVocabulary = !consoleScopeOf(meta)
-      if (parts.length || showVocabulary || origin) {
+      if (parts.length || origin) {
         var infoBtn = doc.createElement('button')
         // The same button as Save Snapshot and Copy AI Prompt, icon only, so the
         // header reads as one family instead of a stray glyph beside the title.
         infoBtn.className = 'nn-navbar-action-btn nn-navbar-info-btn'
         infoBtn.type = 'button'
         infoBtn.setAttribute('aria-label', 'Domain info')
-        infoBtn.setAttribute('title', 'About this domain: template, version and vocabulary')
+        infoBtn.setAttribute('title', 'About this domain: template, version and export copy')
         infoBtn.innerHTML = '<span class="nn-btn-icon">' + UI.icon('info', 15) + '</span>'
 
         var popover = doc.createElement('div')
@@ -2136,8 +2134,6 @@
               '<div><strong>Uncommitted:</strong> ' + escapeHtml(origin.dirty) + '</div>',
             )
         }
-        if (showVocabulary) popoverLines.push(vocabularyLegendHtml())
-        popoverLines.push(upgradeContractNoteHtml())
         popover.innerHTML = popoverLines.join('')
 
         infoBtn.addEventListener('click', function (ev) {
@@ -6923,7 +6919,7 @@
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'structure', 'map', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'structure', 'map', 'users', 'versions']
 
   // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
@@ -6944,6 +6940,8 @@
     milestone: 'tag',
     'git-commit': 'git-branch',
     alerts: 'bell',
+    user: 'user',
+    users: 'user',
   }
 
   // Returns '' when valid, otherwise a message naming the view id and field.
@@ -7248,8 +7246,9 @@
     })
   }
 
-  // Translates the iNNfo vocabulary for a newcomer. It lives in the header's info
-  // popover: a permanent line under the tabs cost every tab a row of chrome.
+  // Translates the iNNfo vocabulary for a newcomer. It lives in the Versions tab,
+  // beside the upgrade contract: both explain the domain in one place, and the
+  // header's info popover stays focused on the copy that produced this file.
   var VOCABULARY_LEGEND = [
     ['bluepriNNt', 'the template a model follows'],
     ['concept', 'a type of card'],
@@ -7259,7 +7258,8 @@
 
   // The upgrade contract, in one line. Someone looking at a domain is wondering
   // whether their work survives an upgrade; the answer is short enough to sit
-  // under the version it applies to, and the full page is one link away.
+  // under the version it applies to in the Versions tab, and the full page is
+  // one link away.
   var UPGRADE_CONTRACT_URL =
     'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'
 
@@ -8567,6 +8567,16 @@
         external: true,
         source: 'built-in',
         mount: mountAlerts,
+      })
+    }
+    if (summaryModels(meta).length > 0) {
+      views.push({
+        id: 'users',
+        title: 'Users',
+        icon: 'user',
+        order: 49,
+        tone: 'core',
+        panelId: 'nn-tab-users',
       })
     }
     if (meta && meta.versions && typeof meta.versions === 'object') {
@@ -12276,6 +12286,92 @@
     file: 'The installation record given at export time.',
   }
 
+
+  // ---- Users tab: who curates this domaiNN and how to add them ---------------------
+  // Users are ordinary kNNowledge elements of the core `users` bluepriNNt (concept
+  // `User`: slug = username, name = display name, role, avatar, steward_of). An empty
+  // tab explains the model and hands over a prompt to paste into the AI, because the
+  // console does not create users by itself.
+  var USERS_ADD_PROMPT =
+    'Create the users of this domaiNN as a kNNowledge document of the users bluepriNNt ' +
+    '(one User element per person, slug = username). For each user set role ' +
+    '(admin or member), steward_of (the document ids, model@element addresses or ' +
+    'blueprint:<name> they curate) and, optionally, a domaiNN-relative avatar path to a ' +
+    'PNG, JPEG, GIF or WebP image of at most 48 KB. Use the nn-innfo skill and the ' +
+    'users blueprint spec; do not edit the console or the tokens by hand.'
+
+  function renderUsersView(doc, meta, model, elements) {
+    var host = doc.getElementById('nn-tab-users')
+    if (!host) return
+    host.innerHTML = ''
+    var root = el('div', 'nn-users-view')
+    var users = usersOf(Array.isArray(elements) ? elements : [])
+    if (!users.length) {
+      var empty = el('section', 'nn-users-empty')
+      empty.appendChild(el('h3', null, 'No users yet'))
+      empty.appendChild(
+        el(
+          'p',
+          'nn-users-hint',
+          'A domaiNN declares its users as ordinary kNNowledge: one User element per person in a ' +
+            'document of the core users bluepriNNt. The console uses them for the reviewer identity, ' +
+            'attribution on changes and runs, avatars, stewardship and the My content filter. ' +
+            'Users are declarative only: they grant and enforce nothing.',
+        ),
+      )
+      var how = el('ul', 'nn-users-how')
+      ;[
+        'Add a document of the users bluepriNNt to this domaiNN (kNNNowledge/users_NN.md) with one User element per person.',
+        'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
+        'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the console shows initials.',
+        'Export the console again to see the users here and pick one in the top bar.',
+      ].forEach(function (line) {
+        how.appendChild(el('li', null, line))
+      })
+      empty.appendChild(how)
+      empty.appendChild(
+        el(
+          'p',
+          'nn-users-hint',
+          'Ask the AI to create them for you. Paste this prompt into your AI session:',
+        ),
+      )
+      var pre = el('pre', 'nn-users-prompt', USERS_ADD_PROMPT)
+      pre.setAttribute('data-nn', 'users-prompt')
+      empty.appendChild(pre)
+      root.appendChild(empty)
+      host.appendChild(root)
+      return
+    }
+    var head = el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.')
+    root.appendChild(head)
+    var grid = el('div', 'nn-users-grid')
+    users.forEach(function (u) {
+      var card = el('article', 'nn-users-card')
+      card.setAttribute('data-nn-user', u.username)
+      var avatar = renderAvatar(doc, u, 44)
+      avatar.classList.add('nn-users-card-avatar')
+      card.appendChild(avatar)
+      var body = el('div', 'nn-users-card-body')
+      body.appendChild(el('h4', 'nn-users-card-name', u.name || u.username))
+      body.appendChild(el('p', 'nn-users-card-username', '@' + u.username))
+      var role = el('span', 'nn-users-card-role', u.role || 'member')
+      body.appendChild(role)
+      var stewards = u.stewardOf || []
+      body.appendChild(
+        el(
+          'p',
+          'nn-users-card-hint',
+          stewards.length ? 'Curates: ' + stewards.join(', ') : 'No area declared',
+        ),
+      )
+      card.appendChild(body)
+      grid.appendChild(card)
+    })
+    root.appendChild(grid)
+    host.appendChild(root)
+  }
+
   function renderVersionsView(doc, meta) {
     if (!(meta && meta.versions && typeof meta.versions === 'object')) return
     var host = doc.getElementById('nn-tab-versions')
@@ -12378,6 +12474,11 @@
     check.appendChild(doc.createTextNode(' to compare with the latest cogNNitive release.'))
     inst.appendChild(check)
     root.appendChild(inst)
+
+    var about = el('section', 'nn-versions-section nn-versions-about')
+    about.appendChild(el('h3', null, 'About this domaiNN'))
+    about.innerHTML += vocabularyLegendHtml() + upgradeContractNoteHtml()
+    root.appendChild(about)
     host.appendChild(root)
   }
 
@@ -17395,6 +17496,7 @@
     })
     renderMetamodelView(active, schema, matrices, elements)
     renderSummaryView(active, model, schema, meta)
+    renderUsersView(active, meta, model, elements)
     renderVersionsView(active, meta)
     renderMapView(active, model, schema, meta)
 

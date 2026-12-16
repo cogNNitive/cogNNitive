@@ -175,3 +175,177 @@
 .nn-procedure-tree-view .ptv-pending-inbox {
   margin: 0;
 }
+
+/* Blueprint procedures: listed from schema.procedures when the export carries no
+   procedure graph yet (a domaiNN right after installing its blueprint). */
+.nn-procedure-tree-view .ptv-blueprint-procedures {
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-radius: var(--nn-radius, 8px);
+  background: var(--nn-surface, #fff);
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.nn-procedure-tree-view .ptv-blueprint-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nn-muted, #71717a);
+}
+
+.nn-procedure-tree-view .ptv-blueprint-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nn-procedure-tree-view .ptv-blueprint-item {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nn-procedure-tree-view .ptv-blueprint-name {
+  font-weight: 600;
+  color: var(--nn-text, #0a0a0a);
+}
+
+.nn-procedure-tree-view .ptv-blueprint-path,
+.nn-procedure-tree-view .ptv-blueprint-source {
+  font-size: 12px;
+  color: var(--nn-muted, #71717a);
+}
+
+.nn-procedure-tree-view .ptv-blueprint-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--nn-muted, #71717a);
+}
+
+/* ---------- Home: Graph and Tree tabs (procedure call hierarchy) ---------- */
+.nn-procedure-tree-view .ptv-home-section {
+  min-width: 0;
+}
+
+.nn-procedure-tree-view .ptv-graph-host {
+  position: relative;
+  width: 100%;
+  min-height: 200px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-radius: var(--nn-radius, 8px);
+  background: var(--nn-surface, #fff);
+  overflow: auto;
+}
+
+.nn-procedure-tree-view .ptv-graph-host svg {
+  display: block;
+  width: 100%;
+}
+
+.nn-procedure-tree-view .ptv-graph-fallback-node {
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 12px;
+  margin: 6px;
+  border-radius: 7px;
+  border: 1px solid var(--nn-concept-8, #6366f1);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-text, #0a0a0a);
+  cursor: pointer;
+}
+
+.nn-procedure-tree-view .ptv-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-radius: var(--nn-radius, 8px);
+  background: var(--nn-surface, #fff);
+  padding: 10px;
+}
+
+.nn-procedure-tree-view .ptv-tree-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nn-procedure-tree-view .ptv-tree-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: calc(var(--ptv-depth, 0) * 20px);
+}
+
+.nn-procedure-tree-view .ptv-tree-node {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-text, #0a0a0a);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.nn-procedure-tree-view .ptv-tree-node:hover,
+.nn-procedure-tree-view .ptv-tree-node:focus-visible {
+  border-color: var(--nn-concept-8, #6366f1);
+}
+
+.nn-procedure-tree-view .ptv-tree-node:focus-visible {
+  outline: 2px solid var(--nn-focus, #2563eb);
+  outline-offset: 1px;
+}
+
+.nn-procedure-tree-view .ptv-tree-name {
+  font-weight: 600;
+}
+
+.nn-procedure-tree-view .ptv-tree-meta {
+  font-size: 12px;
+  color: var(--nn-muted, #71717a);
+}
+
+.nn-procedure-tree-view .ptv-tree-summary {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--nn-muted, #71717a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.nn-procedure-tree-view .ptv-tree-call {
+  border-style: dashed;
+  background: var(--nn-surface-2, #f4f4f5);
+}
+
+.nn-procedure-tree-view .ptv-tree-call-step {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nn-concept-8, #6366f1);
+}
+
+.nn-procedure-tree-view .ptv-tree-call-unresolved {
+  cursor: default;
+  color: var(--nn-muted, #71717a);
+}
+
+.nn-procedure-tree-view .ptv-tree-call-repeat .ptv-tree-call {
+  opacity: 0.75;
+}
