@@ -197,6 +197,31 @@ describe('TestLab coverage domain fixtures', () => {
     assert.deepEqual(done, ['open-the-domain-console', 'enable-review-mode', 'open-element-1b'])
   })
 
+  it('ships a procedure call family so Graph and Tree draw a real hierarchy', () => {
+    const model = modelOf(read('domaiNN_console.html'))
+    const caller = (model.procedureGraphs ?? []).find((e) =>
+      String(e.file).includes('procedure_calls'),
+    )
+    assert.ok(caller, 'the call family procedure is exported')
+    assert.equal(caller.graph.procedure.slug, 'testlab-procedure-calls')
+    const calls = Object.values(caller.graph.steps)
+      .filter((step) => step.call)
+      .map((step) => step.call)
+    assert.deepEqual(calls, [
+      'testlab-guided-verification',
+      'review-proposal-pipeline',
+      'topology-cycle-retry',
+    ])
+    // Every call names a sibling procedure of the same folder, the rule the view resolves.
+    const slugs = new Set(
+      (model.procedureGraphs ?? [])
+        .filter((e) => String(e.file).startsWith('kNNowledge/'))
+        .map((e) => e.graph && e.graph.procedure && e.graph.procedure.slug)
+        .filter(Boolean),
+    )
+    for (const call of calls)
+      assert.ok(slugs.has(call), `${call} resolves to a kNNowledge procedure`)
+  })
   it('narrates the admin -> reviewer intake chain with every modification case', () => {
     const model = read('kNNowledge/TestLab_intake_TestLab_NN.md')
     const FIELDS = [
