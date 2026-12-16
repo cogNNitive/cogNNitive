@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import {
   DEFAULT_MAX_ATTEMPTS,
@@ -12,6 +14,7 @@ import {
   guardOf,
   holderOf,
   loadChangeLog,
+  parseKnowledge,
   inputSlugOf,
   procedureIdOf,
   unresolvedSlots,
@@ -20,6 +23,7 @@ import type { ChangeItem, RunState, StepRow } from '@cognnitive/nn-core'
 import { applyChange } from './apply-change.js'
 import { writeProposedChangeset } from './propose-changeset.js'
 import { findKnowledgeFile } from './spec.js'
+import { isInsideRoot } from './path-guard.js'
 import { artifactRowChange, stageOutputs, writeOutputs } from './run-outputs.js'
 import { artifactFileRev, artifactPathCandidate, resolveArtifactPath } from './artifact-path.js'
 import { loadDeclarations } from './domain-index.js'
@@ -928,6 +932,7 @@ async function plan(
       // run model pins what the change log says it is now.
       const kind = f.graph.artifacts[field]!.kind
       let elementRev: string | undefined
+      let existingElement = false
       if (kind === 'element') {
         const address =
           text(args['value']) ??
@@ -949,10 +954,25 @@ async function plan(
             { artifact: field, address },
           )
         elementRev = elementLiveRev(loadChangeLog(root), address)
-        if (!elementRev)
+        existingElement = elementRev !== undefined
+        if (!elementRev) {
+          const model = address.slice(0, at)
+          const element = address.slice(at + 1)
+          const directPath = resolve(root, `${model}_NN.md`)
+          const modelPath =
+            (await findKnowledgeFile(root, model)) ??
+            (isInsideRoot(root, directPath) && existsSync(directPath) ? directPath : null)
+          if (modelPath) {
+            const modelDoc = parseKnowledge(await readFile(modelPath, 'utf-8'))
+            existingElement = modelDoc.elements
+              .entries()
+              .some(([, elements]) => elements.some((candidate) => candidate.slug === element))
+          }
+        }
+        if (!existingElement)
           return fail(
             'ARTIFACT_NOT_RECORDED',
-            `No applied change records element "${address}"; write it with a change before recording the artifact.`,
+            `Element "${address}" is not present in the model and has no applied change record.`,
             { artifact: field, address },
           )
       }
@@ -1011,7 +1031,9 @@ async function plan(
         step,
         changes: [
           artifactRowChange(run.id, field, {
-            status,
+            // A successful model query is the verification for a pre-existing element: it
+            // exists in the authored model, even though no change log can establish origin.
+            status: existingElement && status === 'produced' ? 'validated' : status,
             ...(effectiveValue !== undefined ? { value: effectiveValue } : {}),
             ...(kind === 'element' && elementRev !== undefined ? { rev: elementRev } : {}),
             ...(kind === 'file' && fileRevValue !== undefined ? { rev: fileRevValue } : {}),

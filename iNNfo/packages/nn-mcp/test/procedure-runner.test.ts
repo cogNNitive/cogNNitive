@@ -581,6 +581,33 @@ describe('procedure_record', SLOW, () => {
     })
   })
 
+  it('records an existing element artifact from a model with no change history', async () => {
+    writeFileSync(
+      join(root, 'procedures', 'existing-element_procedures_NN.md'),
+      `---\nlevel: 3\nparent_spec:\n  name: "procedures_V_0-6-0"\n  url: "https://example.invalid/procedures/spec_NN.md"\nknowledge_version: "V_1-0-0"\ntitle: "Existing Element"\n---\n\n# NN Procedure\n\n## NN Procedure: Existing Element\nslug:: existing-element\n\n### NN Step: Return Program\nslug:: return-program\nstep_type:: task\nexecutor:: agent\noutput:: @program\n\n# NN Artifact\n\n## NN Artifact: Program\nslug:: program\nkind:: element\nat:: existing-model@brightwater-cooperative\n`,
+    )
+    writeFileSync(
+      join(root, 'existing-model_NN.md'),
+      `---\nlevel: 3\nparent_spec:\n  name: "example"\n  url: "https://example.invalid/spec_NN.md"\nknowledge_version: "V_0-2-0"\ntitle: "Existing Model"\n---\n\n# NN Program\n\n## NN Program: Brightwater Cooperative\nslug:: brightwater-cooperative\n`,
+    )
+    ok(await procedureStart(root, { procedure: 'existing-element', params: {}, run: 'existing' }))
+    ok(await procedureRecord(root, { run: 'existing', action: 'start' }))
+    const recorded = await procedureRecord(root, {
+      run: 'existing',
+      action: 'artifact',
+      fact: 'produced',
+      field: 'program',
+      value: 'existing-model@brightwater-cooperative',
+    })
+    expect(recorded).toMatchObject({ ok: true })
+    expect(
+      ok(await procedureRecord(root, { run: 'existing', action: 'complete' })).state,
+    ).toMatchObject({
+      currentStep: null,
+      canComplete: true,
+    })
+  })
+
   it('refuses facts the fold forbids, each with a stable code, and writes nothing', async () => {
     ok(await startReview())
     const refuse = async (args: Record<string, unknown>, code: string) => {
