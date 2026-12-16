@@ -14099,7 +14099,7 @@ button.proc-artifact-link {
   align-items: center;
   gap: 10px;
   margin: 6px 0;
-  font-size: 0.8rem;
+  font-size: var(--nn-text-small);
 }
 .nn-my-content-banner {
   display: inline-flex;
@@ -14124,5 +14124,5 @@ button.proc-artifact-link {
 .nn-my-content-hidden,
 .nn-element-empty-hidden {
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: var(--nn-text-small);
 }
