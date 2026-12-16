@@ -476,6 +476,17 @@ describe('procedure_state', SLOW, () => {
 })
 
 describe('procedure_record', SLOW, () => {
+  async function installExistingElementFixture(): Promise<void> {
+    writeFileSync(
+      join(root, 'procedures', 'existing-element_procedures_NN.md'),
+      `---\nlevel: 3\nparent_spec:\n  name: "procedures_V_0-6-0"\n  url: "https://example.invalid/procedures/spec_NN.md"\nknowledge_version: "V_1-0-0"\ntitle: "Existing Element"\n---\n\n# NN Procedure\n\n## NN Procedure: Existing Element\nslug:: existing-element\n\n### NN Step: Return Program\nslug:: return-program\nstep_type:: task\nexecutor:: agent\noutput:: @program\n\n# NN Artifact\n\n## NN Artifact: Program\nslug:: program\nkind:: element\nat:: existing-model@brightwater-cooperative\n`,
+    )
+    writeFileSync(
+      join(root, 'existing-model_NN.md'),
+      `---\nlevel: 3\nparent_spec:\n  name: "example"\n  url: "https://example.invalid/spec_NN.md"\nknowledge_version: "V_0-2-0"\ntitle: "Existing Model"\n---\n\n# NN Program\n\n## NN Program: Brightwater Cooperative\nslug:: brightwater-cooperative\n`,
+    )
+  }
+
   it('runs a decision procedure end to end and closes a citable run', async () => {
     ok(await startReview())
     ok(await procedureRecord(root, { run: 'r1', action: 'start', actor: 'bot' }))
@@ -582,14 +593,7 @@ describe('procedure_record', SLOW, () => {
   })
 
   it('records an existing element artifact from a model with no change history', async () => {
-    writeFileSync(
-      join(root, 'procedures', 'existing-element_procedures_NN.md'),
-      `---\nlevel: 3\nparent_spec:\n  name: "procedures_V_0-6-0"\n  url: "https://example.invalid/procedures/spec_NN.md"\nknowledge_version: "V_1-0-0"\ntitle: "Existing Element"\n---\n\n# NN Procedure\n\n## NN Procedure: Existing Element\nslug:: existing-element\n\n### NN Step: Return Program\nslug:: return-program\nstep_type:: task\nexecutor:: agent\noutput:: @program\n\n# NN Artifact\n\n## NN Artifact: Program\nslug:: program\nkind:: element\nat:: existing-model@brightwater-cooperative\n`,
-    )
-    writeFileSync(
-      join(root, 'existing-model_NN.md'),
-      `---\nlevel: 3\nparent_spec:\n  name: "example"\n  url: "https://example.invalid/spec_NN.md"\nknowledge_version: "V_0-2-0"\ntitle: "Existing Model"\n---\n\n# NN Program\n\n## NN Program: Brightwater Cooperative\nslug:: brightwater-cooperative\n`,
-    )
+    await installExistingElementFixture()
     ok(await procedureStart(root, { procedure: 'existing-element', params: {}, run: 'existing' }))
     ok(await procedureRecord(root, { run: 'existing', action: 'start' }))
     const recorded = await procedureRecord(root, {
@@ -606,6 +610,37 @@ describe('procedure_record', SLOW, () => {
       currentStep: null,
       canComplete: true,
     })
+  })
+
+  it('refuses an element artifact whose slug is absent from the model', async () => {
+    await installExistingElementFixture()
+    ok(await procedureStart(root, { procedure: 'existing-element', params: {}, run: 'absent' }))
+    ok(await procedureRecord(root, { run: 'absent', action: 'start' }))
+    expect(
+      await procedureRecord(root, {
+        run: 'absent',
+        action: 'artifact',
+        fact: 'produced',
+        field: 'program',
+        value: 'existing-model@missing-program',
+      }),
+    ).toMatchObject({ ok: false, code: 'ARTIFACT_NOT_RECORDED' })
+  })
+
+  it('keeps produced status for an element with a change-log origin', async () => {
+    await installExistingElementFixture()
+    ok(await procedureStart(root, { procedure: 'existing-element', params: {}, run: 'origin' }))
+    ok(await procedureRecord(root, { run: 'origin', action: 'start' }))
+    const recorded = ok(
+      await procedureRecord(root, {
+        run: 'origin',
+        action: 'artifact',
+        fact: 'produced',
+        field: 'program',
+        value: 'origin@return-program',
+      }),
+    )
+    expect(recorded.state.artifacts.program.status).toBe('produced')
   })
 
   it('refuses facts the fold forbids, each with a stable code, and writes nothing', async () => {

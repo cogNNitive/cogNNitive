@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import {
   DEFAULT_MAX_ATTEMPTS,
@@ -933,6 +932,7 @@ async function plan(
       const kind = f.graph.artifacts[field]!.kind
       let elementRev: string | undefined
       let existingElement = false
+      let verifiedByModelLookup = false
       if (kind === 'element') {
         const address =
           text(args['value']) ??
@@ -964,9 +964,10 @@ async function plan(
             (isInsideRoot(root, directPath) && existsSync(directPath) ? directPath : null)
           if (modelPath) {
             const modelDoc = parseKnowledge(await readFile(modelPath, 'utf-8'))
-            existingElement = modelDoc.elements
-              .entries()
-              .some(([, elements]) => elements.some((candidate) => candidate.slug === element))
+            verifiedByModelLookup = [...modelDoc.elements].some(([, elements]) =>
+              elements.some((candidate) => candidate.slug === element),
+            )
+            existingElement = verifiedByModelLookup
           }
         }
         if (!existingElement)
@@ -1033,7 +1034,7 @@ async function plan(
           artifactRowChange(run.id, field, {
             // A successful model query is the verification for a pre-existing element: it
             // exists in the authored model, even though no change log can establish origin.
-            status: existingElement && status === 'produced' ? 'validated' : status,
+            status: verifiedByModelLookup && status === 'produced' ? 'validated' : status,
             ...(effectiveValue !== undefined ? { value: effectiveValue } : {}),
             ...(kind === 'element' && elementRev !== undefined ? { rev: elementRev } : {}),
             ...(kind === 'file' && fileRevValue !== undefined ? { rev: fileRevValue } : {}),
