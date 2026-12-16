@@ -49,6 +49,7 @@ const MAP = {
   BLANK_SPEC_CONTENT: 'bluepriNNts/blank/spec_NN.md',
   PROCEDURES_SPEC_CONTENT: 'bluepriNNts/procedures/spec_NN.md',
   RUNS_SPEC_CONTENT: 'bluepriNNts/runs/spec_NN.md',
+  USERS_SPEC_CONTENT: 'bluepriNNts/users/spec_NN.md',
   SOURCES_SPEC_CONTENT: 'bluepriNNts/sources/spec_NN.md',
   ARTIFACTS_SPEC_CONTENT: 'bluepriNNts/artifacts/spec_NN.md',
   SIDECAR_SPEC_CONTENT: 'bluepriNNts/sidecar/spec_NN.md',

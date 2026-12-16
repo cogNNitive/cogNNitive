@@ -70,6 +70,7 @@ const CORE_NAMES = new Set([
   'artifacts',
   'procedures',
   'runs',
+  'users',
   'blank',
 ])
 

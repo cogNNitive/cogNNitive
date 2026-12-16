@@ -126,4 +126,8 @@ describe('the core tier and the distributed core bluepriNNts stay in parity', ()
     expect(DOMAIN_CORE_BLUEPRINTS as readonly string[]).not.toContain('executions')
     expect(planDomainScaffold({ name: 'Fresh' }).dirs).not.toContain('executions')
   })
+
+  it('installs users in DOMAIN_CORE_BLUEPRINTS', () => {
+    expect(DOMAIN_CORE_BLUEPRINTS as readonly string[]).toContain('users')
+  })
 })

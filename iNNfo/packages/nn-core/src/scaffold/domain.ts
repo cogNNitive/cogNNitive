@@ -39,6 +39,7 @@ export const DOMAIN_CORE_BLUEPRINTS = [
   'artifacts',
   'procedures',
   'runs',
+  'users',
   'blank',
 ] as const
 
