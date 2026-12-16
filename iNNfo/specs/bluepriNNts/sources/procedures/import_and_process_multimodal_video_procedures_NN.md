@@ -3,255 +3,187 @@ level: 3
 parent_spec:
   name: "procedures_V_0-13-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-3-0"
+knowledge_version: "V_0-4-0"
 title: "Multimodal Video Source Import & Processing Procedure"
+slots:
+  - name: import_dir
+    kind: value
+    required: false
+    default: "sources/import"
+    type: string
+    label: Import directory
+    description: Domain-relative folder scanned for raw video recordings without companion transcripts.
 ---
 
->
-> **Experimental External Ingestion**: Audio extraction, speech-to-text transcription, and keyframe slide OCR are external helper processes assisted by the AI agent or user environment. cogNNitive natively manages the resulting normalized Markdown and provenance tracing.
+> **Experimental External Ingestion**: Audio extraction (ffmpeg), speech-to-text transcription (ASR), and keyframe slide OCR are external helper processes assisted by the AI agent or user environment. cogNNitive natively manages run outputs, human review, sidecar provenance in `sources/import/`, and model changesets.
 
 # NN Procedure
 
 ## NN Procedure: Import and Process Multimodal Video
 slug:: import-and-process-multimodal-video
 short_name:: Import and process video
-summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
+category:: ingestion
+summary:: Discover and deduplicate video recordings, extract audio and keyframes, align speech transcripts with slide OCR in run outputs, require human approval, cognitivize sidecars in sources/import/, and bind citations via changeset.
+tags:: [procedure, sources, video, multimodal, asr, ocr, sidecar]
 
-Covers one batch of video recordings or screencasts from the import folder to a multimodal Markdown source cited in the domain model. It does not cover the external tooling that decodes, transcribes and reads the frames, and it does not cover model edits beyond the `sources::` citations. It starts when video files sit in the import folder without a transcript or a visual summary.
+Covers one batch of video recordings or screencasts from `{import_dir}` to validated kNNowledge models citing their aligned multimodal transcripts. It does not cover installing external media decoders or editing domain models beyond `sources::` citations. A run starts when raw video files sit in `{import_dir}` without companion Markdown transcripts.
 
 ### NN Step: Discover Raw Video Files
 slug:: discover-raw-video-files
 step_type:: task
-next:: @verify-and-deduplicate-video-sources
-input:: sources/import/
+next:: @deduplicate-video-sources
+input:: {import_dir}
 output:: @unprocessed-video-list
-output_status:: verified
-tool:: @command-line-interface
+tool:: @ai-agent
 executor:: agent
-scope:: internal
-Scan `sources/import/` and the drop folders for `.mp4`, `.mkv`, `.webm` and `.mov` files with no transcript and no visual summary.
 
-### NN Step: Verify and Deduplicate Video Sources
-slug:: verify-and-deduplicate-video-sources
+Scan `{import_dir}` for `.mp4`, `.mkv`, `.webm`, and `.mov` files lacking a companion Markdown transcript, and record their paths and SHA-256 hashes in the run outputs.
+
+### NN Step: Deduplicate Video Sources
+slug:: deduplicate-video-sources
 step_type:: decision
-next:: @extract-audio-and-key-visual-slides
-decision:: whether the queue holds any video that is not already registered by SHA-256 in sources/nn/
+decision:: Does the discovered video list hold any recording whose SHA-256 is not already recorded in a sidecar under sources/?
+next:: [has-new → @extract-audio-and-keyframes, none-new → @close-empty-video-batch]
 input:: @unprocessed-video-list
-output:: @verified-video-ingestion-queue
-output_status:: verified
-tool:: @command-line-interface
+tool:: @ai-agent
 executor:: agent
-scope:: internal
-Hash each video with SHA-256. A video is new when no normalized source in `sources/nn/` already carries its hash. Only the new videos enter the processing queue.
 
-### NN Step: Extract Audio and Key Visual Slides
-slug:: extract-audio-and-key-visual-slides
+Compare each video's SHA-256 against existing `_sidecar_NN.md` records under `sources/`. Record `has-new` when at least one unseen recording remains, or `none-new` to stop cleanly.
+
+### NN Step: Extract Audio and Keyframes
+slug:: extract-audio-and-keyframes
 step_type:: task
-next:: @transcribe-speech-and-ocr-slides
-input:: @verified-video-ingestion-queue
-output:: @extracted-audio-and-keyframe-images
-output_status:: verified
+next:: @transcribe-and-ocr-video
+input:: @unprocessed-video-list
+output:: @extracted-media-tracks
 tool:: @media-processing-tool
 executor:: agent
-scope:: external
-Extract the audio track to 16 kHz mono WAV. Extract the key visual slides, or the scene changes that mark each chapter.
+
+Extract the 16 kHz mono WAV audio track and chapter/slide keyframes for each queued video into `runs/{run}/outputs/extracted-media-tracks/`. Leave `{import_dir}` untouched at this step.
 
 ### NN Step: Transcribe Speech and OCR Slides
-slug:: transcribe-speech-and-ocr-slides
+slug:: transcribe-and-ocr-video
 step_type:: task
-next:: @stage-consolidated-multimodal-document
-input:: @extracted-audio-and-keyframe-images
-output:: @consolidated-transcript-and-visual-text
-output_status:: verified
+next:: @review-video-synthesis
+input:: @extracted-media-tracks
+output:: @multimodal-transcript-draft
 tool:: @multimodal-extraction-engine
 executor:: agent
-scope:: external
-Transcribe the audio track with speech-to-text. OCR the extracted keyframes. Align both so that each transcript passage carries its slide summary.
+max_attempts:: 3
 
-### NN Step: Stage Consolidated Multimodal Document
-slug:: stage-consolidated-multimodal-document
-step_type:: task
-next:: @normalize-multimodal-source-with-media-link
-input:: @consolidated-transcript-and-visual-text
-output:: @staged-multimodal-import-files
-output_status:: verified
-tool:: @file-editor
-executor:: agent
-scope:: internal
-Write the Markdown document into `sources/import/` under the base name of the source video. That shared base name pairs the document with its companion media.
+Transcribe the extracted audio with speech-to-text, run OCR on keyframe slides, and align both into a timestamped Markdown draft inside `runs/{run}/outputs/multimodal-transcript-draft/`.
 
-### NN Step: Normalize Multimodal Source with Media Link
-slug:: normalize-multimodal-source-with-media-link
-step_type:: task
-next:: @bind-video-source-to-target-entity
-input:: @staged-multimodal-import-files
-output:: @normalized-markdown-sources
-output_status:: verified
-tool:: @nn-trannsform-scanner
-executor:: agent
-scope:: internal
-Run the nn-trannsform scanner over the staged files. It writes `sources/nn/` Markdown with a `media_file` companion link and provenance frontmatter.
+### NN Step: Review Video Synthesis
+slug:: review-video-synthesis
+step_type:: decision
+decision:: Is the aligned video transcript and slide synthesis faithful enough to stage as a citable source?
+next:: [approve → @stage-and-cognitivize-video, revise → @transcribe-and-ocr-video, reject → @close-empty-video-batch]
+input:: @multimodal-transcript-draft
+tool:: @console
+executor:: human
 
-### NN Step: Bind Video Source to Target Entity
-slug:: bind-video-source-to-target-entity
-step_type:: task
-next:: @validate-target-model
-input:: @normalized-markdown-sources
-output:: @updated-domain-model
-output_status:: verified
-tool:: @file-editor
-executor:: agent
-scope:: internal
-Cite the normalized source in the `sources::` field of its target element, such as Procedures, Training or Documentation.
+Review the aligned transcript and slide notes in the run outputs against the recording. Record `approve` to stage and cognitivize, `revise` to correct extraction gaps, or `reject` to close without staging. This review is performed by the DomaiNN Maintainer.
 
-### NN Step: Validate Target Model
-slug:: validate-target-model
+### NN Step: Stage and Cognitivize Video Source
+slug:: stage-and-cognitivize-video
 step_type:: task
-input:: @updated-domain-model
-output:: @verified-target-domain-model
-output_status:: verified
+next:: @bind-video-citations
+input:: @multimodal-transcript-draft
+output:: @cognitivized-video-sources
 tool:: @nn-mcp
 executor:: agent
-scope:: internal
-Validate the updated model so that every reference resolves.
 
-# NN index
+Write each approved multimodal Markdown document into `{import_dir}` under the source video's base name, then call `cognitivize` to generate co-located `_sidecar_NN.md` provenance linking the companion media file.
 
-* [[Work]]
-* [[Artifact]]
-* [[Tools]]
-* [[Roles]]
+### NN Step: Bind Video Citations
+slug:: bind-video-citations
+step_type:: task
+next:: @validate-video-model
+input:: @cognitivized-video-sources
+output:: @video-citation-changeset
+tool:: @nn-mcp
+executor:: agent
 
+Propose and apply a changeset (`propose_changeset`, `apply_change`) citing the cognitivized video sidecar in `sources::` on the target Level 3 kNNowledge elements.
+
+### NN Step: Validate Target Model
+slug:: validate-video-model
+step_type:: task
+input:: @video-citation-changeset
+output:: @verified-target-domain-model
+tool:: @nn-mcp
+executor:: agent
+
+Run `validate_knowledge` and `resolve_sources` on every updated model to verify every reference resolves cleanly, then close the run with outcome `completed`.
+
+### NN Step: Close Empty or Rejected Video Batch
+slug:: close-empty-video-batch
+step_type:: task
+tool:: @ai-agent
+executor:: agent
+
+Record why no video transcripts were staged and close the run without modifying `{import_dir}` or kNNowledge models.
 
 # NN Tools
 
 ## NN Tools: AI Agent
 slug:: ai-agent
-scope:: internal
-LLM agent orchestrating the multimodal video processing pipeline.
-
-## NN Tools: Command Line Interface
-slug:: command-line-interface
-scope:: internal
-Terminal environment for directory inspection and hash calculations.
+Agent coordinating video discovery, deduplication, and batch closure.
 
 ## NN Tools: Media Processing Tool
 slug:: media-processing-tool
-scope:: external
-External ffmpeg utility for demuxing audio and extracting keyframes.
+External ffmpeg utility demuxing audio tracks and extracting keyframe slides.
 
 ## NN Tools: Multimodal Extraction Engine
 slug:: multimodal-extraction-engine
-scope:: external
-Speech-to-text (Whisper) and OCR / Vision tools for extracting transcripts and slide text.
+External speech-to-text (Whisper) and OCR/Vision tools producing aligned transcript and slide drafts.
 
-## NN Tools: nn-trannsform Scanner
-slug:: nn-trannsform-scanner
-scope:: internal
-Scanner script converting staged text to normalized Markdown with media linking.
-
-## NN Tools: File Editor
-slug:: file-editor
-scope:: internal
-Tool for writing staged summaries and updating domain models.
+## NN Tools: Console
+slug:: console
+DomaiNN console where the DomaiNN Maintainer reviews draft video syntheses and approves staging.
 
 ## NN Tools: nn-mcp
 slug:: nn-mcp
-scope:: internal
-Deterministic validation tool for iNNfo models.
+MCP server providing `cognitivize`, `propose_changeset`, `apply_change`, `validate_knowledge`, and `resolve_sources`.
 
 # NN Artifact
 
 ## NN Artifact: Unprocessed Video List
 slug:: unprocessed-video-list
+kind:: file
+at:: runs/{run}/outputs/unprocessed-video-list/video-list.json
 verify:: human
-List of discovered video recordings pending processing.
+Discovered video recordings and SHA-256 hashes pending deduplication.
 
-## NN Artifact: Verified Video Ingestion Queue
-slug:: verified-video-ingestion-queue
+## NN Artifact: Extracted Media Tracks
+slug:: extracted-media-tracks
+kind:: file
+at:: runs/{run}/outputs/extracted-media-tracks/manifest.json
 verify:: human
-Deduplicated queue of video recordings.
+Intermediate WAV audio tracks and PNG keyframe images held privately inside the run outputs.
 
-## NN Artifact: Extracted Audio and Keyframe Images
-slug:: extracted-audio-and-keyframe-images
+## NN Artifact: Multimodal Transcript Draft
+slug:: multimodal-transcript-draft
+kind:: file
+at:: runs/{run}/outputs/multimodal-transcript-draft/synthesis.md
 verify:: human
-Intermediate WAV audio files and PNG keyframe slides.
+Timestamped speech transcript aligned with slide OCR text awaiting human approval.
 
-## NN Artifact: Consolidated Transcript and Visual Text
-slug:: consolidated-transcript-and-visual-text
+## NN Artifact: Cognitivized Video Sources
+slug:: cognitivized-video-sources
+kind:: file
+at:: runs/{run}/outputs/cognitivized-video-sources/manifest.md
 verify:: human
-Synthesized document combining timestamped speech and slide OCR content.
+Approved multimodal Markdown sources in `{import_dir}` with co-located `_sidecar_NN.md` provenance.
 
-## NN Artifact: Staged Multimodal Import Files
-slug:: staged-multimodal-import-files
-verify:: human
-Files staged in sources/import/ ready for normalization.
-
-## NN Artifact: Normalized Markdown Sources
-slug:: normalized-markdown-sources
-verify:: human
-Traceable Markdown files in sources/nn/ with video media_file companion links.
-
-## NN Artifact: Updated Domain Model
-slug:: updated-domain-model
-verify:: human
-Domain model file enriched with video source citations.
+## NN Artifact: Video Citation Changeset
+slug:: video-citation-changeset
+kind:: changeset
+Applied changeset citing cognitivized video sidecars in `sources::` on target kNNowledge elements.
 
 ## NN Artifact: Verified Target Domain Model
 slug:: verified-target-domain-model
+kind:: file
+at:: runs/{run}/outputs/verified-target-domain-model/report.md
 verify:: human
-Validation confirmation from nn-mcp.
-
-# NN Roles
-
-## NN Roles: iNNfo Agent
-slug:: innfo-agent
-scope:: internal
-AI agent executing multimodal procedural steps and updating models.
-
-## NN Roles: Workspace Maintainer
-slug:: workspace-maintainer
-scope:: external
-Human maintainer reviewing synthesized video summaries and approving model updates.
-
-# NN matrices: step-roles matrix
-
-| Work \ Roles | iNNfo Agent | Workspace Maintainer |
-| :--- | :---: | :---: |
-| Import and Process Multimodal Video | Responsible | Accountable |
-| Discover Raw Video Files | Responsible | Informed |
-| Verify and Deduplicate Video Sources | Responsible | Informed |
-| Extract Audio and Key Visual Slides | Responsible | Informed |
-| Transcribe Speech and OCR Slides | Responsible | Informed |
-| Stage Consolidated Multimodal Document | Responsible | Informed |
-| Normalize Multimodal Source with Media Link | Responsible | Informed |
-| Bind Video Source to Target Entity | Responsible | Accountable |
-| Validate Target Model | Responsible | Informed |
-
-# NN matrices: step-tools matrix
-
-| Work \ Tools | AI Agent | Command Line Interface | Media Processing Tool | Multimodal Extraction Engine | nn-trannsform Scanner | File Editor | nn-mcp |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Process Multimodal Video | Uses | - | - | - | - | - | - |
-| Discover Raw Video Files | - | Uses | - | - | - | - | - |
-| Verify and Deduplicate Video Sources | - | Uses | - | - | - | - | - |
-| Extract Audio and Key Visual Slides | - | - | Uses | - | - | - | - |
-| Transcribe Speech and OCR Slides | - | - | - | Uses | - | - | - |
-| Stage Consolidated Multimodal Document | - | - | - | - | - | Uses | - |
-| Normalize Multimodal Source with Media Link | - | - | - | - | Uses | - | - |
-| Bind Video Source to Target Entity | - | - | - | - | - | Uses | - |
-| Validate Target Model | - | - | - | - | - | - | Uses |
-
-# NN matrices: step-artifacts matrix
-
-| Work \ Artifact | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Process Multimodal Video | - | - | - | - | - | - | - | Creates |
-| Discover Raw Video Files | Creates | - | - | - | - | - | - | - |
-| Verify and Deduplicate Video Sources | Reviews | Creates | - | - | - | - | - | - |
-| Extract Audio and Key Visual Slides | - | Reviews | Creates | - | - | - | - | - |
-| Transcribe Speech and OCR Slides | - | - | Reviews | Creates | - | - | - | - |
-| Stage Consolidated Multimodal Document | - | - | - | Reviews | Creates | - | - | - |
-| Normalize Multimodal Source with Media Link | - | - | - | - | Reviews | Creates | - | - |
-| Bind Video Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | Validates | Creates |
+Validation confirmation from `validate_knowledge` and `resolve_sources`.
