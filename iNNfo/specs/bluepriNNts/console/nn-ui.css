@@ -13518,6 +13518,8 @@ button.proc-run.active {
 .ptv-ico.agent { color: var(--nn-concept-2, #8b5cf6); }
 .ptv-ico.engine { color: var(--nn-concept-1, #3b82f6); }
 .ptv-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ptv-name .nn-ku-wrap { min-width: 0; flex: 0 1 auto; }
+.ptv-name .nn-ku { cursor: pointer; }
 .ptv-name-text {
   font-size: var(--nn-text-body);
   font-weight: 550;

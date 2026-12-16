@@ -37754,8 +37754,19 @@ if (typeof window !== 'undefined') {
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
     bot: '<path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" />',
     cpu: '<path d="M12 20v2" /><path d="M12 2v2" /><path d="M17 20v2" /><path d="M17 2v2" /><path d="M2 12h2" /><path d="M2 17h2" /><path d="M2 7h2" /><path d="M20 12h2" /><path d="M20 17h2" /><path d="M20 7h2" /><path d="M7 20v2" /><path d="M7 2v2" /><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="8" y="8" width="8" height="8" rx="1" />',
+    question: '<circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" />',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />',
+    gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />',
   }
   var SPINE_ACTOR_GLYPH = { human: 'user', agent: 'bot', engine: 'cpu' }
+  // The list row shows what the step IS, not who runs it: the rail node keeps the actor
+  // glyph and colour, so the two columns say different things.
+  function spineNatureGlyph(step) {
+    var t = String((step && step.stepType) || '').trim().toLowerCase()
+    if (t === 'decision') return 'question'
+    if (step && step.call) return 'link'
+    return 'gear'
+  }
   var SHEET_HANDOFF_CHOICES = [
     ['administrator', 'Send to the administrator'],
     ['agent', 'Register with the agent'],
@@ -38373,11 +38384,46 @@ if (typeof window !== 'undefined') {
       row.style.height = SPINE_ROW + 'px'
       row.appendChild(makeNode(doc, 'span', 'ptv-num', String(i + 1).padStart(2, '0')))
       var actor = spineActorOf(step)
+      var nature = spineNatureGlyph(step)
       var ico = makeNode(doc, 'span', 'ptv-ico ' + actor)
-      ico.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[actor] || 'cpu', 20))
+      ico.setAttribute('data-nature', nature)
+      ico.appendChild(spineSvgIcon(doc, nature, 20))
       row.appendChild(ico)
       var nameWrap = makeNode(doc, 'span', 'ptv-name')
-      nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
+      var callTarget = step.call
+        ? procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
+        : null
+      if (callTarget) {
+        var targetEl = findElementForProcedure(model, callTarget)
+        var targetUI = (host && host.nnUI) || GLOBAL.nnUI
+        var targetLabel = (targetEl && targetEl.name) || callTarget.title || step.call
+        var badgeNode = null
+        if (targetEl && targetUI && typeof targetUI.Ku === 'function') {
+          var unit = targetUI.Ku(
+            'element',
+            {
+              model: targetEl.modelId || '',
+              id: targetEl.id,
+              label: targetLabel,
+              concept: 'Procedure',
+            },
+            { doc: doc },
+          )
+          badgeNode = unit.querySelector('[data-nn-component="ku-unit"]') || unit
+          badgeNode.setAttribute('role', 'link')
+          badgeNode.setAttribute('tabindex', '0')
+          badgeNode.setAttribute('data-proc-call-target', callTarget.file)
+          badgeNode.addEventListener('click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation()
+            navigateToElementInConsole(doc, model, targetEl)
+          })
+          nameWrap.appendChild(badgeNode)
+        } else {
+          nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text ptv-call-name', targetLabel))
+        }
+      } else {
+        nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
+      }
       if (isCurrent) {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'))
         if (isHumanStep(step) && opts.waitingForHuman) {
