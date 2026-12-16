@@ -15825,6 +15825,28 @@
     var identifierProblem = reviewerIdentifierProblem()
     var items = [
       {
+        key: 'copy-changeset',
+        label: 'Copy changeset',
+        icon: menuIconSvg('clipboard-copy'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Put the pending changeset .md (changes and run requests) on the clipboard to paste to your AI assistant.',
+        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
+      },
+      {
+        key: 'download-changeset',
+        label: 'Download changeset .md',
+        icon: menuIconSvg('download'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Save the pending changeset .md as a file to attach or keep.',
+        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
+      },
+      {
         key: 'save-to-changes',
         label: 'Save Changes',
         icon: menuIconSvg('folder-check'),
@@ -16302,6 +16324,15 @@
           else if (key === 'send') sendPending(active, state)
           else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
           else if (key === 'review') openExportModal(active, state)
+          else if (key === 'copy-changeset') copyPendingChangeset(active, state, { identifier: getReviewerName() })
+          else if (key === 'download-changeset')
+            downloadPendingChangeset(active, state, { identifier: getReviewerName() })
+        },
+        onOpenModal: function () {
+          var win = active.defaultView || (typeof window !== 'undefined' ? window : null)
+          var st = (win && win.nnProcedureStepper) || (typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null)
+          if (st && typeof st.openSendHandoff === 'function') return st.openSendHandoff(active, win)
+          return null
         },
       },
     )

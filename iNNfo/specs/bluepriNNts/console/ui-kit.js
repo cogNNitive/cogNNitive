@@ -4611,12 +4611,13 @@
   // only detail surface.
   //
   // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
-  // opts: { doc, onSelect(key) }
+  // opts: { doc, onSelect(key), onOpenModal() }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
     var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
+    var onOpenModal = typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
     var d = data || {}
     var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
     var sendLabel =
@@ -4651,7 +4652,7 @@
             class="nn-navbar-action-btn nn-btn-send"
             data-nn="export-menu"
             data-pending=${String(draftsCount)}
-            aria-haspopup="menu"
+            aria-haspopup=${onOpenModal ? 'dialog' : 'menu'}
             aria-expanded="false"
             title="Everything you can hand back, in one place"
           >
@@ -4662,7 +4663,7 @@
         </div>
       `
       renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect, opts)
+      appendActionsMenu(doc, container, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
       return container
     }
 
@@ -4675,7 +4676,7 @@
     trigger.setAttribute('type', 'button')
     trigger.setAttribute('data-nn', 'export-menu')
     trigger.setAttribute('data-pending', String(draftsCount))
-    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-haspopup', onOpenModal ? 'dialog' : 'menu')
     trigger.setAttribute('aria-expanded', 'false')
     trigger.setAttribute('title', 'Everything you can hand back, in one place')
     trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
@@ -4687,7 +4688,7 @@
     trigger.appendChild(caret)
     inline.appendChild(trigger)
 
-    appendActionsMenu(doc, wrap, menuItems, onSelect, opts)
+    appendActionsMenu(doc, wrap, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
     return wrap
   }
 
@@ -4706,8 +4707,12 @@
    */
   function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
     var trigger = group.querySelector('[data-nn="export-menu"]')
-    var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
-    menu.setAttribute('role', 'menu')
+    // In modal mode the same list of ways back is a <dialog> shown modally instead of a
+    // dropdown hanging off the control: one surface, the same items, no hover menu.
+    var modal = Boolean(opts && opts.modal)
+    var menu = makeEl(doc, modal ? 'dialog' : 'div', 'nn-navbar-actions-menu')
+    menu.setAttribute('role', modal ? 'dialog' : 'menu')
+    if (modal) menu.setAttribute('aria-modal', 'true')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
 
@@ -4715,8 +4720,41 @@
     if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
 
     function setOpen(open) {
+      if (modal) {
+        if (open) {
+          if (typeof menu.showModal === 'function') {
+            if (!menu.open) {
+              try {
+                menu.showModal()
+              } catch (e) {
+                menu.setAttribute('open', 'open')
+              }
+            }
+          } else menu.setAttribute('open', 'open')
+        } else if (menu.open) {
+          if (typeof menu.close === 'function') {
+            try {
+              menu.close()
+            } catch (e) {
+              menu.removeAttribute('open')
+            }
+          } else menu.removeAttribute('open')
+        } else menu.removeAttribute('open')
+      }
       menu.setAttribute('data-open', open ? 'true' : 'false')
       if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
+    }
+    if (modal) {
+      menu.addEventListener('cancel', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        setOpen(false)
+      })
+      menu.addEventListener('close', function () {
+        setOpen(false)
+      })
+      menu.addEventListener('click', function (e) {
+        if (e && e.target === menu) setOpen(false)
+      })
     }
 
     menuItems.forEach(function (entry) {

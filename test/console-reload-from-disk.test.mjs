@@ -441,12 +441,19 @@ describe('the domaiNN folder panel', () => {
       1,
       'no other menu entry joins the save section',
     )
-    // The reviewer field is not an entry: it signs the items below it, so the rule is
-    // that the save section leads the ENTRIES, not the first node of the menu.
+    // The send modal opens with the two changeset actions (copy / download), then the
+    // save section: one block with Save Changes and the folder panel together.
+    const entries = [...menu.querySelectorAll('.nn-actions-menu-item, [data-nn-menu]')]
     assert.equal(
-      menu.querySelector('.nn-actions-menu-item'),
-      section.querySelector('.nn-actions-menu-item'),
-      'the save section leads the menu entries',
+      entries[0].getAttribute('data-nn-menu'),
+      'copy-changeset',
+      'the changeset copy leads the entries',
+    )
+    assert.equal(entries[1].getAttribute('data-nn-menu'), 'download-changeset')
+    assert.equal(
+      entries[2].getAttribute('data-nn-menu'),
+      'save-to-changes',
+      'the save section follows the changeset actions',
     )
   })
 })
