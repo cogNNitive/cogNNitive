@@ -22358,6 +22358,103 @@ if (typeof window !== 'undefined') {
   }
 
 
+  // The value a run recorded for one of its artifacts (issue #1604): the substituted path,
+  // the status and the sha256 the fold carries. A run's state is the only place the realized
+  // path lives — the procedure's Artifact element holds the template (`at::`).
+  function runArtifactRecord(state, slug) {
+    if (!state || !state.artifacts || !slug) return null
+    var row = state.artifacts[slug]
+    if (!row || typeof row !== 'object') return null
+    return {
+      status: String(row.status || ''),
+      value: typeof row.value === 'string' ? row.value : '',
+      rev: typeof row.rev === 'string' ? row.rev : '',
+      kind: String(row.kind || 'file'),
+      step: typeof row.step === 'string' ? row.step : '',
+    }
+  }
+
+  // The href a console-relative path needs: encodes each segment for a link, while a
+  // `file:///` page still resolves it beside the console file itself.
+  function consoleRelativeHref(path) {
+    return String(path || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .split('/')
+      .map(function (segment) {
+        try {
+          return encodeURIComponent(segment)
+        } catch (e) {
+          return segment
+        }
+      })
+      .join('/')
+  }
+
+  // The run a deep link reached an Artifact card from. The stepper passes `run=<id>` in the
+  // Navigator hash; a missing parameter or one naming no run of the payload returns null.
+  function runRecordedForArtifact(payload, artifact, runId) {
+    if (!payload || !artifact || !runId) return null
+    var model = payload.model || {}
+    var graphs = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    for (var i = 0; i < graphs.length; i++) {
+      var runs = (graphs[i] && Array.isArray(graphs[i].runs) && graphs[i].runs) || []
+      for (var j = 0; j < runs.length; j++) {
+        var run = runs[j]
+        if (!run || String(run.id) !== String(runId)) continue
+        var slug = String(artifact.slug || '')
+        if (!slug) {
+          var fields = (artifact.fields && typeof artifact.fields === 'object' && artifact.fields) || {}
+          slug = String(fields.slug || String(artifact.id || '').split('@').pop() || '')
+        }
+        var record = runArtifactRecord(run.state, slug)
+        if (!record) return null
+        return { run: String(run.id), artifact: slug, record: record, def: artifact }
+      }
+    }
+    return null
+  }
+
+  // The block an Artifact card shows when it is reached from a run that recorded a value
+  // for it (issue #1604): status, the full sha256 and, for `kind file` with a value, a
+  // link to open the produced file relative to the console.
+  function artifactRunValueNode(doc, info) {
+    var record = info && info.record
+    if (!record) return null
+    var section = el('section', 'nn-artifact-run-value')
+    section.setAttribute('data-artifact-run-value', info.artifact)
+    section.appendChild(el('h3', 'nn-artifact-run-value-title', 'Run value'))
+    var list = el('dl', 'nn-artifact-run-value-list')
+    var addRow = function (label, value, cls) {
+      var row = el('div', 'nn-artifact-run-value-row')
+      row.appendChild(el('dt', null, label))
+      var dd = el('dd', null, value)
+      if (cls) dd.className = cls
+      row.appendChild(dd)
+      list.appendChild(row)
+      return dd
+    }
+    addRow('Status', record.status || 'recorded')
+    addRow('Run', info.run)
+    if (record.value) addRow('Value', record.value, 'nn-artifact-run-value-path')
+    if (record.rev) addRow('SHA-256', record.rev, 'nn-artifact-run-value-rev')
+    section.appendChild(list)
+    if (!record.value) {
+      section.appendChild(el('p', 'nn-artifact-run-value-pending', 'The run has not produced a file yet.'))
+      return section
+    }
+    if (record.kind === 'file') {
+      var link = el('a', 'nn-artifact-open-file', 'Open file')
+      link.setAttribute('data-artifact-open-file', 'true')
+      link.setAttribute('href', consoleRelativeHref(record.value))
+      link.setAttribute('target', '_blank')
+      link.setAttribute('rel', 'noopener')
+      link.setAttribute('title', 'Open ' + record.value)
+      section.appendChild(link)
+    }
+    return section
+  }
+
   // Opens any model, concept or element directly in the generic Navigator view, giving every
   // custom view and sheet one uniform breadcrumb, hash URL and element sheet experience.
   function openInNavigator(doc, target) {
@@ -22374,6 +22471,8 @@ if (typeof window !== 'undefined') {
     if (target.concept) parts.push('concept=' + encodeURIComponent(String(target.concept)))
     if (target.element) parts.push('element=' + encodeURIComponent(String(target.element)))
     if (target.step) parts.push('step=' + encodeURIComponent(String(target.step)))
+    if (target.run) parts.push('run=' + encodeURIComponent(String(target.run)))
+    if (target.from) parts.push('from=' + encodeURIComponent(String(target.from)))
     var nextHash = '#navigator' + (parts.length ? '&' + parts.join('&') : '')
     var alreadyActive = tabsApi
       ? tabsApi.current() === 'navigator'
@@ -22426,6 +22525,7 @@ if (typeof window !== 'undefined') {
       var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
       return { focus: params.get('focus') || '', concept: params.get('concept') || '',
         element: params.get('element') || '', step: params.get('step') || '', from: params.get('from') || '',
+        run: params.get('run') || '',
         field: params.get('field') || '', matrix: params.get('matrix') || '', address: params.get('address') || '',
         q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
     }
@@ -22435,6 +22535,13 @@ if (typeof window !== 'undefined') {
       ;['q', 'sort', 'dir'].forEach(function (key) {
         if (!Object.prototype.hasOwnProperty.call(next, key) && current[key]) next[key] = current[key]
       })
+      // The run an Artifact card was reached from (issue #1604) is not part of the
+      // Navigator's browsing address, so a crumb or filter change does not name it; keep it
+      // on the same element only, so opening another element drops the run context.
+      if (current.run && !Object.prototype.hasOwnProperty.call(next, 'run')) {
+        var sameElement = String(next.element || '') === String(current.element || '')
+        next.run = sameElement && current.element ? current.run : ''
+      }
       if (next.focus) {
         var def = next.field && (schema.concepts || []).find(function (c) { return c.name === next.concept })
         var family = def && def.declaredBy && def.declaredBy.family
@@ -22446,7 +22553,7 @@ if (typeof window !== 'undefined') {
       // Only an address a reader can share reaches the hash; bookkeeping does not.
       var ADDRESS_KEYS = {
         focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1,
-        matrix: 1, address: 1,
+        matrix: 1, address: 1, run: 1,
       }
       Object.keys(next).forEach(function (key) {
         if (!ADDRESS_KEYS[key]) return
@@ -22455,8 +22562,15 @@ if (typeof window !== 'undefined') {
       return '#navigator' + (params.toString() ? '&' + params.toString() : '')
     }
     function go(next) {
+      next = Object.assign({}, next)
+      // The run an Artifact card was reached from (issue #1604) survives navigation to the
+      // same element (a crumb, a filter, the trail) and ends when the address leaves it.
+      if (current.run && !Object.prototype.hasOwnProperty.call(next, 'run')) {
+        var sameElement = String(next.element || '') === String(current.element || '')
+        next.run = sameElement && current.element ? current.run : ''
+      }
       var nextHash = hashOf(next)
-      var sameAddress = ['focus', 'concept', 'element', 'step', 'from', 'field', 'matrix'].every(function (key) {
+      var sameAddress = ['focus', 'concept', 'element', 'step', 'from', 'field', 'matrix', 'run'].every(function (key) {
         return String(next[key] || '') === String(current[key] || '')
       })
       if (sameAddress && doc.defaultView && doc.defaultView.history && doc.location.hash !== nextHash) {
@@ -23005,6 +23119,18 @@ if (typeof window !== 'undefined') {
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isCoreModel(chosen)), cardHead.firstChild)
       host.appendChild(card)
+      // An Artifact reached from a run shows what the run recorded for it (issue #1604): the
+      // substituted path, status and sha256, and the produced file one click away. Without a
+      // run the card stays the procedure's Artifact definition. The block sits on the card
+      // itself, so it travels with the object the person is reading.
+      if (item.concept === 'Artifact' && current.run) {
+        var recorded = runRecordedForArtifact({ model: model }, item, current.run)
+        var valueBlock = recorded ? artifactRunValueNode(doc, recorded) : null
+        if (valueBlock) {
+          var sheetHost = card.querySelector('.nn-element-sheet, .nn-ku-sheet, .nn-card-body') || card
+          sheetHost.appendChild(valueBlock)
+        }
+      }
       var storage = chosen.storage || {}
       if (storage.kind === 'instance' && storage.concept === item.concept && String(storage.slug) === String(item.slug || String(item.id).split('@').pop())) {
         var contained = models.filter(function (m) { return parentModel(m) === chosen })
