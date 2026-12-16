@@ -453,11 +453,11 @@ describe('Domain tab', () => {
     const sub = [...subnav.querySelectorAll('.nn-view-tab')]
     assert.deepEqual(
       sub.map((b) => b.dataset.tab),
-      ['domain', 'alerts', 'metamodel', 'map'],
+      ['domain', 'alerts', 'metamodel', 'map', 'users'],
     )
     assert.deepEqual(
       sub.map((b) => b.textContent),
-      ['Overview', 'Alerts', 'Schema', 'Map'],
+      ['Overview', 'Alerts', 'Schema', 'Map', 'Users'],
     )
   })
 
@@ -982,5 +982,75 @@ describe('Domain tab: blueprint procedures', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     const domain = document.querySelector('#nn-tab-domain')
     assert.doesNotMatch(domain.textContent, /Blueprint procedures/)
+  })
+})
+
+describe('Users sub-tab', () => {
+  const USER_MODEL = {
+    meta: {
+      title: 'Users Lab',
+      domain: { title: 'Users Lab', models: [{ id: 'users', title: 'Users' }] },
+      modelId: 'users',
+      models: [{ id: 'users', title: 'Users', blueprint: 'users' }],
+    },
+    elements: [
+      {
+        id: 'users@lucas',
+        slug: 'lucas',
+        concept: 'User',
+        name: 'Lucas Cervera',
+        modelId: 'users',
+        blueprint: 'users',
+        fields: { role: 'admin', steward_of: ['blueprint:innovation'] },
+      },
+      {
+        id: 'users@ana',
+        slug: 'ana',
+        concept: 'User',
+        name: 'Ana Ruiz',
+        modelId: 'users',
+        blueprint: 'users',
+        fields: { role: 'member' },
+      },
+    ],
+  }
+  const USER_SCHEMA = { concepts: [{ name: 'User' }] }
+
+  it('places the Users sub-tab right before Versions', () => {
+    const { document } = boot()
+    const sub = [...document.querySelectorAll('#nn-domain-subtabs .nn-view-tab')].map(
+      (b) => b.dataset.tab,
+    )
+    const iUsers = sub.indexOf('users')
+    assert.ok(iUsers >= 0, sub.join(','))
+    const next = sub.slice(iUsers + 1)
+    // Users sits to the right of the other domain sub-tabs, before Versions when present.
+    if (sub.includes('versions')) assert.equal(next[0], 'versions', sub.join(','))
+  })
+
+  it('explains how to create users and shows the AI prompt when there are none', () => {
+    const { document } = boot()
+    const host = document.getElementById('nn-tab-users')
+    assert.match(host.textContent, /No users yet/)
+    assert.match(host.textContent, /users bluepriNNt/)
+    const pre = host.querySelector('[data-nn="users-prompt"]')
+    assert.ok(pre, 'the AI prompt is offered')
+    assert.match(pre.textContent, /users bluepriNNt/)
+  })
+
+  it('lists the domaiNN users with avatar, role and curated area', () => {
+    const { document } = bootConsole({ model: USER_MODEL, schema: USER_SCHEMA })
+    const host = document.getElementById('nn-tab-users')
+    const cards = [...host.querySelectorAll('.nn-users-card')]
+    assert.equal(cards.length, 2)
+    const lucas = host.querySelector('.nn-users-card[data-nn-user="lucas"]')
+    assert.equal(lucas.querySelector('.nn-users-card-name').textContent, 'Lucas Cervera')
+    assert.equal(lucas.querySelector('.nn-avatar').textContent, 'LC')
+    assert.match(lucas.textContent, /Curates: blueprint:innovation/)
+    assert.equal(
+      host.querySelector('.nn-users-card[data-nn-user="ana"] .nn-avatar').textContent,
+      'AR',
+    )
+    assert.match(host.textContent, /2 users in this domaiNN/)
   })
 })
