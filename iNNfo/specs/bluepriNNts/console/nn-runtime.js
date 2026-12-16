@@ -2667,11 +2667,49 @@
       emitQuery(serializeClauses(groups))
     }
 
+    function iconSvg(name, size) {
+      if (typeof nnIcons === 'undefined') return ''
+      var svg = nnIcons.getSvg(name, { size: size || 14 })
+      return svg ? '<span class="nn-btn-icon" aria-hidden="true">' + svg + '</span>' : ''
+    }
+
+    function caretSvg() {
+      return iconSvg('chevron-down', 12)
+    }
+
+    function makeSiblingClearBtn(title, onClear) {
+      var cb = el('button', 'nn-facet-clear', '\u00d7')
+      cb.type = 'button'
+      cb.setAttribute('title', title)
+      cb.setAttribute('aria-label', title)
+      cb.addEventListener('click', function (e) {
+        e.stopPropagation()
+        onClear()
+      })
+      return cb
+    }
+
+    function closeHubMenu() {
+      doc.__nnFilterHubOpen = false
+      doc.querySelectorAll('.nn-filter-hub-menu').forEach(function (m) {
+        m.classList.remove('open')
+      })
+      doc.querySelectorAll('[data-nn-filter-hub-btn="true"]').forEach(function (b) {
+        b.setAttribute('aria-expanded', 'false')
+      })
+    }
+
     function openFacetMenu(menu) {
       var isOpen = menu.classList.contains('open')
+      var insideHub = Boolean(menu.closest && menu.closest('.nn-filter-hub-menu'))
       doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
         m.classList.remove('open')
       })
+      if (!insideHub) {
+        closeHubMenu()
+      } else {
+        doc.__nnFilterHubOpen = true
+      }
       if (!isOpen) menu.classList.add('open')
     }
 
@@ -3056,7 +3094,10 @@
             : activeBlueprints.length > 1
               ? 'Blueprints (' + activeBlueprints.length + ')'
               : 'Blueprints' + (allBlueprints.length ? ' (' + allBlueprints.length + ')' : '')
-      var btn = el('button', 'nn-facet-btn' + (activeBlueprints.length > 0 ? ' active' : ''))
+      var btn = el(
+        'button',
+        'nn-facet-btn nn-scope-crumb' + (activeBlueprints.length > 0 ? ' active' : ''),
+      )
       btn.setAttribute('type', 'button')
       if (bpDisabled) {
         btn.setAttribute('aria-disabled', 'true')
@@ -3065,15 +3106,9 @@
             ? 'Scoped to current model blueprint'
             : 'Single blueprint in this view'
       }
-      var icon =
-        typeof nnIcons !== 'undefined'
-          ? nnIcons.getSvg('box', { size: 14 }) || nnIcons.getSvg('layers', { size: 14 })
-          : ''
+      var icon = iconSvg('box', 14) || iconSvg('layers', 14)
       btn.innerHTML =
-        (icon ? icon + ' ' : '') +
-        '<span>' +
-        escapeHtml(btnLabel) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+        icon + '<span>' + escapeHtml(btnLabel) + '</span>' + caretSvg()
 
       var menu = el('div', 'nn-facet-menu')
       var contentBps = allBlueprints.filter(function (b) {
@@ -3123,18 +3158,14 @@
         openFacetMenu(menu)
       })
 
-      if (activeBlueprints.length > 0) {
-        var clearBtn = el('span', 'nn-facet-clear', '\u00d7')
-        clearBtn.setAttribute('role', 'button')
-        clearBtn.setAttribute('title', 'Clear blueprints filter')
-        clearBtn.addEventListener('click', function (e) {
-          e.stopPropagation()
-          clearFacet('blueprint')
-        })
-        btn.appendChild(clearBtn)
-      }
-
       wrap.appendChild(btn)
+      if (activeBlueprints.length > 0) {
+        wrap.appendChild(
+          makeSiblingClearBtn('Clear blueprints filter', function () {
+            clearFacet('blueprint')
+          }),
+        )
+      }
       wrap.appendChild(menu)
       return wrap
     }
@@ -3147,7 +3178,7 @@
         !isNavScoped && activeModels.length === 0 && scopedModels.length <= 1
       var wrap = el('div', 'nn-facet-dropdown')
       wrap.setAttribute('data-scope-facet', 'model')
-      var mIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('file-text', { size: 14 }) : ''
+      var mIcon = iconSvg('file-text', 14)
 
       var menu = el('div', 'nn-facet-menu')
 
@@ -3294,10 +3325,10 @@
           return String(m.id || m.filePath || '') === String(viewScope.model)
         })
         var split = el('div', 'nn-scope-split')
-        var mainBtn = el('button', 'nn-facet-btn nn-scope-split-main active')
+        var mainBtn = el('button', 'nn-facet-btn nn-scope-crumb nn-scope-split-main active')
         mainBtn.type = 'button'
         mainBtn.innerHTML =
-          (mIcon ? mIcon + ' ' : '') +
+          mIcon +
           '<span>' +
           escapeHtml((activeModObj && (activeModObj.title || activeModObj.id)) || viewScope.model) +
           '</span>'
@@ -3305,10 +3336,10 @@
           e.stopPropagation()
           viewScope.onNavigate.model(String(viewScope.model))
         })
-        var caretBtn = el('button', 'nn-facet-btn nn-scope-split-caret active')
+        var caretBtn = el('button', 'nn-facet-btn nn-scope-crumb nn-scope-split-caret active')
         caretBtn.type = 'button'
         caretBtn.setAttribute('aria-label', 'Switch model')
-        caretBtn.innerHTML = '<span style="font-size: 10px;">\u25bc</span>'
+        caretBtn.innerHTML = caretSvg()
         caretBtn.addEventListener('click', function (e) {
           e.stopPropagation()
           openFacetMenu(menu)
@@ -3320,7 +3351,10 @@
         return wrap
       }
 
-      var mBtn = el('button', 'nn-facet-btn' + (activeModels.length > 0 ? ' active' : ''))
+      var mBtn = el(
+        'button',
+        'nn-facet-btn nn-scope-crumb' + (activeModels.length > 0 ? ' active' : ''),
+      )
       mBtn.setAttribute('type', 'button')
       if (modDisabled) {
         mBtn.setAttribute('aria-disabled', 'true')
@@ -3335,28 +3369,21 @@
           : activeModels.length > 1
             ? 'Models (' + activeModels.length + ')'
             : 'Models'
-      mBtn.innerHTML =
-        (mIcon ? mIcon + ' ' : '') +
-        '<span>' +
-        escapeHtml(mLabel) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+      mBtn.innerHTML = mIcon + '<span>' + escapeHtml(mLabel) + '</span>' + caretSvg()
 
       mBtn.addEventListener('click', function (e) {
         e.stopPropagation()
         if (mBtn.getAttribute('aria-disabled') === 'true') return
         openFacetMenu(menu)
       })
-      if (activeModels.length > 0) {
-        var mClear = el('span', 'nn-facet-clear', '\u00d7')
-        mClear.setAttribute('role', 'button')
-        mClear.setAttribute('title', 'Clear models filter')
-        mClear.addEventListener('click', function (e) {
-          e.stopPropagation()
-          clearFacet('model')
-        })
-        mBtn.appendChild(mClear)
-      }
       wrap.appendChild(mBtn)
+      if (activeModels.length > 0) {
+        wrap.appendChild(
+          makeSiblingClearBtn('Clear models filter', function () {
+            clearFacet('model')
+          }),
+        )
+      }
       wrap.appendChild(menu)
       return wrap
     }
@@ -3369,7 +3396,7 @@
         !isNavScoped && activeConcepts.length === 0 && allConcepts.length <= 1
       var wrap = el('div', 'nn-facet-dropdown')
       wrap.setAttribute('data-scope-facet', 'concept')
-      var cIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('layers', { size: 14 }) : ''
+      var cIcon = iconSvg('layers', 14)
       var menu = el('div', 'nn-facet-menu')
 
       if (isNavScoped) {
@@ -3420,18 +3447,17 @@
         })
 
         var split = el('div', 'nn-scope-split')
-        var mainBtn = el('button', 'nn-facet-btn nn-scope-split-main active')
+        var mainBtn = el('button', 'nn-facet-btn nn-scope-crumb nn-scope-split-main active')
         mainBtn.type = 'button'
-        mainBtn.innerHTML =
-          (cIcon ? cIcon + ' ' : '') + '<span>' + escapeHtml(viewScope.concept) + '</span>'
+        mainBtn.innerHTML = cIcon + '<span>' + escapeHtml(viewScope.concept) + '</span>'
         mainBtn.addEventListener('click', function (e) {
           e.stopPropagation()
           viewScope.onNavigate.concept(viewScope.concept)
         })
-        var caretBtn = el('button', 'nn-facet-btn nn-scope-split-caret active')
+        var caretBtn = el('button', 'nn-facet-btn nn-scope-crumb nn-scope-split-caret active')
         caretBtn.type = 'button'
         caretBtn.setAttribute('aria-label', 'Switch concept')
-        caretBtn.innerHTML = '<span style="font-size: 10px;">\u25bc</span>'
+        caretBtn.innerHTML = caretSvg()
         caretBtn.addEventListener('click', function (e) {
           e.stopPropagation()
           openFacetMenu(menu)
@@ -3478,7 +3504,10 @@
         menu.appendChild(item)
       })
 
-      var cBtn = el('button', 'nn-facet-btn' + (activeConcepts.length > 0 ? ' active' : ''))
+      var cBtn = el(
+        'button',
+        'nn-facet-btn nn-scope-crumb' + (activeConcepts.length > 0 ? ' active' : ''),
+      )
       cBtn.setAttribute('type', 'button')
       if (conDisabled) {
         cBtn.setAttribute('aria-disabled', 'true')
@@ -3492,28 +3521,21 @@
           : activeConcepts.length > 1
             ? 'Concepts (' + activeConcepts.length + ')'
             : 'Concepts'
-      cBtn.innerHTML =
-        (cIcon ? cIcon + ' ' : '') +
-        '<span>' +
-        escapeHtml(cLabel) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+      cBtn.innerHTML = cIcon + '<span>' + escapeHtml(cLabel) + '</span>' + caretSvg()
 
       cBtn.addEventListener('click', function (e) {
         e.stopPropagation()
         if (cBtn.getAttribute('aria-disabled') === 'true') return
         openFacetMenu(menu)
       })
-      if (activeConcepts.length > 0) {
-        var cClear = el('span', 'nn-facet-clear', '\u00d7')
-        cClear.setAttribute('role', 'button')
-        cClear.setAttribute('title', 'Clear concepts filter')
-        cClear.addEventListener('click', function (e) {
-          e.stopPropagation()
-          clearFacet('concept')
-        })
-        cBtn.appendChild(cClear)
-      }
       wrap.appendChild(cBtn)
+      if (activeConcepts.length > 0) {
+        wrap.appendChild(
+          makeSiblingClearBtn('Clear concepts filter', function () {
+            clearFacet('concept')
+          }),
+        )
+      }
       wrap.appendChild(menu)
       return wrap
     }
@@ -3524,7 +3546,7 @@
       if (!elements.length || typeof onSortChange !== 'function') return null
 
       var sWrap = el('div', 'nn-facet-dropdown nn-sort-dropdown')
-      var sBtn = el('button', 'nn-facet-btn' + (isSorted ? ' active' : ''))
+      var sBtn = el('button', 'nn-facet-btn nn-icon-btn' + (isSorted ? ' active' : ''))
       sBtn.setAttribute('type', 'button')
       if (!named.facetsHost) sBtn.id = 'nn-sort-btn'
 
@@ -3533,15 +3555,19 @@
         : sortState.dir === 'desc'
           ? 'arrow-down'
           : 'arrow-up'
-      var sIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg(sortIconName, { size: 14 }) : ''
+      var sIcon = iconSvg(sortIconName, 14)
       var sLabel = isSorted
         ? 'Sort: ' + sortState.key + (sortState.dir === 'desc' ? ' \u2193' : ' \u2191')
         : 'Sort'
+      sBtn.setAttribute('aria-label', sLabel)
+      sBtn.setAttribute('title', sLabel)
       sBtn.innerHTML =
-        (sIcon ? sIcon + ' ' : '') +
-        '<span>' +
+        sIcon +
+        '<span class="' +
+        (sIcon ? 'nn-sr-only' : '') +
+        '">' +
         escapeHtml(sLabel) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+        '</span>'
 
       var sMenu = el('div', 'nn-facet-menu nn-sort-menu')
       sMenu.style.right = '0'
@@ -3653,25 +3679,26 @@
         e.stopPropagation()
         openFacetMenu(sMenu)
       })
-      if (isSorted) {
-        var sClear = el('span', 'nn-facet-clear', '\u00d7')
-        sClear.setAttribute('role', 'button')
-        sClear.setAttribute('title', 'Clear sorting')
-        sClear.addEventListener('click', function (e) {
-          e.stopPropagation()
-          onSortChange(null)
-        })
-        sBtn.appendChild(sClear)
-      }
       sWrap.appendChild(sBtn)
+      if (isSorted) {
+        sWrap.appendChild(
+          makeSiblingClearBtn('Clear sorting', function () {
+            onSortChange(null)
+          }),
+        )
+      }
       sWrap.appendChild(sMenu)
       return sWrap
     }
 
     function buildCopyLinkButton() {
-      var copyLink = el('button', 'nn-facet-btn', 'Copy link')
+      var copyLink = el('button', 'nn-facet-btn nn-icon-btn')
       copyLink.type = 'button'
+      copyLink.setAttribute('data-nn-filter-copy', 'true')
       copyLink.setAttribute('aria-label', 'Copy filtered link')
+      copyLink.setAttribute('title', 'Copy filtered link')
+      var linkIcon = iconSvg('link-2', 14)
+      copyLink.innerHTML = linkIcon || '<span>Copy link</span>'
       copyLink.addEventListener('click', function () {
         var loc = doc.location
         if (!loc) return
@@ -3701,16 +3728,16 @@
           ? filterElements(elements, activeQuery, filterCtx).length
           : totalCount
 
-    // Row 1 (#nn-filter-scope): Blueprints > Models > Concepts + right cluster
+    // Single-Line Command Bar: Scope breadcrumb (#nn-filter-scope) + Search + Filter Hub + Right utilities
     var toolbarZone = doc.querySelector ? doc.querySelector('.nn-filter-zone') : null
     if (scopeHost) {
       var trail = el('div', 'nn-scope-trail')
       trail.appendChild(buildBlueprintsDropdown())
-      var sep1 = el('span', 'nn-scope-sep', '\u203a')
+      var sep1 = el('span', 'nn-scope-sep', '/')
       sep1.setAttribute('aria-hidden', 'true')
       trail.appendChild(sep1)
       trail.appendChild(buildModelsDropdown())
-      var sep2 = el('span', 'nn-scope-sep', '\u203a')
+      var sep2 = el('span', 'nn-scope-sep', '/')
       sep2.setAttribute('aria-hidden', 'true')
       trail.appendChild(sep2)
       trail.appendChild(buildConceptsDropdown())
@@ -3728,12 +3755,16 @@
       rightCluster.appendChild(buildCopyLinkButton())
 
       if (summaryHost && toolbarZone) {
-        var collapseBtn = el('button', 'nn-facet-btn nn-filter-collapse-btn', '\u25b4 Collapse')
+        var collapseBtn = el('button', 'nn-facet-btn nn-icon-btn nn-filter-collapse-btn')
         collapseBtn.type = 'button'
         collapseBtn.setAttribute('data-nn-filter-collapse', 'true')
+        collapseBtn.setAttribute('aria-label', 'Collapse filter bar')
+        collapseBtn.setAttribute('title', 'Collapse filter bar')
         collapseBtn.setAttribute('aria-expanded', 'true')
         collapseBtn.setAttribute('aria-controls', 'nn-filter-scope nn-filter-main-row')
+        collapseBtn.innerHTML = iconSvg('chevron-up', 14) || '<span>Collapse</span>'
         collapseBtn.addEventListener('click', function () {
+          closeHubMenu()
           writeFilterBarCollapsed(doc, true)
           toolbarZone.classList.add('is-collapsed')
           summaryHost.style.display = 'flex'
@@ -3796,7 +3827,7 @@
 
       summaryLevels.forEach(function (lvl, idx) {
         if (idx > 0) {
-          var sSep = el('span', 'nn-scope-sep', '\u203a')
+          var sSep = el('span', 'nn-scope-sep', '/')
           sSep.setAttribute('aria-hidden', 'true')
           summaryHost.appendChild(sSep)
         }
@@ -3842,19 +3873,25 @@
       var sumRight = el('div', 'nn-scope-right')
       sumRight.appendChild(el('span', 'nn-filter-count', matchedCount + ' / ' + totalCount))
       if (activeQuery) {
-        var sumClear = el('button', 'btn btn-ghost btn-xs text-xs', 'Clear')
+        var sumClear = el('button', 'nn-facet-btn nn-icon-btn nn-icon-btn--danger')
         sumClear.type = 'button'
         sumClear.setAttribute('data-nn-filter-clear', 'true')
+        sumClear.setAttribute('aria-label', 'Clear filters')
+        sumClear.setAttribute('title', 'Clear filters')
+        sumClear.innerHTML = iconSvg('rotate-ccw', 13) || '<span>Clear</span>'
         sumClear.addEventListener('click', function () {
           emitClearWithUndo()
         })
         sumRight.appendChild(sumClear)
       }
-      var expandBtn = el('button', 'nn-facet-btn nn-filter-collapse-btn', 'Expand \u25be')
+      var expandBtn = el('button', 'nn-facet-btn nn-icon-btn nn-filter-collapse-btn')
       expandBtn.type = 'button'
       expandBtn.setAttribute('data-nn-filter-expand', 'true')
+      expandBtn.setAttribute('aria-label', 'Expand filter bar')
+      expandBtn.setAttribute('title', 'Expand filter bar')
       expandBtn.setAttribute('aria-expanded', 'false')
       expandBtn.setAttribute('aria-controls', 'nn-filter-scope nn-filter-main-row')
+      expandBtn.innerHTML = iconSvg('chevron-down', 14) || '<span>Expand</span>'
       expandBtn.addEventListener('click', function () {
         writeFilterBarCollapsed(doc, false)
         toolbarZone.classList.remove('is-collapsed')
@@ -3865,6 +3902,11 @@
       sumRight.appendChild(expandBtn)
       summaryHost.appendChild(sumRight)
     }
+
+    // Collect non-scope facets and quick toggles for Filter Hub Popover (or legacy flat host)
+    var hubFacetNodes = []
+    var hubQuickNodes = []
+    var facetMount = scopeHost ? null : host
 
     // Row 2 (#nn-filter-facets): Tags popover, Fields (2-step), Promoted fields, Lifecycle, Review, Clear
     // 1. Dedicated Tags Popover (search + frequency-sorted chips + Any/All mode)
@@ -3949,13 +3991,9 @@
       tWrap.setAttribute('data-facet', 'tags')
       var tBtn = el('button', 'nn-facet-btn' + (activeTags.length > 0 ? ' active' : ''))
       tBtn.setAttribute('type', 'button')
-      var tIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('tag', { size: 14 }) : ''
+      var tIcon = iconSvg('tag', 14)
       var tLabel = activeTags.length > 0 ? 'Tags (' + activeTags.length + ')' : 'Tags'
-      tBtn.innerHTML =
-        (tIcon ? tIcon + ' ' : '') +
-        '<span>' +
-        escapeHtml(tLabel) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+      tBtn.innerHTML = tIcon + '<span>' + escapeHtml(tLabel) + '</span>' + caretSvg()
 
       var tMenu = el('div', 'nn-facet-menu')
       tMenu.style.minWidth = '260px'
@@ -4046,25 +4084,24 @@
         })
         if (willOpen) {
           doc.__nnOpenFacet = 'tags'
+          if (scopeHost) doc.__nnFilterHubOpen = true
           renderTagsPopoverBody()
           tMenu.classList.add('open')
         } else {
           doc.__nnOpenFacet = null
         }
       })
-      if (activeTags.length > 0) {
-        var tClear = el('span', 'nn-facet-clear', '\u00d7')
-        tClear.setAttribute('role', 'button')
-        tClear.setAttribute('title', 'Clear tags filter')
-        tClear.addEventListener('click', function (e) {
-          e.stopPropagation()
-          clearFacet('tags')
-        })
-        tBtn.appendChild(tClear)
-      }
       tWrap.appendChild(tBtn)
+      if (activeTags.length > 0) {
+        tWrap.appendChild(
+          makeSiblingClearBtn('Clear tags filter', function () {
+            clearFacet('tags')
+          }),
+        )
+      }
       tWrap.appendChild(tMenu)
-      host.appendChild(tWrap)
+      if (facetMount) facetMount.appendChild(tWrap)
+      else hubFacetNodes.push(tWrap)
     }
 
     // 2. Fields Dropdown — TWO-STEP with Has any value / Is empty + Reference resolution
@@ -4090,16 +4127,9 @@
       fWrap.setAttribute('data-facet', 'fields')
       var fBtn = el('button', 'nn-facet-btn' + (activeFieldCount > 0 ? ' active' : ''))
       fBtn.setAttribute('type', 'button')
-      var fIcon =
-        typeof nnIcons !== 'undefined'
-          ? nnIcons.getSvg('sliders', { size: 14 }) || nnIcons.getSvg('tag', { size: 14 })
-          : ''
+      var fIcon = iconSvg('sliders-horizontal', 14) || iconSvg('sliders', 14) || iconSvg('tag', 14)
       var fLabel = activeFieldCount > 0 ? 'Fields (' + activeFieldCount + ')' : 'Fields'
-      fBtn.innerHTML =
-        (fIcon ? fIcon + ' ' : '') +
-        '<span>' +
-        escapeHtml(fLabel) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+      fBtn.innerHTML = fIcon + '<span>' + escapeHtml(fLabel) + '</span>' + caretSvg()
 
       var fMenu = el('div', 'nn-facet-menu')
       fMenu.style.minWidth = '240px'
@@ -4149,33 +4179,31 @@
           menu.classList.remove('open')
         })
         if (!isOpen) {
+          if (scopeHost) doc.__nnFilterHubOpen = true
           renderFieldList()
           fMenu.classList.add('open')
         }
       })
 
-      if (activeFieldCount > 0) {
-        var fClear = el('span', 'nn-facet-clear', '\u00d7')
-        fClear.setAttribute('role', 'button')
-        fClear.setAttribute('title', 'Clear fields filter')
-        fClear.addEventListener('click', function (e) {
-          e.stopPropagation()
-          clearMatching(function (key) {
-            return (
-              key === 'has' ||
-              key === 'field' ||
-              fieldNames.some(function (name) {
-                return name.toLowerCase() === key
-              })
-            )
-          })
-        })
-        fBtn.appendChild(fClear)
-      }
-
       fWrap.appendChild(fBtn)
+      if (activeFieldCount > 0) {
+        fWrap.appendChild(
+          makeSiblingClearBtn('Clear fields filter', function () {
+            clearMatching(function (key) {
+              return (
+                key === 'has' ||
+                key === 'field' ||
+                fieldNames.some(function (name) {
+                  return name.toLowerCase() === key
+                })
+              )
+            })
+          }),
+        )
+      }
       fWrap.appendChild(fMenu)
-      host.appendChild(fWrap)
+      if (facetMount) facetMount.appendChild(fWrap)
+      else hubFacetNodes.push(fWrap)
     }
 
     // 3. Promoted fields (`promote: [...]` from ctx.filter.configure)
@@ -4199,9 +4227,11 @@
       var pBtn = el('button', 'nn-facet-btn' + (pActiveCount > 0 ? ' active' : ''))
       pBtn.type = 'button'
       pBtn.innerHTML =
+        iconSvg('sliders', 14) +
         '<span>' +
         escapeHtml(pActiveCount > 0 ? pKey + ' (' + pActiveCount + ')' : pKey) +
-        '</span> <span style="font-size: 10px;">\u25bc</span>'
+        '</span>' +
+        caretSvg()
       var pMenu = el('div', 'nn-facet-menu')
       pMenu.style.minWidth = '220px'
       pMenu.appendChild(fieldValueRows(pKey))
@@ -4211,7 +4241,8 @@
       })
       pWrap.appendChild(pBtn)
       pWrap.appendChild(pMenu)
-      host.appendChild(pWrap)
+      if (facetMount) facetMount.appendChild(pWrap)
+      else hubFacetNodes.push(pWrap)
     })
 
     // 4. Contextual Lifecycle toggle (`Active only` -> explicit `is:active`, OFF by default)
@@ -4229,11 +4260,13 @@
       return op.key === 'is' && String(op.val || '').toLowerCase() === 'closed'
     })
     if (hasTerminalLifecycle || activeOnlyOn || closedOnlyOn) {
-      var lcBtn = el('button', 'nn-facet-btn' + (activeOnlyOn ? ' active' : ''), 'Active only')
+      var lcBtn = el('button', 'nn-filter-toggle' + (activeOnlyOn ? ' active' : ''))
       lcBtn.type = 'button'
       lcBtn.setAttribute('data-nn-lifecycle-toggle', 'true')
       lcBtn.setAttribute('aria-pressed', activeOnlyOn ? 'true' : 'false')
-      lcBtn.addEventListener('click', function () {
+      lcBtn.innerHTML = iconSvg('check-circle-2', 13) + '<span>Active only</span>'
+      lcBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
         if (activeOnlyOn) {
           toggleFacet('is', 'active', false)
         } else {
@@ -4242,7 +4275,8 @@
           emitQuery(serializeClauses(withoutClosed))
         }
       })
-      host.appendChild(lcBtn)
+      if (facetMount) facetMount.appendChild(lcBtn)
+      else hubQuickNodes.push(lcBtn)
     }
 
     // 5. Contextual Review control (`is:draft`, `is:reviewed`, `is:changed`)
@@ -4275,8 +4309,7 @@
           : draftElementCount > 0
             ? 'Drafts (' + draftElementCount + ')'
             : 'Review'
-      rBtn.innerHTML =
-        '<span>' + escapeHtml(rLabel) + '</span> <span style="font-size: 10px;">\u25bc</span>'
+      rBtn.innerHTML = iconSvg('pen-line', 14) + '<span>' + escapeHtml(rLabel) + '</span>' + caretSvg()
       var rMenu = el('div', 'nn-facet-menu')
       ;[
         { val: 'draft', label: 'Drafts', count: draftElementCount },
@@ -4303,7 +4336,8 @@
       })
       rWrap.appendChild(rBtn)
       rWrap.appendChild(rMenu)
-      host.appendChild(rWrap)
+      if (facetMount) facetMount.appendChild(rWrap)
+      else hubFacetNodes.push(rWrap)
     }
 
     // 6. My content toggle (#1637): visible only when the chosen reviewer is a
@@ -4318,10 +4352,11 @@
       hiddenByMyContent = Math.max(0, withoutMyCount - matchedCount)
     }
     if (myUsername) {
-      var myBtn = el('button', 'nn-facet-btn' + (myOn ? ' active' : ''), 'My content')
+      var myBtn = el('button', 'nn-filter-toggle' + (myOn ? ' active' : ''))
       myBtn.type = 'button'
       myBtn.setAttribute('data-nn-my-content-toggle', 'true')
       myBtn.setAttribute('aria-pressed', myOn ? 'true' : 'false')
+      myBtn.innerHTML = iconSvg('user', 13) + '<span>My content</span>'
       myBtn.addEventListener('click', function (e) {
         e.stopPropagation()
         var next = myOn
@@ -4329,25 +4364,114 @@
           : withMyContent(activeQuery || '', myUsername)
         emitQuery(next)
       })
-      host.appendChild(myBtn)
+      if (facetMount) facetMount.appendChild(myBtn)
+      else hubQuickNodes.push(myBtn)
     }
 
-    // 7. Clear filters button if any filter is active
-    if (activeQuery) {
-      var clearBtn = el(
+    // Mount Filter Hub popover when running in the unified Single-Line Command Bar (#nn-filter-scope present)
+    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0)) {
+      var activeHubCount = parsed.operators.filter(function (op) {
+        var nk = String(op.key || '').replace(/^[!-]/, '').toLowerCase()
+        return ['blueprint', 'model', 'file', 'concept'].indexOf(nk) === -1
+      }).length
+      var hubShouldOpen = Boolean(doc.__nnFilterHubOpen || doc.__nnOpenFacet === 'tags')
+
+      var hubWrap = el('div', 'nn-filter-hub')
+      var hubBtn = el(
         'button',
-        'btn btn-ghost btn-xs text-xs text-slate-500 hover:text-error',
-        'Clear filters',
+        'nn-facet-btn nn-filter-hub-btn' + (activeHubCount > 0 ? ' active' : ''),
       )
-      clearBtn.setAttribute('type', 'button')
-      clearBtn.addEventListener('click', function () {
-        emitClearWithUndo()
+      hubBtn.type = 'button'
+      hubBtn.setAttribute('data-nn-filter-hub-btn', 'true')
+      hubBtn.setAttribute('aria-haspopup', 'dialog')
+      hubBtn.setAttribute('aria-expanded', hubShouldOpen ? 'true' : 'false')
+      hubBtn.innerHTML =
+        iconSvg('filter', 14) +
+        '<span>Filter</span>' +
+        (activeHubCount > 0
+          ? '<span class="nn-filter-hub-count" data-nn-filter-hub-count="true">' +
+            String(activeHubCount) +
+            '</span>'
+          : '')
+
+      var hubMenu = el('div', 'nn-filter-hub-menu' + (hubShouldOpen ? ' open' : ''))
+      hubMenu.setAttribute('data-nn-filter-hub-menu', 'true')
+      hubMenu.setAttribute('role', 'dialog')
+      hubMenu.setAttribute('aria-label', 'Filters')
+      hubMenu.addEventListener('click', function (e) {
+        e.stopPropagation()
       })
-      host.appendChild(clearBtn)
+
+      if (hubFacetNodes.length > 0) {
+        var fSec = el('div', 'nn-filter-hub-section')
+        fSec.setAttribute('data-hub-section', 'facets')
+        fSec.appendChild(el('div', 'nn-filter-hub-title', 'Facets'))
+        var fGrid = el('div', 'nn-filter-hub-facets')
+        hubFacetNodes.forEach(function (n) {
+          fGrid.appendChild(n)
+        })
+        fSec.appendChild(fGrid)
+        hubMenu.appendChild(fSec)
+      }
+
+      if (hubQuickNodes.length > 0) {
+        var qSec = el('div', 'nn-filter-hub-section')
+        qSec.setAttribute('data-hub-section', 'quick')
+        qSec.appendChild(el('div', 'nn-filter-hub-title', 'Quick filters'))
+        var qRow = el('div', 'nn-filter-hub-quick')
+        hubQuickNodes.forEach(function (n) {
+          qRow.appendChild(n)
+        })
+        qSec.appendChild(qRow)
+        hubMenu.appendChild(qSec)
+      }
+
+      if (activeQuery) {
+        var hubFoot = el('div', 'nn-filter-hub-footer')
+        var hubClear = el('button', 'nn-filter-hub-clear', 'Clear filters')
+        hubClear.type = 'button'
+        hubClear.setAttribute('data-nn-filter-clear', 'true')
+        hubClear.addEventListener('click', function (e) {
+          e.stopPropagation()
+          closeHubMenu()
+          emitClearWithUndo()
+        })
+        hubFoot.appendChild(hubClear)
+        hubMenu.appendChild(hubFoot)
+      }
+
+      hubBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var willOpen = !hubMenu.classList.contains('open')
+        doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
+          m.classList.remove('open')
+        })
+        doc.__nnOpenFacet = null
+        doc.__nnFilterHubOpen = willOpen
+        hubMenu.classList.toggle('open', willOpen)
+        hubBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false')
+      })
+
+      hubWrap.appendChild(hubBtn)
+      hubWrap.appendChild(hubMenu)
+      host.appendChild(hubWrap)
     }
 
-    // Legacy fallback: if there is no Row 1 scopeHost, mount Sort & Copy link in facetsHost
+    // Legacy fallback: if there is no Row 1 scopeHost, mount Clear, Sort & Copy link in facetsHost
     if (!scopeHost) {
+      if (activeQuery) {
+        var clearBtn = el(
+          'button',
+          'btn btn-ghost btn-xs text-xs text-slate-500 hover:text-error',
+          'Clear filters',
+        )
+        clearBtn.setAttribute('type', 'button')
+        clearBtn.setAttribute('data-nn-filter-clear', 'true')
+        clearBtn.addEventListener('click', function () {
+          emitClearWithUndo()
+        })
+        host.appendChild(clearBtn)
+      }
       var fallbackSort = buildSortDropdown()
       if (fallbackSort) {
         fallbackSort.style.marginLeft = 'auto'
@@ -4673,16 +4797,56 @@
 
         if (clauseContainer) activeHost.appendChild(clauseContainer)
       })
+
+      if (activeQuery) {
+        var stripClear = el('button', 'nn-filter-strip-clear', '\u00d7 Clear')
+        stripClear.type = 'button'
+        stripClear.setAttribute('data-nn-filter-clear', 'true')
+        stripClear.setAttribute('aria-label', 'Clear all filters')
+        stripClear.addEventListener('click', function (e) {
+          e.stopPropagation()
+          emitClearWithUndo()
+        })
+        activeHost.appendChild(stripClear)
+      }
     }
 
-    // Close menus on outside click
+    // Close menus on outside click, Escape, and support '/' search shortcut
     if (!doc.__facetOutsideListener) {
       doc.__facetOutsideListener = true
       doc.addEventListener('click', function () {
         doc.__nnOpenFacet = null
+        closeHubMenu()
         doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
           m.classList.remove('open')
         })
+      })
+      doc.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          doc.__nnOpenFacet = null
+          closeHubMenu()
+          doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
+            m.classList.remove('open')
+          })
+          return
+        }
+        if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          var target = ev.target
+          var tag = target && target.tagName ? String(target.tagName).toUpperCase() : ''
+          if (
+            tag === 'INPUT' ||
+            tag === 'TEXTAREA' ||
+            tag === 'SELECT' ||
+            (target && target.isContentEditable)
+          ) {
+            return
+          }
+          var searchEl = doc.getElementById && doc.getElementById('nn-search')
+          if (searchEl && typeof searchEl.focus === 'function') {
+            ev.preventDefault()
+            searchEl.focus()
+          }
+        }
       })
     }
   }

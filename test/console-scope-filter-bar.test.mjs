@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootConsole, nnConsole } from './helpers/console-boot.mjs'
+import { bootConsole, bootConsoleFromShell, nnConsole } from './helpers/console-boot.mjs'
 
 function click(node) {
   node.dispatchEvent(new node.ownerDocument.defaultView.Event('click', { bubbles: true }))
@@ -794,6 +794,168 @@ describe('Navigator model sheet lists only the concepts the filter keeps', () =>
       ['Artifact', 'Deliverable'],
       'concept rows follow the filtered element list',
     )
+
+    dom.window.close()
+  })
+})
+
+describe('ScopeFilterBar Single-Line Command Bar (Mockup B — Linear style)', () => {
+  it('consolidates non-scope facets and quick filters inside a Filter Hub popover with active count badge', () => {
+    const { model, schema } = buildDomainFixture()
+    const { dom, document } = bootConsole({ model, schema })
+
+    const hub = document.querySelector('#nn-filter-facets .nn-filter-hub')
+    assert.ok(hub, 'Filter Hub wrapper rendered inside #nn-filter-facets')
+
+    const hubBtn = hub.querySelector('[data-nn-filter-hub-btn="true"]')
+    const hubMenu = hub.querySelector('[data-nn-filter-hub-menu="true"]')
+    assert.ok(hubBtn, 'Filter Hub trigger button present')
+    assert.ok(hubMenu, 'Filter Hub popover panel present')
+    assert.equal(hubBtn.getAttribute('aria-expanded'), 'false', 'hub starts closed')
+    assert.equal(hubBtn.getAttribute('aria-haspopup'), 'dialog')
+    assert.ok(hubBtn.querySelector('svg'), 'Filter Hub button renders Lucide filter icon')
+    assert.equal(
+      hubBtn.querySelector('[data-nn-filter-hub-count]'),
+      null,
+      'no active count badge when 0 non-scope filters are active',
+    )
+
+    // Structured sections inside popover: Facets (extensible flex/grid) + Quick filters
+    const facetsSec = hubMenu.querySelector('[data-hub-section="facets"]')
+    const quickSec = hubMenu.querySelector('[data-hub-section="quick"]')
+    assert.ok(facetsSec, 'Facets section inside Filter Hub')
+    assert.ok(quickSec, 'Quick filters section inside Filter Hub')
+    assert.ok(facetsSec.querySelector('[data-facet="tags"]'), 'Tags mounted in Facets section')
+    assert.ok(facetsSec.querySelector('[data-facet="fields"]'), 'Fields mounted in Facets section')
+    assert.ok(
+      quickSec.querySelector('[data-nn-lifecycle-toggle]'),
+      'Active only toggle mounted in Quick filters section',
+    )
+
+    // Clicking hub trigger opens popover; clicking Tags inside keeps hub open
+    click(hubBtn)
+    assert.ok(hubMenu.classList.contains('open'), 'hub popover opens on trigger click')
+    assert.equal(hubBtn.getAttribute('aria-expanded'), 'true')
+
+    click(facetsSec.querySelector('[data-facet="tags"] .nn-facet-btn'))
+    assert.ok(
+      hubMenu.classList.contains('open'),
+      'opening a facet inside the hub keeps the hub popover open',
+    )
+    assert.ok(
+      facetsSec.querySelector('[data-facet="tags"] .nn-facet-menu').classList.contains('open'),
+      'nested Tags menu opens inside the hub',
+    )
+
+    // Selecting a tag updates the hub active badge and keeps hub open on re-render
+    const cloudChip = [...facetsSec.querySelectorAll('[data-tag-chip]')].find(
+      (c) => c.getAttribute('data-tag-chip') === 'cloud',
+    )
+    click(cloudChip)
+    const hubBtnAfter = document.querySelector('#nn-filter-facets [data-nn-filter-hub-btn="true"]')
+    const hubMenuAfter = document.querySelector(
+      '#nn-filter-facets [data-nn-filter-hub-menu="true"]',
+    )
+    assert.ok(hubBtnAfter.classList.contains('active'), 'hub trigger shows active state')
+    assert.equal(
+      hubBtnAfter.querySelector('[data-nn-filter-hub-count]')?.textContent?.trim(),
+      '1',
+      'hub badge counts active non-scope filters',
+    )
+    assert.ok(hubMenuAfter.classList.contains('open'), 'hub remains open across facet toggle')
+
+    // Escape closes hub popover and nested menus
+    document.dispatchEvent(
+      new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    assert.ok(!hubMenuAfter.classList.contains('open'), 'Escape closes Filter Hub popover')
+    assert.equal(hubBtnAfter.getAttribute('aria-expanded'), 'false')
+
+    dom.window.close()
+  })
+
+  it('renders iconized utility buttons (Sort, Copy link, Collapse/Expand) with aria-labels and zero nested buttons', () => {
+    const { model, schema } = buildDomainFixture()
+    const { dom, document } = bootConsole({
+      model,
+      schema,
+      url: 'http://localhost/#explorer&q=blueprint:innovation%20tags:cloud%20is:active',
+    })
+
+    // Zero nested interactive <span role="button"> inside any <button> in the filter toolbar
+    const nestedButtons = document.querySelectorAll(
+      '.nn-filter-zone button [role="button"], .nn-filter-zone button button',
+    )
+    assert.equal(
+      nestedButtons.length,
+      0,
+      'no nested role="button" or <button> inside <button> in .nn-filter-zone',
+    )
+
+    // Scope buttons use borderless crumb styling with SVG chevron carets (no raw Unicode ▼)
+    const scopeBtns = [
+      ...document.querySelectorAll('#nn-filter-scope .nn-scope-trail .nn-facet-btn'),
+    ]
+    assert.ok(scopeBtns.length >= 3, 'all 3 scope crumb buttons present')
+    scopeBtns.forEach((b) => {
+      assert.ok(b.classList.contains('nn-scope-crumb'), 'scope button uses borderless crumb class')
+      assert.ok(
+        !b.textContent.includes('\u25bc'),
+        'no raw Unicode downward triangle in scope crumb',
+      )
+    })
+
+    // Utility actions are compact icon buttons with aria-label + SVG
+    const sortBtn = document.getElementById('nn-sort-btn')
+    const copyBtn = document.querySelector('#nn-filter-scope [data-nn-filter-copy="true"]')
+    const collapseBtn = document.querySelector('#nn-filter-scope [data-nn-filter-collapse="true"]')
+    assert.ok(sortBtn && sortBtn.classList.contains('nn-icon-btn'), 'Sort uses compact icon button')
+    assert.ok(sortBtn.getAttribute('aria-label'), 'Sort icon button has aria-label')
+    assert.ok(sortBtn.querySelector('svg'), 'Sort icon button renders SVG')
+
+    assert.ok(copyBtn && copyBtn.classList.contains('nn-icon-btn'), 'Copy link uses icon button')
+    assert.equal(copyBtn.getAttribute('aria-label'), 'Copy filtered link')
+    assert.ok(copyBtn.querySelector('svg'), 'Copy link renders SVG icon')
+
+    assert.ok(
+      collapseBtn && collapseBtn.classList.contains('nn-icon-btn'),
+      'Collapse uses icon button',
+    )
+    assert.ok(collapseBtn.getAttribute('aria-label'), 'Collapse icon button has aria-label')
+    assert.ok(collapseBtn.querySelector('svg'), 'Collapse renders SVG icon')
+    assert.ok(!collapseBtn.textContent.includes('\u25b4'), 'no raw Unicode triangle in Collapse')
+
+    // Active filters strip hosts the Clear action (with no SVG inside #nn-active-filters)
+    const activeStrip = document.getElementById('nn-active-filters')
+    const stripClear = activeStrip.querySelector('[data-nn-filter-clear="true"]')
+    assert.ok(stripClear, 'Clear action sits on the active filters strip')
+    click(stripClear)
+    assert.equal(document.getElementById('nn-search').value, '', 'Clear resets active query')
+
+    dom.window.close()
+  })
+
+  it('hardens #nn-search in artifact_shell.html (autocomplete/spellcheck + / shortcut focus)', () => {
+    const { model, schema } = buildDomainFixture()
+    const { dom, document } = bootConsoleFromShell({ model, schema })
+
+    const search = document.getElementById('nn-search')
+    assert.equal(search.getAttribute('autocomplete'), 'off', 'autocomplete disabled on search')
+    assert.equal(search.getAttribute('spellcheck'), 'false', 'spellcheck disabled on search')
+    assert.ok(
+      document.querySelector('#nn-search-wrap .nn-search-kbd'),
+      '/ keyboard shortcut hint rendered inside #nn-search-wrap',
+    )
+
+    // Pressing '/' focuses #nn-search when not typing in an input
+    document.body.focus()
+    const ev = new dom.window.KeyboardEvent('keydown', {
+      key: '/',
+      bubbles: true,
+      cancelable: true,
+    })
+    document.dispatchEvent(ev)
+    assert.equal(document.activeElement, search, 'pressing / focuses #nn-search')
 
     dom.window.close()
   })
