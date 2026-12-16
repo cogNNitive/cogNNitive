@@ -1512,20 +1512,29 @@
       return isNeg ? !mEl : mEl
     }
     if (key === 'author') {
-      if (String(el.concept || '') !== 'Change') return isNeg
+      if (String(el.concept || '').toLowerCase() !== 'change') return isNeg
       var authorRaw = getElementFieldValue(el, 'author')
-      var authorText = String(authorRaw == null ? '' : authorRaw).trim()
-      var authorColon = authorText.indexOf(':')
-      if (authorColon > 0) authorText = authorText.slice(authorColon + 1).trim()
+      var authorText = normalizedPartyValue(authorRaw)
       var wantedAuthors = opVal
         .split('|')
         .map(function (s) {
           return s.trim().toLowerCase()
         })
         .filter(Boolean)
-      var mAuthor =
-        wantedAuthors.length > 0 && wantedAuthors.indexOf(authorText.toLowerCase()) !== -1
+      var mAuthor = wantedAuthors.indexOf(authorText) !== -1
       return isNeg ? !mAuthor : mAuthor
+    }
+    if (key === 'pending') {
+      var wantedPendings = opVal
+        .split('|')
+        .map(function (s) {
+          return normalizedPartyValue(s)
+        })
+        .filter(Boolean)
+      var mPending = wantedPendings.some(function (name) {
+        return isPendingChangeFor(el, name) || isPendingRunFor(el, name)
+      })
+      return isNeg ? !mPending : mPending
     }
     if (key === 'steward') {
       var stewardNames = stewardsOf(el, consoleUsers, consoleElements)
@@ -1699,7 +1708,74 @@
   function myContentClauseFor(username) {
     var u = String(username || '').trim().toLowerCase()
     if (!u) return ''
-    return '(steward:' + u + ' OR author:' + u + ')'
+    return '(steward:' + u + ' OR author:' + u + ' OR pending:' + u + ')'
+  }
+
+  function normalizedPartyValue(raw) {
+    var text = String(raw == null ? '' : raw).trim()
+    var colon = text.indexOf(':')
+    if (colon > 0) text = text.slice(colon + 1).trim()
+    return text.toLowerCase()
+  }
+
+  function isPendingChangeFor(el, username) {
+    if (!el) return false
+    if (String(el.concept || '').toLowerCase() !== 'change') return false
+    var statusRaw = getElementFieldValue(el, 'status')
+    if (statusRaw == null && el.status != null) statusRaw = el.status
+    var status = String(statusRaw || 'proposed')
+      .trim()
+      .toLowerCase()
+    if (status !== 'proposed') return false
+    var target = getElementFieldValue(el, 'target')
+    if (target == null || target === '') return false
+    var stewards = stewardsOfAddress(String(target), consoleUsers, {
+      elements: consoleElements,
+      meta: consoleMeta,
+      schema: consoleSchema,
+    })
+    return stewards.some(function (name) {
+      return String(name).toLowerCase() === username
+    })
+  }
+
+  function runIdentifiersOf(el) {
+    var out = []
+    function add(value) {
+      var s = String(value == null ? '' : value).trim().toLowerCase()
+      if (!s) return
+      if (out.indexOf(s) === -1) out.push(s)
+      if (s.indexOf('/') !== -1) {
+        var tail = s.slice(s.lastIndexOf('/') + 1)
+        if (tail && out.indexOf(tail) === -1) out.push(tail)
+      }
+    }
+    add(elementSlugOf(el))
+    add(elementModelIdOf(el))
+    add(el && el.modelId)
+    add(el && el.slug)
+    return out
+  }
+
+  function isPendingRunFor(el, username) {
+    if (!el) return false
+    if (String(el.concept || '').toLowerCase() !== 'procedure run') return false
+    if (el.lifecycle && el.lifecycle.terminal === true) return false
+    var runIds = runIdentifiersOf(el)
+    if (!runIds.length) return false
+    var list = Array.isArray(consoleElements) ? consoleElements : []
+    return list.some(function (change) {
+      if (!change || String(change.concept || '').toLowerCase() !== 'change') return false
+      var author = normalizedPartyValue(getElementFieldValue(change, 'author'))
+      if (!author || author !== username) return false
+      var runRef = getElementFieldValue(change, 'run')
+      if (runRef == null || runRef === '') return false
+      var refId = String(runRef).trim().toLowerCase()
+      var at = refId.indexOf('@')
+      if (at > 0) refId = refId.slice(0, at)
+      if (refId.indexOf('/') !== -1) refId = refId.slice(refId.lastIndexOf('/') + 1)
+      return Boolean(refId) && runIds.indexOf(refId) !== -1
+    })
   }
 
   function serializeMyContentGroups(groups) {
@@ -5188,8 +5264,8 @@
     }
 
     var myChosen = chosenUsernameNow()
-    if (myChosen && queryHasMyContent(activeSearchQuery || '', myChosen)) {
-      var withoutMyStateQuery = withoutMyContent(activeSearchQuery || '')
+    if (myChosen && queryHasMyContent(q, myChosen)) {
+      var withoutMyStateQuery = withoutMyContent(q)
       var withoutMyStateCount = filterElements(
         universe,
         withoutMyStateQuery,
@@ -5206,6 +5282,27 @@
         )
         hiddenNote.setAttribute('data-nn-my-content-hidden-note', 'true')
         empty.appendChild(hiddenNote)
+      }
+    }
+
+    // Pending runs read the change log: without an exported changes history no
+    // run can be called pending, and the view says so instead of guessing.
+    var pendingRequested = parseFilterQuery(q).operators.some(function (op) {
+      return String(op.key || '').replace(/^[!-]/, '').toLowerCase() === 'pending'
+    })
+    if (pendingRequested) {
+      var scoped = Array.isArray(consoleElements) && consoleElements.length ? consoleElements : universe
+      var hasChanges = scoped.some(function (e) {
+        return e && String(e.concept || '').toLowerCase() === 'change'
+      })
+      if (!hasChanges) {
+        var noHistory = el(
+          'div',
+          'nn-element-empty-no-history',
+          'This export carries no changes, so no run is pending.',
+        )
+        noHistory.setAttribute('data-nn-pending-no-history', 'true')
+        empty.appendChild(noHistory)
       }
     }
 
