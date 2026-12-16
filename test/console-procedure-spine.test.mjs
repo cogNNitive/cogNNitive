@@ -354,6 +354,81 @@ describe('procedure spine view', () => {
     })
   })
 
+  describe('C6: step nature in the list', () => {
+    const CALLED = 'kNNowledge/procedures/publish_procedures_NN.md'
+    const CALLED_TEXT = [
+      '---',
+      'level: 3',
+      'knowledge_version: "V_1-0-0"',
+      'title: "Publish a Draft"',
+      '---',
+      '',
+      '# NN Procedure',
+      '',
+      '## NN Procedure: Publish a Draft',
+      'slug:: publish-a-draft',
+      '',
+      '### NN Step: Upload',
+      'slug:: upload',
+      '',
+    ].join('\n')
+    const CALL_TEXT = TRIAGE.replace('slug:: check\n', 'slug:: check\ncall:: publish-a-draft\n')
+
+    function mountWithCall(unitId) {
+      const parsed = core.parseKnowledge(CALLED_TEXT)
+      const { entry, payload } = payloadOf(CALL_TEXT)
+      for (const [concept, nodes] of parsed.elements) {
+        for (const n of nodes) {
+          payload.model.elements.push({
+            id: (unitId ? unitId + '@' : 'publish@') + n.slug,
+            slug: n.slug,
+            concept,
+            name: n.name,
+            description: '',
+            fields: {},
+            modelFile: CALLED,
+            ...(unitId ? { modelId: unitId } : {}),
+          })
+        }
+      }
+      payload.model.procedureGraphs.push({
+        file: CALLED,
+        title: 'Publish a Draft',
+        graph: core.procedureGraph(parsed),
+        runs: [],
+      })
+      const unit = payload.model.elements.find((e) => e.concept === 'Procedure')
+      stepper.mountProcedureSheet({ doc, container, unitData: unit, payload, viewData: { entry } })
+    }
+
+    it('draws a question for a decision, a gear for a task and a link for a call step', () => {
+      mountWithCall()
+      const natureOf = (slug) => rowOf(slug).querySelector('.ptv-ico').getAttribute('data-nature')
+      assert.equal(natureOf('triage'), 'question')
+      assert.equal(natureOf('check'), 'link')
+      assert.equal(natureOf('fast'), 'gear')
+      assert.equal(nodeOf('triage').getAttribute('data-step'), 'triage')
+      assert.equal(rowOf('triage').querySelector('.ptv-ico').className, 'ptv-ico human')
+    })
+
+    it('wraps a call step name in the called Procedure badge, which navigates there', () => {
+      mountWithCall('publish')
+      const badge = rowOf('check').querySelector(
+        '[data-proc-call-target="kNNowledge/procedures/publish_procedures_NN.md"]',
+      )
+      assert.ok(badge, 'the call row carries the called Procedure badge')
+      assert.equal(
+        badge.getAttribute('data-nn-component'),
+        'ku-unit',
+        'the name is the Knowledge Unit badge',
+      )
+      badge.click()
+      assert.equal(opened.length, 1)
+      assert.equal(opened[0].concept, 'Procedure')
+      assert.equal(opened[0].element, 'publish@publish-a-draft')
+    })
+  })
+
   describe('guard labels', () => {
     it('reads an artifact guard as a sentence, never as raw [[...]] text', () => {
       mountDefinition(TRIAGE)
