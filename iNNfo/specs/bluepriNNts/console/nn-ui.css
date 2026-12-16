@@ -14081,3 +14081,9 @@ button.proc-artifact-link {
   align-items: center;
   gap: 5px;
 }
+.nn-run-actor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}

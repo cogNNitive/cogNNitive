@@ -52,6 +52,41 @@ registerSheet({
         return text(fields[key]).trim() !== ''
       })
     }
+    function runActorOf() {
+      var unit = ctx.unitData || {}
+      if (text(fields.actor).trim()) return text(fields.actor).trim()
+      if (text(unit.actor).trim()) return text(unit.actor).trim()
+      var history = Array.isArray(unit.history) ? unit.history : []
+      for (var i = history.length - 1; i >= 0; i--) {
+        if (history[i] && text(history[i].author).trim()) return text(history[i].author).trim()
+      }
+      var run = ctx.viewData && ctx.viewData.run
+      if (run) {
+        if (text(run.actor).trim()) return text(run.actor).trim()
+        var events = Array.isArray(run.events) ? run.events : []
+        for (var j = events.length - 1; j >= 0; j--) {
+          if (events[j] && text(events[j].actor).trim()) return text(events[j].actor).trim()
+        }
+      }
+      return ''
+    }
+    function actorNode(actor) {
+      var wrap = el('div', 'nn-run-actor', null)
+      wrap.setAttribute('data-nn-run-actor', '')
+      wrap.appendChild(el('span', 'nn-section-label nn-run-actor-label', 'Actor'))
+      var party = el('span', 'nn-change-party', null)
+      var api = typeof nnConsole !== 'undefined' ? nnConsole : null
+      var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null
+      if (user && typeof api.renderAvatar === 'function') {
+        party.setAttribute('data-nn-user', String(user.username || ''))
+        party.appendChild(api.renderAvatar(doc, user, 16))
+        party.appendChild(el('span', 'nn-change-party-name', text(user.name || user.username || actor)))
+      } else {
+        party.appendChild(el('span', 'nn-change-party-name', actor))
+      }
+      wrap.appendChild(party)
+      return wrap
+    }
 
     var status = text(fields.status).trim()
     var failed = status === 'failed'
@@ -99,6 +134,8 @@ registerSheet({
     // State: what it is doing, and what it is waiting on.
     var statePanel = addTab('State', 'Current step, attempt and what it waits for')
     var stateKeys = nonEmpty(['status', 'step', 'procedure', 'attempt', 'seq', 'waiting_on', 'holder', 'base_seq'])
+    var actor = runActorOf()
+    if (actor) statePanel.appendChild(actorNode(actor))
     if (stateKeys.length) statePanel.appendChild(grid(stateKeys))
     else statePanel.appendChild(el('p', 'empty-state', 'No state recorded.'))
 
