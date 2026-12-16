@@ -24015,14 +24015,33 @@ if (typeof window !== 'undefined') {
         } else if (current.q && rawInModel.length && !children.length && ctx.filter && typeof ctx.filter.renderEmptyState === 'function') {
           ctx.filter.renderEmptyState(modelSheet, rawInModel)
         }
-        // Concepts come from every element of the model, never only from what the filter
-        // keeps: the filter decides what you see, not what the model is made of, so the
-        // concept that holds the match stays one click away.
-        var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
+        // Concepts follow the filtered element list, so a filter that names two concepts
+        // lists only those. A concept: token stays one click away even without a match yet.
+        var modelConceptNames = {}
         elements.forEach(function (e) {
-          var owner = String(e.modelId || meta.modelId || meta.model || 'model')
-          if (owner !== String(chosen.id)) return
-          if (e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+          if (e && e.concept && String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id)) {
+            modelConceptNames[String(e.concept).toLowerCase()] = e.concept
+          }
+        })
+        var keptConceptNames = {}
+        inModel.forEach(function (e) {
+          if (e && e.concept) keptConceptNames[e.concept] = true
+        })
+        var names = []
+        ;(chosen.declaredConcepts || chosen.conceptNames || []).forEach(function (name) {
+          if (name && keptConceptNames[name] && names.indexOf(name) < 0) names.push(name)
+        })
+        inModel.forEach(function (e) {
+          if (e && e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+        })
+        ;(current.q ? parseFilterQuery(current.q).operators : []).forEach(function (op) {
+          if (op.type !== 'operator' || op.key !== 'concept' || !op.val) return
+          String(op.val).split('|').forEach(function (value) {
+            var needle = String(value || '').trim().toLowerCase()
+            if (!needle) return
+            var display = modelConceptNames[needle] || null
+            if (display && names.indexOf(display) < 0) names.push(display)
+          })
         })
         names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
         return
@@ -38979,10 +38998,9 @@ if (typeof window !== 'undefined') {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />',
     gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />',
   }
-  // The two columns say different things, and each draws its glyph bare (no round badge nor
-  // diamond around it): the list row shows who runs the step (human, robot or engine) and
-  // the rail node shows what the step IS (decision, call or task).
   var SPINE_ACTOR_GLYPH = { human: 'user', agent: 'bot', engine: 'cpu' }
+  // The list row shows what the step IS, not who runs it: the rail node keeps the actor
+  // glyph and colour, so the two columns say different things.
   function spineNatureGlyph(step) {
     var t = String((step && step.stepType) || '').trim().toLowerCase()
     if (t === 'decision') return 'question'
@@ -39545,11 +39563,9 @@ if (typeof window !== 'undefined') {
       // Only a step the run left behind is dimmed; one still ahead is hollow, not faded.
       var off = !!run && st === 'off_path'
       var hollow = off || (!!run && st === 'pending')
-      var nature = spineNatureGlyph(step)
       var g = doc.createElementNS(SPINE_SVG_NS, 'g')
       g.setAttribute('data-step', slug)
       g.setAttribute('data-lane', String(laneOf(slug)))
-      g.setAttribute('data-nature', nature)
       if (off) g.setAttribute('opacity', dimOff ? '0.5' : '0.14')
       if (run && state && state.currentStep === slug && !TERMINAL_RUN[state.status]) {
         g.setAttribute('class', 'ptv-cur')
@@ -39573,16 +39589,14 @@ if (typeof window !== 'undefined') {
       shape.setAttribute('stroke', colour)
       shape.setAttribute('stroke-width', '2.4')
       g.appendChild(shape)
-      // The node is the glyph: the nature icon sits on the plain circle/diamond, no second shape.
       var glyph = doc.createElementNS(SPINE_SVG_NS, 'g')
-      glyph.setAttribute('class', 'ptv-glyph')
       glyph.setAttribute('transform', 'translate(' + (x - 6.5) + ' ' + (y - 6.5) + ') scale(0.54)')
       glyph.setAttribute('fill', 'none')
       glyph.setAttribute('stroke', hollow ? colour : 'var(--nn-surface, #fff)')
       glyph.setAttribute('stroke-width', '2.4')
       glyph.setAttribute('stroke-linecap', 'round')
       glyph.setAttribute('stroke-linejoin', 'round')
-      glyph.innerHTML = SPINE_ICONS[nature] || SPINE_ICONS.gear
+      glyph.innerHTML = SPINE_ICONS[SPINE_ACTOR_GLYPH[actor] || 'cpu']
       g.appendChild(glyph)
       svg.appendChild(g)
     })
@@ -39610,9 +39624,10 @@ if (typeof window !== 'undefined') {
       row.style.height = SPINE_ROW + 'px'
       row.appendChild(makeNode(doc, 'span', 'ptv-num', String(i + 1).padStart(2, '0')))
       var actor = spineActorOf(step)
+      var nature = spineNatureGlyph(step)
       var ico = makeNode(doc, 'span', 'ptv-ico ' + actor)
-      ico.setAttribute('data-actor', actor)
-      ico.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[actor] || 'cpu', 20))
+      ico.setAttribute('data-nature', nature)
+      ico.appendChild(spineSvgIcon(doc, nature, 20))
       row.appendChild(ico)
       var nameWrap = makeNode(doc, 'span', 'ptv-name')
       var callTarget = step.call
