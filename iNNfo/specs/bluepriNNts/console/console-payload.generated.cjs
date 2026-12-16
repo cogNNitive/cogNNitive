@@ -42786,13 +42786,22 @@ async function resolveBlueprintContent(rootDir, name, url, globalDir, skillsDir,
   }
   return resolved;
 }
+function procedureNameOf(floorDir, fileName) {
+  try {
+    const procFm = parseFrontmatter((0, import_node_fs8.readFileSync)((0, import_node_path11.join)(floorDir, fileName), "utf-8"));
+    if (typeof procFm?.title === "string" && procFm.title) return procFm.title;
+    if (typeof procFm?.name === "string" && procFm.name) return procFm.name;
+  } catch {
+  }
+  return fileName.replace(/\.md$/i, "").replace(/_NN$/i, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
 function proceduresOf(res) {
   const fm = parseFrontmatter(res.content);
+  const blueprintKey = typeof fm?.blueprint_name === "string" && fm.blueprint_name ? fm.blueprint_name : res.dir ? (0, import_node_path11.basename)(res.dir) : "";
   const list = Array.isArray(fm?.procedures) ? fm.procedures.filter((p) => p && p.id && p.path).map((p) => ({ id: String(p.id), name: String(p.name ?? p.id), path: String(p.path) })) : [];
   if (res.dir && (0, import_node_fs8.existsSync)((0, import_node_path11.join)(res.dir, "procedures", "usage_procedures_NN.md"))) {
     const guidePath = "procedures/usage_procedures_NN.md";
     if (!list.some((p) => p.id === "usage" || p.path === guidePath)) {
-      const blueprintKey = (0, import_node_path11.basename)(res.dir);
       list.unshift({
         id: `${blueprintKey}-usage`,
         name: `Getting started (${blueprintKey})`,
@@ -42805,14 +42814,41 @@ function proceduresOf(res) {
     const floorDir = (0, import_node_path11.join)(res.dir, "procedures");
     if ((0, import_node_fs8.existsSync)(floorDir)) {
       try {
-        const blueprintKey = (0, import_node_path11.basename)(res.dir);
         const { procedures } = loadDirProcedures(
           floorDir,
           `bluepriNNt:${blueprintKey}`,
           "procedures"
         );
         const byDoc = new Map(procedures.map((def) => [def.doc, def]));
+        let onDisk = [];
+        try {
+          onDisk = (0, import_node_fs8.readdirSync)(floorDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).filter(isProcedureDocument).sort();
+        } catch {
+          onDisk = [];
+        }
+        const undeclared = [];
+        for (const fileName of onDisk) {
+          const doc = `procedures/${fileName}`;
+          const id = procedureIdOf(fileName);
+          const declared = list.some((p) => p.id === id || p.path.replace(/^\.\//, "") === doc);
+          if (declared) continue;
+          const entry = {
+            id,
+            name: procedureNameOf(floorDir, fileName),
+            path: doc
+          };
+          const def = byDoc.get(doc);
+          if (def) entry.def = { scope: def.scope, doc: def.doc, slots: def.slots };
+          if (doc === "procedures/usage_procedures_NN.md") {
+            entry.guide = true;
+            list.unshift(entry);
+          } else {
+            undeclared.push(entry);
+          }
+        }
+        list.push(...undeclared);
         for (const entry of list) {
+          if (entry.def) continue;
           const stem = (0, import_node_path11.basename)(entry.path).replace(/\.[^.]+$/, "");
           const def = byDoc.get(entry.path) ?? procedures.find((d) => (0, import_node_path11.basename)(d.doc) === (0, import_node_path11.basename)(entry.path)) ?? procedures.find((d) => d.id === entry.id) ?? procedures.find((d) => (0, import_node_path11.basename)(d.doc).startsWith(stem));
           if (def) entry.def = { scope: def.scope, doc: def.doc, slots: def.slots };
