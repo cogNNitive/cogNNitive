@@ -28,13 +28,13 @@ const SHIPPED_PROCEDURES = join(
 // Every step of a passing packaging run, in order: the run closes on the showcase check.
 const PACKAGING_STEPS: Array<[string, Record<string, unknown>]> = [
   ['consolidate-the-declared-structure', {}],
-  ['resolve-consolidation-conflicts', { value: 'no conflicting declarations' }],
+  ['resolve-consolidation-conflicts', { outcome: 'clean', value: 'no conflicting declarations' }],
   ['confirm-the-public-story', {}],
   [
     'list-the-package',
     { outputs: { 'package-listing': { text: 'README.md\nblueprint.json\nspec_NN.md\n' } } },
   ],
-  ['gate-private-data', { value: 'the author found no third-party data' }],
+  ['gate-private-data', { outcome: 'clear', value: 'the author found no third-party data' }],
   [
     'generate-and-verify-the-package',
     { outputs: { 'package-report': { text: 'shelf_V_0-1-0.zip sha256:abc 3 file(s)\n' } } },
@@ -81,6 +81,8 @@ describe('the packaging procedure ships in the domaiNN core bluepriNNt', () => {
     expect(packaging, JSON.stringify(procedures.map((p) => p.id))).toBeDefined()
     expect(packaging?.status).toBe('selected')
     expect(procedures.map((p) => p.id)).toContain('usage')
+    expect(procedures.map((p) => p.id)).toContain('create-knowledge-model')
+    expect(procedures.map((p) => p.id)).toContain('upgrade-and-migrate-legacy-workspace')
     // Publishing is its own procedure: its gate is a completed packaging run (#1365 §1).
     expect(procedures.map((p) => p.id)).toContain(PUBLISH_PROCEDURE)
   })

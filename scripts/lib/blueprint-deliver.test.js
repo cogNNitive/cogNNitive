@@ -362,10 +362,10 @@ test('a run the engine records passes the gate it is meant to pass', async () =>
     })
     const steps = [
       ['consolidate-the-declared-structure', {}],
-      ['resolve-consolidation-conflicts', { value: 'none' }],
+      ['resolve-consolidation-conflicts', { outcome: 'clean', value: 'none' }],
       ['confirm-the-public-story', {}],
       ['list-the-package', { outputs: { 'package-listing': { text: 'spec_NN.md\n' } } }],
-      ['gate-private-data', { value: 'none' }],
+      ['gate-private-data', { outcome: 'clear', value: 'none' }],
       [
         'generate-and-verify-the-package',
         { outputs: { 'package-report': { text: `${ARCHIVE} sha256:${digest} 4 file(s)\n` } } },

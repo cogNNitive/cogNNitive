@@ -25,7 +25,7 @@ const SHIPPED = join(
   '..',
   'specs',
   'bluepriNNts',
-  'procedures',
+  'artifacts',
   'procedures',
   'generate_document_from_template_procedures_NN.md',
 )
