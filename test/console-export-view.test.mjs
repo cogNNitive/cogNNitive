@@ -391,7 +391,7 @@ describe('export-console size budget and --view (S2c2)', () => {
   })
 
   describe('scoped runtime hides explorer-only UI', () => {
-    const EXPLORER_ONLY = ['#nn-rail', '.nn-toolbar', '#nn-search']
+    const EXPLORER_ONLY = ['#nn-filter-scope', '.nn-toolbar', '#nn-search']
 
     it('renders no toolbar, rail or stats bar, and search-related entry points are inert', async () => {
       await addView('beta', editableView('Beta'))

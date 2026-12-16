@@ -102,9 +102,12 @@ describe('nn-console â€” rendered DOM', () => {
     expect(banner).toContain('Acme')
     expect(banner).toContain('V_0-1-0')
 
-    const rail = [...document.querySelectorAll('.nn-rail-item')].map((n) => n.textContent ?? '')
-    expect(rail.join(' ')).toContain('Goal')
-    expect(rail.join(' ')).toContain('Metric')
+    expect(document.getElementById('nn-rail')).toBeNull()
+    const concepts = [
+      ...document.querySelectorAll('#nn-filter-scope [data-scope-facet="concept"] .nn-facet-item'),
+    ].map((n) => n.textContent ?? '')
+    expect(concepts.join(' ')).toContain('Goal')
+    expect(concepts.join(' ')).toContain('Metric')
 
     const titles = [
       ...document.querySelectorAll('.nn-card .nn-card-head [data-ku-kind=element]'),

@@ -12,35 +12,52 @@ const MODEL = {
   matrices: [],
 }
 
-describe('console rail concept filter is multi-select (OR)', () => {
-  it('accumulates concepts on click and toggles one off on re-click', () => {
+describe('retired #nn-rail and ScopeFilterBar multi-select concept filter (OR)', () => {
+  it('retires #nn-rail from Knowledge while preserving concept-rail as a graceful no-op', () => {
     const { document } = bootConsole({
+      model: MODEL,
+      schema: { concepts: [{ name: 'Alpha' }, { name: 'Beta' }, { name: 'Gamma' }] },
+      config: { needs: ['concept-rail', 'fulltext-search', 'feedback-export'] },
+    })
+    assert.equal(document.getElementById('nn-rail'), null, '#nn-rail is retired')
+    assert.equal(document.querySelector('aside.nn-rail'), null, 'no rail sidebar rendered')
+    assert.doesNotThrow(() => nnConsole.renderRail(document, [], {}, {}, () => {}, {}))
+  })
+
+  it('accumulates concepts on check and toggles one off on uncheck via ScopeFilterBar', () => {
+    const { dom, document } = bootConsole({
       model: MODEL,
       schema: { concepts: [{ name: 'Alpha' }, { name: 'Beta' }, { name: 'Gamma' }] },
     })
     const search = document.getElementById('nn-search')
     const cards = () =>
       document.querySelectorAll('#nn-content [data-nn-component="element-card"]').length
-    const rail = (name) =>
-      [...document.querySelectorAll('#nn-rail [data-concept]')].find(
-        (a) => a.getAttribute('data-concept') === name,
-      )
+    const toggleConcept = (name, checked) => {
+      const cb = [
+        ...document.querySelectorAll(
+          '#nn-filter-scope [data-scope-facet="concept"] input[type="checkbox"]',
+        ),
+      ].find((input) => input.getAttribute('data-facet-value') === name)
+      assert.ok(cb, `concept checkbox for ${name}`)
+      cb.checked = checked
+      cb.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    }
 
-    rail('Alpha').click()
+    toggleConcept('Alpha', true)
     assert.equal(search.value, 'concept:Alpha')
     assert.equal(cards(), 1)
 
-    rail('Beta').click()
+    toggleConcept('Beta', true)
     assert.equal(search.value, 'concept:Alpha concept:Beta')
     assert.equal(cards(), 2, 'two concepts union their elements')
 
-    rail('Beta').click()
-    assert.equal(search.value, 'concept:Alpha', 're-clicking removes the concept')
+    toggleConcept('Beta', false)
+    assert.equal(search.value, 'concept:Alpha', 'unchecking removes the concept')
     assert.equal(cards(), 1)
   })
 })
 
-describe('rail concept rows are scoped to their own model', () => {
+describe('ScopeFilterBar model and concept facets scope cleanly per model', () => {
   const TWO_MODELS = {
     meta: {
       title: 'Rail Lab',
@@ -108,85 +125,60 @@ describe('rail concept rows are scoped to their own model', () => {
     matrices: [],
   }
 
-  it('reports the model-local count and filters by model, not the whole domaiNN', () => {
-    const { document } = bootConsole({
+  it('cascades model selection to concept counts and filters accurately', () => {
+    const { dom, document } = bootConsole({
       model: TWO_MODELS,
       schema: { concepts: [{ name: 'Book' }, { name: 'Chapter' }] },
     })
     const search = document.getElementById('nn-search')
     const cards = () =>
       document.querySelectorAll('#nn-content [data-nn-component="element-card"]').length
-    const rowFor = (model, concept) => {
-      const summary = [...document.querySelectorAll('#nn-rail summary[data-model]')].find(
-        (s) => s.getAttribute('data-model') === model,
-      )
-      return [...summary.parentNode.querySelectorAll('ul [data-concept]')].find(
-        (a) => a.getAttribute('data-concept') === concept,
-      )
+    const toggle = (facet, val, checked) => {
+      const cb = [
+        ...document.querySelectorAll(
+          `#nn-filter-scope [data-scope-facet="${facet}"] input[type="checkbox"]`,
+        ),
+      ].find((input) => input.getAttribute('data-facet-value') === val)
+      assert.ok(cb, `${facet} checkbox for ${val}`)
+      cb.checked = checked
+      cb.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
     }
-    const countOf = (model, concept) =>
-      rowFor(model, concept).querySelector('.nn-rail-count').textContent
 
-    // The row counts THIS model's elements, not the domaiNN-wide total for the concept.
-    assert.equal(countOf('shelves/a/one_TestLab', 'Book'), '1')
-    assert.equal(countOf('shelves/a/one_TestLab', 'Chapter'), '1')
-    assert.equal(countOf('shelves/b/two_TestLab', 'Book'), '3')
-
-    // Clicking narrows to the row's own model, so the sibling model's Books stay out.
-    rowFor('shelves/a/one_TestLab', 'Book').click()
-    assert.equal(search.value, 'model:shelves/a/one_TestLab concept:Book')
-    assert.equal(cards(), 1, "only model A's Book")
-
-    // A sibling row keeps the model already selected and unions its concept, instead
-    // of toggling the model off.
-    rowFor('shelves/a/one_TestLab', 'Chapter').click()
-    assert.equal(search.value, 'model:shelves/a/one_TestLab concept:Book concept:Chapter')
-    assert.equal(cards(), 2, "model A's Book and its Chapter")
-
-    // Re-clicking one facet of the row drops just that facet; the model scope stays.
-    rowFor('shelves/a/one_TestLab', 'Book').click()
-    assert.equal(search.value, 'model:shelves/a/one_TestLab concept:Chapter')
-    assert.equal(cards(), 1)
-
-    // Clearing the last concept leaves the model scope in place.
-    rowFor('shelves/a/one_TestLab', 'Chapter').click()
+    toggle('model', 'shelves/a/one_TestLab', true)
     assert.equal(search.value, 'model:shelves/a/one_TestLab')
     assert.equal(cards(), 2, "model A's two elements")
 
-    // The model row owns the model facet.
-    document.querySelector('#nn-rail summary[data-model="shelves/a/one_TestLab"]').click()
+    toggle('concept', 'Book', true)
+    assert.equal(search.value, 'model:shelves/a/one_TestLab concept:Book')
+    assert.equal(cards(), 1, "only model A's Book")
+
+    toggle('concept', 'Chapter', true)
+    assert.equal(search.value, 'model:shelves/a/one_TestLab concept:Book concept:Chapter')
+    assert.equal(cards(), 2, "model A's Book and its Chapter")
+
+    toggle('model', 'shelves/a/one_TestLab', false)
+    toggle('concept', 'Book', false)
+    toggle('concept', 'Chapter', false)
     assert.equal(search.value, '')
     assert.equal(cards(), 5, 'every element is back')
   })
 })
 
-describe('rail and facets render knowledge units', () => {
-  it('paints rail items and concept facet entries as addressed section badges', () => {
-    const { document } = bootConsole({
-      model: MODEL,
-      schema: { concepts: [{ name: 'Alpha' }, { name: 'Beta' }] },
-    })
-    const railBadge = document.querySelector('#nn-rail [data-ku-kind="section"]')
-    assert.ok(railBadge, 'rail concept is a Ku section badge')
-    assert.match(railBadge.getAttribute('data-ku-address'), /rail-lab@concept:alpha/i)
-    assert.equal(railBadge.getAttribute('data-ku-home'), 'knowledge')
-  })
-
-  it('carries the concept icon on the rail badge and drops the dead rail pill', () => {
+describe('ScopeFilterBar concept facets render addressed knowledge units', () => {
+  it('paints concept facet entries as addressed section badges with concept icon', () => {
     const { document } = bootConsole({
       model: MODEL,
       schema: {
         concepts: [{ name: 'Alpha', icon: 'swords' }, { name: 'Beta' }],
       },
     })
-    const railBadge = document.querySelector('#nn-rail [data-ku-kind="section"]')
-    const icon = railBadge.querySelector('.nn-ku-icon svg')
-    assert.ok(icon, 'the rail concept badge renders the concept icon')
-    assert.equal(
-      document.querySelector('#nn-rail .nn-rail-concept-pill'),
-      null,
-      'the dead rail-concept-pill markup is gone',
+    const badge = document.querySelector(
+      '#nn-filter-scope [data-scope-facet="concept"] [data-ku-kind="section"]',
     )
+    assert.ok(badge, 'concept facet is a Ku section badge')
+    assert.match(badge.getAttribute('data-ku-address'), /rail-lab@concept:alpha/i)
+    assert.equal(badge.getAttribute('data-ku-home'), 'knowledge')
+    assert.ok(badge.querySelector('.nn-ku-icon svg'), 'concept badge renders the concept icon')
   })
 })
 

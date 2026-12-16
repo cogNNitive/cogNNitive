@@ -98,8 +98,9 @@ def main():
             check(f'console shows {needle!r}', needle in content)
         matrices = page.text_content('#nn-matrices') or ''
         check('console matrices show crossing', 'relevant' in matrices, repr(matrices[:160]))
-        rail_items = page.locator('#nn-rail a, #nn-rail button, #nn-rail li').count()
-        check('console rail has nav entries', rail_items > 0, f'({rail_items} found)')
+        check('retired #nn-rail is absent', page.locator('#nn-rail').count() == 0)
+        scope_items = page.locator('#nn-filter-scope .nn-facet-item').count()
+        check('console ScopeFilterBar has scope entries', scope_items > 0, f'({scope_items} found)')
         page.fill('#nn-search', '1B')
         page.wait_for_timeout(500)
         check('console search accepts input', page.input_value('#nn-search') == '1B')

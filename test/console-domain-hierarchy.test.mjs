@@ -147,75 +147,25 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     assert.ok(emittedQuery.includes('analysis'))
   })
 
-  test('renderRail renders clean model and concept lists', () => {
-    const dom = new JSDOM(
-      `<!doctype html>
-      <html>
-        <body>
-          <div id="nn-layout">
-            <nav id="nn-rail"></nav>
-          </div>
-        </body>
-      </html>`,
-    )
+  test('renderRail is a graceful no-op after retiring #nn-rail', () => {
+    const dom = new JSDOM('<!doctype html><html><body><nav id="nn-rail"></nav></body></html>')
     const { document } = dom.window
     global.window = dom.window
     global.document = document
 
-    const concepts = [{ name: 'Stakeholders' }, { name: 'Risks' }]
-    const counts = { Stakeholders: 1, Risks: 1 }
-    const state = {
-      meta: {
-        models: [
-          {
-            id: 'business-model',
-            title: 'Business Model',
-            filePath: 'business_model.md',
-            elementCount: 1,
-          },
-          { id: 'analysis', title: 'Analysis', filePath: 'analysis.md', elementCount: 1 },
-        ],
-      },
-      elements: [
-        { id: 'el-1', concept: 'Stakeholders', modelId: 'business-model' },
-        { id: 'el-2', concept: 'Risks', modelId: 'analysis' },
-      ],
-    }
-
-    let selectedFilter = null
-    nnConsole.renderRail(
-      document,
-      concepts,
-      counts,
-      {},
-      (val) => {
-        selectedFilter = val
-      },
-      state,
-    )
-
-    const rail = document.getElementById('nn-rail')
-    const modelItems = rail.querySelectorAll('[data-model]')
-    assert.equal(modelItems.length, 2, 'renders 2 model rail items')
-
-    modelItems[0].click()
-    assert.equal(selectedFilter, 'model:business-model')
-
-    const conceptItems = rail.querySelectorAll('[data-concept]')
-    assert.equal(conceptItems.length, 2, 'renders 2 concept rail items')
-
-    // A concept row is scoped to the model it hangs off.
-    conceptItems[1].click()
-    assert.equal(selectedFilter, 'model:analysis concept:Risks')
+    assert.doesNotThrow(() => nnConsole.renderRail(document, [], {}, {}, () => {}, {}))
+    assert.equal(document.getElementById('nn-rail').innerHTML, '', 'rail remains untouched/empty')
   })
 
-  test('renderRail groups models by blueprint when the domaiNN has more than one', () => {
+  test('ScopeFilterBar groups blueprints and lists models across blueprints', () => {
     const dom = new JSDOM(
       `<!doctype html>
       <html>
         <body>
-          <div id="nn-layout">
-            <nav id="nn-rail"></nav>
+          <div class="nn-filter-zone nn-toolbar">
+            <div id="nn-filter-scope"></div>
+            <div id="nn-filter-facets"></div>
+            <div id="nn-active-filters"></div>
           </div>
         </body>
       </html>`,
@@ -247,91 +197,24 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
       elements: [],
     }
 
-    nnConsole.renderRail(document, [], {}, {}, () => {}, state)
-    const rail = document.getElementById('nn-rail')
-
-    // One accordion section per blueprint, biggest group first, all collapsed.
-    const sections = Array.from(rail.querySelectorAll('details[name="nn-rail-blueprint"]'))
-    assert.deepEqual(
-      sections.map((d) => d.querySelector('summary').textContent),
-      ['TestLab (2)', 'book (1)'],
-    )
-    assert.deepEqual(
-      sections.map((d) => d.open),
-      [false, false],
-      'blueprint sections start collapsed',
-    )
-    assert.deepEqual(
-      sections.map((d) => d.getAttribute('name')),
-      ['nn-rail-blueprint', 'nn-rail-blueprint'],
-      'a named details group keeps one blueprint open at a time',
-    )
-
-    // Grouping adds a level; it never drops a model.
-    assert.equal(rail.querySelectorAll('[data-model]').length, 3)
-
-    // A model nested inside a group still drives the model: facet.
     let selectedFilter = null
-    nnConsole.renderRail(
+    nnConsole.renderFilterBar(
       document,
-      [],
-      {},
-      {},
+      state,
       (v) => {
         selectedFilter = v
       },
-      state,
+      '',
     )
-    const items = document.getElementById('nn-rail').querySelectorAll('[data-model]')
-    items[0].click()
+    const scope = document.getElementById('nn-filter-scope')
+    const bpChecks = scope.querySelectorAll('[data-scope-facet="blueprint"] input[type="checkbox"]')
+    assert.equal(bpChecks.length, 2, 'renders both distinct blueprints')
+
+    const modelChecks = scope.querySelectorAll('[data-scope-facet="model"] input[type="checkbox"]')
+    assert.equal(modelChecks.length, 3, 'lists all three models')
+    modelChecks[0].checked = true
+    modelChecks[0].dispatchEvent(new dom.window.Event('change', { bubbles: true }))
     assert.equal(selectedFilter, 'model:a1')
-    items[2].click()
-    assert.equal(selectedFilter, 'model:b1')
-  })
-
-  test('renderRail keeps the flat list when every model shares one blueprint', () => {
-    const dom = new JSDOM(
-      `<!doctype html>
-      <html>
-        <body>
-          <nav id="nn-rail"></nav>
-        </body>
-      </html>`,
-    )
-    const { document } = dom.window
-    global.window = dom.window
-    global.document = document
-
-    const state = {
-      meta: {
-        models: [
-          {
-            id: 'm1',
-            title: 'One',
-            filePath: 'm1.md',
-            elementCount: 1,
-            blueprint: 'business-model',
-          },
-          {
-            id: 'm2',
-            title: 'Two',
-            filePath: 'm2.md',
-            elementCount: 1,
-            blueprint: 'business-model',
-          },
-        ],
-      },
-      elements: [],
-    }
-
-    nnConsole.renderRail(document, [], {}, {}, () => {}, state)
-    const rail = document.getElementById('nn-rail')
-    assert.equal(
-      rail.querySelectorAll('details[name="nn-rail-blueprint"]').length,
-      0,
-      'no accordion section for a lone blueprint',
-    )
-    assert.equal(rail.querySelectorAll('[data-model]').length, 2)
   })
 })
 
@@ -346,8 +229,10 @@ describe('Hostile text renders as text, never as markup', () => {
     return dom.window.document
   }
 
-  test('model title and concept name in the rail are inert', () => {
-    const document = boot('<nav id="nn-rail"></nav>')
+  test('model title and concept name in ScopeFilterBar are inert', () => {
+    const document = boot(
+      '<div id="nn-filter-scope"></div><div id="nn-filter-facets"></div><div id="nn-active-filters"></div>',
+    )
     const hostileConcept = '<script>x()</script>'
     const state = {
       meta: {
@@ -358,35 +243,19 @@ describe('Hostile text renders as text, never as markup', () => {
       },
       elements: [{ id: 'e1', concept: hostileConcept, modelId: 'm1' }],
     }
-    nnConsole.renderRail(
-      document,
-      [{ name: hostileConcept }],
-      { [hostileConcept]: 1 },
-      {},
-      () => {},
-      state,
-    )
+    nnConsole.renderFilterBar(document, state, () => {}, '')
 
-    const rail = document.getElementById('nn-rail')
-    assert.equal(rail.querySelector('img'), null)
-    assert.equal(rail.querySelector('script'), null)
-    assert.ok(rail.textContent.includes(HOSTILE_IMG), 'model title appears literally')
-    assert.ok(rail.textContent.includes(hostileConcept), 'concept name appears literally')
+    const scope = document.getElementById('nn-filter-scope')
+    assert.equal(scope.querySelector('img'), null)
+    assert.equal(scope.querySelector('script'), null)
+    assert.ok(scope.textContent.includes(HOSTILE_IMG), 'model title appears literally')
+    assert.ok(scope.textContent.includes(hostileConcept), 'concept name appears literally')
   })
 
-  test('blueprint group label in the rail is inert', () => {
-    const dom = new JSDOM(
-      `<!doctype html>
-      <html>
-        <body>
-          <nav id="nn-rail"></nav>
-        </body>
-      </html>`,
+  test('blueprint label in ScopeFilterBar is inert', () => {
+    const document = boot(
+      '<div id="nn-filter-scope"></div><div id="nn-filter-facets"></div><div id="nn-active-filters"></div>',
     )
-    const document = dom.window.document
-    global.window = dom.window
-    global.document = document
-
     const state = {
       meta: {
         models: [
@@ -397,26 +266,24 @@ describe('Hostile text renders as text, never as markup', () => {
       elements: [],
     }
 
-    nnConsole.renderRail(document, [], {}, {}, () => {}, state)
+    nnConsole.renderFilterBar(document, state, () => {}, '')
 
-    const rail = document.getElementById('nn-rail')
-    assert.equal(rail.querySelector('img'), null)
-    assert.equal(rail.querySelector('[onerror]'), null)
-    assert.ok(rail.textContent.includes(HOSTILE_IMG), 'hostile blueprint name appears literally')
+    const scope = document.getElementById('nn-filter-scope')
+    assert.equal(scope.querySelector('img'), null)
+    assert.equal(scope.querySelector('[onerror]'), null)
+    assert.ok(scope.textContent.includes(HOSTILE_IMG), 'hostile blueprint name appears literally')
   })
 
-  test('hostile concept color and element count cannot break out of the style attribute', () => {
-    const document = boot('<nav id="nn-rail"></nav>')
+  test('hostile concept color cannot break out of the style attribute in ScopeFilterBar', () => {
+    const document = boot(
+      '<div id="nn-filter-scope"></div><div id="nn-filter-facets"></div><div id="nn-active-filters"></div>',
+    )
+    const color = 'red"><img src=x onerror=1>'
     const state = {
-      // Two models: the hierarchical rail (the one that paints inline dot colors) only renders from 2 models up.
+      schema: { concepts: [{ name: 'Risks', color }] },
       meta: {
         models: [
-          {
-            id: 'm1',
-            title: 'One',
-            filePath: 'm1.md',
-            elementCount: '1</span><img src=x onerror=1>',
-          },
+          { id: 'm1', title: 'One', filePath: 'm1.md', elementCount: 1 },
           { id: 'm2', title: 'Two', filePath: 'm2.md', elementCount: 1 },
         ],
       },
@@ -425,14 +292,13 @@ describe('Hostile text renders as text, never as markup', () => {
         { id: 'e2', concept: 'Risks', modelId: 'm2' },
       ],
     }
-    const color = 'red"><img src=x onerror=1>'
-    nnConsole.renderRail(document, [{ name: 'Risks', color }], { Risks: 1 }, {}, () => {}, state)
+    nnConsole.renderFilterBar(document, state, () => {}, 'concept:Risks')
 
-    const rail = document.getElementById('nn-rail')
-    assert.equal(rail.querySelector('img'), null)
-    assert.equal(rail.querySelector('[onerror]'), null)
-    assert.ok(rail.querySelector('[data-ku-kind="section"]'), 'concept badge still rendered')
-    assert.ok(!rail.innerHTML.includes('onerror'))
+    const scope = document.getElementById('nn-filter-scope')
+    assert.equal(scope.querySelector('img'), null)
+    assert.equal(scope.querySelector('[onerror]'), null)
+    assert.ok(scope.querySelector('[data-ku-kind="section"]'), 'concept badge still rendered')
+    assert.ok(!scope.innerHTML.includes('onerror'))
   })
 
   test('search token and operator value in the filter pills are inert', () => {

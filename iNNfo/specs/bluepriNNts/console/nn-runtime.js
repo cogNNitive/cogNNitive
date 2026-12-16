@@ -2595,6 +2595,7 @@
 
       allConcepts.forEach(function (c) {
         var item = el('label', 'nn-facet-item')
+        item.setAttribute('data-concept', c.name)
         var cb = el('input', 'nn-facet-checkbox')
         cb.type = 'checkbox'
         cb.setAttribute('data-facet-value', c.name)
@@ -3831,339 +3832,9 @@
   }
 
 
-  // Flattens the domaiNN's models into rail entries grouped by blueprint, so the
-  // Knowledge rail is never a flat dump of every model. The key is the payload's own
-  // `blueprint` (derived from each model's parent_spec, so it always exists); nothing
-  // here knows about a specific domaiNN. A group entry is emitted only when the
-  // domaiNN has more than one blueprint, so a single-blueprint console keeps today's
-  // flat list.
-  // ponytail: one grouping level only. Ceiling — a domaiNN whose models all share one
-  // blueprint still renders one long group; upgrade = a second nested axis (concept or
-  // path) or a registered custom view.
-  function flattenBlueprintGroups(models) {
-    var input = Array.isArray(models) ? models : []
-    var order = []
-    var byKey = {}
-    input.forEach(function (m) {
-      var key = String((m && (m.blueprint || m.family)) || '').trim()
-      if (!key) key = 'Other'
-      if (!byKey[key]) {
-        byKey[key] = []
-        order.push(key)
-      }
-      byKey[key].push(m)
-    })
-    if (order.length <= 1) {
-      return input.map(function (m) {
-        return { kind: 'model', model: m }
-      })
-    }
-    order.sort(function (a, b) {
-      if (byKey[b].length !== byKey[a].length) return byKey[b].length - byKey[a].length
-      return a < b ? -1 : a > b ? 1 : 0
-    })
-    var out = []
-    order.forEach(function (key) {
-      out.push({ kind: 'group', label: key, count: byKey[key].length })
-      byKey[key].forEach(function (m) {
-        out.push({ kind: 'model', model: m })
-      })
-    })
-    return out
-  }
-
-  function renderRail(
-    doc,
-    concepts,
-    counts,
-    draftCountsByConcept,
-    onSelect,
-    state,
-    activeQuery,
-    scopedModels,
-  ) {
-    var rail = doc.getElementById('nn-rail')
-    if (!rail) return
-    rail.innerHTML = ''
-
-    var queryStr =
-      activeQuery !== undefined
-        ? activeQuery
-        : (doc.getElementById('nn-search') && doc.getElementById('nn-search').value) || ''
-    var parsedRailQuery = parseFilterQuery(queryStr)
-    var activeModels = []
-    var activeConcepts = []
-    parsedRailQuery.operators.forEach(function (op) {
-      if (op.key === 'model' || op.key === 'file') activeModels.push(String(op.val).toLowerCase())
-      else if (op.key === 'concept') activeConcepts.push(String(op.val).toLowerCase())
-    })
-
-    function mk(tag) {
-      return doc.createElement ? doc.createElement(tag) : el(tag)
-    }
-    // Per-model concept view: which concepts this model declares, and how many of its
-    // own elements carry each one. The rail rows under a model must report that model's
-    // numbers — the domaiNN-wide totals belong to the facet dropdown, not to a row that
-    // hangs off one model.
-    function conceptDataForModel(m) {
-      var mid = String(m.id || m.filePath)
-      var counts = {}
-      var seen = {}
-      var out = []
-      ;(state && Array.isArray(state.elements) ? state.elements : []).forEach(function (e) {
-        if (!e) return
-        if (String(e.modelId || e.modelFile || '') !== mid) return
-        if (!e.concept) return
-        counts[e.concept] = (counts[e.concept] || 0) + 1
-        if (!seen[e.concept]) {
-          seen[e.concept] = true
-          out.push(e.concept)
-        }
-      })
-      if (!out.length && Array.isArray(m.conceptNames)) {
-        m.conceptNames.forEach(function (c) {
-          if (c && !seen[c]) {
-            seen[c] = true
-            out.push(c)
-          }
-        })
-      }
-      return { names: out, counts: counts }
-    }
-
-    // `scopedModels` is the tab's own slice of the domaiNN (Knowledge shows content,
-    // Structure shows the declared collections). When the caller passes one, it is
-    // authoritative — even a single model keeps its row, because the tab was chosen.
-    var models = Array.isArray(scopedModels)
-      ? scopedModels.length
-        ? scopedModels
-        : null
-      : state && state.meta && Array.isArray(state.meta.models) && state.meta.models.length > 1
-        ? state.meta.models
-        : null
-
-    // Hierarchical rail: Level 1 = one <details> per model, Level 2 = its concepts
-    // nested inside. Clicking a model sets the `model:` facet; clicking a concept
-    // sets the `concept:` facet. Falls back to the flat concept list for single-model
-    // consoles (models absent or length <= 1).
-    if (models) {
-      if (state && !state._collapsedModels) state._collapsedModels = {}
-      var list = mk('ul')
-      if (list) list.className = 'menu menu-xs bg-base-100 p-2 w-full'
-      var globalIndex = 0
-      var globalConcepts = Array.isArray(concepts) ? concepts : []
-      function conceptColor(name) {
-        var def = globalConcepts.filter(function (c) {
-          return (typeof c === 'string' ? c : c.name) === name
-        })[0]
-        return (def && def.color) || null
-      }
-      // Each blueprint is an accordion section: collapsed at first, and (where the
-      // browser honors <details name>) opening one closes the others, so a single
-      // blueprint is on screen at a time. Without that support each section still
-      // opens and closes on its own.
-      var host = list
-      flattenBlueprintGroups(models).forEach(function (entry) {
-        if (entry.kind === 'group') {
-          var groupLi = mk('li')
-          var groupDetails = mk('details')
-          if (groupDetails) {
-            groupDetails.className = 'collapse collapse-arrow nn-rail-blueprint'
-            if (groupDetails.setAttribute) groupDetails.setAttribute('name', 'nn-rail-blueprint')
-            groupDetails.open = false
-            var groupSummary = mk('summary')
-            if (groupSummary) {
-              groupSummary.className = 'collapse-title min-h-0 py-2 pr-8'
-              groupSummary.textContent = entry.label + ' (' + entry.count + ')'
-            }
-            groupDetails.appendChild(groupSummary)
-            var groupList = mk('ul')
-            if (groupList) groupList.className = 'menu menu-xs p-2 w-full'
-            groupDetails.appendChild(groupList)
-            groupLi.appendChild(groupDetails)
-            list.appendChild(groupLi)
-            host = groupList
-          }
-          return
-        }
-        var m = entry.model
-        var mid = String(m.id || m.filePath)
-        var li = mk('li')
-        var details = mk('details')
-        details.className = 'collapse collapse-arrow'
-        details.open = !(state && state._collapsedModels && state._collapsedModels[mid])
-        var summary = mk('summary')
-        var isModelActive = activeModels.indexOf(mid.toLowerCase()) !== -1
-        summary.className = 'collapse-title min-h-0 py-2 pr-8' + (isModelActive ? ' active' : '')
-        summary.setAttribute('data-model', mid)
-        summary.appendChild(
-          UI.Ku(
-            'document',
-            { id: m.id || m.filePath || m.title, label: m.title || m.filePath || 'Model' },
-            { doc: doc },
-          ),
-        )
-        summary.appendChild(
-          el(
-            'span',
-            'nn-rail-count badge badge-ghost badge-xs',
-            String(Number(m.elementCount) || 0),
-          ),
-        )
-        summary.addEventListener('click', function (e) {
-          // Clicking the chevron zone on the right edge toggles accordion open/close
-          // without clobbering the active search filter.
-          var w = summary.clientWidth || 0
-          var x = e && typeof e.offsetX === 'number' ? e.offsetX : 0
-          if (w > 0 && x > w - 30) {
-            if (state && state._collapsedModels) {
-              setTimeout(function () {
-                state._collapsedModels[mid] = !details.open
-              }, 0)
-            }
-            return
-          }
-          if (e && typeof e.preventDefault === 'function') e.preventDefault()
-          if (typeof onSelect === 'function') onSelect(formatFacetToken('model', mid))
-        })
-        details.appendChild(summary)
-
-        var sub = mk('ul')
-        var modelConceptData = conceptDataForModel(m)
-        var names = modelConceptData.names
-        var modelConceptCounts = modelConceptData.counts
-        var modelSet = {}
-        names.forEach(function (n) {
-          modelSet[n] = true
-        })
-        if (!names.length) {
-          globalConcepts.forEach(function (c) {
-            var nm = typeof c === 'string' ? c : c.name
-            if (nm && !modelSet[nm]) {
-              modelSet[nm] = true
-              names.push(nm)
-            }
-          })
-        }
-        var midLower = String(mid).toLowerCase()
-        names.forEach(function (name) {
-          var cli = mk('li')
-          var a = mk('a')
-          if (a) {
-            a.setAttribute('data-concept', String(name))
-            // A concept row hangs off ONE model, so it counts and filters WITHIN that
-            // model. Reading the domaiNN-wide total here (and setting a bare
-            // `concept:` facet on click) made every row show the same number and light
-            // up every model's matching concept.
-            var isActive =
-              activeConcepts.indexOf(String(name).toLowerCase()) !== -1 &&
-              (activeModels.length === 0 || activeModels.indexOf(midLower) !== -1)
-            a.className = 'nn-rail-item' + (isActive ? ' active' : '')
-            var cMeta = conceptMetaOf(globalConcepts, name)
-            var color = cMeta.hexColor
-            a.setAttribute('data-concept-slot', String(cMeta.slot))
-            if (color) a.style.setProperty('--rail-concept-color', color)
-            a.appendChild(
-              UI.Ku(
-                'section',
-                { model: mid, concept: name, label: name, index: cMeta.index, color: cMeta.color },
-                { doc: doc },
-              ),
-            )
-            a.appendChild(
-              el(
-                'span',
-                'nn-rail-count badge badge-ghost badge-xs',
-                String(Number(modelConceptCounts[name]) || 0),
-              ),
-            )
-            a.addEventListener('click', function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onSelect === 'function') {
-                // The row's model is a scope, not part of the toggle: add it only when
-                // it is not selected yet, so clicking a sibling concept keeps the scope
-                // and clearing the row never drops the model.
-                var scoped = activeModels.indexOf(midLower) === -1
-                onSelect(
-                  (scoped ? formatFacetToken('model', mid) + ' ' : '') +
-                    formatFacetToken('concept', name),
-                )
-              }
-            })
-          }
-          cli.appendChild(a)
-          sub.appendChild(cli)
-        })
-        details.appendChild(sub)
-
-        li.appendChild(details)
-        host.appendChild(li)
-      })
-      rail.appendChild(list)
-      return
-    }
-
-    // Flat fallback (single-model console).
-    var cHdr = el('div', 'nn-rail-header')
-    cHdr.innerHTML = '<span>Concepts (' + (concepts ? concepts.length : 0) + ')</span>'
-    rail.appendChild(cHdr)
-
-    var list = mk('ul')
-    if (list) list.className = 'menu menu-xs bg-base-100 p-2 w-full'
-    var globalConcepts = Array.isArray(concepts) ? concepts : []
-    var railModel =
-      (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
-
-    globalConcepts.forEach(function (concept, index) {
-      var name = typeof concept === 'string' ? concept : concept.name
-      var cli = mk('li')
-      var a = mk('a')
-      if (a) {
-        var isActive = activeConcepts.indexOf(String(name).toLowerCase()) !== -1
-        a.className = 'nn-rail-item' + (isActive ? ' active' : '')
-        a.setAttribute('data-concept', String(name))
-        var cMeta = conceptMetaOf(globalConcepts, name)
-        var color = cMeta.hexColor
-        a.setAttribute('data-concept-slot', String(cMeta.slot))
-        if (color) a.style.setProperty('--rail-concept-color', color)
-        a.appendChild(
-          UI.Ku(
-            'section',
-            {
-              model: railModel,
-              concept: name,
-              label: name,
-              index: cMeta.index,
-              color: cMeta.color,
-            },
-            { doc: doc },
-          ),
-        )
-        a.appendChild(
-          el(
-            'span',
-            'nn-rail-count badge badge-ghost badge-xs',
-            String(Number(counts && counts[name]) || 0),
-          ),
-        )
-        var draftCount = draftCountsByConcept ? draftCountsByConcept[name] || 0 : 0
-        if (draftCount > 0) {
-          var badge = el('span', 'nn-rail-badge badge badge-sm badge-neutral', String(draftCount))
-          if (badge) {
-            badge.setAttribute('title', draftCount + ' unsent change(s)')
-            a.appendChild(badge)
-          }
-        }
-        a.addEventListener('click', function (e) {
-          if (e && e.preventDefault) e.preventDefault()
-          if (typeof onSelect === 'function') onSelect(formatFacetToken('concept', name))
-        })
-      }
-      cli.appendChild(a)
-      list.appendChild(cli)
-    })
-    rail.appendChild(list)
-  }
+  // Retired in favor of ScopeFilterBar: retained as a graceful no-op so legacy shells
+  // or external callers invoking `nnConsole.renderRail` or declaring `concept-rail` never fail.
+  function renderRail() {}
 
   // ---- Concept guidance panel ----------------------------------------------
   // Parity with the editor's RightGuidanceSidebar: when a single concept is in
@@ -8715,13 +8386,6 @@
       })
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
       if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
-      if (!scopedView && doc.querySelector) {
-        var railAside = doc.querySelector('aside.nn-rail')
-        if (railAside) {
-          railAside.style.display =
-            tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID ? '' : 'none'
-        }
-      }
       if (prev) hook(prev, 'onHide')
       // Knowledge and Structure are the same explorer over two model slices: the
       // rendered cards belong to the tab that was showing, so switching re-renders.
@@ -15870,63 +15534,6 @@
       return byConcept
     }
 
-    // Rail selections accumulate (OR), matching the facet checkboxes: clicking a
-    // concept/model toggles it in the query instead of replacing the whole filter,
-    // so activating more than one concept unions the results.
-    //
-    // A rail token may carry MORE than one facet: a concept row nested under a model
-    // submits `model:<id> concept:<name>`, so the row narrows to its own model instead
-    // of filtering the whole domaiNN by that concept alone. Each facet toggles on its
-    // own, so re-clicking the row removes both.
-    function selectRailToken(token) {
-      var search = active.getElementById('nn-search')
-      var current = activeSearchQuery !== undefined ? activeSearchQuery : search ? search.value : ''
-      // Same operator grammar parseFilterQuery tokenizes with, kept as raw text so the
-      // value's case survives into the search box.
-      var incoming = String(token == null ? '' : token).match(
-        /[^\s"':]+:(?:"[^"]*"|'[^']*'|[^\s()]+)/g,
-      )
-      if (!incoming || !incoming.length) {
-        if (search) {
-          search.value = token
-          refresh(token)
-        }
-        return
-      }
-      var parsed = parseFilterQuery(current)
-      var ops = parsed.operators.slice()
-      var parsedIncoming = incoming.map(function (raw) {
-        var at = raw.indexOf(':')
-        return {
-          key: raw.slice(0, at).toLowerCase(),
-          val: raw.slice(at + 1).replace(/^["']|["']$/g, ''),
-          raw: raw,
-        }
-      })
-      function indexOfOp(op) {
-        for (var i = 0; i < ops.length; i++) {
-          if (ops[i].key === op.key && String(ops[i].val).toLowerCase() === op.val.toLowerCase()) {
-            return i
-          }
-        }
-        return -1
-      }
-      parsedIncoming.forEach(function (op) {
-        var at = indexOfOp(op)
-        if (at !== -1) ops.splice(at, 1)
-        else ops.push({ key: op.key, val: op.val, raw: op.raw })
-      })
-      var queryParts = parsed.textTokens.map(function (t) {
-        return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-      })
-      ops.forEach(function (op) {
-        queryParts.push(op.raw || formatFacetToken(op.key, op.val))
-      })
-      var next = queryParts.join(' ')
-      if (search) search.value = next
-      refresh(next)
-    }
-
     // Click-throughs add a facet instead of toggling it: clicking a chip or a
     // knowledge pill twice must not silently drop the filter.
     function addFacetToken(key, val) {
@@ -15935,7 +15542,10 @@
       var present = parseFilterQuery(current).operators.some(function (op) {
         return op.key === key && String(op.val).toLowerCase() === String(val).toLowerCase()
       })
-      if (!present) selectRailToken(formatFacetToken(key, val))
+      if (present) return
+      var token = formatFacetToken(key, val)
+      var next = current ? String(current).trim() + ' ' + token : token
+      applyFilterQuery(next)
     }
 
     var cardActions = {
@@ -16052,16 +15662,6 @@
         refresh(activeSearchQuery)
       })
       renderSummaryView(active, model, schema, meta)
-      renderRail(
-        active,
-        concepts,
-        counts,
-        draftCountsOf(currentDrafts),
-        selectRailToken,
-        state,
-        undefined,
-        scopedModelsOf(structureTabActive()),
-      )
     }
 
     // A listener may propose or remove drafts, which re-enters this function.
@@ -16254,16 +15854,6 @@
       mountNavbarActions(active, state)
       applyUnsentSignal(active, currentDrafts.length)
       setUnloadGuard(activeWindow, currentDrafts.length > 0)
-      renderRail(
-        active,
-        concepts,
-        counts,
-        draftCountsByConcept,
-        selectRailToken,
-        state,
-        undefined,
-        railModels,
-      )
       if (!scopedView) {
         renderConceptGuide(
           active,

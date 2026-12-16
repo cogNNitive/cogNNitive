@@ -92,7 +92,6 @@ export function bootConsole({
   const dom = new JSDOM(
     `<!doctype html><html><head></head><body>
       <div id="nn-layout">
-        <nav id="nn-rail"></nav>
         <header id="nn-feedback-banner"></header>
         <main>
           <div class="nn-filter-zone nn-toolbar">

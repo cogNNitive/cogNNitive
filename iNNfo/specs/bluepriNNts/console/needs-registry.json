@@ -9,8 +9,8 @@
     "anchors": []
   },
   "concept-rail": {
-    "description": "Left rail of template concepts with per-concept element counts.",
-    "anchors": [["nn-rail"], ["rail"]]
+    "description": "Deprecated no-op: concept and model filtering now lives in the unified ScopeFilterBar.",
+    "anchors": []
   },
   "fulltext-search": {
     "description": "Search box filtering element names and field values.",

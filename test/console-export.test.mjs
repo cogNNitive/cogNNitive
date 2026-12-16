@@ -189,11 +189,12 @@ level: 3
     assert.ok(reviewerChip, 'Reviewer profile chip rendered in banner')
     assert.match(reviewerChip.textContent, /Reviewer/)
 
-    // Verify concept rail
-    const rail = doc.getElementById('nn-rail')
-    assert.ok(rail)
-    const railItems = rail.querySelectorAll('.nn-rail-item')
-    assert.ok(railItems.length >= 2, 'Concept rail rendered concept items')
+    // Verify unified ScopeFilterBar replaced the retired concept rail
+    assert.equal(doc.getElementById('nn-rail'), null, '#nn-rail is retired')
+    const scopeBar = doc.getElementById('nn-filter-scope')
+    assert.ok(scopeBar, 'ScopeFilterBar mounted')
+    const conceptItems = scopeBar.querySelectorAll('[data-scope-facet="concept"] .nn-facet-item')
+    assert.ok(conceptItems.length >= 2, 'ScopeFilterBar rendered concept items')
 
     // Verify element cards
     const content = doc.getElementById('nn-content')
