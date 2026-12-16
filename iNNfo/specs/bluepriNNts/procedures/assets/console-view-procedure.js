@@ -381,6 +381,8 @@ registerView({
         activeTab = 'definition'
       }
       var defs = [
+        { id: 'graph', label: 'Graph', count: entries.length, inactive: false },
+        { id: 'tree', label: 'Tree', count: entries.length, inactive: false },
         { id: 'definition', label: 'Definition', count: entries.length, inactive: false },
         { id: 'runs', label: 'Runs', count: runs.length, inactive: false },
         {
@@ -760,6 +762,277 @@ registerView({
       refreshTable()
     }
 
+    // ---- Home views: Graph and Tree ----------------------------------------
+    // Both read the procedure call hierarchy: a procedure node per `procedureGraphs`
+    // entry and a directed edge for every step `call` that names a sibling procedure.
+    // The edge target resolves the same way the stepper resolves a call
+    // (`procedureEntryForCall`: same folder + Procedure slug); an unresolved call
+    // (slot, unknown slug, ambiguous) is listed as a call that names no procedure.
+    var graphHeight = 320
+
+    function graphKeyOf(entry) {
+      return String((entry && entry.file) || '')
+    }
+
+    /**
+     * The procedure entry a `call` names: the entry of the caller's folder whose Procedure
+     * slug is the call (the same rule as procedureEntryForCall in the stepper). A slot,
+     * an unknown slug, or a slug two entries of the folder share resolves to nothing.
+     */
+    function callTargetOf(entry, step) {
+      var wanted = String((step && step.call) || '')
+      if (!wanted || /^\{[^{}]+\}$/.test(wanted)) return null
+      var dir = String((entry && entry.file) || '').replace(/[^/]*$/, '')
+      var list = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+      var found = null
+      for (var i = 0; i < list.length; i++) {
+        var candidate = list[i]
+        var proc = candidate && candidate.graph && candidate.graph.procedure
+        if (!proc || proc.slug !== wanted) continue
+        if (String(candidate.file || '').replace(/[^/]*$/, '') !== dir) continue
+        if (found) return null
+        found = candidate
+      }
+      return found
+    }
+
+    /**
+     * The call edges of every procedure: `{ from, to, call, step }`, where `to` is the
+     * entry of the called procedure or null when the call names no sibling procedure.
+     */
+    function callEdgesOf(list) {
+      var out = []
+      ;(list || []).forEach(function (entry) {
+        var steps = (entry.graph && entry.graph.steps) || {}
+        Object.keys(steps).forEach(function (slug) {
+          var step = steps[slug]
+          if (!step || !step.call) return
+          out.push({
+            from: entry,
+            to: callTargetOf(entry, step),
+            call: step.call,
+            step: slug,
+            stepName: step.name || slug,
+          })
+        })
+      })
+      return out
+    }
+
+    function procSummaryOf(entry) {
+      var el = procedureElementOf(entry)
+      var fields = (el && el.fields) || {}
+      return String(fields.summary || '')
+    }
+
+    function procCategoryOf(entry) {
+      var el = procedureElementOf(entry)
+      var fields = (el && el.fields) || {}
+      return String(fields.category || '')
+    }
+
+    function stepCountOf(entry) {
+      return entry && entry.graph && entry.graph.steps
+        ? Object.keys(entry.graph.steps).length
+        : 0
+    }
+
+    function renderGraphView() {
+      var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
+      wrap.setAttribute('data-proc-graph', '')
+      var list = entries.slice()
+      var host = makeEl('div', 'ptv-graph-host')
+      host.style.height = graphHeight + 'px'
+      wrap.appendChild(host)
+      stage.appendChild(wrap)
+
+      var rt = host && host.ownerDocument && host.ownerDocument.defaultView
+      var page = (rt && rt.nnConsole) || (host && host.window && host.window.nnConsole) || null
+      var renderGraphFn =
+        page && typeof page.renderGraph === 'function'
+          ? page.renderGraph
+          : host && host.window && typeof host.window.nnConsole.renderGraph === 'function'
+            ? host.window.nnConsole.renderGraph
+            : typeof nnConsole !== 'undefined' && typeof nnConsole.renderGraph === 'function'
+              ? nnConsole.renderGraph
+              : null
+
+      var width = (host && host.clientWidth) || 960
+      var cols = Math.max(1, Math.ceil(Math.sqrt(list.length || 1)))
+      var rows = Math.max(1, Math.ceil((list.length || 1) / cols))
+      var colW = Math.floor((width - 40) / cols)
+      var rowH = Math.max(96, Math.floor((graphHeight - 40) / rows))
+      var byFile = {}
+      list.forEach(function (entry) {
+        byFile[graphKeyOf(entry)] = entry
+      })
+
+      var nodes = list.map(function (entry, i) {
+        var col = i % cols
+        var row = Math.floor(i / cols)
+        var name = procDisplayName(entry)
+        return {
+          id: graphKeyOf(entry),
+          x: 20 + col * colW + colW / 2,
+          y: 24 + row * rowH + rowH / 2,
+          width: Math.min(200, Math.max(120, colW - 28)),
+          height: 44 + (stepCountOf(entry) ? 16 : 0),
+          fill: '#ffffff',
+          stroke: '#6366f1',
+          strokeWidth: 1.5,
+          title: name,
+          sub: stepCountOf(entry) + ' step' + (stepCountOf(entry) === 1 ? '' : 's'),
+          tooltip: name,
+          attrs: { 'data-proc-file': graphKeyOf(entry) },
+        }
+      })
+
+      var edges = callEdgesOf(list)
+        .filter(function (e) {
+          return e.to && byFile[graphKeyOf(e.to)]
+        })
+        .map(function (e) {
+          return {
+            source: graphKeyOf(e.from),
+            target: graphKeyOf(e.to),
+            label: e.stepName,
+            color: '#94a3b8',
+          }
+        })
+
+      var spec = { width: width, height: graphHeight, nodes: nodes, edges: edges }
+      if (renderGraphFn) {
+        renderGraphFn(host, spec, {
+          onPick: function (node) {
+            var entry = byFile[node && node.id]
+            if (entry) openProcedureTarget(entry)
+          },
+        })
+      } else {
+        // No SVG renderer in this shell (a headless unit test): keep the same node
+        // list clickable so the entry points stay reachable.
+        nodes.forEach(function (node) {
+          var b = makeEl('button', 'ptv-graph-fallback-node', node.title)
+          b.type = 'button'
+          b.setAttribute('data-proc-file', node.attrs['data-proc-file'])
+          b.addEventListener('click', function () {
+            var entry = byFile[node.id]
+            if (entry) openProcedureTarget(entry)
+          })
+          host.appendChild(b)
+        })
+      }
+    }
+
+    function renderTreeView() {
+      var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
+      wrap.setAttribute('data-proc-tree', '')
+      stage.appendChild(wrap)
+
+      var list = entries.slice()
+      var edges = callEdgesOf(list)
+      var outgoing = {}
+      edges.forEach(function (e) {
+        var key = graphKeyOf(e.from)
+        ;(outgoing[key] = outgoing[key] || []).push(e)
+      })
+
+      // Roots: procedures nobody calls. A procedure inside a call cycle has no caller
+      // outside the cycle, so it surfaces as a root once every non-root is exhausted.
+      var called = {}
+      edges.forEach(function (e) {
+        if (e.to) called[graphKeyOf(e.to)] = true
+      })
+      var roots = list.filter(function (entry) {
+        return !called[graphKeyOf(entry)]
+      })
+      list.forEach(function (entry) {
+        if (roots.indexOf(entry) < 0) roots.push(entry)
+      })
+
+      function renderCall(parent, edge, depth, ancestry, branchSeen) {
+        var cr = makeEl('div', 'ptv-tree-row ptv-tree-call-row')
+        cr.setAttribute('data-proc-call', String(edge.call))
+        cr.setAttribute('data-proc-parent', graphKeyOf(parent))
+        cr.style.setProperty('--ptv-depth', String(depth))
+        if (!edge.to) {
+          // A slot call, an unknown slug or an ambiguous slug names no procedure: shown
+          // with its call, not clickable.
+          var leaf = makeEl('div', 'ptv-tree-node ptv-tree-call ptv-tree-call-unresolved')
+          leaf.appendChild(makeEl('span', 'ptv-tree-call-step', 'calls: ' + edge.stepName))
+          leaf.appendChild(makeEl('span', 'ptv-tree-name', String(edge.call)))
+          leaf.setAttribute('data-proc-call-target', 'unresolved')
+          cr.appendChild(leaf)
+          return cr
+        }
+        var target = edge.to
+        var targetKey = graphKeyOf(target)
+        var cbtn = makeEl('button', 'ptv-tree-node ptv-tree-call')
+        cbtn.type = 'button'
+        cbtn.setAttribute('data-proc-file', targetKey)
+        cbtn.setAttribute(
+          'aria-label',
+          'Open ' + procDisplayName(target) + ' called from step ' + edge.stepName,
+        )
+        cbtn.appendChild(makeEl('span', 'ptv-tree-call-step', 'calls: ' + edge.stepName))
+        cbtn.appendChild(makeEl('span', 'ptv-tree-name', procDisplayName(target)))
+        cbtn.addEventListener('click', function () {
+          openProcedureTarget(target)
+        })
+        cr.appendChild(cbtn)
+        if (ancestry[targetKey] || branchSeen[targetKey]) {
+          // A call back to an ancestor closes a cycle, and a procedure already expanded
+          // in this branch is not expanded a second time: clickable, no children here.
+          cr.classList.add('ptv-tree-call-repeat')
+          return cr
+        }
+        var childSeen = Object.assign({}, branchSeen)
+        childSeen[targetKey] = true
+        cr.appendChild(renderNode(target, depth, ancestry, childSeen))
+        return cr
+      }
+
+      function renderNode(entry, depth, ancestry, branchSeen) {
+        var key = graphKeyOf(entry)
+        var block = makeEl('div', 'ptv-tree-branch')
+        var row = makeEl('div', 'ptv-tree-row')
+        row.setAttribute('data-proc-node', key)
+        row.setAttribute('role', 'treeitem')
+        row.style.setProperty('--ptv-depth', String(depth))
+        var btn = makeEl('button', 'ptv-tree-node')
+        btn.type = 'button'
+        btn.setAttribute('data-proc-file', key)
+        btn.appendChild(makeEl('span', 'ptv-tree-name', procDisplayName(entry)))
+        var count = stepCountOf(entry)
+        var category = procCategoryOf(entry)
+        var meta = count + ' step' + (count === 1 ? '' : 's') + (category ? ' · ' + category : '')
+        btn.appendChild(makeEl('span', 'ptv-tree-meta', meta))
+        var summary = procSummaryOf(entry)
+        if (summary) btn.appendChild(makeEl('span', 'ptv-tree-summary', summary))
+        btn.addEventListener('click', function () {
+          openProcedureTarget(entry)
+        })
+        row.appendChild(btn)
+        block.appendChild(row)
+        ;(outgoing[key] || []).forEach(function (edge) {
+          block.appendChild(renderCall(entry, edge, depth + 1, ancestry, branchSeen))
+        })
+        return block
+      }
+
+      var tree = makeEl('div', 'ptv-tree')
+      tree.setAttribute('role', 'tree')
+      var printed = {}
+      roots.forEach(function (root) {
+        var key = graphKeyOf(root)
+        if (printed[key]) return
+        printed[key] = true
+        var ancestry = {}
+        ancestry[key] = true
+        tree.appendChild(renderNode(root, 0, ancestry, {}))
+      })
+      wrap.appendChild(tree)
+    }
     function renderPendingList(inbox) {
       var wrap = makeEl('section', 'ptv-index-section ptv-pending-section')
       wrap.setAttribute('data-proc-pending', '')
@@ -831,7 +1104,13 @@ registerView({
           renderInlineFallbackDetail()
           return
         }
-        if (activeTab === 'runs') renderRunsTable(runs, inbox)
+        if (activeTab === 'graph') {
+          applyFilterScope({ active: false })
+          renderGraphView()
+        } else if (activeTab === 'tree') {
+          applyFilterScope({ active: false })
+          renderTreeView()
+        } else if (activeTab === 'runs') renderRunsTable(runs, inbox)
         else if (activeTab === 'pending') {
           applyFilterScope({ active: false })
           renderPendingList(inbox)

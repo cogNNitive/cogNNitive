@@ -53,6 +53,12 @@ template:: procedures
 status:: active
 author:: TestLab crew
 High-concurrency chaos recovery procedure featuring multi-lane parallel divergence, deep telemetry probing, loopback hotfix cycles, 4-way mesh synchronization convergence, and dual emergency terminal exits.
+## NN Models: TestLab Procedure Calls
+path:: kNNowledge/TestLab_procedure_calls_NN.md
+template:: procedures
+status:: active
+author:: TestLab crew
+Procedure call family: one procedure whose steps call three sibling procedures (guided verification, review proposal pipeline, cycle retry), the hierarchy the Graph and Tree tabs draw.
 ## NN Models: TestLab Topology Cycle Retry
 path:: kNNowledge/TestLab_topology_cycle_retry_NN.md
 template:: procedures

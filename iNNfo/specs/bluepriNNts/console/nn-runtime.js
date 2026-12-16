@@ -7900,14 +7900,33 @@
         } else if (current.q && rawInModel.length && !children.length && ctx.filter && typeof ctx.filter.renderEmptyState === 'function') {
           ctx.filter.renderEmptyState(modelSheet, rawInModel)
         }
-        // Concepts come from every element of the model, never only from what the filter
-        // keeps: the filter decides what you see, not what the model is made of, so the
-        // concept that holds the match stays one click away.
-        var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
+        // Concepts follow the filtered element list, so a filter that names two concepts
+        // lists only those. A concept: token stays one click away even without a match yet.
+        var modelConceptNames = {}
         elements.forEach(function (e) {
-          var owner = String(e.modelId || meta.modelId || meta.model || 'model')
-          if (owner !== String(chosen.id)) return
-          if (e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+          if (e && e.concept && String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id)) {
+            modelConceptNames[String(e.concept).toLowerCase()] = e.concept
+          }
+        })
+        var keptConceptNames = {}
+        inModel.forEach(function (e) {
+          if (e && e.concept) keptConceptNames[e.concept] = true
+        })
+        var names = []
+        ;(chosen.declaredConcepts || chosen.conceptNames || []).forEach(function (name) {
+          if (name && keptConceptNames[name] && names.indexOf(name) < 0) names.push(name)
+        })
+        inModel.forEach(function (e) {
+          if (e && e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+        })
+        ;(current.q ? parseFilterQuery(current.q).operators : []).forEach(function (op) {
+          if (op.type !== 'operator' || op.key !== 'concept' || !op.val) return
+          String(op.val).split('|').forEach(function (value) {
+            var needle = String(value || '').trim().toLowerCase()
+            if (!needle) return
+            var display = modelConceptNames[needle] || null
+            if (display && names.indexOf(display) < 0) names.push(display)
+          })
         })
         names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
         return

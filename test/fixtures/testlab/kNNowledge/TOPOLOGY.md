@@ -20,6 +20,7 @@ Regenerate the console after editing any of them (`nn-mcp export-console`), then
 | `TestLab_topology_order_mismatch_NN.md` | 5 | none | A step that skips the row below it: two edges land on the same join, one passing over a row it never enters. |
 | `TestLab_topology_mesh_NN.md` | 8 | `mesh-join-ab>mesh-a` | Four lanes, two pairwise joins, and a join that loops back into one of its own inputs. |
 | `TestLab_topology_nested_call_NN.md` | 3 | none | A step with `call::`, so the tree has a relation that is not an edge. |
+| `TestLab_procedure_calls_NN.md` | 3 | none | A procedure calling three sibling procedures at once: the Graph and Tree home tabs draw the full hierarchy (one caller, three calls). |
 | `TestLab_topology_degenerate_NN.md` | 4 | `bare-task>bare-decision` | Steps with no prose, no `decision::`, and a loop keyed off steps that carry almost nothing. |
 | `TestLab_topology_single_NN.md` | 1 | none | One step and no edges: the empty case that is not an error. |
 
