@@ -577,6 +577,108 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     const pendingScope = [...calls].reverse().find((c) => c.op === 'setScope')
     assert.equal(pendingScope.patch.active, false, 'Pending tab hides ScopeFilterBar')
   })
+
+  it('opens Graph and Tree tabs left of Definition and navigates a call to the Navigator', () => {
+    const CALLER = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Caller"
+---
+
+# NN Procedure
+
+## NN Procedure: Caller
+slug:: caller-procedure
+summary:: Calls Review.
+
+# NN Step
+
+### NN Step: Start
+slug:: start
+step_type:: task
+executor:: agent
+call:: publish-procedure
+next:: @end
+
+### NN Step: End
+slug:: end
+step_type:: task
+`
+    const CALLER_FILE = 'kNNowledge/procedures/caller_procedures_NN.md'
+    const base = payload({ extraProcedure: true })
+    const caller = elementsFrom(CALLER, CALLER_FILE, 'caller')
+    base.model.elements.push(...caller.elements)
+    base.model.procedureGraphs.push({
+      file: CALLER_FILE,
+      title: 'Caller',
+      graph: core.procedureGraph(caller.parsed),
+      runs: [],
+    })
+
+    const opened = []
+    const page = global.nnConsole
+    global.nnConsole = dom.window.nnConsole = Object.assign({}, page, {
+      openInNavigator: (d, target) => {
+        opened.push(target)
+        return true
+      },
+    })
+
+    mountView(base)
+
+    const tabIds = [...container.querySelectorAll('[data-proc-tab]')].map((t) =>
+      t.getAttribute('data-proc-tab'),
+    )
+    assert.deepEqual(tabIds, ['graph', 'tree', 'definition', 'runs', 'pending'])
+    assert.deepEqual(
+      [...container.querySelectorAll('.ptv-top-tab-label')].map((s) => s.textContent),
+      ['Graph', 'Tree', 'Definition', 'Runs', 'Pending'],
+    )
+    assert.equal(
+      container.querySelector('[data-proc-tab="definition"]').getAttribute('aria-selected'),
+      'true',
+      'Definition stays the default tab',
+    )
+
+    // Graph: one SVG node per procedure, an edge per call, clicks open the Navigator.
+    container.querySelector('[data-proc-tab="graph"]').click()
+    const graphHost = container.querySelector('[data-proc-graph]')
+    assert.ok(graphHost, 'Graph tab renders a graph host')
+    assert.equal(graphHost.querySelectorAll('svg .nn-graph-node').length, 3)
+    const callerNode = [...graphHost.querySelectorAll('.nn-graph-node')].find(
+      (n) => n.getAttribute('data-proc-file') === CALLER_FILE,
+    )
+    assert.ok(callerNode, 'each procedure node carries its file')
+    assert.ok(
+      [...graphHost.querySelectorAll('.nn-graph-edge')].some(
+        (e) => e.getAttribute('data-source') === CALLER_FILE,
+      ),
+      'the call draws an edge',
+    )
+    callerNode.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    assert.equal(opened.length, 1)
+    assert.equal(opened[0].element, 'caller@caller-procedure')
+    assert.equal(opened[0].concept, 'Procedure')
+
+    // Tree: roots and calls nested under them, clicks open the Navigator too.
+    opened.length = 0
+    container.querySelector('[data-proc-tab="tree"]').click()
+    const treeHost = container.querySelector('[data-proc-tree]')
+    assert.ok(treeHost, 'Tree tab renders a tree host')
+    const callRow = treeHost.querySelector('[data-proc-call="publish-procedure"]')
+    assert.ok(callRow, 'the call appears nested in the tree')
+    assert.equal(
+      callRow.getAttribute('data-proc-parent'),
+      CALLER_FILE,
+      'the call belongs to its caller',
+    )
+    callRow.querySelector('.ptv-tree-call').click()
+    assert.equal(opened.length, 1)
+    assert.equal(opened[0].element, 'publish@publish-procedure')
+  })
 })
 
 describe('canonical custom sheets', () => {
