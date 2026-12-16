@@ -9,8 +9,10 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const domain = `${root}iNNfo`
 const mcp = fileURLToPath(new URL('../iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js', import.meta.url))
 const procedureRoots = [
-  'specs/bluepriNNts/procedures/procedures',
   'specs/bluepriNNts/domaiNN/procedures',
+  'specs/bluepriNNts/procedures/procedures',
+  'specs/bluepriNNts/artifacts/procedures',
+  'specs/bluepriNNts/sources/procedures',
 ]
 
 async function procedurePaths(dir) {
@@ -70,13 +72,13 @@ test('all canonical procedures validate without errors or prose/folder warnings'
       ),
       ...result.warnings
         .filter((diagnostic) =>
-          /prose condition|condition.*prose|folder|directory/i.test(
+          /prose condition|condition.*prose|folder|directory|FILE_ARTIFACT_MANY_WRITERS|UNPRODUCIBLE_LABEL|DUPLICATE_FIELD/i.test(
             `${diagnostic.code ?? ''} ${diagnostic.message}`,
           ),
         )
         .map((diagnostic) => `${result.path}: ${diagnostic.code}: ${diagnostic.message}`),
     ])
-    assert.ok(paths.length > 0, 'expected canonical procedure documents')
+    assert.equal(paths.length, 17, `expected 17 Core procedure documents, found ${paths.length}`)
     assert.equal(failures.length, 0, failures.join('\n'))
   } finally {
     server.stdin.end()

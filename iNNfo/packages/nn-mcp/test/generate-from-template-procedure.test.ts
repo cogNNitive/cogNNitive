@@ -19,14 +19,14 @@ const SHIPPED = join(
   '..',
   'specs',
   'bluepriNNts',
-  'procedures',
+  'artifacts',
   'procedures',
   'generate_document_from_template_procedures_NN.md',
 )
 
 const graph = procedureGraph(parseKnowledge(readFileSync(SHIPPED, 'utf-8')))
 
-describe('generate_document_from_template ships in the procedures bluepriNNt', () => {
+describe('generate_document_from_template ships in the artifacts bluepriNNt', () => {
   it('declares the four steps of the design, in order', () => {
     expect(Object.keys(graph.steps)).toEqual(['instantiate', 'capture', 'render', 'review'])
     expect(graph.steps['instantiate']!.next).toEqual(['capture'])
@@ -50,6 +50,7 @@ describe('generate_document_from_template ships in the procedures bluepriNNt', (
     expect(render.command).toBeUndefined()
     expect(Object.values(steps).some((step) => step.slug === 'publish')).toBe(false)
     expect(steps['review']!.stepType).toBe('decision')
+    expect(steps['review']!.executor).toBe('human')
     expect(render.executor).toBe('agent')
   })
 

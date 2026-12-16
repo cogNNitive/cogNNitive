@@ -3,230 +3,165 @@ level: 3
 parent_spec:
   name: "procedures_V_0-13-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-3-0"
+knowledge_version: "V_0-4-0"
 title: "Visual Source Import & Semantic Analysis Procedure"
+slots:
+  - name: import_dir
+    kind: value
+    required: false
+    default: "sources/import"
+    type: string
+    label: Import directory
+    description: Domain-relative folder scanned for image assets lacking semantic descriptions.
 ---
 
->
-> **Experimental External Ingestion**: OCR and visual diagram analysis (Vision LLM / OCR tools) are external helper processes assisted by the AI agent or user environment. cogNNitive natively manages the resulting normalized Markdown and provenance tracing.
+> **Experimental External Ingestion**: OCR and visual diagram analysis (Vision LLM / OCR tools) are external helper processes assisted by the AI agent or user environment. cogNNitive natively manages the run outputs, approved Markdown descriptions, sidecar provenance, and model changesets.
 
 # NN Procedure
 
 ## NN Procedure: Import and Analyze Visual Sources
 slug:: import-and-analyze-visual-sources
 short_name:: Import and analyze visuals
-summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, whiteboards), extract structured semantic descriptions via external Vision LLM / OCR staged in sources/import/, cognitivize sidecar provenance in place, bind to target domain model elements, and validate integrity.
+category:: ingestion
+summary:: Discover and deduplicate visual assets, extract structured Markdown descriptions into run outputs, review with a human, stage and cognitivize sidecars, and bind citations via changeset.
+tags:: [procedure, sources, visual, ocr, vision, sidecar]
 
-Covers one batch of diagrams, architecture charts, UI mockups or whiteboards from the import folder to a validated domain model that cites them. It does not cover catalog identity and dedupe, and it does not cover model edits beyond the `sources::` citations. It starts when visual files sit in the import folder with no semantic description.
+Covers one batch of diagrams, architecture charts, UI mockups, or whiteboards from `{import_dir}` to validated kNNowledge models citing their descriptions. It does not cover installing external vision tooling or editing domain models beyond `sources::` citations. A run starts when raw visual files sit in `{import_dir}` without companion Markdown descriptions.
 
 ### NN Step: Discover Raw Visual Files
 slug:: discover-raw-visual-files
 step_type:: task
-next:: @verify-and-deduplicate-visual-sources
-input:: sources/import/
+next:: @deduplicate-visual-sources
+input:: {import_dir}
 output:: @unprocessed-visual-list
-output_status:: verified
-tool:: @command-line-interface
+tool:: @ai-agent
 executor:: agent
-scope:: internal
-Scan `sources/import/` and the drop folders for `.png`, `.jpg`, `.svg` and `.webp` files that still lack a semantic description.
 
-### NN Step: Verify and Deduplicate Visual Sources
-slug:: verify-and-deduplicate-visual-sources
+Scan `{import_dir}` for `.png`, `.jpg`, `.jpeg`, `.svg`, and `.webp` files lacking a companion semantic Markdown description, and record the list with SHA-256 hashes in the run outputs.
+
+### NN Step: Deduplicate Visual Sources
+slug:: deduplicate-visual-sources
 step_type:: decision
-next:: @extract-visual-semantics-via-vision-llm
-decision:: whether the queue holds any file that is not already registered by SHA-256 in a sidecar under sources/import/ or in assets/
+decision:: Does the discovered visual list hold any image whose SHA-256 is not already recorded in a sidecar under sources/?
+next:: [has-new → @extract-visual-semantics, none-new → @close-empty-visual-batch]
 input:: @unprocessed-visual-list
-output:: @verified-visual-ingestion-queue
-output_status:: verified
-tool:: @command-line-interface
+tool:: @ai-agent
 executor:: agent
-scope:: internal
-Hash each visual asset with SHA-256. A file is new when no sidecar under `sources/import/` and no asset in `assets/` carries its hash. Only the files that stay new go forward to analysis.
 
-### NN Step: Extract Visual Semantics via Vision LLM
-slug:: extract-visual-semantics-via-vision-llm
+Compare each file's SHA-256 against existing `_sidecar_NN.md` records under `sources/`. Record `has-new` when at least one unseen image remains, or `none-new` to stop cleanly without modifying `{import_dir}`.
+
+### NN Step: Extract Visual Semantics
+slug:: extract-visual-semantics
 step_type:: task
-next:: @stage-visual-markdown-description
-input:: @verified-visual-ingestion-queue
+next:: @review-visual-descriptions
+input:: @unprocessed-visual-list
 output:: @structured-visual-description
-output_status:: verified
 tool:: @vision-analysis-engine
 executor:: agent
-scope:: external
-Analyze each image with the external vision engine or OCR. Extract the architecture components, their relationships, the UI elements, the text annotations and the layout hierarchy as structured Markdown.
+max_attempts:: 3
 
-### NN Step: Stage Visual Markdown Description
-slug:: stage-visual-markdown-description
-step_type:: task
-next:: @cognitivize-visual-source-with-sidecar-provenance
+Analyze each unseen image with the external vision or OCR engine and write structured Markdown descriptions (components, relationships, UI elements, annotations) into `runs/{run}/outputs/structured-visual-description/`. Write nothing to `{import_dir}` yet.
+
+### NN Step: Review Visual Descriptions
+slug:: review-visual-descriptions
+step_type:: decision
+decision:: Are the extracted visual descriptions faithful enough to stage as citable sources?
+next:: [approve → @stage-and-cognitivize-visuals, revise → @extract-visual-semantics, reject → @close-empty-visual-batch]
 input:: @structured-visual-description
-output:: @staged-visual-import-files
-output_status:: verified
-tool:: @file-editor
-executor:: agent
-scope:: internal
-Write the generated Markdown description into `sources/import/`. Copy the companion image into `assets/`, or keep it where it already sits.
+tool:: @console
+executor:: human
 
-### NN Step: Cognitivize Visual Source with Sidecar Provenance
-slug:: cognitivize-visual-source-with-sidecar-provenance
-step_type:: task
-next:: @bind-visual-source-to-target-entity
-input:: @staged-visual-import-files
-output:: @cognitivized-sources-and-sidecars
-output_status:: verified
-tool:: @nn-sources-ingestion-engine
-executor:: agent
-scope:: internal
-Cognitivize the staged descriptions and the raw images in place through the nn-sources scanner. Every co-located sidecar records the SHA-256, the dimensions and the origin metadata.
+Compare each draft description in the run outputs against its source image. Record `approve` to stage and cognitivize, `revise` to refine the extraction, or `reject` to close the batch without staging. This review is performed by the DomaiNN Maintainer.
 
-### NN Step: Bind Visual Source to Target Entity
-slug:: bind-visual-source-to-target-entity
+### NN Step: Stage and Cognitivize Visuals
+slug:: stage-and-cognitivize-visuals
 step_type:: task
-next:: @validate-target-model
-input:: @cognitivized-sources-and-sidecars
-output:: @updated-domain-model
-output_status:: verified
-tool:: @file-editor
-executor:: agent
-scope:: internal
-Cite each normalized source in the `sources::` field of its concept element, such as Solutions, Features or Infrastructure.
-
-### NN Step: Validate Target Model
-slug:: validate-target-model
-step_type:: task
-input:: @updated-domain-model
-output:: @verified-target-domain-model
-output_status:: verified
+next:: @bind-visual-citations
+input:: @structured-visual-description
+output:: @cognitivized-visual-sources
 tool:: @nn-mcp
 executor:: agent
-scope:: internal
-Validate the updated model. A broken reference or a schema error blocks the run.
 
-# NN index
+Write the approved Markdown descriptions beside their companion images in `{import_dir}` and call `cognitivize` so each file receives a co-located `_sidecar_NN.md` recording SHA-256 and origin metadata.
 
-* [[Work]]
-* [[Artifact]]
-* [[Tools]]
-* [[Roles]]
+### NN Step: Bind Visual Citations
+slug:: bind-visual-citations
+step_type:: task
+next:: @validate-visual-model
+input:: @cognitivized-visual-sources
+output:: @visual-citation-changeset
+tool:: @nn-mcp
+executor:: agent
 
+Propose and apply a changeset (`propose_changeset`, `apply_change`) citing each cognitivized visual source in `sources::` on the relevant Level 3 kNNowledge elements.
+
+### NN Step: Validate Target Model
+slug:: validate-visual-model
+step_type:: task
+input:: @visual-citation-changeset
+output:: @verified-target-domain-model
+tool:: @nn-mcp
+executor:: agent
+
+Run `validate_knowledge` and `resolve_sources` on every updated model to confirm zero broken references and zero schema violations, then close the run with outcome `completed`.
+
+### NN Step: Close Empty or Rejected Visual Batch
+slug:: close-empty-visual-batch
+step_type:: task
+tool:: @ai-agent
+executor:: agent
+
+Record why no visual files were staged and close the run cleanly without modifying `{import_dir}` or kNNowledge models.
 
 # NN Tools
 
 ## NN Tools: AI Agent
 slug:: ai-agent
-scope:: internal
-LLM agent coordinating the visual import and domain enrichment workflow.
-
-## NN Tools: Command Line Interface
-slug:: command-line-interface
-scope:: internal
-Terminal environment for directory inspection and hash verification.
+Agent coordinating image discovery, deduplication, and batch closure.
 
 ## NN Tools: Vision Analysis Engine
 slug:: vision-analysis-engine
-scope:: external
-External multimodal Vision LLM or OCR engine generating textual descriptions from images.
+External multimodal Vision LLM or OCR tool extracting structured textual descriptions from images.
 
-## NN Tools: nn-sources Ingestion Engine
-slug:: nn-sources-ingestion-engine
-scope:: internal
-Deterministic ingestion tool creating in-place sidecars with origin metadata.
-
-## NN Tools: File Editor
-slug:: file-editor
-scope:: internal
-Tool for writing staged files and modifying domain models.
+## NN Tools: Console
+slug:: console
+DomaiNN console where the DomaiNN Maintainer reviews draft visual descriptions and approves staging.
 
 ## NN Tools: nn-mcp
 slug:: nn-mcp
-scope:: internal
-Deterministic validation tool for iNNfo models.
+MCP server providing `cognitivize`, `propose_changeset`, `apply_change`, `validate_knowledge`, and `resolve_sources`.
 
 # NN Artifact
 
 ## NN Artifact: Unprocessed Visual List
 slug:: unprocessed-visual-list
+kind:: file
+at:: runs/{run}/outputs/unprocessed-visual-list/visual-list.json
 verify:: human
-List of image assets pending semantic extraction.
-
-## NN Artifact: Verified Visual Ingestion Queue
-slug:: verified-visual-ingestion-queue
-verify:: human
-Deduplicated list of images ready for analysis.
+List of discovered image assets and their SHA-256 hashes pending deduplication.
 
 ## NN Artifact: Structured Visual Description
 slug:: structured-visual-description
+kind:: file
+at:: runs/{run}/outputs/structured-visual-description/descriptions.md
 verify:: human
-Textual representation of the diagram or UI extracted by the vision engine.
+Draft Markdown descriptions of the diagrams or UI assets staged privately in the run outputs.
 
-## NN Artifact: Staged Visual Import Files
-slug:: staged-visual-import-files
+## NN Artifact: Cognitivized Visual Sources
+slug:: cognitivized-visual-sources
+kind:: file
+at:: runs/{run}/outputs/cognitivized-visual-sources/manifest.md
 verify:: human
-Markdown files staged in sources/import/ alongside asset references.
+Approved Markdown descriptions and companion images in `{import_dir}` with co-located `_sidecar_NN.md` provenance.
 
-## NN Artifact: Cognitivized Sources and Sidecars
-slug:: cognitivized-sources-and-sidecars
-verify:: human
-Traceable Markdown sources and sidecars in sources/import/ establishing visual provenance.
-
-## NN Artifact: Updated Domain Model
-slug:: updated-domain-model
-verify:: human
-Domain model file enriched with visual source citations.
+## NN Artifact: Visual Citation Changeset
+slug:: visual-citation-changeset
+kind:: changeset
+Applied changeset binding cognitivized visual sidecars into `sources::` on target kNNowledge elements.
 
 ## NN Artifact: Verified Target Domain Model
 slug:: verified-target-domain-model
+kind:: file
+at:: runs/{run}/outputs/verified-target-domain-model/report.md
 verify:: human
-Validation confirmation confirming model integrity.
-
-# NN Roles
-
-## NN Roles: iNNfo Agent
-slug:: innfo-agent
-scope:: internal
-AI agent executing procedural tasks and model updates.
-
-## NN Roles: Workspace Maintainer
-slug:: workspace-maintainer
-scope:: external
-Human maintainer reviewing extracted descriptions and approving domain model changes.
-
-# NN matrices: step-roles matrix
-
-| Work \ Roles | iNNfo Agent | Workspace Maintainer |
-| :--- | :---: | :---: |
-| Import and Analyze Visual Sources | Responsible | Accountable |
-| Discover Raw Visual Files | Responsible | Informed |
-| Verify and Deduplicate Visual Sources | Responsible | Informed |
-| Extract Visual Semantics via Vision LLM | Responsible | Informed |
-| Stage Visual Markdown Description | Responsible | Informed |
-| Cognitivize Visual Source with Sidecar Provenance | Responsible | Informed |
-| Bind Visual Source to Target Entity | Responsible | Accountable |
-| Validate Target Model | Responsible | Informed |
-
-# NN matrices: step-tools matrix
-
-| Work \ Tools | AI Agent | Command Line Interface | Vision Analysis Engine | nn-sources Ingestion Engine | File Editor | nn-mcp |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Analyze Visual Sources | Uses | - | - | - | - | - |
-| Discover Raw Visual Files | - | Uses | - | - | - | - |
-| Verify and Deduplicate Visual Sources | - | Uses | - | - | - | - |
-| Extract Visual Semantics via Vision LLM | - | - | Uses | - | - | - |
-| Stage Visual Markdown Description | - | - | - | - | Uses | - |
-| Cognitivize Visual Source with Sidecar Provenance | - | - | - | Uses | - | - |
-| Bind Visual Source to Target Entity | - | - | - | - | Uses | - |
-| Validate Target Model | - | - | - | - | - | Uses |
-
-# NN matrices: step-artifacts matrix
-
-| Work \ Artifact | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Analyze Visual Sources | - | - | - | - | - | - | Creates |
-| Discover Raw Visual Files | Creates | - | - | - | - | - | - |
-| Verify and Deduplicate Visual Sources | Reviews | Creates | - | - | - | - | - |
-| Extract Visual Semantics via Vision LLM | - | Reviews | Creates | - | - | - | - |
-| Stage Visual Markdown Description | - | - | Reviews | Creates | - | - | - |
-| Cognitivize Visual Source with Sidecar Provenance | - | - | - | Reviews | Creates | - | - |
-| Bind Visual Source to Target Entity | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | Validates | Creates |
+Validation confirmation from `validate_knowledge` and `resolve_sources`.
