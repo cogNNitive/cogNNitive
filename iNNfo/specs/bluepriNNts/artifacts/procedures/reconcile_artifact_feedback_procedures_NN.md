@@ -132,27 +132,26 @@ Deliverable compiled for human review with embedded reviewer instructions and `_
 slug:: normalized-extraction-and-annotation-bundle
 kind:: file
 required:: false
-at:: runs/{run}/outputs/normalized-extraction-and-annotation-bundle/bundle.md
+verify:: human
 Extracted Markdown, XML comments, Track Changes, and reviewer attribution from the reviewed file.
 
 ## NN Artifact: Upstream Dependency Map
 slug:: upstream-dependency-map
 kind:: file
 required:: false
-at:: runs/{run}/outputs/upstream-dependency-map/map.json
+verify:: human
 Mapping linking changed deliverable sections back to upstream kNNowledge models or imported sources.
 
 ## NN Artifact: Four-Layer Triage Report
 slug:: four-layer-triage-report
 kind:: file
 required:: false
-at:: runs/{run}/outputs/four-layer-triage-report/triage.md
+verify:: human
 Structured classification of reviewer edits across Scope/Format, Data, Domain Truth, and Anomalies.
 
 ## NN Artifact: User Reconciliation Decisions
 slug:: user-reconciliation-decisions
 kind:: file
-at:: runs/{run}/outputs/user-reconciliation-decisions/decisions.md
 verify:: human
 Owner-approved intent decisions authorizing either upstream changesets or document-only editorial cuts.
 

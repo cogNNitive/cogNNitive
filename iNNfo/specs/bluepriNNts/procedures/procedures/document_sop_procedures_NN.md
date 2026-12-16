@@ -136,28 +136,24 @@ Record the unresolved validation findings and finish with outcome `failed`. Leav
 ## NN Artifact: Procedure Scope Definition
 slug:: procedure-scope-definition
 kind:: file
-at:: runs/{run}/outputs/procedure-scope-definition/scope.md
 verify:: human
 Structured boundary contract defining the trigger, slots, scope, target roles, and terminal deliverables.
 
 ## NN Artifact: Decomposed Step Hierarchy
 slug:: decomposed-step-hierarchy
 kind:: file
-at:: runs/{run}/outputs/decomposed-step-hierarchy/steps.md
 verify:: human
 Sequenced step graph with explicit executors, labelled decision branches, and bounded loops.
 
 ## NN Artifact: Toolchain & Dependency Map
 slug:: toolchain-dependency-map
 kind:: file
-at:: runs/{run}/outputs/toolchain-dependency-map/dependencies.md
 verify:: human
 Mapping of external inputs, produced run artifacts, and bound tools per step.
 
 ## NN Artifact: RACI Accountability Matrix
 slug:: raci-accountability-matrix
 kind:: file
-at:: runs/{run}/outputs/raci-accountability-matrix/raci.md
 verify:: human
 Cross-functional RACI governance assignment across procedure steps.
 

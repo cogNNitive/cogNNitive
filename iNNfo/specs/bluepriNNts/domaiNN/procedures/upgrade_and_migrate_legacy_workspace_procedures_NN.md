@@ -128,7 +128,7 @@ Deterministic MCP engine providing `hydrate_blueprint`, `propose_changeset`, `ap
 slug:: legacy-detection-report
 kind:: file
 required:: false
-at:: runs/{run}/outputs/legacy-detection-report/report.json
+verify:: human
 Read-only inventory of legacy layout signals found in the domain.
 
 ## NN Artifact: Verified Backup
@@ -141,11 +141,11 @@ Timestamped out-of-tree copy of the domaiNN with a SHA-256 manifest.
 slug:: impact-report
 kind:: file
 required:: false
-at:: runs/{run}/outputs/impact-report/report.md
+verify:: human
 Diff between pinned and adopted bluepriNNt schemas and any required mapping questions.
 
 ## NN Artifact: Validated Canonical Workspace
 slug:: validated-canonical-workspace
 kind:: file
-at:: domaiNN_NN.md
+verify:: human
 DomaiNN root manifest whose upgraded or newly imported tree passes all integrity gates.
