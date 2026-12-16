@@ -235,7 +235,9 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
 
   function openFirstProcedure(p, ctx = { store }) {
     mountView(p, ctx)
-    container.querySelector('[data-all-procedure-open="review@review-procedure"]').click()
+    container
+      .querySelector('tr[data-element-id="review@review-procedure"] [data-nn-component=ku-unit]')
+      .click()
   }
 
   const card = () => container.querySelector('.ptv-panel [data-nn-component=element-card]')
@@ -277,9 +279,20 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
       model: { meta: { title: 'Review Domain' }, elements: [], matrices: [] },
     }
     loadView().mount({ container, payload: page })
-    assert.match(container.textContent, /blueprint procedures/i)
+    assert.equal(
+      container.querySelector('.ptv-blueprint-procedures'),
+      null,
+      'no separate blueprint list',
+    )
+    const headers = [...container.querySelectorAll('.nn-element-table thead th')].map((th) =>
+      (th.querySelector('.nn-element-table-th-label') || th).textContent.trim(),
+    )
+    assert.ok(headers.includes('blueprint'), 'blueprint column present')
+    const rows = [...container.querySelectorAll('.nn-element-table tbody tr')]
+    assert.equal(rows.length, 2, 'blueprint procedures live in the shared table')
     assert.match(container.textContent, /Using the Innovation Blueprint/)
     assert.match(container.textContent, /Score Innovation Pipeline/)
+    assert.match(rows[0].textContent, /innovation/, 'each row carries its blueprint')
     assert.doesNotMatch(container.textContent, /No procedures in this export/)
   })
 
@@ -288,7 +301,7 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.match(container.textContent, /No procedures in this export/)
   })
 
-  it('opens on Definition with top tabs (Pending 0 visually inactive) and Open in the first column on the left', () => {
+  it('opens on Definition with top tabs (Pending 0 visually inactive), a Blueprint column and no Open column', () => {
     mountView(payload({ extraProcedure: true }))
     assert.equal(
       container.querySelector('[data-proc-tab="definition"]').getAttribute('aria-selected'),
@@ -299,9 +312,14 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.equal(pendingTab.disabled, true, 'Pending (0) is visually inactive/disabled')
     assert.ok(pendingTab.classList.contains('is-inactive'))
 
-    // Generic table puts the Open button in the first column on the left.
-    const firstTd = container.querySelector('.nn-element-table tbody tr td:first-child')
-    assert.ok(firstTd.querySelector('[data-element-table-open]'), 'Open sits in the first column')
+    // No Open column: the first cell is the Name pill, and the Blueprint column exists.
+    assert.equal(container.querySelector('[data-element-table-open]'), null, 'no Open button')
+    assert.equal(container.querySelector('.nn-element-table-action'), null, 'no action column')
+    const headers = [...container.querySelectorAll('.nn-element-table thead th')].map((th) =>
+      (th.querySelector('.nn-element-table-th-label') || th).textContent.trim(),
+    )
+    assert.equal(headers[0], 'Name', 'Name is the first column')
+    assert.ok(headers.includes('blueprint'), 'blueprint column present')
   })
 
   it('opens a Procedure sheet with Flow, Runs (N), Overview sections and a right-aligned Generic info icon', () => {
@@ -327,7 +345,9 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     // Runs section inside the Procedure sheet shows this procedure's runs table
     outerCard.querySelector('[data-sheet-id="procedure-card:runs"]').click()
     assert.ok(
-      outerCard.querySelector('[data-procedure-runs] [data-all-run-open="r1"]'),
+      outerCard.querySelector(
+        '[data-procedure-runs] tr[data-element-id="r1"] [data-nn-component=ku-unit]',
+      ),
       'Runs section lists r1',
     )
   })
@@ -522,17 +542,17 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.ok(defScope, 'setScope called for Definition tab')
     assert.equal(defScope.patch.active, true)
     assert.equal(defScope.patch.elements.length, 2)
-    assert.equal(defScope.patch.scope.concept, 'Procedure')
+    assert.equal(defScope.patch.scope, undefined, 'the view leaves the scope facets enabled')
 
     // Filtering via unified query narrows Definition rows
     currentQuery = 'approved'
     onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
     assert.equal(
-      container.querySelectorAll('[data-all-procedure-open]').length,
+      container.querySelectorAll('.nn-element-table tbody tr').length,
       1,
       'only matching Procedure row stays',
     )
-    assert.ok(container.querySelector('[data-all-procedure-open="publish@publish-procedure"]'))
+    assert.ok(container.querySelector('tr[data-element-id="publish@publish-procedure"]'))
 
     // Switching to Runs tab scopes ScopeFilterBar to Procedure Run with promoted facets & lifecycle
     currentQuery = ''
@@ -557,8 +577,8 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     currentQuery = 'is:active'
     onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
     assert.deepEqual(
-      [...container.querySelectorAll('[data-all-run-open]')].map((b) =>
-        b.getAttribute('data-all-run-open'),
+      [...container.querySelectorAll('.nn-element-table tbody tr')].map((tr) =>
+        tr.getAttribute('data-element-id'),
       ),
       ['r1'],
     )
@@ -576,6 +596,64 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     container.querySelector('[data-proc-tab="pending"]').click()
     const pendingScope = [...calls].reverse().find((c) => c.op === 'setScope')
     assert.equal(pendingScope.patch.active, false, 'Pending tab hides ScopeFilterBar')
+  })
+
+  it('leaves the Blueprints, Models and Concepts facets enabled on Definition and filters by them', () => {
+    const calls = []
+    let currentQuery = ''
+    let onChangeCb = null
+    const mockFilter = {
+      getQuery: () => currentQuery,
+      getSort: () => ({ key: '', dir: 'asc' }),
+      configure(cfg) {
+        calls.push({ op: 'configure', cfg })
+        if (typeof cfg.onChange === 'function') onChangeCb = cfg.onChange
+      },
+      setScope(patch) {
+        calls.push({ op: 'setScope', patch })
+      },
+      renderEmptyState() {},
+    }
+    const p = payload({ extraProcedure: true })
+    p.schema.procedures = [
+      {
+        id: 'usage',
+        name: 'Using the Innovation Blueprint',
+        path: 'procedures/usage_procedures_NN.md',
+        source: 'bluepriNNt:innovation',
+        status: 'selected',
+      },
+    ]
+    mountView(p, { store, filter: mockFilter })
+
+    // The view hands the shell the whole procedure universe: model elements plus the
+    // blueprint procedures, each with its blueprint, and no scope that disables facets.
+    const defScope = [...calls].reverse().find((c) => c.op === 'setScope')
+    assert.ok(defScope, 'setScope called for Definition tab')
+    assert.equal(defScope.patch.scope, undefined, 'no scope: the shell facets stay enabled')
+    assert.equal(defScope.patch.elements.length, 3, 'procedures + blueprint procedure rows')
+    assert.deepEqual(
+      defScope.patch.elements.map((e) => e.blueprint).sort(),
+      ['innovation', 'procedures', 'procedures'],
+      'each row names its blueprint',
+    )
+    const configured = calls.find((c) => c.op === 'configure')
+    assert.equal(configured.cfg.scope, undefined, 'configure carries no scope either')
+
+    // A blueprint: filter narrows the unified table to the blueprint procedure row.
+    currentQuery = 'blueprint:innovation'
+    onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
+    assert.deepEqual(
+      [...container.querySelectorAll('.nn-element-table tbody tr')].map((tr) =>
+        tr.getAttribute('data-element-id'),
+      ),
+      ['blueprint@usage'],
+    )
+
+    // A concept: filter keeps the procedure rows (they are all Procedure).
+    currentQuery = 'concept:Procedure'
+    onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
+    assert.equal(container.querySelectorAll('.nn-element-table tbody tr').length, 3)
   })
 
   it('opens Graph and Tree tabs left of Definition and navigates a call to the Navigator', () => {
@@ -678,6 +756,140 @@ step_type:: task
     callRow.querySelector('.ptv-tree-call').click()
     assert.equal(opened.length, 1)
     assert.equal(opened[0].element, 'publish@publish-procedure')
+  })
+})
+
+describe('procedures view in the console shell bar', () => {
+  it('mounts with Blueprints and Models facets enabled and filters the unified table by blueprint', () => {
+    const dom = new JSDOM(
+      '<!doctype html><html><body>' +
+        '<header id="nn-feedback-banner"></header>' +
+        '<main>' +
+        '<div class="nn-toolbar"><div id="nn-filter-summary" style="display:none"></div><div id="nn-filter-scope"></div>' +
+        '<div id="nn-filter-main-row"><input id="nn-search" type="search"/><div id="nn-filter-facets"></div></div>' +
+        '<div id="nn-active-filters"></div></div>' +
+        '<div id="nn-view-tabs"></div><div id="nn-content"></div><div id="nn-doc"></div><div id="nn-matrices"></div>' +
+        '</main></body></html>',
+      { url: 'http://localhost' },
+    )
+    const doc = dom.window.document
+    const schema = {
+      concepts: [{ name: 'Procedure', weight: 110 }],
+      procedures: [
+        {
+          id: 'usage',
+          name: 'Getting started',
+          path: 'procedures/usage_procedures_NN.md',
+          source: 'bluepriNNt:innovation',
+          status: 'selected',
+        },
+        {
+          id: 'workflow',
+          name: 'Other flow',
+          path: 'procedures/workflow_procedures_NN.md',
+          source: 'bluepriNNt:operations',
+          status: 'selected',
+        },
+      ],
+    }
+    const schemaSlot = doc.createElement('script')
+    schemaSlot.type = 'application/json'
+    schemaSlot.id = 'nn-schema'
+    schemaSlot.textContent = JSON.stringify(schema)
+    doc.body.appendChild(schemaSlot)
+    const draftsSlot = doc.createElement('script')
+    draftsSlot.type = 'application/json'
+    draftsSlot.id = 'nn-drafts'
+    draftsSlot.textContent = '{}'
+    doc.body.appendChild(draftsSlot)
+    const prev = {
+      window: global.window,
+      document: global.document,
+      localStorage: global.localStorage,
+    }
+    global.window = dom.window
+    global.document = doc
+    global.localStorage = dom.window.localStorage
+    try {
+      for (const scope of [dom.window, global]) {
+        scope.nnConsole = runtime
+        scope.nnUI = ui
+        scope.nnProcedureStepper = stepper
+        scope.nnIcons = require(join(consoleDir, 'nn-icons.js'))
+      }
+      const registry = runtime.createViewRegistry()
+      evaluate(VIEW, 'registerView', (d) =>
+        registry.register(Object.assign({}, d, { id: 'procedure' })),
+      )
+      const model = {
+        meta: {
+          title: 'Demo',
+          modelId: 'demo',
+          modelVersion: 'V_1-0-0',
+          changesBlueprintVersion: 'V_0-3-0',
+          models: [
+            { id: 'demo', title: 'Demo', blueprint: 'innovation', declaredConcepts: ['Procedure'] },
+            {
+              id: 'ops',
+              title: 'Operations',
+              blueprint: 'operations',
+              declaredConcepts: ['Procedure'],
+            },
+          ],
+        },
+        elements: [],
+        matrices: [],
+        procedureGraphs: [
+          {
+            file: 'kNNowledge/review_NN.md',
+            title: 'Review',
+            graph: { procedure: { slug: 'review-procedure' }, steps: {} },
+            runs: [],
+          },
+        ],
+      }
+      runtime.boot(doc, {
+        modelText: JSON.stringify(model),
+        config: { needs: ['feedback-export'] },
+        registry,
+      })
+      doc.__nnConsoleState.tabs.select('procedure')
+      const panel = doc.getElementById('nn-tab-procedure')
+      const rows = () =>
+        [...panel.querySelectorAll('.nn-element-table tbody tr')].map((tr) =>
+          tr.getAttribute('data-element-id'),
+        )
+      assert.deepEqual(rows().sort(), [
+        'blueprint@usage',
+        'blueprint@workflow',
+        'kNNowledge/review_NN.md',
+      ])
+
+      const scope = doc.querySelector('#nn-filter-scope')
+      const bpBtn = scope.querySelector('[data-scope-facet="blueprint"] .nn-facet-btn')
+      const modelBtn = scope.querySelector('[data-scope-facet="model"] .nn-facet-btn')
+      assert.notEqual(bpBtn.getAttribute('aria-disabled'), 'true', 'Blueprint facet is enabled')
+      assert.notEqual(modelBtn.getAttribute('aria-disabled'), 'true', 'Models facet is enabled')
+
+      const bpItems = [...scope.querySelectorAll('[data-scope-facet="blueprint"] .nn-facet-item')]
+      const items = bpItems
+      const innovation = items.find((i) => i.textContent.includes('innovation'))
+      assert.ok(innovation, 'innovation blueprint listed in the facet')
+      const cb = innovation.querySelector('input')
+      cb.checked = true
+      cb.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+      assert.deepEqual(rows(), ['blueprint@usage'], 'blueprint filter narrows the unified table')
+      assert.equal(
+        scope
+          .querySelector('[data-scope-facet="blueprint"] .nn-facet-btn')
+          .getAttribute('aria-disabled'),
+        null,
+      )
+    } finally {
+      global.window = prev.window
+      global.document = prev.document
+      global.localStorage = prev.localStorage
+    }
   })
 })
 
