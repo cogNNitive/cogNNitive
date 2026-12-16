@@ -1734,6 +1734,10 @@
       meta: consoleMeta,
       schema: consoleSchema,
     })
+    // add_model targets a document that does not exist yet: only the change names its bluepriNNt.
+    var newBlueprint = getElementFieldValue(el, 'blueprint_name')
+    if (!stewards.length && newBlueprint)
+      stewards = usersAtStewardAddress(consoleUsers, 'blueprint:' + String(newBlueprint).trim())
     return stewards.some(function (name) {
       return String(name).toLowerCase() === username
     })

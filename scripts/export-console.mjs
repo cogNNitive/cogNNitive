@@ -3564,6 +3564,7 @@ export async function writeConsole(opts = {}) {
               fields[`${key}.${field}`] = String(value)
         }
         if (c.author) fields.author = c.author
+        if (c.blueprint_name) fields.blueprint_name = c.blueprint_name
         if (c.status) fields.status = c.status
         if (cs.reviewer) fields.reviewer = cs.reviewer
         if (cs.origin) fields.origin = cs.origin

@@ -232,6 +232,20 @@ describe('pending for me (#1637)', () => {
     assert.ok(pendingIds(model, 'lucas').includes('changes@c-pending'))
   })
 
+  it('an add_model change for a new document of a stewarded bluepriNNt is pending for its steward', () => {
+    const model = myContentModel({ lucas: ['blueprint:innovation'], ana: ['projects@phase-1'] }, [
+      changeEl('c-new-model', {
+        op: 'add_model',
+        status: 'proposed',
+        target: 'innovation_2026',
+        blueprint_name: 'innovation',
+        author: 'agent',
+      }),
+    ])
+    assert.ok(pendingIds(model, 'lucas').includes('changes@c-new-model'))
+    assert.equal(pendingIds(model, 'ana').includes('changes@c-new-model'), false)
+  })
+
   it('an applied change is not', () => {
     const model = myContentModel({ lucas: ['projects@phase-1'], ana: ['innovation'] }, [
       changeEl('c-applied', {

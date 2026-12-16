@@ -1197,6 +1197,22 @@ scenarioMonths:: 12
       assert.equal(record.origin, 'console')
       assert.equal(record.run, 'run-7@draft')
     })
+
+    it('an add_model Change element carries its blueprint_name', async () => {
+      await mkdir(join(tempDir, 'changes'), { recursive: true })
+      await writeFile(
+        join(tempDir, 'changes', 'c2_changes_NN.md'),
+        `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.test/changes/spec_NN.md"\nblueprint_version: "V_0-2-0"\nstatus: proposed\ntitle: "C"\nauthor: "agent"\n---\n\n# NN Change\n\n## NN Change: c-02\nop:: add_model\ntarget:: innovation_2026\nblueprint_name:: innovation\nblueprint_url:: "https://example.test/innovation/spec_NN.md"\n`,
+        'utf-8',
+      )
+      assert.equal((await runCli([tempDir, '--domain'])).code, 0)
+      const slot = await modelSlot()
+      const changeEl = slot.elements.find(
+        (el) => el.concept === 'Change' && String(el.location).includes('c-02'),
+      )
+      assert.ok(changeEl, 'the changes collection embeds the Change element')
+      assert.equal(changeEl.fields.blueprint_name, 'innovation')
+    })
   })
 
   describe('D14 remainder: every model, history, source index, embed threshold, size budget', () => {

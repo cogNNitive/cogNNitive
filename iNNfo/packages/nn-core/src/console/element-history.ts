@@ -122,6 +122,8 @@ interface ChangesetChangeRecord {
   to?: string
   concept?: string
   name?: string
+  /** add_model only: the bluepriNNt of the document it creates. */
+  blueprint_name?: string
   fields?: Record<string, string>
   resolution?: string
 }
@@ -221,6 +223,7 @@ export async function loadChangesetRecords(rootDir: string): Promise<ChangesetRe
           to: c.to,
           concept: c.concept,
           name: c.name,
+          ...(c.blueprint_name ? { blueprint_name: c.blueprint_name } : {}),
           fields: c.fields,
           resolution: c.resolution,
         }
