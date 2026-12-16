@@ -483,10 +483,13 @@ describe('renderFilterBar markup', () => {
 
     nnConsole.renderFilterBar(document, state, () => {}, 'concept:Alpha status:active')
     const byId = shapeOf(document.getElementById('nn-filter-facets'))
+    const byScopeId = shapeOf(document.getElementById('nn-filter-scope'))
     assert.match(byId, /nn-facet-dropdown/)
     assert.match(byId, /Clear filters/)
 
     const own = document.createElement('div')
+    const ownScope = document.createElement('div')
+    const ownSummary = document.createElement('div')
     nnConsole.renderFilterBar(
       document,
       state,
@@ -496,12 +499,19 @@ describe('renderFilterBar markup', () => {
       null,
       {
         facetsHost: own,
+        scopeHost: ownScope,
+        summaryHost: ownSummary,
       },
     )
     assert.equal(
       shapeOf(own),
       byId,
-      'a named host receives exactly the markup the shell host receives',
+      'a named facets host receives exactly the markup the shell host receives',
+    )
+    assert.equal(
+      shapeOf(ownScope),
+      byScopeId,
+      'a named scope host receives exactly the markup the shell scope host receives',
     )
   })
 

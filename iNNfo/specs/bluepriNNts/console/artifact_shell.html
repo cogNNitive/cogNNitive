@@ -347,12 +347,14 @@
 
       <main>
         <div class="nn-filter-zone nn-toolbar">
-          <div class="nn-filter-main-row">
+          <div id="nn-filter-summary" class="nn-filter-summary" style="display: none;"></div>
+          <div id="nn-filter-scope" class="nn-filter-scope" role="toolbar" aria-label="Scope and sort filters"></div>
+          <div class="nn-filter-main-row" id="nn-filter-main-row">
             <div id="nn-search-wrap">
               <span class="search-icon" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
               </span>
-              <input id="nn-search" type="search" placeholder="Search elements…" aria-label="Search elements" title="Filters: concept: and model: widen with OR; tag: narrows with AND (exact match); tag-any: widens with OR" />
+              <input id="nn-search" type="search" placeholder="Search elements…" aria-label="Search elements" title="Filters: blueprint:, model:, concept: widen with OR (|); tags:a|b (OR) or tags:a tags:b (AND); field:rel|@slug; has: / !has:; is:active|closed|draft" />
             </div>
             <div id="nn-filter-facets"></div>
           </div>

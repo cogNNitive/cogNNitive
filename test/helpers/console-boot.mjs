@@ -95,9 +95,13 @@ export function bootConsole({
         <nav id="nn-rail"></nav>
         <header id="nn-feedback-banner"></header>
         <main>
-          <div class="nn-toolbar">
-            <input id="nn-search" type="search" />
-            <div id="nn-filter-facets"></div>
+          <div class="nn-filter-zone nn-toolbar">
+            <div id="nn-filter-summary" class="nn-filter-summary" style="display: none;"></div>
+            <div id="nn-filter-scope" class="nn-filter-scope" role="toolbar" aria-label="Scope and sort filters"></div>
+            <div class="nn-filter-main-row" id="nn-filter-main-row">
+              <input id="nn-search" type="search" />
+              <div id="nn-filter-facets"></div>
+            </div>
             <div id="nn-active-filters"></div>
           </div>
           <div id="nn-doc"></div>
