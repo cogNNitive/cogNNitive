@@ -1451,6 +1451,23 @@
 
   function renderFieldParty(d, doc, opts) {
     var party = d.party && typeof d.party === 'object' ? d.party : {}
+    if (Array.isArray(party.users) && party.users.length) {
+      var group = makeEl(doc, 'span', 'nn-change-party-group')
+      party.users.forEach(function (member) {
+        var u = member && typeof member === 'object' ? member : { username: String(member || '') }
+        var chip = makeEl(doc, 'span', 'nn-change-party')
+        if (u.username) chip.setAttribute('data-nn-user', String(u.username))
+        if (opts && typeof opts.renderAvatar === 'function') {
+          var memberAvatar = opts.renderAvatar(doc, u, 16)
+          if (memberAvatar) chip.appendChild(memberAvatar)
+        }
+        chip.appendChild(
+          makeEl(doc, 'span', 'nn-change-party-name', String(u.name || u.username || '')),
+        )
+        group.appendChild(chip)
+      })
+      return group
+    }
     var raw = String(party.raw == null ? (d.value == null ? '' : d.value) : party.raw)
     var user =
       typeof (opts && opts.userOf) === 'function' ? opts.userOf(raw) : party.user || null
@@ -3516,6 +3533,28 @@
           return f && f.name !== 'sources' && f.name !== 'source'
         })
       }
+      if (el && typeof (opts && opts.stewardsOf) === 'function') {
+        var stewardNames = opts.stewardsOf(el) || []
+        var stewardUsers = stewardNames
+          .map(function (name) {
+            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
+          })
+          .filter(Boolean)
+        if (stewardUsers.length) {
+          cardFields = cardFields.concat([
+            {
+              name: 'Steward',
+              value: stewardUsers
+                .map(function (u) {
+                  return String(u.name || u.username || '')
+                })
+                .join(', '),
+              type: 'party',
+              party: { users: stewardUsers },
+            },
+          ])
+        }
+      }
 
       var card = ElementCard(
         {
@@ -3539,6 +3578,8 @@
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          userOf: opts && opts.userOf,
+          renderAvatar: opts && opts.renderAvatar,
           sheet: opts && opts.sheet,
         },
       )

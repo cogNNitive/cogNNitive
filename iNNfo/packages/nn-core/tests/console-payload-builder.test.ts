@@ -47,6 +47,33 @@ price:: 5000
     expect(payload.model.meta.changesBlueprintVersion).toBe(shipped)
   })
 
+  it('carries heading-nesting parentSlug so the console can resolve stewardship by containment', () => {
+    const content = `---
+title: "Nested Projects"
+knowledge_version: "V_1-0-0"
+parent_spec:
+  name: "projects"
+  url: "https://example.com/projects.md"
+---
+
+# NN Phase
+
+## NN Phase: Discovery
+slug:: phase-1
+
+### NN Milestone: Kickoff
+slug:: kickoff
+`
+    const payload = buildConsolePayload({
+      content,
+      path: 'projects/Nested_NN.md',
+    })
+    const phase = payload.model.elements.find((e) => e.slug === 'phase-1')
+    const milestone = payload.model.elements.find((e) => e.slug === 'kickoff')
+    expect(phase?.parentSlug).toBeUndefined()
+    expect(milestone?.parentSlug).toBe('phase-1')
+  })
+
   it('carries the blueprint-declared ownership (derived for core catalogs)', () => {
     const authored = buildConsolePayload({
       content: sampleMarkdown,
