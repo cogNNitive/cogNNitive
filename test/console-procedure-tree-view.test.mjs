@@ -472,6 +472,111 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.equal(proposed[0].concept, 'Step Request')
     assert.equal(JSON.parse(proposed[0].proposed).requested_outcome, 'approve')
   })
+
+  it('integrates with unified ScopeFilterBar via ctx.filter.configure across Definition, Runs and Pending', () => {
+    const COMPLETED_RUN = {
+      id: 'r2',
+      params: { topic: 'Q3' },
+      state: {
+        status: 'completed',
+        currentStep: 'publish',
+        path: ['draft', 'review', 'publish'],
+        steps: {},
+      },
+    }
+    const calls = []
+    let currentQuery = ''
+    let onChangeCb = null
+    const emptyStateCalls = []
+    const mockFilter = {
+      getQuery: () => currentQuery,
+      getSort: () => ({ key: '', dir: 'asc' }),
+      configure(cfg) {
+        calls.push({ op: 'configure', cfg })
+        if (typeof cfg.onChange === 'function') onChangeCb = cfg.onChange
+      },
+      setScope(patch) {
+        calls.push({ op: 'setScope', patch })
+      },
+      renderEmptyState(hostEl, universe) {
+        emptyStateCalls.push({ hostEl, universe })
+        const el = doc.createElement('div')
+        el.setAttribute('data-nn-component', 'element-empty')
+        el.textContent = `0 of ${universe.length} match active filters.`
+        hostEl.appendChild(el)
+      },
+    }
+
+    mountView(payload({ runs: [AT_REVIEW, COMPLETED_RUN], extraProcedure: true }), {
+      store,
+      filter: mockFilter,
+    })
+
+    // Definition tab configures ScopeFilterBar and omits duplicate local search box
+    assert.equal(
+      container.querySelector('[data-all-procedures-search]'),
+      null,
+      'no duplicate local search input when unified ScopeFilterBar is wired',
+    )
+    const defScope = [...calls].reverse().find((c) => c.op === 'setScope')
+    assert.ok(defScope, 'setScope called for Definition tab')
+    assert.equal(defScope.patch.active, true)
+    assert.equal(defScope.patch.elements.length, 2)
+    assert.equal(defScope.patch.scope.concept, 'Procedure')
+
+    // Filtering via unified query narrows Definition rows
+    currentQuery = 'approved'
+    onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
+    assert.equal(
+      container.querySelectorAll('[data-all-procedure-open]').length,
+      1,
+      'only matching Procedure row stays',
+    )
+    assert.ok(container.querySelector('[data-all-procedure-open="publish@publish-procedure"]'))
+
+    // Switching to Runs tab scopes ScopeFilterBar to Procedure Run with promoted facets & lifecycle
+    currentQuery = ''
+    onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
+    container.querySelector('[data-proc-tab="runs"]').click()
+    assert.equal(
+      container.querySelector('[data-all-runs-search]'),
+      null,
+      'no duplicate local runs search input when unified ScopeFilterBar is wired',
+    )
+    const runsScope = [...calls].reverse().find((c) => c.op === 'setScope')
+    assert.equal(runsScope.patch.active, true)
+    assert.equal(runsScope.patch.elements.length, 2)
+    assert.deepEqual(runsScope.patch.promote, ['procedure', 'status'])
+    assert.equal(
+      runsScope.patch.elements.find((e) => e.id === 'r2').lifecycle.terminal,
+      true,
+      'completed run carries terminal lifecycle for Active only toggle',
+    )
+
+    // is:active filters out completed run r2
+    currentQuery = 'is:active'
+    onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
+    assert.deepEqual(
+      [...container.querySelectorAll('[data-all-run-open]')].map((b) =>
+        b.getAttribute('data-all-run-open'),
+      ),
+      ['r1'],
+    )
+
+    // Unmatched query renders shared actionable empty state
+    currentQuery = 'nonexistent-needle'
+    onChangeCb([], currentQuery, { query: currentQuery, sort: { key: '', dir: 'asc' } })
+    assert.ok(
+      container.querySelector('[data-nn-component="element-empty"]'),
+      'uses ctx.filter.renderEmptyState when 0 runs match',
+    )
+    assert.equal(emptyStateCalls.length, 1)
+
+    // Pending tab hides ScopeFilterBar (active: false)
+    container.querySelector('[data-proc-tab="pending"]').click()
+    const pendingScope = [...calls].reverse().find((c) => c.op === 'setScope')
+    assert.equal(pendingScope.patch.active, false, 'Pending tab hides ScopeFilterBar')
+  })
 })
 
 describe('canonical custom sheets', () => {

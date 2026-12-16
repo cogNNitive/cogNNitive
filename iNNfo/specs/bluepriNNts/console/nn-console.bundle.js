@@ -22460,7 +22460,12 @@ if (typeof window !== 'undefined') {
   function openInNavigator(doc, target) {
     if (!doc || !target) return false
     var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
-    if (!navBtn) return false
+    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
+    var canSelect = !!(tabsApi && typeof tabsApi.select === 'function')
+    // The tabs API is the authority that switches the panel and mounts the view; a console
+    // whose Navigator tab button is missing from the DOM can still be navigated through it
+    // (#1614). Only when neither exists is there nothing to open.
+    if (!navBtn && !canSelect) return false
     var parts = []
     if (target.focus) parts.push('focus=' + encodeURIComponent(String(target.focus)))
     if (target.concept) parts.push('concept=' + encodeURIComponent(String(target.concept)))
@@ -22469,18 +22474,17 @@ if (typeof window !== 'undefined') {
     if (target.run) parts.push('run=' + encodeURIComponent(String(target.run)))
     if (target.from) parts.push('from=' + encodeURIComponent(String(target.from)))
     var nextHash = '#navigator' + (parts.length ? '&' + parts.join('&') : '')
-    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
     var alreadyActive = tabsApi
       ? tabsApi.current() === 'navigator'
-      : !!(navBtn.classList && navBtn.classList.contains('active'))
+      : !!(navBtn && navBtn.classList && navBtn.classList.contains('active'))
     var changed = doc.location && doc.location.hash !== nextHash
     if (doc.location) doc.location.hash = nextHash
     // Always select with fromHash=true so mountTabs keeps the deep-link hash intact instead
     // of overwriting it with plain `#navigator`.
     if (!alreadyActive) {
-      if (tabsApi && typeof tabsApi.select === 'function') {
+      if (canSelect) {
         tabsApi.select('navigator', true)
-      } else if (typeof navBtn.click === 'function') {
+      } else if (navBtn && typeof navBtn.click === 'function') {
         navBtn.click()
         if (doc.location && doc.location.hash !== nextHash) doc.location.hash = nextHash
       }
@@ -38360,6 +38364,7 @@ if (typeof window !== 'undefined') {
 
     var focusStep = steps[focus]
     if (focusStep) {
+      panel.setAttribute('data-step-panel', focus)
       var focusStatus = statusOf(focus)
       if (typeof opts.renderBeforeStepCard === 'function') {
         opts.renderBeforeStepCard(panel, focusStep, focus, state, focusStatus)
@@ -39510,7 +39515,13 @@ if (typeof window !== 'undefined') {
       )
     }
 
-    /** Draws the step's answer controls; true when it drew the fields as editors. */
+    /**
+     * Draws the step's answer controls. True when it painted a block for the step — `panel`
+     * now carries the answer (the editors on the person's turn, the drafted-answer card, the
+     * system-step note or the read-only notice) — so the caller does not stack the read-only
+     * "Fields this step fills" values on top of it (#1614). False only when nothing was drawn
+     * and the plain values are the right thing to show.
+     */
     function renderResponseCard(panel, step, slug, state) {
       fillsCtl = null
       if (!run || !state) return false
@@ -39542,7 +39553,7 @@ if (typeof window !== 'undefined') {
           box.appendChild(undo)
         }
         panel.appendChild(box)
-        return false
+        return true
       }
 
       if (isSystemStep(step)) {
@@ -39562,7 +39573,7 @@ if (typeof window !== 'undefined') {
         hint.appendChild(makeNode(doc, 'pre', 'proc-agent-hint-text', instruction))
         box.appendChild(hint)
         panel.appendChild(box)
-        return false
+        return true
       }
 
       if (!store) {
@@ -39575,7 +39586,7 @@ if (typeof window !== 'undefined') {
           ),
         )
         panel.appendChild(box)
-        return false
+        return true
       }
 
       var allowed = allowedActionsFor(state)
@@ -39583,7 +39594,16 @@ if (typeof window !== 'undefined') {
         if (a === 'start') return isHumanStep(step)
         return a === 'wait' || a === 'complete' || a === 'fail'
       })
-      if (!askable.length) return false
+      // A step that fills fields keeps its editors visible on the person's turn even when no
+      // action is allowed yet (e.g. a waiting or downstream step): they are the editable form
+      // a Step Request is made from, so the person never gets only the read-only values.
+      var fillsOnly =
+        !askable.length &&
+        isCurrent &&
+        !(run && run.closed) &&
+        isHumanStep(step) &&
+        (step.fills || []).length > 0
+      if (!askable.length && !fillsOnly) return false
 
       var actionsBox = makeNode(doc, 'div', 'proc-actions')
       var headRow = makeNode(doc, 'div', 'ptv-turn-head')
@@ -39604,6 +39624,12 @@ if (typeof window !== 'undefined') {
         (choices.length > 0 ||
           ((step.stepType === 'task' || step.stepType === 'decision') && targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
+      // A human step that fills fields always shows its editors on the person's turn: the
+      // fills belong to the person answering the step, including a decision whose outcomes
+      // branch (#1614: a fill control none of the buttons reads is a form that takes no
+      // answer). An agent-executed step whose run is waiting on a person's Step Request
+      // (fillsOnly) keeps its editors too, so the person can fill them and send.
+      var fillsEditors = (completes && !isSystemStep(step)) || fillsOnly
       var gated = []
       var outputHint = makeNode(doc, 'div', 'proc-hint proc-output-hint')
       outputHint.setAttribute('data-proc-output-hint', '')
@@ -39635,7 +39661,7 @@ if (typeof window !== 'undefined') {
           : ''
       }
 
-      if (completes && (step.fills || []).length) {
+      if (fillsEditors && (step.fills || []).length) {
         fillsCtl = renderFillEditors(actionsBox, step, slug, state, syncOutputs)
         actionsBox.appendChild(fillsHint)
       }

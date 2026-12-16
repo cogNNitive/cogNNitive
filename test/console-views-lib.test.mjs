@@ -1364,6 +1364,32 @@ describe('allowInlineScripts', () => {
     })
     assert.ok(policyOf(out).includes(sha('\nwindow.nnConsole = {}\n')))
   })
+
+  it('is idempotent: a second pass over an already-hashed page keeps the same policy', () => {
+    const shell = readFileSync(join(consoleDir, 'artifact_shell.html'), 'utf8')
+    const once = allowInlineScripts(
+      inlineConsoleAssets(shell, { bundle: 'b()', css: 'a{}', views: [] }),
+    )
+    const twice = allowInlineScripts(once)
+    assert.equal(twice, once, 'a page already carrying hashes must not grow a second copy')
+    const policy = policyOf(twice)
+    assert.equal(
+      (policy.match(/sha256-/g) ?? []).length,
+      1,
+      'exactly one hash token, not a duplicate',
+    )
+  })
+
+  it('replaces stale hashes when the inline scripts change instead of keeping the dead ones', () => {
+    const shell = readFileSync(join(consoleDir, 'artifact_shell.html'), 'utf8')
+    const old = inlineConsoleAssets(shell, { bundle: 'old()', css: 'a{}', views: [] })
+    const swapped = old.replace('\nold()\n', '\nnew()\n')
+    assert.ok(swapped.includes('\nnew()\n'), 'the fixture really swapped the inline script body')
+    const tokens = policyOf(allowInlineScripts(swapped)).match(/'sha256-[^']+'/g) ?? []
+    assert.ok(tokens.includes(sha('\nnew()\n')), 'the new script is authorized')
+    assert.ok(!tokens.includes(sha('\nold()\n')), 'the stale hash of the replaced script is gone')
+    assert.equal(tokens.length, 1, 'one executable script, one hash')
+  })
 })
 
 describe('size budget', () => {
