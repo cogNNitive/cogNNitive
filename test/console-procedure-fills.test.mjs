@@ -305,6 +305,27 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
   const complete = () => container.querySelector('[data-proc-action="complete"]')
   const corrections = (spy) => spy.drafts.filter((d) => d.kind === 'correction')
 
+  it('opens the send handoff when a human answer leads to an agent step', () => {
+    mount(PICK_TASK, STARTED, { fields: { account: 'a', channel: 'channel@export', active: true } })
+    click(complete())
+    const dialog = doc.querySelector('[data-proc-send-handoff]')
+    assert.ok(dialog && dialog.hasAttribute('open'))
+    assert.match(dialog.textContent, /send|notify/i)
+    assert.ok(dialog.querySelector('[data-proc-send-changes]'))
+    let sent = false
+    dom.window.nnConsole.sendPending = (activeDoc) => {
+      sent = activeDoc === doc
+    }
+    click(dialog.querySelector('[data-proc-send-changes]'))
+    assert.equal(sent, true, 'uses the console send action')
+  })
+
+  it('does not open a handoff when the next step is human', () => {
+    mount(CHANNEL, AT_DESCRIBE, { fields: { account: 'a', tier: 'pro', subscribers: 12 } })
+    click(complete())
+    assert.equal(doc.querySelector('[data-proc-send-handoff]'), null)
+  })
+
   it('draws each filled field as a typed editor holding its current value', () => {
     mount(CHANNEL, AT_DESCRIBE)
     assert.equal(input('profile.account').value, 'acme', 'a string field is pre-filled')

@@ -910,6 +910,43 @@
     return {}
   }
 
+  function openSendHandoff(doc, host) {
+      var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
+      dialog.setAttribute('data-proc-send-handoff', '')
+      dialog.setAttribute('aria-label', 'Send your answer')
+      dialog.appendChild(makeNode(doc, 'h2', null, 'Send your answer to continue'))
+      dialog.appendChild(makeNode(doc, 'p', null, 'The next step is handled by the agent. Send your pending changes to the cogNNitive administrator or AI assistant so they can be applied and the run can continue.'))
+      var send = makeNode(doc, 'button', 'proc-action', 'Send pending changes')
+      send.type = 'button'
+      send.setAttribute('data-proc-send-changes', '')
+      send.addEventListener('click', function () {
+        if (typeof dialog.close === 'function') dialog.close()
+        else dialog.removeAttribute('open')
+        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+        if (rt && typeof rt.sendPending === 'function') rt.sendPending(doc)
+      })
+      dialog.appendChild(send)
+      var copy = makeNode(doc, 'button', 'proc-action', 'Copy prompt for AI')
+      copy.type = 'button'
+      copy.addEventListener('click', function () {
+        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+        if (rt && typeof rt.copyAgentPrompt === 'function') rt.copyAgentPrompt(doc)
+      })
+      dialog.appendChild(copy)
+      var close = makeNode(doc, 'button', 'proc-action', 'Not now')
+      close.type = 'button'
+      close.addEventListener('click', function () {
+        if (typeof dialog.close === 'function') dialog.close()
+        else dialog.removeAttribute('open')
+      })
+      dialog.appendChild(close)
+      doc.body.appendChild(dialog)
+      dialog.addEventListener('close', function () { dialog.remove() })
+      if (typeof dialog.showModal === 'function') dialog.showModal()
+      else dialog.setAttribute('open', '')
+    }
+
+
   function mount(container, payload, viewCtx) {
     if (!container || typeof container.querySelector !== 'function') {
       return { ok: false, reason: 'no-container' }
@@ -3977,9 +4014,18 @@
         if (errorEl) errorEl.textContent = actionError
         return
       }
+      var edges = Array.isArray(state.allowedNext) ? state.allowedNext : []
+      var edge = pickedOutcome
+        ? edges.filter(function (candidate) {
+            return candidate.guard && candidate.guard.kind === 'outcome' && candidate.guard.token === pickedOutcome
+          })[0]
+        : edges.length === 1 ? edges[0] : null
+      var next = edge && stepsOf(active)[edge.to]
+      var handoff = action === 'complete' && isHumanStep(stepsOf(active)[step]) && next && isSystemStep(next)
       selectedStep = null
       savedNote = null
       render()
+      if (handoff) openSendHandoff(document, host)
     }
 
     // ---- Capture: the template fields a run asks its person for ----
@@ -6790,8 +6836,17 @@
         if (errorEl) errorEl.textContent = actionError
         return
       }
+      var nextTargets = edgesOf(state)
+      var selectedEdge = pickedOutcome
+        ? nextTargets.filter(function (edge) {
+            return edge.guard && edge.guard.kind === 'outcome' && edge.guard.token === pickedOutcome
+          })[0]
+        : nextTargets.length === 1 ? nextTargets[0] : null
+      var nextStep = selectedEdge && stepsMap()[selectedEdge.to]
+      var needsHandoff = action === 'complete' && isHumanStep(stepsMap()[step]) && nextStep && isSystemStep(nextStep)
       selectedStep = null
       render()
+      if (needsHandoff) openSendHandoff(doc, host)
     }
 
     /** What a pending request on a step records, said as the fact it is. */
