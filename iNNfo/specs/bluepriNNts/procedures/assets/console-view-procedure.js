@@ -1091,6 +1091,27 @@ registerView({
           openRunTarget(item.entry, item.run, item.step || null)
         })
         li.appendChild(btn)
+        // The same one Send dialog the run sheet opens: a handoff awaiting the person, or a
+        // run whose human answer is drafted and whose next step is the agent's, can hand the
+        // pending changeset over right here, without opening the run first.
+        var stepperSend = getStepper()
+        if (
+          item.status === 'handoff' &&
+          stepperSend &&
+          typeof stepperSend.openSendHandoff === 'function'
+        ) {
+          var send = makeEl('button', 'proc-inbox-send', 'Send to the agent')
+          send.type = 'button'
+          send.setAttribute('data-proc-send-open', item.run.id)
+          send.title = 'Copy or download this run\'s pending changeset for the agent'
+          send.addEventListener('click', function () {
+            stepperSend.openSendHandoff(doc, host, {
+              lead:
+                'The run is complete. Copy or download its changeset and hand it to your AI assistant so the handoff is registered.',
+            })
+          })
+          li.appendChild(send)
+        }
         list.appendChild(li)
       })
       box.appendChild(list)

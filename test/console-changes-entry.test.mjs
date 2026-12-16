@@ -11,14 +11,18 @@ import {
 } from './helpers/console-boot.mjs'
 import { draftsOf } from './helpers/console-slots.mjs'
 
-// The console shows ONE hand-back control. It always opens a menu, and `#nn-feedback-open`
-// is that menu's read-only review entry — never a second export button beside it.
+// The console shows ONE hand-back control. It opens a Send MODAL (a <dialog>), not a dropdown
+// menu; `#nn-feedback-open` is its read-only review entry — never a second export button.
 function openMenu(document) {
   const trigger = document.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
   assert.ok(trigger, 'the one control exists')
   const menu = document.querySelector('#nn-navbar-actions [data-nn="navbar-actions-menu"]')
+  assert.equal(menu.tagName, 'DIALOG', 'the hand-back surface is a modal dialog')
+  assert.equal(menu.getAttribute('role'), 'dialog')
+  assert.equal(menu.getAttribute('aria-modal'), 'true')
   if (menu.getAttribute('data-open') !== 'true') trigger.click()
-  assert.equal(menu.getAttribute('data-open'), 'true', 'one click opens the menu')
+  assert.equal(menu.getAttribute('data-open'), 'true', 'one click opens the modal')
+  assert.equal(menu.hasAttribute('open'), true, 'the modal is shown')
   assert.equal(trigger.getAttribute('aria-expanded'), 'true', 'the control reports it is open')
   return { trigger, menu }
 }
@@ -52,7 +56,7 @@ function withNavbar() {
 }
 
 describe('one Send action for review and export', () => {
-  it('offers one control whose menu holds the four ways back, in order', () => {
+  it('offers one control whose modal holds every way back, in order', () => {
     const { document, dom } = bootConsole(withNavbar())
     const hash = dom.window.location.hash
     assert.equal(document.querySelectorAll('#nn-feedback-open').length, 1)
@@ -61,15 +65,22 @@ describe('one Send action for review and export', () => {
     assert.ok(trigger, 'the hand-back control is mounted in the navbar actions')
     assert.match(trigger.textContent, /Nothing to send/)
     assert.equal(trigger.getAttribute('data-nn-unsent'), null, 'nothing pending, no red state')
-    assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
-    assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'the menu starts closed')
+    assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog', 'the control opens a modal')
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'the modal starts closed')
 
-    // The four ways back live in the menu, each with the line that explains it.
+    // Every way back lives in the one modal, each with the line that explains it.
     const { menu } = openMenu(document)
     assert.deepEqual(
       [...menu.querySelectorAll('[data-nn-menu]')].map((node) => node.getAttribute('data-nn-menu')),
-      ['save-to-changes', 'send', 'copy-agent-prompt', 'review'],
-      'the direct save, send, then the prompt fallback, then the read-only review',
+      [
+        'copy-changeset',
+        'download-changeset',
+        'save-to-changes',
+        'send',
+        'copy-agent-prompt',
+        'review',
+      ],
+      'copy/download the changeset, direct save, send the file, prompt fallback, review',
     )
     // jsdom has no File System Access: the direct save says why and stays disabled.
     const direct = menuItem(document, 'save-to-changes')
