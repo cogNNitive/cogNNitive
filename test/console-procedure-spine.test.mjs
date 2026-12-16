@@ -432,14 +432,45 @@ describe('procedure spine view', () => {
       stepper.mountProcedureSheet({ doc, container, unitData: unit, payload, viewData: { entry } })
     }
 
-    it('draws a question for a decision, a gear for a task and a link for a call step', () => {
+    it('shows the nature glyph on the rail node and the actor glyph in the list row, each bare', () => {
       mountWithCall()
-      const natureOf = (slug) => rowOf(slug).querySelector('.ptv-ico').getAttribute('data-nature')
+      const MARK = {
+        question: 'M9.09 9',
+        gear: 'M12.22 2',
+        link: 'M10 13a5 5',
+        user: 'M19 21v-2',
+        bot: 'M12 8V4H8',
+        cpu: 'M12 20v2',
+      }
+      const natureOf = (slug) => nodeOf(slug).getAttribute('data-nature')
       assert.equal(natureOf('triage'), 'question')
       assert.equal(natureOf('check'), 'link')
       assert.equal(natureOf('fast'), 'gear')
       assert.equal(nodeOf('triage').getAttribute('data-step'), 'triage')
-      assert.equal(rowOf('triage').querySelector('.ptv-ico').className, 'ptv-ico human')
+      for (const slug of ['triage', 'check', 'fast']) {
+        const node = nodeOf(slug)
+        assert.ok(
+          node.firstElementChild.tagName === 'circle' || node.firstElementChild.tagName === 'rect',
+        )
+        assert.equal(node.children.length, 2, 'one shape plus the glyph, no second shape')
+        const glyph = node.children[1]
+        assert.equal(glyph.getAttribute('class'), 'ptv-glyph')
+        assert.ok(glyph.innerHTML.includes(MARK[natureOf(slug)]), 'rail draws the nature glyph')
+      }
+      const actorOf = (slug) => rowOf(slug).querySelector('.ptv-ico')
+      assert.equal(actorOf('triage').className, 'ptv-ico human')
+      assert.equal(actorOf('triage').getAttribute('data-actor'), 'human')
+      assert.equal(actorOf('triage').getAttribute('data-nature'), null)
+      assert.equal(actorOf('fast').getAttribute('data-actor'), 'agent')
+      for (const slug of ['triage', 'fast', 'check']) {
+        const ico = actorOf(slug)
+        const actor = ico.getAttribute('data-actor')
+        const key = actor === 'human' ? 'user' : actor === 'engine' ? 'cpu' : 'bot'
+        assert.equal(ico.children.length, 1, 'only the glyph')
+        const svg = ico.firstElementChild
+        assert.equal(svg.tagName.toLowerCase(), 'svg')
+        assert.ok(svg.innerHTML.includes(MARK[key]))
+      }
     })
 
     it('wraps a call step name in the called Procedure badge, which navigates there', () => {
