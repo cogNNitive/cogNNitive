@@ -201,6 +201,15 @@ registerView({
 
     // View state: opens on Definition by default.
     // Inline fallback state is only used in headless environments where the console Navigator tab is absent.
+    var filterApi =
+      ctx.filter && typeof ctx.filter.configure === 'function' ? ctx.filter : null
+    var shellQuery =
+      filterApi && typeof filterApi.getQuery === 'function' ? String(filterApi.getQuery() || '') : ''
+    var shellSort =
+      filterApi && typeof filterApi.getSort === 'function'
+        ? filterApi.getSort() || { key: '', dir: 'asc' }
+        : { key: '', dir: 'asc' }
+    var isRendering = false
     var activeTab = 'definition'
     var inlineDetail = null
     var defSearch = ''
@@ -209,6 +218,84 @@ registerView({
     var execStatusFilter = 'all'
     var execProcFilter = ''
     var execSort = { key: 'name', dir: 'asc' }
+
+    function applyFilterScope(cfg) {
+      if (filterApi && typeof filterApi.setScope === 'function') {
+        filterApi.setScope(cfg)
+      }
+    }
+
+    function isTerminalRunCode(code) {
+      return code === 'completed' || code === 'failed' || code === 'cancelled'
+    }
+
+    function buildDefinitionRows() {
+      var owners = {}
+      var rows = entries.map(function (entry) {
+        var el = procedureElementOf(entry)
+        var id = (el && el.id) || entry.file || entry.title || 'procedure'
+        owners[String(id)] = entry
+        var stepCount = entry.graph && entry.graph.steps ? Object.keys(entry.graph.steps).length : 0
+        var runCount = Array.isArray(entry.runs) ? entry.runs.length : 0
+        var fields = (el && el.fields) || {}
+        return {
+          id: String(id),
+          name: procDisplayName(entry),
+          concept: 'Procedure',
+          blueprint: 'procedures',
+          modelId: (el && el.modelId) || String(meta.modelId || meta.model || ''),
+          fields: {
+            steps: String(stepCount),
+            runs: String(runCount),
+            category: fields.category ? String(fields.category) : '',
+            summary: fields.summary ? String(fields.summary) : '',
+          },
+        }
+      })
+      return { rows: rows, owners: owners }
+    }
+
+    function buildRunsRows(runs, inbox, applyLocalFilters) {
+      var turnByRun = {}
+      inbox.forEach(function (item) {
+        turnByRun[String(item.run.id)] = item
+      })
+      var owners = {}
+      var rows = []
+      runs.forEach(function (pair) {
+        var entry = pair.entry
+        var run = pair.run
+        if (applyLocalFilters && execProcFilter && entry.file !== execProcFilter) return
+        var code = runStatusCode(run)
+        var waiting = !!turnByRun[String(run.id)]
+        if (applyLocalFilters) {
+          if (execStatusFilter === 'open' && code !== 'open' && code !== 'paused') return
+          if (execStatusFilter === 'completed' && code !== 'completed') return
+          if (execStatusFilter === 'other' && (code === 'open' || code === 'completed')) return
+        }
+        owners[String(run.id)] = pair
+        var st = run.state || {}
+        var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
+        var stepObj =
+          st.currentStep && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
+        rows.push({
+          id: String(run.id),
+          name: String(run.id),
+          concept: 'Procedure Run',
+          blueprint: 'runs',
+          modelId: String(run.id),
+          lifecycle: { value: code, terminal: isTerminalRunCode(code) },
+          fields: {
+            procedure: procDisplayName(entry),
+            status: runStatusLabel(run),
+            current_step: (stepObj && stepObj.name) || st.currentStep || '',
+            waiting_for: waiting ? 'Your turn' : '',
+            seq: seq === undefined || seq === null ? '' : String(seq),
+          },
+        })
+      })
+      return { rows: rows, owners: owners }
+    }
 
     var root = makeEl('div', 'ptv-root')
     if (!entries.length) {
@@ -420,50 +507,49 @@ registerView({
       var wrap = makeEl('section', 'ptv-index-section')
       wrap.setAttribute('data-all-procedures', '')
 
-      var filters = makeEl('div', 'ptv-exec-filters')
-      var search = makeEl('input', 'ptv-search')
-      search.type = 'search'
-      search.value = defSearch
-      search.placeholder = 'Search procedures...'
-      search.setAttribute('aria-label', 'Search procedures')
-      search.setAttribute('data-all-procedures-search', '')
-      filters.appendChild(search)
-      wrap.appendChild(filters)
+      var built = buildDefinitionRows()
+      var rows = built.rows
+      var owners = built.owners
+      if (filterApi) {
+        applyFilterScope({
+          active: true,
+          elements: rows,
+          models: [],
+          sortable: true,
+          promote: ['category'],
+          scope: { concept: 'Procedure' },
+        })
+      } else {
+        var filters = makeEl('div', 'ptv-exec-filters')
+        var search = makeEl('input', 'ptv-search')
+        search.type = 'search'
+        search.value = defSearch
+        search.placeholder = 'Search procedures...'
+        search.setAttribute('aria-label', 'Search procedures')
+        search.setAttribute('data-all-procedures-search', '')
+        filters.appendChild(search)
+        wrap.appendChild(filters)
+        search.addEventListener('input', function () {
+          defSearch = search.value
+          refreshTable()
+        })
+      }
 
       var tableHost = makeEl('div', 'ptv-exec-table-host')
       wrap.appendChild(tableHost)
       stage.appendChild(wrap)
 
       function refreshTable() {
-        var owners = {}
-        var rows = entries.map(function (entry) {
-          var el = procedureElementOf(entry)
-          var id = (el && el.id) || entry.file || entry.title || 'procedure'
-          owners[String(id)] = entry
-          var stepCount = entry.graph && entry.graph.steps ? Object.keys(entry.graph.steps).length : 0
-          var runCount = Array.isArray(entry.runs) ? entry.runs.length : 0
-          var fields = (el && el.fields) || {}
-          return {
-            id: String(id),
-            name: procDisplayName(entry),
-            concept: 'Procedure',
-            modelId: (el && el.modelId) || String(meta.modelId || meta.model || ''),
-            fields: {
-              steps: String(stepCount),
-              runs: String(runCount),
-              category: fields.category ? String(fields.category) : '',
-              summary: fields.summary ? String(fields.summary) : '',
-            },
-          }
-        })
-
+        var activeQuery = filterApi ? shellQuery : defSearch
+        var activeSort =
+          filterApi && shellSort && shellSort.key ? shellSort : defSort
         var rt = host && host.nnConsole
         var filtered =
           rt && typeof rt.filterElements === 'function'
-            ? rt.filterElements(rows, defSearch, { schema: schema })
+            ? rt.filterElements(rows, activeQuery, { schema: schema })
             : rows.filter(function (r) {
-                if (!defSearch.trim()) return true
-                var q = defSearch.toLowerCase()
+                if (!String(activeQuery || '').trim()) return true
+                var q = String(activeQuery).toLowerCase()
                 return (
                   r.name.toLowerCase().indexOf(q) >= 0 ||
                   String(r.fields.summary || '').toLowerCase().indexOf(q) >= 0 ||
@@ -473,7 +559,11 @@ registerView({
 
         tableHost.innerHTML = ''
         if (!filtered.length) {
-          tableHost.appendChild(makeEl('div', 'empty-state', 'No matching procedures.'))
+          if (filterApi && activeQuery && typeof filterApi.renderEmptyState === 'function') {
+            filterApi.renderEmptyState(tableHost, rows)
+          } else {
+            tableHost.appendChild(makeEl('div', 'empty-state', 'No matching procedures.'))
+          }
           return
         }
 
@@ -483,7 +573,7 @@ registerView({
             filtered,
             [],
             (schema.concepts || []).slice(),
-            defSort,
+            activeSort,
             schema,
             function (key) {
               if (defSort.key === key) defSort.dir = defSort.dir === 'asc' ? 'desc' : 'asc'
@@ -491,6 +581,7 @@ registerView({
                 defSort.key = key
                 defSort.dir = 'asc'
               }
+              shellSort = { key: defSort.key, dir: defSort.dir }
               refreshTable()
             },
             String(meta.modelId || meta.model || ''),
@@ -513,10 +604,6 @@ registerView({
         }
       }
 
-      search.addEventListener('input', function () {
-        defSearch = search.value
-        refreshTable()
-      })
       refreshTable()
     }
 
@@ -524,103 +611,88 @@ registerView({
       var wrap = makeEl('section', 'ptv-index-section')
       wrap.setAttribute('data-all-runs', '')
 
-      var turnByRun = {}
-      inbox.forEach(function (item) {
-        turnByRun[String(item.run.id)] = item
-      })
-
-      var filters = makeEl('div', 'ptv-exec-filters')
-      var search = makeEl('input', 'ptv-search')
-      search.type = 'search'
-      search.value = execSearch
-      search.placeholder = 'Search runs...'
-      search.setAttribute('aria-label', 'Search all runs')
-      search.setAttribute('data-all-runs-search', '')
-      filters.appendChild(search)
-
-      var procFilterSel = makeEl('select', 'ptv-select')
-      procFilterSel.setAttribute('aria-label', 'Filter by procedure')
-      var allOpt = doc.createElement('option')
-      allOpt.value = ''
-      allOpt.textContent = 'All procedures'
-      procFilterSel.appendChild(allOpt)
-      entries.forEach(function (e) {
-        var o = doc.createElement('option')
-        o.value = e.file || ''
-        o.textContent = procDisplayName(e)
-        if (execProcFilter === o.value) o.selected = true
-        procFilterSel.appendChild(o)
-      })
-      procFilterSel.addEventListener('change', function () {
-        execProcFilter = procFilterSel.value
-        refreshTable()
-      })
-      filters.appendChild(procFilterSel)
-
-      var chips = makeEl('div', 'ptv-filter-chips')
-      var chipDefs = [
-        { id: 'all', label: 'All' },
-        { id: 'open', label: 'Open' },
-        { id: 'completed', label: 'Completed' },
-        { id: 'other', label: 'Failed / Other' },
-      ]
-      chipDefs.forEach(function (c) {
-        var b = makeEl('button', 'ptv-chip' + (execStatusFilter === c.id ? ' active' : ''), c.label)
-        b.type = 'button'
-        b.setAttribute('data-exec-filter', c.id)
-        b.addEventListener('click', function () {
-          execStatusFilter = c.id
-          render()
+      if (filterApi) {
+        var unifiedBuilt = buildRunsRows(runs, inbox, false)
+        applyFilterScope({
+          active: true,
+          elements: unifiedBuilt.rows,
+          models: [],
+          sortable: true,
+          promote: ['procedure', 'status'],
+          scope: { concept: 'Procedure Run' },
         })
-        chips.appendChild(b)
-      })
-      filters.appendChild(chips)
-      wrap.appendChild(filters)
+      } else {
+        var filters = makeEl('div', 'ptv-exec-filters')
+        var search = makeEl('input', 'ptv-search')
+        search.type = 'search'
+        search.value = execSearch
+        search.placeholder = 'Search runs...'
+        search.setAttribute('aria-label', 'Search all runs')
+        search.setAttribute('data-all-runs-search', '')
+        filters.appendChild(search)
+
+        var procFilterSel = makeEl('select', 'ptv-select')
+        procFilterSel.setAttribute('aria-label', 'Filter by procedure')
+        var allOpt = doc.createElement('option')
+        allOpt.value = ''
+        allOpt.textContent = 'All procedures'
+        procFilterSel.appendChild(allOpt)
+        entries.forEach(function (e) {
+          var o = doc.createElement('option')
+          o.value = e.file || ''
+          o.textContent = procDisplayName(e)
+          if (execProcFilter === o.value) o.selected = true
+          procFilterSel.appendChild(o)
+        })
+        procFilterSel.addEventListener('change', function () {
+          execProcFilter = procFilterSel.value
+          refreshTable()
+        })
+        filters.appendChild(procFilterSel)
+
+        var chips = makeEl('div', 'ptv-filter-chips')
+        var chipDefs = [
+          { id: 'all', label: 'All' },
+          { id: 'open', label: 'Open' },
+          { id: 'completed', label: 'Completed' },
+          { id: 'other', label: 'Failed / Other' },
+        ]
+        chipDefs.forEach(function (c) {
+          var b = makeEl('button', 'ptv-chip' + (execStatusFilter === c.id ? ' active' : ''), c.label)
+          b.type = 'button'
+          b.setAttribute('data-exec-filter', c.id)
+          b.addEventListener('click', function () {
+            execStatusFilter = c.id
+            render()
+          })
+          chips.appendChild(b)
+        })
+        filters.appendChild(chips)
+        wrap.appendChild(filters)
+        search.addEventListener('input', function () {
+          execSearch = search.value
+          refreshTable()
+        })
+      }
 
       var tableHost = makeEl('div', 'proc-all-runs-table ptv-exec-table-host')
       wrap.appendChild(tableHost)
       stage.appendChild(wrap)
 
       function refreshTable() {
-        var owners = {}
-        var rows = []
-        runs.forEach(function (pair) {
-          var entry = pair.entry
-          var run = pair.run
-          if (execProcFilter && entry.file !== execProcFilter) return
-          var code = runStatusCode(run)
-          var waiting = !!turnByRun[String(run.id)]
-          if (execStatusFilter === 'open' && code !== 'open' && code !== 'paused') return
-          if (execStatusFilter === 'completed' && code !== 'completed') return
-          if (execStatusFilter === 'other' && (code === 'open' || code === 'completed')) return
-
-          owners[String(run.id)] = pair
-          var st = run.state || {}
-          var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
-          var stepObj =
-            st.currentStep && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
-          rows.push({
-            id: String(run.id),
-            name: String(run.id),
-            concept: 'Procedure Run',
-            modelId: String(run.id),
-            fields: {
-              procedure: procDisplayName(entry),
-              status: runStatusLabel(run),
-              current_step: (stepObj && stepObj.name) || st.currentStep || '',
-              waiting_for: waiting ? 'Your turn' : '',
-              seq: seq === undefined || seq === null ? '' : String(seq),
-            },
-          })
-        })
-
+        var built = buildRunsRows(runs, inbox, !filterApi)
+        var rows = built.rows
+        var owners = built.owners
+        var activeQuery = filterApi ? shellQuery : execSearch
+        var activeSort =
+          filterApi && shellSort && shellSort.key ? shellSort : execSort
         var rt = host && host.nnConsole
         var filtered =
           rt && typeof rt.filterElements === 'function'
-            ? rt.filterElements(rows, execSearch, { schema: schema })
+            ? rt.filterElements(rows, activeQuery, { schema: schema })
             : rows.filter(function (r) {
-                if (!execSearch.trim()) return true
-                var q = execSearch.toLowerCase()
+                if (!String(activeQuery || '').trim()) return true
+                var q = String(activeQuery).toLowerCase()
                 return (
                   r.name.toLowerCase().indexOf(q) >= 0 ||
                   String(r.fields.procedure || '').toLowerCase().indexOf(q) >= 0 ||
@@ -631,15 +703,19 @@ registerView({
 
         tableHost.innerHTML = ''
         if (!filtered.length) {
-          tableHost.appendChild(
-            makeEl(
-              'div',
-              'empty-state',
-              runs.length
-                ? 'No runs match the current filter.'
-                : 'No runs recorded yet. Open a procedure in Definition to request a run.',
-            ),
-          )
+          if (filterApi && runs.length && activeQuery && typeof filterApi.renderEmptyState === 'function') {
+            filterApi.renderEmptyState(tableHost, rows)
+          } else {
+            tableHost.appendChild(
+              makeEl(
+                'div',
+                'empty-state',
+                runs.length
+                  ? 'No runs match the current filter.'
+                  : 'No runs recorded yet. Open a procedure in Definition to request a run.',
+              ),
+            )
+          }
           return
         }
 
@@ -649,7 +725,7 @@ registerView({
             filtered,
             [],
             (schema.concepts || []).slice(),
-            execSort,
+            activeSort,
             schema,
             function (key) {
               if (execSort.key === key) execSort.dir = execSort.dir === 'asc' ? 'desc' : 'asc'
@@ -657,6 +733,7 @@ registerView({
                 execSort.key = key
                 execSort.dir = 'asc'
               }
+              shellSort = { key: execSort.key, dir: execSort.dir }
               refreshTable()
             },
             String(meta.modelId || meta.model || ''),
@@ -680,10 +757,6 @@ registerView({
         }
       }
 
-      search.addEventListener('input', function () {
-        execSearch = search.value
-        refreshTable()
-      })
       refreshTable()
     }
 
@@ -726,17 +799,47 @@ registerView({
     }
 
     function render() {
-      var runs = allRunsList()
-      var inbox = currentInbox()
-      renderTopTabs(runs, inbox)
-      stage.innerHTML = ''
-      if (inlineDetail) {
-        renderInlineFallbackDetail()
-        return
+      isRendering = true
+      try {
+        var runs = allRunsList()
+        var inbox = currentInbox()
+        renderTopTabs(runs, inbox)
+        stage.innerHTML = ''
+        if (inlineDetail) {
+          applyFilterScope({ active: false })
+          renderInlineFallbackDetail()
+          return
+        }
+        if (activeTab === 'runs') renderRunsTable(runs, inbox)
+        else if (activeTab === 'pending') {
+          applyFilterScope({ active: false })
+          renderPendingList(inbox)
+        } else renderDefinitionTable()
+      } finally {
+        isRendering = false
       }
-      if (activeTab === 'runs') renderRunsTable(runs, inbox)
-      else if (activeTab === 'pending') renderPendingList(inbox)
-      else renderDefinitionTable()
+    }
+
+    if (filterApi) {
+      filterApi.configure({
+        active: true,
+        elements: buildDefinitionRows().rows,
+        models: [],
+        sortable: true,
+        promote: ['category'],
+        scope: { concept: 'Procedure' },
+        onChange: function (_filtered, query, metaInfo) {
+          var nextQ = String(query || '')
+          var nextSort = (metaInfo && metaInfo.sort) || { key: '', dir: 'asc' }
+          var sameSort =
+            String(nextSort.key || '') === String((shellSort && shellSort.key) || '') &&
+            String(nextSort.dir || 'asc') === String((shellSort && shellSort.dir) || 'asc')
+          if (nextQ === shellQuery && sameSort) return
+          shellQuery = nextQ
+          shellSort = { key: nextSort.key || '', dir: nextSort.dir || 'asc' }
+          if (!isRendering) render()
+        },
+      })
     }
 
     render()
