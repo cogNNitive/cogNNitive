@@ -3565,6 +3565,9 @@ export async function writeConsole(opts = {}) {
         }
         if (c.author) fields.author = c.author
         if (c.status) fields.status = c.status
+        if (cs.reviewer) fields.reviewer = cs.reviewer
+        if (cs.origin) fields.origin = cs.origin
+        if (cs.run) fields.run = cs.run
         if (c.evidence) fields.evidence = c.evidence
         if (c.applied_at) fields.applied_at = c.applied_at
         const markers = {}

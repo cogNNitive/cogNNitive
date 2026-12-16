@@ -36,6 +36,10 @@ export interface ChangesetLike {
   batch?: string
   /** Frontmatter `run`: `<run-id>@<step-slug>` when written inside a procedure step. */
   run?: string
+  /** Frontmatter `reviewer`: who approved this changeset. */
+  reviewer?: string
+  /** Frontmatter `origin`: who wrote it (for example `console`). */
+  origin?: string
   /** Frontmatter `evidence_sha256`: cited path -> sha256, inherited per evidence entry. */
   evidenceSha256?: Readonly<Record<string, string>>
   changes: ReadonlyArray<ChangeLike>
@@ -114,6 +118,8 @@ export function changesetLikeOf(path: string, doc: ChangesetDocument): Changeset
     appliedAt: fm.applied_at,
     ...(typeof fm.batch === 'string' ? { batch: fm.batch } : {}),
     ...(typeof fm.run === 'string' && fm.run !== '' ? { run: fm.run } : {}),
+    ...(typeof fm.reviewer === 'string' && fm.reviewer !== '' ? { reviewer: fm.reviewer } : {}),
+    ...(typeof fm.origin === 'string' && fm.origin !== '' ? { origin: fm.origin } : {}),
     ...(fm.evidence_sha256 && typeof fm.evidence_sha256 === 'object'
       ? { evidenceSha256: fm.evidence_sha256 }
       : {}),
@@ -230,6 +236,8 @@ function loggedChanges(cs: ChangesetLike): LoggedChange[] {
       appliedAt: facts.appliedAt,
       batch: facts.batch,
       ...(cs.run !== undefined ? { run: cs.run } : {}),
+      ...(cs.reviewer !== undefined ? { reviewer: cs.reviewer } : {}),
+      ...(cs.origin !== undefined ? { origin: cs.origin } : {}),
       author: facts.author,
       op: change.op as ChangeOp,
       target: change.target,

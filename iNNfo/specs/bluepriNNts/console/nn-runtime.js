@@ -10133,6 +10133,8 @@
               },
               onGoTo: goTo,
               onCitation: openSource,
+              userOf: userNamed,
+              renderAvatar: renderAvatar,
             },
           ),
         )
@@ -10156,7 +10158,7 @@
       applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
       var history = UI.ChangeHistory(
         { changes: changes, byId: byId },
-        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource },
+        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource, userOf: userNamed, renderAvatar: renderAvatar },
       )
       if (history && history.children.length > 0) {
         applied.appendChild(history)
@@ -16383,6 +16385,8 @@
         schema: schema,
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
+        userOf: userNamed,
+        renderAvatar: renderAvatar,
         onDraftsChanged: refreshDraftCounts,
         // Change C: clicking a change's evidence opens the in-domain unit it points
         // at, or the citation dialog when it is an external file.

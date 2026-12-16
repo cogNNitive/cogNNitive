@@ -1175,6 +1175,28 @@ scenarioMonths:: 12
       const modelFile = await readFile(join(tempDir, 'models', 'business_V_1-0-0_NN.md'), 'utf-8')
       assert.doesNotMatch(modelFile, /evidence::/)
     })
+
+    it('Change elements carry their changeset reviewer, origin and run', async () => {
+      await mkdir(join(tempDir, 'changes'), { recursive: true })
+      await writeFile(
+        join(tempDir, 'changes', 'c1_changes_NN.md'),
+        `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.test/changes/spec_NN.md"\nblueprint_version: "V_0-2-0"\nstatus: applied\ntitle: "C"\nauthor: "agent"\nreviewer: "lucas"\norigin: "console"\nrun: "run-7@draft"\n---\n\n# NN Change\n\n## NN Change: c-01\nop:: comment\ntarget:: business@enterprise\nnotes:: "note"\n`,
+        'utf-8',
+      )
+      assert.equal((await runCli([tempDir, '--domain'])).code, 0)
+      const slot = await modelSlot()
+      const changeEl = slot.elements.find(
+        (el) => el.concept === 'Change' && String(el.location).includes('c-01'),
+      )
+      assert.ok(changeEl, 'the changes collection embeds the Change element')
+      assert.equal(changeEl.fields.reviewer, 'lucas')
+      assert.equal(changeEl.fields.origin, 'console')
+      assert.equal(changeEl.fields.run, 'run-7@draft')
+      const record = slot.changes[0]
+      assert.equal(record.reviewer, 'lucas')
+      assert.equal(record.origin, 'console')
+      assert.equal(record.run, 'run-7@draft')
+    })
   })
 
   describe('D14 remainder: every model, history, source index, embed threshold, size budget', () => {

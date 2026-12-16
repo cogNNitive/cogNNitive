@@ -14076,3 +14076,8 @@ button.proc-artifact-link {
   align-items: center;
   gap: 6px;
 }
+.nn-change-party {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

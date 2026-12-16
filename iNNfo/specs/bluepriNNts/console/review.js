@@ -1122,6 +1122,8 @@
               : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
+          userOf: options.userOf,
+          renderAvatar: options.renderAvatar,
           onSave: function (res) {
             if (res.isComment || target.commentOnly) {
               // Defence in depth: the kit already blocks an empty comment.

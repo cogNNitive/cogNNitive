@@ -54,6 +54,9 @@ export interface ElementHistoryItem {
   /** The batch (changeset stem) of the change, resolved: its own, else the changeset's. */
   batch?: string
   author?: string
+  reviewer?: string
+  origin?: string
+  run?: string
   timestamp?: string
   notes?: string
   status?: string
@@ -129,6 +132,9 @@ export interface ChangesetRecord {
   title?: string
   status?: string
   author?: string
+  reviewer?: string
+  origin?: string
+  run?: string
   appliedAt?: string
   resolution?: string
   changes: ChangesetChangeRecord[]
@@ -192,6 +198,9 @@ export async function loadChangesetRecords(rootDir: string): Promise<ChangesetRe
       title: fm.title as string | undefined,
       status: fm.status as string | undefined,
       author: fm.author as string | undefined,
+      reviewer: fm.reviewer as string | undefined,
+      origin: fm.origin as string | undefined,
+      run: fm.run as string | undefined,
       appliedAt: fm.applied_at as string | undefined,
       resolution: fm.resolution as string | undefined,
       changes: doc.changes.map((c) => {
@@ -239,6 +248,9 @@ function historyItem(
     target: unitOf(change),
     ...(change.batch !== undefined ? { batch: change.batch } : {}),
     author: change.author,
+    ...(change.reviewer !== undefined ? { reviewer: change.reviewer } : {}),
+    ...(change.origin !== undefined ? { origin: change.origin } : {}),
+    ...(change.run !== undefined ? { run: change.run } : {}),
     timestamp: change.appliedAt,
     notes: stripWrappingQuotes(change.notes),
     status: change.status,
