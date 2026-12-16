@@ -208,6 +208,38 @@ describe('accept_warnings MCP lifecycle', () => {
     expect(afterGrowth.provenance.acknowledged.map((d) => d.code)).toEqual(['EVIDENCE_UNKNOWN'])
   })
 
+  it('records the changeset reviewer, not the change author, on provenance_accepted', async () => {
+    const changes: ChangeItem[] = [
+      {
+        id: 'c-01',
+        op: 'accept_warnings',
+        target: 'strategy',
+        codes: ['EVIDENCE_UNKNOWN'],
+        notes: 'Reviewed',
+        evidence: 'decision',
+      } as unknown as ChangeItem,
+    ]
+    const doc = {
+      frontmatter: {
+        spec_version: 'V_0-4-0',
+        level: 3 as const,
+        parent_spec: { name: 'changes' as const, url: 'https://example.test/changes/spec_NN.md' },
+        blueprint_version: 'V_0-17-0',
+        status: 'proposed' as const,
+        proposal_sha: computeProposalSha(changes, { reviewer: 'lucas' }),
+        author: 'agent',
+        reviewer: 'lucas',
+      },
+      changes,
+    }
+    const path = 'changes/reviewer_changes_NN.md'
+    await writeFile(join(root, path), serializeChangeset(doc), 'utf-8')
+    const res = await applyChange(root, path)
+    expect(res.success).toBe(true)
+    const applied = parseChangeset(await readFile(join(root, path), 'utf-8'))
+    expect(applied.changes[0]?.provenance_accepted?.reviewer).toBe('lucas')
+  })
+
   it('supports accept_warnings on a deleted model (MODEL_WITHOUT_FILE)', async () => {
     const cs1 = await writeCs(
       [
