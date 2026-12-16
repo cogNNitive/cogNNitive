@@ -49,6 +49,7 @@ test(
   async () => {
     const domain = await mkdtemp(join(tmpdir(), 'nn-document-sop-'))
     let server
+    let serverClosed
     try {
       await mkdir(join(domain, 'procedures'))
       await mkdir(join(domain, 'kNNowledge'))
@@ -85,6 +86,7 @@ test(
         },
         stdio: ['pipe', 'pipe', 'pipe'],
       })
+      serverClosed = new Promise((resolve) => server.once('close', resolve))
       const pending = new Map()
       let seq = 0
       let stderr = ''
@@ -262,12 +264,11 @@ test(
         /^status:: completed$/m,
       )
     } finally {
-      if (server && server.exitCode === null) {
-        const closed = new Promise((resolve) => server.once('close', resolve))
-        server.stdin.end()
-        await closed
+      if (server) {
+        if (server.exitCode === null) server.stdin.end()
+        await serverClosed
       }
-      await rm(domain, { recursive: true, force: true })
+      await rm(domain, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
     }
   },
 )

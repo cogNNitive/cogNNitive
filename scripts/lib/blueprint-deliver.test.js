@@ -64,7 +64,7 @@ beforeEach(() => {
   writeFileSync(join(domain, 'domaiNN_NN.md'), '---\nlevel: 3\ntitle: "shelf"\n---\n')
 })
 
-afterEach(() => rmSync(scratch, { recursive: true, force: true }))
+afterEach(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
 
 /* ── fixtures ───────────────────────────────────────────────────── */
 
