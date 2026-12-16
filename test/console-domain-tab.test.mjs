@@ -317,11 +317,17 @@ describe('Domain tab', () => {
     assert.equal(document.getElementById('nn-search').value, 'model:pipeline')
   })
 
-  it('explains the vocabulary once, in the header info popover and not under the tabs', () => {
+  it('explains the vocabulary in the Versions tab, not in the header popover', () => {
+    const model = {
+      ...MODEL,
+      meta: {
+        ...MODEL.meta,
+        versions: { catalog: 'available', blueprints: [], installation: null },
+      },
+    }
     const { document } = bootConsole({
-      model: MODEL,
+      model,
       schema: SCHEMA,
-      // The helper's minimal shell has no header; the real one carries the brand block.
       before: (doc) =>
         doc.body.insertAdjacentHTML(
           'afterbegin',
@@ -330,19 +336,27 @@ describe('Domain tab', () => {
     })
     const legends = document.querySelectorAll('.nn-vocab-legend')
     assert.equal(legends.length, 1)
-    assert.ok(legends[0].closest('.nn-navbar-info-popover'), 'legend lives in the popover')
+    assert.ok(legends[0].closest('#nn-tab-versions'), 'legend lives in the Versions tab')
     assert.equal(
-      document.querySelector('.nn-navbar > .nn-vocab-legend, main .nn-vocab-legend'),
+      document.querySelector('.nn-navbar-info-popover .nn-vocab-legend'),
       null,
+      'the glossary left the header popover',
     )
     const text = legends[0].textContent
     for (const term of ['bluepriNNt', 'concept', 'element', 'field'])
       assert.ok(text.includes(term), term)
   })
 
-  it('states the upgrade contract in the header info popover, one line and a link', () => {
+  it('states the upgrade contract once, in the Versions tab, one line and a link', () => {
+    const model = {
+      ...MODEL,
+      meta: {
+        ...MODEL.meta,
+        versions: { catalog: 'available', blueprints: [], installation: null },
+      },
+    }
     const { document } = bootConsole({
-      model: MODEL,
+      model,
       schema: SCHEMA,
       before: (doc) =>
         doc.body.insertAdjacentHTML(
@@ -351,8 +365,9 @@ describe('Domain tab', () => {
         ),
     })
     const notes = document.querySelectorAll('.nn-contract-note')
-    assert.equal(notes.length, 1, 'the contract note appears once, in the popover')
-    assert.ok(notes[0].closest('.nn-navbar-info-popover'), 'the note lives in the popover')
+    assert.equal(notes.length, 1, 'the contract note appears once, in the Versions tab')
+    assert.ok(notes[0].closest('#nn-tab-versions'), 'the note lives in the Versions tab')
+    assert.equal(document.querySelector('.nn-navbar-info-popover .nn-contract-note'), null)
     const text = notes[0].textContent
     assert.ok(/files are yours/i.test(text), 'names the data guarantee')
     assert.ok(/warn/i.test(text), 'says an upgrade warns, never rewrites silently')

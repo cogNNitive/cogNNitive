@@ -18209,16 +18209,14 @@ if (typeof window !== 'undefined') {
         badge.textContent = copyBadgeText(origin)
         host.appendChild(badge)
       }
-      // A scoped console shows one view, not the domaiNN, so it skips the glossary.
-      var showVocabulary = !consoleScopeOf(meta)
-      if (parts.length || showVocabulary || origin) {
+      if (parts.length || origin) {
         var infoBtn = doc.createElement('button')
         // The same button as Save Snapshot and Copy AI Prompt, icon only, so the
         // header reads as one family instead of a stray glyph beside the title.
         infoBtn.className = 'nn-navbar-action-btn nn-navbar-info-btn'
         infoBtn.type = 'button'
         infoBtn.setAttribute('aria-label', 'Domain info')
-        infoBtn.setAttribute('title', 'About this domain: template, version and vocabulary')
+        infoBtn.setAttribute('title', 'About this domain: template, version and export copy')
         infoBtn.innerHTML = '<span class="nn-btn-icon">' + UI.icon('info', 15) + '</span>'
 
         var popover = doc.createElement('div')
@@ -18251,8 +18249,6 @@ if (typeof window !== 'undefined') {
               '<div><strong>Uncommitted:</strong> ' + escapeHtml(origin.dirty) + '</div>',
             )
         }
-        if (showVocabulary) popoverLines.push(vocabularyLegendHtml())
-        popoverLines.push(upgradeContractNoteHtml())
         popover.innerHTML = popoverLines.join('')
 
         infoBtn.addEventListener('click', function (ev) {
@@ -23365,8 +23361,9 @@ if (typeof window !== 'undefined') {
     })
   }
 
-  // Translates the iNNfo vocabulary for a newcomer. It lives in the header's info
-  // popover: a permanent line under the tabs cost every tab a row of chrome.
+  // Translates the iNNfo vocabulary for a newcomer. It lives in the Versions tab,
+  // beside the upgrade contract: both explain the domain in one place, and the
+  // header's info popover stays focused on the copy that produced this file.
   var VOCABULARY_LEGEND = [
     ['bluepriNNt', 'the template a model follows'],
     ['concept', 'a type of card'],
@@ -23376,7 +23373,8 @@ if (typeof window !== 'undefined') {
 
   // The upgrade contract, in one line. Someone looking at a domain is wondering
   // whether their work survives an upgrade; the answer is short enough to sit
-  // under the version it applies to, and the full page is one link away.
+  // under the version it applies to in the Versions tab, and the full page is
+  // one link away.
   var UPGRADE_CONTRACT_URL =
     'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'
 
@@ -28591,6 +28589,11 @@ if (typeof window !== 'undefined') {
     check.appendChild(doc.createTextNode(' to compare with the latest cogNNitive release.'))
     inst.appendChild(check)
     root.appendChild(inst)
+
+    var about = el('section', 'nn-versions-section nn-versions-about')
+    about.appendChild(el('h3', null, 'About this domaiNN'))
+    about.innerHTML += vocabularyLegendHtml() + upgradeContractNoteHtml()
+    root.appendChild(about)
     host.appendChild(root)
   }
 
