@@ -312,15 +312,18 @@ it('finds and opens a member through a generic model hierarchy', () => {
     /q=Task Three/,
     'navigation keeps the current query',
   )
-  const bars = panel.querySelectorAll('.nn-navigator-filter-strip')
-  assert.equal(bars.length, 1, 'one filter bar, not one per level')
-  assert.ok(bars[0].querySelector('.nn-facet-dropdown'), 'the facets Knowledge shows')
+  assert.equal(
+    panel.querySelectorAll('.nn-navigator-filter-strip').length,
+    0,
+    'Navigator uses the unified shell filter bar instead of a local strip',
+  )
+  const toolbar = document.querySelector('.nn-toolbar')
+  assert.ok(toolbar && toolbar.style.display !== 'none', 'shell toolbar is visible on Model sheet')
+  assert.ok(toolbar.querySelector('.nn-facet-dropdown'), 'the facets Knowledge shows')
   assert.equal(document.querySelectorAll('#nn-sort-btn').length, 1, 'sort button id is unique')
   // The same facets Knowledge shows are here, and choosing one writes the same token.
-  const conceptFacet = [...bars[0].querySelectorAll('.nn-facet-dropdown')].find(
-    (d) => d.classList.contains('nn-facet-dropdown') && d.textContent.includes('Concepts'),
-  )
-  assert.ok(conceptFacet, 'the concept facet is mounted in the panel')
+  const conceptFacet = toolbar.querySelector('[data-scope-facet="concept"]')
+  assert.ok(conceptFacet, 'the concept facet is mounted in the unified scope toolbar')
   const checkbox = conceptFacet.querySelector('.nn-facet-checkbox')
   checkbox.checked = true
   const historyLength = dom.window.history.length
@@ -335,14 +338,13 @@ it('finds and opens a member through a generic model hierarchy', () => {
     /q=Task Three concept:Task/,
   )
   assert.equal(
-    panel.querySelectorAll('.nn-navigator-facets').length,
+    document.querySelectorAll('#nn-filter-scope').length,
     1,
-    'rerender replaces facet controls',
+    'single scope bar host in document',
   )
-  assert.equal(
-    panel.querySelectorAll('.nn-navigator-chips').length,
-    1,
-    'rerender replaces active chips',
+  assert.ok(
+    document.querySelectorAll('#nn-active-filters .nn-active-filter-pill').length >= 1,
+    'active chips render in unified active-filters host',
   )
   // A reader reaches that element the way the view offers: through the concept it names.
   const conceptRow = [...panel.querySelectorAll('button')].find(

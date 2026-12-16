@@ -1106,7 +1106,7 @@
 
   // Transient message for feedback and notifications.
   // Replaces any previous toast instead of stacking them.
-  function showToast(doc, message, tone) {
+  function showToast(doc, message, tone, action) {
     if (!doc || !doc.body || typeof doc.createElement !== 'function') return null
     var old = doc.querySelector('[data-nn="toast"]')
     if (old && old.parentNode) old.parentNode.removeChild(old)
@@ -1122,7 +1122,21 @@
       ';color:#ffffff;font-size:13px;font-weight:500;' +
       'box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;align-items:center;gap:8px;' +
       'font-family:var(--nn-font, sans-serif);line-height:1.4;'
-    toast.textContent = String(message)
+    var msgSpan = doc.createElement('span')
+    msgSpan.textContent = String(message)
+    toast.appendChild(msgSpan)
+    if (action && typeof action.onClick === 'function') {
+      var btn = doc.createElement('button')
+      btn.type = 'button'
+      btn.className = 'nn-toast-action'
+      btn.textContent = String(action.label || 'Undo')
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation()
+        if (toast.parentNode) toast.parentNode.removeChild(toast)
+        action.onClick()
+      })
+      toast.appendChild(btn)
+    }
     doc.body.appendChild(toast)
     setTimeout(function () {
       if (toast.parentNode) toast.parentNode.removeChild(toast)
@@ -1461,10 +1475,32 @@
     applyUnsentSignal(doc, draftCount)
   }
 
-  // The one filter bar in the console. Knowledge mounts it in the shell's toolbar hosts by
-  // id; every other view that filters elements passes its own hosts, so the same dropdowns
-  // and the same chips appear wherever the same filter is asked for, and no id is duplicated
-  // in the page.
+  var FILTER_BAR_COLLAPSE_KEY = 'nn.console.filterBarCollapsed'
+
+  function readFilterBarCollapsed(doc) {
+    try {
+      var ls = (doc && doc.defaultView && doc.defaultView.localStorage) || safeLocalStorage()
+      return !!(ls && ls.getItem(FILTER_BAR_COLLAPSE_KEY) === '1')
+    } catch {
+      return false
+    }
+  }
+
+  function writeFilterBarCollapsed(doc, collapsed) {
+    try {
+      var ls = (doc && doc.defaultView && doc.defaultView.localStorage) || safeLocalStorage()
+      if (ls) ls.setItem(FILTER_BAR_COLLAPSE_KEY, collapsed ? '1' : '0')
+    } catch {
+      // ignore storage quota / privacy restrictions
+    }
+  }
+
+  // The one filter bar in the console (ScopeFilterBar). Knowledge, Structure, Navigator
+  // and any view opting into `ctx.filter.configure()` share the single shell toolbar:
+  // Row 1 (#nn-filter-scope): Blueprints > Models > Concepts + count + Sort + Copy link + Collapse
+  // Row 2 (#nn-filter-facets beside #nn-search): Tags + Fields + Promoted + Lifecycle + Review + Clear
+  // Row 3 (#nn-active-filters): Active pills with AND/OR connectors and out-of-scope warnings
+  // Collapsed mode (#nn-filter-summary): 1-line interactive summary persisted in localStorage.
   function renderFilterBar(
     doc,
     state,
@@ -1477,37 +1513,95 @@
     var named = hosts && typeof hosts === 'object' ? hosts : {}
     var host = named.facetsHost || doc.getElementById('nn-filter-facets')
     var activeHost = named.activeHost || doc.getElementById('nn-active-filters')
+    var scopeHost = named.scopeHost || (!named.facetsHost ? doc.getElementById('nn-filter-scope') : null)
+    var summaryHost =
+      named.summaryHost || (!named.facetsHost ? doc.getElementById('nn-filter-summary') : null)
     if (!host) return
     host.innerHTML = ''
+    if (scopeHost) scopeHost.innerHTML = ''
+    if (summaryHost) summaryHost.innerHTML = ''
     if (activeHost) activeHost.innerHTML = ''
 
+    var elements = state && Array.isArray(state.elements) ? state.elements : []
+    var allElements = Array.isArray(named.allElements) ? named.allElements : elements
     var models = state && state.meta && Array.isArray(state.meta.models) ? state.meta.models : []
     var filterModelId =
       (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
+    var filterCtx = Object.assign(
+      { schema: state && state.schema },
+      named.filterCtx && typeof named.filterCtx === 'object' ? named.filterCtx : {},
+    )
+    var refs = named.refs || buildRefsByName(allElements)
+    var viewScope = named.scope && typeof named.scope === 'object' ? named.scope : null
+    var promotedFields = Array.isArray(named.promote) ? named.promote : []
+    var sortable = named.sortable !== false
     var parsed = parseFilterQuery(activeQuery || '')
 
-    function queryWithoutFacet(key) {
-      return parsed.groups.filter(function (group) {
-        return !group.some(function (atom) {
-          return atom.type === 'operator' && (atom.key === key || (key === 'model' && atom.key === 'file'))
+    function serializeClauses(groups) {
+      return groups
+        .map(function (group) {
+          var terms = group.map(function (atom) {
+            return atom.raw
+          })
+          return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
         })
-      }).map(function (group) {
-        var terms = group.map(function (atom) { return atom.raw })
-        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
-      }).join(' ')
+        .join(' ')
+    }
+
+    function splitPipeValues(raw) {
+      return String(raw == null ? '' : raw)
+        .split('|')
+        .map(function (v) {
+          return v.trim()
+        })
+        .filter(Boolean)
+    }
+
+    function modelBpOf(m) {
+      return String((m && (m.blueprint || m.family)) || '').trim()
+    }
+
+    function queryWithoutFacet(key) {
+      return serializeClauses(
+        parsed.groups.filter(function (group) {
+          return !group.some(function (atom) {
+            return (
+              atom.type === 'operator' &&
+              (atom.key === key || (key === 'model' && atom.key === 'file'))
+            )
+          })
+        }),
+      )
+    }
+
+    function emitQuery(nextQuery) {
+      if (typeof onQueryChange === 'function') onQueryChange(nextQuery)
+    }
+
+    function emitClearWithUndo() {
+      var prev = String(activeQuery || '')
+      emitQuery('')
+      if (prev) {
+        showToast(doc, 'Filters cleared.', 'info', {
+          label: 'Undo',
+          onClick: function () {
+            emitQuery(prev)
+          },
+        })
+      }
     }
 
     function clearMatching(predicate) {
-      var groups = parsed.groups.map(function (group) {
-        return group.filter(function (atom) {
-          return atom.type !== 'operator' || !predicate(atom.key.replace(/^[!-]/, ''))
+      var groups = parsed.groups
+        .map(function (group) {
+          return group.filter(function (atom) {
+            return atom.type !== 'operator' || !predicate(atom.key.replace(/^[!-]/, ''))
+          })
         })
-      }).filter(function (group) { return group.length > 0 })
-      var query = groups.map(function (group) {
-        var terms = group.map(function (atom) { return atom.raw })
-        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
-      }).join(' ')
-      if (typeof onQueryChange === 'function') onQueryChange(query)
+        .filter(function (group) {
+          return group.length > 0
+        })
+      emitQuery(serializeClauses(groups))
     }
 
     function clearFacet(key) {
@@ -1516,99 +1610,894 @@
       })
     }
 
-    // Extract active values for model and concept
+    // Active values for cascade facets (splitting pipe-separated OR values)
+    var activeBlueprints = []
     var activeModels = []
     var activeConcepts = []
     parsed.operators.forEach(function (op) {
-      if (op.key === 'model' || op.key === 'file') activeModels.push(op.val.toLowerCase())
-      else if (op.key === 'concept') activeConcepts.push(op.val.toLowerCase())
+      if (op.key === 'blueprint') {
+        splitPipeValues(op.val).forEach(function (v) {
+          var lv = v.toLowerCase()
+          if (activeBlueprints.indexOf(lv) === -1) activeBlueprints.push(lv)
+        })
+      } else if (op.key === 'model' || op.key === 'file') {
+        splitPipeValues(op.val).forEach(function (v) {
+          var lv = v.toLowerCase()
+          if (activeModels.indexOf(lv) === -1) activeModels.push(lv)
+        })
+      } else if (op.key === 'concept') {
+        splitPipeValues(op.val).forEach(function (v) {
+          var lv = v.toLowerCase()
+          if (activeConcepts.indexOf(lv) === -1) activeConcepts.push(lv)
+        })
+      }
     })
 
-    function toggleFacet(key, val, add) {
-      var lowerVal = String(val).toLowerCase()
-      var groups = parsed.groups.map(function (group) {
-        return group.filter(function (atom) {
-          return add || atom.type !== 'operator' ||
-            !((atom.key === key || (key === 'model' && atom.key === 'file')) && atom.val === lowerVal)
+    function stripOperatorValue(groups, key, lowerVal) {
+      var out = []
+      groups.forEach(function (group) {
+        var nextGroup = []
+        group.forEach(function (atom) {
+          var matchesKey =
+            atom.type === 'operator' &&
+            (atom.key === key || (key === 'model' && atom.key === 'file'))
+          if (!matchesKey) {
+            nextGroup.push(atom)
+            return
+          }
+          var parts = splitPipeValues(atom.rawVal || atom.val)
+          if (parts.length > 1) {
+            var kept = parts.filter(function (p) {
+              return p.toLowerCase() !== lowerVal
+            })
+            if (kept.length === parts.length) {
+              nextGroup.push(atom)
+            } else if (kept.length > 0) {
+              var joined = kept.join('|')
+              nextGroup.push({
+                type: 'operator',
+                key: atom.key,
+                val: joined.toLowerCase(),
+                rawVal: joined,
+                raw: formatFacetToken(atom.key, joined),
+              })
+            }
+            return
+          }
+          if (String(atom.val || '').toLowerCase() !== lowerVal) {
+            nextGroup.push(atom)
+          }
         })
-      }).filter(function (group) { return group.length > 0 })
-      if (add && !parsed.operators.some(function (op) { return op.key === key && op.val === lowerVal })) {
-        var needsQuote = String(val).indexOf(' ') !== -1
-        var formattedVal = needsQuote ? '"' + val + '"' : val
-        groups.push([{ raw: key + ':' + formattedVal }])
-      }
-      var queryParts = groups.map(function (group) {
-        var terms = group.map(function (atom) { return atom.raw })
-        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+        if (nextGroup.length > 0) out.push(nextGroup)
       })
-
-      var nextQuery = queryParts.join(' ')
-      if (typeof onQueryChange === 'function') onQueryChange(nextQuery)
+      return out
     }
 
-    // 1. Models Dropdown
-    if (models.length > 1) {
-      var eligibleModels = filterElements(state.elements || [], queryWithoutFacet('model'), state)
-      var mWrap = el('div', 'nn-facet-dropdown')
-      var mBtn = el('button', 'nn-facet-btn' + (activeModels.length > 0 ? ' active' : ''))
-      mBtn.setAttribute('type', 'button')
-      var mIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('file-text', { size: 14 }) : '📄'
-      var mLabel = activeModels.length > 0 ? 'Models (' + activeModels.length + ')' : 'Models'
-      mBtn.innerHTML =
-        mIcon + ' <span>' + mLabel + '</span> <span style="font-size: 10px;">▼</span>'
+    function pruneOperatorValues(groups, key, allowedSet) {
+      var out = []
+      groups.forEach(function (group) {
+        var nextGroup = []
+        group.forEach(function (atom) {
+          var matchesKey =
+            atom.type === 'operator' &&
+            (atom.key === key || (key === 'model' && atom.key === 'file'))
+          if (!matchesKey) {
+            nextGroup.push(atom)
+            return
+          }
+          var parts = splitPipeValues(atom.rawVal || atom.val)
+          var kept = parts.filter(function (p) {
+            return !!allowedSet[p.toLowerCase()]
+          })
+          if (kept.length === parts.length) {
+            nextGroup.push(atom)
+          } else if (kept.length > 0) {
+            var joined = kept.join('|')
+            nextGroup.push({
+              type: 'operator',
+              key: atom.key,
+              val: joined.toLowerCase(),
+              rawVal: joined,
+              raw: formatFacetToken(atom.key, joined),
+            })
+          }
+        })
+        if (nextGroup.length > 0) out.push(nextGroup)
+      })
+      return out
+    }
 
-      var mMenu = el('div', 'nn-facet-menu')
-      models.forEach(function (m) {
+    function activeValuesInGroups(groups, key) {
+      var vals = []
+      groups.forEach(function (group) {
+        group.forEach(function (atom) {
+          if (
+            atom.type === 'operator' &&
+            (atom.key === key || (key === 'model' && atom.key === 'file'))
+          ) {
+            splitPipeValues(atom.val).forEach(function (v) {
+              var lv = v.toLowerCase()
+              if (vals.indexOf(lv) === -1) vals.push(lv)
+            })
+          }
+        })
+      })
+      return vals
+    }
+
+    function toggleFacet(key, val, add, cascadePrune) {
+      var lowerVal = String(val).toLowerCase()
+      var groups = add
+        ? parsed.groups.map(function (g) {
+            return g.slice()
+          })
+        : stripOperatorValue(parsed.groups, key, lowerVal)
+
+      if (add) {
+        var alreadyPresent = parsed.operators.some(function (op) {
+          if (!(op.key === key || (key === 'model' && op.key === 'file'))) return false
+          return splitPipeValues(op.val).some(function (p) {
+            return p.toLowerCase() === lowerVal
+          })
+        })
+        if (!alreadyPresent) {
+          var formatted = formatFacetToken(key, val)
+          groups.push([{ type: 'operator', key: key, val: lowerVal, rawVal: String(val), raw: formatted }])
+        }
+      }
+
+      // Atomic orphan pruning on upstream cascade deselection only (never rewrites URL/typed queries).
+      if (!add && cascadePrune) {
+        if (key === 'blueprint') {
+          var remBps = activeValuesInGroups(groups, 'blueprint')
+          if (remBps.length > 0) {
+            var allowedModelIds = {}
+            models.forEach(function (m) {
+              var bp = modelBpOf(m).toLowerCase()
+              if (bp && remBps.indexOf(bp) !== -1) {
+                if (m.id) allowedModelIds[String(m.id).toLowerCase()] = true
+                if (m.filePath) allowedModelIds[String(m.filePath).toLowerCase()] = true
+              }
+            })
+            groups = pruneOperatorValues(groups, 'model', allowedModelIds)
+            var remModelsAfter = activeValuesInGroups(groups, 'model')
+            var effModelIds = {}
+            if (remModelsAfter.length > 0) {
+              remModelsAfter.forEach(function (id) {
+                effModelIds[id] = true
+              })
+            } else {
+              effModelIds = allowedModelIds
+            }
+            var allowedConcepts = {}
+            elements.forEach(function (entry) {
+              if (!entry || !entry.concept) return
+              var mid = String(entry.modelId || entry.modelFile || '').toLowerCase()
+              var ebp = String(entry.blueprint || '').toLowerCase()
+              if ((mid && effModelIds[mid]) || (!mid && ebp && remBps.indexOf(ebp) !== -1)) {
+                allowedConcepts[String(entry.concept).toLowerCase()] = true
+              }
+            })
+            models.forEach(function (m) {
+              var mid = String(m.id || m.filePath || '').toLowerCase()
+              if (!effModelIds[mid]) return
+              ;(m.declaredConcepts || m.conceptNames || []).forEach(function (cn) {
+                if (cn) allowedConcepts[String(cn).toLowerCase()] = true
+              })
+            })
+            groups = pruneOperatorValues(groups, 'concept', allowedConcepts)
+          }
+        } else if (key === 'model') {
+          var remMods = activeValuesInGroups(groups, 'model')
+          if (remMods.length > 0) {
+            var remModSet = {}
+            remMods.forEach(function (id) {
+              remModSet[id] = true
+            })
+            var allowedConceptsForModels = {}
+            elements.forEach(function (entry) {
+              if (!entry || !entry.concept) return
+              var mid = String(entry.modelId || entry.modelFile || '').toLowerCase()
+              if (mid && remModSet[mid]) {
+                allowedConceptsForModels[String(entry.concept).toLowerCase()] = true
+              }
+            })
+            models.forEach(function (m) {
+              var mid = String(m.id || m.filePath || '').toLowerCase()
+              if (!remModSet[mid]) return
+              ;(m.declaredConcepts || m.conceptNames || []).forEach(function (cn) {
+                if (cn) allowedConceptsForModels[String(cn).toLowerCase()] = true
+              })
+            })
+            groups = pruneOperatorValues(groups, 'concept', allowedConceptsForModels)
+          }
+        }
+      }
+
+      emitQuery(serializeClauses(groups))
+    }
+
+    function openFacetMenu(menu) {
+      var isOpen = menu.classList.contains('open')
+      doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
+        m.classList.remove('open')
+      })
+      if (!isOpen) menu.classList.add('open')
+    }
+
+    // Build Blueprints list (derived from models, falling back to element.blueprint)
+    var bpMap = {}
+    var bpOrder = []
+    models.forEach(function (m) {
+      var bp = modelBpOf(m)
+      if (!bp) return
+      var key = bp.toLowerCase()
+      if (!bpMap[key]) {
+        bpMap[key] = { name: bp, isStructure: Boolean(m.structure), modelIds: {} }
+        bpOrder.push(key)
+      }
+      if (m.id) bpMap[key].modelIds[String(m.id).toLowerCase()] = true
+      if (m.filePath) bpMap[key].modelIds[String(m.filePath).toLowerCase()] = true
+    })
+    if (bpOrder.length === 0) {
+      elements.forEach(function (e) {
+        var bp = String((e && e.blueprint) || '').trim()
+        if (!bp) return
+        var key = bp.toLowerCase()
+        if (!bpMap[key]) {
+          bpMap[key] = { name: bp, isStructure: false, modelIds: {} }
+          bpOrder.push(key)
+        }
+      })
+    }
+    var allBlueprints = bpOrder
+      .map(function (k) {
+        return bpMap[k]
+      })
+      .sort(function (a, b) {
+        return a.name.localeCompare(b.name)
+      })
+
+    // Models visible under active blueprint selection (plus any already-selected models)
+    var scopedModels = models.filter(function (m) {
+      if (!m) return false
+      if (!activeBlueprints.length) return true
+      var bp = modelBpOf(m).toLowerCase()
+      if (bp && activeBlueprints.indexOf(bp) !== -1) return true
+      var mid = String(m.id || m.filePath || '').toLowerCase()
+      return activeModels.indexOf(mid) !== -1
+    })
+
+    // Disjunctive counts for Blueprints, Models, Concepts
+    var eligibleBlueprints = filterElements(elements, queryWithoutFacet('blueprint'), filterCtx)
+    var eligibleModels = filterElements(elements, queryWithoutFacet('model'), filterCtx)
+    var eligibleConcepts = filterElements(elements, queryWithoutFacet('concept'), filterCtx)
+
+    // Build Concepts list scoped to active Blueprint/Model (plus any active concept)
+    var conceptCounts = {}
+    var conceptUniverse = elements.filter(function (e) {
+      if (!e || !e.concept) return false
+      if (activeBlueprints.length > 0) {
+        var ebp = String(e.blueprint || '').toLowerCase()
+        if (!ebp) {
+          var owner = models.find(function (m) {
+            return String(m.id || m.filePath || '') === String(e.modelId || '')
+          })
+          ebp = owner ? modelBpOf(owner).toLowerCase() : ''
+        }
+        if (ebp && activeBlueprints.indexOf(ebp) === -1) return false
+      }
+      if (activeModels.length > 0) {
+        var emid = String(e.modelId || e.modelFile || '').toLowerCase()
+        if (emid && activeModels.indexOf(emid) === -1) return false
+      }
+      return true
+    })
+    conceptUniverse.forEach(function (e) {
+      if (e && e.concept) conceptCounts[e.concept] = 0
+    })
+    eligibleConcepts.forEach(function (e) {
+      if (e && e.concept && Object.prototype.hasOwnProperty.call(conceptCounts, e.concept)) {
+        conceptCounts[e.concept] = (conceptCounts[e.concept] || 0) + 1
+      }
+    })
+    var allConcepts = Object.keys(conceptCounts)
+      .sort()
+      .map(function (cName) {
+        return { name: cName, count: conceptCounts[cName] }
+      })
+
+    // Field metadata for Row 2 (Fields, Promoted, Sort)
+    var fieldCounts = {}
+    var hierarchyQuery = serializeClauses(
+      parsed.groups.filter(function (group) {
+        return group.every(function (atom) {
+          return (
+            atom.type === 'operator' &&
+            ['model', 'file', 'concept', 'blueprint'].indexOf(atom.key) !== -1
+          )
+        })
+      }),
+    )
+    var scopedFieldElements = filterElements(elements, hierarchyQuery, filterCtx)
+    function rawFieldValue(e, fName) {
+      if (!e) return undefined
+      var ef = e.fields
+      if (ef && typeof ef === 'object' && !Array.isArray(ef) && ef[fName] !== undefined)
+        return ef[fName]
+      var inh = e.inherited
+      if (inh && typeof inh === 'object' && inh[fName] !== undefined) {
+        var iv = inh[fName]
+        return iv && typeof iv === 'object' && 'value' in iv ? iv.value : iv
+      }
+      return undefined
+    }
+    function hasNonEmptyFieldValue(e, fName) {
+      var raw = rawFieldValue(e, fName)
+      if (Array.isArray(raw)) {
+        if (raw.some(function (v) { return v !== null && v !== undefined && String(v).trim() !== '' }))
+          return true
+      } else if (raw !== null && raw !== undefined && String(raw).trim() !== '') {
+        return true
+      }
+      if (e && Array.isArray(e.relations)) {
+        return e.relations.some(function (r) {
+          return r && String(r.field || '').toLowerCase() === String(fName).toLowerCase()
+        })
+      }
+      return false
+    }
+    function declaredFieldDef(fName) {
+      var s = state && state.schema
+      var fields = s && Array.isArray(s.fields) ? s.fields : []
+      for (var i = 0; i < fields.length; i++) {
+        if (fields[i] && String(fields[i].name || '') === String(fName)) return fields[i]
+      }
+      var concepts = s && Array.isArray(s.concepts) ? s.concepts : []
+      for (var ci = 0; ci < concepts.length; ci++) {
+        var cFields = concepts[ci] && Array.isArray(concepts[ci].fields) ? concepts[ci].fields : []
+        for (var fi = 0; fi < cFields.length; fi++) {
+          if (cFields[fi] && String(cFields[fi].name || '') === String(fName)) return cFields[fi]
+        }
+      }
+      return null
+    }
+    function resolveRefLabel(targetStr, fallbackLabel) {
+      if (fallbackLabel) return String(fallbackLabel)
+      var raw = String(targetStr || '').trim().replace(/^@/, '')
+      if (refs) {
+        if (refs[raw] && refs[raw].name) return String(refs[raw].name)
+        var bare = bareSlugOf(raw)
+        if (refs[bare] && refs[bare].name) return String(refs[bare].name)
+        var keys = Object.keys(refs)
+        for (var i = 0; i < keys.length; i++) {
+          var cand = refs[keys[i]]
+          if (cand && (bareSlugOf(cand.id) === bare || String(cand.slug || '').toLowerCase() === bare)) {
+            return String(cand.name || bare)
+          }
+        }
+      }
+      return bareSlugOf(raw) || raw
+    }
+    function observedRefTargets(fName) {
+      var out = {}
+      var lName = String(fName).toLowerCase()
+      scopedFieldElements.forEach(function (e) {
+        if (!e) return
+        var seenInEl = {}
+        var noteTarget = function (rawTarget, labelHint) {
+          var bare = bareSlugOf(rawTarget)
+          if (!bare || seenInEl[bare]) return
+          seenInEl[bare] = true
+          if (!out[bare]) {
+            out[bare] = { slug: bare, label: resolveRefLabel(rawTarget, labelHint), count: 0 }
+          } else if (labelHint && out[bare].label === bare) {
+            out[bare].label = String(labelHint)
+          }
+          out[bare].count += 1
+        }
+        if (Array.isArray(e.relations)) {
+          e.relations.forEach(function (r) {
+            if (r && String(r.field || '').toLowerCase() === lName && r.target) {
+              noteTarget(r.target, r.targetLabel)
+            }
+          })
+        }
+        var raw = rawFieldValue(e, fName)
+        var vals = Array.isArray(raw) ? raw : raw == null ? [] : [raw]
+        vals.forEach(function (v) {
+          if (typeof v === 'string' && v.trim().charAt(0) === '@') {
+            noteTarget(v.trim(), '')
+          }
+        })
+      })
+      return Object.keys(out)
+        .map(function (k) {
+          return out[k]
+        })
+        .sort(function (a, b) {
+          return b.count - a.count || a.label.localeCompare(b.label)
+        })
+    }
+    function isReferenceField(fName, def) {
+      if (def && String(def.type || '').toLowerCase() === 'reference') return true
+      var lName = String(fName).toLowerCase()
+      return scopedFieldElements.some(function (e) {
+        if (!e) return false
+        if (
+          Array.isArray(e.relations) &&
+          e.relations.some(function (r) {
+            return r && String(r.field || '').toLowerCase() === lName
+          })
+        ) {
+          return true
+        }
+        var raw = rawFieldValue(e, fName)
+        var vals = Array.isArray(raw) ? raw : raw == null ? [] : [raw]
+        return vals.some(function (v) {
+          return typeof v === 'string' && v.trim().charAt(0) === '@'
+        })
+      })
+    }
+    function observedValues(fName) {
+      var out = {}
+      scopedFieldElements.forEach(function (e) {
+        var raw = rawFieldValue(e, fName)
+        if (raw === undefined || raw === null || raw === '') return
+        var vals = Array.isArray(raw) ? raw : [raw]
+        vals.forEach(function (v) {
+          if (v === undefined || v === null || v === '') return
+          var s = typeof v === 'object' ? JSON.stringify(v) : String(v).trim()
+          if (!s || s.length > 60) return
+          out[s] = (out[s] || 0) + 1
+        })
+      })
+      return out
+    }
+    scopedFieldElements.forEach(function (e) {
+      if (!e) return
+      var seen = {}
+      var note = function (fName) {
+        if (!fName || seen[fName]) return
+        seen[fName] = true
+        fieldCounts[fName] = (fieldCounts[fName] || 0) + 1
+      }
+      if (e.fields && typeof e.fields === 'object' && !Array.isArray(e.fields)) {
+        Object.keys(e.fields).forEach(note)
+      }
+      if (e.inherited && typeof e.inherited === 'object') {
+        Object.keys(e.inherited).forEach(note)
+      }
+      if (Array.isArray(e.relations)) {
+        e.relations.forEach(function (r) {
+          if (r && r.field) note(r.field)
+        })
+      }
+    })
+    var fieldNames = Object.keys(fieldCounts).sort()
+
+    // Shared builder for Step 2 field value rows (reused by Fields ▼ and Promoted fields)
+    function fieldValueRows(fName) {
+      var rows = el('div', 'nn-facet-values')
+      var def = declaredFieldDef(fName)
+      var lName = String(fName).toLowerCase()
+
+      // Top two fixed rows: Has any value (`has:<field>`) and Is empty (`!has:<field>`)
+      var hasCount = 0
+      var emptyCount = 0
+      scopedFieldElements.forEach(function (e) {
+        if (hasNonEmptyFieldValue(e, fName)) hasCount++
+        else emptyCount++
+      })
+      var presenceGroup = el('div', 'nn-facet-presence-group')
+      ;[
+        { key: 'has', attr: 'has', label: 'Has any value', count: hasCount },
+        { key: '!has', attr: 'empty', label: 'Is empty', count: emptyCount },
+      ].forEach(function (p) {
+        var row = el('label', 'nn-facet-item')
+        row.setAttribute('data-field-presence', p.attr)
+        var cb = el('input', 'nn-facet-checkbox')
+        cb.type = 'checkbox'
+        cb.checked = parsed.operators.some(function (op) {
+          return op.key === p.key && String(op.val || '').toLowerCase() === lName
+        })
+        cb.addEventListener('change', function () {
+          toggleFacet(p.key, fName, cb.checked)
+        })
+        row.appendChild(cb)
+        row.appendChild(el('span', 'flex-1 truncate font-medium text-slate-700', p.label))
+        row.appendChild(el('span', 'badge badge-xs badge-ghost font-mono', String(p.count)))
+        presenceGroup.appendChild(row)
+      })
+      rows.appendChild(presenceGroup)
+
+      if (isReferenceField(fName, def)) {
+        var refTargets = observedRefTargets(fName)
+        refTargets.slice(0, 200).forEach(function (rt) {
+          var pairVal = fName + '|@' + rt.slug
+          var item = el('label', 'nn-facet-item')
+          var cb = el('input', 'nn-facet-checkbox')
+          cb.type = 'checkbox'
+          cb.setAttribute('data-ref-target', rt.slug)
+          cb.checked = parsed.operators.some(function (op) {
+            return (
+              op.key === 'field' && String(op.val || '').toLowerCase() === pairVal.toLowerCase()
+            )
+          })
+          cb.addEventListener('change', function () {
+            toggleFacet('field', pairVal, cb.checked)
+          })
+          var nameSpan = el('span', 'flex-1 truncate font-medium text-slate-700', rt.label)
+          nameSpan.title = fName + ' \u2192 @' + rt.slug
+          item.appendChild(cb)
+          item.appendChild(nameSpan)
+          item.appendChild(el('span', 'badge badge-xs badge-ghost font-mono', String(rt.count)))
+          rows.appendChild(item)
+        })
+        return rows
+      }
+
+      var observed = observedValues(fName)
+      var declared =
+        def && Array.isArray(def.options) && def.options.length ? def.options.map(String) : null
+      var isBoolean = !!(def && String(def.type || '') === 'boolean')
+      var options = isBoolean ? ['true', 'false'] : declared || Object.keys(observed).sort()
+      var isChecked = function (valKey) {
+        return parsed.operators.some(function (op) {
+          var normKey = op.key.replace(/^[!-]/, '').toLowerCase()
+          return (
+            normKey === lName && String(op.val).toLowerCase() === String(valKey).toLowerCase()
+          )
+        })
+      }
+      options.slice(0, 200).forEach(function (valKey) {
         var item = el('label', 'nn-facet-item')
         var cb = el('input', 'nn-facet-checkbox')
         cb.type = 'checkbox'
-        var mMatchKey = (m.id || m.filePath || '').toLowerCase()
-        var isChecked = activeModels.some(function (am) {
-          return (
-            am === mMatchKey ||
-            (m.filePath && am === m.filePath.toLowerCase()) ||
-            (m.id && am === m.id.toLowerCase())
-          )
-        })
-        cb.checked = isChecked
-
+        cb.checked = isChecked(valKey)
         cb.addEventListener('change', function () {
-          toggleFacet('model', m.id || m.filePath, cb.checked)
+          toggleFacet(fName, valKey, cb.checked)
         })
-
-        var mUnit =
-          UI && typeof UI.Ku === 'function'
-            ? UI.Ku(
-                'document',
-                { id: m.id || m.filePath || m.title, label: m.title || m.filePath || '' },
-                { doc: doc },
-              )
-            : el('span', 'flex-1 truncate font-medium text-slate-700', m.title || m.filePath)
-        var cntBadge = el(
-          'span',
-          'badge badge-xs badge-ghost font-mono',
-          String(eligibleModels.filter(function (entry) {
-            return String(entry.modelId || '') === String(m.id || m.filePath || '')
-          }).length),
-        )
-
+        var nameSpan = el('span', 'flex-1 truncate font-medium text-slate-700', String(valKey))
+        nameSpan.title = fName + ': ' + valKey
         item.appendChild(cb)
-        item.appendChild(mUnit)
-        item.appendChild(cntBadge)
-        mMenu.appendChild(item)
+        item.appendChild(nameSpan)
+        if (observed[valKey] != null) {
+          item.appendChild(
+            el('span', 'badge badge-xs badge-ghost font-mono', String(observed[valKey])),
+          )
+        }
+        rows.appendChild(item)
       })
+      if (!isBoolean && !declared) {
+        var entry = el('div', 'nn-facet-item')
+        var input = el('input', 'nn-facet-input')
+        input.type = 'text'
+        input.placeholder = 'value  (a|b is OR)'
+        input.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter') return
+          ev.preventDefault()
+          var v = String(input.value || '').trim()
+          if (v) toggleFacet(fName, v, true)
+          input.value = ''
+        })
+        entry.appendChild(input)
+        rows.appendChild(entry)
+      }
+      return rows
+    }
+
+    // Builders for the 3 cascading scope facets (Blueprints, Models, Concepts)
+    function buildBlueprintsDropdown() {
+      var bpDisabled =
+        activeBlueprints.length === 0 &&
+        (Boolean(viewScope && viewScope.model) || allBlueprints.length <= 1)
+      var wrap = el('div', 'nn-facet-dropdown')
+      wrap.setAttribute('data-scope-facet', 'blueprint')
+
+      var btnLabel =
+        viewScope && viewScope.blueprint
+          ? 'BP: ' + viewScope.blueprint
+          : activeBlueprints.length === 1
+            ? 'BP: ' +
+              ((allBlueprints.find(function (b) {
+                return b.name.toLowerCase() === activeBlueprints[0]
+              }) || { name: activeBlueprints[0] }).name)
+            : activeBlueprints.length > 1
+              ? 'Blueprints (' + activeBlueprints.length + ')'
+              : 'Blueprints' + (allBlueprints.length ? ' (' + allBlueprints.length + ')' : '')
+      var btn = el('button', 'nn-facet-btn' + (activeBlueprints.length > 0 ? ' active' : ''))
+      btn.setAttribute('type', 'button')
+      if (bpDisabled) {
+        btn.setAttribute('aria-disabled', 'true')
+        btn.title =
+          viewScope && viewScope.model
+            ? 'Scoped to current model blueprint'
+            : 'Single blueprint in this view'
+      }
+      var icon =
+        typeof nnIcons !== 'undefined'
+          ? nnIcons.getSvg('box', { size: 14 }) || nnIcons.getSvg('layers', { size: 14 })
+          : ''
+      btn.innerHTML =
+        (icon ? icon + ' ' : '') +
+        '<span>' +
+        escapeHtml(btnLabel) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
+
+      var menu = el('div', 'nn-facet-menu')
+      var contentBps = allBlueprints.filter(function (b) {
+        return !b.isStructure
+      })
+      var structBps = allBlueprints.filter(function (b) {
+        return b.isStructure
+      })
+      var showGroups = contentBps.length > 0 && structBps.length > 0
+
+      function appendBpItems(list) {
+        list.forEach(function (bp) {
+          var item = el('label', 'nn-facet-item')
+          var cb = el('input', 'nn-facet-checkbox')
+          cb.type = 'checkbox'
+          cb.setAttribute('data-facet-value', bp.name)
+          cb.checked = activeBlueprints.indexOf(bp.name.toLowerCase()) !== -1
+          cb.addEventListener('change', function () {
+            toggleFacet('blueprint', bp.name, cb.checked, true)
+          })
+          var count = eligibleBlueprints.filter(function (entry) {
+            if (!entry) return false
+            var ebp = String(entry.blueprint || '').toLowerCase()
+            if (ebp) return ebp === bp.name.toLowerCase()
+            var mid = String(entry.modelId || entry.modelFile || '').toLowerCase()
+            return !!(mid && bp.modelIds[mid])
+          }).length
+          item.appendChild(cb)
+          item.appendChild(el('span', 'flex-1 truncate font-medium text-slate-700', bp.name))
+          item.appendChild(el('span', 'badge badge-xs badge-ghost font-mono', String(count)))
+          menu.appendChild(item)
+        })
+      }
+
+      if (showGroups) {
+        menu.appendChild(el('div', 'nn-facet-group-header', 'Content'))
+        appendBpItems(contentBps)
+        menu.appendChild(el('div', 'nn-facet-group-header', 'Core / Structure'))
+        appendBpItems(structBps)
+      } else {
+        appendBpItems(allBlueprints)
+      }
+
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        if (btn.getAttribute('aria-disabled') === 'true') return
+        openFacetMenu(menu)
+      })
+
+      if (activeBlueprints.length > 0) {
+        var clearBtn = el('span', 'nn-facet-clear', '\u00d7')
+        clearBtn.setAttribute('role', 'button')
+        clearBtn.setAttribute('title', 'Clear blueprints filter')
+        clearBtn.addEventListener('click', function (e) {
+          e.stopPropagation()
+          clearFacet('blueprint')
+        })
+        btn.appendChild(clearBtn)
+      }
+
+      wrap.appendChild(btn)
+      wrap.appendChild(menu)
+      return wrap
+    }
+
+    function buildModelsDropdown() {
+      var isNavScoped = Boolean(
+        viewScope && viewScope.model && viewScope.onNavigate && viewScope.onNavigate.model,
+      )
+      var modDisabled =
+        !isNavScoped && activeModels.length === 0 && scopedModels.length <= 1
+      var wrap = el('div', 'nn-facet-dropdown')
+      wrap.setAttribute('data-scope-facet', 'model')
+      var mIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('file-text', { size: 14 }) : ''
+
+      var menu = el('div', 'nn-facet-menu')
+
+      function appendModelRows(container, list) {
+        var split = classifyModels(list)
+        var hasMultipleBuckets =
+          (split.content.length > 0 ? 1 : 0) +
+            (split.collections.length > 0 ? 1 : 0) +
+            (split.records.length > 0 ? 1 : 0) >
+          1
+
+        function makeModelItem(m) {
+          var mId = String(m.id || m.filePath || '')
+          var mTitle = String(m.title || m.filePath || m.id || '')
+          if (isNavScoped) {
+            var navItem = el(
+              'button',
+              'nn-facet-item w-full text-left' +
+                (String(viewScope.model) === mId ? ' font-bold bg-slate-50' : ''),
+            )
+            navItem.type = 'button'
+            navItem.setAttribute('data-model-title', mTitle.toLowerCase())
+            navItem.appendChild(el('span', 'flex-1 truncate font-medium text-slate-700', mTitle))
+            navItem.addEventListener('click', function (e) {
+              e.stopPropagation()
+              menu.classList.remove('open')
+              viewScope.onNavigate.model(mId)
+            })
+            return navItem
+          }
+          var item = el('label', 'nn-facet-item')
+          item.setAttribute('data-model-title', mTitle.toLowerCase())
+          var cb = el('input', 'nn-facet-checkbox')
+          cb.type = 'checkbox'
+          cb.setAttribute('data-facet-value', mId)
+          var mMatchKey = mId.toLowerCase()
+          cb.checked = activeModels.some(function (am) {
+            return (
+              am === mMatchKey ||
+              (m.filePath && am === m.filePath.toLowerCase()) ||
+              (m.id && am === m.id.toLowerCase())
+            )
+          })
+          cb.addEventListener('change', function () {
+            toggleFacet('model', mId, cb.checked, true)
+          })
+          var mUnit =
+            UI && typeof UI.Ku === 'function'
+              ? UI.Ku('document', { id: mId || mTitle, label: mTitle }, { doc: doc })
+              : el('span', 'flex-1 truncate font-medium text-slate-700', mTitle)
+          var cntBadge = el(
+            'span',
+            'badge badge-xs badge-ghost font-mono',
+            String(
+              eligibleModels.filter(function (entry) {
+                return String(entry.modelId || '') === mId
+              }).length,
+            ),
+          )
+          item.appendChild(cb)
+          item.appendChild(mUnit)
+          item.appendChild(cntBadge)
+          return item
+        }
+
+        function appendGroupedByCollection(items, fallbackHeader) {
+          var byKey = {}
+          var order = []
+          items.forEach(function (m) {
+            var key = collectionKeyOf(m)
+            if (!byKey[key]) {
+              byKey[key] = []
+              order.push(key)
+            }
+            byKey[key].push(m)
+          })
+          order.forEach(function (key) {
+            var members = byKey[key]
+            var first = members[0]
+            var conceptLabel = (first && first.storage && first.storage.concept) || ''
+            var bpLabel = modelBpOf(first)
+            var headerText = conceptLabel
+              ? (bpLabel ? bpLabel + ' \u00b7 ' : '') + conceptLabel + ' (' + members.length + ')'
+              : fallbackHeader
+            if (headerText) {
+              var hdr = el('div', 'nn-facet-group-header', headerText)
+              hdr.setAttribute('data-collection-group', conceptLabel || key)
+              container.appendChild(hdr)
+            }
+            members.forEach(function (m) {
+              container.appendChild(makeModelItem(m))
+            })
+          })
+        }
+
+        if (split.content.length) {
+          if (hasMultipleBuckets) container.appendChild(el('div', 'nn-facet-group-header', 'Content'))
+          split.content.forEach(function (m) {
+            container.appendChild(makeModelItem(m))
+          })
+        }
+        if (split.collections.length) {
+          appendGroupedByCollection(split.collections, 'Collections')
+        }
+        if (split.records.length) {
+          appendGroupedByCollection(split.records, hasMultipleBuckets ? 'Records' : '')
+        }
+      }
+
+      var listForMenu = isNavScoped ? models : scopedModels
+      if (isNavScoped) {
+        var allOpt = el('button', 'nn-facet-item w-full text-left font-medium text-slate-600')
+        allOpt.type = 'button'
+        allOpt.textContent = 'All models (Domain)'
+        allOpt.addEventListener('click', function (e) {
+          e.stopPropagation()
+          menu.classList.remove('open')
+          viewScope.onNavigate.model('')
+        })
+        menu.appendChild(allOpt)
+      }
+      if (listForMenu.length > 12) {
+        var sWrap = el('div', 'nn-facet-search-wrap')
+        var sInput = el('input', 'nn-facet-search-input')
+        sInput.type = 'search'
+        sInput.placeholder = 'Filter models\u2026'
+        sInput.addEventListener('click', function (e) {
+          e.stopPropagation()
+        })
+        sInput.addEventListener('input', function () {
+          var needle = String(sInput.value || '').trim().toLowerCase()
+          menu.querySelectorAll('[data-model-title]').forEach(function (row) {
+            var title = row.getAttribute('data-model-title') || ''
+            row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
+          })
+        })
+        sWrap.appendChild(sInput)
+        menu.appendChild(sWrap)
+      }
+      appendModelRows(menu, listForMenu)
+
+      if (isNavScoped) {
+        var activeModObj = models.find(function (m) {
+          return String(m.id || m.filePath || '') === String(viewScope.model)
+        })
+        var split = el('div', 'nn-scope-split')
+        var mainBtn = el('button', 'nn-facet-btn nn-scope-split-main active')
+        mainBtn.type = 'button'
+        mainBtn.innerHTML =
+          (mIcon ? mIcon + ' ' : '') +
+          '<span>' +
+          escapeHtml((activeModObj && (activeModObj.title || activeModObj.id)) || viewScope.model) +
+          '</span>'
+        mainBtn.addEventListener('click', function (e) {
+          e.stopPropagation()
+          viewScope.onNavigate.model(String(viewScope.model))
+        })
+        var caretBtn = el('button', 'nn-facet-btn nn-scope-split-caret active')
+        caretBtn.type = 'button'
+        caretBtn.setAttribute('aria-label', 'Switch model')
+        caretBtn.innerHTML = '<span style="font-size: 10px;">\u25bc</span>'
+        caretBtn.addEventListener('click', function (e) {
+          e.stopPropagation()
+          openFacetMenu(menu)
+        })
+        split.appendChild(mainBtn)
+        split.appendChild(caretBtn)
+        wrap.appendChild(split)
+        wrap.appendChild(menu)
+        return wrap
+      }
+
+      var mBtn = el('button', 'nn-facet-btn' + (activeModels.length > 0 ? ' active' : ''))
+      mBtn.setAttribute('type', 'button')
+      if (modDisabled) {
+        mBtn.setAttribute('aria-disabled', 'true')
+        mBtn.title = 'Single model in this view'
+      }
+      var mLabel =
+        activeModels.length === 1
+          ? ((scopedModels.find(function (m) {
+              var id = String(m.id || m.filePath || '').toLowerCase()
+              return id === activeModels[0]
+            }) || { title: activeModels[0] }).title)
+          : activeModels.length > 1
+            ? 'Models (' + activeModels.length + ')'
+            : 'Models'
+      mBtn.innerHTML =
+        (mIcon ? mIcon + ' ' : '') +
+        '<span>' +
+        escapeHtml(mLabel) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
 
       mBtn.addEventListener('click', function (e) {
         e.stopPropagation()
-        var isOpen = mMenu.classList.contains('open')
-        doc.querySelectorAll('.nn-facet-menu').forEach(function (menu) {
-          menu.classList.remove('open')
-        })
-        if (!isOpen) mMenu.classList.add('open')
+        if (mBtn.getAttribute('aria-disabled') === 'true') return
+        openFacetMenu(menu)
       })
-
       if (activeModels.length > 0) {
-        var mClear = el('span', 'nn-facet-clear', '×')
+        var mClear = el('span', 'nn-facet-clear', '\u00d7')
         mClear.setAttribute('role', 'button')
         mClear.setAttribute('title', 'Clear models filter')
         mClear.addEventListener('click', function (e) {
@@ -1617,53 +2506,102 @@
         })
         mBtn.appendChild(mClear)
       }
-      mWrap.appendChild(mBtn)
-      mWrap.appendChild(mMenu)
-      host.appendChild(mWrap)
+      wrap.appendChild(mBtn)
+      wrap.appendChild(menu)
+      return wrap
     }
 
-    // 2. Concepts Dropdown
-    var allConcepts = []
-    if (state && Array.isArray(state.elements)) {
-      var conceptCounts = {}
-      var eligibleConcepts = filterElements(state.elements, queryWithoutFacet('concept'), state)
-      state.elements.forEach(function (e) {
-        if (e && e.concept) conceptCounts[e.concept] = 0
-      })
-      eligibleConcepts.forEach(function (e) {
-        if (e && e.concept) {
-          conceptCounts[e.concept] = (conceptCounts[e.concept] || 0) + 1
-        }
-      })
-      Object.keys(conceptCounts)
-        .sort()
-        .forEach(function (cName) {
-          allConcepts.push({ name: cName, count: conceptCounts[cName] })
+    function buildConceptsDropdown() {
+      var isNavScoped = Boolean(
+        viewScope && viewScope.concept && viewScope.onNavigate && viewScope.onNavigate.concept,
+      )
+      var conDisabled =
+        !isNavScoped && activeConcepts.length === 0 && allConcepts.length <= 1
+      var wrap = el('div', 'nn-facet-dropdown')
+      wrap.setAttribute('data-scope-facet', 'concept')
+      var cIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('layers', { size: 14 }) : ''
+      var menu = el('div', 'nn-facet-menu')
+
+      if (isNavScoped) {
+        var allOpt = el('button', 'nn-facet-item w-full text-left font-medium text-slate-600')
+        allOpt.type = 'button'
+        allOpt.textContent = 'All concepts in model'
+        allOpt.addEventListener('click', function (e) {
+          e.stopPropagation()
+          menu.classList.remove('open')
+          viewScope.onNavigate.concept('')
         })
-    }
+        menu.appendChild(allOpt)
+        var siblingConcepts = []
+        var activeModelObj = models.find(function (m) {
+          return String(m.id || '') === String(viewScope.model || '')
+        })
+        if (activeModelObj) {
+          ;(activeModelObj.declaredConcepts || activeModelObj.conceptNames || []).forEach(
+            function (cn) {
+              if (cn && siblingConcepts.indexOf(cn) === -1) siblingConcepts.push(cn)
+            },
+          )
+        }
+        allElements.forEach(function (e) {
+          if (
+            e &&
+            e.concept &&
+            String(e.modelId || '') === String(viewScope.model || '') &&
+            siblingConcepts.indexOf(e.concept) === -1
+          ) {
+            siblingConcepts.push(e.concept)
+          }
+        })
+        siblingConcepts.sort().forEach(function (cName) {
+          var navItem = el(
+            'button',
+            'nn-facet-item w-full text-left' +
+              (cName === viewScope.concept ? ' font-bold bg-slate-50' : ''),
+          )
+          navItem.type = 'button'
+          navItem.textContent = cName
+          navItem.addEventListener('click', function (e) {
+            e.stopPropagation()
+            menu.classList.remove('open')
+            viewScope.onNavigate.concept(cName)
+          })
+          menu.appendChild(navItem)
+        })
 
-    if (allConcepts.length > 0) {
-      var cWrap = el('div', 'nn-facet-dropdown')
-      var cBtn = el('button', 'nn-facet-btn' + (activeConcepts.length > 0 ? ' active' : ''))
-      cBtn.setAttribute('type', 'button')
-      var cIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('layers', { size: 14 }) : '🏷️'
-      var cLabel =
-        activeConcepts.length > 0 ? 'Concepts (' + activeConcepts.length + ')' : 'Concepts'
-      cBtn.innerHTML =
-        cIcon + ' <span>' + cLabel + '</span> <span style="font-size: 10px;">▼</span>'
+        var split = el('div', 'nn-scope-split')
+        var mainBtn = el('button', 'nn-facet-btn nn-scope-split-main active')
+        mainBtn.type = 'button'
+        mainBtn.innerHTML =
+          (cIcon ? cIcon + ' ' : '') + '<span>' + escapeHtml(viewScope.concept) + '</span>'
+        mainBtn.addEventListener('click', function (e) {
+          e.stopPropagation()
+          viewScope.onNavigate.concept(viewScope.concept)
+        })
+        var caretBtn = el('button', 'nn-facet-btn nn-scope-split-caret active')
+        caretBtn.type = 'button'
+        caretBtn.setAttribute('aria-label', 'Switch concept')
+        caretBtn.innerHTML = '<span style="font-size: 10px;">\u25bc</span>'
+        caretBtn.addEventListener('click', function (e) {
+          e.stopPropagation()
+          openFacetMenu(menu)
+        })
+        split.appendChild(mainBtn)
+        split.appendChild(caretBtn)
+        wrap.appendChild(split)
+        wrap.appendChild(menu)
+        return wrap
+      }
 
-      var cMenu = el('div', 'nn-facet-menu')
       allConcepts.forEach(function (c) {
         var item = el('label', 'nn-facet-item')
         var cb = el('input', 'nn-facet-checkbox')
         cb.type = 'checkbox'
-        var isChecked = activeConcepts.indexOf(c.name.toLowerCase()) !== -1
-        cb.checked = isChecked
-
+        cb.setAttribute('data-facet-value', c.name)
+        cb.checked = activeConcepts.indexOf(c.name.toLowerCase()) !== -1
         cb.addEventListener('change', function () {
           toggleFacet('concept', c.name, cb.checked)
         })
-
         var cMetaFacet = conceptMetaOf(
           (state && state.schema && state.schema.concepts) || (state && state.concepts),
           c.name,
@@ -1683,24 +2621,39 @@
               )
             : el('span', 'flex-1 truncate font-medium text-slate-700', c.name)
         var cntBadge = el('span', 'badge badge-xs badge-ghost font-mono', String(c.count))
-
         item.appendChild(cb)
         item.appendChild(cUnit)
         item.appendChild(cntBadge)
-        cMenu.appendChild(item)
+        menu.appendChild(item)
       })
+
+      var cBtn = el('button', 'nn-facet-btn' + (activeConcepts.length > 0 ? ' active' : ''))
+      cBtn.setAttribute('type', 'button')
+      if (conDisabled) {
+        cBtn.setAttribute('aria-disabled', 'true')
+        cBtn.title = allConcepts.length <= 1 ? 'Single concept in this view' : ''
+      }
+      var cLabel =
+        activeConcepts.length === 1
+          ? ((allConcepts.find(function (c) {
+              return c.name.toLowerCase() === activeConcepts[0]
+            }) || { name: activeConcepts[0] }).name)
+          : activeConcepts.length > 1
+            ? 'Concepts (' + activeConcepts.length + ')'
+            : 'Concepts'
+      cBtn.innerHTML =
+        (cIcon ? cIcon + ' ' : '') +
+        '<span>' +
+        escapeHtml(cLabel) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
 
       cBtn.addEventListener('click', function (e) {
         e.stopPropagation()
-        var isOpen = cMenu.classList.contains('open')
-        doc.querySelectorAll('.nn-facet-menu').forEach(function (menu) {
-          menu.classList.remove('open')
-        })
-        if (!isOpen) cMenu.classList.add('open')
+        if (cBtn.getAttribute('aria-disabled') === 'true') return
+        openFacetMenu(menu)
       })
-
       if (activeConcepts.length > 0) {
-        var cClear = el('span', 'nn-facet-clear', '×')
+        var cClear = el('span', 'nn-facet-clear', '\u00d7')
         cClear.setAttribute('role', 'button')
         cClear.setAttribute('title', 'Clear concepts filter')
         cClear.addEventListener('click', function (e) {
@@ -1709,84 +2662,569 @@
         })
         cBtn.appendChild(cClear)
       }
-      cWrap.appendChild(cBtn)
-      cWrap.appendChild(cMenu)
-      host.appendChild(cWrap)
+      wrap.appendChild(cBtn)
+      wrap.appendChild(menu)
+      return wrap
     }
 
-    // 3. Fields Dropdown — TWO-STEP: pick the FIELD first, then that field's VALUES.
-    // The menu never again holds every value of every field (which is what made a
-    // complex domain unusable). The value step offers the DECLARED vocabulary when the
-    // schema declares it, and the observed values (bounded) otherwise.
-    var fieldCounts = {}
-    var hierarchyQuery = parsed.groups.filter(function (group) {
-      return group.every(function (atom) {
-        return atom.type === 'operator' && ['model', 'file', 'concept', 'blueprint'].indexOf(atom.key) !== -1
+    function buildSortDropdown() {
+      var isSorted = Boolean(sortState && sortState.key)
+      if (!sortable && !isSorted) return null
+      if (!elements.length || typeof onSortChange !== 'function') return null
+
+      var sWrap = el('div', 'nn-facet-dropdown nn-sort-dropdown')
+      var sBtn = el('button', 'nn-facet-btn' + (isSorted ? ' active' : ''))
+      sBtn.setAttribute('type', 'button')
+      if (!named.facetsHost) sBtn.id = 'nn-sort-btn'
+
+      var sortIconName = !isSorted
+        ? 'arrow-up-down'
+        : sortState.dir === 'desc'
+          ? 'arrow-down'
+          : 'arrow-up'
+      var sIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg(sortIconName, { size: 14 }) : ''
+      var sLabel = isSorted
+        ? 'Sort: ' + sortState.key + (sortState.dir === 'desc' ? ' \u2193' : ' \u2191')
+        : 'Sort'
+      sBtn.innerHTML =
+        (sIcon ? sIcon + ' ' : '') +
+        '<span>' +
+        escapeHtml(sLabel) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
+
+      var sMenu = el('div', 'nn-facet-menu nn-sort-menu')
+      sMenu.style.right = '0'
+      sMenu.style.left = 'auto'
+      sMenu.style.minWidth = '220px'
+
+      var dirHeader = el(
+        'div',
+        'text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-1 pb-1 border-b border-slate-100 flex items-center justify-between',
+      )
+      dirHeader.appendChild(el('span', null, 'Direction'))
+
+      var dirGroup = el('div', 'inline-flex gap-1')
+      var ascBtn = el(
+        'button',
+        'btn btn-xs ' +
+          (!sortState || sortState.dir !== 'desc' ? 'btn-primary' : 'btn-ghost text-slate-500'),
+        '\u2191 Asc',
+      )
+      ascBtn.setAttribute('type', 'button')
+      ascBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        onSortChange(sortState && sortState.key ? sortState.key : 'name', 'asc')
       })
-    }).map(function (group) {
-      var terms = group.map(function (atom) { return atom.raw })
-      return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
-    }).join(' ')
-    var scopedFieldElements = filterElements((state && state.elements) || [], hierarchyQuery, state)
-    function rawFieldValue(e, fName) {
-      if (!e) return undefined
-      var ef = e.fields
-      if (ef && typeof ef === 'object' && !Array.isArray(ef) && ef[fName] !== undefined)
-        return ef[fName]
-      var inh = e.inherited
-      if (inh && typeof inh === 'object' && inh[fName] !== undefined) {
-        var iv = inh[fName]
-        return iv && typeof iv === 'object' && 'value' in iv ? iv.value : iv
+
+      var descBtn = el(
+        'button',
+        'btn btn-xs ' +
+          (sortState && sortState.dir === 'desc' ? 'btn-primary' : 'btn-ghost text-slate-500'),
+        '\u2193 Desc',
+      )
+      descBtn.setAttribute('type', 'button')
+      descBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        onSortChange(sortState && sortState.key ? sortState.key : 'name', 'desc')
+      })
+
+      dirGroup.appendChild(ascBtn)
+      dirGroup.appendChild(descBtn)
+      dirHeader.appendChild(dirGroup)
+      sMenu.appendChild(dirHeader)
+
+      sMenu.appendChild(
+        el(
+          'div',
+          'text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2 pb-1 border-b border-slate-100',
+          'Sort By Field',
+        ),
+      )
+
+      var baseSortOptions = [
+        { key: '', label: 'Default (Document order)' },
+        { key: 'name', label: 'Name' },
+        { key: 'concept', label: 'Concept' },
+        { key: 'tags', label: 'Tags' },
+      ]
+      var sortFields = fieldNames.filter(function (fn) {
+        return fn !== 'name' && fn !== 'concept' && fn !== 'tags'
+      })
+      var allSortOptions = baseSortOptions.concat(
+        sortFields.map(function (fn) {
+          return { key: fn, label: fn }
+        }),
+      )
+
+      allSortOptions.forEach(function (opt) {
+        var item = el('button', 'nn-facet-item w-full text-left flex items-center justify-between')
+        item.setAttribute('type', 'button')
+        var isCurrent =
+          (sortState && sortState.key === opt.key) ||
+          ((!sortState || !sortState.key) && opt.key === '')
+        if (isCurrent) item.classList.add('bg-slate-50', 'font-bold')
+
+        item.appendChild(
+          el(
+            'span',
+            'flex-1 truncate ' + (isCurrent ? 'text-primary font-bold' : 'text-slate-700'),
+            opt.label,
+          ),
+        )
+        if (isCurrent && opt.key !== '') {
+          item.appendChild(
+            el(
+              'span',
+              'text-xs text-primary font-bold ml-1',
+              sortState.dir === 'desc' ? '\u2193' : '\u2191',
+            ),
+          )
+        }
+        item.addEventListener('click', function (e) {
+          e.stopPropagation()
+          sMenu.classList.remove('open')
+          if (opt.key === '') {
+            onSortChange(null)
+          } else {
+            var newDir =
+              sortState && sortState.key === opt.key && sortState.dir === 'asc'
+                ? 'desc'
+                : sortState && sortState.dir
+                  ? sortState.dir
+                  : 'asc'
+            onSortChange(opt.key, newDir)
+          }
+        })
+        sMenu.appendChild(item)
+      })
+
+      sBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        openFacetMenu(sMenu)
+      })
+      if (isSorted) {
+        var sClear = el('span', 'nn-facet-clear', '\u00d7')
+        sClear.setAttribute('role', 'button')
+        sClear.setAttribute('title', 'Clear sorting')
+        sClear.addEventListener('click', function (e) {
+          e.stopPropagation()
+          onSortChange(null)
+        })
+        sBtn.appendChild(sClear)
       }
-      return undefined
+      sWrap.appendChild(sBtn)
+      sWrap.appendChild(sMenu)
+      return sWrap
     }
-    function declaredFieldDef(fName) {
-      var s = state && state.schema
-      var fields = s && Array.isArray(s.fields) ? s.fields : []
-      for (var i = 0; i < fields.length; i++) {
-        if (fields[i] && String(fields[i].name || '') === String(fName)) return fields[i]
-      }
-      return null
-    }
-    function observedValues(fName) {
-      var out = {}
-      var list = scopedFieldElements
-      list.forEach(function (e) {
-        var raw = rawFieldValue(e, fName)
-        if (raw === undefined || raw === null || raw === '') return
-        var vals = Array.isArray(raw) ? raw : [raw]
-        vals.forEach(function (v) {
-          if (v === undefined || v === null || v === '') return
-          var s = typeof v === 'object' ? JSON.stringify(v) : String(v).trim()
-          if (!s || s.length > 60) return
-          out[s] = (out[s] || 0) + 1
+
+    function buildCopyLinkButton() {
+      var copyLink = el('button', 'nn-facet-btn', 'Copy link')
+      copyLink.type = 'button'
+      copyLink.setAttribute('aria-label', 'Copy filtered link')
+      copyLink.addEventListener('click', function () {
+        var loc = doc.location
+        if (!loc) return
+        var tab = parseViewHash(loc.hash).tab || 'explorer'
+        var sortUpdates =
+          sortState && sortState.key ? { sort: sortState.key, dir: sortState.dir || 'asc' } : null
+        var url =
+          String(loc.href).split('#')[0] +
+          buildViewHash(tab, activeQuery || '', loc.hash, sortUpdates)
+        copyTextToClipboard(doc, url).then(function (copied) {
+          showToast(
+            doc,
+            copied ? 'Link copied.' : 'Could not copy link.',
+            copied ? 'success' : 'error',
+          )
         })
       })
-      return out
+      return copyLink
     }
-    if (state && Array.isArray(state.elements)) {
-      scopedFieldElements.forEach(function (e) {
-        if (!e) return
-        var seen = {}
-        var note = function (fName) {
-          if (!fName || seen[fName]) return
-          seen[fName] = true
-          fieldCounts[fName] = (fieldCounts[fName] || 0) + 1
+
+    // Compute matched / total for X / Y badge and collapsed summary
+    var totalCount = typeof named.totalCount === 'number' ? named.totalCount : elements.length
+    var matchedCount =
+      typeof named.matchedCount === 'number'
+        ? named.matchedCount
+        : activeQuery
+          ? filterElements(elements, activeQuery, filterCtx).length
+          : totalCount
+
+    // Row 1 (#nn-filter-scope): Blueprints > Models > Concepts + right cluster
+    var toolbarZone = doc.querySelector ? doc.querySelector('.nn-filter-zone') : null
+    if (scopeHost) {
+      var trail = el('div', 'nn-scope-trail')
+      trail.appendChild(buildBlueprintsDropdown())
+      var sep1 = el('span', 'nn-scope-sep', '\u203a')
+      sep1.setAttribute('aria-hidden', 'true')
+      trail.appendChild(sep1)
+      trail.appendChild(buildModelsDropdown())
+      var sep2 = el('span', 'nn-scope-sep', '\u203a')
+      sep2.setAttribute('aria-hidden', 'true')
+      trail.appendChild(sep2)
+      trail.appendChild(buildConceptsDropdown())
+      scopeHost.appendChild(trail)
+
+      var rightCluster = el('div', 'nn-scope-right')
+      var countPill = el('span', 'nn-filter-count', matchedCount + ' / ' + totalCount)
+      countPill.setAttribute('data-nn-filter-count', 'true')
+      countPill.setAttribute('aria-live', 'polite')
+      rightCluster.appendChild(countPill)
+
+      var sortNode = buildSortDropdown()
+      if (sortNode) rightCluster.appendChild(sortNode)
+
+      rightCluster.appendChild(buildCopyLinkButton())
+
+      if (summaryHost && toolbarZone) {
+        var collapseBtn = el('button', 'nn-facet-btn nn-filter-collapse-btn', '\u25b4 Collapse')
+        collapseBtn.type = 'button'
+        collapseBtn.setAttribute('data-nn-filter-collapse', 'true')
+        collapseBtn.setAttribute('aria-expanded', 'true')
+        collapseBtn.setAttribute('aria-controls', 'nn-filter-scope nn-filter-main-row')
+        collapseBtn.addEventListener('click', function () {
+          writeFilterBarCollapsed(doc, true)
+          toolbarZone.classList.add('is-collapsed')
+          summaryHost.style.display = 'flex'
+          var expandEl = summaryHost.querySelector('[data-nn-filter-expand]')
+          if (expandEl && typeof expandEl.focus === 'function') expandEl.focus()
+        })
+        rightCluster.appendChild(collapseBtn)
+      }
+      scopeHost.appendChild(rightCluster)
+    } else {
+      // Legacy fallback for custom single-host callers or minimal DOM fixtures without #nn-filter-scope
+      if (allBlueprints.length > 1) host.appendChild(buildBlueprintsDropdown())
+      if (scopedModels.length > 1) host.appendChild(buildModelsDropdown())
+      if (allConcepts.length > 0) host.appendChild(buildConceptsDropdown())
+    }
+
+    // Collapsed 1-line summary bar (#nn-filter-summary)
+    if (summaryHost && toolbarZone) {
+      var isCollapsed = readFilterBarCollapsed(doc)
+      toolbarZone.classList.toggle('is-collapsed', isCollapsed)
+      summaryHost.style.display = isCollapsed ? 'flex' : 'none'
+
+      function summarizeLevel(keyLabel, scopeVal, activeList, resolveLabel) {
+        if (scopeVal) return { label: keyLabel, text: resolveLabel(scopeVal), active: true }
+        if (!activeList.length) return { label: keyLabel, text: 'All', active: false }
+        if (activeList.length === 1)
+          return { label: keyLabel, text: resolveLabel(activeList[0]), active: true }
+        return { label: keyLabel, text: activeList.length + ' selected', active: true }
+      }
+
+      var summaryLevels = [
+        {
+          facet: 'blueprint',
+          info: summarizeLevel('BP', viewScope && viewScope.blueprint, activeBlueprints, function (v) {
+            var hit = allBlueprints.find(function (b) {
+              return b.name.toLowerCase() === String(v).toLowerCase()
+            })
+            return (hit && hit.name) || v
+          }),
+        },
+        {
+          facet: 'model',
+          info: summarizeLevel('MOD', viewScope && viewScope.model, activeModels, function (v) {
+            var hit = models.find(function (m) {
+              return String(m.id || m.filePath || '').toLowerCase() === String(v).toLowerCase()
+            })
+            return (hit && (hit.title || hit.id)) || v
+          }),
+        },
+        {
+          facet: 'concept',
+          info: summarizeLevel('CON', viewScope && viewScope.concept, activeConcepts, function (v) {
+            var hit = allConcepts.find(function (c) {
+              return c.name.toLowerCase() === String(v).toLowerCase()
+            })
+            return (hit && hit.name) || v
+          }),
+        },
+      ]
+
+      summaryLevels.forEach(function (lvl, idx) {
+        if (idx > 0) {
+          var sSep = el('span', 'nn-scope-sep', '\u203a')
+          sSep.setAttribute('aria-hidden', 'true')
+          summaryHost.appendChild(sSep)
         }
-        if (e.fields && typeof e.fields === 'object' && !Array.isArray(e.fields)) {
-          Object.keys(e.fields).forEach(note)
+        var chip = el('button', 'nn-summary-chip' + (lvl.info.active ? ' active' : ''))
+        chip.type = 'button'
+        chip.setAttribute('data-summary-facet', lvl.facet)
+        chip.appendChild(el('span', 'nn-summary-chip-key', lvl.info.label))
+        chip.appendChild(el('span', null, lvl.info.text))
+        chip.addEventListener('click', function (e) {
+          e.stopPropagation()
+          writeFilterBarCollapsed(doc, false)
+          toolbarZone.classList.remove('is-collapsed')
+          summaryHost.style.display = 'none'
+          var targetMenu =
+            scopeHost &&
+            scopeHost.querySelector('[data-scope-facet="' + lvl.facet + '"] .nn-facet-menu')
+          var targetBtn =
+            scopeHost &&
+            scopeHost.querySelector('[data-scope-facet="' + lvl.facet + '"] .nn-facet-btn')
+          if (targetMenu && (!targetBtn || targetBtn.getAttribute('aria-disabled') !== 'true')) {
+            openFacetMenu(targetMenu)
+          }
+          if (targetBtn && typeof targetBtn.focus === 'function') targetBtn.focus()
+        })
+        summaryHost.appendChild(chip)
+      })
+
+      var nonScopeCount =
+        parsed.textTokens.length +
+        parsed.operators.filter(function (op) {
+          return ['blueprint', 'model', 'file', 'concept'].indexOf(op.key) === -1
+        }).length
+      if (nonScopeCount > 0) {
+        summaryHost.appendChild(
+          el(
+            'span',
+            'nn-summary-extra',
+            '+' + nonScopeCount + (nonScopeCount === 1 ? ' filter' : ' filters'),
+          ),
+        )
+      }
+
+      var sumRight = el('div', 'nn-scope-right')
+      sumRight.appendChild(el('span', 'nn-filter-count', matchedCount + ' / ' + totalCount))
+      if (activeQuery) {
+        var sumClear = el('button', 'btn btn-ghost btn-xs text-xs', 'Clear')
+        sumClear.type = 'button'
+        sumClear.setAttribute('data-nn-filter-clear', 'true')
+        sumClear.addEventListener('click', function () {
+          emitClearWithUndo()
+        })
+        sumRight.appendChild(sumClear)
+      }
+      var expandBtn = el('button', 'nn-facet-btn nn-filter-collapse-btn', 'Expand \u25be')
+      expandBtn.type = 'button'
+      expandBtn.setAttribute('data-nn-filter-expand', 'true')
+      expandBtn.setAttribute('aria-expanded', 'false')
+      expandBtn.setAttribute('aria-controls', 'nn-filter-scope nn-filter-main-row')
+      expandBtn.addEventListener('click', function () {
+        writeFilterBarCollapsed(doc, false)
+        toolbarZone.classList.remove('is-collapsed')
+        summaryHost.style.display = 'none'
+        var colEl = scopeHost && scopeHost.querySelector('[data-nn-filter-collapse]')
+        if (colEl && typeof colEl.focus === 'function') colEl.focus()
+      })
+      sumRight.appendChild(expandBtn)
+      summaryHost.appendChild(sumRight)
+    }
+
+    // Row 2 (#nn-filter-facets): Tags popover, Fields (2-step), Promoted fields, Lifecycle, Review, Clear
+    // 1. Dedicated Tags Popover (search + frequency-sorted chips + Any/All mode)
+    var activeTags = []
+    var activeTagsHasPipe = false
+    parsed.operators.forEach(function (op) {
+      if (op.key === 'tags') {
+        if (String(op.val || '').indexOf('|') !== -1) activeTagsHasPipe = true
+        splitPipeValues(op.rawVal || op.val).forEach(function (t) {
+          var lt = t.toLowerCase()
+          if (
+            !activeTags.some(function (x) {
+              return x.toLowerCase() === lt
+            })
+          ) {
+            activeTags.push(t)
+          }
+        })
+      }
+    })
+    var tagCounts = {}
+    var eligibleTags = filterElements(elements, queryWithoutFacet('tags'), filterCtx)
+    elements.forEach(function (e) {
+      var raw = rawFieldValue(e, 'tags')
+      var list = Array.isArray(raw) ? raw : raw ? [raw] : []
+      list.forEach(function (t) {
+        var s = String(t == null ? '' : t).trim()
+        if (s && !Object.prototype.hasOwnProperty.call(tagCounts, s)) tagCounts[s] = 0
+      })
+    })
+    eligibleTags.forEach(function (e) {
+      var raw = rawFieldValue(e, 'tags')
+      var list = Array.isArray(raw) ? raw : raw ? [raw] : []
+      var seen = {}
+      list.forEach(function (t) {
+        var s = String(t == null ? '' : t).trim()
+        if (!s || seen[s.toLowerCase()]) return
+        seen[s.toLowerCase()] = true
+        tagCounts[s] = (tagCounts[s] || 0) + 1
+      })
+    })
+    var sortedTags = Object.keys(tagCounts)
+      .map(function (t) {
+        return { name: t, count: tagCounts[t] }
+      })
+      .sort(function (a, b) {
+        return b.count - a.count || a.name.localeCompare(b.name)
+      })
+
+    if (sortedTags.length > 0 || activeTags.length > 0) {
+      var tagsMode = activeTagsHasPipe
+        ? 'or'
+        : activeTags.length > 1
+          ? 'and'
+          : doc.__nnTagsMode || 'or'
+
+      function rewriteTagsQuery(nextTags, mode) {
+        doc.__nnTagsMode = mode
+        var baseGroups = parsed.groups
+          .map(function (group) {
+            return group.filter(function (atom) {
+              return !(atom.type === 'operator' && atom.key === 'tags')
+            })
+          })
+          .filter(function (group) {
+            return group.length > 0
+          })
+        if (nextTags.length > 0) {
+          if (mode === 'or') {
+            var pipeVal = nextTags.join('|')
+            baseGroups.push([{ type: 'operator', key: 'tags', val: pipeVal.toLowerCase(), raw: formatFacetToken('tags', pipeVal) }])
+          } else {
+            nextTags.forEach(function (t) {
+              baseGroups.push([{ type: 'operator', key: 'tags', val: t.toLowerCase(), raw: formatFacetToken('tags', t) }])
+            })
+          }
         }
-        if (e.inherited && typeof e.inherited === 'object') {
-          Object.keys(e.inherited).forEach(note)
+        emitQuery(serializeClauses(baseGroups))
+      }
+
+      var tWrap = el('div', 'nn-facet-dropdown')
+      tWrap.setAttribute('data-facet', 'tags')
+      var tBtn = el('button', 'nn-facet-btn' + (activeTags.length > 0 ? ' active' : ''))
+      tBtn.setAttribute('type', 'button')
+      var tIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg('tag', { size: 14 }) : ''
+      var tLabel = activeTags.length > 0 ? 'Tags (' + activeTags.length + ')' : 'Tags'
+      tBtn.innerHTML =
+        (tIcon ? tIcon + ' ' : '') +
+        '<span>' +
+        escapeHtml(tLabel) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
+
+      var tMenu = el('div', 'nn-facet-menu')
+      tMenu.style.minWidth = '260px'
+      tMenu.addEventListener('click', function (e) {
+        e.stopPropagation()
+      })
+
+      function renderTagsPopoverBody() {
+        tMenu.innerHTML = ''
+        var tHead = el('div', 'nn-tags-popover-head')
+        var tSearch = el('input', 'nn-facet-search-input')
+        tSearch.type = 'search'
+        tSearch.placeholder = 'Search tags\u2026'
+        tHead.appendChild(tSearch)
+
+        var modeGroup = el('span', 'nn-op-toggle')
+        modeGroup.setAttribute('role', 'group')
+        modeGroup.setAttribute('aria-label', 'Tag match mode')
+        ;[
+          { id: 'or', label: 'Any' },
+          { id: 'and', label: 'All' },
+        ].forEach(function (m) {
+          var mb = el('button', 'nn-op-btn' + (tagsMode === m.id ? ' active' : ''), m.label)
+          mb.type = 'button'
+          mb.setAttribute('data-tags-mode', m.id)
+          mb.setAttribute('aria-pressed', tagsMode === m.id ? 'true' : 'false')
+          mb.addEventListener('click', function (e) {
+            e.stopPropagation()
+            doc.__nnOpenFacet = 'tags'
+            if (activeTags.length > 0) rewriteTagsQuery(activeTags, m.id)
+            else {
+              doc.__nnTagsMode = m.id
+              modeGroup.querySelectorAll('.nn-op-btn').forEach(function (b) {
+                var on = b.getAttribute('data-tags-mode') === m.id
+                b.classList.toggle('active', on)
+                b.setAttribute('aria-pressed', on ? 'true' : 'false')
+              })
+            }
+          })
+          modeGroup.appendChild(mb)
+        })
+        tHead.appendChild(modeGroup)
+        tMenu.appendChild(tHead)
+
+        var chipGrid = el('div', 'nn-tags-chip-grid')
+        sortedTags.forEach(function (t) {
+          var isOn = activeTags.some(function (at) {
+            return at.toLowerCase() === t.name.toLowerCase()
+          })
+          var chip = el('button', 'nn-tag-chip' + (isOn ? ' active' : ''))
+          chip.type = 'button'
+          chip.setAttribute('data-tag-chip', t.name)
+          chip.setAttribute('aria-pressed', isOn ? 'true' : 'false')
+          chip.appendChild(el('span', null, '#' + t.name))
+          chip.appendChild(el('span', 'badge badge-xs badge-ghost font-mono', String(t.count)))
+          chip.addEventListener('click', function (e) {
+            e.stopPropagation()
+            doc.__nnOpenFacet = 'tags'
+            var next = isOn
+              ? activeTags.filter(function (at) {
+                  return at.toLowerCase() !== t.name.toLowerCase()
+                })
+              : activeTags.concat([t.name])
+            rewriteTagsQuery(next, doc.__nnTagsMode || tagsMode)
+          })
+          chipGrid.appendChild(chip)
+        })
+        tSearch.addEventListener('input', function () {
+          var needle = String(tSearch.value || '').trim().toLowerCase()
+          chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
+            var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
+            chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
+          })
+        })
+        tMenu.appendChild(chipGrid)
+      }
+
+      if (doc.__nnOpenFacet === 'tags') {
+        renderTagsPopoverBody()
+        tMenu.classList.add('open')
+      }
+
+      tBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var willOpen = !tMenu.classList.contains('open')
+        doc.querySelectorAll('.nn-facet-menu').forEach(function (menu) {
+          menu.classList.remove('open')
+        })
+        if (willOpen) {
+          doc.__nnOpenFacet = 'tags'
+          renderTagsPopoverBody()
+          tMenu.classList.add('open')
+        } else {
+          doc.__nnOpenFacet = null
         }
       })
+      if (activeTags.length > 0) {
+        var tClear = el('span', 'nn-facet-clear', '\u00d7')
+        tClear.setAttribute('role', 'button')
+        tClear.setAttribute('title', 'Clear tags filter')
+        tClear.addEventListener('click', function (e) {
+          e.stopPropagation()
+          clearFacet('tags')
+        })
+        tBtn.appendChild(tClear)
+      }
+      tWrap.appendChild(tBtn)
+      tWrap.appendChild(tMenu)
+      host.appendChild(tWrap)
     }
-    var fieldNames = Object.keys(fieldCounts).sort()
+
+    // 2. Fields Dropdown — TWO-STEP with Has any value / Is empty + Reference resolution
     if (fieldNames.length > 0) {
-      // Find active field operators
       var activeFieldCount = 0
       parsed.operators.forEach(function (op) {
         var normKey = op.key.replace(/^[!-]/, '').toLowerCase()
+        if (normKey === 'has' || normKey === 'field') {
+          activeFieldCount++
+          return
+        }
         if (
           fieldCounts[normKey] ||
           fieldNames.some(function (fn) {
@@ -1798,74 +3236,22 @@
       })
 
       var fWrap = el('div', 'nn-facet-dropdown')
+      fWrap.setAttribute('data-facet', 'fields')
       var fBtn = el('button', 'nn-facet-btn' + (activeFieldCount > 0 ? ' active' : ''))
       fBtn.setAttribute('type', 'button')
       var fIcon =
         typeof nnIcons !== 'undefined'
           ? nnIcons.getSvg('sliders', { size: 14 }) || nnIcons.getSvg('tag', { size: 14 })
-          : '🏷️'
+          : ''
       var fLabel = activeFieldCount > 0 ? 'Fields (' + activeFieldCount + ')' : 'Fields'
       fBtn.innerHTML =
-        fIcon + ' <span>' + fLabel + '</span> <span style="font-size: 10px;">▼</span>'
+        (fIcon ? fIcon + ' ' : '') +
+        '<span>' +
+        escapeHtml(fLabel) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
 
       var fMenu = el('div', 'nn-facet-menu')
       fMenu.style.minWidth = '240px'
-
-      function fieldValueRows(fName) {
-        var rows = el('div', 'nn-facet-values')
-        var def = declaredFieldDef(fName)
-        var observed = observedValues(fName)
-        var declared =
-          def && Array.isArray(def.options) && def.options.length ? def.options.map(String) : null
-        var isBoolean = !!(def && String(def.type || '') === 'boolean')
-        var options = isBoolean ? ['true', 'false'] : declared || Object.keys(observed).sort()
-        var isChecked = function (valKey) {
-          return parsed.operators.some(function (op) {
-            var normKey = op.key.replace(/^[!-]/, '').toLowerCase()
-            return (
-              normKey === fName.toLowerCase() &&
-              String(op.val).toLowerCase() === String(valKey).toLowerCase()
-            )
-          })
-        }
-        options.slice(0, 200).forEach(function (valKey) {
-          var item = el('label', 'nn-facet-item')
-          var cb = el('input', 'nn-facet-checkbox')
-          cb.type = 'checkbox'
-          cb.checked = isChecked(valKey)
-          cb.addEventListener('change', function () {
-            toggleFacet(fName, valKey, cb.checked)
-          })
-          var nameSpan = el('span', 'flex-1 truncate font-medium text-slate-700', String(valKey))
-          nameSpan.title = fName + ': ' + valKey
-          item.appendChild(cb)
-          item.appendChild(nameSpan)
-          if (observed[valKey] != null) {
-            item.appendChild(
-              el('span', 'badge badge-xs badge-ghost font-mono', String(observed[valKey])),
-            )
-          }
-          rows.appendChild(item)
-        })
-        if (!isBoolean && !declared) {
-          // Free text covers values outside the declared vocabulary; the grammar takes
-          // `a|b` for OR inside one token.
-          var entry = el('div', 'nn-facet-item')
-          var input = el('input', 'nn-facet-input')
-          input.type = 'text'
-          input.placeholder = 'value  (a|b is OR)'
-          input.addEventListener('keydown', function (ev) {
-            if (ev.key !== 'Enter') return
-            ev.preventDefault()
-            var v = String(input.value || '').trim()
-            if (v) toggleFacet(fName, v, true)
-            input.value = ''
-          })
-          entry.appendChild(input)
-          rows.appendChild(entry)
-        }
-        return rows
-      }
 
       function renderFieldStep(fName) {
         fMenu.innerHTML = ''
@@ -1918,13 +3304,19 @@
       })
 
       if (activeFieldCount > 0) {
-        var fClear = el('span', 'nn-facet-clear', '×')
+        var fClear = el('span', 'nn-facet-clear', '\u00d7')
         fClear.setAttribute('role', 'button')
         fClear.setAttribute('title', 'Clear fields filter')
         fClear.addEventListener('click', function (e) {
           e.stopPropagation()
           clearMatching(function (key) {
-            return fieldNames.some(function (name) { return name.toLowerCase() === key })
+            return (
+              key === 'has' ||
+              key === 'field' ||
+              fieldNames.some(function (name) {
+                return name.toLowerCase() === key
+              })
+            )
           })
         })
         fBtn.appendChild(fClear)
@@ -1934,9 +3326,136 @@
       fWrap.appendChild(fMenu)
       host.appendChild(fWrap)
     }
-    // The AND/OR explanation is NOT visible UI: it lives on the connector tooltip.
 
-    // 4. Clear button if any filter is active
+    // 3. Promoted fields (`promote: [...]` from ctx.filter.configure)
+    promotedFields.forEach(function (pName) {
+      var pKey = String(pName || '').trim()
+      if (!pKey) return
+      var lKey = pKey.toLowerCase()
+      var hasField =
+        fieldCounts[pKey] > 0 ||
+        Boolean(declaredFieldDef(pKey)) ||
+        parsed.operators.some(function (op) {
+          return op.key.replace(/^[!-]/, '').toLowerCase() === lKey
+        })
+      if (!hasField) return
+      var pActiveCount = parsed.operators.filter(function (op) {
+        var k = op.key.replace(/^[!-]/, '').toLowerCase()
+        return k === lKey || ((k === 'has' || k === 'field') && String(op.val || '').toLowerCase().indexOf(lKey) === 0)
+      }).length
+      var pWrap = el('div', 'nn-facet-dropdown')
+      pWrap.setAttribute('data-promoted-field', pKey)
+      var pBtn = el('button', 'nn-facet-btn' + (pActiveCount > 0 ? ' active' : ''))
+      pBtn.type = 'button'
+      pBtn.innerHTML =
+        '<span>' +
+        escapeHtml(pActiveCount > 0 ? pKey + ' (' + pActiveCount + ')' : pKey) +
+        '</span> <span style="font-size: 10px;">\u25bc</span>'
+      var pMenu = el('div', 'nn-facet-menu')
+      pMenu.style.minWidth = '220px'
+      pMenu.appendChild(fieldValueRows(pKey))
+      pBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        openFacetMenu(pMenu)
+      })
+      pWrap.appendChild(pBtn)
+      pWrap.appendChild(pMenu)
+      host.appendChild(pWrap)
+    })
+
+    // 4. Contextual Lifecycle toggle (`Active only` -> explicit `is:active`, OFF by default)
+    var hasTerminalLifecycle =
+      elements.some(function (e) {
+        return !!(e && e.lifecycle && e.lifecycle.terminal === true)
+      }) ||
+      models.some(function (m) {
+        return !!(m && m.lifecycle && m.lifecycle.terminal === true)
+      })
+    var activeOnlyOn = parsed.operators.some(function (op) {
+      return op.key === 'is' && String(op.val || '').toLowerCase() === 'active'
+    })
+    var closedOnlyOn = parsed.operators.some(function (op) {
+      return op.key === 'is' && String(op.val || '').toLowerCase() === 'closed'
+    })
+    if (hasTerminalLifecycle || activeOnlyOn || closedOnlyOn) {
+      var lcBtn = el('button', 'nn-facet-btn' + (activeOnlyOn ? ' active' : ''), 'Active only')
+      lcBtn.type = 'button'
+      lcBtn.setAttribute('data-nn-lifecycle-toggle', 'true')
+      lcBtn.setAttribute('aria-pressed', activeOnlyOn ? 'true' : 'false')
+      lcBtn.addEventListener('click', function () {
+        if (activeOnlyOn) {
+          toggleFacet('is', 'active', false)
+        } else {
+          var withoutClosed = stripOperatorValue(parsed.groups, 'is', 'closed')
+          withoutClosed.push([{ type: 'operator', key: 'is', val: 'active', raw: 'is:active' }])
+          emitQuery(serializeClauses(withoutClosed))
+        }
+      })
+      host.appendChild(lcBtn)
+    }
+
+    // 5. Contextual Review control (`is:draft`, `is:reviewed`, `is:changed`)
+    var draftsById = (filterCtx && filterCtx.draftsById) || {}
+    var reviewedMap = (filterCtx && filterCtx.reviewed) || {}
+    var draftElementCount = elements.filter(function (e) {
+      return !!(e && draftsById[e.id])
+    }).length
+    var reviewedElementCount = elements.filter(function (e) {
+      return !!(e && reviewedMap[e.id])
+    }).length
+    var activeReviewVals = parsed.operators
+      .filter(function (op) {
+        return (
+          op.key === 'is' &&
+          ['draft', 'reviewed', 'changed'].indexOf(String(op.val || '').toLowerCase()) !== -1
+        )
+      })
+      .map(function (op) {
+        return String(op.val).toLowerCase()
+      })
+    if (draftElementCount > 0 || reviewedElementCount > 0 || activeReviewVals.length > 0) {
+      var rWrap = el('div', 'nn-facet-dropdown')
+      rWrap.setAttribute('data-facet', 'review')
+      var rBtn = el('button', 'nn-facet-btn' + (activeReviewVals.length > 0 ? ' active' : ''))
+      rBtn.type = 'button'
+      var rLabel =
+        activeReviewVals.length > 0
+          ? 'Review (' + activeReviewVals.length + ')'
+          : draftElementCount > 0
+            ? 'Drafts (' + draftElementCount + ')'
+            : 'Review'
+      rBtn.innerHTML =
+        '<span>' + escapeHtml(rLabel) + '</span> <span style="font-size: 10px;">\u25bc</span>'
+      var rMenu = el('div', 'nn-facet-menu')
+      ;[
+        { val: 'draft', label: 'Drafts', count: draftElementCount },
+        { val: 'reviewed', label: 'Reviewed', count: reviewedElementCount },
+        { val: 'changed', label: 'Changed', count: null },
+      ].forEach(function (opt) {
+        var row = el('label', 'nn-facet-item')
+        var cb = el('input', 'nn-facet-checkbox')
+        cb.type = 'checkbox'
+        cb.checked = activeReviewVals.indexOf(opt.val) !== -1
+        cb.addEventListener('change', function () {
+          toggleFacet('is', opt.val, cb.checked)
+        })
+        row.appendChild(cb)
+        row.appendChild(el('span', 'flex-1 truncate font-medium text-slate-700', opt.label))
+        if (opt.count !== null) {
+          row.appendChild(el('span', 'badge badge-xs badge-ghost font-mono', String(opt.count)))
+        }
+        rMenu.appendChild(row)
+      })
+      rBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        openFacetMenu(rMenu)
+      })
+      rWrap.appendChild(rBtn)
+      rWrap.appendChild(rMenu)
+      host.appendChild(rWrap)
+    }
+
+    // 6. Clear filters button if any filter is active
     if (activeQuery) {
       var clearBtn = el(
         'button',
@@ -1945,198 +3464,22 @@
       )
       clearBtn.setAttribute('type', 'button')
       clearBtn.addEventListener('click', function () {
-        if (typeof onQueryChange === 'function') onQueryChange('')
+        emitClearWithUndo()
       })
       host.appendChild(clearBtn)
     }
 
-    // 5. Sort Dropdown (available across all explorer view modes)
-    if (
-      state &&
-      Array.isArray(state.elements) &&
-      state.elements.length > 0 &&
-      typeof onSortChange === 'function'
-    ) {
-      var sWrap = el('div', 'nn-facet-dropdown nn-sort-dropdown')
-      sWrap.style.marginLeft = 'auto'
-
-      var isSorted = Boolean(sortState && sortState.key)
-      var sBtn = el('button', 'nn-facet-btn' + (isSorted ? ' active' : ''))
-      sBtn.setAttribute('type', 'button')
-      if (!named.facetsHost) sBtn.id = 'nn-sort-btn'
-
-      var sortIconName = !isSorted
-        ? 'arrow-up-down'
-        : sortState.dir === 'desc'
-          ? 'arrow-down'
-          : 'arrow-up'
-      var sIcon = typeof nnIcons !== 'undefined' ? nnIcons.getSvg(sortIconName, { size: 14 }) : '⇅'
-      var sLabel = isSorted
-        ? 'Sort: ' + sortState.key + (sortState.dir === 'desc' ? ' ↓' : ' ↑')
-        : 'Sort'
-      sBtn.innerHTML =
-        sIcon + ' <span>' + sLabel + '</span> <span style="font-size: 10px;">▼</span>'
-
-      var sMenu = el('div', 'nn-facet-menu nn-sort-menu')
-      sMenu.style.right = '0'
-      sMenu.style.left = 'auto'
-      sMenu.style.minWidth = '220px'
-
-      // Direction selector
-      var dirHeader = el(
-        'div',
-        'text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-1 pb-1 border-b border-slate-100 flex items-center justify-between',
-      )
-      var dirTitle = el('span', null, 'Direction')
-      dirHeader.appendChild(dirTitle)
-
-      var dirGroup = el('div', 'inline-flex gap-1')
-      var ascBtn = el(
-        'button',
-        'btn btn-xs ' +
-          (!sortState || sortState.dir !== 'desc' ? 'btn-primary' : 'btn-ghost text-slate-500'),
-        '↑ Asc',
-      )
-      ascBtn.setAttribute('type', 'button')
-      ascBtn.addEventListener('click', function (e) {
-        e.stopPropagation()
-        onSortChange(sortState && sortState.key ? sortState.key : 'name', 'asc')
-      })
-
-      var descBtn = el(
-        'button',
-        'btn btn-xs ' +
-          (sortState && sortState.dir === 'desc' ? 'btn-primary' : 'btn-ghost text-slate-500'),
-        '↓ Desc',
-      )
-      descBtn.setAttribute('type', 'button')
-      descBtn.addEventListener('click', function (e) {
-        e.stopPropagation()
-        onSortChange(sortState && sortState.key ? sortState.key : 'name', 'desc')
-      })
-
-      dirGroup.appendChild(ascBtn)
-      dirGroup.appendChild(descBtn)
-      dirHeader.appendChild(dirGroup)
-      sMenu.appendChild(dirHeader)
-
-      // Section: Fields
-      var fieldSectionHeader = el(
-        'div',
-        'text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2 pb-1 border-b border-slate-100',
-        'Sort By Field',
-      )
-      sMenu.appendChild(fieldSectionHeader)
-
-      var baseSortOptions = [
-        { key: '', label: 'Default (Document order)' },
-        { key: 'name', label: 'Name' },
-        { key: 'concept', label: 'Concept' },
-        { key: 'tags', label: 'Tags' },
-      ]
-
-      var sortFields = []
-      if (Array.isArray(fieldNames)) {
-        fieldNames.forEach(function (fn) {
-          if (fn !== 'name' && fn !== 'concept' && fn !== 'tags') {
-            sortFields.push(fn)
-          }
-        })
+    // Legacy fallback: if there is no Row 1 scopeHost, mount Sort & Copy link in facetsHost
+    if (!scopeHost) {
+      var fallbackSort = buildSortDropdown()
+      if (fallbackSort) {
+        fallbackSort.style.marginLeft = 'auto'
+        host.appendChild(fallbackSort)
       }
-
-      var allSortOptions = baseSortOptions.concat(
-        sortFields.map(function (fn) {
-          return { key: fn, label: fn }
-        }),
-      )
-
-      allSortOptions.forEach(function (opt) {
-        var item = el('button', 'nn-facet-item w-full text-left flex items-center justify-between')
-        item.setAttribute('type', 'button')
-        var isCurrent =
-          (sortState && sortState.key === opt.key) ||
-          ((!sortState || !sortState.key) && opt.key === '')
-        if (isCurrent) {
-          item.classList.add('bg-slate-50', 'font-bold')
-        }
-
-        var labelSpan = el(
-          'span',
-          'flex-1 truncate ' + (isCurrent ? 'text-primary font-bold' : 'text-slate-700'),
-          opt.label,
-        )
-        item.appendChild(labelSpan)
-
-        if (isCurrent && opt.key !== '') {
-          var checkSpan = el(
-            'span',
-            'text-xs text-primary font-bold ml-1',
-            sortState.dir === 'desc' ? '↓' : '↑',
-          )
-          item.appendChild(checkSpan)
-        }
-
-        item.addEventListener('click', function (e) {
-          e.stopPropagation()
-          sMenu.classList.remove('open')
-          if (opt.key === '') {
-            onSortChange(null)
-          } else {
-            var newDir =
-              sortState && sortState.key === opt.key && sortState.dir === 'asc'
-                ? 'desc'
-                : sortState && sortState.dir
-                  ? sortState.dir
-                  : 'asc'
-            onSortChange(opt.key, newDir)
-          }
-        })
-        sMenu.appendChild(item)
-      })
-
-      sBtn.addEventListener('click', function (e) {
-        e.stopPropagation()
-        var isOpen = sMenu.classList.contains('open')
-        doc.querySelectorAll('.nn-facet-menu').forEach(function (menu) {
-          menu.classList.remove('open')
-        })
-        if (!isOpen) sMenu.classList.add('open')
-      })
-
-      if (isSorted) {
-        var sClear = el('span', 'nn-facet-clear', '×')
-        sClear.setAttribute('role', 'button')
-        sClear.setAttribute('title', 'Clear sorting')
-        sClear.addEventListener('click', function (e) {
-          e.stopPropagation()
-          onSortChange(null)
-        })
-        sBtn.appendChild(sClear)
-      }
-
-      sWrap.appendChild(sBtn)
-      sWrap.appendChild(sMenu)
-      host.appendChild(sWrap)
+      host.appendChild(buildCopyLinkButton())
     }
 
-    var copyLink = el('button', 'nn-facet-btn', 'Copy link')
-    copyLink.type = 'button'
-    copyLink.setAttribute('aria-label', 'Copy filtered link')
-    copyLink.addEventListener('click', function () {
-      var loc = doc.location
-      if (!loc) return
-      var tab = parseViewHash(loc.hash).tab || 'explorer'
-      var sortUpdates =
-        sortState && sortState.key ? { sort: sortState.key, dir: sortState.dir || 'asc' } : null
-      var url =
-        String(loc.href).split('#')[0] + buildViewHash(tab, activeQuery || '', loc.hash, sortUpdates)
-      copyTextToClipboard(doc, url).then(function (copied) {
-        showToast(doc, copied ? 'Link copied.' : 'Could not copy link.', copied ? 'success' : 'error')
-      })
-    })
-    host.appendChild(copyLink)
-
-    // 4. Render Active Filter Pills grouped by Boolean Clause (with explicit AND / OR connectors)
+    // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
     if (activeHost && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
       var schemaConcepts =
         (state && state.concepts && state.concepts.length
@@ -2157,27 +3500,41 @@
           var removeBtn = el(
             'button',
             'nn-filter-pill-remove ml-1 hover:text-error cursor-pointer font-bold',
-            '×',
+            '\u00d7',
           )
           removeBtn.setAttribute('type', 'button')
           removeBtn.addEventListener('click', function (e) {
             e.stopPropagation()
-            var groups = parsed.groups.map(function (clause) {
-              return clause.filter(function (entry) { return entry !== atom })
-            }).filter(function (clause) { return clause.length > 0 })
-            var nextQuery = groups.map(function (clause) {
-              var terms = clause.map(function (entry) { return entry.raw })
-              return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
-            }).join(' ')
-            if (typeof onQueryChange === 'function') onQueryChange(nextQuery)
+            var groups = parsed.groups
+              .map(function (clause) {
+                return clause.filter(function (entry) {
+                  return entry !== atom
+                })
+              })
+              .filter(function (clause) {
+                return clause.length > 0
+              })
+            emitQuery(serializeClauses(groups))
           })
           pill.appendChild(removeBtn)
           return pill
         }
 
         var op = atom
+        var normOpKey = String(op.key || '').replace(/^[!-]/, '').toLowerCase()
         pill.setAttribute('data-filter-key', String(op.key))
-        if (op.key === 'concept' || op.key === '!concept') {
+        var isInvalid = false
+
+        if (op.key === 'blueprint' || op.key === '!blueprint') {
+          pill.classList.add('nn-active-filter-pill--blueprint')
+          pill.appendChild(
+            el(
+              'span',
+              'font-mono',
+              (op.key === '!blueprint' ? '!Blueprint: ' : 'Blueprint: ') + (op.rawVal || op.val),
+            ),
+          )
+        } else if (op.key === 'concept' || op.key === '!concept') {
           var cMeta = conceptMetaOf(schemaConcepts, op.val)
           pill.classList.add('nn-active-filter-pill--concept')
           pill.setAttribute('data-concept-slot', String(cMeta.slot))
@@ -2188,7 +3545,7 @@
             pill.style.backgroundColor = 'color-mix(in srgb, ' + cMeta.hexColor + ' 10%, #ffffff)'
           }
           var matchedConcept = conceptByName(schemaConcepts, op.val)
-          var cDisplay = (matchedConcept && matchedConcept.name) || op.val
+          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || op.val
           pill.appendChild(
             UI.Ku(
               'section',
@@ -2208,17 +3565,24 @@
             var mid = String(m.id || m.filePath || '').toLowerCase()
             return mid === String(op.val).toLowerCase()
           })[0]
-          var mDisplay = (matchedModel && (matchedModel.title || matchedModel.id)) || op.val
+          var mDisplay = (matchedModel && (matchedModel.title || matchedModel.id)) || op.rawVal || op.val
           pill.appendChild(
             UI.Ku('document', { id: op.val, label: 'Model: ' + mDisplay }, { doc: doc }),
           )
+        } else if (op.key === 'field' && String(op.val || '').indexOf('|@') !== -1) {
+          var barIdx = String(op.rawVal || op.val).indexOf('|')
+          var relField = String(op.rawVal || op.val).slice(0, barIdx)
+          var relTarget = String(op.rawVal || op.val).slice(barIdx + 1)
+          var resolvedLabel = resolveRefLabel(relTarget, '')
+          pill.appendChild(el('span', 'font-mono', relField + ': ' + resolvedLabel))
         } else {
-          var labelText = op.key + ':' + op.val
+          var labelText = op.key + ':' + (op.rawVal || op.val)
           pill.appendChild(el('span', 'font-mono', labelText))
           if (
-            String(op.key).replace(/^[!-]/, '').toLowerCase() === 'is' &&
+            normOpKey === 'is' &&
             KNOWN_IS_VALUES.indexOf(String(op.val).toLowerCase()) === -1
           ) {
+            isInvalid = true
             pill.setAttribute('data-filter-invalid', 'true')
             pill.setAttribute(
               'title',
@@ -2230,16 +3594,38 @@
             )
           }
         }
+
+        // Cross-tab / out-of-scope warning when an operator matches 0 elements in current view's universe
+        if (
+          !isInvalid &&
+          normOpKey !== 'is' &&
+          elements.length > 0 &&
+          op.raw &&
+          filterElements(elements, op.raw, filterCtx).length === 0
+        ) {
+          pill.setAttribute('data-filter-outside-scope', 'true')
+          pill.setAttribute('title', 'Matches 0 elements in this view\u2019s scope')
+        }
+
         var removeBtn = el(
           'button',
           'nn-filter-pill-remove ml-1 hover:text-error cursor-pointer font-bold',
-          '×',
+          '\u00d7',
         )
         removeBtn.setAttribute('type', 'button')
         removeBtn.setAttribute('aria-label', 'Remove filter ' + op.key)
         removeBtn.addEventListener('click', function (e) {
           e.stopPropagation()
-          toggleFacet(op.key, op.val, false)
+          var groups = parsed.groups
+            .map(function (clause) {
+              return clause.filter(function (entry) {
+                return entry !== atom
+              })
+            })
+            .filter(function (clause) {
+              return clause.length > 0
+            })
+          emitQuery(serializeClauses(groups))
         })
         pill.appendChild(removeBtn)
         return pill
@@ -2265,12 +3651,14 @@
         if (key === 'file') key = 'model'
         if (['model', 'concept', 'blueprint'].indexOf(key) !== -1) {
           if (facetGroups[key]) facetGroups[key].push(atom)
-          else { facetGroups[key] = clause.slice(); groups.push(facetGroups[key]) }
+          else {
+            facetGroups[key] = clause.slice()
+            groups.push(facetGroups[key])
+          }
         } else groups.push(clause)
         return groups
       }, [])
 
-      // ponytail: flat boolean model by design. Clauses join with AND, atoms with OR.
       function serializeGroups(groups) {
         return groups
           .map(function (clause) {
@@ -2290,11 +3678,9 @@
       }
 
       function createConnectorSelect(currentVal, onChange, fixedOr) {
-        // A segmented control, matching the rest of the console (was a native <select>).
         var group = el('span', 'nn-op-toggle')
         group.setAttribute('role', 'group')
         group.setAttribute('aria-label', 'Combine with')
-        // The AND/OR explanation, on hover only.
         group.setAttribute(
           'title',
           'Fields and text combine with AND; within one token a|b is OR. Model and Concept combine with OR. Inside one Field token, a|b matches any of the listed values.',
@@ -2317,18 +3703,15 @@
         if (cIdx > 0) {
           var andSelect = createConnectorSelect('AND', function (newVal) {
             if (newVal === 'OR') {
-              // Merge clause with previous clause into an OR group
               var newGroups = []
               for (var i = 0; i < displayGroups.length; i++) {
                 if (i === cIdx - 1) {
                   newGroups.push(displayGroups[cIdx - 1].concat(displayGroups[cIdx]))
-                } else if (i === cIdx) {
-                  // already merged
-                } else {
+                } else if (i !== cIdx) {
                   newGroups.push(displayGroups[i])
                 }
               }
-              if (typeof onQueryChange === 'function') onQueryChange(serializeGroups(newGroups))
+              emitQuery(serializeGroups(newGroups))
             }
           })
           activeHost.appendChild(andSelect)
@@ -2350,21 +3733,24 @@
               var firstKey = clause[0].key === 'file' ? 'model' : clause[0].key
               return key === firstKey && ['model', 'concept', 'blueprint'].indexOf(key) !== -1
             })
-            var orSelect = createConnectorSelect('OR', function (newVal) {
-              if (newVal === 'AND') {
-                // Split clause into two separate AND clauses
-                var newGroups = []
-                for (var i = 0; i < displayGroups.length; i++) {
-                  if (i === cIdx) {
-                    newGroups.push(clause.slice(0, aIdx))
-                    newGroups.push(clause.slice(aIdx))
-                  } else {
-                    newGroups.push(displayGroups[i])
+            var orSelect = createConnectorSelect(
+              'OR',
+              function (newVal) {
+                if (newVal === 'AND') {
+                  var newGroups = []
+                  for (var i = 0; i < displayGroups.length; i++) {
+                    if (i === cIdx) {
+                      newGroups.push(clause.slice(0, aIdx))
+                      newGroups.push(clause.slice(aIdx))
+                    } else {
+                      newGroups.push(displayGroups[i])
+                    }
                   }
+                  emitQuery(serializeGroups(newGroups))
                 }
-                if (typeof onQueryChange === 'function') onQueryChange(serializeGroups(newGroups))
-              }
-            }, sameFacet)
+              },
+              sameFacet,
+            )
             if (clauseContainer) clauseContainer.appendChild(orSelect)
             else activeHost.appendChild(orSelect)
           }
@@ -2381,6 +3767,7 @@
     if (!doc.__facetOutsideListener) {
       doc.__facetOutsideListener = true
       doc.addEventListener('click', function () {
+        doc.__nnOpenFacet = null
         doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
           m.classList.remove('open')
         })
@@ -3264,20 +4651,88 @@
   // When the filter names something this payload cannot answer at all (a field no element
   // declares, a target no element reaches) say so: that is not the same "nothing here" as
   // a real empty result, and naming the part keeps a reader from reading it as breakage.
-  function mountEmptyFilterState(content, elements, query) {
-    var empty = el('div', 'nn-element-empty', EMPTY_FILTER_MESSAGE)
+  function mountEmptyFilterState(content, elements, query, opts) {
+    var options = opts && typeof opts === 'object' ? opts : {}
+    var universe = Array.isArray(elements) ? elements : []
+    var q = String(query || '').trim()
+    var onQueryChange =
+      typeof options.onQueryChange === 'function' ? options.onQueryChange : emptyStateOnChange
+    var filterCtx = options.filterCtx || emptyStateFilterCtx
+
+    var empty = el('div', 'nn-element-empty')
     empty.setAttribute('data-nn-component', 'element-empty')
+    empty.appendChild(el('div', 'nn-element-empty-title', EMPTY_FILTER_MESSAGE))
+    if (q && universe.length > 0) {
+      empty.appendChild(
+        el('div', 'nn-element-empty-count', '0 of ' + universe.length + ' match active filters.'),
+      )
+    }
     content.appendChild(empty)
-    var notes = unmatchedQueryNotes(elements, query)
-    if (!notes.length) return
-    var why = el('div', 'nn-element-empty-why', 'This filter asks for what the domaiNN does not hold:')
-    why.setAttribute('data-nn-component', 'element-empty-why')
-    var list = el('ul', 'nn-element-empty-why-list')
-    notes.forEach(function (text) {
-      list.appendChild(el('li', null, text))
-    })
-    why.appendChild(list)
-    empty.appendChild(why)
+
+    var notes = unmatchedQueryNotes(universe, q)
+    if (notes.length) {
+      var why = el('div', 'nn-element-empty-why', 'This filter asks for what the domaiNN does not hold:')
+      why.setAttribute('data-nn-component', 'element-empty-why')
+      var list = el('ul', 'nn-element-empty-why-list')
+      notes.forEach(function (text) {
+        list.appendChild(el('li', null, text))
+      })
+      why.appendChild(list)
+      empty.appendChild(why)
+    }
+
+    if (q && typeof onQueryChange === 'function') {
+      var parsed = parseFilterQuery(q)
+      var actions = el('div', 'nn-element-empty-actions')
+      var seenAtom = {}
+      parsed.groups.forEach(function (group) {
+        group.forEach(function (atom) {
+          var raw = String((atom && atom.raw) || '').trim()
+          if (!raw || seenAtom[raw]) return
+          seenAtom[raw] = true
+          var remainingGroups = parsed.groups
+            .map(function (clause) {
+              return clause.filter(function (entry) {
+                return entry !== atom
+              })
+            })
+            .filter(function (clause) {
+              return clause.length > 0
+            })
+          var withoutQuery = remainingGroups
+            .map(function (clause) {
+              var terms = clause.map(function (entry) {
+                return entry.raw
+              })
+              return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+            })
+            .join(' ')
+          if (withoutQuery === q) return
+          var matchCount = filterElements(universe, withoutQuery, filterCtx).length
+          if (matchCount > 0) {
+            var removeBtn = el(
+              'button',
+              'btn btn-outline btn-xs',
+              'Remove ' + raw + ' \u2192 ' + matchCount + (matchCount === 1 ? ' result' : ' results'),
+            )
+            removeBtn.type = 'button'
+            removeBtn.setAttribute('data-remove-atom', raw)
+            removeBtn.addEventListener('click', function () {
+              onQueryChange(withoutQuery)
+            })
+            actions.appendChild(removeBtn)
+          }
+        })
+      })
+      var clearBtn = el('button', 'btn btn-primary btn-xs', 'Clear all filters')
+      clearBtn.type = 'button'
+      clearBtn.setAttribute('data-clear-filters', 'true')
+      clearBtn.addEventListener('click', function () {
+        onQueryChange('')
+      })
+      actions.appendChild(clearBtn)
+      empty.appendChild(actions)
+    }
   }
 
 
@@ -3389,6 +4844,8 @@
   // refresh on every render; a view mounted on its own leaves them empty and stays quiet.
   var emptyStateUniverse = null
   var emptyStateQuery = ''
+  var emptyStateOnChange = null
+  var emptyStateFilterCtx = null
 
 
 
@@ -5414,33 +6871,13 @@
       if (String(storage.container) !== parentId) return null
       return models.find(function (m) { return String(m.id) === parentId }) || null
     }
-    // One group per class of model, so a domain that grows does not read as one long list.
-    // Nothing is filtered out: records collapse behind a counted toggle, and the search
-    // still reaches every model and element.
-    // One filter box for the whole view, the same bar Knowledge shows: a term, a field,
-    // a concept or a model written here answers the same question it answers there.
-    // Passing hosts keeps the shell's own toolbar untouched and duplicates no id.
-    var liveBar = null
-    function mountFilterBar() {
-      var strip = liveBar || el('div', 'nn-navigator-filter-strip')
-      liveBar = strip
-      strip.innerHTML = ''
-      var facets = el('div', 'nn-navigator-facets')
-      var chips = el('div', 'nn-navigator-chips')
-      strip.setAttribute('role', 'group')
-      strip.setAttribute('aria-label', 'Filter this view')
-      strip.appendChild(facets)
-      strip.appendChild(chips)
-      renderFilterBar(
-        doc,
-        { meta: meta, elements: elements, schema: schema, modelId: meta.modelId || meta.model || '' },
-        function (nextQuery) { go(Object.assign({}, current, { q: nextQuery })) },
-        current.q || '',
-        { key: current.sort, dir: current.dir },
-        function (key, dir) { go(Object.assign({}, current, { sort: key || '', dir: dir || '' })) },
-        { facetsHost: facets, activeHost: chips },
-      )
-      return strip
+    // One unified filter bar in the shell: Navigator configures its active scope/universe
+    // via `ctx.filter` instead of mounting a local bar per sheet.
+    var isRendering = false
+    function applyNavFilterScope(cfg) {
+      if (ctx.filter && typeof ctx.filter.setScope === 'function') {
+        ctx.filter.setScope(cfg)
+      }
     }
     // The elements the filter keeps. Empty query keeps them all, in document order.
     function filteredElements(list) {
@@ -5534,6 +6971,38 @@
           }
           section.appendChild(el('span', 'nn-navigator-group-count', String(members.length)))
           section.appendChild(head)
+          if (opts && opts.groupByBlueprint && members.length) {
+            var bpBuckets = {}
+            var bpOrder = []
+            members.forEach(function (m) {
+              var bp = String((m && (m.blueprint || m.family)) || 'Other').trim() || 'Other'
+              if (!bpBuckets[bp]) {
+                bpBuckets[bp] = []
+                bpOrder.push(bp)
+              }
+              bpBuckets[bp].push(m)
+            })
+            var appendedAny = false
+            bpOrder.forEach(function (bpName) {
+              var bpWrap = el('div', 'nn-navigator-bp-group')
+              bpWrap.setAttribute('data-navigator-blueprint-group', bpName)
+              if (bpOrder.length > 1) {
+                bpWrap.appendChild(el('div', 'nn-navigator-bp-header', bpName))
+              }
+              var bpList = el('ul', 'nn-navigator-tree')
+              bpBuckets[bpName].forEach(function (m) {
+                var node = branch(m)
+                if (node) bpList.appendChild(node)
+              })
+              if (bpList.children.length) {
+                bpWrap.appendChild(bpList)
+                section.appendChild(bpWrap)
+                appendedAny = true
+              }
+            })
+            if (appendedAny) groups.appendChild(section)
+            return
+          }
           var list = el('ul', 'nn-navigator-tree')
           members.forEach(function (m) {
             var node = branch(m)
@@ -5543,7 +7012,7 @@
           if (list.children.length) groups.appendChild(section)
         }
         var split = classifyModels(models.filter(function (m) { return !parentModel(m) }))
-        renderGroup('content', 'Content', split.content)
+        renderGroup('content', 'Content', split.content, { groupByBlueprint: true })
         renderGroup('collections', 'Collections', split.collections)
         renderGroup('records', 'Records', split.records, {
           hidden: isHistorical,
@@ -5560,10 +7029,19 @@
       })
     }
     function render() {
+      isRendering = true
+      try {
       host.innerHTML = ''
       if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
       var chosen = models.find(function (m) { return String(m.id) === current.focus })
       if (!chosen) {
+        applyNavFilterScope({
+          active: true,
+          elements: elements,
+          models: models,
+          sortable: false,
+          scope: {},
+        })
         renderModelTree(sheet('domain', meta.title || 'Domain'))
         return
       }
@@ -5571,19 +7049,50 @@
       // A contained model is listed inside its container's sheet, which is the address a
       // reader lands on; asking for it directly is not the same as being nowhere.
       var container = parentModel(chosen)
-      var inModel = container
+      var rawInModel = container
         ? inModelOf(container)
         : inModelOf(chosen)
+      var inModel = rawInModel
       // The sheet speaks for the model the address names. A contained model further down is
       // listed under the one opened above it, with the elements the filter keeps for it.
       var modelSheet = current.concept ? null : sheet('document', chosen.title || chosen.id, isCoreModel(chosen))
-      if (modelSheet) modelSheet.setAttribute('data-navigator-model-sheet', String(chosen.id))
+      if (modelSheet) {
+        modelSheet.setAttribute('data-navigator-model-sheet', String(chosen.id))
+        var chosenBp = String(chosen.blueprint || chosen.family || '').trim()
+        if (chosenBp) {
+          var heading = modelSheet.querySelector('.nn-navigator-sheet-heading')
+          if (heading) {
+            var bpChip = el('span', 'nn-navigator-blueprint-chip', chosenBp)
+            bpChip.setAttribute('data-navigator-blueprint-chip', chosenBp)
+            heading.appendChild(bpChip)
+          }
+        }
+      }
       if (!current.concept) {
-        // The sheet that carries the bar owns the element list of everything below it.
-        modelSheet.appendChild(mountFilterBar())
-        inModel = filteredElements(inModel)
         var scope = container || chosen
         var children = models.filter(function (m) { return parentModel(m) === scope })
+        var childIdSet = {}
+        children.forEach(function (child) { childIdSet[String(child.id)] = true })
+        var modelBarElements = rawInModel.concat(
+          elements.filter(function (e) {
+            return e && childIdSet[String(e.modelId || '')] && rawInModel.indexOf(e) === -1
+          }),
+        )
+        applyNavFilterScope({
+          active: true,
+          elements: modelBarElements,
+          models: models,
+          sortable: true,
+          scope: {
+            blueprint: String(chosen.blueprint || chosen.family || '').trim(),
+            model: String(chosen.id),
+            onNavigate: {
+              model: function (id) { go(id ? { focus: String(id) } : {}) },
+              concept: function (c) { go(c ? { focus: String(chosen.id), concept: c } : { focus: String(chosen.id) }) },
+            },
+          },
+        })
+        inModel = sortElements(filteredElements(inModel), { key: current.sort, dir: current.dir })
         if (children.length) {
           modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Contained models'))
           var keptMembers = filteredElements(elements)
@@ -5621,6 +7130,8 @@
             })
             return fragment
           })
+        } else if (current.q && rawInModel.length && !children.length && ctx.filter && typeof ctx.filter.renderEmptyState === 'function') {
+          ctx.filter.renderEmptyState(modelSheet, rawInModel)
         }
         // Concepts come from every element of the model, never only from what the filter
         // keeps: the filter decides what you see, not what the model is made of, so the
@@ -5648,12 +7159,14 @@
       var conceptDef = (schema.concepts || []).find(function (c) { return c.name === concept })
       var fieldDefs = conceptDef && Array.isArray(conceptDef.fields) ? conceptDef.fields : []
       if (current.field) {
+        applyNavFilterScope({ active: false })
         var field = fieldDefs.find(function (f) { return f.name === current.field })
         var fieldSheet = sheet('field', current.field)
         fieldSheet.appendChild(el('p', 'text-sm', field ? (field.type || '') + (field.description ? ' · ' + field.description : '') : 'Field definition not available.'))
         return
       }
       if (current.matrix) {
+        applyNavFilterScope({ active: false })
         var allM = (Array.isArray(model.matrices) ? model.matrices : []).filter(function (m) {
           return m && (!m.modelId || String(m.modelId) === String(chosen.id))
         })
@@ -5687,6 +7200,22 @@
             return e.concept === concept && owner && (!family || (owner.family || owner.blueprint) === family)
           })
         }
+        var rawConceptMembers = members
+        applyNavFilterScope({
+          active: true,
+          elements: rawConceptMembers,
+          models: models,
+          sortable: true,
+          scope: {
+            blueprint: String(chosen.blueprint || chosen.family || '').trim(),
+            model: String(chosen.id),
+            concept: concept,
+            onNavigate: {
+              model: function (id) { go(id ? { focus: String(id) } : {}) },
+              concept: function (c) { go(c ? { focus: String(chosen.id), concept: c } : { focus: String(chosen.id) }) },
+            },
+          },
+        })
         // Matrices are structure, like fields: they hang off the concept, not an element.
         var allMatrices = (Array.isArray(model.matrices) ? model.matrices : []).filter(function (mx) {
           // A matrix belongs to the model that declares it: two models may share a name.
@@ -5716,10 +7245,10 @@
               function () { go({ focus: String(chosen.id), concept: concept, matrix: String(mx.slug || mx.name || '') }) }))
           })
         }
-        // The bar sits above the concept too, so the same box keeps working as the reader
-        // drills down: it is one box for the view, never one per level.
-        conceptSheet.appendChild(mountFilterBar())
         members = filteredElements(members)
+        if (!members.length && current.q && rawConceptMembers.length && ctx.filter && typeof ctx.filter.renderEmptyState === 'function') {
+          ctx.filter.renderEmptyState(conceptSheet, rawConceptMembers)
+        } else {
         var table = el('div', 'overflow-x-auto')
         conceptSheet.appendChild(table)
         mountElementTable(doc, members, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
@@ -5735,6 +7264,7 @@
           var open = row && row.querySelector('[data-element-table-open]')
           if (open) open.click()
         })
+        }
         if (fieldDefs.length) {
           var fieldsHead = el('h3', 'font-semibold mt-4', 'Fields')
           conceptSheet.appendChild(fieldsHead)
@@ -5744,6 +7274,7 @@
         }
         return
       }
+      applyNavFilterScope({ active: false })
       var item = elements.find(function (e) { return String(e.id) === current.element })
       if (!item) { host.appendChild(el('p', null, 'Element not found in this model.')); return }
       var fields = Object.keys(item.fields || {}).map(function (key) { return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) } })
@@ -5871,10 +7402,60 @@
         relBlock.appendChild(list)
         host.appendChild(relBlock)
       }
+      } finally {
+        isRendering = false
+      }
     }
-    function onHash() { if (String(doc.location.hash || '').indexOf('#navigator') === 0) { current = state(); render() } }
+    if (ctx.filter && typeof ctx.filter.configure === 'function') {
+      ctx.filter.configure({
+        active: true,
+        elements: elements,
+        models: models,
+        sortable: false,
+        onChange: function (_filtered, q, metaInfo) {
+          var nextQ = String(q || '')
+          var nextSort = (metaInfo && metaInfo.sort && metaInfo.sort.key) || ''
+          var nextDir = (metaInfo && metaInfo.sort && metaInfo.sort.dir) || ''
+          if (
+            nextQ === String(current.q || '') &&
+            nextSort === String(current.sort || '') &&
+            nextDir === String(current.dir || '')
+          ) {
+            return
+          }
+          current = Object.assign({}, current, { q: nextQ, sort: nextSort, dir: nextDir })
+          if (!isRendering) render()
+        },
+      })
+    }
+    function onHash() {
+      if (String(doc.location.hash || '').indexOf('#navigator') === 0) {
+        current = state()
+        if (!current.q && ctx.filter && typeof ctx.filter.getQuery === 'function') {
+          current.q = ctx.filter.getQuery() || ''
+        }
+        if (!current.sort && ctx.filter && typeof ctx.filter.getSort === 'function') {
+          var s = ctx.filter.getSort()
+          if (s && s.key) {
+            current.sort = s.key
+            current.dir = s.dir || 'asc'
+          }
+        }
+        render()
+      }
+    }
     if (doc.defaultView) doc.defaultView.addEventListener('nn:hashchange', onHash)
     current = state()
+    if (!current.q && ctx.filter && typeof ctx.filter.getQuery === 'function') {
+      current.q = ctx.filter.getQuery() || ''
+    }
+    if (!current.sort && ctx.filter && typeof ctx.filter.getSort === 'function') {
+      var initSort = ctx.filter.getSort()
+      if (initSort && initSort.key) {
+        current.sort = initSort.key
+        current.dir = initSort.dir || 'asc'
+      }
+    }
     render()
     return { onShow: onHash, destroy: function () { if (doc.defaultView) doc.defaultView.removeEventListener('nn:hashchange', onHash) } }
   }
@@ -6860,12 +8441,78 @@
             getQuery: function () {
               return typeof opts.getQuery === 'function' ? opts.getQuery() : ''
             },
+            getSort: function () {
+              return typeof opts.getSort === 'function' ? opts.getSort() : { key: '', dir: 'asc' }
+            },
             getElements: function () {
+              var m = mounted[t.id]
+              if (m && m.filterConfig && Array.isArray(m.filterConfig.elements)) {
+                var q = typeof opts.getQuery === 'function' ? opts.getQuery() : ''
+                var fCtx = typeof opts.getFilterCtx === 'function' ? opts.getFilterCtx() : { schema: opts.schema }
+                return filterElements(m.filterConfig.elements, q, fCtx)
+              }
               return typeof opts.getFilteredElements === 'function'
                 ? opts.getFilteredElements()
                 : opts.model && opts.model.elements
                   ? opts.model.elements
                   : []
+            },
+            setQuery: function (nextQuery) {
+              if (typeof opts.setQuery === 'function') opts.setQuery(nextQuery)
+            },
+            configure: function (cfg) {
+              var entry = mounted[t.id] || { api: {}, filterListeners: filterListeners }
+              mounted[t.id] = entry
+              var nextCfg = Object.assign({ active: true, sortable: true }, cfg || {})
+              entry.filterConfig = nextCfg
+              if (current === t.id) {
+                syncToolbarVisibility()
+                if (typeof opts.onFilterConfigChange === 'function') opts.onFilterConfigChange(t.id)
+              }
+              if (typeof nextCfg.onChange === 'function') {
+                var q = typeof opts.getQuery === 'function' ? opts.getQuery() : ''
+                var fCtx = typeof opts.getFilterCtx === 'function' ? opts.getFilterCtx() : { schema: opts.schema }
+                var baseEls = Array.isArray(nextCfg.elements)
+                  ? nextCfg.elements
+                  : opts.model && opts.model.elements
+                    ? opts.model.elements
+                    : []
+                var matched = filterElements(baseEls, q, fCtx)
+                var metaInfo = {
+                  query: q,
+                  sort: typeof opts.getSort === 'function' ? opts.getSort() : { key: '', dir: 'asc' },
+                  total: baseEls.length,
+                  matched: matched.length,
+                }
+                try {
+                  nextCfg.onChange(matched, q, metaInfo)
+                } catch (err) {
+                  report(t.id, [t.source], 'view "' + t.id + '": filter configure onChange failed: ' + String(err && err.message ? err.message : err))
+                  showErrors()
+                }
+              }
+            },
+            setScope: function (patch) {
+              var entry = mounted[t.id] || { api: {}, filterListeners: filterListeners }
+              mounted[t.id] = entry
+              entry.filterConfig = Object.assign(
+                { active: true, sortable: true },
+                entry.filterConfig || {},
+                patch || {},
+              )
+              if (current === t.id) {
+                syncToolbarVisibility()
+                if (typeof opts.onFilterConfigChange === 'function') opts.onFilterConfigChange(t.id)
+              }
+            },
+            renderEmptyState: function (hostEl, universe) {
+              if (!hostEl) return
+              var q = typeof opts.getQuery === 'function' ? opts.getQuery() : ''
+              var fCtx = typeof opts.getFilterCtx === 'function' ? opts.getFilterCtx() : { schema: opts.schema }
+              mountEmptyFilterState(hostEl, universe, q, {
+                onQueryChange: opts.setQuery,
+                filterCtx: fCtx,
+              })
             },
             onChange: function (fn) {
               if (typeof fn === 'function') {
@@ -6883,7 +8530,14 @@
             return mountHtml(panel, html)
           }
         }
-        mounted[t.id] = { api: t.mount(ctx) || {}, filterListeners: filterListeners }
+        var preEntry = mounted[t.id] || {}
+        var viewApi = t.mount(ctx) || {}
+        var postEntry = mounted[t.id] || preEntry
+        mounted[t.id] = {
+          api: viewApi,
+          filterListeners: filterListeners,
+          filterConfig: postEntry.filterConfig || null,
+        }
       } catch (err) {
         var msg = String(err && err.message ? err.message : err)
         mounted[t.id] = { api: {}, failed: true }
@@ -6925,20 +8579,59 @@
     function usesFilter(id) {
       var m = mounted[id]
       if (!m || m.failed) return false
+      if (m.filterConfig) return m.filterConfig.active !== false
       return (
         (Array.isArray(m.filterListeners) && m.filterListeners.length > 0) ||
         (!!m.api && typeof m.api.onFilter === 'function')
       )
     }
 
-    function notifyFilter(filteredElements, query) {
+    function activeFilterConfig() {
+      var m = mounted[current]
+      return m && !m.failed && m.filterConfig ? m.filterConfig : null
+    }
+
+    function syncToolbarVisibility() {
+      if (scopedView || !doc.querySelector) return
+      var toolbar = doc.querySelector('.nn-toolbar')
+      if (!toolbar) return
+      toolbar.style.display =
+        current === 'explorer' || current === STRUCTURE_VIEW_ID || usesFilter(current) ? '' : 'none'
+    }
+
+    function notifyFilter(filteredElements, query, metaInfo, filterCtx) {
+      var baseMeta = metaInfo || { query: query, sort: { key: '', dir: 'asc' }, total: filteredElements.length, matched: filteredElements.length }
       tabs.forEach(function (t) {
         var m = mounted[t.id]
         if (m && !m.failed) {
+          var tabFiltered = filteredElements
+          var tabMeta = baseMeta
+          if (m.filterConfig && Array.isArray(m.filterConfig.elements)) {
+            tabFiltered = filterElements(m.filterConfig.elements, query, filterCtx)
+            tabMeta = Object.assign({}, baseMeta, {
+              total: m.filterConfig.elements.length,
+              matched: tabFiltered.length,
+            })
+          }
+          if (m.filterConfig && typeof m.filterConfig.onChange === 'function') {
+            try {
+              m.filterConfig.onChange(tabFiltered, query, tabMeta)
+            } catch (err) {
+              report(
+                t.id,
+                [t.source],
+                'view "' +
+                  t.id +
+                  '": filter configure onChange failed: ' +
+                  String(err && err.message ? err.message : err),
+              )
+              showErrors()
+            }
+          }
           if (m.filterListeners && m.filterListeners.length) {
             m.filterListeners.slice().forEach(function (fn) {
               try {
-                fn(filteredElements, query)
+                fn(tabFiltered, query, tabMeta)
               } catch (err) {
                 report(
                   t.id,
@@ -6954,7 +8647,7 @@
           }
           if (m.api && typeof m.api.onFilter === 'function') {
             try {
-              m.api.onFilter(filteredElements, query)
+              m.api.onFilter(tabFiltered, query, tabMeta)
             } catch (err) {
               report(
                 t.id,
@@ -7045,17 +8738,8 @@
         if (mounted[tabId]) hook(tabId, 'onShow')
         else mountView(next)
       }
-      if (!scopedView && doc.querySelector) {
-        // The search/filter bar acts on the Knowledge explorer, on Structure (the
-        // same explorer over the declared collections) and on any view that
-        // subscribes to the global filter (ctx.filter.onChange / onFilter). On every
-        // other tab it is a control that does nothing, so it is not drawn there.
-        // Decided after the mount, because a view subscribes while it mounts.
-        var toolbar = doc.querySelector('.nn-toolbar')
-        if (toolbar)
-          toolbar.style.display =
-            tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID || usesFilter(tabId) ? '' : 'none'
-      }
+      syncToolbarVisibility()
+      if (typeof opts.onFilterConfigChange === 'function') opts.onFilterConfigChange(tabId)
       var nextHash = buildViewHash(tabId, opts.getQuery ? opts.getQuery() : '')
       if (!fromHash && doc.location && doc.location.hash !== nextHash) {
         try {
@@ -7109,6 +8793,8 @@
       },
       select: select,
       notifyFilter: notifyFilter,
+      activeFilterConfig: activeFilterConfig,
+      syncToolbarVisibility: syncToolbarVisibility,
       destroy: function () {
         if (doc.defaultView) doc.defaultView.removeEventListener('nn:hashchange', onHashChange)
         observers.forEach(function (o) {
@@ -10949,6 +12635,7 @@
       '</details>' +
       '</div>' +
       '<footer class="nn-export-actions">' +
+      '<button class="nn-export-btn nn-export-inspect-btn" data-nn="inspect-drafts" type="button" style="display: none;">Inspect affected elements in Knowledge</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
       '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
@@ -10956,7 +12643,32 @@
       '</button>' +
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
       '</footer>'
-      '</footer>'
+
+    var inspectDraftsBtn = modal.querySelector('[data-nn="inspect-drafts"]')
+    if (inspectDraftsBtn) {
+      inspectDraftsBtn.addEventListener('click', function () {
+        if (typeof modal.close === 'function') {
+          try {
+            modal.close()
+          } catch {
+            modal.removeAttribute('open')
+          }
+        } else {
+          modal.removeAttribute('open')
+        }
+        var currentState = active.__nnConsoleState || state
+        if (currentState && currentState.tabs && typeof currentState.tabs.select === 'function') {
+          currentState.tabs.select('explorer', true)
+        }
+        var sBox = active.getElementById('nn-search')
+        if (sBox) sBox.value = 'is:draft'
+        if (currentState && typeof currentState.applyFilterQuery === 'function') {
+          currentState.applyFilterQuery('is:draft')
+        } else if (active.location) {
+          active.location.hash = '#explorer&q=is%3Adraft'
+        }
+      })
+    }
 
     root.appendChild(modal)
 
@@ -13748,6 +15460,13 @@
       else sendBtn.textContent = summary.label
       sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
+    var inspectBtn = modal.querySelector('[data-nn="inspect-drafts"]')
+    if (inspectBtn) {
+      var hasElementDrafts = drafts.some(function (d) {
+        return !!(d && d.element_id)
+      })
+      inspectBtn.style.display = hasElementDrafts ? '' : 'none'
+    }
     return composed
   }
 
@@ -14432,10 +16151,25 @@
 
       emptyStateUniverse = visibleElements
       emptyStateQuery = activeSearchQuery || ''
+      emptyStateFilterCtx = filterCtx
+      emptyStateOnChange = function (nextQuery) {
+        var sBox = active.getElementById('nn-search')
+        if (sBox) sBox.value = nextQuery
+        refresh(nextQuery)
+      }
       var filteredElements = filterElements(visibleElements, activeSearchQuery || '', filterCtx)
       lastFilteredElements = filteredElements
+      lastFilterCtx = filterCtx
+      lastVisibleElements = visibleElements
+      lastRailModels = railModels
+      var filterMeta = {
+        query: activeSearchQuery || '',
+        sort: { key: sortState.key || '', dir: sortState.dir || 'asc' },
+        total: visibleElements.length,
+        matched: filteredElements.length,
+      }
       if (tabs && typeof tabs.notifyFilter === 'function') {
-        tabs.notifyFilter(filteredElements, activeSearchQuery || '')
+        tabs.notifyFilter(filteredElements, activeSearchQuery || '', filterMeta, filterCtx)
       }
       if (linkedOutsideFilter && !filteredElements.some(function (item) { return item.id === linkedOutsideFilter.id })) {
         filteredElements = filteredElements.concat([linkedOutsideFilter])
@@ -14506,28 +16240,7 @@
         )
         focusId = null
       }
-      renderFilterBar(
-        active,
-        state,
-        function (nextQuery) {
-          var sBox = active.getElementById('nn-search')
-          if (sBox) sBox.value = nextQuery
-          refresh(nextQuery)
-        },
-        activeSearchQuery,
-        sortState,
-        function (nextKey, nextDir) {
-          if (nextKey === null) {
-            sortState.key = ''
-            sortState.dir = 'asc'
-          } else {
-            sortState.key = nextKey
-            if (nextDir) sortState.dir = nextDir
-            else if (!sortState.dir) sortState.dir = 'asc'
-          }
-          refresh(activeSearchQuery)
-        },
-      )
+      renderActiveFilterBar()
       renderBanner(
         active,
         meta,
@@ -14585,10 +16298,14 @@
           pendingHashWrite = null
           if (/^#el-/.test(String(active.location.hash || ''))) return
           var shownTab = tabs ? tabs.current() || tabs.hashTab() : ''
-          var isExplorer = shownTab === 'explorer' || shownTab === STRUCTURE_VIEW_ID
-          var sortUpdates = isExplorer ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
+          var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
+          var isSortableTab =
+            shownTab === 'explorer' ||
+            shownTab === STRUCTURE_VIEW_ID ||
+            Boolean(activeCfg && activeCfg.sortable !== false)
+          var sortUpdates = isSortableTab ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
           var nextHash = buildViewHash(shownTab, activeSearchQuery, active.location.hash, sortUpdates)
-          if (activeSearchQuery || parseViewHash(active.location.hash).q || (isExplorer && (sortState.key || parseViewHash(active.location.hash).sort))) {
+          if (activeSearchQuery || parseViewHash(active.location.hash).q || (isSortableTab && (sortState.key || parseViewHash(active.location.hash).sort))) {
             if (nextHash !== active.location.hash) {
               try {
                 hist.replaceState(null, '', nextHash || active.location.pathname + active.location.search)
@@ -14640,9 +16357,78 @@
 
     // Tabs are built once, before the first refresh, and never remounted.
     var lastFilteredElements = []
+    var lastVisibleElements = elements
+    var lastRailModels = null
+    var lastFilterCtx = { draftsById: {}, reviewed: {}, schema: schema }
+
+    function applyFilterQuery(nextQuery) {
+      var sBox = active.getElementById('nn-search')
+      if (sBox) sBox.value = nextQuery
+      refresh(nextQuery)
+    }
+    state.applyFilterQuery = applyFilterQuery
+
+    function renderActiveFilterBar() {
+      var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
+      var barElements = activeCfg && Array.isArray(activeCfg.elements) ? activeCfg.elements : lastVisibleElements
+      var barModels =
+        activeCfg && Array.isArray(activeCfg.models)
+          ? activeCfg.models
+          : Array.isArray(lastRailModels)
+            ? lastRailModels
+            : meta && Array.isArray(meta.models)
+              ? meta.models
+              : []
+      var barState = Object.assign({}, state, {
+        elements: barElements,
+        meta: Object.assign({}, state.meta, { models: barModels }),
+      })
+      var matched = activeSearchQuery
+        ? filterElements(barElements, activeSearchQuery, lastFilterCtx).length
+        : barElements.length
+      renderFilterBar(
+        active,
+        barState,
+        applyFilterQuery,
+        activeSearchQuery,
+        sortState,
+        function (nextKey, nextDir) {
+          if (nextKey === null) {
+            sortState.key = ''
+            sortState.dir = 'asc'
+          } else {
+            sortState.key = nextKey
+            if (nextDir) sortState.dir = nextDir
+            else if (!sortState.dir) sortState.dir = 'asc'
+          }
+          refresh(activeSearchQuery)
+        },
+        {
+          allElements: elements,
+          refs: refs,
+          filterCtx: lastFilterCtx,
+          totalCount: barElements.length,
+          matchedCount: matched,
+          scope: activeCfg && activeCfg.scope ? activeCfg.scope : null,
+          promote: activeCfg && Array.isArray(activeCfg.promote) ? activeCfg.promote : [],
+          sortable: activeCfg ? activeCfg.sortable !== false : true,
+        },
+      )
+    }
+
     var tabs = mountTabs(active, {
       getQuery: function () {
         return activeSearchQuery
+      },
+      getSort: function () {
+        return { key: sortState.key || '', dir: sortState.dir || 'asc' }
+      },
+      getFilterCtx: function () {
+        return lastFilterCtx
+      },
+      setQuery: applyFilterQuery,
+      onFilterConfigChange: function () {
+        renderActiveFilterBar()
       },
       getFilteredElements: function () {
         return lastFilteredElements
@@ -14974,8 +16760,13 @@
         return
       }
       var parsed = parseViewHash(active.location ? active.location.hash : '')
-      var isExplorerHash = parsed.tab === 'explorer' || parsed.tab === STRUCTURE_VIEW_ID
-      var sortChanged = isExplorerHash && (parsed.sort !== sortState.key || parsed.dir !== sortState.dir)
+      var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
+      var isSortableHash =
+        parsed.tab === 'explorer' ||
+        parsed.tab === STRUCTURE_VIEW_ID ||
+        parsed.tab === 'navigator' ||
+        Boolean(activeCfg && activeCfg.sortable !== false)
+      var sortChanged = isSortableHash && (parsed.sort !== sortState.key || parsed.dir !== sortState.dir)
       if (sortChanged) { sortState.key = parsed.sort; sortState.dir = parsed.dir }
       if (!scopedView && (parsed.q !== activeSearchQuery || sortChanged)) {
         // Back/forward to an entry with a different query: follow it.
