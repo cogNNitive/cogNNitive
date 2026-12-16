@@ -13,9 +13,9 @@
     <!--
     artifact_shell.html — thin console shell for nn-console artifacts.
 
-    Layout: a top navbar, a left blueprint rail whose slate filter zone holds the
-    search + facets (Tags / Changes) and the blueprint cards (`#nn-rail`), and
-    a main area with a discreet 38px action bar above the runtime-rendered content.
+    Layout: a top navbar with view switcher tabs, and a full-width `<main>`
+    area holding the unified ScopeFilterBar (Blueprints > Models > Concepts,
+    search, Tags, Fields) above the runtime-rendered content.
 
     Generating agents MUST only:
       1. Declare capabilities in the nn-config needs[] list below.
@@ -102,36 +102,11 @@
 
       #nn-layout { display: flex; flex: 1 1 auto; align-items: stretch; min-height: 0; }
 
-      /* Left blueprint rail */
-      aside.nn-rail {
-        width: 340px;
-        min-width: 320px;
-        max-width: 360px;
-        border-right: none;
-        background: var(--surface);
-        display: flex;
-        flex-direction: column;
-        height: calc(100vh - 46px);
-        position: sticky;
-        top: 46px;
-        overflow: hidden;
-      }
       @media (max-width: 1024px) {
         .nn-navbar { position: static; padding: 8px 12px; gap: 8px; }
         .nn-action-bar { position: static; padding: 6px 12px; }
         #nn-layout { flex-direction: column; }
-        aside.nn-rail {
-          width: 100%;
-          min-width: 0;
-          max-width: 100%;
-          height: auto;
-          max-height: 340px;
-          position: static;
-          border-right: none;
-          border-bottom: 1px solid var(--border);
-        }
         .nn-filter-zone { padding: 8px 10px; gap: 6px; }
-        #nn-rail { padding: 6px 8px; min-height: 150px; }
       }
       .nn-filter-zone {
         background: var(--filter-zone-bg);
@@ -155,7 +130,6 @@
       }
       @media (max-width: 640px) { #nn-search { font-size: 16px; } }
       #nn-search:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent); }
-      #nn-rail { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 
       /* Blueprint card (runtime renders one per model) */
       .nn-bp-card {
@@ -341,10 +315,6 @@
     </header>
 
     <div id="nn-layout">
-      <aside class="nn-rail" aria-label="Blueprint rail">
-        <nav id="nn-rail"></nav>
-      </aside>
-
       <main>
         <div class="nn-filter-zone nn-toolbar">
           <div id="nn-filter-summary" class="nn-filter-summary" style="display: none;"></div>
@@ -409,7 +379,6 @@
     <script type="application/json" id="nn-config">
       {
         "needs": [
-          "concept-rail",
           "fulltext-search",
           "matrix-grids",
           "hash-routing",

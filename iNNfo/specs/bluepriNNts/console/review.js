@@ -1769,7 +1769,7 @@
       var global = progressByConcept(elements, drafts)
       var byModel = {}
       Array.prototype.forEach.call(
-        doc.querySelectorAll('.nn-rail-item, [data-key]'),
+        doc.querySelectorAll('.nn-rail-item, [data-scope-facet="concept"] .nn-facet-item[data-concept], [data-key]'),
         function (btn) {
           var key = btn.getAttribute('data-concept') || btn.getAttribute('data-key')
           if (!key || key === '__all') return
