@@ -13,6 +13,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import { JSDOM } from 'jsdom'
 
 import { writeConsole } from '../scripts/export-console.mjs'
@@ -139,6 +140,62 @@ test('a compact model keeps its stem id', async () => {
     const noteSummary = model.meta.models.find((m) => m.id === 'notes')
     assert.ok(noteSummary, 'compact model summary present in meta.models')
     assert.deepEqual(noteSummary.storage, { kind: 'compact' })
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+/** The sha256 a browser computes for every executable inline script of a page. */
+const executableInlineHashes = (html) => {
+  const out = new Set()
+  for (const m of html.matchAll(/<!--[\s\S]*?-->|<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (m[2] === undefined) continue
+    if (/\ssrc\s*=/i.test(m[1])) continue
+    const type = /\stype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(m[1])
+    const value = type ? (type[1] ?? type[2] ?? type[3]).trim().toLowerCase() : ''
+    if (!['', 'text/javascript', 'application/javascript', 'module'].includes(value)) continue
+    const text = m[2].replace(/\r\n?/g, '\n').replace(/\0/g, '\uFFFD')
+    out.add(createHash('sha256').update(text, 'utf8').digest('base64'))
+  }
+  return out
+}
+
+/** The sha256 tokens of the directive that governs inline script elements. */
+const scriptHashTokens = (csp) => {
+  const directives = Object.fromEntries(
+    csp
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const [name, ...tokens] = part.split(/\s+/)
+        return [name, tokens]
+      }),
+  )
+  const tokens = directives['script-src-elem'] ?? directives['script-src'] ?? []
+  return tokens.filter((t) => /^'sha256-[A-Za-z0-9+/=]+'$/.test(t)).map((t) => t.slice(8, -1))
+}
+
+test('the exported page CSP authorizes exactly its executable inline scripts, sheets included', async () => {
+  const root = domain()
+  try {
+    // A domain-local sheet that rides the table of the export, next to the bundle and views.
+    fs.mkdirSync(path.join(root, 'consoles', 'sheets'), { recursive: true })
+    fs.writeFileSync(
+      path.join(root, 'consoles', 'sheets', 'probe-sheet.js'),
+      "registerSheet({ id: 'probe-sheet', title: 'Probe', mount: function () {} })\n",
+    )
+    await writeConsole({ rootDir: root, scope: 'domain', open: false })
+    const html = fs.readFileSync(path.join(root, 'domaiNN_console.html'), 'utf8')
+    assert.match(html, /<script data-nn-sheet="probe-sheet"/, 'the sheet script is inlined')
+    const cspMatch = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(html)
+    assert.ok(cspMatch, 'the export carries a Content-Security-Policy meta')
+    const tokens = scriptHashTokens(cspMatch[1])
+    assert.deepEqual(
+      tokens.slice().sort(),
+      [...executableInlineHashes(html)].sort(),
+      'every sha256 token must hash an executable inline script of the page, and every executable inline script must have its token',
+    )
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

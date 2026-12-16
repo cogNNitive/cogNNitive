@@ -108,6 +108,36 @@ kind:: element
 at:: channel@profile
 `
 
+// A human decision with TWO labelled exits that fills fields (issue #1614: step 5/13 of a
+// bind-channel run, executor human, one branch per channel). No single-exit shortcut, so the
+// editors only show when the fill control is built (or a pending Step Request holds one).
+const BRANCHED = `${HEADER}
+# NN Step
+
+### NN Step: Choose
+slug:: choose
+step_type:: decision
+executor:: human
+decision:: Which way does this channel go?
+fills:: @profile.account, @profile.tier
+next:: [gmail → @gmail, csv → @csv]
+
+### NN Step: Gmail
+slug:: gmail
+executor:: agent
+
+### NN Step: CSV
+slug:: csv
+executor:: agent
+
+# NN Artifact
+
+### NN Artifact: Profile
+slug:: profile
+kind:: element
+at:: channel@profile
+`
+
 // The same fields on a task: the editors show from the start, so the gaps below stay separate.
 const PICK_TASK = PICK.replace(
   'step_type:: decision\nexecutor:: human\ndecision:: Which mailbox?',
@@ -418,10 +448,21 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
   })
 
   it("shows the fields as plain values on a step that is not the person's turn", () => {
-    mount(AGENT_FILLS, AT_DESCRIBE)
-    assert.equal(container.querySelector('[data-proc-fill] input, [data-proc-fill] select'), null)
+    // The run is at the decision (a human step with no fills): the describe step it already
+    // walked is not the person's turn any more, so its fills read as plain values.
+    mount(CHANNEL, AT_DECIDE)
+    const describe = '.ptv-panel[data-step-panel="describe"]'
     assert.equal(
-      fill('profile.account').querySelector('[data-proc-fill-value]').textContent,
+      container.querySelector(
+        `${describe} [data-proc-fill] input, ${describe} [data-proc-fill] select`,
+      ),
+      null,
+    )
+    click(container.querySelector('.ptv-row[data-step="describe"]'))
+    assert.equal(
+      container.querySelector(
+        `${describe} [data-proc-fill="profile.account"] [data-proc-fill-value]`,
+      ).textContent,
       'acme',
     )
   })
@@ -471,6 +512,77 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
       mount(text, PENDING, { extraElements: exports })
       assert.equal(container.querySelector('[data-proc-action="start"]'), null)
       assert.ok(complete())
+    })
+  })
+
+  describe('a branched human step that fills fields (issue #1614)', () => {
+    const PENDING = STARTED
+    const ACTIVE = [...STARTED, { kind: 'step_started', step: 'choose', attempt: 1 }]
+    const readyFields = { account: 'acme', tier: 'pro' }
+    const fillEditors = () =>
+      container.querySelectorAll(
+        '[data-proc-fill] input, [data-proc-fill] select, [data-proc-fill] textarea',
+      )
+    const plainValues = () => container.querySelector('.proc-fills-values')
+
+    for (const [label, events] of [
+      ['pending', PENDING],
+      ['started', ACTIVE],
+    ]) {
+      it(`offers the fills editors on the person's turn, never the read-only Values block (${label})`, () => {
+        mount(BRANCHED, events, { fields: { account: '', tier: '' } })
+        assert.ok(input('profile.account'), 'the account editor is there')
+        assert.ok(input('profile.tier'), 'the tier editor is there')
+        assert.equal(
+          plainValues(),
+          null,
+          'a step the person can answer shows only the editors, not the read-only "Fields this step fills" block',
+        )
+        assert.doesNotMatch(container.textContent, /Not filled yet/)
+        assert.deepEqual(
+          [...container.querySelectorAll('[data-proc-outcome]')].map((b) => b.textContent),
+          ['Gmail', 'Csv'],
+        )
+      })
+    }
+
+    it('gates the outcome buttons on the filled fields, not only on the draft', () => {
+      mount(BRANCHED, PENDING, { fields: { account: 'acme', tier: '' } })
+      const buttons = [...container.querySelectorAll('[data-proc-outcome]')]
+      assert.ok(buttons.length > 0)
+      assert.equal(
+        buttons.every((b) => b.disabled),
+        true,
+        'tier is empty: every branch button waits',
+      )
+      assert.match(container.querySelector('[data-proc-fills-hint]').textContent, /Tier/)
+      input('profile.tier').value = 'pro'
+      change(input('profile.tier'))
+      assert.equal(buttons[0].disabled, false)
+      assert.equal(container.querySelector('[data-proc-fills-hint]').textContent, '')
+    })
+
+    it('sends the fills with the chosen outcome in one send', () => {
+      const spy = mount(BRANCHED, PENDING, { fields: { account: 'acme', tier: 'pro' } })
+      click(container.querySelector('[data-proc-outcome="csv"]'))
+      const requests = spy.drafts
+        .filter((d) => d.concept === 'Step Request')
+        .map((d) => JSON.parse(d.proposed))
+      assert.equal(requests.at(-1).requested_outcome, 'csv')
+    })
+
+    it('keeps no stale read-only Values block beside a drafted answer', () => {
+      const spy = mount(BRANCHED, PENDING, { fields: readyFields })
+      click(container.querySelector('[data-proc-outcome="gmail"]'))
+      assert.ok(spy.drafts.length > 0)
+      assert.equal(plainValues(), null, 'the read-only block never leaks into the response card')
+      click(container.querySelector('.ptv-row[data-step="choose"]'))
+      assert.ok(
+        container.querySelector('[data-proc-waiting]'),
+        'the drafted answer card still shows where the answer went',
+      )
+      assert.equal(plainValues(), null, 'the re-rendered step shows no read-only block either')
+      assert.equal(fillEditors().length, 0, 'no editors once the answer is drafted')
     })
   })
 

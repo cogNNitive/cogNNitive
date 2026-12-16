@@ -6335,25 +6335,29 @@
   function openInNavigator(doc, target) {
     if (!doc || !target) return false
     var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
-    if (!navBtn) return false
+    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
+    var canSelect = !!(tabsApi && typeof tabsApi.select === 'function')
+    // The tabs API is the authority that switches the panel and mounts the view; a console
+    // whose Navigator tab button is missing from the DOM can still be navigated through it
+    // (#1614). Only when neither exists is there nothing to open.
+    if (!navBtn && !canSelect) return false
     var parts = []
     if (target.focus) parts.push('focus=' + encodeURIComponent(String(target.focus)))
     if (target.concept) parts.push('concept=' + encodeURIComponent(String(target.concept)))
     if (target.element) parts.push('element=' + encodeURIComponent(String(target.element)))
     if (target.step) parts.push('step=' + encodeURIComponent(String(target.step)))
     var nextHash = '#navigator' + (parts.length ? '&' + parts.join('&') : '')
-    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
     var alreadyActive = tabsApi
       ? tabsApi.current() === 'navigator'
-      : !!(navBtn.classList && navBtn.classList.contains('active'))
+      : !!(navBtn && navBtn.classList && navBtn.classList.contains('active'))
     var changed = doc.location && doc.location.hash !== nextHash
     if (doc.location) doc.location.hash = nextHash
     // Always select with fromHash=true so mountTabs keeps the deep-link hash intact instead
     // of overwriting it with plain `#navigator`.
     if (!alreadyActive) {
-      if (tabsApi && typeof tabsApi.select === 'function') {
+      if (canSelect) {
         tabsApi.select('navigator', true)
-      } else if (typeof navBtn.click === 'function') {
+      } else if (navBtn && typeof navBtn.click === 'function') {
         navBtn.click()
         if (doc.location && doc.location.hash !== nextHash) doc.location.hash = nextHash
       }
