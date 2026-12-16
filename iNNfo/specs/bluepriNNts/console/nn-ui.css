@@ -13545,6 +13545,11 @@ button.proc-run.active {
   text-decoration: underline;
   cursor: pointer;
 }
+.exec-step-next {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+}
 button.proc-artifact-link {
   font: inherit;
   color: inherit;
