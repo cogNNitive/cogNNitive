@@ -230,6 +230,43 @@ describe('#navigator&…&element=<full qualified id> opens the element in the Na
     assert.ok(panel.querySelector('[data-nn-component="element-card"]'), 'the element card renders')
     assert.doesNotMatch(panel.textContent, /Element not found/)
   })
+
+  it('openInNavigator reaches the Navigator through the tabs API even when the tab button is absent from the DOM', async () => {
+    const { document, dom } = open('#explorer')
+    // Some regenerated consoles ship without the Navigator tab button in the DOM; the tabs
+    // API is still the authority that switches the panel and mounts the view (#1614).
+    const navBtn = document.querySelector('.nn-view-tab[data-tab="navigator"]')
+    assert.ok(navBtn, 'the console boots with a Navigator tab button')
+    navBtn.remove()
+    assert.equal(document.querySelector('.nn-view-tab[data-tab="navigator"]'), null)
+    assert.equal(typeof document.__nnConsoleState.tabs.select, 'function')
+    assert.equal(document.__nnConsoleState.tabs.current(), 'explorer', 'still on the previous tab')
+    const ok = nnConsole.openInNavigator(document, {
+      focus: MODEL_ID,
+      concept: CONCEPT,
+      element: ID,
+    })
+    assert.equal(ok, true, 'a missing tab button must not turn the deep link into a no-op')
+    await tick()
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.match(dom.window.location.hash, /^#navigator&focus=/)
+    const panel = document.querySelector('#nn-tab-navigator')
+    assert.ok(panel, 'the Navigator panel is mounted')
+    assert.doesNotMatch(panel.textContent || '', /Element not found/)
+  })
+
+  it('openInNavigator returns false only when neither a tab button nor the tabs API can open Navigator', () => {
+    const { document } = open('#explorer')
+    document.querySelector('.nn-view-tab[data-tab="navigator"]').remove()
+    const tabs = document.__nnConsoleState.tabs
+    const saved = tabs.select
+    tabs.select = undefined
+    try {
+      assert.equal(nnConsole.openInNavigator(document, { focus: MODEL_ID }), false)
+    } finally {
+      tabs.select = saved
+    }
+  })
 })
 
 describe('view hashes', () => {

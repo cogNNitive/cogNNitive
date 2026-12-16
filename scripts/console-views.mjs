@@ -1119,11 +1119,19 @@ function findCspMeta(html) {
   return null
 }
 
+/** A `'sha256-…'` source token, the form a browser accepts in a script-src source list. */
+const SHA256_TOKEN_RE = /^'sha256-[A-Za-z0-9+/=]+'$/
+
 /**
- * The policy with `hashes` added to the directive that actually governs inline `<script>`
- * elements: `script-src-elem` when declared, else `script-src`, else a `script-src` created
- * from the `default-src` sources — creating one with only the hashes would narrow the page.
- * Throws when the policy has none of the three and there is a hash to place.
+ * The policy with `hashes` as the script-src source's complete hash set: the directive that
+ * actually governs inline `<script>` elements — `script-src-elem` when declared, else
+ * `script-src` — has its old `'sha256-…'` tokens dropped and the new ones appended, so a
+ * re-run over an already-hashed page stays stable instead of doubling the tokens. The
+ * directive's non-hash sources (hosts, `'self'`, `'unsafe-inline'`, `'nonce-…'`) are kept.
+ * When neither directive is declared, a `script-src` is created from the `default-src`
+ * sources — creating one with only the hashes would narrow the page — and any hashes a
+ * previous pass put in `default-src` are not carried into it. Throws when the policy has no
+ * script-src, script-src-elem or default-src and there is a hash to place.
  */
 function withInlineScriptHashes(policy, hashes) {
   const segments = policy.split(';')
@@ -1133,7 +1141,13 @@ function withInlineScriptHashes(policy, hashes) {
   for (const name of ['script-src-elem', 'script-src']) {
     const at = names.indexOf(name)
     if (at === -1) continue
-    segments[at] += ` ${hashes.join(' ')}`
+    const segment = segments[at]
+    const [directive, ...tokens] = segment.trim().split(/\s+/)
+    const kept = tokens.filter((token) => !SHA256_TOKEN_RE.test(token))
+    // Rebuild the segment from its own tokens, keeping the leading whitespace that separated
+    // it from the previous `;` so the rest of the policy stays byte-identical.
+    const lead = /^\s*/.exec(segment)[0]
+    segments[at] = lead + [directive, ...kept, ...hashes].join(' ')
     return segments.join(';')
   }
   const defaultAt = names.indexOf('default-src')
@@ -1144,9 +1158,10 @@ function withInlineScriptHashes(policy, hashes) {
         'add one of those directives to the shell',
     )
   }
-  // `'none'` is only meaningful as a directive's sole source, so it is not carried over.
+  // `'none'` is only meaningful as a directive's sole source, so it is not carried over;
+  // a `'sha256-…'` token already in default-src would otherwise authorize the old hash too.
   const sources = directiveTokens(segments[defaultAt]).filter(
-    (token) => token.toLowerCase() !== "'none'",
+    (token) => token.toLowerCase() !== "'none'" && !SHA256_TOKEN_RE.test(token),
   )
   const directive = ['script-src', ...sources, ...hashes].join(' ')
   const head = policy.replace(/[\s;]+$/, '')
