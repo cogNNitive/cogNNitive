@@ -83,6 +83,10 @@ blueprints:
     repo: cogNNitive/cogNNitive-web
     path: iNNfo/specs/bluepriNNts/runs/spec_NN.md
     ref_key: blueprints
+  - name: users
+    repo: cogNNitive/cogNNitive-web
+    path: iNNfo/specs/bluepriNNts/users/spec_NN.md
+    ref_key: blueprints
   - name: blank
     repo: cogNNitive/cogNNitive-web
     path: iNNfo/specs/bluepriNNts/blank/spec_NN.md

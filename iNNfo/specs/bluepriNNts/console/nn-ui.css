@@ -14062,3 +14062,92 @@ button.proc-artifact-link {
 .nn-export-inspect-btn {
   margin-right: auto;
 }
+
+/* User avatars (#1637): the embedded image or initials on a username-derived colour. */
+.nn-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+  color: #0f172a;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  vertical-align: middle;
+}
+.nn-reviewer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.nn-change-party {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nn-run-actor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.nn-change-party-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nn-my-content-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  font-size: var(--nn-text-small);
+}
+.nn-my-content-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid #d97706;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #78350f;
+  font-weight: 600;
+}
+.nn-my-content-show-all {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.nn-my-content-hidden,
+.nn-element-empty-hidden {
+  color: #64748b;
+  font-size: var(--nn-text-small);
+}
+
+/* The chosen user, top right (#1637). */
+.nn-navbar-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+}
+
+.nn-navbar-identity-input {
+  width: 9rem;
+  padding: 2px 6px;
+  border: 1px solid var(--nn-border, #d0d0d0);
+  border-radius: 999px;
+  font-size: var(--nn-text-small);
+  background: transparent;
+  color: inherit;
+}

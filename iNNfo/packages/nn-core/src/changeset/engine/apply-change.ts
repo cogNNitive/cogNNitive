@@ -3588,7 +3588,13 @@ export async function executeChangesetApply(
         const fact: ProvenanceAcceptedFact = {
           model: currentModel,
           codes: counts,
-          reviewer: change.author ?? csDoc.frontmatter.author ?? 'unknown',
+          reviewer:
+            (typeof csDoc.frontmatter.reviewer === 'string'
+              ? csDoc.frontmatter.reviewer.trim()
+              : '') ||
+            change.author ||
+            csDoc.frontmatter.author ||
+            'unknown',
           accepted_at: appliedAt,
           ...(change.change_ids && change.change_ids.length > 0
             ? { change_ids: [...change.change_ids] }

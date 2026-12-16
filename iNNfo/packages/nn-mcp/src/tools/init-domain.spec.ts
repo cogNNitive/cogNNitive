@@ -121,6 +121,7 @@ describe('init_domain core bluepriNNts', () => {
         'artifacts',
         'procedures',
         'runs',
+        'users',
         'blank',
       ].sort(),
     )

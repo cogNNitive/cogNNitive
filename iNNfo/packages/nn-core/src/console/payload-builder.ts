@@ -86,6 +86,8 @@ export interface ConsolePayloadElement {
   description?: string
   /** Human-readable header location, e.g. `file_NN.md@## NN Concept: Name`. */
   location?: string
+  /** Heading-nesting parent element slug, when the parser placed this element under another heading. */
+  parentSlug?: string
   fields: Record<string, unknown>
   markers: Record<string, unknown>
   hash: string
@@ -407,6 +409,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
         fields,
         markers,
         hash,
+        ...(node.parentSlug ? { parentSlug: String(node.parentSlug) } : {}),
         ...(Object.keys(inheritedDelta).length > 0 ? { inherited: inheritedDelta } : {}),
       }
 

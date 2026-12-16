@@ -199,7 +199,7 @@ blueprints:
     }
   }
 
-  // 7. Real repo: source.yaml declares exactly the 8 Core bluepriNNts
+  // 7. Real repo: source.yaml declares exactly the 9 Core bluepriNNts
   {
     const { parseFocusedYaml } = require('./lib/yaml-parser.js')
     const repoRoot = path.resolve(__dirname, '..')
@@ -217,8 +217,9 @@ blueprints:
         'runs',
         'sidecar',
         'sources',
+        'users',
       ].sort(),
-      'manifest/source.yaml must declare exactly the 8 Core bluepriNNts',
+      'manifest/source.yaml must declare exactly the 9 Core bluepriNNts',
     )
     // A blueprint is a unit (2026-11-26): the frozen section promised entries the manifest
     // never rendered, so it is gone rather than left as an unfulfilled intention.
@@ -263,7 +264,7 @@ blueprints:
       'no vendored build-package.cjs copy may live in nn-blueprint-package',
     )
     console.log(
-      '✔ source.yaml declares exactly the 8 Core bluepriNNts; the packaging procedure lives in the domaiNN bluepriNNt',
+      '✔ source.yaml declares exactly the 9 Core bluepriNNts; the packaging procedure lives in the domaiNN bluepriNNt',
     )
   }
 
@@ -281,6 +282,7 @@ blueprints:
       'artifacts',
       'procedures',
       'runs',
+      'users',
       'blank',
     ])
     for (const [name, entry] of Object.entries(catalog.blueprints)) {
@@ -318,7 +320,7 @@ blueprints:
     console.log('✔ catalog.json carries tier/access/when_to_use/release_tag/embedded_skills')
   }
 
-  // 9. Real repo: canonical-registry.ts embeds only L0/L1 specs + the 8 Core bluepriNNts
+  // 9. Real repo: canonical-registry.ts embeds only L0/L1 specs + the 9 Core bluepriNNts
   {
     const repoRoot = path.resolve(__dirname, '..')
     const registryPath = path.join(
@@ -355,8 +357,9 @@ blueprints:
         'sidecar',
         'sources',
         'artifacts',
+        'users',
       ].sort(),
-      'canonical registry must embed L0/L1 specs plus exactly the 8 Core bluepriNNts',
+      'canonical registry must embed L0/L1 specs plus exactly the 9 Core bluepriNNts',
     )
     for (const removed of [
       'business',
@@ -384,6 +387,7 @@ blueprints:
       'BLANK_SPEC_CONTENT',
       'PROCEDURES_SPEC_CONTENT',
       'RUNS_SPEC_CONTENT',
+      'USERS_SPEC_CONTENT',
       'SOURCES_SPEC_CONTENT',
       'ARTIFACTS_SPEC_CONTENT',
       'SIDECAR_SPEC_CONTENT',
@@ -391,7 +395,7 @@ blueprints:
     ]) {
       assert.ok(text.includes(`const ${constName} = `), `registry embeds ${constName}`)
     }
-    console.log('✔ canonical-registry.ts embeds L0/L1 specs and exactly the 8 Core bluepriNNts')
+    console.log('✔ canonical-registry.ts embeds L0/L1 specs and exactly the 9 Core bluepriNNts')
   }
 
   // 10. Catalog-governed folder satisfies the inventory guard (source.yaml is Core-only)
@@ -512,8 +516,8 @@ blueprints:
     }
     assert.strictEqual(
       pinned.length,
-      8,
-      `expected 8 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
+      9,
+      `expected 9 published blueprints, found ${pinned.length}: ${pinned.sort().join(', ')}`,
     )
     console.log('✔ Every published blueprint ships a blueprint.json that agrees with its spec')
   }

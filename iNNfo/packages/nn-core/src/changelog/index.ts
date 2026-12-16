@@ -54,6 +54,8 @@ export interface LoggedChange {
    * change. Absent outside a procedure step and on a human gate verdict.
    */
   readonly run?: string
+  readonly reviewer?: string
+  readonly origin?: string
   readonly author?: string
   readonly op: ChangeOp
   readonly target: string

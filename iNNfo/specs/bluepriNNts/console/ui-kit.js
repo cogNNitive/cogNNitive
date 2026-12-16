@@ -1449,11 +1449,51 @@
     )
   }
 
+  function renderFieldParty(d, doc, opts) {
+    var party = d.party && typeof d.party === 'object' ? d.party : {}
+    if (Array.isArray(party.users) && party.users.length) {
+      var group = makeEl(doc, 'span', 'nn-change-party-group')
+      party.users.forEach(function (member) {
+        var u = member && typeof member === 'object' ? member : { username: String(member || '') }
+        var chip = makeEl(doc, 'span', 'nn-change-party')
+        if (u.username) chip.setAttribute('data-nn-user', String(u.username))
+        if (opts && typeof opts.renderAvatar === 'function') {
+          var memberAvatar = opts.renderAvatar(doc, u, 16)
+          if (memberAvatar) chip.appendChild(memberAvatar)
+        }
+        chip.appendChild(
+          makeEl(doc, 'span', 'nn-change-party-name', String(u.name || u.username || '')),
+        )
+        group.appendChild(chip)
+      })
+      return group
+    }
+    var raw = String(party.raw == null ? (d.value == null ? '' : d.value) : party.raw)
+    var user =
+      typeof (opts && opts.userOf) === 'function' ? opts.userOf(raw) : party.user || null
+    var wrap = makeEl(doc, 'span', 'nn-change-party')
+    if (user) {
+      wrap.setAttribute('data-nn-user', String(user.username || ''))
+      if (opts && typeof opts.renderAvatar === 'function') {
+        var avatar = opts.renderAvatar(doc, user, 16)
+        if (avatar) wrap.appendChild(avatar)
+      }
+      wrap.appendChild(
+        makeEl(doc, 'span', 'nn-change-party-name', String(user.name || user.username || raw)),
+      )
+    } else {
+      wrap.appendChild(makeEl(doc, 'span', 'nn-change-party-name', raw))
+    }
+    return wrap
+  }
+
   function FieldValue(data, opts) {
     var doc = resolveDoc(opts)
     var d = data && typeof data === 'object' ? data : {}
     var value = d.value
     var type = String(d.type || '').toLowerCase()
+
+    if (d.party) return renderFieldParty(d, doc, opts)
 
     // 1. Value-shape renderers, independent of the declared type.
     if (type === 'boolean' || typeof value === 'boolean') return renderFieldBoolean(d, doc)
@@ -2248,6 +2288,7 @@
                 value: fr.value,
                 type: fr.type,
                 ref: fr.ref,
+                party: fr.party,
                 citations: fr.citations,
                 model: unitModel,
                 element: elSlug || data.id,
@@ -2261,6 +2302,8 @@
                 isKnowledgeBound: opts && opts.isKnowledgeBound,
                 referenceIndex: opts && opts.referenceIndex,
                 onReference: opts && opts.onReference,
+                userOf: opts && opts.userOf,
+                renderAvatar: opts && opts.renderAvatar,
               },
             ),
           )
@@ -2484,6 +2527,10 @@
       if (value === undefined || value === null || value === '') return
       fields.push({ name: name, value: String(value) })
     }
+    function pushParty(label, raw) {
+      if (raw === undefined || raw === null || String(raw) === '') return
+      fields.push({ name: label, value: String(raw), party: { raw: String(raw) } })
+    }
 
     if (variant === 'draft') {
       if (op === 'accept_warnings') {
@@ -2517,8 +2564,11 @@
       push('concept', e.concept)
       push('name', e.name)
     }
-    push('author', e.author)
+    pushParty('Proposed by', e.author)
     if (variant === 'applied') {
+      if (String(e.status || '').toLowerCase() === 'applied' && e.reviewer) {
+        pushParty('Approved by', e.reviewer)
+      }
       push('status', e.status)
       if (op === 'accept_warnings') {
         push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
@@ -2711,6 +2761,8 @@
         lazy: true,
         onCite: opts.onCite,
         head: head,
+        userOf: opts.userOf,
+        renderAvatar: opts.renderAvatar,
       },
     )
     // Semantic hooks for the hosts: which change this sheet is and what state it
@@ -2786,6 +2838,8 @@
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -2831,6 +2885,8 @@
           applied: status === 'applied',
           entry: Object.assign({}, c, {
             author: c.author || (cs && cs.author),
+            reviewer: c.reviewer || (cs && cs.reviewer),
+            status: status,
             timestamp: (cs && cs.appliedAt) || c.timestamp,
             resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
           }),
@@ -2864,6 +2920,8 @@
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -3475,6 +3533,28 @@
           return f && f.name !== 'sources' && f.name !== 'source'
         })
       }
+      if (el && typeof (opts && opts.stewardsOf) === 'function') {
+        var stewardNames = opts.stewardsOf(el) || []
+        var stewardUsers = stewardNames
+          .map(function (name) {
+            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
+          })
+          .filter(Boolean)
+        if (stewardUsers.length) {
+          cardFields = cardFields.concat([
+            {
+              name: 'Steward',
+              value: stewardUsers
+                .map(function (u) {
+                  return String(u.name || u.username || '')
+                })
+                .join(', '),
+              type: 'party',
+              party: { users: stewardUsers },
+            },
+          ])
+        }
+      }
 
       var card = ElementCard(
         {
@@ -3498,6 +3578,8 @@
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          userOf: opts && opts.userOf,
+          renderAvatar: opts && opts.renderAvatar,
           sheet: opts && opts.sheet,
         },
       )
@@ -3780,6 +3862,8 @@
               collapsible: true,
               open: false,
               onCite: opts && typeof opts.onEvidence === 'function' ? opts.onEvidence : undefined,
+              userOf: opts && opts.userOf,
+              renderAvatar: opts && opts.renderAvatar,
             },
           ),
         )

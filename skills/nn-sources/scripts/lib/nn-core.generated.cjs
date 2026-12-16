@@ -13600,6 +13600,8 @@ function changesetLikeOf(path6, doc) {
     appliedAt: fm.applied_at,
     ...typeof fm.batch === "string" ? { batch: fm.batch } : {},
     ...typeof fm.run === "string" && fm.run !== "" ? { run: fm.run } : {},
+    ...typeof fm.reviewer === "string" && fm.reviewer !== "" ? { reviewer: fm.reviewer } : {},
+    ...typeof fm.origin === "string" && fm.origin !== "" ? { origin: fm.origin } : {},
     ...fm.evidence_sha256 && typeof fm.evidence_sha256 === "object" ? { evidenceSha256: fm.evidence_sha256 } : {},
     changes: doc.changes
   };
@@ -13672,6 +13674,8 @@ function loggedChanges(cs) {
       appliedAt: facts.appliedAt,
       batch: facts.batch,
       ...cs.run !== void 0 ? { run: cs.run } : {},
+      ...cs.reviewer !== void 0 ? { reviewer: cs.reviewer } : {},
+      ...cs.origin !== void 0 ? { origin: cs.origin } : {},
       author: facts.author,
       op: change.op,
       target: change.target,

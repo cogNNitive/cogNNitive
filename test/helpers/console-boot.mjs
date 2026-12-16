@@ -136,20 +136,26 @@ export function bootConsole({
 // Boots the console from the REAL artifact shell, where #nn-matrices already
 // sits inside #nn-tab-explorer. Scripts are stripped (the runtime is loaded
 // above) and the model/schema slots are filled with the test model.
-export function bootConsoleFromShell() {
+export function bootConsoleFromShell({
+  model = MODEL,
+  schema = { concepts: [{ name: 'Fleet' }] },
+  url = 'http://localhost',
+  before,
+} = {}) {
   const shell = readFileSync(join(consoleDir, 'artifact_shell.html'), 'utf8')
   const html = shell
     .replace(/<script\s+src=[^>]*><\/script>/g, '')
-    .replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () => modelSlotMarkup(MODEL))
+    .replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () => modelSlotMarkup(model))
     .replace(
       /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
-      (_m, open, close) => open + JSON.stringify({ concepts: [{ name: 'Fleet' }] }) + close,
+      (_m, open, close) => open + JSON.stringify(schema) + close,
     )
-  const dom = new JSDOM(html, { url: 'http://localhost' })
+  const dom = new JSDOM(html, { url })
   global.window = dom.window
   global.document = dom.window.document
   global.CustomEvent = dom.window.CustomEvent
   setGlobalStorage(dom.window.localStorage)
+  if (before) before(dom.window.document)
   const res = nnConsole.boot(dom.window.document, {
     modelText: decodedModelTextOf(dom.window.document),
   })

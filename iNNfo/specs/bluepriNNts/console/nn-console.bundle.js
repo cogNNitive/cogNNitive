@@ -5236,11 +5236,51 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     )
   }
 
+  function renderFieldParty(d, doc, opts) {
+    var party = d.party && typeof d.party === 'object' ? d.party : {}
+    if (Array.isArray(party.users) && party.users.length) {
+      var group = makeEl(doc, 'span', 'nn-change-party-group')
+      party.users.forEach(function (member) {
+        var u = member && typeof member === 'object' ? member : { username: String(member || '') }
+        var chip = makeEl(doc, 'span', 'nn-change-party')
+        if (u.username) chip.setAttribute('data-nn-user', String(u.username))
+        if (opts && typeof opts.renderAvatar === 'function') {
+          var memberAvatar = opts.renderAvatar(doc, u, 16)
+          if (memberAvatar) chip.appendChild(memberAvatar)
+        }
+        chip.appendChild(
+          makeEl(doc, 'span', 'nn-change-party-name', String(u.name || u.username || '')),
+        )
+        group.appendChild(chip)
+      })
+      return group
+    }
+    var raw = String(party.raw == null ? (d.value == null ? '' : d.value) : party.raw)
+    var user =
+      typeof (opts && opts.userOf) === 'function' ? opts.userOf(raw) : party.user || null
+    var wrap = makeEl(doc, 'span', 'nn-change-party')
+    if (user) {
+      wrap.setAttribute('data-nn-user', String(user.username || ''))
+      if (opts && typeof opts.renderAvatar === 'function') {
+        var avatar = opts.renderAvatar(doc, user, 16)
+        if (avatar) wrap.appendChild(avatar)
+      }
+      wrap.appendChild(
+        makeEl(doc, 'span', 'nn-change-party-name', String(user.name || user.username || raw)),
+      )
+    } else {
+      wrap.appendChild(makeEl(doc, 'span', 'nn-change-party-name', raw))
+    }
+    return wrap
+  }
+
   function FieldValue(data, opts) {
     var doc = resolveDoc(opts)
     var d = data && typeof data === 'object' ? data : {}
     var value = d.value
     var type = String(d.type || '').toLowerCase()
+
+    if (d.party) return renderFieldParty(d, doc, opts)
 
     // 1. Value-shape renderers, independent of the declared type.
     if (type === 'boolean' || typeof value === 'boolean') return renderFieldBoolean(d, doc)
@@ -6035,6 +6075,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                 value: fr.value,
                 type: fr.type,
                 ref: fr.ref,
+                party: fr.party,
                 citations: fr.citations,
                 model: unitModel,
                 element: elSlug || data.id,
@@ -6048,6 +6089,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                 isKnowledgeBound: opts && opts.isKnowledgeBound,
                 referenceIndex: opts && opts.referenceIndex,
                 onReference: opts && opts.onReference,
+                userOf: opts && opts.userOf,
+                renderAvatar: opts && opts.renderAvatar,
               },
             ),
           )
@@ -6271,6 +6314,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (value === undefined || value === null || value === '') return
       fields.push({ name: name, value: String(value) })
     }
+    function pushParty(label, raw) {
+      if (raw === undefined || raw === null || String(raw) === '') return
+      fields.push({ name: label, value: String(raw), party: { raw: String(raw) } })
+    }
 
     if (variant === 'draft') {
       if (op === 'accept_warnings') {
@@ -6304,8 +6351,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       push('concept', e.concept)
       push('name', e.name)
     }
-    push('author', e.author)
+    pushParty('Proposed by', e.author)
     if (variant === 'applied') {
+      if (String(e.status || '').toLowerCase() === 'applied' && e.reviewer) {
+        pushParty('Approved by', e.reviewer)
+      }
       push('status', e.status)
       if (op === 'accept_warnings') {
         push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
@@ -6498,6 +6548,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         lazy: true,
         onCite: opts.onCite,
         head: head,
+        userOf: opts.userOf,
+        renderAvatar: opts.renderAvatar,
       },
     )
     // Semantic hooks for the hosts: which change this sheet is and what state it
@@ -6573,6 +6625,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -6618,6 +6672,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           applied: status === 'applied',
           entry: Object.assign({}, c, {
             author: c.author || (cs && cs.author),
+            reviewer: c.reviewer || (cs && cs.reviewer),
+            status: status,
             timestamp: (cs && cs.appliedAt) || c.timestamp,
             resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
           }),
@@ -6651,6 +6707,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -7262,6 +7320,28 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           return f && f.name !== 'sources' && f.name !== 'source'
         })
       }
+      if (el && typeof (opts && opts.stewardsOf) === 'function') {
+        var stewardNames = opts.stewardsOf(el) || []
+        var stewardUsers = stewardNames
+          .map(function (name) {
+            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
+          })
+          .filter(Boolean)
+        if (stewardUsers.length) {
+          cardFields = cardFields.concat([
+            {
+              name: 'Steward',
+              value: stewardUsers
+                .map(function (u) {
+                  return String(u.name || u.username || '')
+                })
+                .join(', '),
+              type: 'party',
+              party: { users: stewardUsers },
+            },
+          ])
+        }
+      }
 
       var card = ElementCard(
         {
@@ -7285,6 +7365,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          userOf: opts && opts.userOf,
+          renderAvatar: opts && opts.renderAvatar,
           sheet: opts && opts.sheet,
         },
       )
@@ -7567,6 +7649,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
               collapsible: true,
               open: false,
               onCite: opts && typeof opts.onEvidence === 'function' ? opts.onEvidence : undefined,
+              userOf: opts && opts.userOf,
+              renderAvatar: opts && opts.renderAvatar,
             },
           ),
         )
@@ -11068,6 +11152,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
               : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
+          userOf: options.userOf,
+          renderAvatar: options.renderAvatar,
+          stewardsOf: options.stewardsOf,
           onSave: function (res) {
             if (res.isComment || target.commentOnly) {
               // Defence in depth: the kit already blocks an empty comment.
@@ -16166,12 +16253,660 @@ if (typeof window !== 'undefined') {
   // mode), so a person asked for their name once is not asked again before the page closes.
   var memoryReviewerName = ''
 
+  // The domaiNN users (#1637): who may be offered as the reviewer, and the identity key.
+  // Both are set once per boot by installConsoleIdentity; a console without a domaiNN id
+  // keeps the bare key it always had.
+  var consoleUsers = []
+  var consoleElements = []
+  var consoleMeta = null
+  var consoleSchema = null
+  var identityScope = ''
+  // Placeholders the changeset gate and the runner use: they name nobody, so a User with
+  // one of these slugs is never offered or matched.
+  var RESERVED_USERNAMES = ['reviewer', 'agent', 'engine', 'unknown']
+
+  function reviewerStorageKey() {
+    return identityScope ? REVIEWER_STORAGE_KEY + ':' + identityScope : REVIEWER_STORAGE_KEY
+  }
+
+  /** The User elements of the payload, minus reserved and slug-less ones. */
+  function usersOf(elements) {
+    var out = []
+    ;(Array.isArray(elements) ? elements : []).forEach(function (el) {
+      if (!el || el.concept !== 'User') return
+      if (el.blueprint && String(el.blueprint).toLowerCase() !== 'users') return
+      var username = String(el.slug || el.id || '').trim()
+      if (!username || RESERVED_USERNAMES.indexOf(username.toLowerCase()) !== -1) return
+      var fields = isObject(el.fields) ? el.fields : {}
+      var steward = fields.steward_of
+      out.push({
+        username: username,
+        name: String(el.name || username),
+        role: String(fields.role || 'member'),
+        avatar: el.avatarData && el.avatarData.data ? el.avatarData : null,
+        stewardOf: (Array.isArray(steward) ? steward : steward ? [steward] : [])
+          .map(function (v) {
+            return String(v).trim()
+          })
+          .filter(Boolean),
+      })
+    })
+    return out
+  }
+
+  /**
+   * The user a reviewer, author or actor string names, or null. Display-only: exact and
+   * case-insensitive on the username, a prefixed reviewer (chat:lucas) by its name part.
+   */
+  function userNamed(value) {
+    var text = String(value == null ? '' : value).trim()
+    var colon = text.indexOf(':')
+    if (colon > 0) text = text.slice(colon + 1).trim()
+    var key = text.toLowerCase()
+    if (!key || RESERVED_USERNAMES.indexOf(key) !== -1) return null
+    for (var i = 0; i < consoleUsers.length; i++) {
+      if (consoleUsers[i].username.toLowerCase() === key) return consoleUsers[i]
+    }
+    return null
+  }
+
+  /** Up to two initials for an avatar fallback (#1637). */
+  function initialsOf(name, username) {
+    var parts = String(name == null ? '' : name)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (!parts.length) parts = [String(username || '')]
+    return (
+      parts
+        .slice(0, 2)
+        .map(function (part) {
+          return part.charAt(0).toUpperCase()
+        })
+        .join('') || '?'
+    )
+  }
+
+  /**
+   * The user's picture (#1637): the embedded image when the exporter carried one,
+   * otherwise the initials on a colour derived from the username, so the same user
+   * looks the same across boots.
+   */
+  function renderAvatar(doc, user, size) {
+    var u = isObject(user) ? user : {}
+    var px = Math.max(1, Number(size) || 24)
+    var label = String(u.name || u.username || '').trim()
+    var username = String(u.username || '').trim()
+    var node
+    if (u.avatar && u.avatar.data) {
+      node = doc.createElement('img')
+      node.className = 'nn-avatar'
+      node.setAttribute(
+        'src',
+        'data:' + String(u.avatar.mime || 'image/png') + ';base64,' + u.avatar.data,
+      )
+      node.setAttribute('alt', label || username)
+      node.style.width = px + 'px'
+      node.style.height = px + 'px'
+      return node
+    }
+    node = doc.createElement('span')
+    node.className = 'nn-avatar'
+    node.textContent = initialsOf(label, username)
+    var hue = parseInt(shortHash(username || label), 16) % 360
+    node.style.backgroundColor = 'hsl(' + hue + ', 62%, 72%)'
+    node.style.width = px + 'px'
+    node.style.height = px + 'px'
+    node.style.fontSize = Math.max(9, Math.round(px * 0.42)) + 'px'
+    return node
+  }
+
+  // ---- Stewardship (#1637) -------------------------------------------------
+  // A unit's stewards are the users whose `steward_of` lists its nearest node on its
+  // containment chain: the element, its ancestor elements, its document / model, then
+  // the document's bluepriNNt. References and matrices never carry stewardship.
+
+  function elementSlugOf(el) {
+    if (!el) return ''
+    if (typeof el.slug === 'string' && el.slug.trim()) return el.slug.trim()
+    var id = String(el.id == null ? '' : el.id).trim()
+    if (!id) return ''
+    var at = id.indexOf('@')
+    if (at !== -1) id = id.slice(at + 1)
+    var amp = id.indexOf('&')
+    if (amp !== -1) id = id.slice(0, amp)
+    return id.trim()
+  }
+
+  function elementModelIdOf(el) {
+    if (!el) return ''
+    if (typeof el.modelId === 'string' && el.modelId.trim()) return el.modelId.trim()
+    var id = String(el.id == null ? '' : el.id)
+    var at = id.indexOf('@')
+    if (at > 0) return id.slice(0, at).trim()
+    return typeof el.model === 'string' ? el.model.trim() : ''
+  }
+
+  function elementAddressOf(el) {
+    var slug = elementSlugOf(el).toLowerCase()
+    if (!slug) return ''
+    var model = elementModelIdOf(el).toLowerCase()
+    return model ? model + '@' + slug : slug
+  }
+
+  function normalizeBlueprintName(value) {
+    return String(value == null ? '' : value)
+      .trim()
+      .toLowerCase()
+      .replace(/-blueprint$/, '')
+  }
+
+  function normalizeStewardValue(value) {
+    var v = String(value == null ? '' : value).trim()
+    if (!v) return ''
+    if (/^blueprint:/i.test(v)) return 'blueprint:' + normalizeBlueprintName(v.slice(10))
+    v = v
+      .replace(/^\[\[|\]\]$/g, '')
+      .replace(/^@/, '')
+      .trim()
+    return v.toLowerCase()
+  }
+
+  function stewardValuesOf(user) {
+    if (!user) return []
+    var raw = user.stewardOf
+    if (raw === undefined) raw = user.steward_of
+    if (raw === undefined && user.fields) raw = user.fields.steward_of
+    if (Array.isArray(raw)) return raw.map(String)
+    if (typeof raw === 'string' && raw.trim()) return [raw]
+    return []
+  }
+
+  function usernameOfUser(user) {
+    if (typeof user === 'string') return user.trim()
+    if (!user) return ''
+    var name =
+      user.username || user.slug || (user.fields && user.fields.slug) || user.id || ''
+    return String(name).trim()
+  }
+
+  function usersAtStewardAddress(users, candidate) {
+    var list = Array.isArray(users) ? users : consoleUsers
+    var wanted = normalizeStewardValue(candidate)
+    if (!wanted) return []
+    var out = []
+    list.forEach(function (user) {
+      var hit = stewardValuesOf(user).some(function (value) {
+        return normalizeStewardValue(value) === wanted
+      })
+      if (!hit) return
+      var name = usernameOfUser(user)
+      if (name && out.indexOf(name) === -1) out.push(name)
+    })
+    return out
+  }
+
+  function payloadElementsOf(payload) {
+    if (Array.isArray(payload)) return payload
+    if (payload && Array.isArray(payload.elements)) return payload.elements
+    if (payload && payload.model && Array.isArray(payload.model.elements))
+      return payload.model.elements
+    return consoleElements
+  }
+
+  function payloadMetaOf(payload) {
+    if (payload && isObject(payload.meta)) return payload.meta
+    if (payload && payload.model && isObject(payload.model.meta)) return payload.model.meta
+    return consoleMeta
+  }
+
+  function payloadSchemaOf(payload) {
+    if (payload && isObject(payload.schema)) return payload.schema
+    if (payload && payload.model && isObject(payload.model.schema)) return payload.model.schema
+    return consoleSchema
+  }
+
+  function modelRecordIn(meta, modelId) {
+    var models = Array.isArray(meta && meta.models) ? meta.models : []
+    var want = String(modelId || '').trim().toLowerCase()
+    if (!want) return null
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i]
+      if (m && String(m.id || '').trim().toLowerCase() === want) return m
+    }
+    return null
+  }
+
+  function modelAddressChainOf(modelId) {
+    var id = String(modelId || '').trim().toLowerCase()
+    if (!id) return []
+    var out = [id]
+    var rest = id
+    while (rest.lastIndexOf('/') > 0) {
+      rest = rest.slice(0, rest.lastIndexOf('/'))
+      out.push(rest)
+    }
+    return out
+  }
+
+  function blueprintForModelId(modelId, meta, elements) {
+    var rec = modelRecordIn(meta, modelId)
+    if (rec) {
+      var raw = rec.blueprint || rec.family
+      if (raw) return normalizeBlueprintName(raw)
+    }
+    var want = String(modelId || '').trim().toLowerCase()
+    var list = Array.isArray(elements) ? elements : []
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i]
+      if (!el || elementModelIdOf(el).toLowerCase() !== want) continue
+      if (el.blueprint) return normalizeBlueprintName(el.blueprint)
+    }
+    return ''
+  }
+
+  function blueprintForConcept(conceptName, schema) {
+    var concepts = Array.isArray(schema && schema.concepts) ? schema.concepts : []
+    var want = String(conceptName || '').trim().toLowerCase()
+    if (!want) return ''
+    for (var i = 0; i < concepts.length; i++) {
+      var c = concepts[i]
+      if (!c || String(c.name || '').toLowerCase() !== want) continue
+      var raw = c.blueprint || (c.declaredBy && c.declaredBy.family) || c.family
+      if (raw) return normalizeBlueprintName(raw)
+    }
+    return ''
+  }
+
+  function distributedBlueprintFor(modelId, meta, schema, elements) {
+    var address = String(modelId || '').trim().toLowerCase()
+    var concepts = Array.isArray(schema && schema.concepts) ? schema.concepts : []
+    var found = []
+    concepts.forEach(function (concept) {
+      if (!concept) return
+      var storage = concept.storage
+      var distributed = false
+      if (storage) {
+        if (typeof storage === 'string') distributed = /distribut/i.test(storage)
+        else
+          distributed =
+            storage.mode === 'distributed' ||
+            storage.kind === 'distributed' ||
+            storage.storage === 'distributed'
+      }
+      if (!distributed) return
+      var bp = normalizeBlueprintName(
+        concept.blueprint || (concept.declaredBy && concept.declaredBy.family) || concept.family,
+      )
+      if (!bp) return
+      found.push({ blueprint: bp, concept: concept })
+    })
+    if (found.length === 1) return found[0].blueprint
+    if (found.length > 1) {
+      for (var i = 0; i < found.length; i++) {
+        var entry = found[i]
+        var conceptSlug = String(entry.concept.name || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+        var placement =
+          entry.concept.storage && typeof entry.concept.storage === 'object'
+            ? String(entry.concept.storage.placement || '')
+            : ''
+        var folder = placement.replace(/^\/+/, '').split(/[/{]/)[0].toLowerCase()
+        if (
+          (conceptSlug && address.indexOf(conceptSlug) !== -1) ||
+          (entry.blueprint && address.indexOf(entry.blueprint) !== -1) ||
+          (folder && address.indexOf(folder) !== -1)
+        )
+          return entry.blueprint
+      }
+    }
+    var models = Array.isArray(meta && meta.models) ? meta.models : []
+    var instances = []
+    models.forEach(function (m) {
+      if (!m) return
+      var storage = m.storage
+      var isInstance =
+        storage &&
+        typeof storage === 'object' &&
+        (storage.kind === 'instance' || storage.slug || storage.mode === 'distributed')
+      if (!isInstance) return
+      var bp = normalizeBlueprintName(m.blueprint || m.family)
+      if (bp) instances.push({ blueprint: bp, model: m })
+    })
+    if (instances.length) {
+      var parentPrefix =
+        address.lastIndexOf('/') > 0 ? address.slice(0, address.lastIndexOf('/')) : ''
+      for (var j = 0; j < instances.length; j++) {
+        var inst = instances[j]
+        var id = String(inst.model.id || '').toLowerCase()
+        if (id === address) return inst.blueprint
+        if (
+          parentPrefix &&
+          (id.indexOf(parentPrefix + '/') === 0 ||
+            (inst.model.storage && String(inst.model.storage.container || '').toLowerCase() === parentPrefix))
+        )
+          return inst.blueprint
+      }
+      var uniq = []
+      instances.forEach(function (x) {
+        if (uniq.indexOf(x.blueprint) === -1) uniq.push(x.blueprint)
+      })
+      if (uniq.length === 1) return uniq[0]
+    }
+    var list = Array.isArray(elements) ? elements : []
+    for (var k = 0; k < list.length; k++) {
+      var el = list[k]
+      if (!el || elementModelIdOf(el).toLowerCase() !== address) continue
+      if (el.blueprint) return normalizeBlueprintName(el.blueprint)
+      if (el.concept) {
+        var byConcept = blueprintForConcept(el.concept, schema)
+        if (byConcept) return byConcept
+      }
+    }
+    return ''
+  }
+
+  function modelStewardsFor(modelId, users, meta, schema, elements) {
+    var chain = modelAddressChainOf(modelId)
+    for (var i = 0; i < chain.length; i++) {
+      var hit = usersAtStewardAddress(users, chain[i])
+      if (hit.length) return hit
+    }
+    var bp = blueprintForModelId(modelId, meta, elements)
+    if (!bp) bp = distributedBlueprintFor(modelId, meta, schema, elements)
+    if (bp) {
+      var bpHit = usersAtStewardAddress(users, 'blueprint:' + bp)
+      if (bpHit.length) return bpHit
+    }
+    return []
+  }
+
+  function parentRefsOf(el) {
+    var refs = []
+    function push(value) {
+      if (typeof value === 'string' && value.trim()) refs.push(value.trim())
+    }
+    if (!el) return refs
+    push(el.parentSlug)
+    push(el.parentId)
+    if (typeof el.parent === 'string') push(el.parent)
+    var fields = isObject(el.fields) ? el.fields : {}
+    push(fields.parent)
+    var rels = Array.isArray(el.relations) ? el.relations : []
+    rels.forEach(function (r) {
+      if (r && String(r.field || '').toLowerCase() === 'parent') push(r.target || r.targetLabel)
+    })
+    return refs
+  }
+
+  function resolveElementRef(ref, owner, elements) {
+    var raw = String(ref || '').trim()
+    if (!raw) return null
+    var cleaned = cleanRefValue(raw)
+    var rawLower = raw.replace(/^\[\[|\]\]$/g, '').replace(/^@/, '').toLowerCase()
+    var cleanLower = cleaned.toLowerCase()
+    var ownerModel = elementModelIdOf(owner).toLowerCase()
+    var list = Array.isArray(elements) ? elements : []
+    var i
+    for (i = 0; i < list.length; i++) {
+      var e = list[i]
+      if (!e) continue
+      var addr = elementAddressOf(e)
+      if (addr && (addr === rawLower || addr === ownerModel + '@' + cleanLower)) return e
+      if (String(e.id || '').toLowerCase() === rawLower) return e
+    }
+    for (i = 0; i < list.length; i++) {
+      var same = list[i]
+      if (!same) continue
+      if (ownerModel && elementModelIdOf(same).toLowerCase() !== ownerModel) continue
+      var slug = elementSlugOf(same).toLowerCase()
+      if (slug && (slug === cleanLower || slug === rawLower)) return same
+      if (String(same.name || '').toLowerCase() === cleaned.toLowerCase()) return same
+    }
+    return null
+  }
+
+  function normalizeParentRefToAddress(ref, el) {
+    var raw = String(ref || '').trim()
+    if (!raw) return ''
+    var at = raw.indexOf('@')
+    if (at > 0) {
+      return (
+        raw.slice(0, at).trim().toLowerCase() +
+        '@' +
+        raw
+          .slice(at + 1)
+          .split('&')[0]
+          .trim()
+          .toLowerCase()
+      )
+    }
+    var cleaned = cleanRefValue(raw)
+    if (!cleaned) return ''
+    var model = elementModelIdOf(el).toLowerCase()
+    return model ? model + '@' + cleaned.toLowerCase() : cleaned.toLowerCase()
+  }
+
+  function ancestorAddressesOf(el, elements) {
+    var out = []
+    var seen = {}
+    var own = elementAddressOf(el)
+    if (own) seen[own] = true
+    function add(address) {
+      var key = normalizeStewardValue(address)
+      if (!key || seen[key]) return
+      seen[key] = true
+      out.push(key)
+    }
+    var explicit = Array.isArray(el && el.parentChain)
+      ? el.parentChain
+      : Array.isArray(el && el.ancestors)
+        ? el.ancestors
+        : null
+    if (explicit) {
+      explicit.forEach(function (ref) {
+        var resolved = resolveElementRef(ref, el, elements)
+        add(resolved ? elementAddressOf(resolved) : normalizeParentRefToAddress(ref, el))
+      })
+      return out
+    }
+    var current = el
+    var guard = 0
+    while (current && guard++ < 64) {
+      var refs = parentRefsOf(current)
+      if (!refs.length) break
+      var parent = resolveElementRef(refs[0], current, elements)
+      if (parent) {
+        var address = elementAddressOf(parent)
+        if (!address || seen[address]) break
+        add(address)
+        current = parent
+      } else {
+        add(normalizeParentRefToAddress(refs[0], current))
+        break
+      }
+    }
+    return out
+  }
+
+  function elementBlueprintName(el, meta, elements, schema) {
+    if (el && el.blueprint) return normalizeBlueprintName(el.blueprint)
+    var modelId = elementModelIdOf(el)
+    var byModel = blueprintForModelId(modelId, meta, elements)
+    if (byModel) return byModel
+    if (el && el.concept) {
+      var byConcept = blueprintForConcept(el.concept, schema)
+      if (byConcept) return byConcept
+    }
+    return distributedBlueprintFor(modelId, meta, schema, elements)
+  }
+
+  function stewardsOf(el, users, elements) {
+    if (!el) return []
+    var list = Array.isArray(users) ? users : consoleUsers
+    var all = Array.isArray(elements) ? elements : consoleElements
+    var meta = consoleMeta
+    var schema = consoleSchema
+    var candidates = []
+    var seen = {}
+    function add(address) {
+      var key = normalizeStewardValue(address)
+      if (!key || seen[key]) return
+      seen[key] = true
+      candidates.push(address)
+    }
+    add(elementAddressOf(el))
+    ancestorAddressesOf(el, all).forEach(add)
+    modelAddressChainOf(elementModelIdOf(el)).forEach(add)
+    var bp = elementBlueprintName(el, meta, all, schema)
+    if (bp) add('blueprint:' + bp)
+    for (var i = 0; i < candidates.length; i++) {
+      var hit = usersAtStewardAddress(list, candidates[i])
+      if (hit.length) return hit
+    }
+    return []
+  }
+
+  function findElementByTarget(elements, modelPart, unit) {
+    var mdl = String(modelPart || '').trim().toLowerCase()
+    var u = String(unit || '').trim().replace(/^@/, '').toLowerCase()
+    if (!u) return null
+    var list = Array.isArray(elements) ? elements : []
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i]
+      if (!el) continue
+      var elModel = elementModelIdOf(el).toLowerCase()
+      if (mdl && elModel && elModel !== mdl) continue
+      var slug = elementSlugOf(el).toLowerCase()
+      var id = String(el.id || '').toLowerCase()
+      if (slug && slug === u) return el
+      if (id && (id === u || id === mdl + '@' + u)) return el
+      if (String(el.name || '').toLowerCase() === u) return el
+    }
+    return null
+  }
+
+  /**
+   * Stewards of the deepest existing node a change target addresses (#1637). A change
+   * that creates an element or a model names a node the payload does not hold yet: its
+   * parent element, then the model, then the model's or distributed concept's blueprint
+   * still answer.
+   */
+  function stewardsOfAddress(address, users, payload) {
+    var raw = String(address == null ? '' : address).trim()
+    if (!raw) return []
+    var list = Array.isArray(users) ? users : consoleUsers
+    if (/^blueprint:/i.test(raw)) return usersAtStewardAddress(list, raw)
+    var elements = payloadElementsOf(payload)
+    var meta = payloadMetaOf(payload)
+    var schema = payloadSchemaOf(payload)
+    var at = raw.indexOf('@')
+    if (at > 0) {
+      var modelPart = raw.slice(0, at).trim()
+      var unitRaw = raw.slice(at + 1).trim()
+      var unit = unitRaw.split('&')[0].trim()
+      var existing = findElementByTarget(elements, modelPart, unit)
+      if (!existing && unitRaw !== unit) existing = findElementByTarget(elements, modelPart, unitRaw)
+      if (existing) return stewardsOfForContext(existing, list, elements, meta, schema)
+      var parentPath = unit
+      while (parentPath.indexOf('/') !== -1) {
+        parentPath = parentPath.slice(0, parentPath.lastIndexOf('/'))
+        var parent =
+          findElementByTarget(elements, modelPart, parentPath) ||
+          findElementByTarget(
+            elements,
+            modelPart,
+            parentPath.slice(parentPath.lastIndexOf('/') + 1),
+          )
+        if (parent) return stewardsOfForContext(parent, list, elements, meta, schema)
+      }
+      return modelStewardsFor(modelPart, list, meta, schema, elements)
+    }
+    return modelStewardsFor(raw, list, meta, schema, elements)
+  }
+
+  function stewardsOfForContext(el, list, elements, meta, schema) {
+    if (!el) return []
+    var candidates = []
+    var seen = {}
+    function add(address) {
+      var key = normalizeStewardValue(address)
+      if (!key || seen[key]) return
+      seen[key] = true
+      candidates.push(address)
+    }
+    add(elementAddressOf(el))
+    ancestorAddressesOf(el, elements).forEach(add)
+    modelAddressChainOf(elementModelIdOf(el)).forEach(add)
+    var bp = elementBlueprintName(el, meta, elements, schema)
+    if (bp) add('blueprint:' + bp)
+    for (var i = 0; i < candidates.length; i++) {
+      var hit = usersAtStewardAddress(list, candidates[i])
+      if (hit.length) return hit
+    }
+    return []
+  }
+
+  function hashParam(doc, name) {
+    var hash = String((doc && doc.location && doc.location.hash) || '').replace(/^#/, '')
+    var parts = hash.split('&')
+    if (parts[0] && parts[0].indexOf('=') === -1) parts.shift()
+    try {
+      return new URLSearchParams(parts.join('&')).get(name)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Once per boot: who the users are, which domaiNN the identity belongs to (a scoped
+   * console shares its domaiNN's), the #user= deep link, and the datalist every reviewer
+   * input points at. The deep link is read here only: tab navigation rebuilds the hash.
+   */
+  function installConsoleIdentity(doc, meta, elements, schema) {
+    consoleUsers = usersOf(elements)
+    consoleElements = Array.isArray(elements) ? elements : []
+    consoleMeta = isObject(meta) ? meta : null
+    if (schema !== undefined) consoleSchema = isObject(schema) ? schema : null
+    var domainId = String((meta && meta.domainId) || '').trim()
+    identityScope = domainId ? domainId.split('::')[0] : ''
+    memoryReviewerName = ''
+    var linked = hashParam(doc, 'user')
+    if (linked && linked.trim()) setReviewerName(linked.trim())
+    if (!doc || !doc.body) return
+    var list = doc.getElementById('nn-users-list')
+    if (!consoleUsers.length) {
+      if (list) list.remove()
+      return
+    }
+    if (!list) {
+      list = doc.createElement('datalist')
+      list.id = 'nn-users-list'
+      doc.body.appendChild(list)
+    }
+    list.innerHTML = ''
+    consoleUsers.forEach(function (u) {
+      var opt = doc.createElement('option')
+      opt.setAttribute('value', u.username)
+      opt.textContent = u.name
+      list.appendChild(opt)
+    })
+  }
+
+  /** Points a reviewer input at the users list when the domaiNN declares users. */
+  function offerUsers(input) {
+    if (input && consoleUsers.length) input.setAttribute('list', 'nn-users-list')
+    return input
+  }
+
   function getReviewerName() {
     var store = null
     try {
       store = safeLocalStorage()
       if (store) {
-        var stored = store.getItem(REVIEWER_STORAGE_KEY)
+        var stored = store.getItem(reviewerStorageKey())
         if (stored && typeof stored === 'string' && stored.trim()) {
           var trimmed = stored.trim()
           return trimmed.toLowerCase() === DEFAULT_REVIEWER_NAME ? DEFAULT_REVIEWER_NAME : trimmed
@@ -16190,7 +16925,7 @@ if (typeof window !== 'undefined') {
     try {
       var store = safeLocalStorage()
       if (store) {
-        store.setItem(REVIEWER_STORAGE_KEY, val)
+        store.setItem(reviewerStorageKey(), val)
         return val
       }
     } catch {
@@ -16232,7 +16967,7 @@ if (typeof window !== 'undefined') {
         '<button class="nn-export-btn" data-nn="reviewer-cancel" type="button">Cancel</button>' +
         '<button class="nn-export-btn nn-export-primary" data-nn="reviewer-confirm" type="button">Send</button>' +
         '</footer>'
-      var input = dialog.querySelector('[data-nn="reviewer-name"]')
+      var input = offerUsers(dialog.querySelector('[data-nn="reviewer-name"]'))
       var error = dialog.querySelector('[data-nn="reviewer-error"]')
       var settled = false
       function finish(result) {
@@ -16891,6 +17626,39 @@ if (typeof window !== 'undefined') {
       var mEl = elHaystack.indexOf(opVal) !== -1
       return isNeg ? !mEl : mEl
     }
+    if (key === 'author') {
+      if (String(el.concept || '').toLowerCase() !== 'change') return isNeg
+      var authorRaw = getElementFieldValue(el, 'author')
+      var authorText = normalizedPartyValue(authorRaw)
+      var wantedAuthors = opVal
+        .split('|')
+        .map(function (s) {
+          return s.trim().toLowerCase()
+        })
+        .filter(Boolean)
+      var mAuthor = wantedAuthors.indexOf(authorText) !== -1
+      return isNeg ? !mAuthor : mAuthor
+    }
+    if (key === 'pending') {
+      var wantedPendings = opVal
+        .split('|')
+        .map(function (s) {
+          return normalizedPartyValue(s)
+        })
+        .filter(Boolean)
+      var mPending = wantedPendings.some(function (name) {
+        return isPendingChangeFor(el, name) || isPendingRunFor(el, name)
+      })
+      return isNeg ? !mPending : mPending
+    }
+    if (key === 'steward') {
+      var stewardNames = stewardsOf(el, consoleUsers, consoleElements)
+      var wantedSteward = opVal.trim().toLowerCase()
+      var mSteward = stewardNames.some(function (name) {
+        return String(name).toLowerCase() === wantedSteward
+      })
+      return isNeg ? !mSteward : mSteward
+    }
     if (key === 'is') {
       var isMatch = false
       if (opVal === 'draft') isMatch = !!draftsById[el.id]
@@ -17018,6 +17786,163 @@ if (typeof window !== 'undefined') {
         })
       })
     })
+  }
+
+  // ---- "My content" filter clause (#1637) ------------------------------
+  // The toggle adds one OR clause to the query: units the chosen user stewards
+  // plus Change elements they authored (and, once exported, their pending
+  // work). It is ordinary query text, so the active-pills row shows it and the
+  // filter runs through the same evaluator.
+  var MY_CONTENT_OPERATOR_KEYS = ['steward', 'author', 'pending']
+
+  function myContentOperatorKey(atom) {
+    if (!atom || atom.type !== 'operator') return ''
+    return String(atom.key || '').replace(/^[!-]/, '').toLowerCase()
+  }
+
+  function isMyContentAtom(atom, username) {
+    if (!atom || atom.type !== 'operator') return false
+    var key = myContentOperatorKey(atom)
+    if (MY_CONTENT_OPERATOR_KEYS.indexOf(key) === -1) return false
+    var val = String(atom.val || '').trim().toLowerCase()
+    if (!val) return false
+    if (username && val !== String(username).trim().toLowerCase()) return false
+    return true
+  }
+
+  function isMyContentGroup(group, username) {
+    if (!Array.isArray(group) || !group.length) return false
+    var values = {}
+    for (var i = 0; i < group.length; i++) {
+      if (!isMyContentAtom(group[i], username)) return false
+      values[String(group[i].val || '').trim().toLowerCase()] = true
+    }
+    return Object.keys(values).length === 1
+  }
+
+  function myContentClauseFor(username) {
+    var u = String(username || '').trim().toLowerCase()
+    if (!u) return ''
+    return '(steward:' + u + ' OR author:' + u + ' OR pending:' + u + ')'
+  }
+
+  function normalizedPartyValue(raw) {
+    var text = String(raw == null ? '' : raw).trim()
+    var colon = text.indexOf(':')
+    if (colon > 0) text = text.slice(colon + 1).trim()
+    return text.toLowerCase()
+  }
+
+  function isPendingChangeFor(el, username) {
+    if (!el) return false
+    if (String(el.concept || '').toLowerCase() !== 'change') return false
+    var statusRaw = getElementFieldValue(el, 'status')
+    if (statusRaw == null && el.status != null) statusRaw = el.status
+    var status = String(statusRaw || 'proposed')
+      .trim()
+      .toLowerCase()
+    if (status !== 'proposed') return false
+    var target = getElementFieldValue(el, 'target')
+    if (target == null || target === '') return false
+    var stewards = stewardsOfAddress(String(target), consoleUsers, {
+      elements: consoleElements,
+      meta: consoleMeta,
+      schema: consoleSchema,
+    })
+    // add_model targets a document that does not exist yet: only the change names its bluepriNNt.
+    var newBlueprint = getElementFieldValue(el, 'blueprint_name')
+    if (!stewards.length && newBlueprint)
+      stewards = usersAtStewardAddress(consoleUsers, 'blueprint:' + String(newBlueprint).trim())
+    return stewards.some(function (name) {
+      return String(name).toLowerCase() === username
+    })
+  }
+
+  function runIdentifiersOf(el) {
+    var out = []
+    function add(value) {
+      var s = String(value == null ? '' : value).trim().toLowerCase()
+      if (!s) return
+      if (out.indexOf(s) === -1) out.push(s)
+      if (s.indexOf('/') !== -1) {
+        var tail = s.slice(s.lastIndexOf('/') + 1)
+        if (tail && out.indexOf(tail) === -1) out.push(tail)
+      }
+    }
+    add(elementSlugOf(el))
+    add(elementModelIdOf(el))
+    add(el && el.modelId)
+    add(el && el.slug)
+    return out
+  }
+
+  function isPendingRunFor(el, username) {
+    if (!el) return false
+    if (String(el.concept || '').toLowerCase() !== 'procedure run') return false
+    if (el.lifecycle && el.lifecycle.terminal === true) return false
+    var runIds = runIdentifiersOf(el)
+    if (!runIds.length) return false
+    var list = Array.isArray(consoleElements) ? consoleElements : []
+    return list.some(function (change) {
+      if (!change || String(change.concept || '').toLowerCase() !== 'change') return false
+      var author = normalizedPartyValue(getElementFieldValue(change, 'author'))
+      if (!author || author !== username) return false
+      var runRef = getElementFieldValue(change, 'run')
+      if (runRef == null || runRef === '') return false
+      var refId = String(runRef).trim().toLowerCase()
+      var at = refId.indexOf('@')
+      if (at > 0) refId = refId.slice(0, at)
+      if (refId.indexOf('/') !== -1) refId = refId.slice(refId.lastIndexOf('/') + 1)
+      return Boolean(refId) && runIds.indexOf(refId) !== -1
+    })
+  }
+
+  function serializeMyContentGroups(groups) {
+    return (Array.isArray(groups) ? groups : [])
+      .map(function (group) {
+        var terms = group.map(function (atom) {
+          return atom.raw || formatFacetToken(atom.key, atom.val)
+        })
+        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+      })
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  function queryHasMyContent(query, username) {
+    var parsed = parseFilterQuery(query)
+    return parsed.groups.some(function (group) {
+      return isMyContentGroup(group, username)
+    })
+  }
+
+  function withMyContent(query, username) {
+    var current = String(query == null ? '' : query).trim()
+    var u = String(username == null ? '' : username).trim().toLowerCase()
+    if (!u) return current
+    if (queryHasMyContent(current, u)) return current
+    var clause = myContentClauseFor(u)
+    return current ? current + ' ' + clause : clause
+  }
+
+  function withoutMyContent(query) {
+    var raw = String(query == null ? '' : query).trim()
+    if (!raw) return ''
+    var parsed = parseFilterQuery(raw)
+    var kept = parsed.groups.filter(function (group) {
+      return !isMyContentGroup(group, '')
+    })
+    if (kept.length === parsed.groups.length) return raw
+    return serializeMyContentGroups(kept)
+  }
+
+  function chosenUserNow() {
+    return userNamed(getReviewerName())
+  }
+
+  function chosenUsernameNow() {
+    var chosen = chosenUserNow()
+    return chosen && chosen.username ? String(chosen.username).toLowerCase() : ''
   }
 
   // ---- Generic tree / sequence helpers (DOM-free, concept-agnostic) ----
@@ -17398,6 +18323,7 @@ if (typeof window !== 'undefined') {
     var input = doc.createElement('input')
     input.className = 'nn-reviewer-name'
     input.type = 'text'
+    offerUsers(input)
     input.setAttribute('aria-label', 'Reviewer name')
     var current = getReviewerName()
     // Nudge: the default is a SHARED pseudonym, so several reviewers would collapse
@@ -17408,12 +18334,24 @@ if (typeof window !== 'undefined') {
     }
     input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
     input.placeholder = DEFAULT_REVIEWER_NAME
+    var avatarSlot = doc.createElement('span')
+    avatarSlot.className = 'nn-reviewer-avatar'
+    function syncAvatar() {
+      avatarSlot.innerHTML = ''
+      var chosen = userNamed(getReviewerName())
+      if (chosen) avatarSlot.appendChild(renderAvatar(doc, chosen, 18))
+    }
     input.addEventListener('change', function () {
       setReviewerName(input.value)
       input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
+      syncAvatar()
+      var st = doc.__nnConsoleState || activeState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
     })
     chip.appendChild(label)
     chip.appendChild(input)
+    chip.appendChild(avatarSlot)
+    syncAvatar()
     return chip
   }
 
@@ -19487,7 +20425,33 @@ if (typeof window !== 'undefined') {
       host.appendChild(rWrap)
     }
 
-    // 6. Clear filters button if any filter is active
+    // 6. My content toggle (#1637): visible only when the chosen reviewer is a
+    // domaiNN user. On adds the clause `(steward:<me> OR author:<me>)` to the
+    // query itself, so the active-pills row shows it like any other filter.
+    var myUsername = chosenUsernameNow()
+    var myOn = !!myUsername && queryHasMyContent(activeQuery || '', myUsername)
+    var hiddenByMyContent = 0
+    if (myOn) {
+      var withoutMyQuery = withoutMyContent(activeQuery || '')
+      var withoutMyCount = filterElements(elements, withoutMyQuery, filterCtx).length
+      hiddenByMyContent = Math.max(0, withoutMyCount - matchedCount)
+    }
+    if (myUsername) {
+      var myBtn = el('button', 'nn-facet-btn' + (myOn ? ' active' : ''), 'My content')
+      myBtn.type = 'button'
+      myBtn.setAttribute('data-nn-my-content-toggle', 'true')
+      myBtn.setAttribute('aria-pressed', myOn ? 'true' : 'false')
+      myBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var next = myOn
+          ? withoutMyContent(activeQuery || '')
+          : withMyContent(activeQuery || '', myUsername)
+        emitQuery(next)
+      })
+      host.appendChild(myBtn)
+    }
+
+    // 7. Clear filters button if any filter is active
     if (activeQuery) {
       var clearBtn = el(
         'button',
@@ -19509,6 +20473,41 @@ if (typeof window !== 'undefined') {
         host.appendChild(fallbackSort)
       }
       host.appendChild(buildCopyLinkButton())
+    }
+
+    // Banner for My content (#1637): always visible while the filter is on, with
+    // the count of matches it removed and a one-click Show all.
+    var oldMyBar = doc.getElementById ? doc.getElementById('nn-my-content-bar') : null
+    if (oldMyBar && oldMyBar.parentNode) oldMyBar.parentNode.removeChild(oldMyBar)
+    if (myOn) {
+      var myBar = el('div', 'nn-my-content-bar')
+      myBar.id = 'nn-my-content-bar'
+      myBar.setAttribute('data-nn-my-content-bar', 'true')
+      var myBanner = el('div', 'nn-my-content-banner')
+      myBanner.setAttribute('data-nn-my-content-banner', 'true')
+      myBanner.setAttribute('role', 'status')
+      myBanner.appendChild(el('span', 'nn-my-content-banner-text', 'Showing only your content'))
+      myBanner.appendChild(el('span', 'nn-my-content-sep', ' \u00b7 '))
+      var myShowAll = el('button', 'nn-my-content-show-all', 'Show all')
+      myShowAll.type = 'button'
+      myShowAll.setAttribute('data-nn-my-content-show-all', 'true')
+      myShowAll.addEventListener('click', function (e) {
+        e.stopPropagation()
+        emitQuery(withoutMyContent(activeQuery || ''))
+      })
+      myBanner.appendChild(myShowAll)
+      myBar.appendChild(myBanner)
+      var hiddenCount = el(
+        'span',
+        'nn-my-content-hidden',
+        hiddenByMyContent +
+          (hiddenByMyContent === 1 ? ' result hidden by My content' : ' results hidden by My content'),
+      )
+      hiddenCount.setAttribute('data-nn-my-content-hidden', 'true')
+      hiddenCount.setAttribute('data-count', String(hiddenByMyContent))
+      myBar.appendChild(hiddenCount)
+      var myBarMount = toolbarZone || (host && host.parentNode) || doc.body
+      if (myBarMount) myBarMount.appendChild(myBar)
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
@@ -20383,6 +21382,49 @@ if (typeof window !== 'undefined') {
       empty.appendChild(why)
     }
 
+    var myChosen = chosenUsernameNow()
+    if (myChosen && queryHasMyContent(q, myChosen)) {
+      var withoutMyStateQuery = withoutMyContent(q)
+      var withoutMyStateCount = filterElements(
+        universe,
+        withoutMyStateQuery,
+        filterCtx,
+      ).length
+      if (withoutMyStateCount > 0) {
+        var hiddenNote = el(
+          'div',
+          'nn-element-empty-hidden',
+          withoutMyStateCount +
+            (withoutMyStateCount === 1
+              ? ' result hidden by My content.'
+              : ' results hidden by My content.'),
+        )
+        hiddenNote.setAttribute('data-nn-my-content-hidden-note', 'true')
+        empty.appendChild(hiddenNote)
+      }
+    }
+
+    // Pending runs read the change log: without an exported changes history no
+    // run can be called pending, and the view says so instead of guessing.
+    var pendingRequested = parseFilterQuery(q).operators.some(function (op) {
+      return String(op.key || '').replace(/^[!-]/, '').toLowerCase() === 'pending'
+    })
+    if (pendingRequested) {
+      var scoped = Array.isArray(consoleElements) && consoleElements.length ? consoleElements : universe
+      var hasChanges = scoped.some(function (e) {
+        return e && String(e.concept || '').toLowerCase() === 'change'
+      })
+      if (!hasChanges) {
+        var noHistory = el(
+          'div',
+          'nn-element-empty-no-history',
+          'This export carries no changes, so no run is pending.',
+        )
+        noHistory.setAttribute('data-nn-pending-no-history', 'true')
+        empty.appendChild(noHistory)
+      }
+    }
+
     if (q && typeof onQueryChange === 'function') {
       var parsed = parseFilterQuery(q)
       var actions = el('div', 'nn-element-empty-actions')
@@ -20938,6 +21980,24 @@ if (typeof window !== 'undefined') {
         })
       }
 
+      var cardStewards = stewardsOf(element, consoleUsers, elements)
+        .map(function (name) {
+          return userNamed(name)
+        })
+        .filter(Boolean)
+      if (cardStewards.length) {
+        fields.push({
+          name: 'Steward',
+          value: cardStewards
+            .map(function (u) {
+              return String(u.name || u.username || '')
+            })
+            .join(', '),
+          type: 'party',
+          party: { users: cardStewards },
+        })
+      }
+
       var card = UI.ElementCard(
         {
           id: element.id,
@@ -20984,6 +22044,8 @@ if (typeof window !== 'undefined') {
             var target = refs && isObject(refs[String(refId)]) ? refs[String(refId)] : null
             if (target) renderRefDialog(doc, target)
           },
+          userOf: userNamed,
+          renderAvatar: renderAvatar,
           // A custom sheet for this concept takes the body of the card (never its head):
           // the folded card keeps the exact look it always had, and the generic rows
           // become the sheet's last tab.
@@ -25996,6 +27058,8 @@ if (typeof window !== 'undefined') {
               },
               onGoTo: goTo,
               onCitation: openSource,
+              userOf: userNamed,
+              renderAvatar: renderAvatar,
             },
           ),
         )
@@ -26019,7 +27083,7 @@ if (typeof window !== 'undefined') {
       applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
       var history = UI.ChangeHistory(
         { changes: changes, byId: byId },
-        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource },
+        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource, userOf: userNamed, renderAvatar: renderAvatar },
       )
       if (history && history.children.length > 0) {
         applied.appendChild(history)
@@ -28495,6 +29559,7 @@ if (typeof window !== 'undefined') {
       })
     }
 
+    offerUsers(modal.querySelector('[data-nn="identifier"]'))
     root.appendChild(modal)
 
     // Single-header layout: the feedback controls live inside the top navbar
@@ -31119,6 +32184,8 @@ if (typeof window !== 'undefined') {
         },
       },
     )
+    var identity = buildNavbarIdentity(active)
+    if (identity) target.appendChild(identity)
     if (actionsEl) {
       // Save Changes and the domaiNN folder are ONE section: saving needs a folder, and the
       // folder row only means something as the second half of the save. They are wrapped in
@@ -31184,6 +32251,40 @@ if (typeof window !== 'undefined') {
       : ''
   }
 
+  // The identity a person sees top right (#1637): the chosen user's avatar beside a field
+  // that offers the domaiNN users and still takes free text. The header chip lives in
+  // #nn-feedback-banner, which the shell hides, so this is the visible one. Only a domaiNN
+  // that declares users gets it; every other console keeps the field inside the menu.
+  function buildNavbarIdentity(doc) {
+    if (!doc || !consoleUsers.length) return null
+    var box = doc.createElement('label')
+    box.className = 'nn-navbar-identity'
+    box.setAttribute('data-nn', 'navbar-identity')
+    box.setAttribute('title', 'Who is reviewing: pick a user of this domaiNN or type a name')
+    var input = offerUsers(doc.createElement('input'))
+    input.type = 'text'
+    input.className = 'nn-navbar-identity-input'
+    input.setAttribute('aria-label', 'Your user')
+    input.placeholder = 'Who are you?'
+    function paint() {
+      var name = getReviewerName()
+      input.value = name === DEFAULT_REVIEWER_NAME ? '' : name
+      var old = box.querySelector('.nn-avatar')
+      if (old) old.remove()
+      var user = input.value ? userNamed(input.value) : null
+      if (user) box.insertBefore(renderAvatar(doc, user, 22), input)
+    }
+    input.addEventListener('change', function () {
+      setReviewerName(input.value)
+      paint()
+      var st = doc.__nnConsoleState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    })
+    box.appendChild(input)
+    paint()
+    return box
+  }
+
   // The inline field the menu renders above Save: one place to sign, next to the item
   // that needs the signature. It writes the same stored identifier the header chip and the
   // Review dialog read, so the three never disagree.
@@ -31203,6 +32304,7 @@ if (typeof window !== 'undefined') {
     input.className = 'nn-actions-menu-reviewer-input'
     input.type = 'text'
     input.setAttribute('data-nn', 'reviewer-menu-input')
+    offerUsers(input)
     input.setAttribute('aria-label', 'Reviewer identifier')
     input.placeholder = 'your name'
     var current = getReviewerName()
@@ -31554,6 +32656,7 @@ if (typeof window !== 'undefined') {
     // console exported without the index slot falls back to the elements it
     // already holds, addressed the compact way (`<model-id>@<slug>`).
     var elements = Array.isArray(model.elements) ? model.elements : []
+    installConsoleIdentity(active, meta, elements, schema)
     var payloadCollections = isObject(model.collections) ? model.collections : {}
     if (!Object.keys(payloadCollections).length)
       payloadCollections = collectionsFromElements(elements, meta)
@@ -32100,6 +33203,12 @@ if (typeof window !== 'undefined') {
     if (!initialQuery && uiState && uiState.searchQuery) {
       initialQuery = String(uiState.searchQuery)
     }
+    // A deep link may turn My content on for this session (#1637): read once at
+    // boot, never persisted. The filter is an ordinary query clause.
+    if (!scopedView && hashParam(active, 'mine') === '1') {
+      var linkedMineUser = chosenUsernameNow()
+      if (linkedMineUser) initialQuery = withMyContent(initialQuery, linkedMineUser)
+    }
 
     var searchBox = active.getElementById('nn-search')
     if (searchBox && initialQuery) {
@@ -32243,6 +33352,11 @@ if (typeof window !== 'undefined') {
         schema: schema,
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
+        userOf: userNamed,
+        renderAvatar: renderAvatar,
+        stewardsOf: function (element) {
+          return stewardsOf(element, consoleUsers, consoleElements)
+        },
         onDraftsChanged: refreshDraftCounts,
         // Change C: clicking a change's evidence opens the in-domain unit it points
         // at, or the citation dialog when it is an external file.
@@ -32617,6 +33731,11 @@ if (typeof window !== 'undefined') {
     draftStoreId: draftStoreId,
     getReviewerName: getReviewerName,
     setReviewerName: setReviewerName,
+    usersOf: usersOf,
+    userNamed: userNamed,
+    renderAvatar: renderAvatar,
+    stewardsOf: stewardsOf,
+    stewardsOfAddress: stewardsOfAddress,
     parseConfig: parseConfig,
     hasNeed: hasNeed,
     parseSlots: parseSlots,
