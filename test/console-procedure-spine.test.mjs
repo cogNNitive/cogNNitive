@@ -267,6 +267,37 @@ describe('procedure spine view', () => {
   })
 
   describe('C2: artifact badges', () => {
+    it('shows resolved run inputs and recorded artifact values on the selected step', () => {
+      const { entry, payload } = payloadOf(TRIAGE)
+      entry.graph.steps.fast.inputs = ['{model}', 'inbox-messages']
+      entry.graph.steps.fast.outputs = ['inbox-messages']
+      const run = {
+        ...RUN,
+        params: { model: 'sales' },
+        state: {
+          ...RUN.state,
+          artifacts: { 'inbox-messages': { status: 'validated', value: 'notes.md', kind: 'file' } },
+        },
+      }
+      entry.runs = [run]
+      stepper.mountRunSheet({
+        doc,
+        container,
+        unitData: { id: 'r1@r1', slug: 'r1', concept: 'Procedure Run', fields: {} },
+        payload,
+        viewData: { entry, run },
+      })
+      const input = stepCard().querySelector('[data-proc-artifact-row="inputs"]')
+      assert.match(input.textContent, /model.*sales/i)
+      assert.match(input.textContent, /validated.*notes\.md/i)
+      assert.ok(input.querySelector('[data-nn-component="ku-unit"]'))
+      assert.match(
+        container.querySelector('.ptv-run-artifacts').textContent,
+        /Inbox Messages.*validated.*notes\.md/i,
+      )
+      input.querySelector('[data-proc-artifact="inbox-messages"]').click()
+      assert.equal(opened[0].run, 'r1')
+    })
     it('opens the artifact element in the Navigator', () => {
       mountDefinition(TRIAGE)
       const chip = stepCard().querySelector('[data-proc-artifact="inbox-messages"]')
