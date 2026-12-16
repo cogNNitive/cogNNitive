@@ -289,7 +289,7 @@ describe('Universal Explorer Sort dropdown', () => {
     const sortBtn = document.getElementById('nn-sort-btn')
     assert.match(sortBtn.textContent, /Sort: rank/)
 
-    const clearBtn = sortBtn.querySelector('.nn-facet-clear')
+    const clearBtn = document.querySelector('.nn-sort-dropdown .nn-facet-clear')
     assert.ok(clearBtn, 'clear sort button present')
     click(clearBtn)
     assert.equal(
