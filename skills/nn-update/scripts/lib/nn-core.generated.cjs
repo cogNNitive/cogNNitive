@@ -8608,7 +8608,7 @@ description:: domaiNN-relative path of a small PNG, JPEG, GIF or WebP image (at 
 concept:: User
 type:: select
 multiple:: true
-description:: The parts of the domaiNN this user curates. Each value is a kNNowledge document id, an element address (document@slug) or blueprint:<name>. A unit's stewards are the users who list its nearest node on its containment chain: the element, its ancestor elements, its document, then the document's bluepriNNt. References and matrices are not containment.
+description:: The parts of the domaiNN this user curates. Each value is a kNNowledge document id (its file name without _NN.md, exactly as change targets write it, e.g. Acme_projects), an element address (Acme_projects@phase-1) or blueprint:<name>. A unit's stewards are the users who list its nearest node on its containment chain: the element, its ancestor elements, its document, then the document's bluepriNNt. References and matrices are not containment.
 
 # Users Blueprint
 
