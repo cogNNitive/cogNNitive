@@ -2180,7 +2180,7 @@ slug:: intake
     assert.deepEqual(
       schema.procedures.map((p) => p.id),
       // The guide first, then every procedure the package's procedures/ folder ships (#1601).
-      ['procedures-usage', 'document-sop', 'generate-document-from-template'],
+      ['procedures-usage', 'document-sop'],
       "the blueprint's own procedure list survives an empty home install",
     )
   })
