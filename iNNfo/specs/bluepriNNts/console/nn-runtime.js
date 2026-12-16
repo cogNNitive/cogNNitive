@@ -837,6 +837,9 @@
     // together, exactly as the card draws the edge.
     var pairAt = key === 'field' ? opVal.indexOf('|') : -1
     if (pairAt > 0) {
+      // `opVal` is already `<field>|<target>` (key is `field`). parseFilterQuery
+      // lowercases the whole value; matchesRelationPair compares the field half
+      // case-insensitively and resolves the target through relationTargetMatches.
       var pairMatch = matchesRelationPair(el, opVal)
       return isNeg ? !pairMatch : pairMatch
     }

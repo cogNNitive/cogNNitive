@@ -440,6 +440,11 @@ describe('ScopeFilterBar Row 2 — Tags popover, Fields (has:/!has:/refs), Lifec
       'field:owner|@alice',
       'reference selection emits canonical field:<rel>|@<slug>',
     )
+    assert.match(
+      document.querySelector('#nn-filter-scope [data-nn-filter-count]').textContent,
+      /2\s*\/\s*5/,
+      'the selected reference target actually narrows the result set to the two owner edges',
+    )
 
     // Now test Is empty toggle
     const fieldsWrap2 = document.querySelector('#nn-filter-facets [data-facet="fields"]')
