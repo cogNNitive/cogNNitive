@@ -540,7 +540,7 @@
   }
 
   /** Artifact names in a labeled row: what a step reads or writes, with no run to report on. */
-  function artifactNamesRow(doc, artifacts, openArtifact) {
+  function artifactNamesRow(doc, artifacts, openArtifact, values, runState) {
     return function (hostEl, label, slugs) {
       if (!Array.isArray(slugs) || !slugs.length) return
       var row = makeNode(doc, 'div', 'proc-artifact-row')
@@ -548,6 +548,15 @@
       row.appendChild(makeNode(doc, 'div', 'proc-artifact-row-label', label))
       var list = makeNode(doc, 'div', 'proc-artifact-list')
       slugs.forEach(function (slug) {
+        var slot = /^\{([^{}]+)\}$/.exec(slug)
+        if (slot) {
+          var value = values && values[slot[1]]
+          var parameter = makeNode(doc, 'span', 'proc-artifact')
+          parameter.setAttribute('data-proc-parameter', slot[1])
+          parameter.textContent = slot[1] + ': ' + (value || 'Not provided')
+          list.appendChild(parameter)
+          return
+        }
         var open = typeof openArtifact === 'function' ? openArtifact(slug) : null
         var chip = makeNode(doc, open ? 'button' : 'div', 'proc-artifact')
         chip.setAttribute('data-proc-artifact', slug)
@@ -557,9 +566,23 @@
           chip.setAttribute('title', 'Open this artifact in the Navigator')
           chip.addEventListener('click', open)
         }
-        chip.appendChild(
-          makeNode(doc, 'span', 'proc-artifact-name', (artifacts[slug] || {}).name || slug),
-        )
+        var ui = GLOBAL.nnUI
+        if (ui && typeof ui.Ku === 'function') {
+          var ku = ui.Ku('element', { id: slug, label: (artifacts[slug] || {}).name || slug, concept: 'Artifact' }, { doc: doc })
+          var more = ku.querySelector('[data-ku-more]')
+          var actions = ku.querySelector('.nn-ku-actions')
+          if (more) more.remove()
+          if (actions) actions.remove()
+          chip.appendChild(ku)
+        } else {
+          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-name', (artifacts[slug] || {}).name || slug))
+        }
+        var recorded = runState && runState.artifacts && runState.artifacts[slug]
+        if (recorded) {
+          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-state', [recorded.status || 'recorded', recorded.value].filter(Boolean).join(' · ')))
+        } else if (runState) {
+          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-state', 'Not recorded'))
+        }
         list.appendChild(chip)
       })
       row.appendChild(list)
@@ -749,7 +772,7 @@
     var calls = callFact(doc, o)
     if (calls) facts.appendChild(calls)
     var artifactRow =
-      o.artifactRow || artifactNamesRow(doc, o.artifacts || {}, o.openArtifact)
+      o.artifactRow || artifactNamesRow(doc, o.artifacts || {}, o.openArtifact, vals, o.runState)
     artifactRow(facts, 'Inputs', step.inputs)
     artifactRow(facts, 'Outputs', step.outputs)
     if (facts.children.length) node.appendChild(facts)
@@ -871,12 +894,13 @@
       model: model,
       description: element.description,
       values: (ctx.viewData && ctx.viewData.values) || {},
+      runState: ctx.viewData && ctx.viewData.runState,
       onSelectStep: (ctx.viewData && ctx.viewData.onSelectStep) || null,
       openArtifact: function (slug) {
         var artifact = artifactElementOf(model, found.file, slug)
         return artifact
           ? function () {
-              navigateToElementInConsole(doc, model, artifact)
+              navigateToElementInConsole(doc, model, artifact, ctx.viewData && ctx.viewData.runId ? { run: ctx.viewData.runId } : null)
             }
           : null
       },
@@ -5619,7 +5643,7 @@
         payload: {
           schema: schema,
           model: model,
-          viewData: { step: { values: values, onSelectStep: onSelect } },
+          viewData: { step: { values: values, onSelectStep: onSelect, runState: state, runId: run && run.id } },
         },
       })
       if (!sheet) return null
@@ -7468,6 +7492,19 @@
       actions.appendChild(toggle)
       bar.appendChild(actions)
       root.appendChild(bar)
+
+      var recordedArtifacts = state && state.artifacts ? Object.keys(state.artifacts) : []
+      if (recordedArtifacts.length) {
+        var overview = makeNode(doc, 'section', 'ptv-run-artifacts')
+        overview.setAttribute('aria-label', 'Artifacts in this run')
+        artifactNamesRow(doc, entry.graph.artifacts || {}, function (slug) {
+          var artifact = artifactElementOf(model, entry.file, slug)
+          return artifact ? function () {
+            navigateToElementInConsole(doc, model, artifact, { run: run.id })
+          } : null
+        }, slotValuesOf(run), state)(overview, 'Artifacts in this run', recordedArtifacts)
+        root.appendChild(overview)
+      }
 
       renderFlowWorkspace(root, state)
     }
