@@ -2111,7 +2111,9 @@ export function embedUserAvatars(root, elements, warn = writeExportWarning) {
     const skip = (why) => warn(`avatar of user "${who}" not embedded: ${why} (${path})`)
     const abs = insideRoot(root, path)
     if (!abs) {
-      skip(existsSync(resolve(root, path)) ? 'outside the domaiNN' : 'missing or outside the domaiNN')
+      skip(
+        existsSync(resolve(root, path)) ? 'outside the domaiNN' : 'missing or outside the domaiNN',
+      )
       continue
     }
     let size
