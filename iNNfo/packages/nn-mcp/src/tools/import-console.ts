@@ -472,6 +472,9 @@ export async function importConsole(
   }
   runStarts.length = 0
   runStarts.push(...uniqueStarts)
+  const provisionalRuns = new Set(
+    changeDrafts.filter(isStepRequest).map((d) => text(d['knowledge_id'])).filter((id): id is string => !!id),
+  )
   const wouldStart = runStarts.map(({ procedure, params, run, path }) => ({
     procedure,
     ...(params ? { params } : {}),
@@ -621,7 +624,7 @@ export async function importConsole(
     }
   }
 
-  // 4. Apply, consume, start: one console regeneration at the end, through the shared path.
+  // 4. Create runs needed by their draft requests, apply and consume, then start other runs.
   let applyStatus: string | undefined
   let appliedCount: number | undefined
   let applyFailure: ToolError | undefined
@@ -633,6 +636,54 @@ export async function importConsole(
     root,
     async () => {
       const createdModels: string[] = []
+      const startRequestedRun = async (r: RunStartDraft): Promise<void> => {
+        const res = await procedureStart(root, {
+          procedure: r.procedure,
+          params: r.params ?? {},
+          ...(r.run ? { run: r.run } : {}),
+          ...(r.path ? { path: r.path } : {}),
+          actor: author,
+        })
+        if (
+          !res.ok &&
+          res.code === 'RUN_EXISTS' &&
+          r.run &&
+          (derivedRuns.has(r.run) || changesetRuns.has(r.run) || provisionalRuns.has(r.run))
+        ) {
+          // The run id was derived from this very draft or came from a persistent direct-save
+          // changeset in changes/: if that run exists for the same procedure, treat replay as
+          // already_started rather than failing every later import.
+          const existing = await readRun(root, r.run)
+          if (
+            existing.ok &&
+            (derivedRuns.has(r.run) ||
+              (procedureIdOf(existing.run.procedure) === procedureIdOf(r.procedure) &&
+                Object.entries(r.params ?? {}).every(
+                  ([key, value]) => JSON.stringify(existing.run.params[key]) === JSON.stringify(value),
+                )))
+          ) {
+            started.push({ procedure: r.procedure, run: r.run, ok: true, already_started: true })
+            return
+          }
+        }
+        if (res.ok) {
+          started.push({ procedure: r.procedure, run: res.run, ok: true })
+          createdModels.push(res.run)
+        } else
+          started.push({
+            procedure: r.procedure,
+            ...(r.run ? { run: r.run } : {}),
+            ok: false,
+            code: res.code,
+            detail: res.detail,
+          })
+      }
+      for (const r of runStarts.filter((item) => item.run && provisionalRuns.has(item.run))) await startRequestedRun(r)
+      const failedProvisional = started.find((item) => item.run && provisionalRuns.has(item.run) && !item.ok)
+      if (failedProvisional) {
+        applyFailure = fail('APPLY_FAILED', `The requested run ${failedProvisional.run} could not be started; its answers were not applied.`, { run: failedProvisional.run, reason: failedProvisional.code })
+        return { success: false }
+      }
       if (changeset) {
         const applied = await applyChange(root, changeset)
         applyStatus = applied.status
@@ -664,45 +715,7 @@ export async function importConsole(
         }
         readyToFinish.push(...(await runsReadyToFinish(root, requests)))
       }
-      for (const r of runStarts) {
-        const res = await procedureStart(root, {
-          procedure: r.procedure,
-          params: r.params ?? {},
-          ...(r.run ? { run: r.run } : {}),
-          ...(r.path ? { path: r.path } : {}),
-          actor: author,
-        })
-        if (
-          !res.ok &&
-          res.code === 'RUN_EXISTS' &&
-          r.run &&
-          (derivedRuns.has(r.run) || changesetRuns.has(r.run))
-        ) {
-          // The run id was derived from this very draft or came from a persistent direct-save
-          // changeset in changes/: if that run exists for the same procedure, treat replay as
-          // already_started rather than failing every later import.
-          const existing = await readRun(root, r.run)
-          if (
-            existing.ok &&
-            (derivedRuns.has(r.run) ||
-              procedureIdOf(existing.run.procedure) === procedureIdOf(r.procedure))
-          ) {
-            started.push({ procedure: r.procedure, run: r.run, ok: true, already_started: true })
-            continue
-          }
-        }
-        if (res.ok) {
-          started.push({ procedure: r.procedure, run: res.run, ok: true })
-          createdModels.push(res.run)
-        } else
-          started.push({
-            procedure: r.procedure,
-            ...(r.run ? { run: r.run } : {}),
-            ok: false,
-            code: res.code,
-            detail: res.detail,
-          })
-      }
+      for (const r of runStarts.filter((item) => !item.run || !provisionalRuns.has(item.run))) await startRequestedRun(r)
       for (const dup of duplicateStarts) {
         if (dup.run && started.some((s) => s.ok && s.run === dup.run)) {
           started.push({ procedure: dup.procedure, run: dup.run, ok: true, already_started: true })
