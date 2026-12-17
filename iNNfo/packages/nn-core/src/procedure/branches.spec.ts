@@ -150,6 +150,30 @@ describe('design lints', () => {
     expect(codes(g)).toContain('UNLABELLED_BRANCH')
   })
 
+  describe('HUMAN_ARTIFACT_BRANCH', () => {
+    const tail =
+      '\n\n## NN Step: B\nslug:: b\n\n## NN Step: C\nslug:: c\n\n# NN Artifact\n## NN Artifact: X\nslug:: x\n\n## NN Artifact: Y\nslug:: y\n'
+    const step = (head: string, next: string) =>
+      `## NN Step: A\nslug:: a\n${head}output:: [@x, @y]\nnext:: ${next}${tail}`
+
+    it('refuses a human step that branches on artifact guards', () => {
+      const g = graphOf(step('executor:: human\n', '[@x validated → @b, @y validated → @c]'))
+      const d = g.diagnostics.find((x) => x.code === 'HUMAN_ARTIFACT_BRANCH')
+      expect(d).toMatchObject({ severity: 'error', step: 'a' })
+      expect(d!.detail).toContain('next:: [@<artifact> validated → @<step>')
+    })
+
+    it('allows an agent step with the same artifact guards', () => {
+      const g = graphOf(step('executor:: agent\n', '[@x validated → @b, @y validated → @c]'))
+      expect(codes(g)).not.toContain('HUMAN_ARTIFACT_BRANCH')
+    })
+
+    it('allows a human step whose branches are outcomes', () => {
+      const g = graphOf(step('executor:: human\n', '[yes → @b, no → @c]'))
+      expect(codes(g)).not.toContain('HUMAN_ARTIFACT_BRANCH')
+    })
+  })
+
   it('warns when two edges of one step accept the same outcome', () => {
     const g = graphOf(
       '## NN Step: A\nslug:: a\nstep_type:: decision\nnext:: [ok → @b, ok → @c]\n\n## NN Step: B\nslug:: b\n\n## NN Step: C\nslug:: c\n',

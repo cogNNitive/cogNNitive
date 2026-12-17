@@ -543,6 +543,23 @@ function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
         })
     }
 
+    if (step.executor === 'human' && step.edges.length > 1) {
+      const guarded = step.edges.filter((e) => e.guard.kind === 'artifact')
+      if (guarded.length > 0) {
+        const list = guarded
+          .map(
+            (e) => `@${e.guard.kind === 'artifact' ? e.guard.artifact : ''} validated → @${e.to}`,
+          )
+          .join(', ')
+        out.push({
+          code: 'HUMAN_ARTIFACT_BRANCH',
+          severity: 'error',
+          step: slug,
+          detail: `Step "${slug}" is done by a person but branches on artifact guards (${list}); a person's step cannot wait for validation to pick its route. Give it one next:: to a step an agent or processor runs, and branch there: next:: [@<artifact> validated → @<step>, ...]. A choice the person makes is an outcome: next:: [<outcome> → @<step>, ...].`,
+        })
+      }
+    }
+
     const tokens = new Map<string, number>()
     for (const edge of step.edges)
       if (edge.guard.kind === 'outcome')

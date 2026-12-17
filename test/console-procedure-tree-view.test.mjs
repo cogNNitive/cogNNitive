@@ -374,9 +374,11 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
       ['Approve → Publish', 'Decline → Rework'],
     )
     container.querySelector('[data-ptv-run]').click()
-    assert.deepEqual(proposed, [
-      { kind: 'run_start', procedure: 'procedures/review_procedures_NN.md', params: {} },
-    ])
+    assert.equal(proposed.length, 1)
+    assert.equal(proposed[0].kind, 'run_start')
+    assert.equal(proposed[0].procedure, 'procedures/review_procedures_NN.md')
+    assert.deepEqual(proposed[0].params, {})
+    assert.match(proposed[0].run, /^local-[a-z0-9-]+$/)
   })
 
   it('derives the Procedure sheet Overview contract from the step graph, with no header fields', () => {

@@ -933,10 +933,10 @@
     dialog.setAttribute('data-proc-send-handoff', '')
     dialog.setAttribute('role', 'dialog')
     dialog.setAttribute('aria-modal', 'true')
-    dialog.setAttribute('aria-label', 'Send your answer to continue')
+    dialog.setAttribute('aria-label', 'Send your changes to continue')
     var titleId = 'proc-send-dialog-title'
     var head = makeNode(doc, 'div', 'nn-edit-modal-head')
-    var title = makeNode(doc, 'h2', null, 'Send your answer to continue')
+    var title = makeNode(doc, 'h2', null, 'Send your changes to continue')
     title.id = titleId
     dialog.setAttribute('aria-labelledby', titleId)
     head.appendChild(title)
@@ -950,7 +950,7 @@
     var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
     var lead =
       opts.lead ||
-      'The next step is handled by the agent. Your changes and requests are ready to hand over in one file: copy the changeset and paste it to your AI assistant, or download it and attach it to your message.'
+      'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
     body.appendChild(makeNode(doc, 'p', null, lead))
     var summary = null
     if (rt && typeof rt.pendingSummary === 'function') {
@@ -1044,6 +1044,26 @@
       }
     })
     actions.appendChild(download)
+
+    var discard = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Discard changes')
+    discard.type = 'button'
+    discard.setAttribute('data-proc-send-discard', '')
+    discard.addEventListener('click', function () {
+      var state = doc.__nnConsoleState
+      var store = state && state.store
+      if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
+        status.textContent = 'Discard is not available in this console.'
+        return
+      }
+      var drafts = store.drafts()
+      if (!drafts.length) { status.textContent = 'Nothing is pending to discard.'; return }
+      if (host && typeof host.confirm === 'function' && !host.confirm('Discard all ' + drafts.length + ' unsent changes and actions? This cannot be undone.')) return
+      store.clearDrafts(drafts.map(function (d) { return d.id }).filter(Boolean))
+      delete doc.__nnSheetDrafts
+      dismiss()
+      if (typeof state.refreshUi === 'function') state.refreshUi()
+    })
+    actions.appendChild(discard)
 
     if (rt && typeof rt.sendPending === 'function') {
       var sendFile = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Send console file')
@@ -3470,14 +3490,33 @@
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: send your previous answer'))
+      handoff.appendChild(make('strong', null, 'Next action: send your changes'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Preview only: the Runner has not confirmed the previous answer. Use Send in the header to write the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
+          'Your human task is complete. Send your changes to the people responsible for this domain or its cogNNitive administrator before the agent or processor continues. You can copy the changeset, download it, or send the console file. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
+      var lead =
+        'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
+      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes to send')
+      reviewLink.href = '#send-changes'
+      reviewLink.setAttribute('data-proc-preview-send-link', '')
+      reviewLink.setAttribute('aria-haspopup', 'dialog')
+      reviewLink.addEventListener('click', function (event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        openSendHandoff(card.ownerDocument, host, { lead: lead })
+      })
+      handoff.appendChild(reviewLink)
+      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Choose how to send')
+      sendButton.type = 'button'
+      sendButton.setAttribute('data-proc-preview-send-button', '')
+      sendButton.setAttribute('aria-haspopup', 'dialog')
+      sendButton.addEventListener('click', function () {
+        openSendHandoff(card.ownerDocument, host, { lead: lead })
+      })
+      handoff.appendChild(sendButton)
       card.appendChild(handoff)
     }
 
@@ -4229,7 +4268,12 @@
           })[0]
         : edges.length === 1 ? edges[0] : null
       var next = edge && stepsOf(active)[edge.to]
-      var handoff = action === 'complete' && isHumanStep(stepsOf(active)[step]) && next && isSystemStep(next)
+      // The person's turn ends when the run moves to an agent or processor, and when their step
+      // closes the walk: either way the agent continues only once the changes are sent.
+      var handoff =
+        action === 'complete' &&
+        isHumanStep(stepsOf(active)[step]) &&
+        (!edges.length || (next && isSystemStep(next)))
       selectedStep = null
       savedNote = null
       render()
@@ -4523,7 +4567,9 @@
       // A manual step not started yet is answered in one go: the start travels with the answer.
       var startFirst =
         askable.indexOf('start') !== -1 &&
-        (outcomeChoices(state).length > 1 || (stepDef.stepType === 'task' && targets.length <= 1))
+        (outcomeChoices(state).length > 1 ||
+          ((!stepDef.stepType || stepDef.stepType === 'task' || stepDef.stepType === 'decision') &&
+            targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
       var choices = completes ? outcomeChoices(state) : []
       // The completion waits for every required deliverable: these buttons stay disabled
@@ -5588,6 +5634,13 @@
    * Shared 3-column Spine + Step List + Selected Step Panel used by both the Procedure
    * custom sheet (definition mode) and the Procedure Run custom sheet (run mode).
    */
+  /** The last step the run walked, for a run with no current step (closed, or projected to its end). */
+  function lastWalkedOf(state, steps) {
+    var path = (state && Array.isArray(state.path) && state.path) || []
+    for (var i = path.length - 1; i >= 0; i--) if (steps[path[i]]) return path[i]
+    return null
+  }
+
   function renderSpineWorkspace(opts) {
     var doc = opts.doc
     var host = (doc && doc.defaultView) || GLOBAL
@@ -5859,7 +5912,9 @@
     var focus =
       selected && steps[selected]
         ? selected
-        : (state && state.currentStep && steps[state.currentStep] ? state.currentStep : order[0])
+        : state && state.currentStep && steps[state.currentStep]
+          ? state.currentStep
+          : lastWalkedOf(state, steps) || order[0]
 
     order.forEach(function (slug, i) {
       var step = steps[slug]
@@ -5915,6 +5970,11 @@
         }
       } else {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
+      }
+      if (run && st === 'done') {
+        var doneMark = makeNode(doc, 'span', 'ptv-done-mark', '\u2713')
+        doneMark.setAttribute('aria-label', 'done')
+        nameWrap.appendChild(doneMark)
       }
       if (isCurrent) {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'))
@@ -6176,17 +6236,31 @@
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
+      var slots = Array.isArray(entry.slots) ? entry.slots : []
+      var missingSlots = slots.filter(function (slot) {
+        return slot && slot.required && slot.default === undefined
+      })
+      if (missingSlots.length) {
+        noticeText = 'This procedure needs start values. Open it from Procedures and provide the required values there.'
+        render()
+        return
+      }
+      var params = {}
+      slots.forEach(function (slot) {
+        if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
+      })
       try {
-        store.propose({ kind: 'run_start', procedure: path, params: {} })
-        noticeText =
-          'Run requested for ' +
-          (unit.name || spineShortProcName(file) || path) +
-          '. Press Send to record the request.'
+        var id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+        store.propose({ kind: 'run_start', procedure: path, params: params, run: id })
+        noticeText = ''
       } catch (err) {
         noticeText =
           'Could not request the run: ' + (err && err.message ? err.message : String(err))
       }
       render()
+      if (!noticeText && isSystemStep(entry.graph.steps[entry.graph.start])) {
+        openSendHandoff(doc, host, { drafts: store.drafts() })
+      }
     }
 
     function makeRunButton() {
@@ -6394,6 +6468,32 @@
         renderOverview(root)
         return
       }
+      var file = sheetProcedurePath(entry.file || unit.modelFile || '')
+      var drafts = store && typeof store.drafts === 'function' ? store.drafts() : []
+      var localStart = drafts.slice().reverse().find(function (d) {
+        return d && d.kind === 'run_start' && d.run && d.procedure === file &&
+          !(entry.runs || []).some(function (r) { return r.id === d.run })
+      })
+      if (localStart) {
+        var core = sheetResolveCore(doc)
+        var runModel = { state: 'open', seq: 1, procedure: file, defRev: entry.graph.defRev, params: localStart.params || {}, steps: {}, artifacts: {}, inputs: {} }
+        var state = core && core.project({ graph: entry.graph, model: runModel }, [], { defRev: entry.graph.defRev })
+        if (state) {
+          var provisional = { id: localStart.run, seq: 1, defRev: entry.graph.defRev, params: localStart.params || {}, model: runModel, state: state, requests: {}, provisional: true }
+          var firstHuman = isHumanStep(entry.graph.steps[entry.graph.start])
+          var notice = makeNode(doc, 'div', 'ptv-notice', firstHuman
+            ? 'Procedure Run prepared locally. You can complete your first task now. Your work will be sent when the next participant needs it.'
+            : 'Procedure Run prepared locally. Send the request to the domain team or cogNNitive administrator to start the first task.')
+          notice.setAttribute('role', 'status')
+          root.appendChild(notice)
+          root.appendChild(makeNode(doc, 'h3', 'ptv-overview-heading', 'Procedure Run'))
+          var runPanel = makeNode(doc, 'div', 'ptv-provisional-run')
+          root.appendChild(runPanel)
+          mountRunSheet({ doc: doc, container: runPanel, payload: page, unitData: { name: localStart.run, fields: {} }, viewData: { entry: entry, run: provisional }, store: store })
+          return
+        }
+        noticeText = 'This console cannot prepare the run locally. Send the start request to the domain administrator.'
+      }
       var stepCount = Object.keys(entry.graph.steps || {}).length
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
@@ -6440,7 +6540,7 @@
    * Custom sheet for `Procedure Run` (`runs/assets/console-sheet-procedure-run.js`).
    * Renders the same 3-column spine/list/step anatomy enriched with live draft projection
    * (`nnProcedureCore`), Your Turn response controls (decisions, deliverables, wait/fail, handoff),
-   * `Dim untaken` toggle, and run facts.
+   * untaken steps always dimmed, and run facts.
    */
   function mountRunSheet(ctx) {
     var doc = ctx.doc || ctx.container.ownerDocument
@@ -6458,6 +6558,7 @@
     var run = found ? found.run : null
 
     var selectedStep = viewData.focusStep || null
+    // Untaken steps are always dimmed: a toggle for it was noise on every run sheet.
     var dimOff = true
     var activeCardTab = 'summary'
     var actionError = ''
@@ -7047,7 +7148,12 @@
           })[0]
         : nextTargets.length === 1 ? nextTargets[0] : null
       var nextStep = selectedEdge && stepsMap()[selectedEdge.to]
-      var needsHandoff = action === 'complete' && isHumanStep(stepsMap()[step]) && nextStep && isSystemStep(nextStep)
+      // The person's turn ends when the run moves to an agent or processor, and when their step
+      // closes the walk: either way the agent continues only once the changes are sent.
+      var needsHandoff =
+        action === 'complete' &&
+        isHumanStep(stepsMap()[step]) &&
+        (!nextTargets.length || (nextStep && isSystemStep(nextStep)))
       selectedStep = null
       render()
       if (needsHandoff)
@@ -7188,7 +7294,7 @@
       var startFirst =
         askable.indexOf('start') !== -1 &&
         (choices.length > 0 ||
-          ((step.stepType === 'task' || step.stepType === 'decision') && targets.length <= 1))
+          ((!step.stepType || step.stepType === 'task' || step.stepType === 'decision') && targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
       // A human step that fills fields always shows its editors on the person's turn: the
       // fills belong to the person answering the step, including a decision whose outcomes
@@ -7593,7 +7699,7 @@
             doc,
             'span',
             null,
-            'Showing this execution with your unsent draft answers applied. Press Send to share them.',
+            'Showing your locally saved answers. Continue with any remaining human tasks; send them when work passes to the next participant.',
           ),
         )
         if (store && typeof store.remove === 'function') {
@@ -7754,19 +7860,6 @@
       if (metaParts.length) titleWrap.appendChild(makeNode(doc, 'div', 'ptv-sheet-meta', metaParts.join(' · ')))
       bar.appendChild(titleWrap)
 
-      var actions = makeNode(doc, 'div', 'ptv-sheet-actions')
-      var toggle = makeNode(doc, 'label', 'ptv-check')
-      var cb = doc.createElement('input')
-      cb.type = 'checkbox'
-      cb.checked = dimOff
-      cb.addEventListener('change', function () {
-        dimOff = cb.checked
-        render()
-      })
-      toggle.appendChild(cb)
-      toggle.appendChild(doc.createTextNode('Dim untaken'))
-      actions.appendChild(toggle)
-      bar.appendChild(actions)
       root.appendChild(bar)
 
       var recordedArtifacts = state && state.artifacts ? Object.keys(state.artifacts) : []

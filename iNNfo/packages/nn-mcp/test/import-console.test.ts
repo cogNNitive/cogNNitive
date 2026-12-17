@@ -148,6 +148,36 @@ async function runSeq(run: string): Promise<number> {
 }
 
 describe('import_console', SLOW, () => {
+  it('starts a provisional run before importing its first human request and replays safely', async () => {
+    const file = await savedConsole([
+      runStartDraft(),
+      requestDraft('fb-003', 'r2', 'q-001', { action: 'start', step: 'draft', base_seq: 1 }),
+      requestDraft('fb-004', 'r2', 'q-002', {
+        action: 'complete',
+        step: 'draft',
+        base_seq: 1,
+        requested_outputs: JSON.stringify({ 'draft-doc': { text: 'Brief from the person' } }),
+      }),
+    ])
+    const first = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(first.runs_started).toEqual([expect.objectContaining({ run: 'r2', ok: true })])
+    expect(first.requests).toEqual([
+      expect.objectContaining({ run: 'r2', status: 'done' }),
+      expect.objectContaining({ run: 'r2', status: 'done' }),
+    ])
+    expect(ok(await procedureState(root, { run: 'r2' })).state.currentStep).toBe('review')
+    expect(
+      await readFile(join(root, 'runs', 'r2', 'outputs', 'draft-doc', 'draft-doc.md'), 'utf-8'),
+    ).toBe('Brief from the person')
+    const again = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(again.runs_started).toEqual([
+      expect.objectContaining({ run: 'r2', already_started: true }),
+    ])
+    expect(again.requests).toEqual([
+      expect.objectContaining({ run: 'r2', status: 'duplicate' }),
+      expect.objectContaining({ run: 'r2', status: 'duplicate' }),
+    ])
+  })
   it('reads the domaiNN console itself when path is omitted', async () => {
     // A save writes the console file the person opened, in place, so the domain's own
     // console is the source: "the document is updated, import the changes" needs no path.
