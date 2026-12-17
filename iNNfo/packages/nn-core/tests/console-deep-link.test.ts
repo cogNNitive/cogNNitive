@@ -1,9 +1,8 @@
 // @vitest-environment node
 //
-// SCS S1.3: working element deep links. A `#el-<model-qualified id>` hash opens
-// that element's card, revealing it with a notice when the current filter hides it
-// without replacing the active filter. An unknown id is a no-op, and a view-scoped
-// console does nothing.
+// SCS S1.3: canonical `#<address>` deep links open the addressed knowledge unit
+// directly in Navigator, preserving active search parameters after `?`. An
+// unknown address reports cleanly, and a view-scoped console ignores it.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -65,7 +64,7 @@ function searchBox(): HTMLInputElement {
   return env.document.getElementById('nn-search') as HTMLInputElement
 }
 
-describe('console deep links (#el-<id>)', () => {
+describe('console deep links (#<address>)', () => {
   beforeEach(() => {
     controllers = []
     env.setup(readFileSync(shellPath, 'utf8'))
@@ -78,43 +77,53 @@ describe('console deep links (#el-<id>)', () => {
     env.teardown()
   })
 
-  it('opens the linked card on boot', () => {
+  it('opens the linked element in Navigator on boot', () => {
     renderShell()
-    env.window.history.replaceState(null, '', '#el-vehicle-ecto-1')
+    env.window.history.replaceState(null, '', '#ghostbusters-model@vehicle-ecto-1')
     boot()
-    const card = env.document.getElementById('el-vehicle-ecto-1')
+    expect((env.document as any).__nnConsoleState.tabs.current()).toBe('navigator')
+    const card = env.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
     expect(card).not.toBeNull()
-    expect(card!.getAttribute('data-open')).toBe('true')
-    expect(env.document.getElementById('el-threat-slimer')!.getAttribute('data-open')).toBe('false')
+    expect(card!.getAttribute('data-element-id')).toBe('vehicle-ecto-1')
+    expect(card!.querySelector('.nn-card-path')?.textContent).toBe(
+      'ghostbusters-model@vehicle-ecto-1',
+    )
+    expect(env.window.location.hash).toBe('#ghostbusters-model@vehicle-ecto-1')
   })
 
-  it('reveals the linked element without replacing the active filter', () => {
+  it('preserves active search filters passed after ? when navigating to #<address>', () => {
     renderShell()
     boot()
     searchBox().value = 'concept:ParanormalThreat'
     searchBox().dispatchEvent(new env.window.Event('input', { bubbles: true }))
-    expect(env.document.getElementById('el-vehicle-ecto-1')).toBeNull()
 
-    env.window.history.replaceState(null, '', '#el-vehicle-ecto-1')
+    env.window.history.replaceState(
+      null,
+      '',
+      '#ghostbusters-model@vehicle-ecto-1?q=concept:ParanormalThreat',
+    )
     env.window.dispatchEvent(new env.window.Event('hashchange'))
 
     expect(searchBox().value).toBe('concept:ParanormalThreat')
-    const card = env.document.getElementById('el-vehicle-ecto-1')
+    expect((env.document as any).__nnConsoleState.tabs.current()).toBe('navigator')
+    const card = env.document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
     expect(card).not.toBeNull()
-    expect(card!.getAttribute('data-open')).toBe('true')
-    expect(env.document.body.textContent).toMatch(/outside.*filter/i)
+    expect(card!.getAttribute('data-element-id')).toBe('vehicle-ecto-1')
   })
 
-  it('is a no-op for an unknown id', () => {
+  it('reports cleanly for an unknown address', () => {
     renderShell()
-    env.window.history.replaceState(null, '', '#el-does-not-exist')
+    env.window.history.replaceState(null, '', '#ghostbusters-model@does-not-exist')
     expect(() => boot()).not.toThrow()
-    expect(env.document.querySelector('[data-open="true"]')).toBeNull()
+    expect((env.document as any).__nnConsoleState.tabs.current()).toBe('navigator')
+    expect(env.document.querySelector('#nn-tab-navigator')?.textContent).toMatch(
+      /Element not found/,
+    )
   })
 
   it('is a no-op in a view-scoped console', () => {
     renderShell(buildModel({ consoleScope: { view: 'timeline', label: 'Timeline' } }))
-    env.window.history.replaceState(null, '', '#el-vehicle-ecto-1')
+    env.window.history.replaceState(null, '', '#ghostbusters-model@vehicle-ecto-1')
     expect(() => boot()).not.toThrow()
   })
 })
