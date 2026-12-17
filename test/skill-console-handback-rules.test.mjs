@@ -45,7 +45,7 @@ test('nn-innfo imports an attached console and always links the console it asks 
 
 test('nn-console names the hand-back menu as it is and carries the same hard rules', () => {
   const text = skill('nn-console')
-  assert.match(text, /\*\*Save to changes\/\*\*/)
+  assert.match(text, /\*\*Save Changes\*\*/)
   assert.match(text, /file:\/\/\/…\/domaiNN_console\.html/)
   assert.match(text, /Never name a button or menu entry you have not verified/)
   assert.match(text, /read with `import_console`, never by parsing its HTML/)

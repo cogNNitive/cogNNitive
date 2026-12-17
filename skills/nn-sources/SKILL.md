@@ -2,7 +2,7 @@
 name: nn-sources
 description: "Bootstrap projects, scan raw documents, normalize them into citable sources with mandatory sidecar provenance, and record every artifact through a `produce_artifact` change. Includes document ingestion, format conversion (txt, md, csv, json, docx, pdf, xlsx), source convergence and impact checks. Procedure execution is owned by the canonical protocol in nn-innfo; this skill links to it instead of restating it. Triggers: sources, scan documents, document ingestion, normalize, sidecar, provenance, lineage, markdown conversion, project bootstrap"
 version: "V_3-5-7"
-last_updated: 2026-11-12
+last_updated: 2026-12-17
 empty_sections_mode: "ask-per-section"
 license: MIT
 metadata:
@@ -612,7 +612,7 @@ Derived deliverables are generated in a single pass directly to `artifacts/[Deli
 ### 6. Procedure Run (owned elsewhere)
 
 This skill does not execute procedures. Procedure runs follow the canonical
-**Procedure Run Protocol** in `nn-innfo` (§Procedure Run Protocol);
+**Procedure Run Protocol** in `nn-procedures` (§5); the shipped ingestion procedures (`ingest-document-sources`, `import-media-and-tabular-sources` and the four it calls) are listed in its §3;
 do not restate it here. `nn-sources` only provides the ingestion and lineage tools
 a procedure step may delegate to (e.g. `--scan`, `--cognitivize`, `--import-url`,
 `--check-impact`).

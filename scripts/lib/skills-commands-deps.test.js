@@ -282,7 +282,8 @@ test('a dependency that fails mid-install names what was left installed (2.2)', 
       sb.failExtraction('c-tag', 2)
       await assert.rejects(
         sb.install('a'),
-        (err) => /offline/.test(err.message) && /already installed: a, b/.test(err.message),
+        (err) =>
+          /network down \(c-tag\)/.test(err.message) && /already installed: a, b/.test(err.message),
       )
       assert.deepEqual(Object.keys(sb.lock()).sort(), ['a', 'b'])
     },
