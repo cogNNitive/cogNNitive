@@ -563,6 +563,8 @@ export interface ProcedureStateResult {
   procedure: string
   def_rev: string | null
   params: Record<string, unknown>
+  /** `<run-id>@<step-slug>` of the Step Run row that called this run; omitted when it has none. */
+  caller?: string
   closed: boolean
   /** The stored header state (`open`, `paused`, …). The derived status is on `state.status`. */
   headerState: string
@@ -616,6 +618,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     procedure: run.procedure,
     def_rev: run.defRev,
     params: run.params,
+    ...(run.caller !== undefined ? { caller: run.caller } : {}),
     closed: run.closed,
     headerState: run.state,
     seq: run.seq,
