@@ -1752,6 +1752,8 @@ export function collectProcedureRuns({
         record.state === 'completed' || record.state === 'failed' || record.state === 'cancelled',
       defRev: record.defRev,
       params: record.params,
+      // `<run-id>@<step-slug>` of the calling run's Step Run row; undefined (so absent from the JSON) on a run started on its own.
+      caller: record.caller,
       // The write counter a Step Request pins (`base_seq`): the console must send the seq the
       // person saw, or the runner reads the request as made against an older state.
       seq: record.seq,

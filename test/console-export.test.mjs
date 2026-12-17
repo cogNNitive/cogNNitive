@@ -2782,3 +2782,39 @@ level: 3
     assert.equal(await exportedWorkspaceId(), 'the-lab-2')
   })
 })
+
+describe('a run carries the caller its header holds (runs V_0-11-0)', () => {
+  const CALLED = 'add-music-group-20261201t100000z'
+  const CALLER = 'parent-1@start-child'
+  let root
+
+  before(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-run-caller-'))
+    await mkdir(join(root, '.git'), { recursive: true })
+    const procedures = join(root, 'specs', 'bluepriNNts', 'bands', 'procedures')
+    await mkdir(procedures, { recursive: true })
+    await writeFile(join(procedures, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+    const write = async (id, doc) => {
+      await mkdir(join(root, 'runs', id), { recursive: true })
+      await writeFile(join(root, 'runs', id, `${id}_runs_NN.md`), doc, 'utf-8')
+    }
+    await write(CALLED, RUN_DOC.replace('params:: "{}"\n', `params:: "{}"\ncaller:: ${CALLER}\n`))
+    await write('standalone-1', RUN_DOC.replaceAll(CALLED, 'standalone-1'))
+  })
+
+  after(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('puts the caller on the run of the payload and omits it on a run that has none', async () => {
+    const res = await runCli([root, '--domain'])
+    assert.equal(res.code, 0, res.stderr)
+    const model = modelOf(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'))
+    const entry = (model.procedureGraphs || []).find((e) =>
+      e.file.includes('add_music_group_procedures_NN.md'),
+    )
+    const byId = Object.fromEntries(entry.runs.map((r) => [r.id, r]))
+    assert.equal(byId[CALLED].caller, CALLER)
+    assert.equal(Object.hasOwn(byId['standalone-1'], 'caller'), false)
+  })
+})
