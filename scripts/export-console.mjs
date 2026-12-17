@@ -1791,6 +1791,88 @@ export function collectProcedureRuns({
 }
 
 /**
+ * Derived, read-only fields for the elements of a run, so the filtered Runs view can show and
+ * sort them like any stored field. Nothing here is written to a document:
+ *
+ * - `Procedure Run`: `current_step` (the name of the step the fold says the run is on),
+ *   `started_at` (its first change) and `updated_at` (its last change, any row of the run).
+ * - `Run Artifact`: `started_at` / `updated_at` over the changes that target that row.
+ *
+ * A run records no timestamp of its own: since the state-model change its history is the change
+ * log of its model, so the dates are the `applied_at` of the changesets that target it
+ * (`<run>` for its creation, `<run>@<slug>` for a row). File times are never used: they differ
+ * on every checkout and would make the committed fixtures unreproducible. A run with no ledger
+ * gets no dates. The element hash is left as it was, so a derived value never reads as an edit,
+ * and `derivedFields` names what was derived so the console never offers to change it.
+ *
+ * @param {{ elements: any[], changesets: any[], procedureGraphs: any[] }} input
+ */
+export function addRunDerivedFields({ elements, changesets, procedureGraphs }) {
+  /** run id -> name of the step the run is on */
+  const stepOf = new Map()
+  for (const entry of procedureGraphs || []) {
+    for (const run of entry.runs || []) {
+      const slug = run && run.state && run.state.currentStep
+      if (!slug) continue
+      const step = entry.graph && entry.graph.steps && entry.graph.steps[slug]
+      stepOf.set(String(run.id), (step && step.name) || String(slug))
+    }
+  }
+
+  /** run id -> { span: [first, last], rows: Map<slug, [first, last]> } */
+  const ledger = new Map()
+  const widen = (span, at) => {
+    if (!span) return [at, at]
+    return [at < span[0] ? at : span[0], at > span[1] ? at : span[1]]
+  }
+  for (const cs of changesets || []) {
+    for (const c of cs.changes || []) {
+      const at = c.applied_at || cs.appliedAt
+      if (!at) continue
+      const target = String(c.target || '')
+      const i = target.indexOf('@')
+      const run = (i < 0 ? target : target.slice(0, i)).trim()
+      if (!run) continue
+      const slug =
+        i < 0
+          ? ''
+          : target
+              .slice(i + 1)
+              .split('&')[0]
+              .trim()
+      let bucket = ledger.get(run)
+      if (!bucket) ledger.set(run, (bucket = { span: null, rows: new Map() }))
+      bucket.span = widen(bucket.span, String(at))
+      if (slug) bucket.rows.set(slug, widen(bucket.rows.get(slug), String(at)))
+    }
+  }
+
+  for (const el of elements) {
+    if (!el || !el.fields || typeof el.fields !== 'object') continue
+    let span = null
+    const derived = []
+    if (el.concept === 'Procedure Run') {
+      const run = String(el.slug || '')
+      const step = stepOf.get(run)
+      if (step) {
+        el.fields.current_step = step
+        derived.push('current_step')
+      }
+      span = (ledger.get(run) || {}).span
+    } else if (el.concept === 'Run Artifact') {
+      const bucket = ledger.get(String(el.modelId || ''))
+      span = bucket && bucket.rows.get(String(el.slug || ''))
+    }
+    if (span) {
+      el.fields.started_at = span[0]
+      el.fields.updated_at = span[1]
+      derived.push('started_at', 'updated_at')
+    }
+    if (derived.length) el.derivedFields = derived
+  }
+}
+
+/**
  * Resolves each procedure entry's slot bindings through the domaiNN's scope chain and attaches
  * them to the entry's declarations (`procedure-slot-navigation`, console-payload-builder).
  *
@@ -3864,6 +3946,9 @@ export async function writeConsole(opts = {}) {
     helper: payloadHelper,
     compare: viewsLib.compareCodeUnits,
   })
+  // The whole ledger, not `payloadChangesets`: a console that omits its Changes tab for size
+  // still shows when a run started.
+  addRunDerivedFields({ elements: allElements, changesets, procedureGraphs })
 
   // Local-only snapshot: never run the networked preflight during an export.
   let localPreflight = null

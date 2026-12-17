@@ -1186,6 +1186,17 @@
         }
       }
       if (!target) return false
+      // A field the exporter derived (a run's step and dates) is in no document, so a value
+      // proposal against it could never apply: the modal stays open for comments only.
+      if (
+        el &&
+        target.fieldName &&
+        !target.commentOnly &&
+        Array.isArray(el.derivedFields) &&
+        el.derivedFields.indexOf(target.fieldName) >= 0
+      ) {
+        target = Object.assign({}, target, { commentOnly: true })
+      }
       // Cancel returns focus to whatever had it when the view asked; focus
       // inside the modal being replaced does not count.
       var focused = doc.activeElement

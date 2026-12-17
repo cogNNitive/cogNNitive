@@ -11260,6 +11260,17 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         }
       }
       if (!target) return false
+      // A field the exporter derived (a run's step and dates) is in no document, so a value
+      // proposal against it could never apply: the modal stays open for comments only.
+      if (
+        el &&
+        target.fieldName &&
+        !target.commentOnly &&
+        Array.isArray(el.derivedFields) &&
+        el.derivedFields.indexOf(target.fieldName) >= 0
+      ) {
+        target = Object.assign({}, target, { commentOnly: true })
+      }
       // Cancel returns focus to whatever had it when the view asked; focus
       // inside the modal being replaced does not count.
       var focused = doc.activeElement
@@ -41983,6 +41994,17 @@ if (typeof window !== 'undefined') {
     return null
   }
 
+  /**
+   * The Navigator hash that lists the runs of one procedure: the `Procedure Run` concept, its
+   * `procedure` field set to the procedure file, as a table, the most recently changed first.
+   */
+  function procedureRunsHref(file) {
+    var query = 'concept:"Procedure Run" procedure:"' + String(file || '') + '"'
+    return (
+      '#navigator&q=' + encodeURIComponent(query) + '&mode=table&sort=updated_at&dir=desc'
+    )
+  }
+
   function findElementForRun(model, run) {
     var elements = (model && Array.isArray(model.elements) && model.elements) || []
     if (!run) return null
@@ -42243,107 +42265,28 @@ if (typeof window !== 'undefined') {
         target.appendChild(wrap)
         return
       }
-      var search = makeNode(doc, 'input', 'ptv-search')
-      search.type = 'search'
-      search.placeholder = 'Filter runs...'
-      search.setAttribute('aria-label', 'Filter runs for this procedure')
-      wrap.appendChild(search)
-      var tableHost = makeNode(doc, 'div', 'ptv-exec-table-host')
-      wrap.appendChild(tableHost)
+      // The runs are elements of the `Procedure Run` concept, so their list is the Navigator
+      // filtered to this procedure, newest first. Status, seq, current_step and the dates are
+      // fields of those elements (the exporter derives the last three), so the filtered table
+      // shows and sorts them like any other and this section keeps no table of its own.
+      var link = makeNode(
+        doc,
+        'a',
+        'btn btn-sm ptv-runs-link',
+        runs.length + (runs.length === 1 ? ' run' : ' runs') + ' of this procedure \u2192',
+      )
+      link.setAttribute('data-procedure-runs-link', '')
+      link.setAttribute('href', procedureRunsHref(entry.file))
+      wrap.appendChild(link)
+      wrap.appendChild(
+        makeNode(
+          doc,
+          'p',
+          'ptv-muted ptv-runs-hint',
+          'Opens the Navigator filtered to this procedure, newest first.',
+        ),
+      )
       target.appendChild(wrap)
-
-      var sortState = { key: 'name', dir: 'asc' }
-      var drafts = store && typeof store.drafts === 'function' ? store.drafts() : []
-      var inbox = inboxOf([entry], Array.isArray(drafts) ? drafts : [])
-      var turnByRun = {}
-      inbox.forEach(function (item) {
-        turnByRun[String(item.run.id)] = item
-      })
-
-      function drawTable() {
-        var owners = {}
-        var rows = runs.map(function (run) {
-          owners[String(run.id)] = run
-          var st = run.state || {}
-          var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
-          var stepObj =
-            st.currentStep && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
-          return {
-            id: String(run.id),
-            name: String(run.id),
-            concept: 'Procedure Run',
-            modelId: String(run.id),
-            fields: {
-              status: sheetRunStatusLabel(run),
-              current_step: (stepObj && stepObj.name) || st.currentStep || '',
-              waiting_for: turnByRun[String(run.id)] ? 'Your turn' : '',
-              seq: seq === undefined || seq === null ? '' : String(seq),
-            },
-          }
-        })
-        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-        var q = search.value || ''
-        var filtered =
-          rt && typeof rt.filterElements === 'function'
-            ? rt.filterElements(rows, q, { schema: schema })
-            : rows.filter(function (r) {
-                return !q.trim() || r.name.toLowerCase().indexOf(q.toLowerCase()) >= 0
-              })
-        tableHost.innerHTML = ''
-        if (!filtered.length) {
-          tableHost.appendChild(makeNode(doc, 'div', 'empty-state', 'No matching runs.'))
-          return
-        }
-        function pickRun(row) {
-          var run = owners[String(row.id)]
-          if (!run) return
-          var execEl = findElementForRun(model, run) || {
-            id: run.id + '@' + run.id,
-            slug: String(run.id),
-            name: String(run.id),
-            concept: 'Procedure Run',
-            modelId: String(run.id),
-          }
-          if (!navigateToElementInConsole(doc, model, execEl)) {
-            if (typeof viewData.onOpenRun === 'function') viewData.onOpenRun(entry, run)
-            else if (typeof viewData.onOpenExecution === 'function') viewData.onOpenExecution(entry, run)
-          }
-        }
-        if (rt && typeof rt.mountElementTable === 'function') {
-          rt.mountElementTable(
-            doc,
-            filtered,
-            [],
-            (schema.concepts || []).slice(),
-            sortState,
-            schema,
-            function (key) {
-              if (sortState.key === key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc'
-              else {
-                sortState.key = key
-                sortState.dir = 'asc'
-              }
-              drawTable()
-            },
-            String(meta.modelId || meta.model || ''),
-            {
-              target: tableHost,
-              actionLabel: 'Open',
-              actionClass: 'proc-all-run-open',
-              actionAttributes: function (el) {
-                return {
-                  'data-all-run-open': el.id,
-                  'data-run-id': el.id,
-                  'aria-label': 'Open run ' + el.id,
-                }
-              },
-              onPick: pickRun,
-            },
-          )
-        }
-      }
-      search.addEventListener('input', drawTable)
-      drawTable()
     }
 
     var runsCount = entry && Array.isArray(entry.runs) ? entry.runs.length : 0
