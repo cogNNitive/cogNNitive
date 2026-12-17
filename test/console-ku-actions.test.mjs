@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootConsole } from './helpers/console-boot.mjs'
+import { bootConsole, openElementCard } from './helpers/console-boot.mjs'
 
 const MODEL = {
   meta: {
@@ -21,11 +21,14 @@ const MODEL = {
   matrices: [],
 }
 
+// Navigator opens at the domain root: the unit's badges live on its open card.
 function boot() {
-  return bootConsole({
+  const booted = bootConsole({
     model: MODEL,
     schema: { concepts: [{ name: 'Threat', fields: [{ name: 'owner', type: 'string' }] }] },
   })
+  openElementCard(booted.document)
+  return booted
 }
 
 describe('delegated Ku actions', () => {

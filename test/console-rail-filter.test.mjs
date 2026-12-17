@@ -2,6 +2,14 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { bootConsole, nnConsole } from './helpers/console-boot.mjs'
 
+// How many knowledge units Navigator shows: the matches of a query, or every unit at the root.
+function shownUnits(document) {
+  const text = document.getElementById('nn-tab-navigator').textContent
+  const matched = /Matching Knowledge Units \((\d+)\)/.exec(text)
+  const total = /(\d+) knowledge units/.exec(text)
+  return Number((matched || total || [])[1])
+}
+
 const MODEL = {
   meta: { title: 'Rail Lab', modelId: 'rail-lab', modelVersion: 'V_1-0-0' },
   elements: [
@@ -30,8 +38,7 @@ describe('retired #nn-rail and ScopeFilterBar multi-select concept filter (OR)',
       schema: { concepts: [{ name: 'Alpha' }, { name: 'Beta' }, { name: 'Gamma' }] },
     })
     const search = document.getElementById('nn-search')
-    const cards = () =>
-      document.querySelectorAll('#nn-content [data-nn-component="element-card"]').length
+    const cards = () => shownUnits(document)
     const toggleConcept = (name, checked) => {
       const cb = [
         ...document.querySelectorAll(
@@ -131,8 +138,7 @@ describe('ScopeFilterBar model and concept facets scope cleanly per model', () =
       schema: { concepts: [{ name: 'Book' }, { name: 'Chapter' }] },
     })
     const search = document.getElementById('nn-search')
-    const cards = () =>
-      document.querySelectorAll('#nn-content [data-nn-component="element-card"]').length
+    const cards = () => shownUnits(document)
     const toggle = (facet, val, checked) => {
       const cb = [
         ...document.querySelectorAll(

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootConsole, addCommentDraft } from './helpers/console-boot.mjs'
+import { bootConsole, addCommentDraft, openElementCard } from './helpers/console-boot.mjs'
 
 describe('S1b: draft count stays live without reload', () => {
   it('saving a draft updates banner, tab badge and review text', () => {
@@ -40,7 +40,7 @@ describe('S1b: draft count stays live without reload', () => {
   it('saving a draft keeps the mounted card node', () => {
     const { document, res } = bootConsole()
     res.controller.enable()
-    const card = document.querySelector('#nn-content [data-element-id="ecto-1"]')
+    const card = openElementCard(document)
     assert.ok(card, 'card mounted')
     const control = card.querySelector('.nn-ku-more')
     assert.ok(control, 'name pencil control decorated')
@@ -50,7 +50,7 @@ describe('S1b: draft count stays live without reload', () => {
     // it (the popover-era assertion this test used to make).
     addCommentDraft(document)
 
-    const after = document.querySelector('#nn-content [data-element-id="ecto-1"]')
+    const after = document.querySelector('#nn-tab-navigator [data-element-id="ecto-1"]')
     assert.equal(after, card, 'card DOM node identity preserved')
     assert.ok(card.contains(control), 'control still inside the same card')
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
@@ -64,7 +64,7 @@ describe('S1b: draft count stays live without reload', () => {
   it('records a change as ONE state badge on the row, without remounting the card', () => {
     const { document, res } = bootConsole()
     res.controller.enable()
-    const card = document.querySelector('#nn-content [data-element-id="ecto-1"]')
+    const card = openElementCard(document)
     assert.equal(
       card.querySelector('[data-nn-component="reviewed-toggle"]'),
       null,
@@ -73,7 +73,7 @@ describe('S1b: draft count stays live without reload', () => {
 
     addCommentDraft(document)
 
-    const after = document.querySelector('#nn-content [data-element-id="ecto-1"]')
+    const after = document.querySelector('#nn-tab-navigator [data-element-id="ecto-1"]')
     assert.equal(after, card, 'card DOM node identity preserved')
     const badges = after.querySelectorAll(
       '[data-nn-change-state] [data-nn-component="status-badge"]',

@@ -302,7 +302,7 @@ describe('configurable hierarchy axis', () => {
     assert.ok(option, 'declared axis option is listed in View menu')
     option.click()
 
-    assert.equal(dom.window.location.hash, '#explorer&q=scene&g=content')
+    assert.equal(dom.window.location.hash, '#navigator&q=scene&g=content')
     assert.deepEqual(changes, ['content'])
     dom.window.close()
   })

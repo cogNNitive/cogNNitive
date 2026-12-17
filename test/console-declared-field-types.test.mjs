@@ -6,7 +6,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { nnConsole, bootConsole } from './helpers/console-boot.mjs'
+import { nnConsole, bootConsole, openElementCard } from './helpers/console-boot.mjs'
 import { openUnitModal } from './helpers/console-contract.mjs'
 import { modelOf, slotTextOf } from './helpers/console-slots.mjs'
 
@@ -161,7 +161,11 @@ describe('P0-1 declared field types reach the console (end to end)', () => {
 
   it('renders declared select values as pills in the cards', () => {
     const { document } = bootExport()
-    const pills = [...document.querySelectorAll('.nn-field-select')].map((n) => n.textContent)
+    const pills = model_.elements.flatMap((e) =>
+      [...openElementCard(document, e.id).querySelectorAll('.nn-field-select')].map(
+        (n) => n.textContent,
+      ),
+    )
     assert.ok(pills.includes('active'), 'Vehicle.status renders as a select pill')
     assert.ok(pills.includes('free'), 'Ghost.status renders as a select pill')
   })

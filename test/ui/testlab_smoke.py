@@ -83,21 +83,26 @@ def main():
 
         # ---- Domain console ----
         page.goto(f'file://{console}')
-        # The whole-domaiNN console lands on the Domain tab; Knowledge is one click away.
+        # The whole-domaiNN console lands on the Domain tab; the Navigator is one click away.
         page.wait_for_selector('#nn-tab-domain .nn-summary-model', timeout=15000)
         active_tab = page.get_attribute('#nn-view-tabs .nn-view-tab.active', 'data-tab')
         check('console lands on the Domain tab', active_tab == 'domain', repr(active_tab))
-        page.click('#nn-view-tabs .nn-view-tab[data-tab="explorer"]')
-        page.wait_for_selector('#nn-content', timeout=15000)
+        page.click('#nn-view-tabs .nn-view-tab[data-tab="navigator"]')
+        page.wait_for_selector('#nn-tab-navigator', timeout=15000)
+        # The Navigator lists models at the domain root; the coverage model's sheet holds the elements.
+        page.evaluate("location.hash = '#navigator&focus=TestLab_coverage_TestLab&mode=sheets'")
         page.wait_for_function(
-            "document.querySelector('#nn-content').textContent.includes('Element 1A')",
+            "document.querySelector('#nn-tab-navigator').textContent.includes('Element 1A')",
             timeout=15000,
         )
-        content = page.text_content('#nn-content') or ''
+        content = page.text_content('#nn-tab-navigator') or ''
         for needle in EXPECTED_TEXT:
             check(f'console shows {needle!r}', needle in content)
-        matrices = page.text_content('#nn-matrices') or ''
+        page.click('#nn-tab-navigator [data-explorer-subtab="matrices"]')
+        page.wait_for_selector('#nn-tab-navigator .nn-matrix', timeout=15000)
+        matrices = page.text_content('#nn-tab-navigator') or ''
         check('console matrices show crossing', 'relevant' in matrices, repr(matrices[:160]))
+        page.click('#nn-tab-navigator [data-explorer-subtab="browse"]')
         check('retired #nn-rail is absent', page.locator('#nn-rail').count() == 0)
         scope_items = page.locator('#nn-filter-scope .nn-facet-item').count()
         check('console ScopeFilterBar has scope entries', scope_items > 0, f'({scope_items} found)')

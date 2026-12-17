@@ -5,7 +5,14 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { topmostModal, submitEdit } from './console-contract.mjs'
-import { decodedModelTextOf, modelSlotMarkup } from './console-slots.mjs'
+import {
+  decodedModelTextOf,
+  modelSlotMarkup,
+  openElementCard,
+  openModelSheets,
+} from './console-slots.mjs'
+
+export { openElementCard, openModelSheets }
 
 const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -166,6 +173,7 @@ export function bootConsoleFromShell({
 // word is typed and Enter proposes it as a correction of the element's `tags`.
 export function addCommentDraft(document) {
   const Ev = document.defaultView.Event
+  if (!document.querySelector('[data-nn-ctl="tag-add"]')) openElementCard(document)
   document
     .querySelector('[data-nn-ctl="tag-add"]')
     .dispatchEvent(new Ev('click', { bubbles: true }))
