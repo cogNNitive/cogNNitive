@@ -39,7 +39,12 @@ function shippedProcedureSlugs() {
     if (!fs.existsSync(dir)) continue
     for (const f of fs.readdirSync(dir)) {
       if (!f.endsWith('_procedures_NN.md') || f.startsWith('usage')) continue
-      slugs.push(f.replace(/_procedures_NN\.md$/, '').toLowerCase().replace(/_/g, '-'))
+      slugs.push(
+        f
+          .replace(/_procedures_NN\.md$/, '')
+          .toLowerCase()
+          .replace(/_/g, '-'),
+      )
     }
   }
   return slugs
