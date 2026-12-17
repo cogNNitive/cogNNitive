@@ -35889,11 +35889,15 @@ if (typeof window !== 'undefined') {
 
   var STATUS_TONES = {
     pending: { icon: 'circle-dashed', tone: 'pending' },
-    open: { icon: 'circle-dashed', tone: 'pending' },
     draft: { icon: 'circle-dashed', tone: 'pending' },
     expected: { icon: 'circle-dashed', tone: 'pending' },
+    // A run that is `open` is in progress: the run sheet's own words for `active`.
+    open: { icon: 'loader', tone: 'active' },
     active: { icon: 'loader', tone: 'active' },
     current: { icon: 'loader', tone: 'active' },
+    paused: { icon: 'triangle-alert', tone: 'attention' },
+    drift: { icon: 'triangle-alert', tone: 'attention' },
+    crashed: { icon: 'circle-x', tone: 'danger' },
     waiting: { icon: 'user-round', tone: 'waiting' },
     handoff: { icon: 'user-round', tone: 'waiting' },
     drifted: { icon: 'triangle-alert', tone: 'attention' },
@@ -42505,6 +42509,9 @@ if (typeof window !== 'undefined') {
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
+      var scopeRow = makeNode(doc, 'div', 'ptv-sheet-heading-row')
+      scopeRow.appendChild(buildScopeChip(doc, 'definition', 'Definition'))
+      titleWrap.appendChild(scopeRow)
       var subParts = []
       if (fields.category) subParts.push(String(fields.category))
       subParts.push(stepCount + (stepCount === 1 ? ' step' : ' steps'))
@@ -43850,7 +43857,11 @@ if (typeof window !== 'undefined') {
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
-      heading.appendChild(makeNode(doc, 'span', 'ptv-status-pill status-' + status, status))
+      heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
+      var statusPill = makeNode(doc, 'span', 'ptv-status-pill status-' + status, status)
+      var pillMark = buildStatusMark(doc, status, sheetRunStatusLabel(run))
+      if (pillMark) statusPill.insertBefore(pillMark, statusPill.firstChild)
+      heading.appendChild(statusPill)
       if (procLabel) {
         var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
         procLink.type = 'button'

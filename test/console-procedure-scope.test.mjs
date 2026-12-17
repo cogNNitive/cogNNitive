@@ -234,4 +234,43 @@ describe('procedure runner scope: definition vs run', () => {
       'waiting',
     )
   })
+
+  describe('the sheets the Navigator opens', () => {
+    it('heads a procedure sheet with the Definition chip and a solid card', () => {
+      const data = payload([runOf('r1', WAITING_REVIEW)])
+      stepper.mountProcedureSheet({
+        doc,
+        container,
+        payload: data,
+        unitData: { name: 'Ingest', modelFile: FILE },
+        viewData: { entry: data.model.procedureGraphs[0] },
+      })
+      const chip = container.querySelector('.ptv-sheet-head [data-proc-scope-chip]')
+      assert.equal(chip.getAttribute('data-proc-scope-chip'), 'definition')
+      assert.equal(chip.getAttribute('data-scope-icon'), 'file-text')
+      assert.equal(
+        container.querySelector('.ptv-card').getAttribute('data-proc-scope'),
+        'definition',
+      )
+      assert.equal(container.querySelector('.ptv-sheet-head [data-status-mark]'), null)
+    })
+
+    it('heads a run sheet with the Run chip, its status mark and a dotted card', () => {
+      const run = runOf('r1', WAITING_REVIEW)
+      const data = payload([run])
+      stepper.mountRunSheet({
+        doc,
+        container,
+        unitData: { id: 'r1@r1', slug: 'r1', name: 'r1', concept: 'Procedure Run', fields: {} },
+        payload: data,
+        viewData: { entry: data.model.procedureGraphs[0], run },
+      })
+      const chip = container.querySelector('.ptv-sheet-head [data-proc-scope-chip]')
+      assert.equal(chip.getAttribute('data-proc-scope-chip'), 'run')
+      assert.equal(chip.getAttribute('data-scope-icon'), 'circle-play')
+      assert.match(chip.textContent, /r1/)
+      assert.ok(container.querySelector('.ptv-sheet-head .ptv-status-pill [data-status-mark]'))
+      assert.equal(container.querySelector('.ptv-card').getAttribute('data-proc-scope'), 'run')
+    })
+  })
 })

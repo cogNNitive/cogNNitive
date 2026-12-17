@@ -13359,21 +13359,9 @@ button.proc-run.active {
   background: var(--nn-surface-2, #f4f4f5);
   color: var(--nn-text, #0a0a0a);
 }
-.ptv-status-pill.status-open {
-  color: var(--nn-concept-8, #6366f1);
-  border-color: color-mix(in srgb, var(--nn-concept-8, #6366f1) 45%, transparent);
-  background: color-mix(in srgb, var(--nn-concept-8, #6366f1) 10%, transparent);
-}
-.ptv-status-pill.status-completed {
-  color: var(--nn-status-applied, #16a34a);
-  border-color: color-mix(in srgb, var(--nn-status-applied, #16a34a) 45%, transparent);
-  background: color-mix(in srgb, var(--nn-status-applied, #16a34a) 10%, transparent);
-}
-.ptv-status-pill.status-failed,
-.ptv-status-pill.status-crashed {
-  color: var(--nn-danger, #dc2626);
-  border-color: color-mix(in srgb, var(--nn-danger, #dc2626) 45%, transparent);
-  background: color-mix(in srgb, var(--nn-danger, #dc2626) 10%, transparent);
+.ptv-status-pill .proc-status-mark {
+  margin-right: 5px;
+  vertical-align: -2px;
 }
 .ptv-secondary-btn {
   font: inherit;
