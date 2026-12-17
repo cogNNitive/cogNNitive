@@ -40711,6 +40711,20 @@ function designDiagnostics(ctx) {
           detail: `Step "${slug}" has ${step.next.length} successors but ${unlabelled.map((e) => `"${e.to}"`).join(", ")} carry no label; a branch is written on the step that branches: next:: [outcome \u2192 @${unlabelled[0].to}, ...].`
         });
     }
+    if (step.executor === "human" && step.edges.length > 1) {
+      const guarded = step.edges.filter((e) => e.guard.kind === "artifact");
+      if (guarded.length > 0) {
+        const list = guarded.map(
+          (e) => `@${e.guard.kind === "artifact" ? e.guard.artifact : ""} validated \u2192 @${e.to}`
+        ).join(", ");
+        out.push({
+          code: "HUMAN_ARTIFACT_BRANCH",
+          severity: "error",
+          step: slug,
+          detail: `Step "${slug}" is done by a person but branches on artifact guards (${list}); a person's step cannot wait for validation to pick its route. Give it one next:: to a step an agent or processor runs, and branch there: next:: [@<artifact> validated \u2192 @<step>, ...]. A choice the person makes is an outcome: next:: [<outcome> \u2192 @<step>, ...].`
+        });
+      }
+    }
     const tokens = /* @__PURE__ */ new Map();
     for (const edge of step.edges)
       if (edge.guard.kind === "outcome")
