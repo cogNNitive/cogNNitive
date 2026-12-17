@@ -9589,6 +9589,7 @@
         },
         {
           doc: doc,
+          domId: 'el-' + String(item.id || ''),
           modelId: chosen.id,
           byId: refs,
           collapsible: false,
@@ -12712,7 +12713,10 @@
     var target = findElementForTarget(state && state.elements, elementId)
     var win = doc.defaultView
     if (navigatorBtn && target && !doc.getElementById('el-' + String(target.id)) && win) {
-      var address = canonicalElementAddress(target)
+      var address = canonicalElementAddress(
+        target,
+        consoleMeta && (consoleMeta.modelId || consoleMeta.model),
+      )
       if (address) {
         win.location.hash = '#' + address
         if (typeof win.dispatchEvent === 'function' && typeof win.HashChangeEvent === 'function') {

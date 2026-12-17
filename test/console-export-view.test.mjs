@@ -457,7 +457,7 @@ describe('export-console size budget and --view (S2c2)', () => {
       )
       const id = modelOf(domain).elements[0].id
       domain.window.nnConsole.focusElementCard(doc, id)
-      assert.ok(doc.querySelector('.nn-highlight'), 'the explorer card is highlighted')
+      assert.ok(doc.querySelector('.nn-highlight'), 'the Navigator card is highlighted')
     })
   })
 
