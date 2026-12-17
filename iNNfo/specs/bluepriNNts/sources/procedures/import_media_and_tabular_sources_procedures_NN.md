@@ -70,7 +70,7 @@ output:: @audio-import-outcome
 tool:: @ai-agent
 executor:: agent
 
-Start a run of `import-and-transcribe-audio-sources` to transcribe the audio, obtain human approval, and cognitivize the transcript as citable evidence.
+Start a run of `import-and-transcribe-audio` to transcribe the audio, obtain human approval, and cognitivize the transcript as citable evidence.
 
 ### NN Step: Process Tabular Data
 slug:: process-tabular
@@ -94,7 +94,7 @@ output:: @visual-import-outcome
 tool:: @ai-agent
 executor:: agent
 
-Start a run of `import-and-analyze-visual-sources` to extract visual semantics, confirm descriptions, and cognitivize the resulting Markdown and sidecar.
+Start a run of `import-and-analyze-visual-source` to extract visual semantics, confirm descriptions, and cognitivize the resulting Markdown and sidecar.
 
 ### NN Step: Report Outcomes
 slug:: report-outcomes

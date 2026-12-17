@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { resolveProcedure } from './procedure-state.js'
+import { procedureStart } from './procedure-record.js'
 
 /**
  * S11 — a procedure a bluepriNNt package ships is startable by id from the domaiNN root.
@@ -45,6 +46,31 @@ function domainWith(packages: Array<{ name: string; procedures: string[] }>): st
 }
 
 describe('procedure resolution reaches a package installed in the domaiNN (S11)', () => {
+  it('starts the real procedure for documenting a procedure from an installed package', async () => {
+    const dir = domainWith([])
+    const source = resolve(import.meta.dirname!, '../../../../specs/bluepriNNts/procedures')
+    cpSync(source, join(dir, 'specs', 'bluepriNNts', 'procedures'), { recursive: true })
+    cpSync(
+      resolve(import.meta.dirname!, '../../../../specs/bluepriNNts/runs'),
+      join(dir, 'specs', 'bluepriNNts', 'runs'),
+      { recursive: true },
+    )
+    cpSync(
+      resolve(import.meta.dirname!, '../../../../specs/iNNfo_V_0-9-0_NN.md'),
+      join(dir, 'specs', 'iNNfo_V_0-9-0_NN.md'),
+    )
+    cpSync(
+      resolve(import.meta.dirname!, '../../../../specs/defiNNition_V_0-1-0_NN.md'),
+      join(dir, 'specs', 'defiNNition_V_0-1-0_NN.md'),
+    )
+    const result = await procedureStart(dir, {
+      procedure: 'document-sop',
+      run: 'document-procedure-test',
+      params: { intake: 'brief.md', sop: 'procedures/new_procedures_NN.md' },
+    })
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(result).toHaveProperty('run', 'document-procedure-test')
+  })
   it('lists the procedures each installed package ships', async () => {
     const dir = domainWith([{ name: 'mypkg', procedures: ['only-here'] }])
     const installed = await listInstalledProcedures(dir)

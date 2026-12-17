@@ -12,6 +12,12 @@ skills:
     path: skills/nn-navigation
     ref_key: skills
     description: How a domaiNN is structured, how its console works, and how to link a person to any knowledge unit. Always include a console deep link whenever a knowledge unit or the console is mentioned. Triggers: console, deep link, open in the console, knowledge unit, Navigator, domain structure, hierarchical id.
+  - name: nn-console
+    repo: cogNNitive/cogNNitive-web
+    path: skills/nn-console
+    ref_key: skills
+    requires: [nn-preflight, nn-navigation]
+    description: Create custom views and sheets and regenerate a domaiNN console using installed console assets. Triggers: custom view, custom sheet, regenerate console.
   - name: nn-sources
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-sources

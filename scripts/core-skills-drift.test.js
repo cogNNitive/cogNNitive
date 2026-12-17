@@ -30,7 +30,7 @@ function danglingSkillNames(text, skills) {
     .filter((t) => !known.has(t) && !NOT_A_SKILL.has(t))
 }
 
-/** Slugs of the procedures every core bluepriNNt ships, read from their documents. */
+/** Runner ids derive from procedure filenames, not the Procedure element slug. */
 function shippedProcedureSlugs() {
   const root = path.join(ROOT, 'iNNfo', 'specs', 'bluepriNNts')
   const slugs = []
@@ -39,10 +39,7 @@ function shippedProcedureSlugs() {
     if (!fs.existsSync(dir)) continue
     for (const f of fs.readdirSync(dir)) {
       if (!f.endsWith('_procedures_NN.md') || f.startsWith('usage')) continue
-      const m = /^## NN Procedure: .*\n[\s\S]*?^slug:: (.+)$/m.exec(
-        fs.readFileSync(path.join(dir, f), 'utf8'),
-      )
-      if (m) slugs.push(m[1].trim())
+      slugs.push(f.replace(/_procedures_NN\.md$/, '').toLowerCase().replace(/_/g, '-'))
     }
   }
   return slugs
@@ -92,7 +89,7 @@ test('no distributed skill names a skill that is not distributed', () => {
 test('the nn menu letters match the manifest description of nn', () => {
   const fromManifest = (/job loop menu \(([^)]*)\)/.exec(
     (manifest.skills.find((s) => s.name === 'nn') || {}).description || '',
-  ) || [, ''])[1].match(/\[([a-z])\]/g)
+  ) || [null, ''])[1].match(/\[([a-z])\]/g)
   const fromSkill = SKILL_TEXT.get('nn').match(/^\[([a-z])\] /gm)
   assert.ok(fromManifest && fromManifest.length > 0, 'the manifest description lists the menu')
   for (const letter of fromManifest) {

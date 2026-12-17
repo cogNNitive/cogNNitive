@@ -55,23 +55,23 @@ A human step the person must finish in the console needs what the console render
 
 ## 3. The shipped procedures
 
-These ship in the core bluepriNNts and are visible in every domaiNN that hydrates them (`list_blueprint_procedures`; the ids below are the Procedure slugs). When the user's intent matches one, start it with `procedure_start` instead of walking the same work by prose.
+These ship in the core bluepriNNts and are visible in a domaiNN that hydrates them. Use `list_blueprint_procedures` to resolve the selected document in its scope. The ids below derive from filenames and are the values `procedure_start` resolves; they can differ from the Procedure element's slug used by `call::`. When the user's intent matches one, start it with `procedure_start` instead of walking the same work by prose.
 
 | Intent | Procedure id | Declared tools |
 |---|---|---|
 | Create a kNNowledge model from a bluepriNNt | `create-knowledge-model` | `@nn-mcp`, `@console` (the person reviews the changeset) |
 | Ingest PDF, DOCX or XLSX sources | `ingest-document-sources` | `@ai-agent`, `@nn-mcp` |
 | Ingest a mixed batch of media and tabular files | `import-media-and-tabular-sources` | entry procedure: `call::` the four below |
-| Transcribe audio | `import-and-transcribe-audio-sources` | `@asr-transcription-engine` (engine steps), `@nn-mcp`, `@console` |
+| Transcribe audio | `import-and-transcribe-audio` | `@asr-transcription-engine` (engine steps), `@nn-mcp`, `@console` |
 | Process video | `import-and-process-multimodal-video` | `@media-processing-tool`, `@multimodal-extraction-engine`, `@console` |
 | Structure tabular data | `import-and-structure-tabular-data` | `@tabular-data-parser`, `@console` |
-| Analyze images and visual sources | `import-and-analyze-visual-sources` | `@vision-analysis-engine`, `@console` |
+| Analyze images and visual sources | `import-and-analyze-visual-source` | `@vision-analysis-engine`, `@console` |
 | Generate a document from a template | `generate-document-from-template` | `@ai-agent`, `@nn-mcp`, `@console` |
 | Reconcile feedback on an artifact | `reconcile-artifact-feedback` | `@pandoc-converter`, `@semantic-diff-engine`, `@nn-mcp`, `@console` |
-| Document a recurring procedure as an SOP | `procedure-documentation-lifecycle` | `@ai-agent`, `@nn-mcp`, `@console` |
-| Upgrade a workspace or import a legacy domain | `upgrade-a-workspace-or-import-a-legacy-domain` | `@ai-agent`, `@nn-mcp` |
-| Package a domaiNN as a bluepriNNt package | `package-a-domain-as-an-independent-blueprint` | `@nn-mcp`, `@ai-agent`, `@console` |
-| Publish a bluepriNNt package | `publish-a-blueprint-package` | `@ai-agent`, `@console` |
+| Document a recurring procedure as an SOP | `document-sop` | `@ai-agent`, `@nn-mcp`, `@console` |
+| Upgrade a workspace or import a legacy domain | `upgrade-and-migrate-legacy-workspace` | `@ai-agent`, `@nn-mcp` |
+| Package a domaiNN as a bluepriNNt package | `package-domain-as-blueprint` | `@nn-mcp`, `@ai-agent`, `@console` |
+| Publish a bluepriNNt package | `publish-blueprint-package` | `@ai-agent`, `@console` |
 
 The agent steps that ingest sources or run engine commands are performed with the matching skill (`nn-sources`, `nn-update`, `nn-blueprint-package`, `nn-skills-lifecycle`): the skill supplies the scripts, the run is the record. A step that declares an NN Tool or an embedded skill follows §5.5.
 
@@ -202,7 +202,7 @@ commands.
 When execution deviates from the declared procedure, capture the deviation and
 offer to update the procedure spec. A deviation that repeats, or a sequence the user
 ran that no procedure declares, becomes a documented procedure through
-`procedure-documentation-lifecycle` (§3), never an ad hoc edit of a shipped one.
+`document-sop` (§3), never an ad hoc edit of a shipped one.
 
 ### 5.7 Active-run banner and record discipline
 

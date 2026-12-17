@@ -81,7 +81,7 @@ Action labels MUST describe the result of the action. Use “Send” only when t
 console sends content to a recipient; use “Download” or “Save” when it creates a
 file. Name views for the task they support rather than their layout.
 
-Use the [User Interface Glossary](../../docs/documentation/content/ui-glossary.md)
+Use the [User Interface Glossary](https://github.com/cogNNitive/cogNNitive/blob/main/docs/documentation/content/ui-glossary.md)
 for the approved user-facing meanings and copy patterns.
 
 ### 2b. Knowledge Unit Presentation (Mandatory Component Reuse)
@@ -118,7 +118,7 @@ Views are discovered automatically during console compilation:
 - **NO ES Modules**: Views are classic browser scripts wrapped in an IIFE. **Never** use `import` or `export` keywords (compilation will fail AST verification).
 - **Slug Identity**: The view `id` is derived strictly from the filename slug (`/^[a-z0-9]+(-[a-z0-9]+)*$/`).
 - **Reserved IDs**: Do not use `explorer`, `structure`, `matrices`, `review`, or `navigator`.
-- **Regeneration via MCP**: When authoring or editing custom views in an agent session, call the `regenerate_console` MCP tool (or CLI `scripts/export-console.mjs <domainRoot> --domain`) to compile views and refresh `domaiNN_console.html`.
+- **Regeneration via MCP**: When authoring or editing custom views in an agent session, call the `regenerate_console` MCP tool to compile views and refresh `domaiNN_console.html`.
 
 ---
 
@@ -134,7 +134,7 @@ same unit, concept and id replaces the bluepriNNt sheet. The registry accepts `e
 Start an element sheet for a concept with the existing exporter:
 
 ```bash
-node scripts/export-console.mjs <domainRoot> --new-sheet <slug> --concept <Concept> --blueprint <name> --title "<Title>"
+node ~/.agents/console/export-console.mjs <domainRoot> --new-sheet <slug> --concept <Concept> --blueprint <name> --title "<Title>"
 ```
 
 Omit `--blueprint` for a domaiNN-local sheet. Replace the placeholder with the unit's
@@ -154,10 +154,10 @@ Before manually authoring a view, execute the built-in scaffolding CLI:
 
 ```bash
 # Domain custom view (default: table template)
-node scripts/export-console.mjs <domainRoot> --new-view <slug> --template table --title "<Title>"
+node ~/.agents/console/export-console.mjs <domainRoot> --new-view <slug> --template table --title "<Title>"
 
 # Available templates: table, kpi, blank
-node scripts/export-console.mjs <domainRoot> --new-view triage --template blank --title "Source Triage"
+node ~/.agents/console/export-console.mjs <domainRoot> --new-view triage --template blank --title "Source Triage"
 ```
 
 ---
@@ -214,7 +214,7 @@ ctx.store.propose({
 
 Drafts appear immediately in the **Changes** tab of the console and are exported in the unified changeset.
 
-**Handing drafts back.** The header's hand-back menu holds, in order: **Save Changes** (writes the pending model changes straight into the connected domaiNN's `changes/` folder through File System Access, one sealed changeset per model, so a verdict on one model never travels in another model's file; Chrome or Edge on a whole-domain console, otherwise disabled with the reason), **Send** (writes the console file for `import_console`, and the only path for run requests), **Copy prompt** and **Review what you send**.
+**Handing drafts back.** The header's hand-back menu holds, in order: **Save Changes** (writes pending model changes and run requests into the connected domaiNN's `changes/` folder through File System Access; Chrome or Edge on a whole-domain console, otherwise disabled with the reason), **Send** (writes the console file for `import_console`), **Copy prompt** and **Review what you send**. Model changes are sealed per model, so a verdict on one model never travels in another model's file.
 
 **Hard rules for agents asking for a console review:**
 
@@ -237,7 +237,7 @@ Whenever a view file is created or updated:
 1. **Via MCP Tool (Recommended)**:
    Call `nn-mcp.regenerate_console` with `{ domain: "<domainRoot>", open: true }`.
 2. **Via CLI**:
-   Run `node scripts/export-console.mjs <domainRoot> --domain`.
+   Run `node ~/.agents/console/export-console.mjs <domainRoot> --domain`.
 3. **Verify Integrity**:
    - Check stderr for size warnings. The default budget is **30 MB warn / 100 MB fail** for the final HTML (`CONSOLE_SIZE_BUDGET`, `console-views.mjs`); a domain may raise or lower it with `console_size_budget_warn` / `console_size_budget_fail` (bytes) in the `domaiNN_NN.md` frontmatter.
    - Ensure AST syntax verification passed (no ES module syntax).

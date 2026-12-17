@@ -12233,6 +12233,7 @@ var require_skills_commands = __commonJS({
           }
         }
       } catch (err) {
+        if (path2.basename(template.path) === "spec_NN.md") throw err;
         if (isMdFile) {
           const rawUrl = `https://raw.githubusercontent.com/${template.repo}/${template.commit}/${template.path}`;
           const tmpFlat = path2.join(tmpRoot, "flat.md");
