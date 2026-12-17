@@ -1,9 +1,19 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootConsole, bootConsoleFromShell, nnConsole } from './helpers/console-boot.mjs'
+import {
+  bootConsole,
+  bootConsoleFromShell,
+  nnConsole,
+  openModelSheets,
+} from './helpers/console-boot.mjs'
 
 const MODEL = {
-  meta: { title: 'Sort Model', modelId: 'sort-model', modelVersion: 'V_1-0-0' },
+  meta: {
+    title: 'Sort Model',
+    modelId: 'sort-model',
+    modelVersion: 'V_1-0-0',
+    models: [{ id: 'sort-model', title: 'Sort Model' }],
+  },
   elements: [
     {
       id: 'a',
@@ -43,22 +53,27 @@ function nameCells(document) {
 describe('Model Explorer element table view', () => {
   it('defaults to cards and offers a Cards/Table toggle', () => {
     const { document } = bootConsole({ model: MODEL })
-    const group = document.getElementById('nn-explorer-toolbar')
+    openModelSheets(document, { mode: 'cards' })
+    const group = document.querySelector('#nn-tab-navigator .nn-viewmode')
     assert.ok(group, 'toolbar rendered')
     const btns = group.querySelectorAll('.nn-viewmode-btn')
     assert.equal(btns.length, 4)
-    assert.ok(btns[0].classList.contains('active'), 'cards active by default')
-    assert.ok(document.querySelector('#nn-content .nn-card'), 'cards rendered')
+    assert.equal(
+      [...btns].find((b) => b.classList.contains('active')).getAttribute('data-explorer-mode'),
+      'cards',
+      'cards active by default',
+    )
+    assert.ok(document.querySelector('#nn-tab-navigator [data-nn-component="element-mini"]'))
     assert.equal(document.querySelector('.nn-element-table'), null)
   })
 
   it('switches to a table with one row per element and field columns', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     const table = document.querySelector('.nn-element-table')
     assert.ok(table, 'table rendered')
     const keys = headKeys(document)
-    assert.deepEqual(keys.slice(0, 2), ['name', 'concept'])
+    assert.ok(keys.includes('name'), 'the name column is sortable')
     assert.ok(keys.includes('rank') && keys.includes('group') && keys.includes('tags'))
     const rows = table.querySelectorAll('tbody tr')
     assert.equal(rows.length, 3)
@@ -68,7 +83,7 @@ describe('Model Explorer element table view', () => {
 
   it('renders field definition badges in headers and value badges in cells', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     const rankHead = document.querySelector('.nn-element-table th[data-sort-key="rank"]')
     assert.ok(rankHead.querySelector('[data-ku-kind="field"]'), 'header field badge')
     const names = document.querySelectorAll(
@@ -84,7 +99,7 @@ describe('Model Explorer element table view', () => {
 
   it('sorts by name ascending then descending', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     click(
       document.querySelector('.nn-element-table th[data-sort-key="name"] .nn-element-table-sort'),
     )
@@ -109,7 +124,7 @@ describe('Model Explorer element table view', () => {
 
   it('shows a muted double triangle that becomes a single dark one when sorted', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     const ctl = () =>
       document.querySelector('.nn-element-table th[data-sort-key="name"] .nn-element-table-sort')
     assert.ok(ctl(), 'every header carries a sort control')
@@ -124,7 +139,7 @@ describe('Model Explorer element table view', () => {
 
   it('clicking a header field badge + opens the unit modal without sorting', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     const before = nameCells(document)
     const rankTh = document.querySelector('.nn-element-table th[data-sort-key="rank"]')
     const more = rankTh.querySelector('.nn-ku-more')
@@ -146,7 +161,7 @@ describe('Model Explorer element table view', () => {
 
   it('sorts numeric field values numerically, not lexically', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     click(
       document.querySelector('.nn-element-table th[data-sort-key="rank"] .nn-element-table-sort'),
     )
@@ -159,7 +174,7 @@ describe('Model Explorer element table view', () => {
 
   it('the search filter narrows the table rows', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
     const search = document.getElementById('nn-search')
     search.value = 'Alpha'
     search.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }))
@@ -168,9 +183,9 @@ describe('Model Explorer element table view', () => {
     assert.match(rows[0].textContent, /Alpha/)
   })
 
-  it('mounts in a caller host and exposes an optional row action without replacing Explorer', () => {
+  it('mounts in a caller host and exposes an optional row action without replacing Navigator', () => {
     const { document } = bootConsole({ model: MODEL })
-    const explorerContent = document.getElementById('nn-content')
+    const explorerContent = document.getElementById('nn-tab-navigator')
     const originalContent = explorerContent.innerHTML
     const host = document.createElement('section')
     document.body.appendChild(host)
@@ -189,7 +204,7 @@ describe('Model Explorer element table view', () => {
     )
 
     assert.ok(host.querySelector('.nn-element-table'), 'table mounts in the supplied host')
-    assert.equal(explorerContent.innerHTML, originalContent, 'Explorer content stays untouched')
+    assert.equal(explorerContent.innerHTML, originalContent, 'Navigator content stays untouched')
     const open = host.querySelector('[data-element-table-open="b"]')
     assert.ok(open, 'each row exposes an accessible open action')
     click(open)
@@ -198,8 +213,9 @@ describe('Model Explorer element table view', () => {
 
   it('renders the toggle from the real artifact shell', () => {
     const { document } = bootConsoleFromShell()
-    assert.ok(document.querySelector('.nn-viewmode-btn[data-mode="table"]'), 'toggle present')
-    assert.ok(document.querySelector('#nn-content .nn-card'), 'shell still renders cards')
+    openModelSheets(document, { mode: 'sheets', modelId: 'ghost-busters' })
+    assert.ok(document.querySelector('[data-explorer-mode="table"]'), 'toggle present')
+    assert.ok(document.querySelector('#nn-tab-navigator .nn-card'), 'shell still renders cards')
   })
 })
 
@@ -207,10 +223,10 @@ describe('Universal Explorer Sort dropdown', () => {
   it('restores sort from a copied link and keeps it in the URL', () => {
     const { dom, document } = bootConsole({
       model: MODEL,
-      url: 'http://localhost/#explorer&sort=name&dir=desc',
+      url: 'http://localhost/#navigator&focus=sort-model&mode=sheets&sort=name&dir=desc',
     })
     assert.match(document.getElementById('nn-sort-btn').textContent, /Sort: name/)
-    const cardIds = [...document.querySelectorAll('#nn-content .nn-card')].map((c) => c.id)
+    const cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-c', 'el-a', 'el-b'])
     assert.match(dom.window.location.hash, /sort=name/)
     dom.window.close()
@@ -224,7 +240,8 @@ describe('Universal Explorer Sort dropdown', () => {
 
   it('sorts Cards view when selecting a field from the dropdown', () => {
     const { document } = bootConsole({ model: MODEL })
-    let cardIds = [...document.querySelectorAll('#nn-content .nn-card')].map((c) => c.id)
+    openModelSheets(document)
+    let cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-a', 'el-b', 'el-c'])
 
     click(document.getElementById('nn-sort-btn'))
@@ -239,7 +256,7 @@ describe('Universal Explorer Sort dropdown', () => {
 
     assert.match(document.location.hash, /sort=name/)
 
-    cardIds = [...document.querySelectorAll('#nn-content .nn-card')].map((c) => c.id)
+    cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-b', 'el-a', 'el-c'])
 
     click(document.getElementById('nn-sort-btn'))
@@ -249,19 +266,20 @@ describe('Universal Explorer Sort dropdown', () => {
     assert.ok(descBtn, 'Desc button present')
     click(descBtn)
 
-    cardIds = [...document.querySelectorAll('#nn-content .nn-card')].map((c) => c.id)
+    cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-c', 'el-a', 'el-b'])
   })
 
   it('sorts Badges view and MiniCards view', () => {
     const { document } = bootConsole({ model: MODEL })
+    openModelSheets(document)
     click(document.getElementById('nn-sort-btn'))
     const nameBtn = [...document.querySelectorAll('.nn-sort-menu .nn-facet-item')].find((b) =>
       b.textContent.includes('Name'),
     )
     click(nameBtn)
 
-    click(document.querySelector('.nn-viewmode-btn[data-mode="badges"]'))
+    click(document.querySelector('[data-explorer-mode="badges"]'))
     const badgeUnits = [
       ...document.querySelectorAll('.nn-element-badges-wrap [data-nn-component="ku-unit"]'),
     ].map((u) => u.textContent.trim())
@@ -269,7 +287,7 @@ describe('Universal Explorer Sort dropdown', () => {
     assert.ok(badgeUnits[1].includes('Beta'))
     assert.ok(badgeUnits[2].includes('Gamma'))
 
-    click(document.querySelector('.nn-viewmode-btn[data-mode="cards"]'))
+    click(document.querySelector('[data-explorer-mode="cards"]'))
     const miniCards = [
       ...document.querySelectorAll('.nn-element-minicards-grid [data-nn-component="element-mini"]'),
     ].map((m) => m.textContent.trim())
@@ -279,13 +297,18 @@ describe('Universal Explorer Sort dropdown', () => {
     assert.ok(miniCards[2].includes('Gamma'))
   })
 
-  it('syncs sort state bi-directionally between Table headers and Header Sort dropdown', () => {
+  it('syncs sort state bi-directionally between Table headers and Header Sort dropdown', async () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('.nn-viewmode-btn[data-mode="table"]'))
+    openModelSheets(document, { mode: 'table' })
 
     click(
       document.querySelector('.nn-element-table th[data-sort-key="rank"] .nn-element-table-sort'),
     )
+    // The shell follows the address, and the address change is announced asynchronously.
+    for (let i = 0; i < 50; i++) {
+      if (/Sort: rank/.test(document.getElementById('nn-sort-btn').textContent)) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
     const sortBtn = document.getElementById('nn-sort-btn')
     assert.match(sortBtn.textContent, /Sort: rank/)
 

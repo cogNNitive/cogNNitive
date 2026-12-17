@@ -33,17 +33,20 @@ function setQuery(document, value) {
   const search = document.getElementById('nn-search')
   search.value = value
   search.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }))
+  document.querySelector('#nn-tab-navigator [data-explorer-mode="sheets"]')?.click()
 }
 
 function cards(document) {
-  return [...document.querySelectorAll('#nn-content ' + CARD)].map((c) => c.textContent).join(' ')
+  return [...document.querySelectorAll('#nn-tab-navigator ' + CARD)]
+    .map((c) => c.textContent)
+    .join(' ')
 }
 
 describe('relation pair filter asks WHICH RELATION', () => {
   it('matches the source of field|@target, not every element carrying that field', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     setQuery(document, 'field:crew|@unit')
-    assert.equal(document.querySelectorAll('#nn-content ' + CARD).length, 1)
+    assert.equal(document.querySelectorAll('#nn-tab-navigator ' + CARD).length, 1)
     assert.match(cards(document), /Member/)
   })
 
@@ -51,7 +54,7 @@ describe('relation pair filter asks WHICH RELATION', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     setQuery(document, 'field:crew')
     assert.equal(
-      document.querySelectorAll('#nn-content ' + CARD).length,
+      document.querySelectorAll('#nn-tab-navigator ' + CARD).length,
       3,
       'field:crew has no value comparison and leaves the list unchanged',
     )
@@ -68,7 +71,7 @@ describe('relation pair filter asks WHICH RELATION', () => {
     })
     const { document } = bootConsole({ model, schema: SCHEMA })
     setQuery(document, 'field:crew|@relation-lab@unit')
-    assert.equal(document.querySelectorAll('#nn-content ' + CARD).length, 1)
+    assert.equal(document.querySelectorAll('#nn-tab-navigator ' + CARD).length, 1)
     assert.match(cards(document), /Member/)
   })
 
@@ -76,7 +79,7 @@ describe('relation pair filter asks WHICH RELATION', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     setQuery(document, 'field:crew|@relation-lab@unit')
     assert.equal(
-      document.querySelectorAll('#nn-content ' + CARD).length,
+      document.querySelectorAll('#nn-tab-navigator ' + CARD).length,
       1,
       'a qualified target names the same unit',
     )
@@ -85,7 +88,7 @@ describe('relation pair filter asks WHICH RELATION', () => {
   it('says why a zero-hit filter cannot be answered by this payload', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     setQuery(document, 'field:owner|@nobody')
-    assert.equal(document.querySelectorAll('#nn-content ' + CARD).length, 0)
+    assert.equal(document.querySelectorAll('#nn-tab-navigator ' + CARD).length, 0)
     const why = document.querySelectorAll('[data-nn-component="element-empty-why"]')
     assert.equal(why.length, 1, 'an unanswerable filter earns the explanation, not silence')
     assert.match(why[0].textContent, /owner/, 'it names the field no element declares')
@@ -95,7 +98,11 @@ describe('relation pair filter asks WHICH RELATION', () => {
   it('stays silent when the corpus can answer every part of the filter', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
     setQuery(document, 'role:NobodyHasThisRole')
-    assert.equal(document.querySelectorAll('#nn-content ' + CARD).length, 0, 'a real empty result')
+    assert.equal(
+      document.querySelectorAll('#nn-tab-navigator ' + CARD).length,
+      0,
+      'a real empty result',
+    )
     assert.equal(
       document.querySelectorAll('[data-nn-component="element-empty-why"]').length,
       0,

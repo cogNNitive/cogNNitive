@@ -2,39 +2,43 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { bootConsole, bootConsoleFromShell } from './helpers/console-boot.mjs'
 
-describe('S1a: Matrices tab has its own panel', () => {
-  it('every tab targets an existing panel and Matrices shows the matrices', () => {
-    const { document } = bootConsole()
-    const tabs = [...document.querySelectorAll('.nn-view-tab')]
-    assert.ok(tabs.length >= 3, 'explorer, matrices and review tabs exist')
-    const matricesTab = document.querySelector('.nn-view-tab[data-tab="matrices"]')
-    assert.ok(matricesTab, 'matrices tab exists')
-    const panel = document.getElementById('nn-tab-matrices')
-    assert.ok(panel, 'nn-tab-matrices panel exists')
-    assert.ok(panel.querySelector('#nn-matrices'), 'matrices host lives in its own panel')
-    const explorer = document.getElementById('nn-tab-explorer')
-    assert.equal(explorer.querySelector('#nn-matrices'), null, 'not nested in explorer')
+const matricesSubtab = (document) =>
+  [...document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+    b.textContent.startsWith('Matrices'),
+  )
 
-    matricesTab.click()
-    assert.ok(panel.classList.contains('active'), 'matrices panel becomes active')
-    assert.ok(!explorer.classList.contains('active'), 'explorer panel deactivates')
-    assert.ok(panel.querySelector('.nn-matrix'), 'matrix is rendered inside the active panel')
+describe('Matrices is a sub-tab of Navigator', () => {
+  it('offers the sub-tab and renders the matrices in the Navigator panel', () => {
+    const { document } = bootConsole()
+    assert.equal(
+      document.querySelector('.nn-view-tab[data-tab="matrices"]'),
+      null,
+      'Matrices has no top-level tab',
+    )
+    const subtab = matricesSubtab(document)
+    assert.ok(subtab, 'the Matrices sub-tab exists when the payload has matrices')
+    const panel = document.getElementById('nn-tab-navigator')
+    assert.equal(panel.querySelector('.nn-matrix'), null, 'Browse does not draw the matrices')
+
+    subtab.click()
+    assert.ok(panel.classList.contains('active'), 'Navigator stays the active panel')
+    assert.ok(matricesSubtab(document).classList.contains('active'), 'the sub-tab is lit')
+    assert.ok(panel.querySelector('.nn-matrix'), 'matrix is rendered inside the Navigator panel')
   })
 
-  it('moves the matrices host out of the explorer panel of the real artifact shell', () => {
+  it('renders them from the real artifact shell as well, with no panel of their own', () => {
     const { document } = bootConsoleFromShell()
-    const explorer = document.getElementById('nn-tab-explorer')
-    const panel = document.getElementById('nn-tab-matrices')
-    assert.ok(explorer, 'real shell ships the explorer panel')
-    assert.ok(panel, 'nn-tab-matrices panel exists')
-    assert.equal(panel.parentNode, explorer.parentNode, 'matrices panel is a sibling of explorer')
-    assert.ok(!explorer.contains(panel), 'matrices panel is not inside the explorer')
-    assert.ok(panel.querySelector('#nn-matrices'), 'matrices host lives in its own panel')
-    assert.equal(explorer.querySelector('#nn-matrices'), null, 'host left the explorer panel')
-
-    document.querySelector('.nn-view-tab[data-tab="matrices"]').click()
-    assert.ok(panel.classList.contains('active'), 'matrices panel shown')
-    assert.ok(!explorer.classList.contains('active'), 'explorer panel hidden')
+    assert.equal(document.getElementById('nn-tab-matrices'), null, 'no Matrices panel')
+    const subtab = matricesSubtab(document)
+    assert.ok(subtab, 'the Matrices sub-tab exists')
+    subtab.click()
+    const panel = document.getElementById('nn-tab-navigator')
+    assert.ok(panel.classList.contains('active'), 'Navigator panel shown')
     assert.ok(panel.querySelector('.nn-matrix'), 'matrix rendered in the visible panel')
+  })
+
+  it('hides the sub-tab when there are no matrices', () => {
+    const { document } = bootConsole({ model: { elements: [], matrices: [] } })
+    assert.equal(matricesSubtab(document), undefined)
   })
 })

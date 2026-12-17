@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom'
 import { createRequire } from 'node:module'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bootConsole } from './helpers/console-boot.mjs'
+import { bootConsole, openElementCard } from './helpers/console-boot.mjs'
 import {
   openUnitModal,
   wrapModal,
@@ -149,10 +149,7 @@ describe('citation affordance contract', () => {
         matrices: [],
       },
     })
-    const rendered = getCitationAffordance(
-      document.querySelector('[data-nn-component="element-card"]'),
-      { field: 'sources' },
-    )
+    const rendered = getCitationAffordance(openElementCard(document), { field: 'sources' })
     assert.deepEqual(
       rendered.map((i) => i.sourcePath),
       ['sources/a.md'],
@@ -228,7 +225,10 @@ describe('unit modal contract', () => {
         ],
       },
     })
-    document.querySelector('.nn-viewmode-btn[data-mode="table"]').click()
+    openElementCard(document)
+    document.defaultView.location.hash = '#navigator&focus=t&concept=Thing'
+    document.defaultView.dispatchEvent(new document.defaultView.Event('hashchange'))
+    document.querySelector('[data-explorer-mode="table"]').click()
     document.querySelector('.nn-element-table th[data-sort-key="rank"] [data-ku-more]').click()
     const [panel] = openModals(document)
     assert.equal(wrapModal(panel).kind, 'ku-info-panel')

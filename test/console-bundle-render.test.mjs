@@ -37,9 +37,6 @@ function shellHtml(
         <div id="nn-filter-facets"></div>
         <div id="nn-active-filters"></div>
       </div>
-      <div id="nn-doc"></div>
-      <div id="nn-content"></div>
-      <div id="nn-matrices"></div>
     </main>
   </div>
   <script type="application/json" id="nn-config">{"needs":["feedback-export"]}</script>
@@ -132,7 +129,8 @@ describe('committed nn-console.bundle.js', () => {
   })
 
   it('renders one icon through the sprite, not an empty box', () => {
-    const host = ctx.document.getElementById('nn-content')
+    const host = ctx.document.createElement('div')
+    ctx.document.body.appendChild(host)
     host.innerHTML = ctx.win.nnIcons.getSvg('download', { size: 14, doc: ctx.document })
 
     const svg = host.querySelector('svg.lucide-download')
@@ -149,7 +147,8 @@ describe('committed nn-console.bundle.js', () => {
   })
 
   it('renders one markdown body through the console renderer', () => {
-    const host = ctx.document.getElementById('nn-content')
+    const host = ctx.document.createElement('div')
+    ctx.document.body.appendChild(host)
     const value = '## Goal\n\nA **fast** body with <img src=x onerror=1>'
     host.appendChild(
       ctx.win.nnUI.FieldValue({ name: 'description', value, type: 'markdown' }, ctx.document),
@@ -209,10 +208,6 @@ describe('committed nn-console.bundle.js', () => {
   })
 })
 
-// RENDER_PAGE is 100 in nn-runtime.js: a plain boot mounts one page, so a domain this
-// wide makes "one page" and "every card" impossible to confuse. The focused element is
-// deliberately off the first page, where the old code mounted every card before it.
-const PAGE = 100
 const WIDE_TOTAL = 450
 const FOCUS_INDEX = 430
 const FOCUS_ID = 'e' + FOCUS_INDEX
@@ -251,7 +246,7 @@ function bootWide(hash = '') {
 }
 
 describe('a deep link does not mount the whole list', () => {
-  it('opens a single element in Navigator without mounting 300 Knowledge cards', () => {
+  it('opens a single element in Navigator and mounts no other card', () => {
     const ctx = bootWide('#wide@' + FOCUS_ID)
     assert.equal(ctx.document.__nnConsoleState.tabs.current(), 'navigator')
     const navCard = ctx.document.querySelector(
@@ -260,55 +255,42 @@ describe('a deep link does not mount the whole list', () => {
     assert.ok(navCard, 'the focused card is mounted in Navigator')
     assert.equal(navCard.getAttribute('data-element-id'), FOCUS_ID)
     assert.equal(ctx.win.location.hash, '#wide@' + FOCUS_ID)
-    assert.equal(
-      cards(ctx.document).length,
-      PAGE + 1,
-      'Explorer keeps its single page plus the Navigator card',
-    )
+    assert.equal(cards(ctx.document).length, 1, 'the one card is the only card in the page')
   })
 
-  it('mounts the page of a card that focusElementCard is asked to reveal', () => {
+  it('opens the card that focusElementCard is asked to reveal', () => {
     const ctx = bootWide('')
-    assert.equal(cards(ctx.document).length, PAGE, 'a plain boot mounts exactly one page')
+    assert.equal(cards(ctx.document).length, 0, 'a plain boot mounts no card')
     assert.equal(ctx.document.getElementById('el-' + FOCUS_ID), null, 'the card starts unmounted')
 
     ctx.win.nnConsole.focusElementCard(ctx.document, FOCUS_ID)
 
     const focused = ctx.document.getElementById('el-' + FOCUS_ID)
-    assert.ok(focused, 'the page holding the card was mounted on demand')
+    assert.ok(focused, 'the Navigator opened the element')
     assert.equal(ctx.document.querySelectorAll('#el-' + FOCUS_ID).length, 1, 'mounted exactly once')
-    assert.ok(cards(ctx.document).length <= 2 * PAGE, 'the reveal stays inside the page budget')
-    assert.equal(focused.getAttribute('data-open'), 'true', 'the revealed card is expanded')
+    assert.equal(cards(ctx.document).length, 1, 'only the revealed card is mounted')
     assert.ok(ctx.scrolls.includes('el-' + FOCUS_ID), 'the revealed card is scrolled into view')
     assert.ok(focused.classList.contains('nn-highlight'), 'the revealed card is highlighted')
   })
 
   it('leaves the DOM untouched for a card the view does not carry', () => {
     const ctx = bootWide('')
-    assert.equal(cards(ctx.document).length, PAGE, 'a plain boot mounts one page')
-
     ctx.win.nnConsole.focusElementCard(ctx.document, 'does-not-exist')
-    assert.equal(
-      cards(ctx.document).length,
-      PAGE,
-      'an unknown id mounts nothing and does not crash',
-    )
+    assert.equal(cards(ctx.document).length, 0, 'an unknown id mounts nothing and does not crash')
   })
 
   it('a search still reaches an element the window has not mounted', () => {
     const ctx = bootWide('')
-    assert.equal(
-      ctx.document.getElementById('el-e200'),
-      null,
-      'the match starts outside the window',
-    )
+    assert.equal(ctx.document.getElementById('el-e200'), null)
 
     const search = ctx.document.getElementById('nn-search')
     search.value = 'Element 200'
     search.dispatchEvent(new ctx.win.Event('input', { bubbles: true }))
 
-    const ids = [...cards(ctx.document)].map((c) => c.getAttribute('data-element-id'))
-    assert.deepEqual(ids, ['e200'], 'the filtered set is mounted whole, wherever the match lives')
+    const ids = [...ctx.document.querySelectorAll('#nn-tab-navigator [data-navigator-member]')].map(
+      (c) => c.getAttribute('data-navigator-member'),
+    )
+    assert.deepEqual(ids, ['e200'], 'the filtered set is listed whole, wherever the match lives')
   })
 })
 
@@ -354,7 +336,10 @@ describe('the committed bundle decodes the compressed model slot at boot', () =>
 
   it('autoBoot decodes the slot and renders every element', async () => {
     const ctx = bootBundle(shellHtml(small), { before: selfBooting })
-    await until(() => cards(ctx.document).length === 2, 'the two element cards')
+    await until(
+      () => /2 knowledge units/.test(ctx.document.getElementById('nn-tab-navigator')?.textContent),
+      'the Navigator listing both elements',
+    )
     assert.equal(ctx.document.getElementById('nn-boot-error'), null, 'no boot error is shown')
   })
 
@@ -372,7 +357,7 @@ describe('the committed bundle decodes the compressed model slot at boot', () =>
     assert.equal(box.getAttribute('role'), 'alert')
     assert.match(box.textContent, /DecompressionStream/)
     assert.match(box.textContent, /Chrome, Edge, Firefox or Safari/)
-    assert.equal(cards(ctx.document).length, 0, 'nothing booted from an undecoded slot')
+    assert.equal(ctx.document.getElementById('nn-tab-navigator'), null, 'nothing booted')
   })
 
   it('shows a visible error when the slot holds corrupt data', async () => {

@@ -29,6 +29,7 @@ import { Script } from 'node:vm'
 export const VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const RESERVED_VIEW_IDS = [
   'explorer',
+  'unified-explorer',
   'structure',
   'matrices',
   'review',

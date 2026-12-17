@@ -19,6 +19,7 @@ import { JSDOM } from 'jsdom'
 import {
   CONSOLE_MODEL_SLOT_TYPE,
   decodedModelTextOf,
+  openModelSheets,
   lendCompressionStreams,
   modelOf,
   pageBooted,
@@ -197,7 +198,7 @@ level: 3
     assert.ok(conceptItems.length >= 2, 'ScopeFilterBar rendered concept items')
 
     // Verify element cards
-    const content = doc.getElementById('nn-content')
+    const content = openModelSheets(doc)
     assert.ok(content)
     const cards = content.querySelectorAll('.nn-card')
     assert.ok(cards.length >= 2, 'Element cards rendered')

@@ -129,19 +129,17 @@ describe('tabs from the registry', () => {
       (b) => b.dataset.tab,
     )
     // Band order: the built-in core tabs first, then domain custom views by (order, id).
-    // Schema and Matrices describe the domaiNN as a whole, so they live in their group's
-    // sub-tabs (Domain and Knowledge) instead of beside it on the top row.
-    // This shell carries no Domain view, so the Domain group has no owner to hang its strip
-    // on and Schema stays on the top row. Matrices follows Knowledge into its group.
-    assert.deepEqual(ids, ['metamodel', 'navigator', 'explorer', 'first', 'alpha', 'zeta'])
+    // Files and Matrices are sub-tabs of Navigator, and Schema belongs to Domain.
+    // This shell carries no Domain view, so Schema stays on the top row.
+    assert.deepEqual(ids, ['metamodel', 'navigator', 'first', 'alpha', 'zeta'])
   })
 
-  it('opens on the model explorer by default, not the lowest-order view', () => {
+  it('opens on Navigator by default, not the lowest-order view', () => {
     const registry = nnConsole.createViewRegistry()
     registry.register(def({ id: 'pipe', order: 1 }))
     const { document } = bootConsole({ registry })
     const active = document.querySelector('.nn-view-tab.active')
-    assert.equal(active.dataset.tab, 'explorer')
+    assert.equal(active.dataset.tab, 'navigator')
   })
 
   it('honors config.defaultView when it names a real tab', () => {
@@ -173,7 +171,7 @@ describe('tabs from the registry', () => {
     tab('pipeline').click()
     assert.deepEqual(log, ['mount'])
     document.getElementById('v-input').value = 'typed'
-    tab('explorer').click()
+    tab('navigator').click()
     tab('pipeline').click()
     assert.equal(document.getElementById('v-input').value, 'typed')
     assert.deepEqual(log, ['mount', 'hide', 'show'])
@@ -185,7 +183,7 @@ describe('tabs from the registry', () => {
     let mounts = 0
     registry.register(def({ mount: () => mounts++ }))
     const { dom, document } = bootConsole({ registry })
-    document.querySelector('.nn-view-tab[data-tab="explorer"]').click()
+    document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
     document.querySelector('.nn-view-tab[data-tab="pipeline"]').click()
     assert.equal(mounts, 1)
     const box = document.getElementById('nn-search')
@@ -203,7 +201,7 @@ describe('tabs from the registry', () => {
     registry.register(def({ mount: () => mounts++ }))
     const { document } = bootConsole({ registry, url: 'http://localhost/#q=ecto' })
     assert.equal(mounts, 0)
-    assert.ok(document.getElementById('nn-tab-explorer').classList.contains('active'))
+    assert.ok(document.getElementById('nn-tab-navigator').classList.contains('active'))
   })
 
   it('isolates a throwing onShow or onHide and keeps switching tabs', () => {
@@ -223,7 +221,7 @@ describe('tabs from the registry', () => {
     const { document } = bootConsole({ registry, config: { needs: [], defaultView: 'pipeline' } })
     const tab = (id) => document.querySelector(`.nn-view-tab[data-tab="${id}"]`)
     assert.doesNotThrow(() => {
-      tab('explorer').click()
+      tab('navigator').click()
       tab('pipeline').click()
     })
     assert.ok(document.getElementById('nn-tab-pipeline').classList.contains('active'))
@@ -243,19 +241,25 @@ describe('tabs from the registry', () => {
   it('routes #id and #matrices from the initial hash and on hashchange', async () => {
     const registry = nnConsole.createViewRegistry()
     registry.register(def())
+    // Matrices is a Navigator sub-tab: the legacy #matrices hash lands there.
     const first = bootConsole({ registry, url: 'http://localhost/#matrices' })
-    assert.ok(first.document.getElementById('nn-tab-matrices').classList.contains('active'))
+    assert.ok(first.document.getElementById('nn-tab-navigator').classList.contains('active'))
+    assert.ok(
+      first.document
+        .querySelector('#nn-tab-navigator .nn-view-subtab.active')
+        .textContent.startsWith('Matrices'),
+    )
 
     const reg2 = nnConsole.createViewRegistry()
     reg2.register(def())
-    const { dom, document } = bootConsole({ registry: reg2, url: 'http://localhost/#explorer' })
-    assert.ok(document.getElementById('nn-tab-explorer').classList.contains('active'))
+    const { dom, document } = bootConsole({ registry: reg2, url: 'http://localhost/#navigator' })
+    assert.ok(document.getElementById('nn-tab-navigator').classList.contains('active'))
     dom.window.location.hash = '#pipeline'
     await until(() => document.getElementById('nn-tab-pipeline').classList.contains('active'))
     assert.ok(document.getElementById('nn-tab-pipeline').classList.contains('active'))
-    assert.ok(!document.getElementById('nn-tab-explorer').classList.contains('active'))
-    document.querySelector('.nn-view-tab[data-tab="explorer"]').click()
-    assert.equal(dom.window.location.hash, '#explorer')
+    assert.ok(!document.getElementById('nn-tab-navigator').classList.contains('active'))
+    document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
+    assert.equal(dom.window.location.hash, '#navigator')
   })
 
   it('has no Matrices tab without matrices', () => {
@@ -322,8 +326,8 @@ describe('duplicate and invalid view ids', () => {
     const panel = document.getElementById('nn-tab-pipeline')
     assert.match(panel.textContent, /boom/)
     assert.match(document.getElementById('nn-view-errors').textContent, /pipeline.*boom/)
-    document.querySelector('.nn-view-tab[data-tab="explorer"]').click()
-    assert.ok(document.getElementById('nn-tab-explorer').classList.contains('active'))
+    document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
+    assert.ok(document.getElementById('nn-tab-navigator').classList.contains('active'))
     document.querySelector('.nn-view-tab[data-tab="pipeline"]').click()
     assert.match(panel.textContent, /boom/)
   })
@@ -396,7 +400,7 @@ describe('shell without <main>', () => {
     assert.equal(mounts, 0)
     assert.match(document.getElementById('nn-view-errors').textContent, /pipeline.*panel/)
     assert.doesNotThrow(() => {
-      document.querySelector('.nn-view-tab[data-tab="explorer"]').click()
+      document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
       document.querySelector('.nn-view-tab[data-tab="pipeline"]').click()
     })
   })
@@ -458,7 +462,8 @@ describe('booting twice on one document', () => {
     nnConsole.boot(document, { registry })
     let rendered = 0
     document.addEventListener('nn:rendered', (ev) => {
-      if (ev.detail && ev.detail.root && ev.detail.root.id === 'nn-content') rendered++
+      const root = ev.detail && ev.detail.root
+      if (root && (root.id === 'nn-tab-navigator' || root.closest('#nn-tab-navigator'))) rendered++
     })
     const box = document.getElementById('nn-search')
     box.value = 'ecto'
