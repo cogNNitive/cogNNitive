@@ -262,7 +262,7 @@ describe('configurable hierarchy axis', () => {
     dom.window.close()
   })
 
-  it('offers declared structures in Filter and stores the selected axis in the URL', () => {
+  it('offers declared structures in a dedicated View button outside Filter and stores the axis in the URL', () => {
     const { dom, document } = bootConsole({ url: 'http://localhost/#explorer&q=scene' })
     const changes = []
     nnConsole.renderFilterBar(
@@ -280,23 +280,34 @@ describe('configurable hierarchy axis', () => {
       },
     )
 
-    const structure = document.querySelector('[data-facet="structure"] select')
-    assert.ok(structure, 'Structure selector is available inside Filter')
-    document.querySelector('[data-nn-filter-hub-btn="true"]').click()
-    assert.ok(document.querySelector('[data-nn-filter-hub-menu="true"]').classList.contains('open'))
-    assert.ok(
-      structure.closest('[data-hub-section="facets"]'),
-      'Structure sits inside Filter facets',
+    const viewBtn = document.querySelector('[data-nn-view-btn="true"]')
+    const viewMenu = document.querySelector('[data-nn-view-menu="true"]')
+    assert.ok(viewBtn, 'dedicated View button is rendered')
+    assert.match(viewBtn.textContent, /View/)
+    assert.ok(viewMenu, 'View popover menu is rendered')
+    assert.equal(
+      viewBtn.closest('[data-nn-filter-hub-menu="true"]'),
+      null,
+      'View button sits outside the Filter Hub popover',
     )
-    structure.value = 'content'
-    structure.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    assert.equal(
+      document.querySelector('[data-nn-filter-hub-menu="true"] [data-facet="structure"]'),
+      null,
+      'Filter Hub no longer contains Structure',
+    )
+
+    viewBtn.click()
+    assert.ok(viewMenu.classList.contains('open'), 'View menu opens on click')
+    const option = viewMenu.querySelector('[data-hierarchy-axis="content"]')
+    assert.ok(option, 'declared axis option is listed in View menu')
+    option.click()
 
     assert.equal(dom.window.location.hash, '#explorer&q=scene&g=content')
     assert.deepEqual(changes, ['content'])
     dom.window.close()
   })
 
-  it('wires hierarchy declarations from ctx.filter.configure into the shared Structure facet', () => {
+  it('wires hierarchy declarations from ctx.filter.configure into the dedicated View control', () => {
     const registry = nnConsole.createViewRegistry()
     let restoredAxis = ''
     registry.register({
@@ -323,11 +334,18 @@ describe('configurable hierarchy axis', () => {
       url: 'http://localhost/#hierarchy-demo&g=content',
     })
     assert.equal(restoredAxis, 'content')
-    assert.equal(document.querySelector('[data-hierarchy-select]').value, 'content')
+    const viewBtn = document.querySelector('[data-nn-view-btn="true"]')
+    assert.ok(viewBtn.classList.contains('active'), 'View button marks active axis')
+    assert.equal(
+      document
+        .querySelector('[data-nn-view-menu="true"] [data-hierarchy-axis="content"]')
+        .getAttribute('aria-checked'),
+      'true',
+    )
     dom.window.close()
   })
 
-  it('re-notifies a view and preserves its tab when Structure changes from an empty hash', () => {
+  it('re-notifies a view and preserves its tab when View changes from an empty hash', () => {
     const registry = nnConsole.createViewRegistry()
     const seen = []
     registry.register({
@@ -360,9 +378,8 @@ describe('configurable hierarchy axis', () => {
       model: { meta: { title: 'Hierarchy test', modelId: 'catalog' }, elements: ELEMENTS },
     })
 
-    const select = document.querySelector('[data-hierarchy-select]')
-    select.value = 'content'
-    select.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
+    document.querySelector('[data-nn-view-btn="true"]').click()
+    document.querySelector('[data-nn-view-menu="true"] [data-hierarchy-axis="content"]').click()
 
     assert.equal(dom.window.location.hash, '#hierarchy-demo&g=content')
     assert.deepEqual(seen[seen.length - 1], {
@@ -370,6 +387,193 @@ describe('configurable hierarchy axis', () => {
       axis: 'content',
       metaAxis: 'content',
     })
+    dom.window.close()
+  })
+
+  it('infers containment and reference-field axes from schema, models, and elements', () => {
+    const models = [
+      {
+        id: 'hombre-decimo',
+        storage: { kind: 'instance', concept: 'Series', slug: 'hombre-decimo' },
+      },
+      {
+        id: 'hombre-decimo/e01-georec',
+        storage: {
+          kind: 'instance',
+          concept: 'Video',
+          slug: 'e01-georec',
+          container: 'hombre-decimo',
+        },
+      },
+    ]
+    const realElements = [
+      {
+        id: 'hombre-decimo@hombre-decimo',
+        slug: 'hombre-decimo',
+        name: 'Hombre Decimo',
+        concept: 'Series',
+        modelId: 'hombre-decimo',
+        fields: {},
+      },
+      {
+        id: 'hombre-decimo/e01-georec@e01-georec',
+        slug: 'e01-georec',
+        name: 'E01 GeoRec',
+        concept: 'Video',
+        modelId: 'hombre-decimo/e01-georec',
+        fields: { col: '@hombre-decimo' },
+      },
+      {
+        id: 'hombre-decimo/e01-georec@00-gancho',
+        slug: '00-gancho',
+        name: '00 Gancho',
+        concept: 'Scene',
+        modelId: 'hombre-decimo/e01-georec',
+        fields: {},
+      },
+      {
+        id: 'hombre-decimo/e01-georec@avatar-gancho',
+        slug: 'avatar-gancho',
+        name: 'Avatar Gancho',
+        concept: 'Layer',
+        modelId: 'hombre-decimo/e01-georec',
+        parentSlug: '00-gancho',
+        fields: {},
+      },
+    ]
+    const schema = {
+      concepts: [
+        {
+          name: 'Video',
+          fields: [
+            { name: 'col', type: 'reference' },
+            { name: 'unused_ref', type: 'reference' },
+            { name: 'title', type: 'string' },
+          ],
+        },
+      ],
+    }
+
+    const axes = nnConsole.inferHierarchyAxes(realElements, models, schema)
+    assert.deepEqual(
+      axes.map((a) => a.id),
+      ['containment', 'col'],
+    )
+    assert.deepEqual(axes[0].resolver, ['container', 'parentSlug'])
+    assert.equal(axes[1].resolver, 'col')
+  })
+
+  it('auto-discovers View axes in Navigator Model and Concept sheets and renders treegrid', () => {
+    const models = [
+      {
+        id: 'hombre-decimo',
+        title: 'Hombre Decimo',
+        blueprint: 'conntent',
+        storage: { kind: 'instance', concept: 'Series', slug: 'hombre-decimo' },
+      },
+      {
+        id: 'hombre-decimo/e01-georec',
+        title: 'E01 GeoRec',
+        blueprint: 'conntent',
+        storage: {
+          kind: 'instance',
+          concept: 'Video',
+          slug: 'e01-georec',
+          container: 'hombre-decimo',
+        },
+      },
+    ]
+    const navElements = [
+      {
+        id: 'hombre-decimo@hombre-decimo',
+        slug: 'hombre-decimo',
+        name: 'Hombre Decimo',
+        concept: 'Series',
+        modelId: 'hombre-decimo',
+        fields: {},
+      },
+      {
+        id: 'hombre-decimo/e01-georec@e01-georec',
+        slug: 'e01-georec',
+        name: 'E01 GeoRec',
+        concept: 'Video',
+        modelId: 'hombre-decimo/e01-georec',
+        fields: {},
+      },
+      {
+        id: 'hombre-decimo/e01-georec@00-gancho',
+        slug: '00-gancho',
+        name: '00 Gancho',
+        concept: 'Scene',
+        modelId: 'hombre-decimo/e01-georec',
+        fields: {},
+      },
+      {
+        id: 'hombre-decimo/e01-georec@avatar-gancho',
+        slug: 'avatar-gancho',
+        name: 'Avatar Gancho',
+        concept: 'Layer',
+        modelId: 'hombre-decimo/e01-georec',
+        parentSlug: '00-gancho',
+        fields: { col: '@00-gancho' },
+      },
+      {
+        id: 'hombre-decimo/e01-georec@titulo-gancho',
+        slug: 'titulo-gancho',
+        name: 'Titulo Gancho',
+        concept: 'Layer',
+        modelId: 'hombre-decimo/e01-georec',
+        parentSlug: '00-gancho',
+        fields: { col: '@avatar-gancho' },
+      },
+    ]
+    const schema = {
+      concepts: [
+        { name: 'Series', fields: [] },
+        { name: 'Video', fields: [] },
+        { name: 'Scene', fields: [] },
+        { name: 'Layer', fields: [{ name: 'col', type: 'reference' }] },
+      ],
+    }
+
+    const { dom, document } = bootConsole({
+      model: { meta: { title: 'Content', modelId: 'content', models }, elements: navElements },
+      schema,
+      url: 'http://localhost/#navigator&focus=hombre-decimo',
+    })
+
+    // Model sheet defaults to Flat (preserving standard Navigator rows), with View button ready
+    const viewBtn = document.querySelector('[data-nn-view-btn="true"]')
+    assert.ok(viewBtn, 'Navigator Model sheet exposes View button automatically')
+    viewBtn.click()
+    document.querySelector('[data-nn-view-menu="true"] [data-hierarchy-axis="containment"]').click()
+
+    assert.match(dom.window.location.hash, /#navigator&.*g=containment/)
+    const navPanel = document.getElementById('nn-tab-navigator')
+    const modelTable = navPanel.querySelector('.nn-element-table[role="treegrid"]')
+    assert.ok(modelTable, 'Navigator Model sheet renders treegrid when containment is selected')
+    const modelRows = [...modelTable.querySelectorAll('tbody tr[data-element-id]')]
+    assert.deepEqual(
+      modelRows.map((r) => `${r.dataset.elementId}@L${r.getAttribute('aria-level')}`),
+      [
+        'hombre-decimo@hombre-decimo@L1',
+        'hombre-decimo/e01-georec@e01-georec@L2',
+        'hombre-decimo/e01-georec@00-gancho@L3',
+        'hombre-decimo/e01-georec@avatar-gancho@L4',
+        'hombre-decimo/e01-georec@titulo-gancho@L4',
+      ],
+    )
+
+    // Concept sheet with reference field `col` renders treegrid along `col`
+    dom.window.location.hash = '#navigator&focus=hombre-decimo/e01-georec&concept=Layer&g=col'
+    dom.window.dispatchEvent(new dom.window.Event('hashchange'))
+    const conceptTable = navPanel.querySelector('.nn-element-table[role="treegrid"]')
+    assert.ok(conceptTable, 'Navigator Concept sheet renders treegrid for reference field axis')
+    const conceptRows = [...conceptTable.querySelectorAll('tbody tr[data-element-id]')]
+    assert.deepEqual(
+      conceptRows.map((r) => `${r.dataset.elementId}@L${r.getAttribute('aria-level')}`),
+      ['hombre-decimo/e01-georec@avatar-gancho@L1', 'hombre-decimo/e01-georec@titulo-gancho@L2'],
+    )
     dom.window.close()
   })
 })
