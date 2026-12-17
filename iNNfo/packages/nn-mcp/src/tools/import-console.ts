@@ -321,12 +321,76 @@ function validateRunStart(d: Json): string | null {
 const isStepRequest = (d: Json): boolean =>
   d['kind'] === 'new' && d['concept'] === 'Step Request' && !!text(d['knowledge_id'])
 
+/**
+ * The drafts a pasted `_changes_NN.md` stands for, the shapes the console slot holds: its NN Run
+ * Request blocks, and its Step Request additions. Anything else is a model change, which goes
+ * through apply_change, so the whole import is refused.
+ */
+function draftsOfPastedChangeset(
+  markdown: string,
+): { drafts: Json[]; author?: string } | ToolError {
+  let doc: ReturnType<typeof parseChangeset>
+  try {
+    doc = parseChangeset(markdown)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg.startsWith('Invalid changeset op'))
+      return fail(
+        'INVALID_DRAFT',
+        `${msg}: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change. Nothing was imported.`,
+      )
+    return fail(
+      'INVALID_ARGUMENT',
+      `changeset is not a readable changeset document: ${e instanceof Error ? e.message : String(e)}`,
+    )
+  }
+  const drafts: Json[] = [...runRequestsOfChangeset(markdown)]
+  for (const c of doc.changes) {
+    const run = c.target.split('@')[0]?.trim() ?? ''
+    if (c.op !== 'add_element' || c.concept !== 'Step Request')
+      return fail(
+        'INVALID_DRAFT',
+        `Change "${c.id}" is not a run request or a Step Request: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change. Nothing was imported.`,
+        { draft: c.id },
+      )
+    if (!run || !text(c.name) || !text(c.to))
+      return fail(
+        'INVALID_DRAFT',
+        `Change "${c.id}": a Step Request names its run (target), its name and its content (to).`,
+        { draft: c.id },
+      )
+    drafts.push({
+      id: c.id,
+      kind: 'new',
+      concept: 'Step Request',
+      element: c.name,
+      element_slug: c.name,
+      knowledge_id: run,
+      proposed: c.to,
+    })
+  }
+  const fmAuthor = (doc.frontmatter as unknown as Json)['author']
+  return { drafts, ...(typeof fmAuthor === 'string' ? { author: fmAuthor } : {}) }
+}
+
 export async function importConsole(
   root: string,
   args: Record<string, unknown>,
   opts: ImportConsoleOptions = {},
 ): Promise<ImportConsoleResult | ToolError> {
   const given = text(args['path'])
+  const pastedText = text(args['changeset'])
+  if (given && pastedText)
+    return fail(
+      'INVALID_ARGUMENT',
+      'Pass path (a saved console) or changeset (pasted text), not both.',
+    )
+  let pasted: { drafts: Json[]; author?: string } | undefined
+  if (pastedText) {
+    const parsed = draftsOfPastedChangeset(pastedText)
+    if ('ok' in parsed) return parsed
+    pasted = parsed
+  }
   // Without a path the domaiNN's own console is the source: a console saved in place keeps
   // the path it was opened from, so "the document is updated, import the changes" needs no
   // argument. A console saved anywhere else still passes its path.
@@ -340,7 +404,9 @@ export async function importConsole(
       'CONSOLE_NOT_FOUND',
       given
         ? `No file at ${file}.`
-        : `No saved console at ${file}; pass path to the file the person saved.`,
+        : pasted
+          ? `No console at ${file}; regenerate it with regenerate_console, then import the changeset again.`
+          : `No saved console at ${file}; pass path to the file the person saved.`,
     )
   const html = await readFile(file, 'utf-8')
 
@@ -364,8 +430,8 @@ export async function importConsole(
   const model = mod.readConsoleModel(html)
   const meta = model && isObject(model.meta) ? model.meta : null
   if (!meta) return fail('NOT_A_CONSOLE', `${file} has no readable nn-model slot.`)
-  let slot: Json = {}
-  const rawSlot = DRAFTS_SLOT.exec(html)?.[1]?.trim()
+  let slot: Json = pasted ? { drafts: pasted.drafts } : {}
+  const rawSlot = pasted ? undefined : DRAFTS_SLOT.exec(html)?.[1]?.trim()
   if (rawSlot) {
     try {
       const parsed: unknown = JSON.parse(rawSlot)
@@ -388,7 +454,7 @@ export async function importConsole(
 
   // 2. Who signs it, and what it carries.
   const uiState = isObject(slot['uiState']) ? slot['uiState'] : {}
-  const author = text(args['author']) ?? text(uiState['reviewer'])
+  const author = text(args['author']) ?? text(pasted ? pasted.author : uiState['reviewer'])
   if (!author || author === DEFAULT_REVIEWER)
     return fail(
       'REVIEWER_REQUIRED',
@@ -398,12 +464,15 @@ export async function importConsole(
   // The trust anchor is the domaiNN's own secret, never the one the imported file carries:
   // a console sealed with another secret is a decision no engine can vouch for (unverified).
   const domainSecret = readDomainConsoleSecret(root)
-  const snapshotProvenance = verifyConsoleSnapshotProvenance({
-    meta,
-    uiState,
-    drafts,
-    ...(domainSecret ? { secret: domainSecret } : {}),
-  })
+  // A pasted changeset carries no console seal: nothing to verify, nothing to vouch for it.
+  const snapshotProvenance = pasted
+    ? { status: 'unverified' as const }
+    : verifyConsoleSnapshotProvenance({
+        meta,
+        uiState,
+        drafts,
+        ...(domainSecret ? { secret: domainSecret } : {}),
+      })
   if (snapshotProvenance.status === 'invalid')
     return fail(snapshotProvenance.code, snapshotProvenance.message)
   const runStarts: RunStartDraft[] = []
@@ -554,7 +623,7 @@ export async function importConsole(
     // The engine composed it here under the console's secret, so it is checked only when that
     // secret is this domaiNN's: another secret is a decision no one vouches for, not tampering.
     const consoleSecret = consoleSecretOfMeta(meta)
-    if (domainSecret && consoleSecret === domainSecret) {
+    if (!pasted && domainSecret && consoleSecret === domainSecret) {
       const sealed = verifyConsoleChangesetProvenance(parseChangeset(changesetText), changeset, {
         secret: domainSecret,
       })
@@ -571,7 +640,7 @@ export async function importConsole(
 
   const base = {
     ok: true as const,
-    source: file,
+    source: pasted ? 'pasted changeset' : file,
     domain_id: domainId,
     author,
     drafts: drafts.length,
@@ -621,7 +690,9 @@ export async function importConsole(
         approve: {
           reply: 'OK',
           tool: 'import_console',
-          args: { path: file, apply: true, consume: true },
+          args: pasted
+            ? { changeset: pastedText, apply: true, consume: true }
+            : { path: file, apply: true, consume: true },
         },
       },
     }

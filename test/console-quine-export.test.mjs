@@ -624,7 +624,7 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
       assert.doesNotMatch(prompt, /## Blocking Problems/)
       assert.match(prompt, /kind:: run_start/)
       assert.match(prompt, /run:: local-example/)
-      assert.match(prompt, /start the procedure with procedure_start/)
+      assert.match(prompt, /import_console as changeset with apply and consume/)
     })
 
     it('keys the console scope by its view, the same id the draft store uses', () => {
