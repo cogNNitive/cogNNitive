@@ -227,6 +227,8 @@ export interface RunModel {
   procedure: string
   defRev: string | null
   params: Record<string, unknown>
+  /** `<run-id>@<step-slug>`: the Step Run row of the run that called this one. Absent on a run started on its own. */
+  caller?: string
   /** Step slug -> row. A step the model has no row for reads as pending. */
   steps: Record<string, StepRow>
   /** Artifact slug -> row. An artifact the model has no row for reads as expected. */
