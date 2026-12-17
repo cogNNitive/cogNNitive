@@ -6057,18 +6057,6 @@ svg.dag-canvas {
   color: var(--text);
   font: inherit;
 }
-.dag-list .dag-node.done {
-  border-color: var(--success);
-}
-.dag-list .dag-node.waiting {
-  border-color: var(--warning);
-}
-.dag-list .dag-node.failed {
-  border-color: var(--danger);
-}
-.dag-list .dag-node.pending {
-  border-style: dashed;
-}
 .dag-list .dag-node.current {
   border-width: 2px;
   border-color: var(--primary);
@@ -6087,15 +6075,6 @@ svg.dag-canvas {
   border-radius: 50%;
   flex: 0 0 auto;
   background: var(--faint);
-}
-.dag-list .dag-node.done .node-dot {
-  background: var(--success);
-}
-.dag-list .dag-node.waiting .node-dot {
-  background: var(--warning);
-}
-.dag-list .dag-node.failed .node-dot {
-  background: var(--danger);
 }
 .dag-list .dag-node.current .node-dot {
   background: var(--primary);
@@ -6621,15 +6600,6 @@ button.proc-run.active {
   color: var(--primary);
   font-weight: 700;
 }
-button.proc-run[data-status='blocked'] {
-  border-color: var(--danger);
-}
-button.proc-run[data-status='drifted'] {
-  border-color: var(--warning);
-}
-button.proc-run[data-status='completed'] {
-  border-color: var(--success);
-}
 .proc-runs-empty {
   font-size: var(--nn-text-micro);
   color: var(--muted);
@@ -6968,15 +6938,6 @@ button.proc-run[data-status='completed'] {
   border: 1px solid var(--border);
   background: var(--surface-2);
   font-size: var(--nn-text-micro);
-}
-.proc-artifact[data-status='validated'] {
-  border-color: var(--success);
-}
-.proc-artifact[data-status='rejected'] {
-  border-color: var(--danger);
-}
-.proc-artifact[data-status='stale'] {
-  border-color: var(--warning);
 }
 .proc-artifact-name {
   font-weight: 600;
@@ -12778,21 +12739,6 @@ button.proc-run.active {
   font-weight: 500;
   line-height: 1.5;
 }
-.proc-step-toggle .badge.done {
-  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
-  background: color-mix(in srgb, var(--success) 8%, var(--surface));
-  color: var(--success);
-}
-.proc-step-toggle .badge.waiting {
-  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
-  color: var(--text);
-}
-.proc-step-toggle .badge.failed {
-  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
-  color: var(--danger);
-}
 .proc-timeline-number {
   font-family: var(--mono);
   font-size: var(--nn-text-micro);
@@ -13646,11 +13592,6 @@ button.proc-artifact-link {
   border: 1px solid var(--nn-border, #e5e5e5);
   color: var(--nn-muted, #71717a);
 }
-.ptv-badge.done { color: var(--nn-status-applied, #16a34a); border-color: var(--nn-status-applied, #16a34a); }
-.ptv-badge.current,
-.ptv-badge.active { color: var(--nn-concept-8, #6366f1); border-color: var(--nn-concept-8, #6366f1); }
-.ptv-badge.waiting { color: var(--nn-concept-7, #f97316); border-color: var(--nn-concept-7, #f97316); }
-.ptv-badge.failed { color: var(--nn-danger, #dc2626); border-color: var(--nn-danger, #dc2626); }
 .ptv-response-card {
   margin: 12px 18px 4px;
   padding: 14px;
@@ -14665,4 +14606,99 @@ button.proc-artifact-link {
 }
 .nn-explorer-units-host {
   margin-top: 10px;
+}
+
+/* ---- Definition vs run (procedure runner) ---------------------------------------------------
+   Shape tells the scope, colour tells the status. A definition is a solid border in the console
+   primary with a document icon; a run is a dotted neutral border with a play icon and italic
+   titles. Only a run carries status marks: one icon and one semantic tone per status. */
+.proc-main[data-proc-scope='definition'],
+.ptv-card[data-proc-scope='definition'] {
+  border-left: 4px solid var(--nn-accent, var(--primary));
+}
+.proc-main[data-proc-scope='run'],
+.ptv-card[data-proc-scope='run'] {
+  border: 2px dotted var(--muted);
+}
+.proc-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+}
+.proc-scope-chip[data-proc-scope-chip='definition'] {
+  color: var(--nn-accent, var(--primary));
+  background: color-mix(in srgb, var(--nn-accent, var(--primary)) 8%, transparent);
+}
+.proc-scope-chip[data-proc-scope-chip='run'] {
+  color: var(--muted);
+  border: 2px dotted var(--muted);
+  background: transparent;
+  font-style: italic;
+}
+.proc-scope-icon,
+.proc-status-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.proc-scope-icon svg,
+.proc-status-mark svg {
+  width: 13px;
+  height: 13px;
+}
+button.proc-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button.proc-run.proc-run-definition {
+  color: var(--nn-accent, var(--primary));
+  border-color: var(--nn-accent, var(--primary));
+}
+button.proc-run.proc-run-table-open {
+  border: 2px dotted var(--muted);
+  font-style: italic;
+}
+[data-proc-scope='run'] .proc-run-title,
+[data-proc-scope='run'] .node-title,
+[data-proc-scope='run'] .proc-artifact-name,
+[data-proc-scope='run'] .ptv-name-text {
+  font-style: italic;
+}
+[data-proc-scope='run'] .dag-list .dag-node,
+[data-proc-scope='run'] .proc-artifact {
+  border-style: dotted;
+}
+.dag-list .dag-node.has-status-mark .node-dot {
+  display: none;
+}
+.dag-list .dag-node .proc-status-mark {
+  margin-left: auto;
+  align-self: center;
+}
+.badge .proc-status-mark,
+.ptv-badge .proc-status-mark {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.proc-status-mark {
+  color: var(--muted);
+}
+.proc-status-mark[data-status-tone='active'] {
+  color: var(--primary);
+}
+.proc-status-mark[data-status-tone='waiting'],
+.proc-status-mark[data-status-tone='attention'] {
+  color: var(--warning);
+}
+.proc-status-mark[data-status-tone='danger'] {
+  color: var(--danger);
+}
+.proc-status-mark[data-status-tone='success'] {
+  color: var(--success);
 }
