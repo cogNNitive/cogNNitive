@@ -64,7 +64,7 @@ beforeEach(() => {
   writeFileSync(join(domain, 'domaiNN_NN.md'), '---\nlevel: 3\ntitle: "shelf"\n---\n')
 })
 
-afterEach(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
+afterEach(() => rmSync(scratch, { recursive: true, force: true }))
 
 /* ── fixtures ───────────────────────────────────────────────────── */
 
@@ -336,7 +336,11 @@ test('a run the engine records passes the gate it is meant to pass', async () =>
     }
   }
   const previous = process.env.INNFO_GLOBAL_DIR
+  const previousRefresh = process.env.INNFO_CONSOLE_REFRESH
   process.env.INNFO_GLOBAL_DIR = store
+  // procedure_record asks for a detached console worker that keeps writing into engine_NN
+  // after the call returns; this test is about the delivery gate, so no worker may exist.
+  process.env.INNFO_CONSOLE_REFRESH = 'off'
   try {
     const engine = await import(pathToFileURL(MCP_BUNDLE).href)
     const call = async (tool, args) => {
@@ -399,6 +403,8 @@ test('a run the engine records passes the gate it is meant to pass', async () =>
   } finally {
     if (previous === undefined) delete process.env.INNFO_GLOBAL_DIR
     else process.env.INNFO_GLOBAL_DIR = previous
+    if (previousRefresh === undefined) delete process.env.INNFO_CONSOLE_REFRESH
+    else process.env.INNFO_CONSOLE_REFRESH = previousRefresh
   }
 })
 
