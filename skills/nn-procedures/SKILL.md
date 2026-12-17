@@ -1,0 +1,297 @@
+---
+name: nn-procedures
+description: |
+  Owner of how procedures run and how they are designed. Discover the procedures visible from a scope (model, domaiNN, bluepriNNt), start and record a run with the nn-mcp runner (procedure_start, procedure_state, procedure_record, procedure_pending), hand steps to a person in the console, catch up on what a person did there (import_console, run requests), and design or validate a procedure (validate_procedure). Lists the shipped procedures and which intent each one serves. Triggers: run a procedure, ejecuta un procedimiento, procedure run, run request, resume a run, step request, procedure banner, handoff, design a procedure, validate_procedure, SOP, nn-procedures.
+version: "V_0-1-0"
+last_updated: 2026-12-17
+license: MIT
+compatibility: opencode, claude-code, cursor, any agent supporting skills
+metadata:
+  source_type: original
+  mcp: "nn-mcp"
+bundled_blueprints: []
+---
+
+# nn Procedures
+
+The single owner of the **Procedure Run Protocol** and of **Designing a Procedure**. Every other skill (`nn`, `nn-innfo`, `nn-sources`, `nn-update`, `nn-blueprint-package`) links here and MUST NOT restate these rules.
+
+## 0. Activation Gate
+
+Execute the canonical activation gate defined in `nn-preflight` (session greeting + deterministic preflight integrity check). If `nn` already ran it in this session, skip the duplicate.
+
+## 1. Scope
+
+- **Runs.** A run is a record, never a walk by hand: the runner folds the state from recorded events. Nothing happened in the domaiNN that no `procedure_record` call recorded.
+- **Two lanes.** A step belongs to the agent or to a person (§2). The person works in the console, with or without you in front of them.
+- **Intent → procedure.** Before improvising a workflow, look for a shipped procedure that serves the intent (§3). A procedure run is registered, shows a banner and a console link, and survives the session.
+- **Design.** Writing or editing a procedure follows §6, and ends with `validate_procedure`.
+
+## 2. Two lanes: agent steps and person steps
+
+| Lane | Steps | Who records |
+|---|---|---|
+| **Agent** | `executor: agent` (and `engine`, after the user confirms the command) | you, with `procedure_record` |
+| **Person** | `executor: human` (a decision, a review, a form of `fills::`) | the person, from the console; you only consume what they filed |
+
+### 2.1 Catch up before you act
+
+At the start of a session, and whenever the user says they worked in the console, find out what moved without you:
+
+1. Read the `runs` block of `node skills/nn-preflight/scripts/domain-probe.js --workspace-dir . --json` (`nn` already did): `open_count`, `paused_count`, `waiting_count` (an open run with a step waiting on a person), `pending_requests` (Step Requests nobody consumed) and `filed_run_requests` (run starts and handoffs filed under `changes/`). It is a hint read from files; `procedure_state` is the authority and the only place a `drifted` run shows.
+2. Consume what the person filed: `import_console` (no `path` for the domaiNN's own saved console) and, once the user confirms, `import_console apply=true consume=true`; or by hand `procedure_pending` then `procedure_record run=<run> request=<id>` with no `action`. A run request filed under `changes/` is read by `import_console` even when no console file is attached, and importing twice starts a run once (`already_started`).
+3. For every run that is `open`, call `procedure_state` and say where it stands before proposing anything new.
+
+### 2.2 What a person can do in the console without you
+
+- **Start a run** (a `run_start` draft) and record the **handoff** of a completed run (`run_handoff`, choice `administrator` or `agent`, one per run).
+- **Take their turn on a step**: complete it, answer a decision with one button per labelled edge, edit the `fills::` fields of an element artifact as typed editors (completion stays off while a filled field is empty, as `FILLS_INCOMPLETE` does), write a private file output, wait or fail the step. These are Step Requests.
+- **Hand it back.** The header **Send** control opens the "Review what you send" dialog: it lists everything pending (changes and run requests), with **Send** (writes the console file for `import_console`), **Save Changes**, a copy of the changeset or of the agent prompt, and **Discard Changes**. **Save Changes** files the pending changes, including run requests, straight into the domaiNN's `changes/` (Chrome or Edge, whole-domain console). Name a control only when this console version has it; otherwise describe the outcome.
+- A person's requests are **intent, never state**: a request whose step moved is `stale`, one the planner refuses is `rejected` with the reason, and none is ever deleted.
+
+### 2.3 Design for the person's turn
+
+A human step the person must finish in the console needs what the console renders: labelled `next::` edges (the decision buttons), `fills::` on an element artifact (the editors), an artifact `verify:: human` where a person must sign off. A human step that depends on prose the console cannot show forces a round trip through you. See §6.
+
+## 3. The shipped procedures
+
+These ship in the core bluepriNNts and are visible in every domaiNN that hydrates them (`list_blueprint_procedures`; the ids below are the Procedure slugs). When the user's intent matches one, start it with `procedure_start` instead of walking the same work by prose.
+
+| Intent | Procedure id | Declared tools |
+|---|---|---|
+| Create a kNNowledge model from a bluepriNNt | `create-knowledge-model` | `@nn-mcp`, `@console` (the person reviews the changeset) |
+| Ingest PDF, DOCX or XLSX sources | `ingest-document-sources` | `@ai-agent`, `@nn-mcp` |
+| Ingest a mixed batch of media and tabular files | `import-media-and-tabular-sources` | entry procedure: `call::` the four below |
+| Transcribe audio | `import-and-transcribe-audio-sources` | `@asr-transcription-engine` (engine steps), `@nn-mcp`, `@console` |
+| Process video | `import-and-process-multimodal-video` | `@media-processing-tool`, `@multimodal-extraction-engine`, `@console` |
+| Structure tabular data | `import-and-structure-tabular-data` | `@tabular-data-parser`, `@console` |
+| Analyze images and visual sources | `import-and-analyze-visual-sources` | `@vision-analysis-engine`, `@console` |
+| Generate a document from a template | `generate-document-from-template` | `@ai-agent`, `@nn-mcp`, `@console` |
+| Reconcile feedback on an artifact | `reconcile-artifact-feedback` | `@pandoc-converter`, `@semantic-diff-engine`, `@nn-mcp`, `@console` |
+| Document a recurring procedure as an SOP | `procedure-documentation-lifecycle` | `@ai-agent`, `@nn-mcp`, `@console` |
+| Upgrade a workspace or import a legacy domain | `upgrade-a-workspace-or-import-a-legacy-domain` | `@ai-agent`, `@nn-mcp` |
+| Package a domaiNN as a bluepriNNt package | `package-a-domain-as-an-independent-blueprint` | `@nn-mcp`, `@ai-agent`, `@console` |
+| Publish a bluepriNNt package | `publish-a-blueprint-package` | `@ai-agent`, `@console` |
+
+The agent steps that ingest sources or run engine commands are performed with the matching skill (`nn-sources`, `nn-update`, `nn-blueprint-package`, `nn-skills-lifecycle`): the skill supplies the scripts, the run is the record. A step that declares an NN Tool or an embedded skill follows §5.5.
+
+---
+
+## 4. Discovery
+
+Executable procedures and agent skills are content declared dynamically in models and apps (not a fixed catalog in the skill). They are discovered by calling the MCP tools `list_blueprint_procedures` and `list_blueprint_skills`, which transitively walk the `parent_spec` hierarchy and the `includes` composition tree to a depth of 10 levels, reporting a procedure that loses an `id` clash as `shadowed` (never dropped) and deduplicating skills by `name`. With a `path` (a document or scope directory) `list_blueprint_procedures` lists what is visible from that scope: selected and shadowed procedures from the scope chain, the domaiNN root `procedures/` and the bluepriNNt package, each with its slots, fork record and warnings. A skill shipped inside a package under `skills/<name>/SKILL.md` is discovered from disk and returned with `embedded: true` and an absolute `path`; it wins over a same-name frontmatter `skills:` entry.
+
+Additionally, procedures are discovered by reading the `## NN Procedure: ...` sections of the active model and the workspace's `procedures/` folder (predicate: Level 3 documents whose `parent_spec` resolves to the procedures bluepriNNt).
+
+The template console procedure (historically referred to as "master.html", "showroom", or "gallery") generates the canonical interactive console for a model (e.g. `business_console.html`, `procedures_console.html`). A domaiNN console aggregates every model and registered view into one self-contained `domaiNN_console.html` (see `console-architecture`). If the user asks for a "console", "master", "showroom", "gallery", or "visual framework", offer to generate the corresponding canonical console.
+
+---
+
+## 5. Procedure Run Protocol
+
+Canonical owner protocol for discovering and running a procedure. Every other
+skill that runs a procedure links here and MUST NOT restate these steps.
+
+### 5.1 Trigger
+
+Run a procedure when the user selects a discovered procedure or names one. If no
+source declares the named procedure, report it as unknown — never invent one.
+"Run/ejecuta <procedure>" means start a run with `procedure_start` (§5.3):
+never execute the steps free-form, from memory or from the document, without a run.
+
+### 5.2 Discovery
+
+Discover candidate procedures from every source: (a) the active model's
+`## NN Procedure:` sections, (b) bluepriNNt `procedures:` frontmatter (also via
+MCP `list_blueprint_procedures`), and (c) the domaiNN root `procedures/*_NN.md` files.
+Discovery does not require an executor tool. List each result with its id and
+source; if none is found, say so. When the same name appears in more than one
+source, resolve it by precedence: model > nearest scope > ... > root (the domaiNN
+root `procedures/`) > bluepriNNt. The bluepriNNt is the floor; the domaiNN root is
+more specific. A procedure that loses a clash is reported as shadowed, naming the
+winner, never dropped silently. MCP `list_blueprint_procedures` with a `path`
+implements this order. The listing returns shadowed entries too: a picker MUST
+offer only the entries whose `status` is `selected` (show the `shadowed` ones only
+as the explanation of what was replaced).
+
+The `scope::` element field of the procedures bluepriNNt (for example `scope:: internal`)
+is unrelated to the `scope: true` frontmatter flag that marks a scope document and to
+`fork_of.scope`, the scope path of a forked original. The names coincide; the meanings do not.
+
+### 5.3 Run with the runner tools
+
+A run is recorded by the MCP runner, never walked by hand. Do not derive the step
+order, the current step or the next step yourself: the runner folds them from the
+run's recorded events.
+
+1. **Start.** Call `procedure_start` with the procedure (an id visible from the
+   scope or its `*_procedures_NN.md` path), its `params` (the procedure's `slots`)
+   and the `actor`. A missing required slot is refused (`MISSING_REQUIRED_SLOT`):
+   ask the user for it. The run is created under `runs/<run>/` and pins
+   the procedure's `knowledge_version`.
+2. **Read the state.** Call `procedure_state` before every step. It returns the
+   current step, what it needs (executor, decision question, command with slots
+   substituted, input and output artifacts), the allowed transitions and the
+   `procedure_record` actions allowed now. It writes nothing. The built-in `{run}`
+   slot always reads as the run id, in the state, an engine `command` and an
+   artifact `verify`; never pass it as a parameter.
+3. **Record each step in one call** with `procedure_record`: do the work, then
+   `complete` the step with its `outcome` (a decision step's answer) and its
+   artifact facts in `artifacts` (`[{ fact: validated, field: <artifact slug>,
+   value, rev }]`; `produced` and `rejected` too). A `complete` of a step that was
+   not started claims it in the same changeset, so no separate `start` is needed.
+   Record `input` values read as their own facts. The separate calls (`start`, then
+   `artifact`, then `complete`) still work and are equivalent, one changeset each. When several transitions are allowed, the runner
+   refuses `AMBIGUOUS_TRANSITION` and lists them: ask the user and pass `next`.
+   Use `wait` when the step waits on a person (`start` the step first: `wait` needs
+   a started step), `fail` when it fails, `pause`/`resume`
+   when the user stops and returns, `cancel` to abandon the run.
+   **Loops.** A decision may send the run back (a redraft that returns to its
+   review): completing a step whose `next` is a step already walked reopens that
+   step and every step after it on the path, in one changeset. They read `pending`
+   again with their attempts kept, their outputs read `stale`, and the state's
+   current step is the one the loop returned to: start it again (its attempt counts
+   on). A loop is bounded by its target's `max_attempts` (3 by default): past it,
+   `complete` refuses `LOOP_LIMIT` and writes nothing, already at the decision that
+   would send the run back. Tell the user, then take another outcome or `fail` the
+   step; never retry the same back-edge. Each pass of a step that declares a required
+   output records that output again (`MISSING_OUTPUT` otherwise), even when an
+   earlier step already validated it.
+4. **Console requests.** A person acting from the console never writes the run: they
+   record a Step Request (`start`, `wait`, `complete` or `fail` a step) or a
+   `run_start` draft (a new run), and may file them under `changes/` themselves
+   (§2.2), so a run can advance with no agent present. Catch up first (§2.1). A saved console arrives through `import_console`
+   (`nn-innfo`, "Review is a file"), which consumes them for you with `consume=true`. To consume one request by
+   hand, list the queue with `procedure_pending` and call
+   `procedure_record run=<run> request=<id>` with no `action`: the request names the
+   action, and the runner marks it `done`, or `stale` when its step moved since it was
+   made, or `rejected` with the reason.
+5. **Engine steps** (`executor: engine`) are run with `procedure_record action=run`,
+   which executes the step's `command` and records its exit code and file revisions.
+   Run one only after the user confirms the command.
+6. **Finish.** Pass `finish: completed` on the `complete` of the last step: the same
+   changeset closes the run (`close_model`), after which the run is citable evidence
+   (`<run>@<event>`). When that completion does not leave the run closable the whole
+   call is refused (`CANNOT_COMPLETE`) and nothing is written. A separate
+   `procedure_record` `finish` once the state reports `canComplete` still works.
+   A review run recorded this way is four changesets: `procedure_start`, then
+   `complete` of draft (with its artifact), review (with its outcome) and publish
+   (with `finish`).
+
+A refusal writes nothing; read its code, fix the cause and call again. If the
+procedure changed after the run started, the run is `drifted`: tell the user and
+continue only after `rebase`. Graph diagnostics in the state (a missing slug, an
+unknown `next` target, a loop with no guarded branch reported as `CYCLE`) are
+reported to the user, never patched around.
+
+### 5.4 Output routing
+
+Write each step's output to the destination the procedure declares (write-once
+under `artifacts/`); when none is declared, ask the user before writing. Record it
+as an `artifact` fact on the run, and append the `produce_artifact` change that
+records the artifact in the domaiNN.
+
+### 5.5 Delegation
+
+When a step declares an NN Tool or an embedded skill, load that skill and let it
+run the step (e.g. CLI ingestion → `nn-sources`); do not inline another skill's
+commands.
+
+### 5.6 Adaptation
+
+When execution deviates from the declared procedure, capture the deviation and
+offer to update the procedure spec. A deviation that repeats, or a sequence the user
+ran that no procedure declares, becomes a documented procedure through
+`procedure-documentation-lifecycle` (§3), never an ad hoc edit of a shipped one.
+
+### 5.7 Active-run banner and record discipline
+
+While a run is active, EVERY reply you send starts with the `banner` field and the
+`console_url` deep link returned by the last `procedure_start`, `procedure_record` or
+`procedure_state` call, before anything else you say. Put the URL in a fenced code block:
+T3 clients drop the `#fragment` of a markdown file link, so a link written as markdown
+opens the wrong view. Why: the maintainer may have several runs open, and the banner is the
+only thing that tells them which run you are working on. A reply that cannot show the banner
+(you have not called the runner yet this turn) calls `procedure_state` first.
+
+Never claim that an action happened in the domaiNN (a step started or completed, an artifact
+produced or validated, a field filled, a file written) without the `procedure_record` call
+that records it. Why: a run is derived from its recorded events, so an unrecorded action did
+not happen as far as the run, the console and the next agent are concerned. If a call was
+refused, say so and fix the cause; never describe the step as done.
+
+---
+
+## 6. Designing a Procedure
+
+Canonical owner of how to design a procedure. Other skills and blueprints link here and MUST
+NOT restate these rules. They apply to every domaiNN, whatever its subject. Each rule gives
+its reason and a tiny example; `validate_procedure` backs most of them with a lint.
+
+1. **Build or update a data object across steps as an `element` artifact filled with
+   `fills::`.** A profile, a config or a record that several steps complete is a kNNowledge
+   element whose concept declares the fields; each step lists the fields it completes. Never
+   a JSON `kind:: file` that several steps edit: the maintainer cannot edit a file in the
+   console, and an element is edited field by field. Private data is fine in the domaiNN
+   when its repository is private.
+
+   ```
+   ### NN Step: Configure the channel
+   slug:: configure
+   output:: @channel-profile
+   fills:: @channel-profile.account, @channel-profile.query
+   ```
+
+2. **Every decision with more than one successor labels its branches on itself.**
+   `next:: [new → @configure, existing → @export]` (`->` is accepted). The guard lives on the
+   edge, never on the target step: `condition::` no longer exists. A precondition is
+   `input:: @artifact`, which the runner enforces (`INPUT_NOT_VALIDATED`), never a prose
+   guard. A one-line prose precondition that no artifact can express is a `Precondition:`
+   sentence in the body.
+
+3. **A one-time setup and a recurring run are two procedures.** A short entry procedure
+   chooses and calls the right one with `call::`. Why: a combined procedure makes every
+   recurring run walk, or skip by prose, the setup it no longer needs. Selecting among
+   existing instances is a decision whose `fills::` sets the reference.
+
+   ```
+   select-channel:  pick → (existing | new)  →  call:: export-channel | call:: setup-channel
+   ```
+
+4. **Every input artifact is produced on every path that reaches the step.** Otherwise the
+   step can start with nothing to read (`INPUT_NOT_ALWAYS_PRODUCED`). A step that lists the
+   artifact among its own outputs is exempt; an optional input is `required:: false`.
+
+5. **A procedure declares no inputs or outputs in its header: its steps do.** Its inputs are
+   every external resource a step reads (`{slot}`, a source path or a `model@element`
+   address, frozen into `Run Input` rows) plus its parameter slots; its outputs are every
+   artifact a step declares as `output`, split into final outputs and intermediate
+   handoffs. Add or remove an `input::` or `output::` on the step and the contract moves
+   with it; never restore `inputs_required` or `outputs_expected`.
+
+6. **`call::` names the Procedure slug of a document in the same folder** (or a `{slot}`
+   that names one), never its file. The called procedure has its own run.
+
+7. **Finish a person's step in the console.** A human step needs what the console renders:
+   labelled edges for a decision, `fills::` for the fields, an artifact `verify:: human`
+   for a sign-off (§2.3). Prose the console cannot show sends the person back to you.
+
+8. **Run `validate_procedure` after every edit and fix errors AND warnings before handing
+   over.** A warning is a design defect the runner will not stop. Codes:
+
+   | Code | Severity | Meaning |
+   |---|---|---|
+   | `CONDITION_REMOVED` | error | The step still carries `condition::`; move it to an edge label, an `input::` or a `Precondition:` sentence |
+   | `UNLABELLED_BRANCH` | error | A step with several successors has an edge with no label |
+   | `INVALID_EDGE_LABEL` | error | A label is neither an outcome token nor `@artifact validated` |
+   | `UNPRODUCIBLE_LABEL` | error / warning | An artifact label no step produces, or `waiting`/`failed` on an engine step (errors); a token no exit code of an engine step maps to (warning) |
+   | `INPUT_NOT_ALWAYS_PRODUCED` | error | An internal input is not produced on every path that reaches the step |
+   | `INVALID_FILLS` | error | A `fills::` entry is malformed or names an artifact that is not an `element` output of the step |
+   | `EVENT_IS_TASK` | error | An `event` step carries work (`executor`, `command`, `output`, `call`); make it a task |
+   | `DUPLICATE_FIELD` | warning | A step repeats a `key::` line; the parser keeps the last one |
+   | `FILE_ARTIFACT_MANY_WRITERS` | warning | A `kind:: file` artifact is an output of three or more steps; model it as an element and use `fills::` |
+   | `AMBIGUOUS_BRANCH` | warning | Two edges of one step carry the same outcome token; the runner refuses more than one |
+
+   Runtime refusals to expect while running: `INPUT_NOT_VALIDATED` (a step starts before an
+   internal input is validated) and `FILLS_INCOMPLETE` (`complete` while a `fills::` field is
+   empty).

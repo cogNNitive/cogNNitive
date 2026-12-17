@@ -2,7 +2,7 @@
 name: nn-console
 description: "Author, scaffold, customize, and regenerate iNNfo domain consoles and custom views. Guides reusable InnfoUI component usage (KuBadge, Table, KpiGrid, ElementCard) for Knowledge Units, DaisyUI styling patterns, the registerView contract, shared draft store mutation, and console compilation. Triggers: console, custom view, add view, new view, domaiNN_console, regenerate console, innfo-ui, triage view"
 version: "V_1-0-1"
-last_updated: 2026-10-27
+last_updated: 2026-12-17
 empty_sections_mode: "ask-per-section"
 license: MIT
 metadata:
@@ -214,7 +214,7 @@ ctx.store.propose({
 
 Drafts appear immediately in the **Changes** tab of the console and are exported in the unified changeset.
 
-**Handing drafts back.** The header's hand-back menu holds, in order: **Save to changes/** (writes the pending model changes straight into the connected domaiNN's `changes/` folder through File System Access, one sealed changeset per model, so a verdict on one model never travels in another model's file; Chrome or Edge on a whole-domain console, otherwise disabled with the reason), **Send** (writes the console file for `import_console`, and the only path for run requests), **Copy prompt** and **Review what you send**.
+**Handing drafts back.** The header's hand-back menu holds, in order: **Save Changes** (writes the pending model changes straight into the connected domaiNN's `changes/` folder through File System Access, one sealed changeset per model, so a verdict on one model never travels in another model's file; Chrome or Edge on a whole-domain console, otherwise disabled with the reason), **Send** (writes the console file for `import_console`, and the only path for run requests), **Copy prompt** and **Review what you send**.
 
 **Hard rules for agents asking for a console review:**
 

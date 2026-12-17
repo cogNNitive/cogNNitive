@@ -16,8 +16,14 @@ skills:
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-sources
     ref_key: skills
-    requires: [nn-innfo, nn-preflight]
+    requires: [nn-innfo, nn-preflight, nn-procedures]
     description: Ingest documents (PDF, DOCX, XLSX), normalize them into citable sources with mandatory sidecar provenance, and keep source lineage in sync.
+  - name: nn-procedures
+    repo: cogNNitive/cogNNitive-web
+    path: skills/nn-procedures
+    ref_key: skills
+    requires: [nn-preflight]
+    description: Run and design procedures. Owner of the Procedure Run Protocol (procedure_start, procedure_state, procedure_record), the agent and person lanes, run requests from the console, the shipped procedures per intent, and how to design a procedure with validate_procedure. Triggers: run a procedure, procedure run, run request, validate_procedure, SOP.
   - name: nn-innfo
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-innfo
@@ -50,6 +56,7 @@ skills:
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-blueprint-package
     ref_key: skills
+    requires: [nn-procedures]
     description: Package and publish an owned bluepriNNt from a domaiNN (archive plus versions.json), and fork an installed one. Triggers: package a domain as a blueprint, publish blueprint, blueprint package, nn-blueprint-package.
 
 blueprints:

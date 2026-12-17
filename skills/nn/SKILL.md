@@ -1,9 +1,9 @@
 ---
 name: nn
-description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [m] Models, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (profile install, skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive, "I want to use https://blueprints.cognnitive.com/<name>".
+description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [k] kNNowledge, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (profile install, skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive, "I want to use https://blueprints.cognnitive.com/<name>".
 disable-model-invocation: false
-version: "V_3-4-3"
-last_updated: 2026-10-09
+version: "V_3-5-0"
+last_updated: 2026-12-17
 license: MIT
 compatibility: opencode, claude-code, cursor, any agent supporting skills
 metadata:
@@ -36,6 +36,16 @@ The probe deterministically returns:
   - `sources.pending_count`: unnormalized raw files in `sources/import/`
   - `knowledge.count`: compact kNNowledge documents in the canonical `kNNowledge/` folder
   - `procedures.domain_count` & `procedures.blueprint_count`: available executable procedures
+  - `runs`: the run radar, read from files (a hint; `procedure_state` is the authority) —
+    `open_count`, `paused_count`, `waiting_count` (open runs with a step waiting on a person),
+    `pending_requests` (Step Requests nobody consumed), `filed_run_requests` (run starts and
+    handoffs a person filed under `changes/`) and `items` (one entry per open or paused run)
+
+### Catch up before the menu
+
+When `runs.pending_requests > 0` or `runs.filed_run_requests > 0`, a person worked in the
+console without you. Say so in one line and offer to catch up first (`nn-procedures` §2.1:
+`import_console`, then `procedure_state` for each open run) before showing the menu.
 
 ---
 
@@ -44,21 +54,22 @@ The probe deterministically returns:
 `nn` organizes workspace operations into a continuous, job-oriented loop:
 
 ```
-[s] Sources  ───►  [m] Model  ───►  [r] Review/Deliverables  ───►  [p] Procedures
+[s] Sources  ───►  [k] kNNowledge  ───►  [r] Review/Deliverables  ───►  [p] Procedures
 ```
 
 ### Recommendation Logic
 The `(Recommended)` tag is dynamically assigned to the first actionable stage based on the probe results:
-1. If `sources.pending_count > 0` → `[s] (Recommended)`
-2. Else if `knowledge.count > 0` → `[m] (Recommended)`
-3. Else (empty workspace) → `[s] (Recommended)`
+1. If `runs.open_count > 0` and (`runs.waiting_count > 0` or `runs.pending_requests > 0`) → `[p] (Recommended)`: a run is waiting for you or has requests to consume.
+2. Else if `sources.pending_count > 0` → `[s] (Recommended)`
+3. Else if `knowledge.count > 0` → `[k] (Recommended)`
+4. Else (empty workspace) → `[s] (Recommended)`
 
 ### Menu Structure
 ```text
 [s] (Recommended) Sources — Ingest, scan, normalize, or refresh sources (<N> pending)
-[m] Model — Create, author, validate, or audit kNNowledge models (<N> models)
+[k] kNNowledge — Create, author, validate, or audit kNNowledge (<N> documents)
 [r] Review & Deliverables — Generate/preview dashboards, sites, consoles, reports
-[p] Procedures — Discover and execute domain & blueprint SOP procedures (<N> available)
+[p] Procedures — Discover and execute domain & blueprint SOP procedures (<N> available, <N> runs open)
 [h] Help & Documentation — Explore blueprints catalog, specs, guides, and the capabilities catalog
 [x] Cancel / Exit
 ```
@@ -79,13 +90,24 @@ When the user selects `[p]` or requests procedure execution, `nn` aggregates ava
 ### Precedence & Disambiguation
 If duplicate procedure names exist across scopes, precedence is:
 $$\text{Model Scope} > \text{Domain Scope} > \text{Blueprint Scope}$$
-The bluepriNNt is the floor: the domaiNN root `procedures/` (Domain Scope) outranks it, and any nearer scope outranks the root, so the full order is model > nearest scope > ... > root > bluepriNNt. A procedure that loses a clash is shown as shadowed, never dropped (see the Procedure Run Protocol in `nn-innfo`). `list_blueprint_procedures` returns shadowed entries too, so the picker offers only the entries whose `status` is `selected`.
+The bluepriNNt is the floor: the domaiNN root `procedures/` (Domain Scope) outranks it, and any nearer scope outranks the root, so the full order is model > nearest scope > ... > root > bluepriNNt. A procedure that loses a clash is shown as shadowed, never dropped (see the Procedure Run Protocol in `nn-procedures`). `list_blueprint_procedures` returns shadowed entries too, so the picker offers only the entries whose `status` is `selected`.
 Each option displays its origin badge (e.g. `[p1] Extract Key Risks [blueprint:business]`).
 
+### Open runs first
+Before the catalog, list the runs the probe reports as open or paused (`runs.items`), with the
+step waiting on a person, and offer to resume one: `procedure_state`, then continue.
+
+### Menu actions run as procedures
+When a menu action matches a shipped procedure, start it with `procedure_start` instead of
+walking the work in prose, so the action is recorded, shows the run banner and links to the
+console. The intent-to-procedure table lives in `nn-procedures` §3 (for example `[s]` ingestion
+→ `ingest-document-sources`, `[k]` create a model → `create-knowledge-model`). A workflow
+no procedure covers stays a conversation.
+
 ### Execution Owner
-Once a procedure is selected, execution follows the canonical Procedure
-Execution Protocol in `nn-innfo` §16-bis; `nn` routes the intent to that owner
-and does not execute steps from its own text. Do not restate the protocol here.
+Once a procedure is selected, execution follows the canonical Procedure Run Protocol in
+`nn-procedures` §5; `nn` routes the intent to that owner and does not execute steps from its
+own text. Do not restate the protocol here.
 
 ---
 
@@ -184,14 +206,12 @@ in favour of the applied changes.
 
 ### nn-specific additions
 
-5. **Visual Design Selection (`nn-site-generator` presets)**:
-   - When generating visual artifacts (HTML consoles, dashboards, sites), prompt for the visual preset and read its token spec from `skills/nn-site-generator/presets/`.
-6. **Session Language Coherence**:
+5. **Session Language Coherence**:
    - Maintain the user's active conversation language across all prompts, responses, and menus throughout the session.
-7. **Business User Abstraction Guard**:
+6. **Business User Abstraction Guard**:
    - Suppress internal engine plumbing (e.g. AST roles `catalog` vs `knowledge`, raw SHA-256 hashes, LF/CRLF warnings, or non-blocking provenance warnings) when interacting with business or domain users.
    - Communicate progress in terms of domain value: number of concepts modeled, key elements extracted, matrices crossed, and links to the generated HTML console.
-8. **End-to-End Optimistic Execution**:
+7. **End-to-End Optimistic Execution**:
    - For standard greenfield setups (e.g. "I want to use cogNNitive in this folder and model from document X"), proceed through the standard setup pipeline optimistically (bootstrap -> import -> scaffold -> model -> render console) without interrupting the user with single-letter menus at every sub-step.
-9. **Console Links (MANDATORY)**:
+8. **Console Links (MANDATORY)**:
    - Whenever you name the console or refer to any knowledge unit (element, kNNowledge document, concept, field, procedure, run, source, view), include a console link with a deep link to that unit in the same reply, every time, as a URL in a fenced code block (a markdown `file:` link loses its `#…` in some clients). Load `nn-navigation` for the link forms, how to get a unit's id, and how the domaiNN and its console are structured.
