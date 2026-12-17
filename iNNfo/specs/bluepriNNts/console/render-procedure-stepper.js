@@ -46,6 +46,80 @@
 
   var TERMINAL_RUN = { completed: true, failed: true, cancelled: true }
 
+  /*
+   * Definition vs run. The two scopes are told apart by shape, not by hue: a definition is a
+   * solid border in the console's primary colour with a document icon, a run is a dotted
+   * neutral border with a play icon and italic titles. Colour is left to the status, which only
+   * a run has (`statusTone`): one icon and one semantic tone per status, drawn by `StatusMark`.
+   */
+  var SCOPE_ICON = { definition: 'file-text', run: 'circle-play' }
+
+  var STATUS_TONES = {
+    pending: { icon: 'circle-dashed', tone: 'pending' },
+    draft: { icon: 'circle-dashed', tone: 'pending' },
+    expected: { icon: 'circle-dashed', tone: 'pending' },
+    // A run that is `open` is in progress: the run sheet's own words for `active`.
+    open: { icon: 'loader', tone: 'active' },
+    active: { icon: 'loader', tone: 'active' },
+    current: { icon: 'loader', tone: 'active' },
+    paused: { icon: 'triangle-alert', tone: 'attention' },
+    drift: { icon: 'triangle-alert', tone: 'attention' },
+    crashed: { icon: 'circle-x', tone: 'danger' },
+    waiting: { icon: 'user-round', tone: 'waiting' },
+    handoff: { icon: 'user-round', tone: 'waiting' },
+    drifted: { icon: 'triangle-alert', tone: 'attention' },
+    stale: { icon: 'triangle-alert', tone: 'attention' },
+    blocked: { icon: 'circle-x', tone: 'danger' },
+    failed: { icon: 'circle-x', tone: 'danger' },
+    rejected: { icon: 'circle-x', tone: 'danger' },
+    cancelled: { icon: 'circle-x', tone: 'muted' },
+    validated: { icon: 'circle-check', tone: 'success' },
+    produced: { icon: 'circle-check', tone: 'success' },
+    done: { icon: 'circle-check', tone: 'success' },
+    completed: { icon: 'circle-check', tone: 'success' },
+    delivered: { icon: 'circle-check', tone: 'success' },
+  }
+
+  /** The icon and tone of a status, or null for one that says nothing (a definition's steps). */
+  function statusTone(status) {
+    var t = STATUS_TONES[status]
+    return t ? { icon: t.icon, tone: t.tone } : null
+  }
+
+  /** The 13px icon that follows a status; the tone is a data attribute the stylesheet colours. */
+  function buildStatusMark(doc, status, label) {
+    var t = statusTone(status)
+    if (!t) return null
+    var mark = makeNode(doc, 'span', 'proc-status-mark')
+    var words = label || String(status).replace(/_/g, ' ')
+    mark.setAttribute('data-status-mark', String(status))
+    mark.setAttribute('data-status-tone', t.tone)
+    mark.setAttribute('data-status-icon', t.icon)
+    mark.setAttribute('role', 'img')
+    mark.setAttribute('title', words)
+    mark.setAttribute('aria-label', words)
+    mark.innerHTML = vIcon(t.icon, 13)
+    return mark
+  }
+
+  function buildScopeIcon(doc, scope) {
+    var ico = makeNode(doc, 'span', 'proc-scope-icon')
+    ico.setAttribute('data-scope-icon', SCOPE_ICON[scope])
+    ico.setAttribute('aria-hidden', 'true')
+    ico.innerHTML = vIcon(SCOPE_ICON[scope], 13)
+    return ico
+  }
+
+  /** The chip that says which scope is on screen: its icon, then the words. */
+  function buildScopeChip(doc, scope, text, extraClass) {
+    var chip = makeNode(doc, 'span', 'proc-scope-chip' + (extraClass ? ' ' + extraClass : ''))
+    chip.setAttribute('data-proc-scope-chip', scope)
+    chip.setAttribute('data-scope-icon', SCOPE_ICON[scope])
+    chip.appendChild(buildScopeIcon(doc, scope))
+    chip.appendChild(makeNode(doc, 'span', 'proc-scope-label', text))
+    return chip
+  }
+
   var MARK_SYMBOLS = {
     done: '✓',
     failed: '✕',
@@ -2132,17 +2206,17 @@
       }
       bar.appendChild(head)
       var list = make('div', 'proc-run-list')
-      list.appendChild(
-        button(
-          'proc-run proc-run-definition' + (activeRun ? '' : ' active'),
-          'Definition',
-          function () {
-            activeRun = null
-            selectedStep = null
-            render()
-          },
-        ),
+      var definitionButton = button(
+        'proc-run proc-run-definition' + (activeRun ? '' : ' active'),
+        'Definition',
+        function () {
+          activeRun = null
+          selectedStep = null
+          render()
+        },
       )
+      definitionButton.insertBefore(buildScopeIcon(document, 'definition'), definitionButton.firstChild)
+      list.appendChild(definitionButton)
       var visibleRuns = runs.filter(function (run) {
         return passesFilter(run)
       })
@@ -2223,6 +2297,17 @@
                 selectedStep = null
                 render()
               },
+            },
+          )
+          // The table is generic, so each run row is dressed after it mounts: the play icon
+          // before the action, the status mark after it.
+          Array.prototype.forEach.call(
+            tableHost.querySelectorAll('[data-proc-execution-open]'),
+            function (openBtn) {
+              if (openBtn.querySelector('[data-scope-icon]')) return
+              openBtn.insertBefore(buildScopeIcon(document, 'run'), openBtn.firstChild)
+              var rowMark = buildStatusMark(document, openBtn.getAttribute('data-status'))
+              if (rowMark) openBtn.appendChild(rowMark)
             },
           )
         }
@@ -2927,6 +3012,11 @@
           text.appendChild(sub)
           text.appendChild(title)
           node.appendChild(text)
+          var stepMark = buildStatusMark(document, status)
+          if (stepMark) {
+            node.appendChild(stepMark)
+            node.className += ' has-status-mark'
+          }
           rowEl.appendChild(node)
         })
         box.appendChild(rowEl)
@@ -3054,6 +3144,8 @@
       if (st) chip.setAttribute('data-status', st.status)
       var top = make('div', 'proc-artifact-top')
       top.appendChild(make('span', 'proc-artifact-name', def.name || slug))
+      var artifactMark = st ? buildStatusMark(document, st.status) : null
+      if (artifactMark) top.appendChild(artifactMark)
       if (st) {
         var stateEl = make(
           'span',
@@ -4898,13 +4990,14 @@
         tr.appendChild(td2)
         var td3 = make('td')
         var status = st ? st.status : 'expected'
-        td3.appendChild(
-          make(
-            'span',
-            'badge ' + (status === 'validated' || status === 'produced' ? 'done' : status),
-            status,
-          ),
+        var artifactBadge = make(
+          'span',
+          'badge ' + (status === 'validated' || status === 'produced' ? 'done' : status),
+          status,
         )
+        var artifactTableMark = st ? buildStatusMark(document, status) : null
+        if (artifactTableMark) artifactBadge.insertBefore(artifactTableMark, artifactBadge.firstChild)
+        td3.appendChild(artifactBadge)
         tr.appendChild(td3)
         var td4 = make('td', 'mono dim')
         td4.textContent =
@@ -4935,7 +5028,7 @@
       var defRev = (active.graph && active.graph.defRev) || 'v1'
       if (!activeRun) {
         bar.appendChild(make('span', 'mono id proc-run-title', active.file))
-        bar.appendChild(make('span', 'badge pending proc-run-status', 'definition'))
+        bar.appendChild(buildScopeChip(document, 'definition', 'Definition', 'proc-run-status'))
         bar.appendChild(make('span', 'sep'))
         bar.appendChild(
           make(
@@ -4958,14 +5051,17 @@
       }
       var recorded = activeRun.state
       bar.appendChild(
-        make(
-          'span',
-          'mono id proc-run-title',
+        buildScopeChip(
+          document,
+          'run',
           'Run ' + activeRun.id + (activeRun.closed ? ' (closed)' : ''),
+          'mono id proc-run-title',
         ),
       )
       if (!recorded) {
-        bar.appendChild(make('span', 'badge pending proc-run-status', 'pending'))
+        var unknownBadge = make('span', 'badge pending proc-run-status', 'pending')
+        unknownBadge.insertBefore(buildStatusMark(document, 'pending'), unknownBadge.firstChild)
+        bar.appendChild(unknownBadge)
         bar.appendChild(make('span', 'spacer'))
         bar.appendChild(make('span', 'mono faint', 'The definition is not in this export.'))
         hostEl.appendChild(bar)
@@ -4973,9 +5069,14 @@
       }
       var state = viewState()
       var projected = state !== recorded
-      bar.appendChild(
-        make('span', 'badge ' + state.status + ' proc-run-status', 'Status: ' + state.status),
+      var statusBadge = make(
+        'span',
+        'badge ' + state.status + ' proc-run-status',
+        'Status: ' + state.status,
       )
+      var barMark = buildStatusMark(document, state.status)
+      if (barMark) statusBadge.insertBefore(barMark, statusBadge.firstChild)
+      bar.appendChild(statusBadge)
       bar.appendChild(make('span', 'sep'))
       bar.appendChild(
         make(
@@ -5127,7 +5228,10 @@
           },
           { 'aria-expanded': String(expanded), 'data-proc-step-toggle': slug },
         )
-        toggle.appendChild(make('span', 'badge ' + st, st))
+        var toggleBadge = make('span', 'badge ' + st, st)
+        var toggleMark = buildStatusMark(document, st)
+        if (toggleMark) toggleBadge.insertBefore(toggleMark, toggleBadge.firstChild)
+        toggle.appendChild(toggleBadge)
         content.appendChild(toggle)
         row.appendChild(content)
         if (expanded) {
@@ -5231,6 +5335,7 @@
       const rail = make('aside', 'proc-rail rail')
       renderBdeRail(rail)
       const main = make('div', 'proc-main main')
+      main.setAttribute('data-proc-scope', activeRun ? 'run' : 'definition')
       const nav = make('div', 'proc-nav nav')
       renderBlueprintList(nav)
       renderRunList(nav)
@@ -5661,6 +5766,7 @@
     var steps = (graph && graph.steps) || {}
     var order = graph ? spineOrderOf(graph) : []
     var card = makeNode(doc, 'div', 'ptv-card')
+    card.setAttribute('data-proc-scope', run ? 'run' : 'definition')
     var body = makeNode(doc, 'div', 'ptv-body')
     card.appendChild(body)
 
@@ -5971,10 +6077,12 @@
       } else {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
       }
-      if (run && st === 'done') {
-        var doneMark = makeNode(doc, 'span', 'ptv-done-mark', '\u2713')
-        doneMark.setAttribute('aria-label', 'done')
-        nameWrap.appendChild(doneMark)
+      // A run step carries the same status mark as everywhere else; a definition's steps carry
+      // none. The done check keeps its historical class.
+      var spineMark = run ? buildStatusMark(doc, st) : null
+      if (spineMark) {
+        if (st === 'done') spineMark.className += ' ptv-done-mark'
+        nameWrap.appendChild(spineMark)
       }
       if (isCurrent) {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'))
@@ -6047,6 +6155,8 @@
         'ptv-badge ' + focusStatus,
         focusStatus === 'definition' ? 'in definition' : focusStatus,
       )
+      var focusMark = run ? buildStatusMark(doc, focusStatus) : null
+      if (focusMark) badge.insertBefore(focusMark, badge.firstChild)
       var stepCardEl = buildStepCard(el, badge)
       if (stepCardEl) {
         stepCardEl.classList.add('ptv-step-card')
@@ -6498,6 +6608,9 @@
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
+      var scopeRow = makeNode(doc, 'div', 'ptv-sheet-heading-row')
+      scopeRow.appendChild(buildScopeChip(doc, 'definition', 'Definition'))
+      titleWrap.appendChild(scopeRow)
       var subParts = []
       if (fields.category) subParts.push(String(fields.category))
       subParts.push(stepCount + (stepCount === 1 ? ' step' : ' steps'))
@@ -7843,7 +7956,11 @@
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
-      heading.appendChild(makeNode(doc, 'span', 'ptv-status-pill status-' + status, status))
+      heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
+      var statusPill = makeNode(doc, 'span', 'ptv-status-pill status-' + status, status)
+      var pillMark = buildStatusMark(doc, status, sheetRunStatusLabel(run))
+      if (pillMark) statusPill.insertBefore(pillMark, statusPill.firstChild)
+      heading.appendChild(statusPill)
       if (procLabel) {
         var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
         procLink.type = 'button'
@@ -7936,6 +8053,7 @@
     RENDERER_VERSION: RENDERER_VERSION,
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
     captureFields: captureFields,
+    statusTone: statusTone,
     mount: mount,
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
