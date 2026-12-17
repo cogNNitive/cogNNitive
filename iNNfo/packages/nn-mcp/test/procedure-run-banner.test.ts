@@ -214,3 +214,67 @@ describe('LEGACY_EXECUTIONS_DOMAIN detail', () => {
     expect(detail).not.toContain('delete specs/bluepriNNts/executions/')
   })
 })
+
+describe('person turn handoff_message', () => {
+  const startDeliver = () => procedureStart(root, { procedure: 'deliver', run: 'd1' })
+
+  it('a human step returns one ready Markdown block', SLOW, async () => {
+    const started = ok(await startDeliver())
+    expect(started['person_turn']).toBe(true)
+    const state = ok(await procedureState(root, { run: 'd1' }))
+    expect(state['person_turn']).toBe(true)
+    const msg = state['handoff_message'] as string
+    expect(msg).toBe(
+      [
+        state['banner'],
+        '',
+        'It is your turn: **Write SOP**. Open it in the domain console:',
+        '',
+        '```',
+        state['console_url'],
+        '```',
+        '',
+        'The console is still refreshing: if it shows the previous step, reload it in a few seconds.',
+      ].join('\n'),
+    )
+    expect(started['handoff_message']).toBe(msg)
+  })
+
+  it('omits the refresh sentence once the console is fresh', SLOW, async () => {
+    ok(await startDeliver())
+    const before = ok(await procedureState(root, { run: 'd1' }))
+    const dir = join(root, '.cognnitive', 'console-refresh')
+    mkdirSync(dir, { recursive: true })
+    const done = { token: 1, runs: { d1: before['seq'] }, status: 'written', at: 'now' }
+    writeFileSync(join(dir, 'done.json'), JSON.stringify(done), 'utf-8')
+    const msg = ok(await procedureState(root, { run: 'd1' }))['handoff_message'] as string
+    expect(msg).not.toContain('refreshing')
+  })
+
+  it('lists the produced file artifacts of the run as file:// bullets', SLOW, async () => {
+    ok(await startDeliver())
+    ok(await procedureRecord(root, { run: 'd1', action: 'start' }))
+    ok(
+      await procedureRecord(root, {
+        run: 'd1',
+        action: 'artifact',
+        fact: 'produced',
+        field: 'sop',
+        value: 'spec.md',
+      }),
+    )
+    const msg = ok(await procedureState(root, { run: 'd1' }))['handoff_message'] as string
+    expect(msg).toContain(
+      `Documents of this run:\n- SOP: ${pathToFileURL(join(root, 'spec.md')).href}`,
+    )
+  })
+
+  it('an agent step carries no handoff_message', SLOW, async () => {
+    const started = ok(await startReview())
+    expect(started['person_turn']).toBeUndefined()
+    expect(started['handoff_message']).toBeUndefined()
+    const state = ok(await procedureState(root, { run: 'r1' }))
+    expect(state['person_turn']).toBeUndefined()
+    expect(state['handoff_message']).toBeUndefined()
+  })
+})
