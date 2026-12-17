@@ -18170,6 +18170,88 @@ if (typeof window !== 'undefined') {
     return { roots: roots, nodes: nodes }
   }
 
+  // Infer hierarchy axes directly from the schema, distributed models, and
+  // visible elements so generic views (like Navigator) can offer tree views
+  // without per-view configuration. Only axes that resolve at least one edge
+  // among the elements in scope are offered.
+  function inferHierarchyAxes(elements, models, schema) {
+    var list = Array.isArray(elements) ? elements : []
+    var modelList = Array.isArray(models) ? models : []
+    var axes = []
+    if (!list.length) return axes
+
+    var hasContainerModel = modelList.some(function (m) {
+      return !!(m && m.storage && m.storage.kind === 'instance' && m.storage.container)
+    })
+    var hasParentHint =
+      hasContainerModel ||
+      list.some(function (e) {
+        return !!(
+          e &&
+          (e.parentSlug ||
+            e.container ||
+            (e.fields && (e.fields.parentSlug || e.fields.container)))
+        )
+      })
+    if (
+      hasParentHint &&
+      list.some(function (e) {
+        return Boolean(
+          resolveAxisParent(e, list, ['container', 'parentSlug'], { models: modelList }),
+        )
+      })
+    ) {
+      axes.push({
+        id: 'containment',
+        label: 'Containment (container + parent)',
+        shortLabel: 'Containment',
+        resolver: ['container', 'parentSlug'],
+      })
+    }
+
+    var refFieldNames = []
+    var seenRef = {}
+    function collectRefFields(defs) {
+      if (!Array.isArray(defs)) return
+      defs.forEach(function (f) {
+        if (!f || !f.name) return
+        if (String(f.type || '').toLowerCase() !== 'reference') return
+        var key = String(f.name).toLowerCase()
+        if (key === 'parentslug' || key === 'container' || seenRef[key]) return
+        seenRef[key] = true
+        refFieldNames.push(String(f.name))
+      })
+    }
+    if (schema && Array.isArray(schema.fields)) collectRefFields(schema.fields)
+    if (schema && Array.isArray(schema.concepts)) {
+      schema.concepts.forEach(function (c) {
+        collectRefFields(c && c.fields)
+      })
+    }
+
+    refFieldNames.forEach(function (fName) {
+      var hasValue = list.some(function (e) {
+        var v = e && e.fields ? e.fields[fName] : null
+        return v != null && v !== '' && (!Array.isArray(v) || v.length > 0)
+      })
+      if (!hasValue) return
+      if (
+        list.some(function (e) {
+          return Boolean(resolveAxisParent(e, list, fName, { models: modelList }))
+        })
+      ) {
+        axes.push({
+          id: fName,
+          label: 'By ' + fName,
+          shortLabel: fName,
+          resolver: fName,
+        })
+      }
+    })
+
+    return axes
+  }
+
   // The parent tree of a model's elements, children in document order. Procedure steps are
   // never walked here: their graph and run state come from nn-core `procedureGraph` /
   // `foldRun`, computed at export time (`model.procedureGraphs`, render-procedure-stepper.js).
@@ -19002,6 +19084,9 @@ if (typeof window !== 'undefined') {
       var insideHub = Boolean(menu.closest && menu.closest('.nn-filter-hub-menu'))
       doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
         m.classList.remove('open')
+      })
+      doc.querySelectorAll('[data-nn-view-btn="true"]').forEach(function (b) {
+        b.setAttribute('aria-expanded', 'false')
       })
       if (!insideHub) {
         closeHubMenu()
@@ -20543,10 +20628,11 @@ if (typeof window !== 'undefined') {
       else hubFacetNodes.push(pWrap)
     })
 
-    // Structure is a view lens, not a content filter. Its selected axis lives
-    // beside the query in the URL so copied links restore the same hierarchy.
+    // View structure is a layout lens, not a content filter: render it as its
+    // own sibling `View` button beside `Filter` while persisting `g=` in the URL.
     var hierarchyConfig = named.hierarchy && typeof named.hierarchy === 'object' ? named.hierarchy : null
     var hierarchyAxes = hierarchyConfig && Array.isArray(hierarchyConfig.axes) ? hierarchyConfig.axes : []
+    var viewControlNode = null
     if (hierarchyAxes.length) {
       var currentHashState = parseViewHash(doc.location ? doc.location.hash : '')
       var selectedAxis = currentHashState.hasG
@@ -20554,24 +20640,32 @@ if (typeof window !== 'undefined') {
         : hierarchyConfig.value != null
           ? String(hierarchyConfig.value)
           : ''
-      var structureWrap = el('div', 'nn-facet-dropdown nn-structure-facet')
-      structureWrap.setAttribute('data-facet', 'structure')
-      var structureLabel = el('label', 'nn-structure-facet-label', 'Structure')
-      var structureSelect = el('select', 'nn-structure-facet-select')
-      structureSelect.setAttribute('aria-label', 'Structure')
-      structureSelect.setAttribute('data-hierarchy-select', '')
-      var flatOption = el('option', null, 'Flat')
-      flatOption.value = ''
-      structureSelect.appendChild(flatOption)
-      hierarchyAxes.forEach(function (axis) {
-        if (!axis || !axis.id) return
-        var option = el('option', null, axis.label || axis.id)
-        option.value = String(axis.id)
-        structureSelect.appendChild(option)
-      })
-      structureSelect.value = selectedAxis
-      structureSelect.addEventListener('change', function () {
-        var next = structureSelect.value
+      var selectedAxisObj =
+        hierarchyAxes.find(function (axis) {
+          return axis && String(axis.id) === selectedAxis
+        }) || null
+      var viewWrap = el('div', 'nn-facet-dropdown nn-view-facet')
+      viewWrap.setAttribute('data-facet', 'view')
+      viewWrap.setAttribute('data-nn-view-control', 'true')
+      var viewBtn = el('button', 'nn-facet-btn nn-view-btn' + (selectedAxisObj ? ' active' : ''))
+      viewBtn.type = 'button'
+      viewBtn.setAttribute('data-nn-view-btn', 'true')
+      viewBtn.setAttribute('aria-haspopup', 'menu')
+      viewBtn.setAttribute('aria-expanded', 'false')
+      viewBtn.innerHTML =
+        (iconSvg('layers', 14) || iconSvg('sliders', 14)) +
+        '<span>' +
+        escapeHtml(selectedAxisObj ? 'View: ' + (selectedAxisObj.shortLabel || selectedAxisObj.id) : 'View') +
+        '</span>' +
+        caretSvg()
+      var viewMenu = el('div', 'nn-facet-menu nn-view-menu')
+      viewMenu.setAttribute('data-nn-view-menu', 'true')
+      viewMenu.setAttribute('role', 'menu')
+      viewMenu.setAttribute('aria-label', 'View structure')
+      viewMenu.appendChild(el('div', 'nn-filter-hub-title nn-view-menu-title', 'Structure'))
+      function applyAxisChoice(next) {
+        viewMenu.classList.remove('open')
+        viewBtn.setAttribute('aria-expanded', 'false')
         var location = doc.location
         if (location) {
           var parsedHash = parseViewHash(location.hash)
@@ -20592,11 +20686,33 @@ if (typeof window !== 'undefined') {
         if (typeof named.onHierarchyChange === 'function') {
           named.onHierarchyChange(next)
         }
+      }
+      [{ id: '', label: 'Flat' }].concat(hierarchyAxes).forEach(function (axis) {
+        if (!axis) return
+        var axisId = String(axis.id || '')
+        var isSelected = axisId === (selectedAxisObj ? String(selectedAxisObj.id) : '')
+        var item = el('button', 'nn-facet-item nn-view-option' + (isSelected ? ' active' : ''))
+        item.type = 'button'
+        item.setAttribute('role', 'menuitemradio')
+        item.setAttribute('aria-checked', isSelected ? 'true' : 'false')
+        item.setAttribute('data-hierarchy-axis', axisId)
+        item.appendChild(el('span', 'flex-1 truncate text-left font-medium', axis.label || axisId || 'Flat'))
+        if (isSelected) item.appendChild(el('span', 'nn-view-check', '\u2713'))
+        item.addEventListener('click', function (e) {
+          e.stopPropagation()
+          applyAxisChoice(axisId)
+        })
+        viewMenu.appendChild(item)
       })
-      structureLabel.appendChild(structureSelect)
-      structureWrap.appendChild(structureLabel)
-      if (facetMount) facetMount.appendChild(structureWrap)
-      else hubFacetNodes.push(structureWrap)
+      viewBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var willOpen = !viewMenu.classList.contains('open')
+        openFacetMenu(viewMenu)
+        viewBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false')
+      })
+      viewWrap.appendChild(viewBtn)
+      viewWrap.appendChild(viewMenu)
+      viewControlNode = viewWrap
     }
 
     // 4. Contextual Lifecycle toggle (`Active only` -> explicit `is:active`, OFF by default)
@@ -20800,6 +20916,9 @@ if (typeof window !== 'undefined') {
         doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
           m.classList.remove('open')
         })
+        doc.querySelectorAll('[data-nn-view-btn="true"]').forEach(function (b) {
+          b.setAttribute('aria-expanded', 'false')
+        })
         doc.__nnOpenFacet = null
         doc.__nnFilterHubOpen = willOpen
         hubMenu.classList.toggle('open', willOpen)
@@ -20810,6 +20929,7 @@ if (typeof window !== 'undefined') {
       hubWrap.appendChild(hubMenu)
       host.appendChild(hubWrap)
     }
+    if (viewControlNode) host.appendChild(viewControlNode)
 
     // Legacy fallback: if there is no Row 1 scopeHost, mount Clear, Sort & Copy link in facetsHost
     if (!scopeHost) {
@@ -21174,6 +21294,9 @@ if (typeof window !== 'undefined') {
         doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
           m.classList.remove('open')
         })
+        doc.querySelectorAll('[data-nn-view-btn="true"]').forEach(function (b) {
+          b.setAttribute('aria-expanded', 'false')
+        })
       })
       doc.addEventListener('keydown', function (ev) {
         if (ev.key === 'Escape') {
@@ -21181,6 +21304,9 @@ if (typeof window !== 'undefined') {
           closeHubMenu()
           doc.querySelectorAll('.nn-facet-menu').forEach(function (m) {
             m.classList.remove('open')
+          })
+          doc.querySelectorAll('[data-nn-view-btn="true"]').forEach(function (b) {
+            b.setAttribute('aria-expanded', 'false')
           })
           return
         }
@@ -24088,12 +24214,13 @@ if (typeof window !== 'undefined') {
         element: params.get('element') || '', step: params.get('step') || '', from: params.get('from') || '',
         run: params.get('run') || '',
         field: params.get('field') || '', matrix: params.get('matrix') || '', address: params.get('address') || '',
-        q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
+        q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '',
+        g: params.get('g') || '' }
     }
     // The hash a navigation target resolves to. A crumb uses it as its real href, so it can
     // be copied or opened in a new tab and carries the same deep link `go` writes.
     function hashOf(next) {
-      ;['q', 'sort', 'dir'].forEach(function (key) {
+      ;['q', 'sort', 'dir', 'g'].forEach(function (key) {
         if (!Object.prototype.hasOwnProperty.call(next, key) && current[key]) next[key] = current[key]
       })
       // The run an Artifact card was reached from (issue #1604) is not part of the
@@ -24113,7 +24240,7 @@ if (typeof window !== 'undefined') {
       var params = new URLSearchParams()
       // Only an address a reader can share reaches the hash; bookkeeping does not.
       var ADDRESS_KEYS = {
-        focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1,
+        focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1, g: 1,
         matrix: 1, address: 1, run: 1,
       }
       Object.keys(next).forEach(function (key) {
@@ -24456,11 +24583,14 @@ if (typeof window !== 'undefined') {
             return e && childIdSet[String(e.modelId || '')] && rawInModel.indexOf(e) === -1
           }),
         )
+        var navModelAxes = inferHierarchyAxes(modelBarElements, models, schema)
+        var navModelHierarchy = navModelAxes.length ? { axes: navModelAxes, models: models } : null
         applyNavFilterScope({
           active: true,
           elements: modelBarElements,
           models: models,
           sortable: true,
+          hierarchy: navModelHierarchy,
           scope: {
             blueprint: String(chosen.blueprint || chosen.family || '').trim(),
             model: String(chosen.id),
@@ -24471,6 +24601,27 @@ if (typeof window !== 'undefined') {
           },
         })
         inModel = sortElements(filteredElements(inModel), { key: current.sort, dir: current.dir })
+        var activeModelAxis = current.g && navModelAxes.find(function (axis) {
+          return axis && String(axis.id) === String(current.g)
+        })
+        if (activeModelAxis) {
+          var treeMembers = filteredElements(modelBarElements)
+          if (treeMembers.length) {
+            var treeWrap = el('div', 'overflow-x-auto')
+            modelSheet.appendChild(treeWrap)
+            mountElementTable(doc, treeMembers, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
+              go(Object.assign({}, current, { sort: key, dir: current.sort === key && current.dir !== 'desc' ? 'desc' : 'asc' }))
+            }, String(chosen.id), {
+              target: treeWrap,
+              models: models,
+              hierarchy: { axes: navModelAxes, models: models },
+              onPick: function (element) {
+                go({ focus: String(element.modelId || chosen.id), concept: element.concept, element: String(element.id) })
+              },
+            })
+            return
+          }
+        }
         if (children.length) {
           modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Contained models'))
           var keptMembers = filteredElements(elements)
@@ -24598,11 +24749,14 @@ if (typeof window !== 'undefined') {
           })
         }
         var rawConceptMembers = members
+        var navConceptAxes = inferHierarchyAxes(rawConceptMembers, models, schema)
+        var navConceptHierarchy = navConceptAxes.length ? { axes: navConceptAxes, models: models } : null
         applyNavFilterScope({
           active: true,
           elements: rawConceptMembers,
           models: models,
           sortable: true,
+          hierarchy: navConceptHierarchy,
           scope: {
             blueprint: String(chosen.blueprint || chosen.family || '').trim(),
             model: String(chosen.id),
@@ -24651,7 +24805,10 @@ if (typeof window !== 'undefined') {
         mountElementTable(doc, members, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
           go(Object.assign({}, current, { sort: key, dir: current.sort === key && current.dir !== 'desc' ? 'desc' : 'asc' }))
         }, String(chosen.id), {
-          target: table, onPick: function (element) { go({ focus: String(element.modelId || chosen.id), concept: concept, element: String(element.id) }) },
+          target: table,
+          models: models,
+          hierarchy: navConceptHierarchy,
+          onPick: function (element) { go({ focus: String(element.modelId || chosen.id), concept: concept, element: String(element.id) }) },
         })
         // The name badge is visible even in a wide table; the shared table's
         // explicit Open action remains available for keyboard navigation.
@@ -24825,14 +24982,16 @@ if (typeof window !== 'undefined') {
           var nextQ = String(q || '')
           var nextSort = (metaInfo && metaInfo.sort && metaInfo.sort.key) || ''
           var nextDir = (metaInfo && metaInfo.sort && metaInfo.sort.dir) || ''
+          var nextG = String((metaInfo && metaInfo.hierarchy) || '')
           if (
             nextQ === String(current.q || '') &&
             nextSort === String(current.sort || '') &&
-            nextDir === String(current.dir || '')
+            nextDir === String(current.dir || '') &&
+            nextG === String(current.g || '')
           ) {
             return
           }
-          current = Object.assign({}, current, { q: nextQ, sort: nextSort, dir: nextDir })
+          current = Object.assign({}, current, { q: nextQ, sort: nextSort, dir: nextDir, g: nextG })
           if (!isRendering) render()
         },
       })
@@ -34563,6 +34722,7 @@ if (typeof window !== 'undefined') {
     buildTree: buildTree,
     resolveParentId: resolveParentId,
     resolveAxisParent: resolveAxisParent,
+    inferHierarchyAxes: inferHierarchyAxes,
     chainOf: chainOf,
     compileChartSeries: compileChartSeries,
     monthAxis: monthAxis,
