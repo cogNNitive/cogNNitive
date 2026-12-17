@@ -33023,7 +33023,7 @@ if (typeof window !== 'undefined') {
     // package.json, `scripts/` or npm build, so naming one would send the agent nowhere.
     lines.push('## Actionable Instructions for AI Assistant')
     if (drafts.some(function (d) { return d && d.kind === 'run_start' })) {
-      lines.push('For each NN Run Request, start the procedure with procedure_start using its explicit run id and parameters before applying the Step Request changes. Then consume the pending Step Requests in order with procedure_record. If the run already exists, verify it is the same procedure before continuing. When a saved console file is available, import it with import_console using apply and consume instead.')
+      lines.push('Pass the changeset document above to import_console as changeset with apply and consume: it starts each NN Run Request under its run id, writes the Step Requests and consumes them in order, and replaying it is safe. When the saved console file is available, pass it as path instead.')
       lines.push('')
     }
     lines.push(
