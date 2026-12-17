@@ -597,6 +597,36 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
       assert.equal(prompt.includes('Domain Identifier'), false, 'never as the domain identity')
     })
 
+    it('recognizes step requests for a run being started in the same export', () => {
+      const state = bootDomain(domainModel)
+      nnConsole.setReviewerName('Egon Spengler')
+      state.store = {
+        drafts: () => [
+          {
+            id: 's1',
+            kind: 'run_start',
+            procedure: 'procedures/example.md',
+            run: 'local-example',
+            params: {},
+          },
+          {
+            id: 's2',
+            kind: 'new',
+            concept: 'Step Request',
+            element: 'q-001',
+            element_slug: 'q-001',
+            knowledge_id: 'local-example',
+            proposed: JSON.stringify({ action: 'start', step: 'brief', base_seq: 1 }),
+          },
+        ],
+      }
+      const prompt = nnConsole.composeAgentPrompt(state)
+      assert.doesNotMatch(prompt, /## Blocking Problems/)
+      assert.match(prompt, /kind:: run_start/)
+      assert.match(prompt, /run:: local-example/)
+      assert.match(prompt, /start the procedure with procedure_start/)
+    })
+
     it('keys the console scope by its view, the same id the draft store uses', () => {
       const scoped = {
         ...domainModel,

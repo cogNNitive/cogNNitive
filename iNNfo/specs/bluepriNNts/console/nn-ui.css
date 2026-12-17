@@ -13429,14 +13429,6 @@ button.proc-run.active {
   border-color: color-mix(in srgb, var(--nn-danger, #dc2626) 45%, transparent);
   background: color-mix(in srgb, var(--nn-danger, #dc2626) 10%, transparent);
 }
-.ptv-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--nn-text-micro);
-  color: var(--nn-muted, #71717a);
-  cursor: pointer;
-}
 .ptv-secondary-btn {
   font: inherit;
   font-size: var(--nn-text-small);
@@ -13569,8 +13561,15 @@ button.proc-run.active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ptv-row[data-status='done'] .ptv-name-text { color: var(--nn-text, #0a0a0a); }
-.ptv-row[data-status='pending'] .ptv-name-text { color: var(--nn-muted, #71717a); }
+/* A finished step steps back: muted name and a check, so the open work stands out. */
+.ptv-row[data-status='done'] .ptv-name-text { color: var(--nn-muted, #71717a); font-weight: 450; }
+.ptv-row[data-status='done'] .ptv-num { opacity: 0.6; }
+.ptv-done-mark {
+  color: var(--nn-status-applied, #16a34a);
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+.ptv-row[data-status='pending'] .ptv-name-text { color: var(--nn-text, #0a0a0a); }
 /* Only a step the run left behind is struck, and only while "Dim untaken" is on. */
 .ptv-row.ptv-dim .ptv-name-text {
   color: var(--nn-muted, #a1a1aa);
