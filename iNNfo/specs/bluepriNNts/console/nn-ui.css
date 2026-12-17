@@ -14568,3 +14568,101 @@ button.proc-artifact-link {
   font-size: var(--nn-text-micro);
   color: var(--muted);
 }
+
+/* Unified Explorer view */
+.nn-explorer-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.nn-explorer-subcontrols {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nn-explorer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nn-explorer-onboarding {
+  border: 1px dashed var(--nn-accent, #171717);
+  background: color-mix(in srgb, var(--nn-accent, #171717) 5%, var(--nn-surface, #ffffff));
+  border-radius: var(--nn-radius, 8px);
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.nn-explorer-onboarding-title {
+  display: block;
+  font-size: var(--nn-text-body);
+}
+.nn-explorer-onboarding-summary {
+  margin: 4px 0 0;
+  font-size: var(--nn-text-small);
+  color: var(--nn-muted);
+}
+.nn-explorer-onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nn-explorer-help-panel {
+  border: 1px solid var(--nn-border);
+  border-left: 3px solid var(--nn-accent, #171717);
+  background: var(--nn-surface-2, #f4f4f5);
+  border-radius: var(--nn-radius, 8px);
+  padding: 10px 12px;
+}
+.nn-explorer-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.nn-explorer-help-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nn-explorer-root-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.nn-explorer-root-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nn-explorer-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.nn-explorer-section-title {
+  margin: 0;
+  font-size: var(--nn-text-body);
+  font-weight: 700;
+}
+.nn-explorer-component-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.nn-explorer-units-host {
+  margin-top: 10px;
+}

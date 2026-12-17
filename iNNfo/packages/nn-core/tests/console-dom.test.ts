@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
+import {
+  encodeModelSlot,
+  decodedModelText,
+  MODEL_SLOT_RE,
+  openNavigatorCards,
+} from './helpers/console-review-env'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -95,6 +100,7 @@ describe('nn-console â€” rendered DOM', () => {
 
   it('paints the banner, concept rail and one card per element from the slots', () => {
     bootConsole()
+    openNavigatorCards(document)
 
     const banner =
       (document.getElementById('nn-feedback-banner') || document.getElementById('nn-banner'))!
@@ -117,6 +123,7 @@ describe('nn-console â€” rendered DOM', () => {
 
   it('filters the rendered cards as the reviewer types, and restores them when cleared', () => {
     bootConsole()
+    openNavigatorCards(document)
 
     typeInto('#nn-search', 'grow')
     expect(
@@ -187,6 +194,7 @@ describe('nn-console â€” reference rendering', () => {
   it('shows the target title for an address field while the payload keeps the address', () => {
     renderReferenceShell()
     bootConsole()
+    openNavigatorCards(document)
 
     const link = document.querySelector('.nn-card .nn-field-reference-link') as HTMLAnchorElement
     expect(link).toBeTruthy()

@@ -7,6 +7,7 @@ import {
   encodeModelSlot,
   decodedModelText,
   MODEL_SLOT_RE,
+  openNavigatorCards,
 } from './helpers/console-review-env'
 
 const env = createConsoleEnv()
@@ -48,6 +49,7 @@ function boot(withReview: boolean) {
     .replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '')
   env.setup(html)
   const mods = env.loadConsole()
+  openNavigatorCards(env.document, { beforeBoot: true })
   const res = mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
   if (res && res.controller) controllers.push(res.controller)
   if (withReview) {

@@ -150,24 +150,32 @@ function bootFromShell(model) {
   return dom.window.document
 }
 
+// Files is a sub-tab of Navigator: it has no top-level tab of its own.
+const subtab = (document, label) =>
+  [...document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+    b.textContent.startsWith(label),
+  )
+const openFiles = (document) => subtab(document, 'Files').click()
+
 describe('Files tab runtime', () => {
-  it('registers the tab after Knowledge and before Matrices', () => {
+  it('registers the sub-tab after Browse and before Matrices', () => {
     const document = bootFromShell({ ...FILES_MODEL, matrices: MODEL.matrices })
-    const order = [...document.querySelectorAll('.nn-view-tab')].map((b) => b.dataset.tab)
-    assert.ok(order.includes('files'), 'files tab is registered')
-    assert.ok(order.indexOf('files') > order.indexOf('explorer'), 'files follows knowledge')
-    assert.ok(order.indexOf('files') < order.indexOf('matrices'), 'files precedes matrices')
+    const order = [...document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].map(
+      (b) => b.textContent.split(' ')[0],
+    )
+    assert.deepEqual(order, ['Browse', 'Files', 'Matrices'])
+    assert.equal(document.querySelector('.nn-view-tab[data-tab="files"]'), null, 'no top-level tab')
   })
 
   it('is suppressed when the payload carries no files', () => {
     const document = bootFromShell(MODEL)
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="files"]'), null)
+    assert.equal(subtab(document, 'Files'), undefined)
   })
 
   it('renders the workspace dashboard by default', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
-    const panel = document.getElementById('nn-tab-files')
+    openFiles(document)
+    const panel = document.getElementById('nn-tab-navigator')
     assert.ok(panel.classList.contains('active'))
     assert.equal(panel.hasAttribute('hidden'), false, 'the hidden attribute is cleared')
     const kpis = panel.querySelectorAll('.nn-kpi-card')
@@ -185,7 +193,7 @@ describe('Files tab runtime', () => {
 
   it('lists files by category and opens a per-file detail card', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
+    openFiles(document)
     const rows = document.querySelectorAll('.nn-file-row')
     assert.equal(rows.length, 3, 'one row per inventory entry')
     const headers = [...document.querySelectorAll('.nn-category-header')].map((h) => h.textContent)
@@ -193,7 +201,7 @@ describe('Files tab runtime', () => {
     assert.ok(headers.some((h) => h.includes('Artifacts')))
 
     document.querySelector('.nn-file-row[data-path="sources/import/spec.md"]').click()
-    const detail = document.getElementById('nn-files-detail')
+    const detail = document.querySelector('#nn-tab-navigator .nn-files-detail')
     assert.ok(detail.querySelector('.nn-file-detail-card'), 'detail card renders')
     assert.ok(detail.textContent.includes('sources/import/spec.md'))
     assert.ok(detail.querySelector('.nn-ku'), 'citing unit renders as a canonical Ku badge')
@@ -202,7 +210,11 @@ describe('Files tab runtime', () => {
 
     // Back to the dashboard.
     detail.querySelector('.nn-file-detail-breadcrumb a').click()
-    assert.ok(document.getElementById('nn-files-detail').querySelector('.nn-files-dashboard'))
+    assert.ok(
+      document
+        .querySelector('#nn-tab-navigator .nn-files-detail')
+        .querySelector('.nn-files-dashboard'),
+    )
   })
 
   it('names the run and step that produced an artifact, and its staleness', () => {
@@ -220,9 +232,9 @@ describe('Files tab runtime', () => {
       },
     }
     const document = bootFromShell(stale)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
+    openFiles(document)
     document.querySelector('.nn-file-row[data-path="artifacts/summary.html"]').click()
-    const detail = document.getElementById('nn-files-detail')
+    const detail = document.querySelector('#nn-tab-navigator .nn-files-detail')
     const provenance = detail.querySelector('[data-artifact-lineage]')
     assert.ok(provenance, 'the derived provenance renders')
     assert.equal(provenance.getAttribute('data-artifact-lineage'), 'run')
@@ -249,10 +261,10 @@ describe('Files tab runtime', () => {
       },
     }
     const document = bootFromShell(unrecorded)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
+    openFiles(document)
     document.querySelector('.nn-file-row[data-path="artifacts/summary.html"]').click()
     const provenance = document
-      .getElementById('nn-files-detail')
+      .querySelector('#nn-tab-navigator .nn-files-detail')
       .querySelector('[data-artifact-lineage]')
     assert.equal(provenance.getAttribute('data-artifact-lineage'), 'unrecorded')
     assert.match(provenance.textContent, /No record names a producer/)
@@ -262,7 +274,7 @@ describe('Files tab runtime', () => {
   it('shows Unclassified only when a file has that category', () => {
     const headersOf = (model) => {
       const document = bootFromShell(model)
-      document.querySelector('.nn-view-tab[data-tab="files"]').click()
+      openFiles(document)
       return [...document.querySelectorAll('.nn-category-header')].map((h) => h.textContent)
     }
     assert.ok(!headersOf(FILES_MODEL).some((h) => h.includes('Unclassified')))
@@ -287,10 +299,10 @@ describe('Files tab runtime', () => {
 
   it('opens the preview dialog with inert content', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
+    openFiles(document)
     document.querySelector('.nn-file-row[data-path="sources/import/spec.md"]').click()
-    const open = [...document.querySelectorAll('#nn-files-detail button')].find((b) =>
-      /Preview/.test(b.textContent),
+    const open = [...document.querySelectorAll('#nn-tab-navigator .nn-files-detail button')].find(
+      (b) => /Preview/.test(b.textContent),
     )
     assert.ok(open, 'preview action exists')
     open.click()
@@ -304,9 +316,9 @@ describe('Files tab runtime', () => {
 
   it('switches to the pipeline view and selects a source by click', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
-    document.getElementById('nn-files-mode-pipeline').click()
-    const pipeline = document.getElementById('nn-files-pipeline')
+    openFiles(document)
+    document.querySelector('#nn-tab-navigator [data-mode="pipeline"]').click()
+    const pipeline = document.querySelector('#nn-tab-navigator .nn-files-pipeline')
     assert.notEqual(pipeline.style.display, 'none')
     const stages = pipeline.querySelectorAll('.nn-pipeline-stage')
     assert.equal(stages.length, 5, '5 stages')
@@ -372,12 +384,14 @@ describe('Files tab runtime', () => {
   it('hides the Origins stage and card when there are no origins', () => {
     const model = { ...FILES_MODEL, files: { ...FILES_PAYLOAD, origins: [] } }
     const document = bootFromShell(model)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
-    const panel = document.getElementById('nn-tab-files')
+    openFiles(document)
+    const panel = document.getElementById('nn-tab-navigator')
     assert.equal(panel.querySelector('.nn-origins-table'), null, 'no origins card')
-    document.getElementById('nn-files-mode-pipeline').click()
+    document.querySelector('#nn-tab-navigator [data-mode="pipeline"]').click()
     const stages = [
-      ...document.getElementById('nn-files-pipeline').querySelectorAll('.nn-pipeline-stage'),
+      ...document
+        .querySelector('#nn-tab-navigator .nn-files-pipeline')
+        .querySelectorAll('.nn-pipeline-stage'),
     ]
     assert.equal(stages.length, 4)
     assert.ok(!stages.some((st) => st.textContent.includes('Origins')))
@@ -385,9 +399,9 @@ describe('Files tab runtime', () => {
 
   it('builds the Origins stage from origins[].files and traces to its files', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
-    document.getElementById('nn-files-mode-pipeline').click()
-    const pipeline = document.getElementById('nn-files-pipeline')
+    openFiles(document)
+    document.querySelector('#nn-tab-navigator [data-mode="pipeline"]').click()
+    const pipeline = document.querySelector('#nn-tab-navigator .nn-files-pipeline')
     const originNode = pipeline.querySelector('.nn-pipeline-node[data-node="origin:org"]')
     assert.ok(originNode, 'one node per origin')
     originNode.click()
@@ -405,14 +419,14 @@ describe('Files tab runtime', () => {
   it('shows the Files tab for origins only', () => {
     const model = { ...FILES_MODEL, files: { ...FILES_PAYLOAD, inventory: [] } }
     const document = bootFromShell(model)
-    assert.ok(document.querySelector('.nn-view-tab[data-tab="files"]'), 'files tab exists')
+    assert.ok(subtab(document, 'Files'), 'the Files sub-tab exists')
   })
 
   it('opens the unit modal when clicking the three vertical dots on a pipeline unit node', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
-    document.getElementById('nn-files-mode-pipeline').click()
-    const pipeline = document.getElementById('nn-files-pipeline')
+    openFiles(document)
+    document.querySelector('#nn-tab-navigator [data-mode="pipeline"]').click()
+    const pipeline = document.querySelector('#nn-tab-navigator .nn-files-pipeline')
     const unitNode = pipeline.querySelector('.nn-pipeline-node[data-node^="unit:"]')
     assert.ok(unitNode, 'unit node exists')
     // Click unit node to select it first (as reported by user)
@@ -433,9 +447,9 @@ describe('Files tab runtime', () => {
 
   it('renders formal badges with icons and semantic kind for origins, sources, changes, and artifacts', () => {
     const document = bootFromShell(FILES_MODEL)
-    document.querySelector('.nn-view-tab[data-tab="files"]').click()
-    document.getElementById('nn-files-mode-pipeline').click()
-    const pipeline = document.getElementById('nn-files-pipeline')
+    openFiles(document)
+    document.querySelector('#nn-tab-navigator [data-mode="pipeline"]').click()
+    const pipeline = document.querySelector('#nn-tab-navigator .nn-files-pipeline')
 
     // Origins badge check
     const originBadge = pipeline.querySelector(
@@ -472,9 +486,10 @@ describe('Files tab runtime', () => {
 
   it('uses the ui-glossary copy while preserving data-mode identifiers', () => {
     const document = bootFromShell(FILES_MODEL)
-    const explorerBtn = document.getElementById('nn-files-mode-explorer')
-    const pipelineBtn = document.getElementById('nn-files-mode-pipeline')
-    const pipeline = document.getElementById('nn-files-pipeline')
+    openFiles(document)
+    const explorerBtn = document.querySelector('#nn-tab-navigator [data-mode="explorer"]')
+    const pipelineBtn = document.querySelector('#nn-tab-navigator [data-mode="pipeline"]')
+    const pipeline = document.querySelector('#nn-tab-navigator .nn-files-pipeline')
     assert.equal(explorerBtn.textContent.trim(), 'Browse files')
     assert.equal(explorerBtn.getAttribute('data-mode'), 'explorer')
     assert.equal(pipelineBtn.textContent.trim(), 'Processing stages')
@@ -486,9 +501,13 @@ describe('Files tab runtime', () => {
     const document = bootFromShell(FILES_MODEL)
     document.location.hash = '#files&path=' + encodeURIComponent('sources/import/orphan.txt')
     document.defaultView.dispatchEvent(new document.defaultView.Event('hashchange'))
-    const panel = document.getElementById('nn-tab-files')
-    assert.ok(panel.classList.contains('active'), 'files tab activates from the hash')
-    const detail = document.getElementById('nn-files-detail')
+    const panel = document.getElementById('nn-tab-navigator')
+    assert.ok(panel.classList.contains('active'), 'Navigator takes the legacy #files hash')
+    assert.ok(
+      subtab(document, 'Files').classList.contains('active'),
+      'the Files sub-tab activates from the hash',
+    )
+    const detail = document.querySelector('#nn-tab-navigator .nn-files-detail')
     assert.ok(
       detail.textContent.includes('sources/import/orphan.txt'),
       'the deep-linked file is selected',

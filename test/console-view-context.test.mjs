@@ -693,12 +693,12 @@ describe('global filter and view reactivity', () => {
     }
   })
 
-  it('hides the toolbar on a tab whose view ignores the filter, and shows it again on Knowledge', () => {
+  it('hides the toolbar on a tab whose view ignores the filter, and shows it again on Navigator', () => {
     const { document } = bootViews([def('alpha'), def('beta')])
     const toolbar = document.querySelector('.nn-toolbar')
     document.querySelector('.nn-view-tab[data-tab="beta"]').click()
     assert.equal(toolbar.style.display, 'none', 'nothing on beta reads the filter')
-    document.querySelector('.nn-view-tab[data-tab="explorer"]').click()
-    assert.notEqual(toolbar.style.display, 'none', 'Knowledge is what the filter drives')
+    document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
+    assert.notEqual(toolbar.style.display, 'none', 'Navigator is what the filter drives')
   })
 })

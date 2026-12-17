@@ -2,6 +2,16 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { bootConsole } from './helpers/console-boot.mjs'
 
+// Matrices are a Navigator sub-tab, so the cells exist once it is open.
+function bootWithMatrices(options) {
+  const env = bootConsole(options)
+  const subtab = [...env.document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+    b.textContent.startsWith('Matrices'),
+  )
+  if (subtab) subtab.click()
+  return env
+}
+
 // Matrix cells are editable in review mode: the cell anchor opens the shared
 // edit modal and records a draft that exports as an `update_matrix_cell` change
 // addressed by `model@matrix&row&col`.
@@ -17,7 +27,7 @@ const MATRIX_MODEL = {
 }
 
 function boot() {
-  const env = bootConsole({
+  const env = bootWithMatrices({
     model: MATRIX_MODEL,
     schema: { concepts: [{ name: 'Fleet' }] },
     config: { needs: ['feedback-export', 'matrix-grids'] },
@@ -80,7 +90,7 @@ describe('console matrix cell review editing', () => {
   })
 
   it('an empty cell draws nothing and the cell itself opens the edit modal', () => {
-    const { document, dom } = bootConsole({
+    const { document, dom } = bootWithMatrices({
       model: {
         ...MATRIX_MODEL,
         matrices: [
@@ -112,7 +122,7 @@ describe('console matrix cell review editing', () => {
   })
 
   it('targets the model that owns the matrix, not the domain id', () => {
-    const env = bootConsole({
+    const env = bootWithMatrices({
       model: {
         ...MATRIX_MODEL,
         matrices: [
@@ -162,7 +172,7 @@ describe('console matrix cell review editing', () => {
 // (the matrix definition of a free matrix, the column Marker of the reserved
 // item-markers matrix) decides the widget.
 function bootWith(matrix, schemaExtra) {
-  return bootConsole({
+  return bootWithMatrices({
     model: { ...MATRIX_MODEL, matrices: [matrix] },
     schema: { concepts: [{ name: 'Fleet' }], ...schemaExtra },
     config: { needs: ['feedback-export', 'matrix-grids'] },

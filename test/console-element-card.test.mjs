@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom'
 import { createRequire } from 'node:module'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decodedModelTextOf, modelSlotMarkup } from './helpers/console-slots.mjs'
+import { decodedModelTextOf, modelSlotMarkup, openElementCard } from './helpers/console-slots.mjs'
 
 const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -485,10 +485,11 @@ describe('Single shell end-to-end (runtime renderElement)', () => {
     global.nnReview = nnReview
     const nnConsole = require(join(consoleDir, 'nn-runtime.js'))
     nnConsole.boot(global.document, { modelText: decodedModelTextOf(global.document) })
-    const card = global.document.querySelector('#el-ecto-1')
-    assert.ok(card, 'card renders with domId')
-    card.setOpen(true)
-    assert.match(card.querySelector('.nn-card-path').textContent, /ghostbusters_NN\.md/)
+    const card = openElementCard(global.document, 'ecto-1')
+    assert.ok(card, 'the card of the opened element renders')
+    if (card.setOpen) card.setOpen(true)
+    // The path is the unit's canonical address; the model file is no address.
+    assert.match(card.querySelector('.nn-card-path').textContent, /@ecto-1$/)
     const rel = card.querySelector('[data-nn-component="rel-list"] .nn-rel-row')
     assert.ok(rel, 'structured relation list (no legacy .rel-list)')
     assert.match(

@@ -74,10 +74,17 @@ export function myContentModel(
   }
 }
 
+// What Navigator lists as matching knowledge units; its root only counts them.
 const cardIds = (document) =>
-  [...document.querySelectorAll('#nn-content [data-nn-component="element-card"]')]
-    .map((c) => c.getAttribute('data-element-id'))
-    .sort()
+  [
+    ...new Set(
+      [...document.querySelectorAll('#nn-tab-navigator [data-navigator-member]')].map((c) =>
+        c.getAttribute('data-navigator-member'),
+      ),
+    ),
+  ].sort()
+const rootCount = (document) =>
+  /(\d+) knowledge units/.exec(document.querySelector('#nn-tab-navigator').textContent)?.[1]
 const toggleOf = (document) => document.querySelector('[data-nn-my-content-toggle]')
 const searchOf = (document) => document.getElementById('nn-search')
 const lucasMine = ['changes@c-chat', 'changes@c-lucas', 'projects@milestone-1', 'projects@phase-1']
@@ -94,7 +101,7 @@ describe('My content filter (#1637)', () => {
   it('hides the toggle with no user', () => {
     const { document: noUser } = bootConsole({ model: myContentModel(), schema })
     assert.equal(toggleOf(noUser), null, 'no chosen user: no My content toggle')
-    assert.match(cardIds(noUser).join(','), /projects@phase-1/)
+    assert.equal(rootCount(noUser), '10', 'every element is in scope')
 
     const { document: freeText } = bootConsole({
       model: myContentModel(),
@@ -116,7 +123,7 @@ describe('My content filter (#1637)', () => {
     const toggle = toggleOf(document)
     assert.ok(toggle, 'toggle rendered for a chosen user')
     assert.equal(toggle.getAttribute('aria-pressed'), 'false')
-    assert.equal(cardIds(document).length, 10, 'all elements visible before toggling')
+    assert.equal(rootCount(document), '10', 'all elements visible before toggling')
 
     toggle.click()
     assert.equal(toggleOf(document).getAttribute('aria-pressed'), 'true')
@@ -143,7 +150,7 @@ describe('My content filter (#1637)', () => {
     assert.equal(document.querySelector('[data-nn-my-content-banner]'), null, 'banner gone')
     assert.equal(toggleOf(document).getAttribute('aria-pressed'), 'false')
     assert.equal(searchOf(document).value, '', 'the My content atom is removed')
-    assert.equal(cardIds(document).length, 10, 'every element is shown again')
+    assert.equal(rootCount(document), '10', 'every element is shown again')
   })
 
   it('search reports results hidden by My content', () => {
@@ -172,7 +179,7 @@ describe('My content filter (#1637)', () => {
     const second = bootConsole({ model: myContentModel(), schema, url })
     assert.equal(toggleOf(second.document).getAttribute('aria-pressed'), 'false')
     assert.equal(second.document.querySelector('[data-nn-my-content-banner]'), null)
-    assert.equal(cardIds(second.document).length, 10)
+    assert.equal(rootCount(second.document), '10')
   })
 
   it('#user=lucas&mine=1 boots with it on', () => {

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { discoverViews } from '../scripts/console-views.mjs'
-import { nnConsole, bootConsole } from './helpers/console-boot.mjs'
+import { nnConsole, bootConsole, openModelSheets } from './helpers/console-boot.mjs'
 
 const SHEET = (id, over = {}) =>
   `registerSheet({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(over.title || id)}, ` +
@@ -218,10 +218,18 @@ describe('registerSheet contract', () => {
   })
 })
 
+// Boots the console and shows the model's elements as Navigator sheets, where an element's
+// custom sheet mounts into its card.
+function bootNavigatorSheets(registry) {
+  const booted = bootConsole({ sheets: registry })
+  openModelSheets(booted.document)
+  return booted
+}
+
 describe('element sheet tabs', () => {
   it('renders the plain card when no custom sheet matches the concept', () => {
     const registry = nnConsole.createSheetRegistry()
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     // No custom sheet: the card body is the generic rows, no strip anywhere.
     assert.equal(document.querySelector('.nn-sheet-tabs'), null)
     const card = document.getElementById('el-ecto-1')
@@ -240,7 +248,7 @@ describe('element sheet tabs', () => {
         ctx.container.textContent = 'CUSTOM BODY'
       },
     })
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     const card = document.getElementById('el-ecto-1')
     // The head is untouched and is the only thing a folded card shows; the sheet lives in
     // the body (with the unit's canonical address in the footer), so opening the card is
@@ -268,7 +276,7 @@ describe('element sheet tabs', () => {
         ctx.container.textContent = 'CUSTOM BODY'
       },
     })
-    const { document, res } = bootConsole({ sheets: registry })
+    const { document, res } = bootNavigatorSheets(registry)
     res.elements[0]
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
@@ -300,7 +308,7 @@ describe('element sheet tabs', () => {
         ctx.container.textContent = 'CUSTOM BODY'
       },
     })
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
@@ -331,7 +339,7 @@ describe('element sheet tabs', () => {
       order: 90,
       mount() {},
     })
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     assert.equal(document.querySelector('.nn-sheet-tabs'), null)
   })
 
@@ -348,7 +356,7 @@ describe('element sheet tabs', () => {
         seen = ctx
       },
     })
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     document.getElementById('el-ecto-1').__mountBody()
     assert.equal(seen.unitData.id, 'ecto-1')
     assert.equal(seen.unitData.concept, 'Fleet')
@@ -370,7 +378,7 @@ describe('element sheet tabs', () => {
         throw new Error('boom')
       },
     })
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const panel = card.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
@@ -401,7 +409,7 @@ describe('element sheet tabs', () => {
         })
       },
     })
-    const { document } = bootConsole({ sheets: registry })
+    const { document } = bootNavigatorSheets(registry)
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')

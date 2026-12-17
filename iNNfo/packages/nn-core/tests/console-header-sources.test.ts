@@ -12,6 +12,7 @@ import {
   encodeModelSlot,
   decodedModelText,
   MODEL_SLOT_RE,
+  openNavigatorCards,
 } from './helpers/console-review-env'
 
 const env = createConsoleEnv()
@@ -71,6 +72,7 @@ describe('header-level sources icons', () => {
     const mods = env.loadConsole()
     const res = mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
     if (res && res.controller) controllers.push(res.controller)
+    openNavigatorCards(env.document)
     const head = env.document.querySelector('[data-element-id="t1"] .nn-card-head')
     expect(head).not.toBeNull()
     expect(
