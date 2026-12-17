@@ -473,7 +473,10 @@ export async function importConsole(
   runStarts.length = 0
   runStarts.push(...uniqueStarts)
   const provisionalRuns = new Set(
-    changeDrafts.filter(isStepRequest).map((d) => text(d['knowledge_id'])).filter((id): id is string => !!id),
+    changeDrafts
+      .filter(isStepRequest)
+      .map((d) => text(d['knowledge_id']))
+      .filter((id): id is string => !!id),
   )
   const wouldStart = runStarts.map(({ procedure, params, run, path }) => ({
     procedure,
@@ -659,7 +662,8 @@ export async function importConsole(
             (derivedRuns.has(r.run) ||
               (procedureIdOf(existing.run.procedure) === procedureIdOf(r.procedure) &&
                 Object.entries(r.params ?? {}).every(
-                  ([key, value]) => JSON.stringify(existing.run.params[key]) === JSON.stringify(value),
+                  ([key, value]) =>
+                    JSON.stringify(existing.run.params[key]) === JSON.stringify(value),
                 )))
           ) {
             started.push({ procedure: r.procedure, run: r.run, ok: true, already_started: true })
@@ -678,10 +682,17 @@ export async function importConsole(
             detail: res.detail,
           })
       }
-      for (const r of runStarts.filter((item) => item.run && provisionalRuns.has(item.run))) await startRequestedRun(r)
-      const failedProvisional = started.find((item) => item.run && provisionalRuns.has(item.run) && !item.ok)
+      for (const r of runStarts.filter((item) => item.run && provisionalRuns.has(item.run)))
+        await startRequestedRun(r)
+      const failedProvisional = started.find(
+        (item) => item.run && provisionalRuns.has(item.run) && !item.ok,
+      )
       if (failedProvisional) {
-        applyFailure = fail('APPLY_FAILED', `The requested run ${failedProvisional.run} could not be started; its answers were not applied.`, { run: failedProvisional.run, reason: failedProvisional.code })
+        applyFailure = fail(
+          'APPLY_FAILED',
+          `The requested run ${failedProvisional.run} could not be started; its answers were not applied.`,
+          { run: failedProvisional.run, reason: failedProvisional.code },
+        )
         return { success: false }
       }
       if (changeset) {
@@ -715,7 +726,8 @@ export async function importConsole(
         }
         readyToFinish.push(...(await runsReadyToFinish(root, requests)))
       }
-      for (const r of runStarts.filter((item) => !item.run || !provisionalRuns.has(item.run))) await startRequestedRun(r)
+      for (const r of runStarts.filter((item) => !item.run || !provisionalRuns.has(item.run)))
+        await startRequestedRun(r)
       for (const dup of duplicateStarts) {
         if (dup.run && started.some((s) => s.ok && s.run === dup.run)) {
           started.push({ procedure: dup.procedure, run: dup.run, ok: true, already_started: true })
