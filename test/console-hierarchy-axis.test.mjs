@@ -539,17 +539,35 @@ describe('configurable hierarchy axis', () => {
     const { dom, document } = bootConsole({
       model: { meta: { title: 'Content', modelId: 'content', models }, elements: navElements },
       schema,
-      url: 'http://localhost/#navigator&focus=hombre-decimo',
+      url: 'http://localhost/#navigator',
     })
 
+    // Domain root defaults to standard Navigator model tree, with View button available
+    const domainViewBtn = document.querySelector('[data-nn-view-btn="true"]')
+    assert.ok(domainViewBtn, 'Navigator Domain root exposes View button automatically')
+    domainViewBtn.click()
+    document.querySelector('[data-nn-view-menu="true"] [data-hierarchy-axis="containment"]').click()
+    assert.match(dom.window.location.hash, /#navigator&g=containment/)
+    const navPanel = document.getElementById('nn-tab-navigator')
+    const domainTable = navPanel.querySelector('.nn-element-table[role="treegrid"]')
+    assert.ok(domainTable, 'Navigator Domain root renders treegrid when containment is selected')
+    document.querySelector('[data-nn-view-btn="true"]').click()
+    document.querySelector('[data-nn-view-menu="true"] [data-hierarchy-axis=""]').click()
+    assert.ok(
+      navPanel.querySelector('[data-navigator-model="hombre-decimo"]'),
+      'switching View back to Flat restores Navigator Domain model tree',
+    )
+    assert.equal(navPanel.querySelector('.nn-element-table'), null)
+
     // Model sheet defaults to Flat (preserving standard Navigator rows), with View button ready
+    dom.window.location.hash = '#navigator&focus=hombre-decimo'
+    dom.window.dispatchEvent(new dom.window.Event('hashchange'))
     const viewBtn = document.querySelector('[data-nn-view-btn="true"]')
     assert.ok(viewBtn, 'Navigator Model sheet exposes View button automatically')
     viewBtn.click()
     document.querySelector('[data-nn-view-menu="true"] [data-hierarchy-axis="containment"]').click()
 
     assert.match(dom.window.location.hash, /#navigator&.*g=containment/)
-    const navPanel = document.getElementById('nn-tab-navigator')
     const modelTable = navPanel.querySelector('.nn-element-table[role="treegrid"]')
     assert.ok(modelTable, 'Navigator Model sheet renders treegrid when containment is selected')
     const modelRows = [...modelTable.querySelectorAll('tbody tr[data-element-id]')]

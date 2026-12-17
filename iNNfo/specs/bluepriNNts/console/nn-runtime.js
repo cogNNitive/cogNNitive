@@ -8386,15 +8386,42 @@
       host.innerHTML = ''
       if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
       var chosen = models.find(function (m) { return String(m.id) === current.focus })
+      function renderNavigatorTreeTable(sheetHost, sourceElements, axes, fallbackModelId) {
+        var activeAxis = current.g && axes.find(function (axis) {
+          return axis && String(axis.id) === String(current.g)
+        })
+        if (!activeAxis) return false
+        var treeMembers = filteredElements(sourceElements)
+        if (!treeMembers.length) return false
+        var treeWrap = el('div', 'overflow-x-auto')
+        sheetHost.appendChild(treeWrap)
+        mountElementTable(doc, treeMembers, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
+          go(Object.assign({}, current, { sort: key, dir: current.sort === key && current.dir !== 'desc' ? 'desc' : 'asc' }))
+        }, String(fallbackModelId || 'model'), {
+          target: treeWrap,
+          models: models,
+          hierarchy: { axes: axes, models: models },
+          onPick: function (element) {
+            go({ focus: String(element.modelId || fallbackModelId), concept: element.concept, element: String(element.id) })
+          },
+        })
+        return true
+      }
       if (!chosen) {
+        var navDomainAxes = inferHierarchyAxes(elements, models, schema)
+        var navDomainHierarchy = navDomainAxes.length ? { axes: navDomainAxes, models: models } : null
         applyNavFilterScope({
           active: true,
           elements: elements,
           models: models,
-          sortable: false,
+          sortable: Boolean(current.g && navDomainHierarchy),
+          hierarchy: navDomainHierarchy,
           scope: {},
         })
-        renderModelTree(sheet('domain', meta.title || 'Domain'))
+        var domainSheet = sheet('domain', meta.title || 'Domain')
+        if (!renderNavigatorTreeTable(domainSheet, elements, navDomainAxes, meta.modelId || meta.model || 'model')) {
+          renderModelTree(domainSheet)
+        }
         return
       }
       host.appendChild(trailFor(chosen))
@@ -8448,26 +8475,8 @@
           },
         })
         inModel = sortElements(filteredElements(inModel), { key: current.sort, dir: current.dir })
-        var activeModelAxis = current.g && navModelAxes.find(function (axis) {
-          return axis && String(axis.id) === String(current.g)
-        })
-        if (activeModelAxis) {
-          var treeMembers = filteredElements(modelBarElements)
-          if (treeMembers.length) {
-            var treeWrap = el('div', 'overflow-x-auto')
-            modelSheet.appendChild(treeWrap)
-            mountElementTable(doc, treeMembers, [], schema.concepts || [], { key: current.sort, dir: current.dir }, schema, function (key) {
-              go(Object.assign({}, current, { sort: key, dir: current.sort === key && current.dir !== 'desc' ? 'desc' : 'asc' }))
-            }, String(chosen.id), {
-              target: treeWrap,
-              models: models,
-              hierarchy: { axes: navModelAxes, models: models },
-              onPick: function (element) {
-                go({ focus: String(element.modelId || chosen.id), concept: element.concept, element: String(element.id) })
-              },
-            })
-            return
-          }
+        if (renderNavigatorTreeTable(modelSheet, modelBarElements, navModelAxes, chosen.id)) {
+          return
         }
         if (children.length) {
           modelSheet.appendChild(el('h3', 'font-semibold mt-4', 'Contained models'))
