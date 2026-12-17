@@ -33,6 +33,32 @@ export const decodedModelText = (doc: Document): string => {
   return text ? inflateRawSync(Buffer.from(text, 'base64')).toString('utf8') : ''
 }
 
+/**
+ * Opens the Navigator on the first model's sheets, where every element is a card. The
+ * Navigator lists no card at the domain root, so a suite that inspects cards goes here
+ * first. Returns the Navigator panel.
+ */
+export const openNavigatorCards = (
+  doc: Document,
+  opts: { modelId?: string; q?: string; beforeBoot?: boolean } = {},
+) => {
+  const win = doc.defaultView!
+  const payload = JSON.parse(decodedModelText(doc) || '{}')
+  const first = (payload.elements || [])[0] || {}
+  const focus = opts.modelId || first.modelId || payload.meta?.modelId || 'model'
+  const q = opts.q ? '&q=' + encodeURIComponent(opts.q) : ''
+  const hash = '#navigator&focus=' + encodeURIComponent(String(focus)) + '&mode=sheets' + q
+  if (opts.beforeBoot) {
+    // No hashchange: the next boot reads the address, and a suite that boots many times
+    // in one window must not wake the consoles it booted before.
+    win.history.replaceState(null, '', hash)
+    return null
+  }
+  win.location.hash = hash
+  win.dispatchEvent(new win.Event('hashchange'))
+  return doc.getElementById('nn-tab-navigator') as HTMLElement
+}
+
 const req = createRequire(import.meta.url)
 // tests/helpers -> tests -> nn-core -> packages -> iNNfo
 const iNNfoDir = join(import.meta.dirname!, '..', '..', '..', '..')

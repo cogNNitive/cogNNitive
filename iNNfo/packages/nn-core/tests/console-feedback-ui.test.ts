@@ -1,4 +1,9 @@
-import { encodeModelSlot, decodedModelText, MODEL_SLOT_RE } from './helpers/console-review-env'
+import {
+  encodeModelSlot,
+  decodedModelText,
+  MODEL_SLOT_RE,
+  openNavigatorCards,
+} from './helpers/console-review-env'
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -294,6 +299,7 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
   it('the single shell renders a citation icon for an element with citations', () => {
     renderModelConsole()
     const api = loadRuntime()
+    openNavigatorCards(document, { beforeBoot: true })
     api.boot(document, { modelText: decodedModelText(document) })
 
     // Element 'el-threat-slimer' has citations; the runtime renders them from
