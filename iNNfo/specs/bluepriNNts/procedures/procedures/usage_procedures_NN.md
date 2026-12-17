@@ -58,7 +58,7 @@ output:: @authored-procedure-note
 tool:: @nn-mcp
 executor:: agent
 
-Start a run of `procedure-documentation-lifecycle` to draft and validate the new SOP under `procedures/`. Record the new procedure slug and file path in the run outputs.
+Start a run of `document-sop` to draft and validate the new SOP under `procedures/`. Record the new procedure id and file path in the run outputs.
 
 ### NN Step: Execute and Close the Run
 slug:: execute-and-close-run
@@ -68,7 +68,7 @@ output:: @completed-run-summary
 tool:: @nn-mcp
 executor:: agent
 
-Start the target procedure with `procedure_start`, supplying every required slot. Advance steps with `procedure_record`, consume pending human `Step Request` rows from `procedure_pending`, verify required outputs, and close the run once terminal.
+Start the target procedure with `procedure_start`, supplying every required slot. Use the filename-derived id returned by discovery; the Procedure element slug can differ. Read `procedure_state` before advancing a step. For a human step, hand the person the run's console link and wait for their decision, field entries, or output. Consume filed Step Requests through `procedure_pending` and `procedure_record` or import the person's console with `import_console`. Verify required outputs before completing a step and record the actual outcome. Close the run once terminal; a completed run can be handed to the administrator or agent from the console.
 
 # NN Tools
 

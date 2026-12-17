@@ -189,6 +189,97 @@ async function runTests() {
       assert.ok(!/watch/i.test(JSON.stringify(res)), 'nothing in the output mentions watch roots')
     })
 
+    await test('reports no runs for a workspace without a runs/ folder', async () => {
+      const ws = path.join(tmpDir, 'no-runs-ws')
+      fs.mkdirSync(ws, { recursive: true })
+      const res = await runProbe({ workspaceDir: ws, skipPreflight: true })
+      assert.deepStrictEqual(res.runs, {
+        open_count: 0,
+        paused_count: 0,
+        waiting_count: 0,
+        pending_requests: 0,
+        filed_run_requests: 0,
+        items: [],
+      })
+    })
+
+    await test('reads the run radar from run documents and filed run requests', async () => {
+      const ws = path.join(tmpDir, 'runs-ws')
+      const runDoc = (slug, status, steps, requests) =>
+        [
+          '---',
+          'level: 3',
+          '---',
+          '',
+          '# NN Procedure Run',
+          '',
+          `## NN Procedure Run: ${slug}`,
+          `slug:: ${slug}`,
+          `procedure:: procedures/p_procedures_NN.md#review`,
+          `status:: ${status}`,
+          '',
+          '# NN Step Run',
+          '',
+          ...steps.flatMap(([s, st]) => [
+            `## NN Step Run: ${s}`,
+            `slug:: ${s}`,
+            `status:: ${st}`,
+            '',
+          ]),
+          '# NN Step Request',
+          '',
+          ...requests.flatMap((st, i) => [
+            `## NN Step Request: req-${i}`,
+            `slug:: req-${i}`,
+            'action:: complete',
+            `status:: ${st}`,
+            '',
+          ]),
+        ].join('\n')
+      const put = (run, text) => {
+        fs.mkdirSync(path.join(ws, 'runs', run), { recursive: true })
+        fs.writeFileSync(path.join(ws, 'runs', run, `${run}_runs_NN.md`), text)
+      }
+      put(
+        'waiting-one',
+        runDoc(
+          'waiting-one',
+          'open',
+          [
+            ['draft', 'done'],
+            ['review', 'waiting'],
+          ],
+          ['pending', 'done'],
+        ),
+      )
+      put('paused-one', runDoc('paused-one', 'paused', [['draft', 'pending']], []))
+      put('finished-one', runDoc('finished-one', 'completed', [['draft', 'done']], ['done']))
+      fs.mkdirSync(path.join(ws, 'changes'), { recursive: true })
+      fs.writeFileSync(
+        path.join(ws, 'changes', 'a_changes_NN.md'),
+        '---\nstatus: proposed\n---\n## NN Run Request: r1\nkind:: run_start\nprocedure:: p\n\n## NN Run Request: r2\nkind:: run_handoff\nrun:: x\nchoice:: agent\n',
+      )
+      fs.writeFileSync(
+        path.join(ws, 'changes', 'b_changes_NN.md'),
+        '---\nstatus: withdrawn\n---\n## NN Run Request: r3\nkind:: run_start\nprocedure:: p\n',
+      )
+
+      const res = await runProbe({ workspaceDir: ws, skipPreflight: true })
+      assert.strictEqual(res.runs.open_count, 1)
+      assert.strictEqual(res.runs.paused_count, 1)
+      assert.strictEqual(res.runs.waiting_count, 1, 'a waiting step in an open run')
+      assert.strictEqual(res.runs.pending_requests, 1, 'only the pending request counts')
+      assert.strictEqual(res.runs.filed_run_requests, 2, 'a withdrawn changeset is skipped')
+      assert.deepStrictEqual(
+        res.runs.items.map((i) => [i.run, i.status, i.waiting_steps, i.pending_requests]),
+        [
+          ['paused-one', 'paused', 0, 0],
+          ['waiting-one', 'open', 1, 1],
+        ],
+        'closed runs are not listed',
+      )
+    })
+
     console.log(`\nAll domain-probe tests finished: ${passed} passed, ${failed} failed.`)
     if (failed > 0) process.exit(1)
   } finally {

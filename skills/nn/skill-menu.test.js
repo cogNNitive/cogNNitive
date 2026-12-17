@@ -67,10 +67,10 @@ async function runTests() {
 
   await test('the top-level menu shape is preserved', async () => {
     assert.ok(
-      ['s', 'm', 'r', 'p', 'h', 'x'].every(
+      ['s', 'k', 'r', 'p', 'h', 'x'].every(
         (k) => hits(SKILL, new RegExp('^\\[' + k + '\\] ', 'm')).length > 0,
       ),
-      'the [s][m][r][p][h][x] menu lines must be documented',
+      'the [s][k][r][p][h][x] menu lines must be documented',
     )
   })
 
