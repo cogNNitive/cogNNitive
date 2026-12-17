@@ -1,6 +1,6 @@
 # Delta for runs
 
-A step with `call` starts a separate run of the called procedure, and nothing records which run and step started it: real domaiNNs note the child run id by hand in prose or in an artifact (`factura-final` in LC_programas_NN). This change adds one optional pointer on the child run, written by the runner, and shows it both ways in the console. A run with no `caller` is a normal run; existing runs need no migration and no reader keeps a fallback.
+A step with `call` starts a separate run of the called procedure, and nothing records which run and step started it: real domaiNNs note the child run id by hand in prose or in an artifact (`factura-final` in LC_programas_NN). This change adds one optional pointer on the child run, written by the runner, and shows it both ways in the console. A run with no `caller` is a normal run; existing runs need no migration.
 
 ## ADDED Requirements
 
