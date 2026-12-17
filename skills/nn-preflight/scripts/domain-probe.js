@@ -6,12 +6,104 @@
  * - Knowledge documents count & listing in kNNowledge/
  * - Pending unnormalized sources in sources/ (sha256-verified)
  * - Attached and workspace procedures
+ * - Run radar: open, paused, waiting runs and queued requests
  * - Preflight check status with --workspace-dir and bounded offline runtime
  */
 
 const fs = require('fs')
 const path = require('path')
 const { runCheck, scanWorkspaceSources } = require('./preflight-check')
+
+/** A changeset in one of these states is skipped, as `import_console` skips it. */
+const INACTIVE_CHANGESET_STATUS = /^status:\s*['"]?(?:withdrawn|superseded|rejected)['"]?\s*$/m
+
+/**
+ * The `key:: value` fields of each `## NN <heading>` block of a document, by block heading.
+ * @param {string} markdown
+ * @param {string} heading e.g. 'Step Run'
+ * @returns {Record<string, string>[]}
+ */
+function blocksOf(markdown, heading) {
+  const out = []
+  const parts = markdown.split(new RegExp(`^## NN ${heading}: `, 'm')).slice(1)
+  for (const raw of parts) {
+    const body = raw.split(/^#{1,2} /m)[0] || raw
+    /** @type {Record<string, string>} */
+    const fields = {}
+    for (const line of body.split(/\r?\n/).slice(1)) {
+      const m = /^([a-z_]+):: (.*)$/.exec(line.trim())
+      if (m) fields[m[1]] = m[2]
+    }
+    out.push(fields)
+  }
+  return out
+}
+
+/**
+ * The run radar: what is open, waiting on a person or queued by one, read from the run
+ * documents under `runs/` and the run requests a direct console save filed under
+ * `changes/`. A hint for the front controller only: the authoritative state of a run is
+ * `procedure_state` (it also reports a `drifted` run, which a file read cannot).
+ * @param {string} workspaceDir
+ */
+function scanRuns(workspaceDir) {
+  const radar = {
+    open_count: 0,
+    paused_count: 0,
+    waiting_count: 0,
+    pending_requests: 0,
+    filed_run_requests: 0,
+    items: [],
+  }
+  const runsDir = path.join(workspaceDir, 'runs')
+  try {
+    if (fs.existsSync(runsDir)) {
+      for (const entry of fs
+        .readdirSync(runsDir, { withFileTypes: true })
+        .sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        if (!entry.isDirectory()) continue
+        const dir = path.join(runsDir, entry.name)
+        const file = fs.readdirSync(dir).find((f) => f.endsWith('_runs_NN.md'))
+        if (!file) continue
+        const markdown = fs.readFileSync(path.join(dir, file), 'utf8')
+        const header = blocksOf(markdown, 'Procedure Run')[0] || {}
+        const status = header.status || 'open'
+        const pending = blocksOf(markdown, 'Step Request').filter(
+          (r) => r.status === 'pending',
+        ).length
+        radar.pending_requests += pending
+        if (status !== 'open' && status !== 'paused') continue
+        const waiting = blocksOf(markdown, 'Step Run').filter((s) => s.status === 'waiting').length
+        if (status === 'open') radar.open_count++
+        else radar.paused_count++
+        if (status === 'open' && waiting > 0) radar.waiting_count++
+        radar.items.push({
+          run: header.slug || entry.name,
+          procedure: header.procedure || '',
+          status,
+          waiting_steps: waiting,
+          pending_requests: pending,
+        })
+      }
+    }
+  } catch {
+    // An unreadable runs/ folder reads as no runs: the runner tools stay authoritative.
+  }
+  try {
+    const changesDir = path.join(workspaceDir, 'changes')
+    if (fs.existsSync(changesDir)) {
+      for (const name of fs.readdirSync(changesDir).filter((n) => n.endsWith('_changes_NN.md'))) {
+        const markdown = fs.readFileSync(path.join(changesDir, name), 'utf8')
+        const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(markdown.trimStart())
+        if (fm && INACTIVE_CHANGESET_STATUS.test(fm[1])) continue
+        radar.filed_run_requests += (markdown.match(/^## NN Run Request: /gm) || []).length
+      }
+    }
+  } catch {
+    // Same rule: an unreadable changes/ folder contributes nothing.
+  }
+  return radar
+}
 
 /**
  * Runs a deterministic probe against the target workspace directory.
@@ -146,6 +238,7 @@ async function runProbe(options = {}) {
       domain_count: domainProceduresCount,
       blueprint_count: blueprintProceduresCount,
     },
+    runs: scanRuns(workspaceDir),
   }
 }
 
@@ -180,6 +273,9 @@ async function main() {
       console.log(
         `Procedures (domain/blueprint): ${result.procedures.domain_count}/${result.procedures.blueprint_count}`,
       )
+      console.log(
+        `Runs (open/paused/waiting on a person): ${result.runs.open_count}/${result.runs.paused_count}/${result.runs.waiting_count}; pending requests: ${result.runs.pending_requests}; filed run requests: ${result.runs.filed_run_requests}`,
+      )
     }
     process.exit(result.preflight.exitCode === 0 ? 0 : 1)
   } catch (err) {
@@ -196,4 +292,4 @@ if (require.main === module) {
   main()
 }
 
-module.exports = { runProbe }
+module.exports = { runProbe, scanRuns }
