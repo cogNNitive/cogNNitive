@@ -281,30 +281,32 @@ describe('procedure view: an action records a Step Request', () => {
     )
   })
 
-  it('offers start on an unstarted manual step with no outcome to answer and disables upon proposing a draft', () => {
-    // A decision with one unlabelled successor: nothing the person could answer, only the step to start.
+  it('answers an unstarted manual step with one successor in one go and disables upon proposing a draft', () => {
+    // A decision with one unlabelled successor: no bare start, the start travels with the answer.
     const LINEAR = REVIEW.replace(
       'next:: [approve → @publish, decline → @rework]',
       'next:: @publish',
     ).replace('\n## NN Step: Rework\nslug:: rework\nstep_type:: task\n', '')
     const spy = draftSpy()
     mountOnRun(payload([(g) => runOf('r1', g, BEFORE_REVIEW)], LINEAR), spy.ctx)
-    assert.deepEqual(enabled(), ['start'], 'a pending human step offers start')
+    assert.deepEqual(enabled(), ['complete'], 'a pending human step is answered, not started')
+    assert.equal(container.querySelector('[data-proc-action="start"]'), null, 'no bare start')
 
-    click(container.querySelector('[data-proc-action="start"]'))
-    assert.equal(spy.added.length, 1)
-    const proposed = JSON.parse(spy.added[0].proposed)
-    assert.equal(proposed.action, 'start')
-    assert.equal(proposed.step, 'review')
+    click(container.querySelector('[data-proc-action="complete"]'))
+    assert.deepEqual(
+      spy.added.map((d) => JSON.parse(d.proposed).action),
+      ['start', 'complete'],
+    )
+    assert.equal(JSON.parse(spy.added[0].proposed).step, 'review')
 
-    // After click, draftRequestsOf detects the proposed draft, disabling further asks
+    // After click, draftRequestsOf detects the proposed drafts, disabling further asks
     const note = container.querySelector('[data-proc-waiting]')
     assert.ok(note, 'draft request shows waiting note')
     assert.match(note.textContent, /not sent yet/)
     assert.equal(
-      container.querySelector('[data-proc-action="start"]'),
+      container.querySelector('[data-proc-action="complete"]'),
       null,
-      'no second start click',
+      'no second answer click',
     )
   })
 })

@@ -46,6 +46,80 @@
 
   var TERMINAL_RUN = { completed: true, failed: true, cancelled: true }
 
+  /*
+   * Definition vs run. The two scopes are told apart by shape, not by hue: a definition is a
+   * solid border in the console's primary colour with a document icon, a run is a dotted
+   * neutral border with a play icon and italic titles. Colour is left to the status, which only
+   * a run has (`statusTone`): one icon and one semantic tone per status, drawn by `StatusMark`.
+   */
+  var SCOPE_ICON = { definition: 'file-text', run: 'circle-play' }
+
+  var STATUS_TONES = {
+    pending: { icon: 'circle-dashed', tone: 'pending' },
+    draft: { icon: 'circle-dashed', tone: 'pending' },
+    expected: { icon: 'circle-dashed', tone: 'pending' },
+    // A run that is `open` is in progress: the run sheet's own words for `active`.
+    open: { icon: 'loader', tone: 'active' },
+    active: { icon: 'loader', tone: 'active' },
+    current: { icon: 'loader', tone: 'active' },
+    paused: { icon: 'triangle-alert', tone: 'attention' },
+    drift: { icon: 'triangle-alert', tone: 'attention' },
+    crashed: { icon: 'circle-x', tone: 'danger' },
+    waiting: { icon: 'user-round', tone: 'waiting' },
+    handoff: { icon: 'user-round', tone: 'waiting' },
+    drifted: { icon: 'triangle-alert', tone: 'attention' },
+    stale: { icon: 'triangle-alert', tone: 'attention' },
+    blocked: { icon: 'circle-x', tone: 'danger' },
+    failed: { icon: 'circle-x', tone: 'danger' },
+    rejected: { icon: 'circle-x', tone: 'danger' },
+    cancelled: { icon: 'circle-x', tone: 'muted' },
+    validated: { icon: 'circle-check', tone: 'success' },
+    produced: { icon: 'circle-check', tone: 'success' },
+    done: { icon: 'circle-check', tone: 'success' },
+    completed: { icon: 'circle-check', tone: 'success' },
+    delivered: { icon: 'circle-check', tone: 'success' },
+  }
+
+  /** The icon and tone of a status, or null for one that says nothing (a definition's steps). */
+  function statusTone(status) {
+    var t = STATUS_TONES[status]
+    return t ? { icon: t.icon, tone: t.tone } : null
+  }
+
+  /** The 13px icon that follows a status; the tone is a data attribute the stylesheet colours. */
+  function buildStatusMark(doc, status, label) {
+    var t = statusTone(status)
+    if (!t) return null
+    var mark = makeNode(doc, 'span', 'proc-status-mark')
+    var words = label || String(status).replace(/_/g, ' ')
+    mark.setAttribute('data-status-mark', String(status))
+    mark.setAttribute('data-status-tone', t.tone)
+    mark.setAttribute('data-status-icon', t.icon)
+    mark.setAttribute('role', 'img')
+    mark.setAttribute('title', words)
+    mark.setAttribute('aria-label', words)
+    mark.innerHTML = vIcon(t.icon, 13)
+    return mark
+  }
+
+  function buildScopeIcon(doc, scope) {
+    var ico = makeNode(doc, 'span', 'proc-scope-icon')
+    ico.setAttribute('data-scope-icon', SCOPE_ICON[scope])
+    ico.setAttribute('aria-hidden', 'true')
+    ico.innerHTML = vIcon(SCOPE_ICON[scope], 13)
+    return ico
+  }
+
+  /** The chip that says which scope is on screen: its icon, then the words. */
+  function buildScopeChip(doc, scope, text, extraClass) {
+    var chip = makeNode(doc, 'span', 'proc-scope-chip' + (extraClass ? ' ' + extraClass : ''))
+    chip.setAttribute('data-proc-scope-chip', scope)
+    chip.setAttribute('data-scope-icon', SCOPE_ICON[scope])
+    chip.appendChild(buildScopeIcon(doc, scope))
+    chip.appendChild(makeNode(doc, 'span', 'proc-scope-label', text))
+    return chip
+  }
+
   var MARK_SYMBOLS = {
     done: '✓',
     failed: '✕',
@@ -933,10 +1007,10 @@
     dialog.setAttribute('data-proc-send-handoff', '')
     dialog.setAttribute('role', 'dialog')
     dialog.setAttribute('aria-modal', 'true')
-    dialog.setAttribute('aria-label', 'Send your answer to continue')
+    dialog.setAttribute('aria-label', 'Send your changes to continue')
     var titleId = 'proc-send-dialog-title'
     var head = makeNode(doc, 'div', 'nn-edit-modal-head')
-    var title = makeNode(doc, 'h2', null, 'Send your answer to continue')
+    var title = makeNode(doc, 'h2', null, 'Send your changes to continue')
     title.id = titleId
     dialog.setAttribute('aria-labelledby', titleId)
     head.appendChild(title)
@@ -950,7 +1024,7 @@
     var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
     var lead =
       opts.lead ||
-      'The next step is handled by the agent. Your changes and requests are ready to hand over in one file: copy the changeset and paste it to your AI assistant, or download it and attach it to your message.'
+      'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
     body.appendChild(makeNode(doc, 'p', null, lead))
     var summary = null
     if (rt && typeof rt.pendingSummary === 'function') {
@@ -1044,6 +1118,26 @@
       }
     })
     actions.appendChild(download)
+
+    var discard = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Discard changes')
+    discard.type = 'button'
+    discard.setAttribute('data-proc-send-discard', '')
+    discard.addEventListener('click', function () {
+      var state = doc.__nnConsoleState
+      var store = state && state.store
+      if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
+        status.textContent = 'Discard is not available in this console.'
+        return
+      }
+      var drafts = store.drafts()
+      if (!drafts.length) { status.textContent = 'Nothing is pending to discard.'; return }
+      if (host && typeof host.confirm === 'function' && !host.confirm('Discard all ' + drafts.length + ' unsent changes and actions? This cannot be undone.')) return
+      store.clearDrafts(drafts.map(function (d) { return d.id }).filter(Boolean))
+      delete doc.__nnSheetDrafts
+      dismiss()
+      if (typeof state.refreshUi === 'function') state.refreshUi()
+    })
+    actions.appendChild(discard)
 
     if (rt && typeof rt.sendPending === 'function') {
       var sendFile = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Send console file')
@@ -2112,17 +2206,17 @@
       }
       bar.appendChild(head)
       var list = make('div', 'proc-run-list')
-      list.appendChild(
-        button(
-          'proc-run proc-run-definition' + (activeRun ? '' : ' active'),
-          'Definition',
-          function () {
-            activeRun = null
-            selectedStep = null
-            render()
-          },
-        ),
+      var definitionButton = button(
+        'proc-run proc-run-definition' + (activeRun ? '' : ' active'),
+        'Definition',
+        function () {
+          activeRun = null
+          selectedStep = null
+          render()
+        },
       )
+      definitionButton.insertBefore(buildScopeIcon(document, 'definition'), definitionButton.firstChild)
+      list.appendChild(definitionButton)
       var visibleRuns = runs.filter(function (run) {
         return passesFilter(run)
       })
@@ -2203,6 +2297,17 @@
                 selectedStep = null
                 render()
               },
+            },
+          )
+          // The table is generic, so each run row is dressed after it mounts: the play icon
+          // before the action, the status mark after it.
+          Array.prototype.forEach.call(
+            tableHost.querySelectorAll('[data-proc-execution-open]'),
+            function (openBtn) {
+              if (openBtn.querySelector('[data-scope-icon]')) return
+              openBtn.insertBefore(buildScopeIcon(document, 'run'), openBtn.firstChild)
+              var rowMark = buildStatusMark(document, openBtn.getAttribute('data-status'))
+              if (rowMark) openBtn.appendChild(rowMark)
             },
           )
         }
@@ -2907,6 +3012,11 @@
           text.appendChild(sub)
           text.appendChild(title)
           node.appendChild(text)
+          var stepMark = buildStatusMark(document, status)
+          if (stepMark) {
+            node.appendChild(stepMark)
+            node.className += ' has-status-mark'
+          }
           rowEl.appendChild(node)
         })
         box.appendChild(rowEl)
@@ -3034,6 +3144,8 @@
       if (st) chip.setAttribute('data-status', st.status)
       var top = make('div', 'proc-artifact-top')
       top.appendChild(make('span', 'proc-artifact-name', def.name || slug))
+      var artifactMark = st ? buildStatusMark(document, st.status) : null
+      if (artifactMark) top.appendChild(artifactMark)
       if (st) {
         var stateEl = make(
           'span',
@@ -3470,14 +3582,33 @@
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: send your previous answer'))
+      handoff.appendChild(make('strong', null, 'Next action: send your changes'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Preview only: the Runner has not confirmed the previous answer. Use Send in the header to write the console file and give it to the domain owner, who imports it; then open the updated export. There is nothing to complete on this step yet.',
+          'Your human task is complete. Send your changes to the people responsible for this domain or its cogNNitive administrator before the agent or processor continues. You can copy the changeset, download it, or send the console file. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
+      var lead =
+        'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
+      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes to send')
+      reviewLink.href = '#send-changes'
+      reviewLink.setAttribute('data-proc-preview-send-link', '')
+      reviewLink.setAttribute('aria-haspopup', 'dialog')
+      reviewLink.addEventListener('click', function (event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        openSendHandoff(card.ownerDocument, host, { lead: lead })
+      })
+      handoff.appendChild(reviewLink)
+      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Choose how to send')
+      sendButton.type = 'button'
+      sendButton.setAttribute('data-proc-preview-send-button', '')
+      sendButton.setAttribute('aria-haspopup', 'dialog')
+      sendButton.addEventListener('click', function () {
+        openSendHandoff(card.ownerDocument, host, { lead: lead })
+      })
+      handoff.appendChild(sendButton)
       card.appendChild(handoff)
     }
 
@@ -4229,7 +4360,12 @@
           })[0]
         : edges.length === 1 ? edges[0] : null
       var next = edge && stepsOf(active)[edge.to]
-      var handoff = action === 'complete' && isHumanStep(stepsOf(active)[step]) && next && isSystemStep(next)
+      // The person's turn ends when the run moves to an agent or processor, and when their step
+      // closes the walk: either way the agent continues only once the changes are sent.
+      var handoff =
+        action === 'complete' &&
+        isHumanStep(stepsOf(active)[step]) &&
+        (!edges.length || (next && isSystemStep(next)))
       selectedStep = null
       savedNote = null
       render()
@@ -4523,7 +4659,9 @@
       // A manual step not started yet is answered in one go: the start travels with the answer.
       var startFirst =
         askable.indexOf('start') !== -1 &&
-        (outcomeChoices(state).length > 1 || (stepDef.stepType === 'task' && targets.length <= 1))
+        (outcomeChoices(state).length > 1 ||
+          ((!stepDef.stepType || stepDef.stepType === 'task' || stepDef.stepType === 'decision') &&
+            targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
       var choices = completes ? outcomeChoices(state) : []
       // The completion waits for every required deliverable: these buttons stay disabled
@@ -4852,13 +4990,14 @@
         tr.appendChild(td2)
         var td3 = make('td')
         var status = st ? st.status : 'expected'
-        td3.appendChild(
-          make(
-            'span',
-            'badge ' + (status === 'validated' || status === 'produced' ? 'done' : status),
-            status,
-          ),
+        var artifactBadge = make(
+          'span',
+          'badge ' + (status === 'validated' || status === 'produced' ? 'done' : status),
+          status,
         )
+        var artifactTableMark = st ? buildStatusMark(document, status) : null
+        if (artifactTableMark) artifactBadge.insertBefore(artifactTableMark, artifactBadge.firstChild)
+        td3.appendChild(artifactBadge)
         tr.appendChild(td3)
         var td4 = make('td', 'mono dim')
         td4.textContent =
@@ -4889,7 +5028,7 @@
       var defRev = (active.graph && active.graph.defRev) || 'v1'
       if (!activeRun) {
         bar.appendChild(make('span', 'mono id proc-run-title', active.file))
-        bar.appendChild(make('span', 'badge pending proc-run-status', 'definition'))
+        bar.appendChild(buildScopeChip(document, 'definition', 'Definition', 'proc-run-status'))
         bar.appendChild(make('span', 'sep'))
         bar.appendChild(
           make(
@@ -4912,14 +5051,17 @@
       }
       var recorded = activeRun.state
       bar.appendChild(
-        make(
-          'span',
-          'mono id proc-run-title',
+        buildScopeChip(
+          document,
+          'run',
           'Run ' + activeRun.id + (activeRun.closed ? ' (closed)' : ''),
+          'mono id proc-run-title',
         ),
       )
       if (!recorded) {
-        bar.appendChild(make('span', 'badge pending proc-run-status', 'pending'))
+        var unknownBadge = make('span', 'badge pending proc-run-status', 'pending')
+        unknownBadge.insertBefore(buildStatusMark(document, 'pending'), unknownBadge.firstChild)
+        bar.appendChild(unknownBadge)
         bar.appendChild(make('span', 'spacer'))
         bar.appendChild(make('span', 'mono faint', 'The definition is not in this export.'))
         hostEl.appendChild(bar)
@@ -4927,9 +5069,14 @@
       }
       var state = viewState()
       var projected = state !== recorded
-      bar.appendChild(
-        make('span', 'badge ' + state.status + ' proc-run-status', 'Status: ' + state.status),
+      var statusBadge = make(
+        'span',
+        'badge ' + state.status + ' proc-run-status',
+        'Status: ' + state.status,
       )
+      var barMark = buildStatusMark(document, state.status)
+      if (barMark) statusBadge.insertBefore(barMark, statusBadge.firstChild)
+      bar.appendChild(statusBadge)
       bar.appendChild(make('span', 'sep'))
       bar.appendChild(
         make(
@@ -5081,7 +5228,10 @@
           },
           { 'aria-expanded': String(expanded), 'data-proc-step-toggle': slug },
         )
-        toggle.appendChild(make('span', 'badge ' + st, st))
+        var toggleBadge = make('span', 'badge ' + st, st)
+        var toggleMark = buildStatusMark(document, st)
+        if (toggleMark) toggleBadge.insertBefore(toggleMark, toggleBadge.firstChild)
+        toggle.appendChild(toggleBadge)
         content.appendChild(toggle)
         row.appendChild(content)
         if (expanded) {
@@ -5185,6 +5335,7 @@
       const rail = make('aside', 'proc-rail rail')
       renderBdeRail(rail)
       const main = make('div', 'proc-main main')
+      main.setAttribute('data-proc-scope', activeRun ? 'run' : 'definition')
       const nav = make('div', 'proc-nav nav')
       renderBlueprintList(nav)
       renderRunList(nav)
@@ -5588,6 +5739,13 @@
    * Shared 3-column Spine + Step List + Selected Step Panel used by both the Procedure
    * custom sheet (definition mode) and the Procedure Run custom sheet (run mode).
    */
+  /** The last step the run walked, for a run with no current step (closed, or projected to its end). */
+  function lastWalkedOf(state, steps) {
+    var path = (state && Array.isArray(state.path) && state.path) || []
+    for (var i = path.length - 1; i >= 0; i--) if (steps[path[i]]) return path[i]
+    return null
+  }
+
   function renderSpineWorkspace(opts) {
     var doc = opts.doc
     var host = (doc && doc.defaultView) || GLOBAL
@@ -5608,6 +5766,7 @@
     var steps = (graph && graph.steps) || {}
     var order = graph ? spineOrderOf(graph) : []
     var card = makeNode(doc, 'div', 'ptv-card')
+    card.setAttribute('data-proc-scope', run ? 'run' : 'definition')
     var body = makeNode(doc, 'div', 'ptv-body')
     card.appendChild(body)
 
@@ -5859,7 +6018,9 @@
     var focus =
       selected && steps[selected]
         ? selected
-        : (state && state.currentStep && steps[state.currentStep] ? state.currentStep : order[0])
+        : state && state.currentStep && steps[state.currentStep]
+          ? state.currentStep
+          : lastWalkedOf(state, steps) || order[0]
 
     order.forEach(function (slug, i) {
       var step = steps[slug]
@@ -5915,6 +6076,13 @@
         }
       } else {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
+      }
+      // A run step carries the same status mark as everywhere else; a definition's steps carry
+      // none. The done check keeps its historical class.
+      var spineMark = run ? buildStatusMark(doc, st) : null
+      if (spineMark) {
+        if (st === 'done') spineMark.className += ' ptv-done-mark'
+        nameWrap.appendChild(spineMark)
       }
       if (isCurrent) {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'))
@@ -5987,6 +6155,8 @@
         'ptv-badge ' + focusStatus,
         focusStatus === 'definition' ? 'in definition' : focusStatus,
       )
+      var focusMark = run ? buildStatusMark(doc, focusStatus) : null
+      if (focusMark) badge.insertBefore(focusMark, badge.firstChild)
       var stepCardEl = buildStepCard(el, badge)
       if (stepCardEl) {
         stepCardEl.classList.add('ptv-step-card')
@@ -6090,6 +6260,17 @@
     return null
   }
 
+  /**
+   * The Navigator hash that lists the runs of one procedure: the `Procedure Run` concept, its
+   * `procedure` field set to the procedure file, as a table, the most recently changed first.
+   */
+  function procedureRunsHref(file) {
+    var query = 'concept:"Procedure Run" procedure:"' + String(file || '') + '"'
+    return (
+      '#navigator&q=' + encodeURIComponent(query) + '&mode=table&sort=updated_at&dir=desc'
+    )
+  }
+
   function findElementForRun(model, run) {
     var elements = (model && Array.isArray(model.elements) && model.elements) || []
     if (!run) return null
@@ -6165,17 +6346,31 @@
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
+      var slots = Array.isArray(entry.slots) ? entry.slots : []
+      var missingSlots = slots.filter(function (slot) {
+        return slot && slot.required && slot.default === undefined
+      })
+      if (missingSlots.length) {
+        noticeText = 'This procedure needs start values. Open it from Procedures and provide the required values there.'
+        render()
+        return
+      }
+      var params = {}
+      slots.forEach(function (slot) {
+        if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
+      })
       try {
-        store.propose({ kind: 'run_start', procedure: path, params: {} })
-        noticeText =
-          'Run requested for ' +
-          (unit.name || spineShortProcName(file) || path) +
-          '. Press Send to record the request.'
+        var id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+        store.propose({ kind: 'run_start', procedure: path, params: params, run: id })
+        noticeText = ''
       } catch (err) {
         noticeText =
           'Could not request the run: ' + (err && err.message ? err.message : String(err))
       }
       render()
+      if (!noticeText && isSystemStep(entry.graph.steps[entry.graph.start])) {
+        openSendHandoff(doc, host, { drafts: store.drafts() })
+      }
     }
 
     function makeRunButton() {
@@ -6336,107 +6531,28 @@
         target.appendChild(wrap)
         return
       }
-      var search = makeNode(doc, 'input', 'ptv-search')
-      search.type = 'search'
-      search.placeholder = 'Filter runs...'
-      search.setAttribute('aria-label', 'Filter runs for this procedure')
-      wrap.appendChild(search)
-      var tableHost = makeNode(doc, 'div', 'ptv-exec-table-host')
-      wrap.appendChild(tableHost)
+      // The runs are elements of the `Procedure Run` concept, so their list is the Navigator
+      // filtered to this procedure, newest first. Status, seq, current_step and the dates are
+      // fields of those elements (the exporter derives the last three), so the filtered table
+      // shows and sorts them like any other and this section keeps no table of its own.
+      var link = makeNode(
+        doc,
+        'a',
+        'btn btn-sm ptv-runs-link',
+        runs.length + (runs.length === 1 ? ' run' : ' runs') + ' of this procedure \u2192',
+      )
+      link.setAttribute('data-procedure-runs-link', '')
+      link.setAttribute('href', procedureRunsHref(entry.file))
+      wrap.appendChild(link)
+      wrap.appendChild(
+        makeNode(
+          doc,
+          'p',
+          'ptv-muted ptv-runs-hint',
+          'Opens the Navigator filtered to this procedure, newest first.',
+        ),
+      )
       target.appendChild(wrap)
-
-      var sortState = { key: 'name', dir: 'asc' }
-      var drafts = store && typeof store.drafts === 'function' ? store.drafts() : []
-      var inbox = inboxOf([entry], Array.isArray(drafts) ? drafts : [])
-      var turnByRun = {}
-      inbox.forEach(function (item) {
-        turnByRun[String(item.run.id)] = item
-      })
-
-      function drawTable() {
-        var owners = {}
-        var rows = runs.map(function (run) {
-          owners[String(run.id)] = run
-          var st = run.state || {}
-          var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
-          var stepObj =
-            st.currentStep && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
-          return {
-            id: String(run.id),
-            name: String(run.id),
-            concept: 'Procedure Run',
-            modelId: String(run.id),
-            fields: {
-              status: sheetRunStatusLabel(run),
-              current_step: (stepObj && stepObj.name) || st.currentStep || '',
-              waiting_for: turnByRun[String(run.id)] ? 'Your turn' : '',
-              seq: seq === undefined || seq === null ? '' : String(seq),
-            },
-          }
-        })
-        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-        var q = search.value || ''
-        var filtered =
-          rt && typeof rt.filterElements === 'function'
-            ? rt.filterElements(rows, q, { schema: schema })
-            : rows.filter(function (r) {
-                return !q.trim() || r.name.toLowerCase().indexOf(q.toLowerCase()) >= 0
-              })
-        tableHost.innerHTML = ''
-        if (!filtered.length) {
-          tableHost.appendChild(makeNode(doc, 'div', 'empty-state', 'No matching runs.'))
-          return
-        }
-        function pickRun(row) {
-          var run = owners[String(row.id)]
-          if (!run) return
-          var execEl = findElementForRun(model, run) || {
-            id: run.id + '@' + run.id,
-            slug: String(run.id),
-            name: String(run.id),
-            concept: 'Procedure Run',
-            modelId: String(run.id),
-          }
-          if (!navigateToElementInConsole(doc, model, execEl)) {
-            if (typeof viewData.onOpenRun === 'function') viewData.onOpenRun(entry, run)
-            else if (typeof viewData.onOpenExecution === 'function') viewData.onOpenExecution(entry, run)
-          }
-        }
-        if (rt && typeof rt.mountElementTable === 'function') {
-          rt.mountElementTable(
-            doc,
-            filtered,
-            [],
-            (schema.concepts || []).slice(),
-            sortState,
-            schema,
-            function (key) {
-              if (sortState.key === key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc'
-              else {
-                sortState.key = key
-                sortState.dir = 'asc'
-              }
-              drawTable()
-            },
-            String(meta.modelId || meta.model || ''),
-            {
-              target: tableHost,
-              actionLabel: 'Open',
-              actionClass: 'proc-all-run-open',
-              actionAttributes: function (el) {
-                return {
-                  'data-all-run-open': el.id,
-                  'data-run-id': el.id,
-                  'aria-label': 'Open run ' + el.id,
-                }
-              },
-              onPick: pickRun,
-            },
-          )
-        }
-      }
-      search.addEventListener('input', drawTable)
-      drawTable()
     }
 
     var runsCount = entry && Array.isArray(entry.runs) ? entry.runs.length : 0
@@ -6462,10 +6578,39 @@
         renderOverview(root)
         return
       }
+      var file = sheetProcedurePath(entry.file || unit.modelFile || '')
+      var drafts = store && typeof store.drafts === 'function' ? store.drafts() : []
+      var localStart = drafts.slice().reverse().find(function (d) {
+        return d && d.kind === 'run_start' && d.run && d.procedure === file &&
+          !(entry.runs || []).some(function (r) { return r.id === d.run })
+      })
+      if (localStart) {
+        var core = sheetResolveCore(doc)
+        var runModel = { state: 'open', seq: 1, procedure: file, defRev: entry.graph.defRev, params: localStart.params || {}, steps: {}, artifacts: {}, inputs: {} }
+        var state = core && core.project({ graph: entry.graph, model: runModel }, [], { defRev: entry.graph.defRev })
+        if (state) {
+          var provisional = { id: localStart.run, seq: 1, defRev: entry.graph.defRev, params: localStart.params || {}, model: runModel, state: state, requests: {}, provisional: true }
+          var firstHuman = isHumanStep(entry.graph.steps[entry.graph.start])
+          var notice = makeNode(doc, 'div', 'ptv-notice', firstHuman
+            ? 'Procedure Run prepared locally. You can complete your first task now. Your work will be sent when the next participant needs it.'
+            : 'Procedure Run prepared locally. Send the request to the domain team or cogNNitive administrator to start the first task.')
+          notice.setAttribute('role', 'status')
+          root.appendChild(notice)
+          root.appendChild(makeNode(doc, 'h3', 'ptv-overview-heading', 'Procedure Run'))
+          var runPanel = makeNode(doc, 'div', 'ptv-provisional-run')
+          root.appendChild(runPanel)
+          mountRunSheet({ doc: doc, container: runPanel, payload: page, unitData: { name: localStart.run, fields: {} }, viewData: { entry: entry, run: provisional }, store: store })
+          return
+        }
+        noticeText = 'This console cannot prepare the run locally. Send the start request to the domain administrator.'
+      }
       var stepCount = Object.keys(entry.graph.steps || {}).length
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
+      var scopeRow = makeNode(doc, 'div', 'ptv-sheet-heading-row')
+      scopeRow.appendChild(buildScopeChip(doc, 'definition', 'Definition'))
+      titleWrap.appendChild(scopeRow)
       var subParts = []
       if (fields.category) subParts.push(String(fields.category))
       subParts.push(stepCount + (stepCount === 1 ? ' step' : ' steps'))
@@ -6508,7 +6653,7 @@
    * Custom sheet for `Procedure Run` (`runs/assets/console-sheet-procedure-run.js`).
    * Renders the same 3-column spine/list/step anatomy enriched with live draft projection
    * (`nnProcedureCore`), Your Turn response controls (decisions, deliverables, wait/fail, handoff),
-   * `Dim untaken` toggle, and run facts.
+   * untaken steps always dimmed, and run facts.
    */
   function mountRunSheet(ctx) {
     var doc = ctx.doc || ctx.container.ownerDocument
@@ -6526,6 +6671,7 @@
     var run = found ? found.run : null
 
     var selectedStep = viewData.focusStep || null
+    // Untaken steps are always dimmed: a toggle for it was noise on every run sheet.
     var dimOff = true
     var activeCardTab = 'summary'
     var actionError = ''
@@ -7115,7 +7261,12 @@
           })[0]
         : nextTargets.length === 1 ? nextTargets[0] : null
       var nextStep = selectedEdge && stepsMap()[selectedEdge.to]
-      var needsHandoff = action === 'complete' && isHumanStep(stepsMap()[step]) && nextStep && isSystemStep(nextStep)
+      // The person's turn ends when the run moves to an agent or processor, and when their step
+      // closes the walk: either way the agent continues only once the changes are sent.
+      var needsHandoff =
+        action === 'complete' &&
+        isHumanStep(stepsMap()[step]) &&
+        (!nextTargets.length || (nextStep && isSystemStep(nextStep)))
       selectedStep = null
       render()
       if (needsHandoff)
@@ -7256,7 +7407,7 @@
       var startFirst =
         askable.indexOf('start') !== -1 &&
         (choices.length > 0 ||
-          ((step.stepType === 'task' || step.stepType === 'decision') && targets.length <= 1))
+          ((!step.stepType || step.stepType === 'task' || step.stepType === 'decision') && targets.length <= 1))
       var completes = startFirst || askable.indexOf('complete') !== -1
       // A human step that fills fields always shows its editors on the person's turn: the
       // fills belong to the person answering the step, including a decision whose outcomes
@@ -7661,7 +7812,7 @@
             doc,
             'span',
             null,
-            'Showing this execution with your unsent draft answers applied. Press Send to share them.',
+            'Showing your locally saved answers. Continue with any remaining human tasks; send them when work passes to the next participant.',
           ),
         )
         if (store && typeof store.remove === 'function') {
@@ -7805,7 +7956,11 @@
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
-      heading.appendChild(makeNode(doc, 'span', 'ptv-status-pill status-' + status, status))
+      heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
+      var statusPill = makeNode(doc, 'span', 'ptv-status-pill status-' + status, status)
+      var pillMark = buildStatusMark(doc, status, sheetRunStatusLabel(run))
+      if (pillMark) statusPill.insertBefore(pillMark, statusPill.firstChild)
+      heading.appendChild(statusPill)
       if (procLabel) {
         var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
         procLink.type = 'button'
@@ -7822,19 +7977,6 @@
       if (metaParts.length) titleWrap.appendChild(makeNode(doc, 'div', 'ptv-sheet-meta', metaParts.join(' · ')))
       bar.appendChild(titleWrap)
 
-      var actions = makeNode(doc, 'div', 'ptv-sheet-actions')
-      var toggle = makeNode(doc, 'label', 'ptv-check')
-      var cb = doc.createElement('input')
-      cb.type = 'checkbox'
-      cb.checked = dimOff
-      cb.addEventListener('change', function () {
-        dimOff = cb.checked
-        render()
-      })
-      toggle.appendChild(cb)
-      toggle.appendChild(doc.createTextNode('Dim untaken'))
-      actions.appendChild(toggle)
-      bar.appendChild(actions)
       root.appendChild(bar)
 
       var recordedArtifacts = state && state.artifacts ? Object.keys(state.artifacts) : []
@@ -7911,6 +8053,7 @@
     RENDERER_VERSION: RENDERER_VERSION,
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
     captureFields: captureFields,
+    statusTone: statusTone,
     mount: mount,
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,

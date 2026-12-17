@@ -381,15 +381,15 @@ describe('Domain tab', () => {
     assert.match(link.getAttribute('rel'), /noopener/)
   })
 
-  it('shows the search and filter bar only on Knowledge', () => {
+  it('shows the search and filter bar only on Navigator', () => {
     const { document } = boot()
     const toolbar = document.querySelector('.nn-toolbar')
     const tab = (id) => document.querySelector(`.nn-view-tab[data-tab="${id}"]`)
-    tab('explorer').click()
+    tab('navigator').click()
     assert.notEqual(toolbar.style.display, 'none')
     tab('domain').click()
     assert.equal(toolbar.style.display, 'none')
-    tab('explorer').click()
+    tab('navigator').click()
     assert.notEqual(toolbar.style.display, 'none')
   })
 
@@ -435,7 +435,7 @@ describe('Domain tab', () => {
       config,
       url: 'http://localhost/#q=Acme',
     })
-    assert.equal(active(searched.document), 'explorer')
+    assert.equal(active(searched.document), 'navigator')
   })
 
   it('holds Schema and Map as its sub-tabs instead of top-level tabs', () => {
@@ -443,7 +443,7 @@ describe('Domain tab', () => {
     const top = [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
       (b) => b.dataset.tab,
     )
-    assert.ok(top.includes('domain') && top.includes('explorer'), top.join(','))
+    assert.ok(top.includes('domain') && top.includes('navigator'), top.join(','))
     assert.ok(
       !top.includes('metamodel') && !top.includes('map') && !top.includes('versions'),
       top.join(','),
@@ -473,7 +473,7 @@ describe('Domain tab', () => {
     assert.ok(!subnav.querySelector('[data-tab="domain"]').classList.contains('active'))
     assert.equal(subnav.style.display, 'flex')
 
-    document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="explorer"]').click()
+    document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="navigator"]').click()
     assert.equal(subnav.style.display, 'none')
     assert.ok(!topDomain.classList.contains('active'))
   })

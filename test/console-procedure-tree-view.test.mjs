@@ -342,14 +342,26 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.equal(stepPanel().hidden, false)
     assert.equal(stepPanel().querySelector('.exec-step-desc strong').textContent, 'Publish')
 
-    // Runs section inside the Procedure sheet shows this procedure's runs table
+    // The Runs section is not a table of its own: it links to the Navigator filtered to
+    // this procedure's runs, newest first, so one view serves every run of every procedure.
     outerCard.querySelector('[data-sheet-id="procedure-card:runs"]').click()
-    assert.ok(
-      outerCard.querySelector(
-        '[data-procedure-runs] tr[data-element-id="r1"] [data-nn-component=ku-unit]',
-      ),
-      'Runs section lists r1',
+    const section = outerCard.querySelector('[data-procedure-runs]')
+    assert.ok(section, 'the Runs section renders')
+    assert.equal(section.querySelector('table'), null, 'no table of its own')
+    assert.equal(section.querySelector('[data-element-table-open]'), null, 'no Open button')
+    const link = section.querySelector('a[data-procedure-runs-link]')
+    assert.ok(link, 'the section links to the filtered Navigator view')
+    assert.match(link.textContent, /1 run/)
+    const href = link.getAttribute('href')
+    assert.ok(href.startsWith('#navigator&'), 'the link opens the Navigator')
+    const params = new URLSearchParams(href.slice(1))
+    assert.equal(
+      params.get('q'),
+      'concept:"Procedure Run" procedure:"kNNowledge/procedures/review_procedures_NN.md"',
     )
+    assert.equal(params.get('mode'), 'table')
+    assert.equal(params.get('sort'), 'updated_at')
+    assert.equal(params.get('dir'), 'desc')
   })
 
   it('follows the row a person picks and requests a run from the Definition Procedure sheet', () => {
@@ -362,9 +374,11 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
       ['Approve → Publish', 'Decline → Rework'],
     )
     container.querySelector('[data-ptv-run]').click()
-    assert.deepEqual(proposed, [
-      { kind: 'run_start', procedure: 'procedures/review_procedures_NN.md', params: {} },
-    ])
+    assert.equal(proposed.length, 1)
+    assert.equal(proposed[0].kind, 'run_start')
+    assert.equal(proposed[0].procedure, 'procedures/review_procedures_NN.md')
+    assert.deepEqual(proposed[0].params, {})
+    assert.match(proposed[0].run, /^local-[a-z0-9-]+$/)
   })
 
   it('derives the Procedure sheet Overview contract from the step graph, with no header fields', () => {

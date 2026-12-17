@@ -7,6 +7,7 @@ import {
   encodeModelSlot,
   decodedModelText,
   MODEL_SLOT_RE,
+  openNavigatorCards,
 } from './helpers/console-review-env'
 
 const env = createConsoleEnv()
@@ -52,6 +53,7 @@ let controllers: any[] = []
 
 function enableReview() {
   const mods = env.loadConsole()
+  openNavigatorCards(env.document, { beforeBoot: true })
   const res = mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
   if (res && res.controller) controllers.push(res.controller)
   /* no review mode: edits are live */
@@ -129,6 +131,7 @@ describe('console-review-keyboard (j/k/c + a11y)', () => {
 
   it('the draft counter is an aria-live polite region', () => {
     const mods = env.loadConsole()
+    openNavigatorCards(env.document, { beforeBoot: true })
     const res = mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
     if (res && res.controller) controllers.push(res.controller)
     const counter = env.document.querySelector('[data-nn="draft-count"]') as HTMLElement

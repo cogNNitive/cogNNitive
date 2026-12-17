@@ -7,6 +7,7 @@ import {
   encodeModelSlot,
   decodedModelText,
   MODEL_SLOT_RE,
+  openNavigatorCards,
 } from './helpers/console-review-env'
 
 /**
@@ -87,7 +88,7 @@ function renderModelConsole(overrideConfig?: any, overrideMeta?: any): void {
 }
 
 function cards(doc: Document): Element[] {
-  return Array.from(doc.querySelectorAll('#nn-content [data-nn-component="element-card"]'))
+  return Array.from(doc.querySelectorAll('#nn-tab-navigator [data-nn-component="element-card"]'))
 }
 
 describe('console-review (no mode, always-on decoration)', () => {
@@ -95,6 +96,7 @@ describe('console-review (no mode, always-on decoration)', () => {
 
   function bootConsole() {
     const mods = env.loadConsole()
+    openNavigatorCards(env.document, { beforeBoot: true })
     const res = mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
     if (res && res.controller) controllers.push(res.controller)
     return mods

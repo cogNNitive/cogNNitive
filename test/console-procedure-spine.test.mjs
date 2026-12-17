@@ -376,12 +376,10 @@ describe('procedure spine view', () => {
       assert.equal(nodeOf('merge').getAttribute('opacity'), null, 'a pending node is not')
     })
 
-    it('dims nothing once the toggle is off', () => {
+    it('always dims: the run sheet offers no toggle to turn it off', () => {
       mountRun()
-      const toggle = container.querySelector('.ptv-check input')
-      toggle.checked = false
-      toggle.dispatchEvent(new dom.window.Event('change'))
-      assert.equal(container.querySelectorAll('.ptv-row.ptv-dim').length, 0)
+      assert.ok(!container.textContent.includes('Dim untaken'))
+      assert.ok(container.querySelectorAll('.ptv-row.ptv-dim').length > 0)
     })
   })
 

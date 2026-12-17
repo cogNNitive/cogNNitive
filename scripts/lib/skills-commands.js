@@ -768,6 +768,9 @@ async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDi
       }
     }
   } catch (err) {
+    // A canonical spec_NN.md is the entry point of a package, not the package itself.
+    // Falling back to that one file silently loses procedures and console assets.
+    if (path.basename(template.path) === 'spec_NN.md') throw err
     if (isMdFile) {
       const rawUrl = `https://raw.githubusercontent.com/${template.repo}/${template.commit}/${template.path}`
       const tmpFlat = path.join(tmpRoot, 'flat.md')

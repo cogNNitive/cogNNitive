@@ -189,7 +189,12 @@ function buildDomainFixture() {
 describe('ScopeFilterBar Row 1 — cascading Blueprints > Models > Concepts (no Domain crumb)', () => {
   it('renders Blueprints, Models, Concepts in #nn-filter-scope without a Domain crumb and shows X / Y count', () => {
     const { model, schema } = buildDomainFixture()
-    const { dom, document } = bootConsole({ model, schema })
+    // The Content scope is Knowledge's old territory: it leaves the structural run out.
+    const { dom, document } = bootConsole({
+      model,
+      schema,
+      url: 'http://localhost/#navigator&scope=content',
+    })
 
     const scopeRow = document.getElementById('nn-filter-scope')
     assert.ok(scopeRow, '#nn-filter-scope toolbar host exists')
@@ -207,7 +212,7 @@ describe('ScopeFilterBar Row 1 — cascading Blueprints > Models > Concepts (no 
       'no redundant Domain crumb in filter bar',
     )
 
-    // Knowledge tab excludes structural models (`runs/run-1`), so only 5 content elements belong to Knowledge
+    // The Content scope excludes structural models (`runs/run-1`), so only 5 content elements belong to it
     const countEl = scopeRow.querySelector('[data-nn-filter-count]')
     assert.ok(countEl, 'X / Y result count badge present')
     assert.match(countEl.textContent, /5\s*\/\s*5/)
@@ -334,7 +339,7 @@ describe('ScopeFilterBar Collapsed 1-line mode (localStorage, not uiState)', () 
     assert.ok(summary, 'summary strip exists')
     assert.match(summary.textContent, /innovation/i, 'summary displays active blueprint name')
     assert.match(summary.textContent, /\+1 filter/i, 'summary counts active non-scope filters')
-    assert.match(summary.textContent, /2\s*\/\s*5/, 'summary displays matched / total')
+    assert.match(summary.textContent, /2\s*\/\s*6/, 'summary displays matched / total')
 
     const expandBtn = summary.querySelector('[data-nn-filter-expand]')
     assert.ok(expandBtn, 'Expand button present in summary')
@@ -442,7 +447,7 @@ describe('ScopeFilterBar Row 2 — Tags popover, Fields (has:/!has:/refs), Lifec
     )
     assert.match(
       document.querySelector('#nn-filter-scope [data-nn-filter-count]').textContent,
-      /2\s*\/\s*5/,
+      /2\s*\/\s*6/,
       'the selected reference target actually narrows the result set to the two owner edges',
     )
 
@@ -539,12 +544,12 @@ describe('Actionable Filtered Empty State & Cross-Tab Out-of-Scope Warning', () 
     const { dom, document } = bootConsole({
       model,
       schema,
-      url: 'http://localhost/#explorer&q=concept:Program%20status:archived',
+      url: 'http://localhost/#navigator&q=concept:Program%20status:archived',
     })
 
-    const empty = document.querySelector('#nn-content [data-nn-component="element-empty"]')
+    const empty = document.querySelector('#nn-tab-navigator [data-nn-component="element-empty"]')
     assert.ok(empty, 'empty filter state rendered')
-    assert.match(empty.textContent, /0 of 5/)
+    assert.match(empty.textContent, /0 of 6/)
 
     const removeBtn = [...empty.querySelectorAll('[data-remove-atom]')].find((b) =>
       b.textContent.includes('status:archived'),
@@ -554,10 +559,7 @@ describe('Actionable Filtered Empty State & Cross-Tab Out-of-Scope Warning', () 
 
     click(removeBtn)
     assert.equal(document.getElementById('nn-search').value, 'concept:Program')
-    assert.equal(
-      document.querySelectorAll('#nn-content [data-nn-component="element-card"]').length,
-      1,
-    )
+    assert.equal(document.querySelectorAll('#nn-tab-navigator [data-navigator-member]').length, 1)
 
     dom.window.close()
   })
@@ -671,16 +673,17 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
       0,
       'no duplicate local filter strip in Navigator',
     )
-    // Content models grouped visually by blueprint
-    const bpGroups = panel.querySelectorAll('[data-navigator-blueprint-group]')
-    assert.ok(bpGroups.length >= 1, 'Domain root groups models by blueprint')
+    // The root groups what it lists by nature: content, collections and records
+    const groups = panel.querySelectorAll('[data-navigator-group]')
+    assert.ok(groups.length >= 1, 'Domain root groups its models')
 
     // Typing in #nn-search filters Navigator immediately
     const search = document.getElementById('nn-search')
     search.value = 'Cloud Program'
     search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-    assert.ok(panel.querySelector('[data-navigator-model="innovation-portfolio"]'))
-    assert.equal(panel.querySelector('[data-navigator-model="projects/alpha"]'), null)
+    // A search answers with the matching units themselves.
+    assert.ok(panel.querySelector('[data-navigator-member="innovation-portfolio@prog-1"]'))
+    assert.equal(panel.querySelector('[data-navigator-member^="projects/alpha"]'), null)
 
     // Clear search and open Model sheet
     search.value = ''
@@ -705,7 +708,7 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
     )
     click(nameOpt)
     const namesAsc = [
-      ...panel.querySelectorAll('[data-navigator-member] .nn-navigator-row-label'),
+      ...panel.querySelectorAll('[data-navigator-member] [data-ku-kind="element"] .nn-ku-label'),
     ].map((n) => n.textContent.trim())
     assert.deepEqual(namesAsc, ['Alice Wong', 'Cloud Program', 'Legacy Migration'])
 
@@ -784,11 +787,9 @@ describe('Navigator model sheet lists only the concepts the filter keeps', () =>
     })
 
     const panel = document.getElementById('nn-tab-navigator')
-    const conceptRows = [
-      ...panel.querySelectorAll(
-        '.nn-navigator-row[data-navigator-nature="structure"] .nn-navigator-row-label',
-      ),
-    ].map((n) => n.textContent.trim())
+    const conceptRows = [...panel.querySelectorAll('.nn-explorer-component-pill')].map((n) =>
+      n.textContent.replace(/\s*\(\d+\)$/, '').trim(),
+    )
     assert.deepEqual(
       conceptRows.sort(),
       ['Artifact', 'Deliverable'],

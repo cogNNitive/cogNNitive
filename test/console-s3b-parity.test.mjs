@@ -9,7 +9,12 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { nnConsole, bootConsole } from './helpers/console-boot.mjs'
+import {
+  nnConsole,
+  bootConsole,
+  openElementCard,
+  openModelSheets,
+} from './helpers/console-boot.mjs'
 import { openUnitModal, openCitation } from './helpers/console-contract.mjs'
 import { modelOf, slotTextOf } from './helpers/console-slots.mjs'
 
@@ -185,7 +190,8 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     })
   })
 
-  function boot(extra = {}) {
+  // `view` is how Navigator shows the elements: every element as a card, or the full card of Alpha.
+  function boot(extra = {}, view = 'sheets') {
     const registry = nnConsole.createViewRegistry()
     let ctx
     registry.register({
@@ -201,12 +207,20 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     const booted = bootConsole({ registry, model: model_, schema, ...extra })
     booted.document.querySelector('.nn-view-tab[data-tab="probe"]').click()
     const idOf = (name) => model_.elements.find((e) => e.name === name).id
+    if (view === 'card') {
+      openElementCard(
+        booted.document,
+        model_.elements.findIndex((e) => e.name === 'Alpha'),
+      )
+    } else {
+      openModelSheets(booted.document, { modelId: 'roadmap' })
+    }
     return { ...booted, ctx, idOf, controller: booted.res.controller }
   }
 
   describe('group 10: select, reference, media in the booted console', () => {
     it('a declared select renders a pill and edits through a select with no free-text input', () => {
-      const booted = boot()
+      const booted = boot({}, 'card')
       const { document, idOf } = booted
       assert.ok(
         [...document.querySelectorAll('.nn-field-select')].some((n) => n.textContent === 'build'),
@@ -222,7 +236,7 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     })
 
     it('reference candidates come from the target concepts of the collection, by address', () => {
-      const booted = boot()
+      const booted = boot({}, 'card')
       const { document, idOf } = booted
       const window = document.defaultView
       const modal = openUnitModal(booted, { elementId: idOf('Alpha'), field: 'owner' }).el
@@ -256,7 +270,7 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     })
 
     it('a reference with no declared targets offers every concept of the collection', () => {
-      const booted = boot()
+      const booted = boot({}, 'card')
       const modal = openUnitModal(booted, { elementId: booted.idOf('Alpha'), field: 'peer' })
       const options = [...modal.el.querySelectorAll('[data-nn-reference-option]')].map(
         (o) => o.textContent,
@@ -270,7 +284,7 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     })
 
     it('a declared video renders a player, and so does a remote declared video', () => {
-      const { document } = boot()
+      const { document } = boot({}, 'card')
       const srcs = [...document.querySelectorAll('video.nn-field-media')].map((v) =>
         v.getAttribute('src'),
       )
@@ -279,7 +293,7 @@ describe('S3b parity (groups 9-12) on a real export', () => {
     })
 
     it('a declared audio field renders an audio element, not a video one', () => {
-      const { document } = boot()
+      const { document } = boot({}, 'card')
       const audios = [...document.querySelectorAll('audio.nn-field-media')].map((a) =>
         a.getAttribute('src'),
       )
@@ -293,7 +307,7 @@ describe('S3b parity (groups 9-12) on a real export', () => {
 
   describe('group 11: markdown through the booted console', () => {
     it('a markdown_inline field renders structure and the unsafe link stays text', () => {
-      const { document } = boot()
+      const { document } = boot({}, 'card')
       const md = document.querySelector('.nn-field-markdown')
       assert.ok(md, 'markdown field rendered through the safe renderer')
       assert.equal(md.querySelector('strong').textContent, 'bold')
@@ -303,11 +317,11 @@ describe('S3b parity (groups 9-12) on a real export', () => {
 
   describe('group 12: tag row, knowledge click-through, open original', () => {
     const cards = (document) =>
-      [...document.querySelectorAll('#nn-content [data-nn-component="element-card"]')].map((c) =>
-        c.getAttribute('data-element-id'),
+      [...document.querySelectorAll('#nn-tab-navigator [data-nn-component="element-card"]')].map(
+        (c) => c.getAttribute('data-element-id'),
       )
     const cardOf = (document, id) =>
-      document.querySelector(`#nn-content article[data-element-id="${id}"]`)
+      document.querySelector(`#nn-tab-navigator article[data-element-id="${id}"]`)
 
     it('shows the tag chips from effective tags and none when empty', () => {
       const { document, idOf } = boot()
@@ -340,13 +354,17 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       assert.deepEqual(cards(document).sort(), [idOf('Alpha'), idOf('Beta')].sort())
     })
 
-    it('a knowledge pill naming a model applies its model filter', () => {
+    it('a knowledge pill naming a model opens that model in Navigator', () => {
       const { document, idOf } = boot()
       const pill = cardOf(document, idOf('Alpha')).querySelector('[data-field-type="knowledge"]')
       assert.equal(pill.getAttribute('data-knowledge-bound'), 'true')
       pill.click()
       const pricingId = model_.meta.models.find((m) => m.filePath === 'models/pricing_NN.md').id
-      assert.equal(document.getElementById('nn-search').value, `model:${pricingId}`)
+      assert.match(
+        document.defaultView.location.hash,
+        new RegExp('^#' + pricingId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&') + '\\b'),
+        'the pill follows the bound model',
+      )
       assert.ok(cards(document).length > 0)
       assert.ok(
         cards(document).every(
@@ -409,7 +427,7 @@ describe('Open original: unsafe and unresolved entries get no link', () => {
     document.defaultView.HTMLDialogElement.prototype.showModal ||= function () {
       this.setAttribute('open', '')
     }
-    openCitation(document.querySelector('[data-nn-component="element-card"]'))
+    openCitation(openElementCard(document))
     const dialog = document.getElementById('nn-citation-dialog')
     assert.ok(dialog, 'dialog opened')
     assert.equal(dialog.querySelector('a'), null)

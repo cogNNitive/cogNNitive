@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { bootConsole, consoleDir } from './helpers/console-boot.mjs'
+import { bootConsole, consoleDir, openElementCard } from './helpers/console-boot.mjs'
 
 const require = createRequire(import.meta.url)
 const UI = require(join(consoleDir, 'ui-kit.js'))
@@ -181,7 +181,7 @@ describe('Media lightbox', () => {
 
   it('opens a dialog from the card thumbnail with all element images', () => {
     const { document } = bootConsole({ model: MODEL })
-    const thumb = document.querySelector('#nn-content .nn-card-thumb')
+    const thumb = openElementCard(document).querySelector('.nn-card-thumb')
     assert.ok(thumb && thumb.tagName === 'IMG', 'image chip present')
     click(thumb)
     const dialog = document.getElementById('nn-media-dialog')
@@ -196,7 +196,7 @@ describe('Media lightbox', () => {
 
   it('advances to the next image', () => {
     const { document } = bootConsole({ model: MODEL })
-    click(document.querySelector('#nn-content .nn-card-thumb'))
+    click(openElementCard(document).querySelector('.nn-card-thumb'))
     const dialog = document.getElementById('nn-media-dialog')
     const next = [...dialog.querySelectorAll('.nn-media-nav')].find((b) => b.textContent === '›')
     click(next)

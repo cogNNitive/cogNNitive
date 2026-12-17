@@ -1,7 +1,7 @@
 ---
 name: nn-innfo
-version: "V_0-6-0"
-last_updated: 2026-11-19
+version: "V_0-7-0"
+last_updated: 2026-12-17
 metadata:
   source_type: "original"
   mcp: "nn-mcp"
@@ -183,7 +183,7 @@ When the user invokes the skill without an explicit intent (e.g., bare `/nn-innf
 - **[b]** Edit or extend a knowledge document
 - **[c]** Audit and validate a knowledge document
 - **[d]** Export / update console artifacts (domaiNN console)
-- **[x]** Run a procedure — delegate selection and execution to the canonical Procedure Run Protocol (§16-bis), which discovers procedures from `## NN Procedure:` sections, bluepriNNt frontmatter, and the domaiNN root `procedures/` folder
+- **[x]** Run a procedure — delegate selection and execution to the canonical Procedure Run Protocol (`nn-procedures` §5), which discovers procedures from `## NN Procedure:` sections, bluepriNNt frontmatter, and the domaiNN root `procedures/` folder
 - **[w]** View & consult documentation — browse iNNfo specs, primitives, and guides
 - **[y]** Cancel / help
 
@@ -410,13 +410,13 @@ The `nn-mcp` server exposes a deterministic tool set built on `@cognnitive/nn-co
 | `list_blueprint_skills` | List all agent skills defined in a blueprint and its transitively included blueprints up to depth 10. Skills shipped inside a package under skills/<name>/SKILL.md are returned with embedded: true and a resolved absolute path. |
 | `resolve_effective` | Read-only: the effective value of a key at a document (or at one scope element of it), folded over the scope chain with a merge strategy, plus the trace that explains it. Strategies: override (nearest declaration wins), union (named entries accumulate, nearer shadows farther) and none (only the target node supplies the value; ancestors and the bluepriNNt floor are reported under notInherited, never inherited). The floor is the single document under the defaults/ folder of the bluepriNNt package named by the innermost scope document. Returns {present, value, winner, trace}, or a structured error (NO_DOMAIN_ROOT, PATH_OUTSIDE_SCOPE, UNSUPPORTED_STRATEGY, UNKNOWN_ELEMENT, ...). Never writes files. |
 | `explain` | Read-only: why a key resolves the way it does at a document (or at one scope element of it). Takes the same inputs as resolve_effective and returns the same trace, plus the chain of scopes it was computed over (node ids and kinds, outermost first) and the floor supplier. Never writes files. |
-| `procedure_start` | Start a run of a procedure. Resolves the procedure with the list_blueprint_procedures precedence (an id visible from path, or a domain-relative *_procedures_NN.md path), applies slot defaults to params and refuses a missing required slot (MISSING_REQUIRED_SLOT) or an unknown procedure (PROCEDURE_NOT_FOUND), and refuses a procedure that declares no steps (PROCEDURE_NOT_IMPLEMENTED). A run always walks a whole procedure document. Creates the run as a runs instance model (runs/<run>/) with its header (procedure, def_rev pinned to the procedure knowledge_version, params) and its started event, in ONE changeset applied through apply_change. Other codes: RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. The result carries banner (one line: ▶ <Procedure title> · run <run-id> · step <n>/<total> <Step name> · <status>, with the step part dropped once the run is closed) and console_url (a file:// link that opens the run at its current step in the domain console). While a run is active, show banner and console_url at the top of EVERY reply to the person, verbatim. procedure_start and procedure_record do not wait for the domain console: they ask a background worker to regenerate it after the write (bursts of calls coalesce into one regeneration) and return at once with console_regenerating: true, so console_url may open the previous state for a few seconds, or minutes on a domaiNN with large sources. procedure_state reports console_fresh (true once the console on disk covers the run's current seq); until then, tell the person the console is refreshing and to reload it. When the regeneration cannot start or fails, the result or the next procedure_state carries console_warning and the write still stands (call regenerate_console to retry). |
-| `procedure_state` | Read-only: the state of a procedure run, folded from its recorded events (nothing is stored). Returns the run header, the RunState (status, current step, path, steps, artifacts, stale, drift, crashed, canComplete), the graph diagnostics, what the current step needs (executor, decision question and command with slots substituted, input and output artifacts), the allowed next transitions with their guards, and the procedure_record actions allowed now. state.attempts lists every attempt of every step, oldest first, rebuilt from the change log of the run model: its number, the input revisions it consumed, its failure and its actor (procedure_record responses leave it empty). When a person chose what to do with a completed run (import_console records it), "handoff" carries the choice, who recorded it and when. The actions are exactly the ones procedure_record accepts: a drifted run advertises only rebase, input, pause or resume, cancel and finish, because drift refuses step and artifact facts until rebase. An active engine step is reported as crashed when its holder pid on this host is gone or outlived the longest step timeout, or, for another host, when claimed_at + timeout_ms + grace has passed. Never writes files. Codes: RUN_NOT_FOUND, PROCEDURE_NOT_FOUND, INVALID_ARGUMENT. The result carries banner (one line: ▶ <Procedure title> · run <run-id> · step <n>/<total> <Step name> · <status>, with the step part dropped once the run is closed) and console_url (a file:// link that opens the run at its current step in the domain console). While a run is active, show banner and console_url at the top of EVERY reply to the person, verbatim. procedure_start and procedure_record do not wait for the domain console: they ask a background worker to regenerate it after the write (bursts of calls coalesce into one regeneration) and return at once with console_regenerating: true, so console_url may open the previous state for a few seconds, or minutes on a domaiNN with large sources. procedure_state reports console_fresh (true once the console on disk covers the run's current seq); until then, tell the person the console is refreshing and to reload it. When the regeneration cannot start or fails, the result or the next procedure_state carries console_warning and the write still stands (call regenerate_console to retry). |
-| `procedure_record` | Record one fact of a procedure run as ONE changeset applied through apply_change (author_kind agent; engine for action run). Actions: start (step_started, attempt and frozen input revs computed), wait (value; only from a started step), complete (outcome; next is taken when one transition holds, else AMBIGUOUS_TRANSITION with the allowed transitions; a current step that is pending, failed or reopened is claimed first, with the same checks and claim facts as start, in the same changeset), fail (value), artifact (fact produced\|validated\|rejected, field = artifact slug, value, rev; only from a step that already started), input (field, value, rev), pause, resume, rebase (accept the current definition revision), cancel, finish (outcome completed, only when the walk can complete, or failed), and run (execute the engine step command with slots substituted, verify its file: artifacts by sha256, record the exit code). Every changeset guards the run header seq, so two callers that fold the same state cannot both apply: the second is refused with RUN_BUSY (also returned while another apply holds the domain write lock) and writes nothing. action=run claims the step before it spawns the command, so concurrent runs spawn it once; the claim names this server until the child exists, then the child pid. A Step Request a person recorded in the console (see procedure_pending) is consumed by giving its id as request instead of an action: the request names the action, step, outcome or value, and the same changeset that records the action marks it done. A complete request may carry requested_outputs, the same map as the outputs argument; outputs given together with a request are refused (INVALID_ARGUMENT), since the deliverable of a request is the one the person attached. A request made at an older base_seq whose step moved since is marked stale, and one the planner refuses is marked rejected with the reason; both marks are their own changeset and record nothing else. A complete may carry outputs, the private deliverables of the step: { "<artifact slug>": { "name"?: string, "text": string } }, as an object or its JSON text. Every slug must be a file output of the step being completed and every text a string of at most 256 KiB of UTF-8 (a binary output, base64 with binary: true, 1 MiB; INNFO_MAX_OUTPUT_BYTES and INNFO_MAX_BINARY_OUTPUT_BYTES in the server environment raise them), else INVALID_OUTPUT, whose detail tells the person how to go on, checked before anything is written. Each text is written to runs/<run>/outputs/<slug>/<name> (name reduced to a basename of A-Z a-z 0-9 . _ -, default <slug>.md) right before the commit and removed if it does not apply, and the same atomic changeset records the artifact validated with that path as value, its sha256 as rev and the step, so the MISSING_OUTPUT gate counts it. Nothing is written outside runs/<run>/ and changes/. Compact form (recommended): a run needs no separate start, artifact or finish call. complete claims a step that was not started; complete may carry artifacts, an array of { fact, field, value?, rev?, step? } planned exactly as action artifact (UNKNOWN_ARTIFACT, INVALID_ARGUMENT, STEP_NOT_STARTED and the rest refuse the whole call) and recorded before the completion so MISSING_OUTPUT sees them; and the last complete may carry finish (true or completed, or failed), which closes the run in the same changeset and refuses the whole call with CANNOT_COMPLETE or MISSING_OUTPUT when that completion does not leave the run closable. artifacts and finish travel only with a direct complete (INVALID_ARGUMENT with any other action or a request). A review run is then procedure_start, complete(draft, artifacts), complete(review, outcome), complete(publish, finish): four changesets. The separate start, artifact and finish calls keep working unchanged. A terminal event and close_model go in the same changeset. Refusals write nothing: INVALID_ACTION, INVALID_ARGUMENT, RUN_NOT_FOUND, REQUEST_NOT_FOUND, REQUEST_NOT_PENDING, REQUEST_STALE, RUN_BUSY, RUN_CLOSED, RUN_DRIFTED, RUN_PAUSED, NOT_PAUSED, NOT_DRIFTED, UNKNOWN_STEP, STEP_NOT_CURRENT, STEP_NOT_STARTED, STEP_ALREADY_STARTED, UNKNOWN_ARTIFACT, INVALID_TRANSITION, AMBIGUOUS_TRANSITION, CANNOT_COMPLETE, MISSING_OUTPUT, INVALID_OUTPUT, NOT_ENGINE_STEP; APPLY_FAILED reports an apply refusal. Returns what was recorded and the new state. The result carries banner (one line: ▶ <Procedure title> · run <run-id> · step <n>/<total> <Step name> · <status>, with the step part dropped once the run is closed) and console_url (a file:// link that opens the run at its current step in the domain console). While a run is active, show banner and console_url at the top of EVERY reply to the person, verbatim. procedure_start and procedure_record do not wait for the domain console: they ask a background worker to regenerate it after the write (bursts of calls coalesce into one regeneration) and return at once with console_regenerating: true, so console_url may open the previous state for a few seconds, or minutes on a domaiNN with large sources. procedure_state reports console_fresh (true once the console on disk covers the run's current seq); until then, tell the person the console is refreshing and to reload it. When the regeneration cannot start or fails, the result or the next procedure_state carries console_warning and the write still stands (call regenerate_console to retry). |
+| `procedure_start` | Start a run of a procedure. Resolves the procedure with the list_blueprint_procedures precedence (an id visible from path, or a domain-relative *_procedures_NN.md path), applies slot defaults to params and refuses a missing required slot (MISSING_REQUIRED_SLOT) or an unknown procedure (PROCEDURE_NOT_FOUND), and refuses a procedure that declares no steps (PROCEDURE_NOT_IMPLEMENTED). A run always walks a whole procedure document. Creates the run as a runs instance model (runs/<run>/) with its header (procedure, def_rev pinned to the procedure knowledge_version, params) and its started event, in ONE changeset applied through apply_change. Other codes: RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. The result carries banner (one line: ▶ <Procedure title> · run <run-id> · step <n>/<total> <Step name> · <status>, with the step part dropped once the run is closed) and console_url (a file:// link that opens the run at its current step in the domain console). While a run is active, show banner and console_url at the top of EVERY reply to the person, verbatim. When a result carries handoff_message, the turn is a person's: end your reply with handoff_message verbatim and do not paraphrase or trim it. procedure_start and procedure_record do not wait for the domain console: they ask a background worker to regenerate it after the write (bursts of calls coalesce into one regeneration) and return at once with console_regenerating: true, so console_url may open the previous state for a few seconds, or minutes on a domaiNN with large sources. procedure_state reports console_fresh (true once the console on disk covers the run's current seq); until then, tell the person the console is refreshing and to reload it. When the regeneration cannot start or fails, the result or the next procedure_state carries console_warning and the write still stands (call regenerate_console to retry). |
+| `procedure_state` | Read-only: the state of a procedure run, folded from its recorded events (nothing is stored). Returns the run header, the RunState (status, current step, path, steps, artifacts, stale, drift, crashed, canComplete), the graph diagnostics, what the current step needs (executor, decision question and command with slots substituted, input and output artifacts), the allowed next transitions with their guards, and the procedure_record actions allowed now. state.attempts lists every attempt of every step, oldest first, rebuilt from the change log of the run model: its number, the input revisions it consumed, its failure and its actor (procedure_record responses leave it empty). When a person chose what to do with a completed run (import_console records it), "handoff" carries the choice, who recorded it and when. The actions are exactly the ones procedure_record accepts: a drifted run advertises only rebase, input, pause or resume, cancel and finish, because drift refuses step and artifact facts until rebase. An active engine step is reported as crashed when its holder pid on this host is gone or outlived the longest step timeout, or, for another host, when claimed_at + timeout_ms + grace has passed. Never writes files. Codes: RUN_NOT_FOUND, PROCEDURE_NOT_FOUND, INVALID_ARGUMENT. The result carries banner (one line: ▶ <Procedure title> · run <run-id> · step <n>/<total> <Step name> · <status>, with the step part dropped once the run is closed) and console_url (a file:// link that opens the run at its current step in the domain console). While a run is active, show banner and console_url at the top of EVERY reply to the person, verbatim. When a result carries handoff_message, the turn is a person's: end your reply with handoff_message verbatim and do not paraphrase or trim it. procedure_start and procedure_record do not wait for the domain console: they ask a background worker to regenerate it after the write (bursts of calls coalesce into one regeneration) and return at once with console_regenerating: true, so console_url may open the previous state for a few seconds, or minutes on a domaiNN with large sources. procedure_state reports console_fresh (true once the console on disk covers the run's current seq); until then, tell the person the console is refreshing and to reload it. When the regeneration cannot start or fails, the result or the next procedure_state carries console_warning and the write still stands (call regenerate_console to retry). |
+| `procedure_record` | Record one fact of a procedure run as ONE changeset applied through apply_change (author_kind agent; engine for action run). Actions: start (step_started, attempt and frozen input revs computed), wait (value; only from a started step), complete (outcome; next is taken when one transition holds, else AMBIGUOUS_TRANSITION with the allowed transitions; a current step that is pending, failed or reopened is claimed first, with the same checks and claim facts as start, in the same changeset), fail (value), artifact (fact produced\|validated\|rejected, field = artifact slug, value, rev; only from a step that already started), input (field, value, rev), pause, resume, rebase (accept the current definition revision), cancel, finish (outcome completed, only when the walk can complete, or failed), and run (execute the engine step command with slots substituted, verify its file: artifacts by sha256, record the exit code). Every changeset guards the run header seq, so two callers that fold the same state cannot both apply: the second is refused with RUN_BUSY (also returned while another apply holds the domain write lock) and writes nothing. action=run claims the step before it spawns the command, so concurrent runs spawn it once; the claim names this server until the child exists, then the child pid. A Step Request a person recorded in the console (see procedure_pending) is consumed by giving its id as request instead of an action: the request names the action, step, outcome or value, and the same changeset that records the action marks it done. A complete request may carry requested_outputs, the same map as the outputs argument; outputs given together with a request are refused (INVALID_ARGUMENT), since the deliverable of a request is the one the person attached. A request made at an older base_seq whose step moved since is marked stale, and one the planner refuses is marked rejected with the reason; both marks are their own changeset and record nothing else. A complete may carry outputs, the private deliverables of the step: { "<artifact slug>": { "name"?: string, "text": string } }, as an object or its JSON text. Every slug must be a file output of the step being completed and every text a string of at most 256 KiB of UTF-8 (a binary output, base64 with binary: true, 1 MiB; INNFO_MAX_OUTPUT_BYTES and INNFO_MAX_BINARY_OUTPUT_BYTES in the server environment raise them), else INVALID_OUTPUT, whose detail tells the person how to go on, checked before anything is written. Each text is written to runs/<run>/outputs/<slug>/<name> (name reduced to a basename of A-Z a-z 0-9 . _ -, default <slug>.md) right before the commit and removed if it does not apply, and the same atomic changeset records the artifact validated with that path as value, its sha256 as rev and the step, so the MISSING_OUTPUT gate counts it. Nothing is written outside runs/<run>/ and changes/. Compact form (recommended): a run needs no separate start, artifact or finish call. complete claims a step that was not started; complete may carry artifacts, an array of { fact, field, value?, rev?, step? } planned exactly as action artifact (UNKNOWN_ARTIFACT, INVALID_ARGUMENT, STEP_NOT_STARTED and the rest refuse the whole call) and recorded before the completion so MISSING_OUTPUT sees them; and the last complete may carry finish (true or completed, or failed), which closes the run in the same changeset and refuses the whole call with CANNOT_COMPLETE or MISSING_OUTPUT when that completion does not leave the run closable. artifacts and finish travel only with a direct complete (INVALID_ARGUMENT with any other action or a request). A review run is then procedure_start, complete(draft, artifacts), complete(review, outcome), complete(publish, finish): four changesets. The separate start, artifact and finish calls keep working unchanged. A terminal event and close_model go in the same changeset. Refusals write nothing: INVALID_ACTION, INVALID_ARGUMENT, RUN_NOT_FOUND, REQUEST_NOT_FOUND, REQUEST_NOT_PENDING, REQUEST_STALE, RUN_BUSY, RUN_CLOSED, RUN_DRIFTED, RUN_PAUSED, NOT_PAUSED, NOT_DRIFTED, UNKNOWN_STEP, STEP_NOT_CURRENT, STEP_NOT_STARTED, STEP_ALREADY_STARTED, UNKNOWN_ARTIFACT, INVALID_TRANSITION, AMBIGUOUS_TRANSITION, CANNOT_COMPLETE, MISSING_OUTPUT, INVALID_OUTPUT, NOT_ENGINE_STEP; APPLY_FAILED reports an apply refusal. Returns what was recorded and the new state. The result carries banner (one line: ▶ <Procedure title> · run <run-id> · step <n>/<total> <Step name> · <status>, with the step part dropped once the run is closed) and console_url (a file:// link that opens the run at its current step in the domain console). While a run is active, show banner and console_url at the top of EVERY reply to the person, verbatim. When a result carries handoff_message, the turn is a person's: end your reply with handoff_message verbatim and do not paraphrase or trim it. procedure_start and procedure_record do not wait for the domain console: they ask a background worker to regenerate it after the write (bursts of calls coalesce into one regeneration) and return at once with console_regenerating: true, so console_url may open the previous state for a few seconds, or minutes on a domaiNN with large sources. procedure_state reports console_fresh (true once the console on disk covers the run's current seq); until then, tell the person the console is refreshing and to reload it. When the regeneration cannot start or fails, the result or the next procedure_state carries console_warning and the write still stands (call regenerate_console to retry). |
 | `procedure_pending` | Read-only: the queue of Step Request rows a person recorded in the console (runs spec, "Requests, not writes"). A request is intent, never state: it names an action (start, wait, complete or fail), the step, the run seq it was asked at (base_seq) and an optional outcome or value. Only procedure_record consumes one, and it marks it done, stale or rejected. Without a run id it lists every run of the domaiNN. Returns each request with its id, run, step, action, base_seq, status and reason, plus how many are still pending. Never writes files. Codes: INVALID_ARGUMENT, RUN_NOT_FOUND, LEGACY_EXECUTIONS_DOMAIN. |
 | `render_template` | Render the template a run names against the instance it was started on, write the bytes to the run's private output, and record the result as the Run Artifact the step declares, all in ONE changeset applied through apply_change, so a failed commit leaves no file behind. This is a step tip, not a shell: it never spawns a command, because an engine step would refuse a template path and a DOCX is binary. The step names the file output the render lands in. Returns the run, step and artifact, the private path, the artifact rev, the context revision the render consumed, the byte count and the changeset path. The run must be open (RUN_CLOSED refuses a closed one). Codes: INVALID_ARGUMENT, RUN_NOT_FOUND, RUN_CLOSED, UNKNOWN_STEP, TEMPLATE_NOT_FOUND, APPLY_FAILED. |
 | `publish_render` | Publish the render a CLOSED run had approved: copy the private file its review froze to the Artifact's `at` under the next `_V_x-y-z` name, and record it with a produce_artifact change whose evidence cites the run and the template. Approval alone copies nothing; publish is the explicit action. A closed run is the citable record: it freezes the instance address, the render sha256 and the approval, while the instance stays editable. Returns the run, artifact, published path, version and changeset. The run must be closed first (RUN_OPEN refuses an open one). Codes: INVALID_ARGUMENT, RUN_NOT_FOUND, RUN_OPEN, ARTIFACT_NOT_FOUND, APPLY_FAILED. |
-| `import_console` | Import a console HTML a person sent with the console "Send" action into this domaiNN. Sending writes the console file the person opened, in place, so the path the conversation already knows stays valid; without a path this reads the domaiNN's own domaiNN_console.html, and a console saved anywhere else (for example an e-mail attachment) still passes its path. Importing is repeatable: a Step Request the run already holds with the same content is reported as duplicate and not written again (a pending one that nobody consumed yet is consumed now), a name that exists with other content refuses the whole import with REQUEST_CONFLICT, and a run_start draft without a run id derives one from the draft, so the same saved file starts its run once (reported as already_started). Drafts of kind run_handoff ({ kind: "run_handoff", run, choice: "administrator" \| "agent" }) are the final choice of the person for a COMPLETED run: with apply the choice is recorded once beside the run (runs/<run>/handoff.json, read back by procedure_state as handoff) and nothing is added to the models of the domaiNN; a run that is not completed or does not exist is refused alone (RUN_NOT_COMPLETED, RUN_NOT_FOUND), and a run already handed off differently refuses the whole import with HANDOFF_CONFLICT. Reads its nn-drafts slot and turns the drafts into the changeset the console runtime composes for one file (the bytes match the review dialog's change document) and writes it to changes/. Without apply it writes only that changeset and reports the runs the person asked for (drafts of kind run_start: { kind: "run_start", procedure, params, run?, path? }). With apply it applies the changeset through apply_change, starts each requested run through procedure_start with the reviewer as actor, and with consume it also consumes every Step Request the changeset added through procedure_record request=, reporting each as done, stale, rejected or failed. A complete request carrying requested_outputs (the deliverable a person wrote for a file output of the step) writes it privately to runs/<run>/outputs/<slug>/ and records it with the completion; a deliverable for a slug the step does not produce, a non-file output or a text over 256 KiB marks the request rejected with INVALID_OUTPUT. Duplicate detection compares requested_outputs too. The domain console is regenerated once at the end. The file must be a console of THIS domaiNN (its meta.domainId). Refusals write nothing: INVALID_ARGUMENT, CONSOLE_NOT_FOUND, NOT_A_CONSOLE, DOMAIN_MISMATCH, REVIEWER_REQUIRED (the file names no reviewer and no author was given), INVALID_DRAFT, REQUEST_CONFLICT, HANDOFF_CONFLICT, EXPORT_REFUSED, CHANGESET_EXISTS, CONSOLE_ASSETS_NOT_FOUND; APPLY_FAILED reports an apply refusal of the written changeset. Closing a run is never a request: ready_to_finish names each run the consumed requests brought to its end, for the agent to record procedure_record action=finish before its person can choose the handoff. Returns the changeset path, applied count, duplicates, requests consumed, runs started, handoffs, ready_to_finish and next_steps. |
+| `import_console` | Import a console HTML a person sent with the console "Send" action into this domaiNN. Sending writes the console file the person opened, in place, so the path the conversation already knows stays valid; without a path this reads the domaiNN's own domaiNN_console.html, and a console saved anywhere else (for example an e-mail attachment) still passes its path. Importing is repeatable: a Step Request the run already holds with the same content is reported as duplicate and not written again (a pending one that nobody consumed yet is consumed now), a name that exists with other content refuses the whole import with REQUEST_CONFLICT, and a run_start draft without a run id derives one from the draft, so the same saved file starts its run once (reported as already_started). Drafts of kind run_handoff ({ kind: "run_handoff", run, choice: "administrator" \| "agent" }) are the final choice of the person for a COMPLETED run: with apply the choice is recorded once beside the run (runs/<run>/handoff.json, read back by procedure_state as handoff) and nothing is added to the models of the domaiNN; a run that is not completed or does not exist is refused alone (RUN_NOT_COMPLETED, RUN_NOT_FOUND), and a run already handed off differently refuses the whole import with HANDOFF_CONFLICT. Reads its nn-drafts slot and turns the drafts into the changeset the console runtime composes for one file (the bytes match the review dialog's change document) and writes it to changes/. Without apply it writes only that changeset and reports the runs the person asked for (drafts of kind run_start: { kind: "run_start", procedure, params, run?, path? }). With apply it starts runs needed by their Step Requests first, applies the changeset through apply_change, and starts any other requested runs through procedure_start with the reviewer as actor. With consume it also consumes every Step Request the changeset added through procedure_record request=, reporting each as done, stale, rejected or failed. A complete request carrying requested_outputs (the deliverable a person wrote for a file output of the step) writes it privately to runs/<run>/outputs/<slug>/ and records it with the completion; a deliverable for a slug the step does not produce, a non-file output or a text over 256 KiB marks the request rejected with INVALID_OUTPUT. Duplicate detection compares requested_outputs too. The domain console is regenerated once at the end. The file must be a console of THIS domaiNN (its meta.domainId). Refusals write nothing: INVALID_ARGUMENT, CONSOLE_NOT_FOUND, NOT_A_CONSOLE, DOMAIN_MISMATCH, REVIEWER_REQUIRED (the file names no reviewer and no author was given), INVALID_DRAFT, REQUEST_CONFLICT, HANDOFF_CONFLICT, EXPORT_REFUSED, CHANGESET_EXISTS, CONSOLE_ASSETS_NOT_FOUND; APPLY_FAILED reports an apply refusal of the written changeset. Closing a run is never a request: ready_to_finish names each run the consumed requests brought to its end, for the agent to record procedure_record action=finish before its person can choose the handoff. Returns the changeset path, applied count, duplicates, requests consumed, runs started, handoffs, ready_to_finish and next_steps. |
 | `validate_procedure` | Read-only: validate a Level-3 procedures document against both its procedures blueprint and the procedure engine graph (single Procedure header, nested Step steps, explicit slugs, transitions, cycles, start/terminal steps, and declared slots). Provide path, id, or content. |
 | `withdraw_changeset` | Transition a proposed or conflict changeset to status withdrawn without mutating any model. Refuses applied, partially_applied, rejected, withdrawn, or superseded changesets (CHANGESET_NOT_RETRACTABLE). |
 | `supersede_changeset` | Transition a proposed or conflict changeset to status superseded pointing at a replacement changeset (`by` path, or a newly proposed replacement from `operations`) without mutating models. Refuses applied, partially_applied, rejected, withdrawn, or superseded changesets. |
@@ -523,7 +523,7 @@ Every content change a user should review goes through a changeset, never a dire
 
 1. `nn-mcp_propose_changeset({ operations })` writes a sealed changeset with `status: proposed` under `changes/`. You derive the operations (`update_field`, `add_element`, `remove_element`, `rename_element`, `rename_concept`, `update_matrix_cell`, `comment`, `add_model`); the tool does not interpret conversations. It validates before writing and never applies.
 2. The tool regenerates the domain console (`artifacts/<stem>_console/<stem>_console.html`, a stable file overwritten in place) and opens it in a browser tab. `nn-mcp_regenerate_console` does the same on demand and is the retry path when a regeneration failed.
-3. The user reviews the proposal in the console, can add drafts there (edit a field, comment, or **New element**), and hands them back: **Save to changes/** writes them straight into the domaiNN's `changes/` folder (one changeset per model; Chrome or Edge), and **Send** writes the console file for `import_console`.
+3. The user reviews the proposal in the console, can add drafts there (edit a field, comment, or **New element**), and hands them back: the header **Send** control opens the "Review what you send" dialog, where **Save Changes** writes them straight into the domaiNN's `changes/` folder (one changeset per model; Chrome or Edge) and **Send** writes the console file for `import_console`. A person can also file run requests (start a run, hand off a finished one) and Step Requests this way, so a run may have advanced while you were away: catch up with `nn-procedures` §2.1.
 4. The user replies **OK** and you call `nn-mcp_apply_change({ changeset })`. After an applied or partially applied changeset the console is regenerated again so it shows the result.
 
 The result of `propose_changeset`, `apply_change` and `regenerate_console` carries `next_steps`. You MUST relay `next_steps.notice` to the user verbatim: it lists the numbered steps above, the console path when the browser could not be opened, and the OK shortcut ("simply reply OK to apply them"). The console is static HTML and cannot call the MCP, so approval always comes back through you.
@@ -531,7 +531,7 @@ The result of `propose_changeset`, `apply_change` and `regenerate_console` carri
 #### Console hand-back rules (HARD)
 
 1. **Always link the console.** Whenever you ask the user to review or approve anything in the console, include the clickable link to the console file as an absolute `file:///` URL (for example `file:///D:/work/my-domain/domaiNN_console.html`), plus the view hash when you know it (`#<view-id>`). Never say "open the console" without the link.
-2. **Never cite a control you have not verified.** Name a button or menu entry only when this console version has it. The hand-back menu holds **Save to changes/**, **Send**, **Copy prompt** and **Review what you send**; anything else, check the console first or describe the outcome instead of the control.
+2. **Never cite a control you have not verified.** Name a button or menu entry only when this console version has it. The hand-back dialog (opened by the header **Send** control) holds **Send**, **Save Changes**, **Copy changeset**, **Download changeset .md**, **Copy prompt**, **Review what you send** and **Discard Changes**; anything else, check the console first or describe the outcome instead of the control.
 3. **An attached console is imported, never parsed.** When the user attaches or names an exported `domaiNN_console.html` (or any saved console), call `nn-mcp_import_console({ path })` (no `path` for the domaiNN's own console). Never regex-parse its HTML: the model slot is compressed, and only `import_console` checks the domaiNN, composes the changeset and reports its `provenance`.
 4. **Never write a human decision yourself.** A changeset with `origin: console` / `author_kind: human` comes only from the console. `import_console` reports `provenance: unverified` for one the domaiNN's console secret (`.cognnitive/console-secret`) did not seal; relay that to the user, never work around a gate by writing the verdict. The one exception is a delegated confirmation: when the domaiNN lists another origin in `review_origins` (for example `review_origins:: [console, chat]`) and the user explicitly approves that gate in the conversation, you may write the verdict for them with `author_kind: human`, `origin: chat` and `reviewer: chat:<their name>`, carrying the `reviewed_hash` of what they reviewed. `apply_change` refuses an origin the domaiNN does not list (`GATE_ORIGIN_NOT_ALLOWED`; unset means console only), a reviewer without the `<origin>:` prefix (`GATE_REVIEWER_REQUIRED`), and any `author_kind` other than `human` (`GATE_NOT_HUMAN`).
 
@@ -880,207 +880,18 @@ When authoring or auditing models that rely on a synchronized origin (e.g. an Or
 
 ---
 
-## 16. Model Procedure & Skill Discovery
+## 16. Procedures
 
-Executable procedures and agent skills are content declared dynamically in models and apps (not a fixed catalog in the skill). They are discovered by calling the MCP tools `list_blueprint_procedures` and `list_blueprint_skills`, which transitively walk the `parent_spec` hierarchy and the `includes` composition tree to a depth of 10 levels, reporting a procedure that loses an `id` clash as `shadowed` (never dropped) and deduplicating skills by `name`. With a `path` (a document or scope directory) `list_blueprint_procedures` lists what is visible from that scope: selected and shadowed procedures from the scope chain, the domaiNN root `procedures/` and the bluepriNNt package, each with its slots, fork record and warnings. A skill shipped inside a package under `skills/<name>/SKILL.md` is discovered from disk and returned with `embedded: true` and an absolute `path`; it wins over a same-name frontmatter `skills:` entry.
+Running and designing procedures belongs to the `nn-procedures` skill: discovery
+(`list_blueprint_procedures`, `list_blueprint_skills`), the Procedure Run Protocol, the
+two lanes (agent and person), the shipped procedures and how to design a procedure with
+`validate_procedure`. Load it and follow it; do not restate its rules here.
 
-Additionally, procedures are discovered by reading the `## NN Procedure: ...` sections of the active model and the workspace's `procedures/` folder (predicate: Level 3 documents whose `parent_spec` resolves to the procedures bluepriNNt).
-
-The template console procedure (historically referred to as "master.html", "showroom", or "gallery") generates the canonical interactive console for a model (e.g. `business_console.html`, `procedures_console.html`). A domaiNN console aggregates every model and registered view into one self-contained `domaiNN_console.html` (see `console-architecture`). If the user asks for a "console", "master", "showroom", "gallery", or "visual framework", offer to generate the corresponding canonical console.
-
----
-
-## 16-bis. Procedure Run Protocol
-
-Canonical owner protocol for discovering and running a procedure. Every other
-skill that runs a procedure links here and MUST NOT restate these steps.
-
-### 16-bis.1 Trigger
-
-Run a procedure when the user selects a discovered procedure or names one. If no
-source declares the named procedure, report it as unknown — never invent one.
-"Run/ejecuta <procedure>" means start a run with `procedure_start` (§16-bis.3):
-never execute the steps free-form, from memory or from the document, without a run.
-
-### 16-bis.2 Discovery
-
-Discover candidate procedures from every source: (a) the active model's
-`## NN Procedure:` sections, (b) bluepriNNt `procedures:` frontmatter (also via
-MCP `list_blueprint_procedures`), and (c) the domaiNN root `procedures/*_NN.md` files.
-Discovery does not require an executor tool. List each result with its id and
-source; if none is found, say so. When the same name appears in more than one
-source, resolve it by precedence: model > nearest scope > ... > root (the domaiNN
-root `procedures/`) > bluepriNNt. The bluepriNNt is the floor; the domaiNN root is
-more specific. A procedure that loses a clash is reported as shadowed, naming the
-winner, never dropped silently. MCP `list_blueprint_procedures` with a `path`
-implements this order. The listing returns shadowed entries too: a picker MUST
-offer only the entries whose `status` is `selected` (show the `shadowed` ones only
-as the explanation of what was replaced).
-
-The `scope::` element field of the procedures bluepriNNt (for example `scope:: internal`)
-is unrelated to the `scope: true` frontmatter flag that marks a scope document and to
-`fork_of.scope`, the scope path of a forked original. The names coincide; the meanings do not.
-
-### 16-bis.3 Run with the runner tools
-
-A run is recorded by the MCP runner, never walked by hand. Do not derive the step
-order, the current step or the next step yourself: the runner folds them from the
-run's recorded events.
-
-1. **Start.** Call `procedure_start` with the procedure (an id visible from the
-   scope or its `*_procedures_NN.md` path), its `params` (the procedure's `slots`)
-   and the `actor`. A missing required slot is refused (`MISSING_REQUIRED_SLOT`):
-   ask the user for it. The run is created under `runs/<run>/` and pins
-   the procedure's `knowledge_version`.
-2. **Read the state.** Call `procedure_state` before every step. It returns the
-   current step, what it needs (executor, decision question, command with slots
-   substituted, input and output artifacts), the allowed transitions and the
-   `procedure_record` actions allowed now. It writes nothing. The built-in `{run}`
-   slot always reads as the run id, in the state, an engine `command` and an
-   artifact `verify`; never pass it as a parameter.
-3. **Record each step in one call** with `procedure_record`: do the work, then
-   `complete` the step with its `outcome` (a decision step's answer) and its
-   artifact facts in `artifacts` (`[{ fact: validated, field: <artifact slug>,
-   value, rev }]`; `produced` and `rejected` too). A `complete` of a step that was
-   not started claims it in the same changeset, so no separate `start` is needed.
-   Record `input` values read as their own facts. The separate calls (`start`, then
-   `artifact`, then `complete`) still work and are equivalent, one changeset each. When several transitions are allowed, the runner
-   refuses `AMBIGUOUS_TRANSITION` and lists them: ask the user and pass `next`.
-   Use `wait` when the step waits on a person (`start` the step first: `wait` needs
-   a started step), `fail` when it fails, `pause`/`resume`
-   when the user stops and returns, `cancel` to abandon the run.
-   **Loops.** A decision may send the run back (a redraft that returns to its
-   review): completing a step whose `next` is a step already walked reopens that
-   step and every step after it on the path, in one changeset. They read `pending`
-   again with their attempts kept, their outputs read `stale`, and the state's
-   current step is the one the loop returned to: start it again (its attempt counts
-   on). A loop is bounded by its target's `max_attempts` (3 by default): past it,
-   `complete` refuses `LOOP_LIMIT` and writes nothing, already at the decision that
-   would send the run back. Tell the user, then take another outcome or `fail` the
-   step; never retry the same back-edge. Each pass of a step that declares a required
-   output records that output again (`MISSING_OUTPUT` otherwise), even when an
-   earlier step already validated it.
-4. **Console requests.** A person acting from the console never writes the run: they
-   record a Step Request (`start`, `wait`, `complete` or `fail` a step) or a
-   `run_start` draft (a new run). A saved console arrives through `import_console`
-   (§12), which consumes them for you with `consume=true`. To consume one request by
-   hand, list the queue with `procedure_pending` and call
-   `procedure_record run=<run> request=<id>` with no `action`: the request names the
-   action, and the runner marks it `done`, or `stale` when its step moved since it was
-   made, or `rejected` with the reason.
-5. **Engine steps** (`executor: engine`) are run with `procedure_record action=run`,
-   which executes the step's `command` and records its exit code and file revisions.
-   Run one only after the user confirms the command.
-6. **Finish.** Pass `finish: completed` on the `complete` of the last step: the same
-   changeset closes the run (`close_model`), after which the run is citable evidence
-   (`<run>@<event>`). When that completion does not leave the run closable the whole
-   call is refused (`CANNOT_COMPLETE`) and nothing is written. A separate
-   `procedure_record` `finish` once the state reports `canComplete` still works.
-   A review run recorded this way is four changesets: `procedure_start`, then
-   `complete` of draft (with its artifact), review (with its outcome) and publish
-   (with `finish`).
-
-A refusal writes nothing; read its code, fix the cause and call again. If the
-procedure changed after the run started, the run is `drifted`: tell the user and
-continue only after `rebase`. Graph diagnostics in the state (a missing slug, an
-unknown `next` target, a loop with no guarded branch reported as `CYCLE`) are
-reported to the user, never patched around.
-
-### 16-bis.4 Output routing
-
-Write each step's output to the destination the procedure declares (write-once
-under `artifacts/`); when none is declared, ask the user before writing. Record it
-as an `artifact` fact on the run, and append the `produce_artifact` change that
-records the artifact in the domaiNN.
-
-### 16-bis.5 Delegation
-
-When a step declares an NN Tool or an embedded skill, load that skill and let it
-run the step (e.g. CLI ingestion → `nn-sources`); do not inline another skill's
-commands.
-
-### 16-bis.6 Adaptation
-
-When execution deviates from the declared procedure, capture the deviation and
-offer to update the procedure spec.
-
-### 16-bis.7 Active-run banner and record discipline
-
-While a run is active, EVERY reply you send starts with the `banner` field and the
-`console_url` deep link returned by the last `procedure_start`, `procedure_record` or
-`procedure_state` call, before anything else you say. Put the URL in a fenced code block:
-T3 clients drop the `#fragment` of a markdown file link, so a link written as markdown
-opens the wrong view. Why: the maintainer may have several runs open, and the banner is the
-only thing that tells them which run you are working on. A reply that cannot show the banner
-(you have not called the runner yet this turn) calls `procedure_state` first.
-
-Never claim that an action happened in the domaiNN (a step started or completed, an artifact
-produced or validated, a field filled, a file written) without the `procedure_record` call
-that records it. Why: a run is derived from its recorded events, so an unrecorded action did
-not happen as far as the run, the console and the next agent are concerned. If a call was
-refused, say so and fix the cause; never describe the step as done.
-
----
-
-## 16-ter. Designing a Procedure
-
-Canonical owner of how to design a procedure. Other skills and blueprints link here and MUST
-NOT restate these rules. They apply to every domaiNN, whatever its subject. Each rule gives
-its reason and a tiny example; `validate_procedure` backs most of them with a lint.
-
-1. **Build or update a data object across steps as an `element` artifact filled with
-   `fills::`.** A profile, a config or a record that several steps complete is a kNNowledge
-   element whose concept declares the fields; each step lists the fields it completes. Never
-   a JSON `kind:: file` that several steps edit: the maintainer cannot edit a file in the
-   console, and an element is edited field by field. Private data is fine in the domaiNN
-   when its repository is private.
-
-   ```
-   ### NN Step: Configure the channel
-   slug:: configure
-   output:: @channel-profile
-   fills:: @channel-profile.account, @channel-profile.query
-   ```
-
-2. **Every decision with more than one successor labels its branches on itself.**
-   `next:: [new → @configure, existing → @export]` (`->` is accepted). The guard lives on the
-   edge, never on the target step: `condition::` no longer exists. A precondition is
-   `input:: @artifact`, which the runner enforces (`INPUT_NOT_VALIDATED`), never a prose
-   guard. A one-line prose precondition that no artifact can express is a `Precondition:`
-   sentence in the body.
-
-3. **A one-time setup and a recurring run are two procedures.** A short entry procedure
-   chooses and calls the right one with `call::`. Why: a combined procedure makes every
-   recurring run walk, or skip by prose, the setup it no longer needs. Selecting among
-   existing instances is a decision whose `fills::` sets the reference.
-
-   ```
-   select-channel:  pick → (existing | new)  →  call:: export-channel | call:: setup-channel
-   ```
-
-4. **Every input artifact is produced on every path that reaches the step.** Otherwise the
-   step can start with nothing to read (`INPUT_NOT_ALWAYS_PRODUCED`). A step that lists the
-   artifact among its own outputs is exempt; an optional input is `required:: false`.
-
-5. **Run `validate_procedure` after every edit and fix errors AND warnings before handing
-   over.** A warning is a design defect the runner will not stop. Codes:
-
-   | Code | Severity | Meaning |
-   |---|---|---|
-   | `CONDITION_REMOVED` | error | The step still carries `condition::`; move it to an edge label, an `input::` or a `Precondition:` sentence |
-   | `UNLABELLED_BRANCH` | error | A step with several successors has an edge with no label |
-   | `INVALID_EDGE_LABEL` | error | A label is neither an outcome token nor `@artifact validated` |
-   | `UNPRODUCIBLE_LABEL` | error / warning | An artifact label no step produces, or `waiting`/`failed` on an engine step (errors); a token no exit code of an engine step maps to (warning) |
-   | `INPUT_NOT_ALWAYS_PRODUCED` | error | An internal input is not produced on every path that reaches the step |
-   | `INVALID_FILLS` | error | A `fills::` entry is malformed or names an artifact that is not an `element` output of the step |
-   | `EVENT_IS_TASK` | error | An `event` step carries work (`executor`, `command`, `output`, `call`); make it a task |
-   | `DUPLICATE_FIELD` | warning | A step repeats a `key::` line; the parser keeps the last one |
-   | `FILE_ARTIFACT_MANY_WRITERS` | warning | A `kind:: file` artifact is an output of three or more steps; model it as an element and use `fills::` |
-   | `AMBIGUOUS_BRANCH` | warning | Two edges of one step carry the same outcome token; the runner refuses more than one |
-
-   Runtime refusals to expect while running: `INPUT_NOT_VALIDATED` (a step starts before an
-   internal input is validated) and `FILLS_INCOMPLETE` (`complete` while a `fills::` field is
-   empty).
+The template console procedure (historically "master.html", "showroom" or "gallery")
+generates the canonical interactive console for a model (e.g. `business_console.html`).
+A domaiNN console aggregates every model and registered view into one self-contained
+`domaiNN_console.html` (see `console-architecture`). If the user asks for a "console",
+"master", "showroom", "gallery" or "visual framework", offer to generate it.
 
 ---
 

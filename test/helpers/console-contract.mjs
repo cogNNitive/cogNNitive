@@ -8,6 +8,8 @@
 // This module reads a document and a review controller; it does not boot anything,
 // so console-boot.mjs can use it without a cycle.
 
+import { decodedModelTextOf, openElementCard } from './console-slots.mjs'
+
 const MODAL_SELECTOR =
   'dialog[data-nn-component="edit-modal"], dialog[data-nn-component="ku-info-panel"]'
 
@@ -114,9 +116,15 @@ export function openUnitModal(booted, { elementId, field, via = 'edit' } = {}) {
 }
 
 function clickKebab(document, { elementId, field }) {
-  const card = document.querySelector(
-    `[data-nn-component="element-card"][data-element-id="${elementId}"]`,
-  )
+  const cardSelector = `[data-nn-component="element-card"][data-element-id="${elementId}"]`
+  // Navigator lands on the domain root: reach the card through its canonical address.
+  if (!document.querySelector(cardSelector)) {
+    const index = (JSON.parse(decodedModelTextOf(document)).elements || []).findIndex(
+      (e) => e.id === elementId,
+    )
+    if (index >= 0) openElementCard(document, index)
+  }
+  const card = document.querySelector(cardSelector)
   if (!card) throw new Error(`clickKebab: no card for ${elementId}`)
   const badge = field
     ? [...card.querySelectorAll('[data-nn-component="ku-unit"][data-field]')].find(

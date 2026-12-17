@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { bootConsole, consoleDir } from './helpers/console-boot.mjs'
+import {
+  bootConsole,
+  consoleDir,
+  openElementCard,
+  openModelSheets,
+} from './helpers/console-boot.mjs'
 
 const require = createRequire(import.meta.url)
 const UI = require(join(consoleDir, 'ui-kit.js'))
@@ -210,7 +215,7 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
 
   it('renders typed field values on the card', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-    const card = document.querySelector('#nn-content .nn-card[data-element-id="a"]')
+    const card = openElementCard(document, 'a')
     assert.ok(card.querySelector('.nn-field-bool'), 'boolean rendered')
     assert.match(card.querySelector('.nn-field-bool').textContent, /Yes/)
     assert.ok(card.querySelector('a.nn-field-url'), 'url rendered')
@@ -218,7 +223,7 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
 
   it('shows incoming relations with a count on the referenced card', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-    const card = document.querySelector('#nn-content .nn-card[data-element-id="a"]')
+    const card = openElementCard(document, 'a')
     const inc = card.querySelector('.nn-card-incoming')
     assert.ok(inc, 'incoming section present')
     assert.match(
@@ -230,8 +235,9 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
 
   it('opens the field-detail dialog on a table-cell double-click', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
+    openModelSheets(document, { mode: 'table' })
     document
-      .querySelector('.nn-viewmode-btn[data-mode="table"]')
+      .querySelector('[data-explorer-mode="table"]')
       .dispatchEvent(new document.defaultView.Event('click', { bubbles: true }))
     const idx = [...document.querySelectorAll('.nn-element-table thead th')].findIndex(
       (th) => th.getAttribute('data-sort-key') === 'active',
@@ -260,8 +266,9 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
 
   it('applies distinct concept slot colors to card borders and concept badges even without explicit schema colors', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-    const cardA = document.querySelector('#nn-content .nn-card[data-element-id="a"]')
-    const cardB = document.querySelector('#nn-content .nn-card[data-element-id="b"]')
+    openModelSheets(document)
+    const cardA = document.querySelector('#nn-tab-navigator .nn-card[data-element-id="a"]')
+    const cardB = document.querySelector('#nn-tab-navigator .nn-card[data-element-id="b"]')
     assert.equal(cardA.getAttribute('data-concept-slot'), '1')
     assert.equal(cardB.getAttribute('data-concept-slot'), '2')
     assert.notEqual(cardA.style.borderLeft, cardB.style.borderLeft)

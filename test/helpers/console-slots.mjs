@@ -74,3 +74,36 @@ export async function pageBooted(dom) {
   if (res && res.ok === false) throw res.error || new Error('the page did not boot')
   return res
 }
+
+// Opens an element in Navigator by its canonical address, the way a reader reaches a card:
+// Navigator lands on the domain root, which lists no element card.
+export function openElementCard(document, which = 0) {
+  const payload = JSON.parse(decodedModelTextOf(document))
+  const elements = payload.elements || []
+  const target = typeof which === 'string' ? elements.find((e) => e.id === which) : elements[which]
+  if (!target) throw new Error('openElementCard: the payload has no element ' + which)
+  const win = document.defaultView
+  const part = (value) => encodeURIComponent(String(value))
+  win.location.hash =
+    '#navigator&focus=' +
+    part(target.modelId || (payload.meta && payload.meta.modelId) || 'model') +
+    '&concept=' +
+    part(target.concept) +
+    '&element=' +
+    part(target.id)
+  win.dispatchEvent(new win.Event('hashchange'))
+  return document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
+}
+
+// Shows a model's elements in Navigator as full cards (`sheets`) or another presentation
+// mode, the way the old Knowledge list showed them. `modelId` defaults to the model of
+// the first element.
+export function openModelSheets(document, { mode = 'sheets', modelId } = {}) {
+  const payload = JSON.parse(decodedModelTextOf(document))
+  const first = (payload.elements || [])[0] || {}
+  const focus = modelId || first.modelId || (payload.meta && payload.meta.modelId) || 'model'
+  const win = document.defaultView
+  win.location.hash = '#navigator&focus=' + encodeURIComponent(String(focus)) + '&mode=' + mode
+  win.dispatchEvent(new win.Event('hashchange'))
+  return document.querySelector('#nn-tab-navigator')
+}
