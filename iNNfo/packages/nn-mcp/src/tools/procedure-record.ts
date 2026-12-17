@@ -152,6 +152,10 @@ export interface StartResult {
   banner: string
   /** Absolute file:// link that opens the run's current step in the domain console. */
   console_url: string
+  /** True when the turn is a person's: end the reply with handoff_message. */
+  person_turn?: true
+  /** Ready Markdown for the person's turn, to relay verbatim. */
+  handoff_message?: string
 }
 
 /**
@@ -342,6 +346,9 @@ export async function procedureStart(
     seq: after.seq,
     banner: after.banner,
     console_url: after.console_url,
+    ...(after.handoff_message !== undefined
+      ? { person_turn: true as const, handoff_message: after.handoff_message }
+      : {}),
   }
 }
 

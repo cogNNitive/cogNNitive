@@ -37,6 +37,7 @@ import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
 import { runBanner, runConsoleUrl } from './procedure-banner.js'
 import { consoleFreshness } from './console-refresh.js'
+import { personTurnMessage } from './procedure-handoff.js'
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 
@@ -583,6 +584,10 @@ export interface ProcedureStateResult {
    * then opens the previous state until it finishes.
    */
   console_fresh: boolean
+  /** Present (true) when the open run's current step is a person's: relay handoff_message. */
+  person_turn?: true
+  /** Ready Markdown for the person's turn: end the reply with it verbatim. */
+  handoff_message?: string
   /** The regeneration that covered this `seq` failed; the write itself stands. */
   console_warning?: string
 }
@@ -602,6 +607,9 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     if (fills.length > 0) step['fills'] = fills
   }
   const freshness = consoleFreshness(folded.root, run.id, run.seq)
+  const bannerText = runBanner(banner)
+  const consoleUrl = runConsoleUrl(folded.root, banner)
+  const personTurn = !run.closed && step !== null && step['executor'] === 'human'
   return {
     ok: true,
     run: run.id,
@@ -616,9 +624,23 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     step,
     allowedNext: state.allowedNext,
     actions: allowedActions(folded),
-    banner: runBanner(banner),
-    console_url: runConsoleUrl(folded.root, banner),
+    banner: bannerText,
+    console_url: consoleUrl,
     console_fresh: freshness.fresh,
+    ...(personTurn
+      ? {
+          person_turn: true as const,
+          handoff_message: personTurnMessage({
+            banner: bannerText,
+            consoleUrl,
+            consoleFresh: freshness.fresh,
+            stepName: String(step['name']),
+            root: folded.root,
+            graph,
+            artifacts: run.artifacts,
+          }),
+        }
+      : {}),
     ...(freshness.warning ? { console_warning: freshness.warning } : {}),
   }
 }
