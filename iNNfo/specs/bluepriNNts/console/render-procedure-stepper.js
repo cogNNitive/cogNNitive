@@ -6031,10 +6031,19 @@
     var hist = doc && doc.defaultView && doc.defaultView.history
     if (!loc || !hist || typeof hist.replaceState !== 'function') return
     var hash = String(loc.hash || '')
-    if (!/^#navigator(&|$)/.test(hash)) return
-    var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
-    params.set('step', slug)
-    hist.replaceState(null, '', '#navigator&' + params.toString())
+    if (/^#navigator(&|$)/.test(hash)) {
+      var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
+      params.set('step', slug)
+      hist.replaceState(null, '', '#navigator&' + params.toString())
+      return
+    }
+    if (hash && hash !== '#') {
+      var qIdx = hash.indexOf('?')
+      var base = qIdx === -1 ? hash : hash.slice(0, qIdx)
+      var qParams = new URLSearchParams(qIdx === -1 ? '' : hash.slice(qIdx + 1))
+      qParams.set('step', slug)
+      hist.replaceState(null, '', base + '?' + qParams.toString().replace(/\+/g, '%20'))
+    }
   }
 
   /** Resolves the model id of an element and navigates to it in the generic Navigator. */

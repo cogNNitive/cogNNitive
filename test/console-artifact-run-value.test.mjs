@@ -243,8 +243,8 @@ describe('#1604 the Artifact card shows the recorded run value', () => {
       from: fromRun('r1', 'review'),
     })
     const hash = decodeURIComponent(dom.window.location.hash)
-    assert.match(hash, /concept=Artifact/)
-    assert.match(hash, /element=evaluate@hoja-pdf/)
+    assert.match(hash, /^#evaluate@hoja-pdf\?/)
+    assert.match(hash, /step=review/)
     assert.match(hash, /run=r1/)
     const artCard = document.querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
     assert.ok(artCard, 'the Artifact card opens')

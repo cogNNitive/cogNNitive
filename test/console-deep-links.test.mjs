@@ -96,95 +96,78 @@ function open(hash, { scrolls = [], sheets } = {}) {
   return { ...ctx, scrolls }
 }
 
-const cardOf = (document, id) =>
-  [...document.querySelectorAll('[data-nn-component="element-card"]')].find(
-    (c) => c.getAttribute('data-element-id') === id,
-  )
-
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-describe('#el-<qualified id> opens the element card in Knowledge', () => {
-  for (const [label, hash] of [
-    ['raw @', `#el-${ID}`],
-    ['percent-encoded %40', `#el-${MODEL_ID}%40${SLUG}`],
-    ['encodeURIComponent', `#el-${encodeURIComponent(ID)}`],
-  ]) {
-    it(`resolves the id written with ${label}`, () => {
-      const { document, scrolls } = open(hash)
-      const card = cardOf(document, ID)
-      assert.ok(card, 'the card of the named element is mounted')
-      assert.equal(card.getAttribute('data-open'), 'true', 'and expanded')
-      assert.ok(scrolls.includes('el-' + ID), 'and scrolled into view')
-      assert.equal(
-        document.defaultView.location.hash,
-        '',
-        'a consumed deep link leaves an EMPTY hash: that is success, not a failure',
-      )
-    })
-  }
+async function until(cond, ms = 2000) {
+  const end = Date.now() + ms
+  while (!cond() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 10))
+}
 
-  it('opens the card when only the hash changes on an already open console', async () => {
+describe('canonical #<address> routing replaces legacy #el- links', () => {
+  it('opens the unit in Navigator from #<model>@<slug> and preserves the hash', () => {
+    const { document, dom } = open(`#${ID}`)
+    const navPanel = document.querySelector('#nn-tab-navigator')
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    const card = navPanel.querySelector('[data-nn-component="element-card"]')
+    assert.ok(card, 'the card of the named element is mounted in Navigator')
+    assert.equal(card.getAttribute('data-element-id'), ID)
+    assert.equal(dom.window.location.hash, `#${ID}`, 'the canonical address stays in the hash')
+    dom.window.close()
+  })
+
+  it('opens the card in Navigator when only the hash changes on an already open console', async () => {
     const { dom, document } = open('')
-    dom.window.location.hash = `#el-${ID}`
-    await tick()
-    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
+    dom.window.location.hash = `#${ID}`
+    await until(() => document.__nnConsoleState.tabs.current() === 'navigator')
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.equal(
+      document
+        .querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
+        ?.getAttribute('data-element-id'),
+      ID,
+    )
+    dom.window.close()
   })
 
-  it('reveals an excluded element without replacing the active filter', async () => {
+  it('preserves query parameters after ? when switching from another view to #<address>', async () => {
     const { dom, document } = open('#explorer&q=unmatched-query')
-    dom.window.location.hash = `#el-${ID}`
-    await tick()
+    dom.window.location.hash = `#${ID}?q=unmatched-query`
+    await until(() => document.__nnConsoleState.tabs.current() === 'navigator')
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
     assert.equal(document.getElementById('nn-search').value, 'unmatched-query')
-    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
-    assert.match(document.body.textContent, /outside.*filter/i)
+    assert.equal(
+      document
+        .querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
+        ?.getAttribute('data-element-id'),
+      ID,
+    )
     dom.window.close()
   })
 
-  it('honors an element link with a saved filter on initial load', () => {
-    const { dom, document } = bootConsole({
-      model,
-      schema,
-      url: `http://localhost/#el-${ID}`,
-      drafts: { drafts: [], uiState: { searchQuery: 'unmatched-query' } },
-    })
-    assert.equal(document.getElementById('nn-search').value, 'unmatched-query')
-    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
-    dom.window.close()
-  })
-
-  it('reveals an excluded element when navigating from Structure', async () => {
-    const structuredModel = {
+  it('navigates to Navigator when clicking a relation pill on an ElementCard', async () => {
+    const relModel = {
       ...model,
-      meta: {
-        ...model.meta,
-        models: model.meta.models.map((m) =>
-          m.id === 'changes' ? { ...m, structure: 'members' } : m,
-        ),
-      },
+      elements: [
+        {
+          ...model.elements[0],
+          relations: [{ field: 'next', target: `${MODEL_ID}@call-60`, targetLabel: 'Call 60' }],
+        },
+        model.elements[1],
+      ],
     }
-    const { dom, document } = bootConsole({
-      model: structuredModel,
-      schema,
-      url: 'http://localhost/#structure&q=unmatched-query',
-    })
-    assert.ok(document.querySelector('[data-tab="structure"]')?.classList.contains('active'))
-    dom.window.location.hash = `#el-${ID}`
-    await tick()
-    assert.equal(cardOf(document, ID)?.getAttribute('data-open'), 'true')
-    assert.equal(document.getElementById('nn-search').value, 'unmatched-query')
-    dom.window.close()
-  })
-
-  it('reports an id the console does not carry', () => {
-    const { document, dom } = open('#el-ops_notes@nope')
-    assert.equal(cardOf(document, 'ops_notes@nope'), undefined)
-    assert.equal(dom.window.location.hash, '#el-ops_notes@nope', 'the hash is left as written')
-    assert.match(document.querySelector('[data-nn="toast"]')?.textContent || '', /not found/i)
-  })
-
-  it('does not treat the bare slug as an id', () => {
-    const { document } = open(`#el-${SLUG}`)
-    assert.equal(cardOf(document, ID)?.getAttribute('data-open') === 'true', false)
+    const ctx = bootConsole({ model: relModel, schema, url: 'http://localhost/#explorer' })
+    const pill = ctx.document.querySelector('#nn-tab-explorer .nn-strip-rel')
+    assert.equal(pill?.getAttribute('href'), `#${MODEL_ID}@call-60`)
+    ctx.dom.window.location.hash = pill.getAttribute('href')
+    await until(() => ctx.document.__nnConsoleState.tabs.current() === 'navigator')
+    assert.equal(ctx.document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.equal(
+      ctx.document
+        .querySelector('#nn-tab-navigator [data-nn-component="element-card"]')
+        ?.getAttribute('data-element-id'),
+      `${MODEL_ID}@call-60`,
+    )
+    ctx.dom.window.close()
   })
 })
 
@@ -223,8 +206,8 @@ describe('#navigator&…&element=<full qualified id> opens the element in the Na
     assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
     assert.equal(
       dom.window.location.hash,
-      `#navigator&focus=${MODEL_ID}&concept=${CONCEPT}&element=${encodeURIComponent(ID)}`,
-      'switching to Navigator never overwrites the deep-link hash with plain #navigator',
+      `#${ID}`,
+      'switching to Navigator writes the clean canonical address hash without overwriting to #navigator',
     )
     const panel = navigator(document)
     assert.ok(panel.querySelector('[data-nn-component="element-card"]'), 'the element card renders')
@@ -249,7 +232,7 @@ describe('#navigator&…&element=<full qualified id> opens the element in the Na
     assert.equal(ok, true, 'a missing tab button must not turn the deep link into a no-op')
     await tick()
     assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
-    assert.match(dom.window.location.hash, /^#navigator&focus=/)
+    assert.equal(dom.window.location.hash, `#${ID}`)
     const panel = document.querySelector('#nn-tab-navigator')
     assert.ok(panel, 'the Navigator panel is mounted')
     assert.doesNotMatch(panel.textContent || '', /Element not found/)
@@ -384,5 +367,92 @@ describe('skills/nn-navigation documents exactly the forms this suite proves', (
       /^\[[^\]]+\]\(file:\/\/\/[^)]*#/m,
       'the skill never models a markdown file: link with a fragment',
     )
+  })
+})
+
+describe('#<canonical address> opens the unit directly in Navigator', () => {
+  const navigator = (document) => document.querySelector('#nn-tab-navigator')
+
+  it('opens an element by literal #<model>@<slug> without percent-encoding @', () => {
+    const { document, dom } = open(`#${ID}`)
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    const card = navigator(document).querySelector('[data-nn-component="element-card"]')
+    assert.ok(card, 'the element card renders in Navigator')
+    assert.equal(card.getAttribute('data-element-id'), ID)
+    assert.equal(card.querySelector('.nn-card-path')?.textContent, ID)
+    assert.equal(dom.window.location.hash, `#${ID}`, 'URL tail matches the card address verbatim')
+    dom.window.close()
+  })
+
+  it('opens a model, concept section, field, and field value by canonical address', () => {
+    const docCtx = open(`#${MODEL_ID}`)
+    assert.equal(docCtx.document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.ok(navigator(docCtx.document).querySelector(`[data-navigator-member="${ID}"]`))
+    assert.equal(docCtx.dom.window.location.hash, `#${MODEL_ID}`)
+    docCtx.dom.window.close()
+
+    const secCtx = open(`#${MODEL_ID}@concept:note`)
+    assert.equal(secCtx.document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.ok(navigator(secCtx.document).querySelector(`[data-element-table-open="${ID}"]`))
+    assert.equal(secCtx.dom.window.location.hash, `#${MODEL_ID}@concept:note`)
+    secCtx.dom.window.close()
+
+    const fldCtx = open(`#${MODEL_ID}@concept:note&${FIELD}`)
+    assert.equal(fldCtx.document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.match(navigator(fldCtx.document).textContent, /status[\s\S]*Lifecycle/)
+    assert.equal(fldCtx.dom.window.location.hash, `#${MODEL_ID}@concept:note&${FIELD}`)
+    fldCtx.dom.window.close()
+
+    const valCtx = open(`#${ID}&${FIELD}`)
+    assert.equal(valCtx.document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.equal(
+      navigator(valCtx.document)
+        .querySelector('[data-nn-component="element-card"]')
+        ?.getAttribute('data-element-id'),
+      ID,
+    )
+    assert.equal(valCtx.dom.window.location.hash, `#${ID}&${FIELD}`)
+    valCtx.dom.window.close()
+  })
+
+  it('separates filter query parameters with ? so & in an address stays intact', () => {
+    const { document, dom } = open(`#${MODEL_ID}@concept:note?q=Call%2060`)
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.equal(document.getElementById('nn-search').value, 'Call 60')
+    assert.equal(navigator(document).querySelector(`[data-element-table-open="${ID}"]`), null)
+    assert.ok(navigator(document).querySelector(`[data-element-table-open="${MODEL_ID}@call-60"]`))
+    assert.equal(dom.window.location.hash, `#${MODEL_ID}@concept:note?q=Call%2060`)
+    dom.window.close()
+  })
+
+  it('opens a body address (#<model>@<slug>&#body) on the element card', () => {
+    const { document, dom } = open(`#${ID}&#body`)
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    const card = navigator(document).querySelector('[data-nn-component="element-card"]')
+    assert.equal(card?.getAttribute('data-element-id'), ID)
+    assert.equal(dom.window.location.hash, `#${ID}&#body`)
+    dom.window.close()
+  })
+
+  it('reports missing element in Navigator for an unknown address and keeps the hash', () => {
+    const { document, dom } = open(`#${MODEL_ID}@nope`)
+    assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
+    assert.match(navigator(document).textContent, /Element not found in this model/)
+    assert.equal(dom.window.location.hash, `#${MODEL_ID}@nope`)
+    dom.window.close()
+  })
+
+  it('does not route a bare slug or unknown #el- prefix as a canonical address', () => {
+    const slugCtx = open(`#${SLUG}`)
+    assert.notEqual(slugCtx.document.__nnConsoleState.tabs.current(), 'navigator')
+    slugCtx.dom.window.close()
+
+    const legacyEl = open(`#el-${ID}`)
+    assert.equal(
+      legacyEl.document.getElementById('nn-tab-explorer').classList.contains('active'),
+      true,
+    )
+    assert.equal(legacyEl.card?.getAttribute('data-open') === 'true', false)
+    legacyEl.dom.window.close()
   })
 })

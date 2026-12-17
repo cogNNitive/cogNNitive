@@ -228,7 +228,7 @@ it('resolves a relation using its full model address when slugs collide', () => 
   const link = document.querySelector('[data-navigator-graph] button')
   assert.equal(link.textContent, 'Right')
   link.click()
-  assert.match(dom.window.location.hash, /focus=second/)
+  assert.match(dom.window.location.hash, /^#second@same\?/)
   dom.window.close()
 })
 
@@ -355,7 +355,7 @@ it('finds and opens a member through a generic model hierarchy', () => {
   const elementRow = panel.querySelector('[data-element-table-open="project-a/phase-1@task-3"]')
   assert.ok(elementRow, 'and its table lists the element the filter keeps')
   elementRow.click()
-  assert.match(decodeURIComponent(dom.window.location.hash), /address=project-a\/phase-1@task-3/)
+  assert.equal(dom.window.location.hash, '#project-a/phase-1@task-3?q=Task%20Three%20concept:Task')
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
   assert.ok(
     [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].some((link) =>
@@ -383,20 +383,22 @@ it('opens Navigator from the header and navigates to a model using a reproducibl
     'Model',
   )
   panel.querySelector('[data-navigator-model]').click()
-  assert.match(dom.window.location.hash, /focus=/)
+  assert.equal(dom.window.location.hash, '#ghost-busters')
   const concept = [...panel.querySelectorAll('button')].find(
     (button) => button.querySelector('.nn-navigator-row-label')?.textContent === 'Fleet',
   )
   assert.ok(concept)
   concept.click()
-  assert.match(dom.window.location.hash, /concept=Fleet/)
+  assert.equal(dom.window.location.hash, '#ghost-busters@concept:fleet')
   const element = panel.querySelector('[data-element-table-open]')
   assert.ok(element, 'the existing element table opens a row')
   const elementBadge = element.closest('tr').querySelector('[data-ku-kind="element"]')
   assert.ok(elementBadge)
   elementBadge.click()
-  assert.match(dom.window.location.hash, /element=ecto-1/)
-  assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
+  assert.equal(dom.window.location.hash, '#ghost-busters@ecto-1')
+  const card = panel.querySelector('[data-nn-component="element-card"]')
+  assert.ok(card)
+  assert.equal(card.querySelector('.nn-card-path')?.textContent, 'ghost-busters@ecto-1')
   assert.equal(panel.querySelector('[data-navigator-level="element"]').textContent, 'Element')
   const trail = panel.querySelector('nav[aria-label="Breadcrumb"]')
   assert.ok(trail)
@@ -413,7 +415,7 @@ it('opens Navigator from the header and navigates to a model using a reproducibl
   const conceptHash = conceptCrumb.getAttribute('href')
   conceptCrumb.click()
   assert.equal(dom.window.location.hash, conceptHash)
-  assert.match(conceptHash, /concept=Fleet/)
+  assert.equal(conceptHash, '#ghost-busters@concept:fleet')
   const url = dom.window.location.href
   const reopened = bootConsole({ url })
   assert.ok(reopened.document.querySelector('#nn-tab-navigator [data-element-table-open]'))
@@ -452,7 +454,7 @@ it('follows a cross-model relation and restores the source from a copied link', 
   )
   assert.ok(link)
   link.click()
-  assert.match(dom.window.location.hash, /focus=beta/)
+  assert.match(dom.window.location.hash, /^#beta@two\?from=/)
   const reopened = bootConsole({ model, url: dom.window.location.href })
   const back = [...reopened.document.querySelectorAll('#nn-tab-navigator button')].find((button) =>
     button.textContent.includes('Back'),
@@ -495,8 +497,7 @@ it('lists distributed instances across models and keeps each row model', () => {
   assert.match(dom.window.location.hash, /q=Second/)
   assert.doesNotMatch(panel.textContent, /First/)
   panel.querySelector('[data-element-table-open="shelf/two@two"]').click()
-  assert.match(decodeURIComponent(dom.window.location.hash), /focus=shelf\/two/)
-  assert.match(decodeURIComponent(dom.window.location.hash), /address=shelf\/two@two/)
+  assert.equal(dom.window.location.hash, '#shelf/two@two?q=Second')
   dom.window.close()
 })
 
@@ -522,7 +523,7 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   )
   assert.ok(field, 'the field button is the one the sheet opens')
   field.click()
-  assert.match(decodeURIComponent(dom.window.location.hash), /field=procedure/)
+  assert.equal(dom.window.location.hash, '#verify-lineage-1@concept:procedure-run&procedure')
   assert.match(panel.textContent, /Address of the Procedure/)
   const conceptCrumb = [...panel.querySelectorAll('nav[aria-label="Breadcrumb"] a')].find((link) =>
     link.textContent.includes('Procedure Run'),
@@ -535,10 +536,7 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   assert.ok(reopenedRow)
   reopenedRow.click()
   assert.ok(panel.querySelector('[data-nn-component="element-card"]'))
-  assert.match(
-    decodeURIComponent(dom.window.location.hash),
-    /address=verify-lineage-1@verify-lineage-1/,
-  )
+  assert.equal(dom.window.location.hash, '#verify-lineage-1@verify-lineage-1')
   dom.window.close()
 })
 
