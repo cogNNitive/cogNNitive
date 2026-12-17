@@ -50,7 +50,7 @@ describe('tab and search query share the hash', () => {
   })
 
   it('coalesces rapid search URL updates in a file console', async () => {
-    const t = boot('file:///test-console.html#explorer')
+    const t = boot('file:///test-console.html#navigator')
     const history = t.dom.window.history
     let writes = 0
     let written = ''
@@ -62,13 +62,13 @@ describe('tab and search query share the hash', () => {
     t.search('two')
     t.search('three')
     await until(() => written.includes('q=three'))
-    assert.equal(written, '#explorer&q=three')
+    assert.equal(written, '#navigator&q=three')
     assert.equal(writes, 1)
     t.dom.window.close()
   })
 
   it('copies a link containing the current filtered view', async () => {
-    const t = boot('http://localhost/#explorer')
+    const t = boot('http://localhost/#navigator')
     let copied = ''
     Object.defineProperty(t.dom.window.navigator, 'clipboard', {
       configurable: true,
@@ -81,65 +81,65 @@ describe('tab and search query share the hash', () => {
     t.search('Alpha Beta')
     t.document.querySelector('[aria-label="Copy filtered link"]').click()
     await until(() => copied !== '')
-    assert.equal(copied, 'http://localhost/#explorer&q=Alpha%20Beta')
+    assert.equal(copied, 'http://localhost/#navigator&q=Alpha%20Beta')
     t.dom.window.close()
   })
 
   it('keeps the query when a tab is clicked after searching', () => {
     const t = boot('http://localhost')
     t.search('ecto')
-    assert.equal(t.hash(), '#explorer&q=ecto')
-    t.tab('matrices').click()
-    assert.equal(t.hash(), '#matrices&q=ecto')
-    assert.ok(t.active('matrices'))
+    assert.equal(t.hash(), '#navigator&q=ecto')
+    t.tab('pipeline').click()
+    assert.equal(t.hash(), '#pipeline&q=ecto')
+    assert.ok(t.active('pipeline'))
     assert.equal(t.query(), 'ecto')
   })
 
   it('keeps the tab when searching after a tab click', () => {
     const t = boot('http://localhost')
-    // The model explorer is the default tab; searching keeps it (a new query
-    // jumps to Explorer) and the tab and query share the hash.
+    // Navigator is the default tab; searching keeps it (a new query
+    // jumps to Navigator) and the tab and query share the hash.
     t.search('ecto')
-    assert.equal(t.hash(), '#explorer&q=ecto')
+    assert.equal(t.hash(), '#navigator&q=ecto')
     t.search('')
-    assert.equal(t.hash(), '#explorer')
+    assert.equal(t.hash(), '#navigator')
   })
 
   it('does not yank the user off a tab on a refresh that does not change the query', () => {
     const t = boot('http://localhost')
     t.search('ecto')
-    t.tab('matrices').click()
+    t.tab('pipeline').click()
     t.search('ecto')
-    assert.ok(t.active('matrices'))
+    assert.ok(t.active('pipeline'))
   })
 
   it('still honors the bare #q= hash on load', () => {
     const t = boot('http://localhost/#q=ecto')
     assert.equal(t.query(), 'ecto')
-    assert.ok(t.active('explorer'))
+    assert.ok(t.active('navigator'))
   })
 
   it('restores tab and query on reload', () => {
     const first = boot('http://localhost')
     first.search('ecto')
-    first.tab('matrices').click()
+    first.tab('pipeline').click()
     const reloaded = boot(first.dom.window.location.href)
-    assert.ok(reloaded.active('matrices'))
+    assert.ok(reloaded.active('pipeline'))
     assert.equal(reloaded.query(), 'ecto')
-    assert.equal(reloaded.hash(), '#matrices&q=ecto')
+    assert.equal(reloaded.hash(), '#pipeline&q=ecto')
   })
 
   it('selects tab and query on back and forward', async () => {
     const t = boot('http://localhost')
     t.search('ecto')
-    t.tab('matrices').click()
-    assert.equal(t.hash(), '#matrices&q=ecto')
+    t.tab('pipeline').click()
+    assert.equal(t.hash(), '#pipeline&q=ecto')
     t.dom.window.history.back()
-    await until(() => t.hash() === '#explorer&q=ecto' && t.active('explorer'))
-    assert.ok(t.active('explorer'))
+    await until(() => t.hash() === '#navigator&q=ecto' && t.active('navigator'))
+    assert.ok(t.active('navigator'))
     assert.equal(t.query(), 'ecto')
     t.dom.window.history.forward()
-    await until(() => t.hash() === '#matrices&q=ecto' && t.active('matrices'))
-    assert.ok(t.active('matrices'))
+    await until(() => t.hash() === '#pipeline&q=ecto' && t.active('pipeline'))
+    assert.ok(t.active('pipeline'))
   })
 })

@@ -166,7 +166,7 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
       assert.equal(saved.drafts[0].field, 'severity')
       assert.ok(saved.uiState, 'uiState is serialized')
       assert.equal(saved.uiState.searchQuery, 'concept:ParanormalThreat')
-      assert.equal(saved.uiState.activeTab, 'explorer')
+      assert.equal(saved.uiState.activeTab, 'navigator')
       assert.deepEqual(
         JSON.parse(document.getElementById('nn-drafts').textContent),
         saved,

@@ -335,7 +335,7 @@ describe('export-console size budget and --view (S2c2)', () => {
       const tabs = [...doc.querySelectorAll('#nn-view-tabs [data-tab]')].map((b) => b.dataset.tab)
       assert.deepEqual(tabs, ['beta'], 'no built-in tab, only the scoped view')
       assert.equal(
-        doc.getElementById('nn-tab-explorer')?.classList.contains('active') ?? false,
+        doc.getElementById('nn-tab-navigator')?.classList.contains('active') ?? false,
         false,
       )
       assert.match(doc.getElementById('nn-tab-beta').textContent, /Beta mounted/)
@@ -452,7 +452,7 @@ describe('export-console size budget and --view (S2c2)', () => {
       const doc = domain.window.document
       for (const sel of EXPLORER_ONLY) assert.ok(doc.querySelector(sel), sel)
       assert.equal(
-        doc.querySelector('#nn-view-tabs [data-tab="explorer"]').classList.contains('active'),
+        doc.querySelector('#nn-view-tabs [data-tab="navigator"]').classList.contains('active'),
         true,
       )
       const id = modelOf(domain).elements[0].id

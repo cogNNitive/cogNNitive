@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootConsole, nnConsole } from './helpers/console-boot.mjs'
+import { bootConsole, nnConsole, openModelSheets } from './helpers/console-boot.mjs'
 
 const MODEL = {
   meta: { title: 'Filter Lab', modelId: 'filter-lab', modelVersion: 'V_1-0-0' },
@@ -306,14 +306,14 @@ function click(node) {
   node.dispatchEvent(new node.ownerDocument.defaultView.Event('click', { bubbles: true }))
 }
 
-describe('explorer views show an empty state when the filter matches nothing', () => {
+describe('Navigator presentation modes show an empty state when the filter matches nothing', () => {
   for (const mode of ['sheets', 'cards', 'badges', 'table']) {
     it(`${mode} view renders the no-match message`, () => {
       const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-      click(document.querySelector(`.nn-viewmode-btn[data-mode="${mode}"]`))
+      openModelSheets(document, { mode })
       setQuery(document, 'zzz-no-such-thing')
       assert.match(
-        document.getElementById('nn-content').textContent,
+        document.getElementById('nn-tab-navigator').textContent,
         /No elements match the current filter\./,
       )
     })

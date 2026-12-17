@@ -108,7 +108,7 @@ navigator-concept          #navigator&focus={model}&concept={concept}
 navigator-model            #navigator&focus={model}
 navigator-field            #navigator&focus={model}&concept={concept}&field={field}
 view                       #{view}
-knowledge-search           #explorer&q={query}
+navigator-search           #navigator&q={query}
 navigator-changes          #navigator&focus=changes
 navigator-change           #navigator&focus=changes&concept=Change&element={change_id}
 ```
@@ -121,8 +121,8 @@ navigator-change           #navigator&focus=changes&concept=Change&element={chan
 | `navigator-model` | the document's sheet: contained documents, elements, concepts | a kNNowledge document |
 | `navigator-field` | the field definition of a concept | a field |
 | `#navigator` | the domain root of the Navigator | the domaiNN as a whole |
-| `view` | that tab (ids in §5) | Domain, Schema, Map, Matrices, Files, Versions |
-| `knowledge-search` | Knowledge with that search applied (the console itself writes `concept:<Name>` queries) | a set that has no sheet |
+| `view` | that tab (ids in §5) | Domain, Schema, Map, Versions |
+| `navigator-search` | the Navigator with that search applied (the console itself writes `concept:<Name>` queries) | a set that has no sheet |
 | `navigator-changes` | the `changes` document: every applied change of the domaiNN | "what changed" |
 | `navigator-change` | one applied change as an element card (operation, target, author, status) | the change you just applied |
 
@@ -221,17 +221,16 @@ inside a unit.
   | `domain` | Domain | the domaiNN declares documents |
   | `map` | Map | documents and elements exist |
   | `metamodel` | Schema | the bluepriNNts declare concepts |
-  | `explorer` | Knowledge | elements exist |
-  | `structure` | Structure | the domaiNN declares collections |
-  | `matrices` | Matrices | matrices exist |
-  | `files` | Files | the payload carries a file inventory |
   | `versions` | Versions | the payload carries version data |
 
   Custom views from `consoles/views/<slug>.js` add tabs whose id is the slug. `#<id>` of a tab the
   console does not have falls back to its default view without an error. The drafts tab has no
   verified hash form; applied changes are linked through the Navigator (§2).
-- **Knowledge vs Navigator.** Knowledge is the filterable list of element cards (search, concept
-  and field filters). Navigator walks the hierarchy one level at a time and is the link target.
+- **One Navigator.** Navigator is the only way to browse and the link target. It has three
+  sub-tabs (Browse, Files, Matrices), a Content / Structure / All scope, and four presentations
+  of the same units (sheets, cards, badges, table). Files and Matrices are its sub-tabs
+  (`#navigator&sub=files`, `#navigator&sub=matrices`), not top-level tabs. The old ids
+  `#explorer`, `#structure`, `#files` and `#matrices` still open the Navigator.
 - **Drafts and the round trip.** A person's edits in the console are drafts. They leave as a saved
   console or a changeset and come back through `import_console` into `changes/`. The console never
   writes your files.

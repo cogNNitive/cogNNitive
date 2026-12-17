@@ -1,18 +1,18 @@
-// Issue #912 — Knowledge must skip the element types the Structure view owns.
-// The 36 header-only shells are Procedure Run / Step Run / Change elements
-// re-rendered empty in a view that does not own them. The rule is by element TYPE, never
-// by structure: every card has `nn-card-head` + `nn-card-collapsed-strip`, so a shape
-// classifier deletes all 93 (issue #912 measured both attempts and reverted the patch).
-// Both directions are pinned here: an execution-type element never becomes a card, and a
-// content element still does.
+// Issue #912 — Navigator's Content scope must skip the models a run-recording blueprint owns.
+// Procedure Run / Step Run / Run Artifact elements belong to the Structure scope, and the
+// rule is the model's declared `role`, never a shape classifier. Both directions are pinned
+// here: an execution-type model is not listed under Content, and a content model still is.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { bootConsole } from './helpers/console-boot.mjs'
 
-const cardIds = (document) =>
-  [...document.querySelectorAll('#nn-content [data-nn-component="element-card"]')].map((c) =>
-    c.getAttribute('data-element-id'),
+// The model rows Navigator lists under the Content scope.
+const contentModels = (model) => {
+  const { document } = bootConsole({ model, url: 'http://localhost/#navigator&scope=content' })
+  return [...document.querySelectorAll('#nn-tab-navigator [data-navigator-model]')].map((n) =>
+    n.getAttribute('data-navigator-model'),
   )
+}
 
 const element = (modelId, id, concept, name) => ({
   id: `${modelId}@${id}`,
@@ -67,50 +67,36 @@ const MODEL = {
   matrices: [],
 }
 
-const ids = () => cardIds(bootConsole({ model: MODEL }).document)
+const RUN = 'verify-lineage-1'
 
-describe('#912 Knowledge skips the element types of a run-recording blueprint owns', () => {
-  it('renders no card for an execution-type element', () => {
-    const cards = ids()
+describe('#912 the Content scope skips the models a run-recording blueprint owns', () => {
+  it('lists no execution-type model', () => {
+    const listed = contentModels(MODEL)
 
     for (const type of ['Procedure Run', 'Step Run', 'Run Artifact']) {
-      const expected = MODEL.elements.filter((e) => e.concept === type).map((e) => e.id)
-      assert.ok(expected.length > 0)
-      for (const id of expected) {
-        assert.ok(!cards.includes(id), `Knowledge must not render the ${type} element ${id}`)
-      }
+      assert.ok(MODEL.elements.some((e) => e.concept === type))
     }
+    assert.ok(!listed.includes(RUN), 'the run model must not be listed under Content')
   })
 
-  it('still renders a legitimate knowledge card', () => {
-    const cards = ids()
-    const knowledge = MODEL.elements.filter((e) => e.modelId === 'coverage').map((e) => e.id)
-
-    assert.deepEqual(cards.slice().sort(), knowledge.slice().sort())
+  it('still lists a legitimate content model', () => {
+    assert.deepEqual(contentModels(MODEL), ['coverage'])
   })
 
   it('selects by the declared role, not by the blueprint name', () => {
-    // The same concepts under a blueprint that declares no role stay in Knowledge: the
-    // runtime reads `role`, so renaming or replacing the blueprint changes nothing.
+    // The runtime reads `role`, so renaming or replacing the blueprint changes nothing.
     const renamed = JSON.parse(JSON.stringify(MODEL))
-    const runModel = renamed.meta.models.find((m) => m.id === 'verify-lineage-1')
+    const runModel = renamed.meta.models.find((m) => m.id === RUN)
     runModel.blueprint = 'some-other-run-blueprint'
     runModel.role = 'procedure-run'
-    const cards = cardIds(bootConsole({ model: renamed }).document)
-    for (const type of ['Procedure Run', 'Step Run', 'Run Artifact']) {
-      for (const e of renamed.elements.filter((x) => x.concept === type)) {
-        assert.ok(!cards.includes(e.id), `Knowledge must not render ${type} ${e.id}`)
-      }
-    }
+    assert.ok(!contentModels(renamed).includes(RUN))
   })
 
-  it('leaves a model that declares no role in Knowledge, whatever its blueprint is named', () => {
+  it('leaves a model that declares no role in Content, whatever its blueprint is named', () => {
     const unroled = JSON.parse(JSON.stringify(MODEL))
-    delete unroled.meta.models.find((m) => m.id === 'verify-lineage-1').role
-    const cards = cardIds(bootConsole({ model: unroled }).document)
-    assert.ok(
-      cards.includes('verify-lineage-1@verify-lineage-1'),
-      'a run model that declares no role is content, not structure',
-    )
+    const runModel = unroled.meta.models.find((m) => m.id === RUN)
+    delete runModel.role
+    runModel.blueprint = 'some-other-run-blueprint'
+    assert.ok(contentModels(unroled).includes(RUN), 'a model that declares no role is content')
   })
 })
