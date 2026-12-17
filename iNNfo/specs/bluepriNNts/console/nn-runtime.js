@@ -67,6 +67,160 @@
     return null
   }
 
+  function getnnAddress() {
+    if (typeof nnAddress !== 'undefined' && nnAddress && nnAddress.parseUnitAddress) return nnAddress
+    if (typeof globalThis !== 'undefined' && globalThis.nnAddress && globalThis.nnAddress.parseUnitAddress)
+      return globalThis.nnAddress
+    if (typeof require === 'function') {
+      try {
+        var mod = require('./nn-address.generated.js')
+        if (mod && mod.parseUnitAddress) return mod
+      } catch {
+        /* ignore */
+      }
+    }
+    return null
+  }
+
+  function canonicalElementAddress(element, fallbackModelId) {
+    if (!element) return ''
+    if (element.canonicalUnit) return String(element.canonicalUnit)
+    var id = String(element.id || '')
+    if (id && id.indexOf('@') >= 0) return id
+    var modelId = String(element.modelId || fallbackModelId || '')
+    var slug = String(element.slug || id || '')
+    if (modelId && slug) return modelId + '@' + slug
+    return element.modelFile || element.location || element.modelTitle || id || ''
+  }
+
+  function safeDecodeURIComponent(text) {
+    try {
+      return decodeURIComponent(text)
+    } catch {
+      return text
+    }
+  }
+
+  function isKnownViewTabId(id, tabsList) {
+    if (!id) return false
+    if (Array.isArray(tabsList) && tabsList.some(function (t) { return t && t.id === id })) return true
+    return (
+      id === 'navigator' ||
+      id === 'explorer' ||
+      id === 'structure' ||
+      id === 'domain' ||
+      id === 'alerts' ||
+      id === 'users' ||
+      id === 'versions' ||
+      id === 'map' ||
+      id === 'metamodel' ||
+      id === 'matrices' ||
+      id === 'files' ||
+      id === 'review'
+    )
+  }
+
+  function formatQueryString(entries) {
+    var parts = []
+    ;(entries || []).forEach(function (pair) {
+      if (!pair || !pair[0] || !pair[1]) return
+      var k = encodeURIComponent(String(pair[0]))
+      // Preserve canonical address punctuation (@, :, /) literally in query values.
+      var v = encodeURIComponent(String(pair[1]))
+        .replace(/%40/g, '@')
+        .replace(/%3A/gi, ':')
+        .replace(/%2F/gi, '/')
+      parts.push(k + '=' + v)
+    })
+    return parts.join('&')
+  }
+
+  function parseAddressHash(hash, opts) {
+    var raw = String(hash || '').replace(/^#/, '')
+    if (!raw) return null
+    var qIdx = raw.indexOf('?')
+    var headPart = qIdx === -1 ? raw : raw.slice(0, qIdx)
+    var queryStr = qIdx === -1 ? '' : raw.slice(qIdx + 1)
+    if (!headPart || headPart.indexOf('=') !== -1) return null
+    var tabsList = opts && opts.tabs
+    var firstAmp = headPart.indexOf('&')
+    var leading = firstAmp === -1 ? headPart : headPart.slice(0, firstAmp)
+    if (isKnownViewTabId(leading, tabsList)) return null
+    var addr = safeDecodeURIComponent(headPart)
+    var models = (opts && opts.models) || (consoleMeta && Array.isArray(consoleMeta.models) ? consoleMeta.models : [])
+    var elements = (opts && opts.elements) || consoleElements || []
+    if (addr.indexOf('el-') === 0) {
+      var modelHead = addr.split('@')[0]
+      if (!models.some(function (m) { return m && String(m.id) === modelHead })) return null
+    }
+    var directEl = null
+    for (var i = 0; i < elements.length; i++) {
+      var cand = elements[i]
+      if (!cand) continue
+      if (String(cand.id) === addr || (cand.modelId && String(cand.modelId) + '@' + String(cand.id) === addr)) {
+        directEl = cand
+        break
+      }
+    }
+    var addrApi = getnnAddress()
+    var parsed = addrApi && addrApi.parseUnitAddress ? addrApi.parseUnitAddress(addr) : null
+    if (!parsed && !directEl) return null
+    if (parsed && parsed.kind === 'document') {
+      var hasDocModel = models.some(function (m) { return m && String(m.id) === parsed.modelId })
+      if (!hasDocModel && addr.indexOf('/') === -1) return null
+    }
+    return {
+      address: addr,
+      parsed: parsed,
+      directElement: directEl,
+      params: new URLSearchParams(queryStr),
+    }
+  }
+
+  function canonicalNavigatorAddress(next) {
+    if (!next) return ''
+    if (next.address && !next.focus && !next.concept && !next.element && !next.field && !next.matrix) {
+      return String(next.address)
+    }
+    if (next.element) {
+      var elStr = String(next.element)
+      if (next.address && String(next.address).indexOf(elStr + '&') === 0) return String(next.address)
+      if (elStr.indexOf('@') >= 0) return elStr
+      return next.focus ? String(next.focus) + '@' + elStr : elStr
+    }
+    if (next.matrix && next.focus) {
+      return String(next.focus) + '@matrix:' + slugify(next.matrix)
+    }
+    if (next.concept && next.field && next.focus) {
+      if (next.address && String(next.address).indexOf('specs/') === 0) return String(next.address)
+      return String(next.focus) + '@concept:' + slugify(next.concept) + '&' + String(next.field)
+    }
+    if (next.concept && next.focus) {
+      return String(next.focus) + '@concept:' + slugify(next.concept)
+    }
+    if (next.focus) {
+      return String(next.focus)
+    }
+    if (next.address === 'domaiNN_NN.md') return 'domaiNN_NN.md'
+    return ''
+  }
+
+  function formatNavigatorHash(next) {
+    var addr = canonicalNavigatorAddress(next)
+    var base = '#' + (addr || 'navigator')
+    var sep = addr ? '?' : '&'
+    var qStr = formatQueryString([
+      ['step', next && next.step],
+      ['run', next && next.run],
+      ['from', next && next.from],
+      ['q', next && next.q],
+      ['sort', next && next.sort],
+      ['dir', next && next.sort ? next.dir : ''],
+      ['g', next && next.g],
+    ])
+    return qStr ? base + sep + qStr : base
+  }
+
   function slugify(value) {
     var slugMod = getnnSlug()
     var raw = slugMod ? slugMod.slugify(String(value == null ? '' : value)) : ''
@@ -6390,7 +6544,7 @@
             hash: element.hash,
             path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
           },
-          path: element.location || element.modelFile || element.modelTitle || null,
+          path: canonicalElementAddress(element, modelId) || null,
           tags: getElementEffectiveTags(element),
           relations:
             Array.isArray(element.relations) && element.relations.length ? element.relations : null,
@@ -8000,14 +8154,7 @@
     // whose Navigator tab button is missing from the DOM can still be navigated through it
     // (#1614). Only when neither exists is there nothing to open.
     if (!navBtn && !canSelect) return false
-    var parts = []
-    if (target.focus) parts.push('focus=' + encodeURIComponent(String(target.focus)))
-    if (target.concept) parts.push('concept=' + encodeURIComponent(String(target.concept)))
-    if (target.element) parts.push('element=' + encodeURIComponent(String(target.element)))
-    if (target.step) parts.push('step=' + encodeURIComponent(String(target.step)))
-    if (target.run) parts.push('run=' + encodeURIComponent(String(target.run)))
-    if (target.from) parts.push('from=' + encodeURIComponent(String(target.from)))
-    var nextHash = '#navigator' + (parts.length ? '&' + parts.join('&') : '')
+    var nextHash = formatNavigatorHash(target)
     var alreadyActive = tabsApi
       ? tabsApi.current() === 'navigator'
       : !!(navBtn && navBtn.classList && navBtn.classList.contains('active'))
@@ -8054,13 +8201,161 @@
     // Which model groups the person opened. Terminal records stay collapsed until asked for,
     // so nothing disappears without a count and a toggle that brings it back.
     var openGroups = {}
+    function resolveConceptName(slugOrName) {
+      var targetSlug = slugify(slugOrName)
+      var lower = String(slugOrName || '').toLowerCase()
+      var list = Array.isArray(schema.concepts) ? schema.concepts : []
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i]
+        if (c && c.name && (slugify(c.name) === targetSlug || String(c.name).toLowerCase() === lower)) {
+          return String(c.name)
+        }
+      }
+      for (var j = 0; j < elements.length; j++) {
+        var el = elements[j]
+        if (el && el.concept && (slugify(el.concept) === targetSlug || String(el.concept).toLowerCase() === lower)) {
+          return String(el.concept)
+        }
+      }
+      return String(slugOrName || '')
+    }
+    function findElementByAddress(modelId, elemSlug) {
+      var qualified = modelId ? modelId + '@' + elemSlug : elemSlug
+      var defaultModelId = String(meta.modelId || meta.model || 'model')
+      for (var i = 0; i < elements.length; i++) {
+        var e = elements[i]
+        if (!e) continue
+        if (String(e.id) === qualified) return e
+      }
+      for (var j = 0; j < elements.length; j++) {
+        var e2 = elements[j]
+        if (!e2) continue
+        var owner = String(e2.modelId || defaultModelId)
+        if (owner === modelId && (String(e2.slug || '') === elemSlug || String(e2.id) === elemSlug)) {
+          return e2
+        }
+      }
+      return null
+    }
+    function resolveAddressState(addr, params) {
+      var out = {
+        focus: '',
+        concept: '',
+        element: '',
+        step: params.get('step') || '',
+        from: params.get('from') || '',
+        run: params.get('run') || '',
+        field: '',
+        matrix: '',
+        address: addr,
+        q: params.get('q') || '',
+        sort: params.get('sort') || '',
+        dir: params.get('dir') || '',
+        g: params.get('g') || '',
+      }
+      if (!addr || addr === 'domaiNN_NN.md') return out
+      var directEl = null
+      for (var i = 0; i < elements.length; i++) {
+        var cand = elements[i]
+        if (!cand) continue
+        if (String(cand.id) === addr || (cand.modelId && String(cand.modelId) + '@' + String(cand.id) === addr)) {
+          directEl = cand
+          break
+        }
+      }
+      if (directEl && (addr.indexOf('&') === -1 || addr.indexOf('#') !== -1)) {
+        out.focus = String(directEl.modelId || meta.modelId || meta.model || 'model')
+        out.concept = String(directEl.concept || '')
+        out.element = String(directEl.id)
+        return out
+      }
+      var addrApi = getnnAddress()
+      var parsed = addrApi && addrApi.parseUnitAddress ? addrApi.parseUnitAddress(addr) : null
+      if (!parsed) return out
+      if (parsed.kind === 'domain') return out
+      if (parsed.kind === 'document') {
+        out.focus = parsed.modelId || ''
+        return out
+      }
+      if (parsed.kind === 'section') {
+        out.focus = parsed.modelId || ''
+        out.concept = resolveConceptName(parsed.slug)
+        return out
+      }
+      if (parsed.kind === 'element') {
+        var foundEl = findElementByAddress(parsed.modelId || '', parsed.slug || '')
+        out.focus = parsed.modelId || ''
+        out.element = foundEl ? String(foundEl.id) : (parsed.modelId ? parsed.modelId + '@' + parsed.slug : parsed.slug || '')
+        out.concept = foundEl && foundEl.concept ? String(foundEl.concept) : ''
+        return out
+      }
+      if (parsed.kind === 'value') {
+        if (addr.indexOf('@concept:') !== -1) {
+          out.focus = parsed.modelId || ''
+          out.concept = resolveConceptName(parsed.slug)
+          out.field = (parsed.subunits && parsed.subunits[0]) || ''
+          return out
+        }
+        if (parsed.subunits && parsed.subunits.length === 2) {
+          out.focus = parsed.modelId || ''
+          var allM = Array.isArray(model.matrices) ? model.matrices : []
+          var mx = allM.find(function (m) {
+            return m && (!m.modelId || String(m.modelId) === out.focus) && slugify(m.slug || m.name || '') === parsed.slug
+          })
+          out.matrix = (mx && (mx.slug || mx.name)) || parsed.slug || ''
+          out.concept = (mx && (mx.source || mx.target)) || ''
+          return out
+        }
+        var valEl = findElementByAddress(parsed.modelId || '', parsed.slug || '')
+        out.focus = parsed.modelId || ''
+        out.element = valEl ? String(valEl.id) : (parsed.modelId ? parsed.modelId + '@' + parsed.slug : parsed.slug || '')
+        out.concept = valEl && valEl.concept ? String(valEl.concept) : ''
+        return out
+      }
+      if (parsed.kind === 'matrix') {
+        out.focus = parsed.modelId || ''
+        var mList = Array.isArray(model.matrices) ? model.matrices : []
+        var foundMx = mList.find(function (m) {
+          return m && (!out.focus || !m.modelId || String(m.modelId) === out.focus) && slugify(m.slug || m.name || '') === parsed.slug
+        })
+        if (!out.focus && foundMx && foundMx.modelId) out.focus = String(foundMx.modelId)
+        out.matrix = (foundMx && (foundMx.slug || foundMx.name)) || parsed.slug || ''
+        out.concept = (foundMx && (foundMx.source || foundMx.target)) || ''
+        return out
+      }
+      if (parsed.kind === 'concept' || parsed.kind === 'field') {
+        var cName = resolveConceptName(parsed.slug)
+        var family = parsed.family || ''
+        var bpModel = models.find(function (m) {
+          return m && (String(m.family || '') === family || String(m.blueprint || '') === family)
+        }) || models.find(function (m) {
+          return m && elements.some(function (e) { return e && String(e.modelId) === String(m.id) && e.concept === cName })
+        }) || models[0]
+        out.focus = bpModel ? String(bpModel.id) : ''
+        out.concept = cName
+        if (parsed.kind === 'field') out.field = (parsed.subunits && parsed.subunits[0]) || ''
+        return out
+      }
+      return out
+    }
     function state() {
       var hash = String(doc.location.hash || '')
-      var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
+      var addrRoute = parseAddressHash(hash, { models: models, elements: elements })
+      if (addrRoute) {
+        return resolveAddressState(addrRoute.address, addrRoute.params)
+      }
+      var raw = hash.replace(/^#navigator/, '')
+      var qIdx = raw.indexOf('?')
+      var paramStr = qIdx !== -1 ? raw.slice(qIdx + 1) : raw.replace(/^&/, '')
+      var params = new URLSearchParams(paramStr)
+      var explicitAddr = params.get('address') || ''
+      if (explicitAddr && !params.get('focus') && !params.get('element') && !params.get('concept')) {
+        return resolveAddressState(explicitAddr, params)
+      }
       return { focus: params.get('focus') || '', concept: params.get('concept') || '',
         element: params.get('element') || '', step: params.get('step') || '', from: params.get('from') || '',
         run: params.get('run') || '',
-        field: params.get('field') || '', matrix: params.get('matrix') || '', address: params.get('address') || '',
+        field: params.get('field') || '', matrix: params.get('matrix') || '', address: explicitAddr,
         q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '',
         g: params.get('g') || '' }
     }
@@ -8077,24 +8372,8 @@
         var sameElement = String(next.element || '') === String(current.element || '')
         next.run = sameElement && current.element ? current.run : ''
       }
-      if (next.focus) {
-        var def = next.field && (schema.concepts || []).find(function (c) { return c.name === next.concept })
-        var family = def && def.declaredBy && def.declaredBy.family
-        next.address = next.element
-          ? (next.element.indexOf('@') >= 0 ? next.element : next.focus + '@' + next.element)
-          : next.concept ? (family ? 'specs/' + family : next.focus) + '@concept:' + next.concept + (next.field ? '&' + next.field : '') : next.focus
-      }
-      var params = new URLSearchParams()
-      // Only an address a reader can share reaches the hash; bookkeeping does not.
-      var ADDRESS_KEYS = {
-        focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1, g: 1,
-        matrix: 1, address: 1, run: 1,
-      }
-      Object.keys(next).forEach(function (key) {
-        if (!ADDRESS_KEYS[key]) return
-        if (next[key]) params.set(key, next[key])
-      })
-      return '#navigator' + (params.toString() ? '&' + params.toString() : '')
+      next.address = canonicalNavigatorAddress(next)
+      return formatNavigatorHash(next)
     }
     function go(next) {
       next = Object.assign({}, next)
@@ -8384,7 +8663,12 @@
       isRendering = true
       try {
       host.innerHTML = ''
-      if (current.from) host.appendChild(button('← Back', function () { doc.location.hash = current.from }))
+      if (current.from) {
+        host.appendChild(button('← Back', function () {
+          var back = String(current.from)
+          doc.location.hash = back.charAt(0) === '#' ? back : '#' + back
+        }))
+      }
       var chosen = models.find(function (m) { return String(m.id) === current.focus })
       function renderNavigatorTreeTable(sheetHost, sourceElements, axes, fallbackModelId) {
         var activeAxis = current.g && axes.find(function (axis) {
@@ -8408,6 +8692,10 @@
         return true
       }
       if (!chosen) {
+        if (current.element) {
+          host.appendChild(el('p', null, 'Element not found in this model.'))
+          return
+        }
         var navDomainAxes = inferHierarchyAxes(elements, models, schema)
         var navDomainHierarchy = navDomainAxes.length ? { axes: navDomainAxes, models: models } : null
         applyNavFilterScope({
@@ -8434,7 +8722,8 @@
       var inModel = rawInModel
       // The sheet speaks for the model the address names. A contained model further down is
       // listed under the one opened above it, with the elements the filter keeps for it.
-      var modelSheet = current.concept ? null : sheet('document', chosen.title || chosen.id, isCoreModel(chosen))
+      var leafTargeted = !!(current.concept || current.element || current.matrix || current.field)
+      var modelSheet = leafTargeted ? null : sheet('document', chosen.title || chosen.id, isCoreModel(chosen))
       if (modelSheet) {
         modelSheet.setAttribute('data-navigator-model-sheet', String(chosen.id))
         var chosenBp = String(chosen.blueprint || chosen.family || '').trim()
@@ -8447,7 +8736,7 @@
           }
         }
       }
-      if (!current.concept) {
+      if (!leafTargeted) {
         var scope = container || chosen
         var children = models.filter(function (m) { return parentModel(m) === scope })
         var childIdSet = {}
@@ -8707,7 +8996,8 @@
           }
         : undefined
       var card = UI.ElementCard({ id: item.id, name: item.name, conceptId: item.concept, description: item.description,
-        fields: fields, relations: item.relations || [], incomingRelations: incoming[item.id] || [], citations: item.citations },
+        fields: fields, relations: item.relations || [], incomingRelations: incoming[item.id] || [], citations: item.citations,
+        path: canonicalElementAddress(item, chosen.id) || null },
       { doc: doc, modelId: chosen.id, byId: refs, collapsible: false, sheet: elementSheetMount(doc, item, incoming, sheetOpts) })
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isCoreModel(chosen)), cardHead.firstChild)
@@ -8853,7 +9143,8 @@
       })
     }
     function onHash() {
-      if (String(doc.location.hash || '').indexOf('#navigator') === 0) {
+      var hashStr = String(doc.location.hash || '')
+      if (hashStr.indexOf('#navigator') === 0 || !!parseAddressHash(hashStr, { models: models, elements: elements })) {
         current = state()
         if (!current.q && ctx.filter && typeof ctx.filter.getQuery === 'function') {
           current.q = ctx.filter.getQuery() || ''
@@ -9327,12 +9618,28 @@
   }
 
   /* The hash carries the active tab and the search query together:
-     "#<tab>&q=<encoded query>", "#<tab>", "#q=<encoded query>" or empty. */
+     "#<tab>&q=<encoded query>", "#<tab>", "#q=<encoded query>", or "#<address>[?<params>]". */
   function parseViewHash(hash) {
+    var addrRoute = parseAddressHash(hash)
+    if (addrRoute) {
+      return {
+        tab: 'navigator',
+        address: addrRoute.address,
+        q: addrRoute.params.get('q') || '',
+        ...(addrRoute.params.has('path') ? { path: addrRoute.params.get('path') || '' } : {}),
+        sort: addrRoute.params.get('sort') || '',
+        dir: addrRoute.params.get('dir') === 'desc' ? 'desc' : 'asc',
+      }
+    }
     var out = { tab: '', q: '' }
-    var parts = String(hash || '').replace(/^#/, '').split('&')
+    var raw = String(hash || '').replace(/^#/, '')
+    var qIdx = raw.indexOf('?')
+    var head = qIdx === -1 ? raw : raw.slice(0, qIdx)
+    var afterQ = qIdx === -1 ? '' : raw.slice(qIdx + 1)
+    var parts = head.split('&')
     if (parts[0] && parts[0].indexOf('=') === -1) out.tab = parts.shift()
-    var params = new URLSearchParams(parts.join('&'))
+    var combined = [parts.join('&'), afterQ].filter(Boolean).join('&')
+    var params = new URLSearchParams(combined)
     out.q = params.get('q') || ''
     if (params.has('path')) out.path = params.get('path') || ''
     out.sort = params.get('sort') || ''
@@ -9343,6 +9650,22 @@
   }
 
   function buildViewHash(tab, query, previousHash, updates) {
+    var addrRoute = parseAddressHash(previousHash)
+    if (addrRoute && (!tab || tab === 'navigator')) {
+      var nextParams = new URLSearchParams(addrRoute.params.toString())
+      Object.keys(updates || {}).forEach(function (key) {
+        if (updates[key]) nextParams.set(key, updates[key])
+        else nextParams.delete(key)
+      })
+      if (query) nextParams.set('q', query)
+      else nextParams.delete('q')
+      var qEntries = []
+      nextParams.forEach(function (val, key) {
+        qEntries.push([key, val])
+      })
+      var qs = formatQueryString(qEntries)
+      return '#' + addrRoute.address + (qs ? '?' + qs : '')
+    }
     var parts = []
     if (tab) parts.push(tab)
     var raw = String(previousHash || '').replace(/^#/, '').split('&')
@@ -10194,12 +10517,20 @@
     }
 
     function tabFromHash() {
-      var id = parseViewHash(doc.location ? doc.location.hash : '').tab
-      return tabs.some(function (t) {
-        return t.id === id
-      })
-        ? id
-        : ''
+      var hashStr = doc.location ? doc.location.hash : ''
+      var id = parseViewHash(hashStr).tab
+      if (tabs.some(function (t) { return t.id === id })) return id
+      if (
+        parseAddressHash(hashStr, {
+          tabs: tabs,
+          models: opts.meta && Array.isArray(opts.meta.models) ? opts.meta.models : [],
+          elements: opts.model && Array.isArray(opts.model.elements) ? opts.model.elements : [],
+        }) &&
+        tabs.some(function (t) { return t.id === 'navigator' })
+      ) {
+        return 'navigator'
+      }
+      return ''
     }
 
     // First tab shown on a fresh load: the model explorer is the domain
@@ -17561,10 +17892,7 @@
 
     var refs = hasNeed(config, 'reference-popup') ? buildRefsByName(elements) : null
     var activeSearchQuery = ''
-    // Deep-link focus: the element id a `#el-<id>` hash asked to open, consumed
-    // once by the next card render and then cleared.
     var focusId = null
-    var linkedOutsideFilter = null
     if (uiState) {
       if (uiState.reviewer) {
         setReviewerName(uiState.reviewer)
@@ -17829,10 +18157,6 @@
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '', filterMeta, filterCtx)
       }
-      if (linkedOutsideFilter && !filteredElements.some(function (item) { return item.id === linkedOutsideFilter.id })) {
-        filteredElements = filteredElements.concat([linkedOutsideFilter])
-      }
-      linkedOutsideFilter = null
       if (!scopedView && elements.length) {
         renderExplorerToolbar(active, explorerView, function (mode) {
           if (mode === explorerView) return
@@ -17944,7 +18268,6 @@
       if (hist && hist.replaceState && active.location) {
         function writeHash() {
           pendingHashWrite = null
-          if (/^#el-/.test(String(active.location.hash || ''))) return
           var shownTab = tabs ? tabs.current() || tabs.hashTab() : ''
           var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
           var isSortableTab =
@@ -18331,99 +18654,24 @@
       }
     }
 
-    // "Reveal in context": take the reviewer TO the unit instead of re-rendering it
-    // in a modal. Reuses the deep-link mechanism (`#el-<id>`) wholesale, so the
-    // filter broadening and the scroll come for free. No second renderer.
+    // "Reveal in context": navigate via the unit's canonical address in Navigator.
     function revealUnit(desc) {
       var address = String((desc && desc.address) || '')
-      var kind = (desc && desc.kind) || ''
-      var elId = kind === 'element' ? address : kind === 'value' ? address.split('&')[0] : ''
-      var known = false
-      for (var i = 0; i < elements.length; i++) {
-        if (elements[i] && String(elements[i].id || '') === elId) {
-          known = true
-          break
-        }
-      }
-      if (elId && known && active.location) {
-        var hash = '#el-' + encodeURIComponent(elId)
-        if (String(active.location.hash || '') === hash) onHash()
-        else active.location.hash = hash
+      if (address && active.location) {
+        var nextHash = '#' + address
+        if (String(active.location.hash || '') === nextHash) onHash()
+        else active.location.hash = nextHash
         return true
       }
-      // No card of its own (document, section, matrix, source): narrow the view to
-      // its canonical address instead.
       var box = active.getElementById('nn-search')
       if (box) box.value = address
       refresh(address)
       return false
     }
 
-    // A deep link is honored for one render: `chunked()` mounts the page holding the
-    // card, and every later refresh re-mounts the first page because the focus id is
-    // consumed once by contract. Keeping `#el-<id>` in the address bar would then
-    // name a card the DOM no longer holds, so the URL forgets it as soon as the boot
-    // or the hashchange has revealed it. A query hash the refresh wrote is left alone.
-    function forgetDeepLink() {
-      var loc = active.location
-      if (!loc || !/^#el-/.test(String(loc.hash || ''))) return
-      var hist =
-        active.defaultView && active.defaultView.history
-          ? active.defaultView.history
-          : typeof history !== 'undefined'
-            ? history
-            : null
-      if (!hist || typeof hist.replaceState !== 'function') return
-      var sortUpdates = sortState.key ? { sort: sortState.key, dir: sortState.dir } : null
-      var restored = activeSearchQuery || sortState.key ? buildViewHash('explorer', activeSearchQuery, '', sortUpdates) : ''
-      try {
-        hist.replaceState(null, '', restored || loc.pathname + loc.search)
-      } catch {
-        // ignore history errors in iframe or restricted file:// contexts
-      }
-    }
-
     function onHash() {
       if (active.defaultView) active.defaultView.dispatchEvent(new active.defaultView.Event('nn:hashchange'))
       var raw = String(active.location ? active.location.hash || '' : '').replace(/^#/, '')
-      // Deep link: #el-<model-qualified element id> opens that element's card.
-      if (raw.indexOf('el-') === 0) {
-        if (scopedView) return
-        var elemId = raw.slice(3)
-        try {
-          elemId = decodeURIComponent(elemId)
-        } catch {
-          /* keep the raw id */
-        }
-        var targetEl = null
-        for (var ei = 0; ei < elements.length; ei++) {
-          if (elements[ei] && String(elements[ei].id || '') === elemId) {
-            targetEl = elements[ei]
-            break
-          }
-        }
-        if (!targetEl) {
-          showToast(active, 'The linked element was not found in this console.', 'error')
-          return
-        }
-        var query = activeSearchQuery
-        var visible = filterElements([targetEl], activeSearchQuery, {
-          draftsById: {},
-          reviewed: {},
-        })
-        if (!visible.length) {
-          showToast(active, 'The linked element is outside the current filter.', 'info')
-        }
-        explorerView = 'sheets'
-        if (tabs) tabs.select('explorer', true)
-        focusId = elemId
-        linkedOutsideFilter = targetEl
-        refresh(query, true)
-        var card = active.getElementById('el-' + elemId)
-        if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView()
-        forgetDeepLink()
-        return
-      }
       var parsed = parseViewHash(active.location ? active.location.hash : '')
       var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
       var isSortableHash =

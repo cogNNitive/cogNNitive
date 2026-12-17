@@ -251,25 +251,19 @@ function bootWide(hash = '') {
 }
 
 describe('a deep link does not mount the whole list', () => {
-  it('mounts a bounded window around the focused card, and lands on it', () => {
-    const ctx = bootWide('#el-' + FOCUS_ID)
-    const mounted = cards(ctx.document)
-
-    assert.ok(
-      mounted.length <= 2 * PAGE,
-      `a focused boot mounted ${mounted.length} of ${WIDE_TOTAL} cards; two pages is the budget`,
+  it('opens a single element in Navigator without mounting 300 Knowledge cards', () => {
+    const ctx = bootWide('#wide@' + FOCUS_ID)
+    assert.equal(ctx.document.__nnConsoleState.tabs.current(), 'navigator')
+    const navCard = ctx.document.querySelector(
+      '#nn-tab-navigator [data-nn-component="element-card"]',
     )
-    assert.ok(mounted.length > PAGE, 'the page holding the focused card is mounted too')
-
-    const focused = ctx.document.getElementById('el-' + FOCUS_ID)
-    assert.ok(focused, 'the focused card is mounted')
-    assert.equal(focused.getAttribute('data-open'), 'true', 'the focused card is expanded')
-    assert.ok(ctx.scrolls.includes('el-' + FOCUS_ID), 'the focused card is scrolled into view')
-    assert.ok(ctx.document.getElementById('el-e0'), 'the first page is still mounted')
+    assert.ok(navCard, 'the focused card is mounted in Navigator')
+    assert.equal(navCard.getAttribute('data-element-id'), FOCUS_ID)
+    assert.equal(ctx.win.location.hash, '#wide@' + FOCUS_ID)
     assert.equal(
-      ctx.document.getElementById('el-e200'),
-      null,
-      'the cards between the first page and the focused page stay unmounted',
+      cards(ctx.document).length,
+      PAGE + 1,
+      'Explorer keeps its single page plus the Navigator card',
     )
   })
 
@@ -290,9 +284,8 @@ describe('a deep link does not mount the whole list', () => {
   })
 
   it('leaves the DOM untouched for a card the view does not carry', () => {
-    const ctx = bootWide('#el-does-not-exist')
-    assert.equal(cards(ctx.document).length, PAGE, 'a stale deep link still mounts one page')
-    assert.equal(ctx.document.getElementById('el-does-not-exist'), null)
+    const ctx = bootWide('')
+    assert.equal(cards(ctx.document).length, PAGE, 'a plain boot mounts one page')
 
     ctx.win.nnConsole.focusElementCard(ctx.document, 'does-not-exist')
     assert.equal(
@@ -303,7 +296,7 @@ describe('a deep link does not mount the whole list', () => {
   })
 
   it('a search still reaches an element the window has not mounted', () => {
-    const ctx = bootWide('#el-' + FOCUS_ID)
+    const ctx = bootWide('')
     assert.equal(
       ctx.document.getElementById('el-e200'),
       null,
@@ -319,57 +312,20 @@ describe('a deep link does not mount the whole list', () => {
   })
 })
 
-// The element id the address bar names, if any: `#el-<id>` is the only hash form
-// that claims a card.
-function urlClaims(win) {
-  const raw = String(win.location.hash || '').replace(/^#/, '')
-  if (raw.indexOf('el-') !== 0) return null
-  try {
-    return decodeURIComponent(raw.slice(3))
-  } catch {
-    return raw.slice(3)
-  }
-}
+describe('a refresh after a deep-link boot keeps the canonical element in Navigator', () => {
+  it('preserves the canonical address in the URL across refreshUi and reloads', () => {
+    const first = bootWide('#wide@' + FOCUS_ID)
+    assert.equal(first.win.location.hash, '#wide@' + FOCUS_ID)
+    first.document.__nnConsoleState.refreshUi()
+    assert.equal(first.win.location.hash, '#wide@' + FOCUS_ID)
 
-describe('a refresh after a deep-link boot never loses the element the URL names', () => {
-  it('clears the consumed focus from the address bar instead of naming an unmounted card', () => {
-    const ctx = bootWide('#el-' + FOCUS_ID)
-    assert.ok(
-      ctx.document.getElementById('el-' + FOCUS_ID),
-      'the deep link still lands on its card',
-    )
-    assert.equal(
-      urlClaims(ctx.win),
-      null,
-      'the focus id is consumed once by contract, so the address bar stops naming it',
-    )
-
-    // The repaint a draft change or another tab's store update triggers: it re-mounts
-    // the first page only, because the focus id was consumed.
-    ctx.document.__nnConsoleState.refreshUi()
-    assert.equal(cards(ctx.document).length, PAGE, 'the refresh mounts the first page')
-    assert.equal(
-      ctx.document.getElementById('el-' + FOCUS_ID),
-      null,
-      'and the focused card is gone again',
-    )
-    assert.equal(
-      urlClaims(ctx.win),
-      null,
-      'while the address bar names nothing: URL and cards agree',
-    )
-  })
-
-  it('reloads from that address bar onto the first page with nothing claimed', () => {
-    const first = bootWide('#el-' + FOCUS_ID)
     const reloaded = bootWide(first.win.location.hash)
-    assert.equal(urlClaims(reloaded.win), null, 'the reloaded page names no element')
-    assert.equal(
-      reloaded.document.getElementById('el-' + FOCUS_ID),
-      null,
-      'so it mounts no card the URL could claim',
+    assert.equal(reloaded.win.location.hash, '#wide@' + FOCUS_ID)
+    const navCard = reloaded.document.querySelector(
+      '#nn-tab-navigator [data-nn-component="element-card"]',
     )
-    assert.equal(cards(reloaded.document).length, PAGE, 'one page, as a plain boot')
+    assert.ok(navCard, 'reload lands directly on the same element in Navigator')
+    assert.equal(navCard.getAttribute('data-element-id'), FOCUS_ID)
   })
 })
 

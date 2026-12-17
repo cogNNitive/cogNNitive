@@ -243,10 +243,11 @@ describe('element sheet tabs', () => {
     const { document } = bootConsole({ sheets: registry })
     const card = document.getElementById('el-ecto-1')
     // The head is untouched and is the only thing a folded card shows; the sheet lives in
-    // the body, so opening the card is what reveals it.
+    // the body (with the unit's canonical address in the footer), so opening the card is
+    // what reveals it.
     assert.deepEqual(
       [...card.children].map((child) => child.className.split(' ')[0]),
-      ['nn-card-head', 'nn-card-body'],
+      ['nn-card-head', 'nn-card-body', 'nn-card-footer'],
     )
     assert.ok(card.querySelector('.nn-card-head [data-ku-kind="element"]'))
     // Folded: only the head is visible. The body exists (it mounts lazily) but the card is

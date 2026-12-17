@@ -503,6 +503,63 @@ describe('Single shell end-to-end (runtime renderElement)', () => {
     )
   })
 
+  it('shows the canonical unit address in .nn-card-path instead of element.location', () => {
+    const model = {
+      meta: {
+        title: 'Content',
+        modelId: 'domain',
+        models: [{ id: 'lucas-generic', title: 'Lucas Generic' }],
+      },
+      elements: [
+        {
+          id: 'lucas-generic@lucas-generic',
+          slug: 'lucas-generic',
+          modelId: 'lucas-generic',
+          concept: 'Series',
+          name: 'Lucas Generic',
+          location: 'lucas-generic_coNNtent_NN.md@## Series: Lucas Generic',
+          modelFile: 'series/lucas-generic/lucas-generic_coNNtent_NN.md',
+          fields: { language: 'es' },
+          hash: '0123456789abcdef',
+        },
+      ],
+      matrices: [],
+    }
+    const filled = readFileSync(join(consoleDir, 'artifact_shell.html'), 'utf8')
+      .replace(
+        /(<script type="application\/json" id="nn-schema">)[\s\S]*?(<\/script>)/,
+        '$1{"concepts": [{"name": "Series"}]}$2',
+      )
+      .replace(/<script type="[^"]*" id="nn-model">[\s\S]*?<\/script>/, () =>
+        modelSlotMarkup(model),
+      )
+      .replace(
+        /(<script type="application\/json" id="nn-config">)[\s\S]*?(<\/script>)/,
+        '$1{"needs":["concept-rail","fulltext-search"]}$2',
+      )
+      .replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '')
+    const dom = new JSDOM(filled, { url: 'http://localhost/#lucas-generic@lucas-generic' })
+    global.window = dom.window
+    global.document = dom.window.document
+    global.location = dom.window.location
+    global.CustomEvent = dom.window.CustomEvent
+    global.Event = dom.window.Event
+    global.nnUI = UI
+    global.nnReview = nnReview
+    const nnConsole = require(join(consoleDir, 'nn-runtime.js'))
+    nnConsole.boot(global.document, { modelText: decodedModelTextOf(global.document) })
+    const navCard = global.document.querySelector(
+      '#nn-tab-navigator [data-nn-component="element-card"]',
+    )
+    assert.ok(navCard, 'Navigator renders the element card')
+    assert.equal(
+      navCard.querySelector('.nn-card-path')?.textContent,
+      'lucas-generic@lucas-generic',
+      'footer path shows the canonical address instead of element.location',
+    )
+    dom.window.close()
+  })
+
   // The sourceUrl link contract moved to `console-source-url.test.ts` and the
   // runtime's `safeSourceHref` (SCS S1.5).
 })

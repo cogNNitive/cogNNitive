@@ -2236,7 +2236,13 @@
             relGroup.appendChild(fChip)
           }
           var pill = makeEl(doc, 'a', 'nn-strip-rel')
-          if (r.target) pill.setAttribute('href', '#el-' + r.target)
+          if (r.target) {
+            var relTarget = String(r.target)
+            if (relTarget.indexOf('@') === -1 && unitModel && unitModel !== 'model') {
+              relTarget = unitModel + '@' + relTarget
+            }
+            pill.setAttribute('href', '#' + relTarget)
+          }
           var tConcept = r.targetConcept || (tRec && tRec.concept)
           var tSlot = r.targetSlot || (tRec && tRec._conceptSlot)
           var tHex = r.targetHexColor || (tRec && targetRecHex(tRec))
