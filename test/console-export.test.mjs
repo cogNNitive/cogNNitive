@@ -2409,6 +2409,143 @@ describe('a run whose procedure lives under specs/ keeps its graph and its folde
 })
 
 /**
+ * The Runs tab of a procedure is a Navigator view filtered to `Procedure Run`, so a run's
+ * columns must be fields of its element. `status` and `seq` are stored; the step the run is
+ * on and the dates are derived at export. A run records no timestamp of its own: its history
+ * is the change log of its model (`changes/*`, one `applied_at` per changeset), so the dates
+ * come from there and never from file times, which would differ on every checkout.
+ */
+const CHANGES_HEAD = `---
+spec_version: "V_0-4-0"
+level: 3
+parent_spec:
+  name: changes
+  url: "https://example.com/changes/spec_NN.md"
+blueprint_version: "V_0-2-0"
+status: applied
+author: lucas
+`
+
+function changesetDoc(appliedAt, batch, changes) {
+  const rows = changes
+    .map(
+      ([id, op, target, extra = '']) =>
+        `## NN Change: ${id}\nop:: ${op}\ntarget:: ${target}\nauthor:: lucas\nstatus:: applied\n${extra}`,
+    )
+    .join('\n')
+  return `${CHANGES_HEAD}applied_at: ${appliedAt}\nbatch: ${batch}\n---\n\n# NN index\n\n* [[Change]]\n\n# NN Change\n\n${rows}`
+}
+
+describe('run elements carry the fields the filtered Runs view shows', () => {
+  let root
+  const RUN_ID = 'add-music-group-20261201t100000z'
+  const T1 = '2026-12-01T10:00:05.000Z'
+  const T2 = '2026-12-02T08:30:00.000Z'
+  const RUN_WITH_ARTIFACT = `${RUN_DOC}
+# NN Run Artifact
+
+## NN Run Artifact: Brief
+slug:: brief
+kind:: file
+status:: validated
+rev:: 00
+`
+
+  before(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-run-derived-fields-'))
+    await mkdir(join(root, '.git'), { recursive: true })
+    const procedures = join(root, 'specs', 'bluepriNNts', 'bands', 'procedures')
+    await mkdir(procedures, { recursive: true })
+    await writeFile(join(procedures, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+    const runDir = join(root, 'runs', RUN_ID)
+    await mkdir(runDir, { recursive: true })
+    await writeFile(join(runDir, `${RUN_ID}_runs_NN.md`), RUN_WITH_ARTIFACT, 'utf-8')
+    const changes = join(root, 'changes')
+    await mkdir(changes, { recursive: true })
+    await writeFile(
+      join(changes, 'ws_lucas_20261201T100005Z_changes_NN.md'),
+      changesetDoc(T1, 'ws_lucas_20261201T100005Z_changes', [
+        [
+          'c1',
+          'add_model',
+          RUN_ID,
+          `concept:: Procedure Run\nblueprint_name:: runs\nblueprint_url:: https://example.com/runs/spec_NN.md\nname:: ${RUN_ID}\nevidence:: decision\n`,
+        ],
+        ['c2', 'set_fields', `${RUN_ID}@${RUN_ID}`],
+      ]),
+      'utf-8',
+    )
+    await writeFile(
+      join(changes, 'ws_lucas_20261202T083000Z_changes_NN.md'),
+      changesetDoc(T2, 'ws_lucas_20261202T083000Z_changes', [
+        ['c1', 'set_fields', `${RUN_ID}@name-the-group`],
+        ['c2', 'set_fields', `${RUN_ID}@brief`],
+      ]),
+      'utf-8',
+    )
+  })
+
+  after(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  async function exportedModel() {
+    const res = await runCli([root, '--domain'])
+    assert.equal(res.code, 0, res.stderr)
+    return modelOf(await readFile(join(root, 'domaiNN_console.html'), 'utf-8'))
+  }
+
+  it('a Procedure Run gets current_step, started_at (its creation) and updated_at (its last change)', async () => {
+    const model = await exportedModel()
+    const run = (model.elements || []).find(
+      (e) => e.concept === 'Procedure Run' && String(e.slug) === RUN_ID,
+    )
+    assert.ok(run, 'the run is an element of the payload')
+    assert.equal(run.fields.status, 'open', 'stored fields stay as written')
+    assert.equal(run.fields.current_step, 'Name the group')
+    assert.equal(run.fields.started_at, T1)
+    assert.equal(run.fields.updated_at, T2)
+    assert.deepEqual(run.derivedFields, ['current_step', 'started_at', 'updated_at'])
+    assert.equal('waiting_for' in run.fields, false, 'the per-person turn is not exported')
+  })
+
+  it('a Run Artifact gets the dates of its own changes, not of the whole run', async () => {
+    const model = await exportedModel()
+    const artifact = (model.elements || []).find(
+      (e) => e.concept === 'Run Artifact' && String(e.slug) === 'brief',
+    )
+    assert.ok(artifact, 'the artifact row is an element of the payload')
+    assert.equal(artifact.fields.started_at, T2)
+    assert.equal(artifact.fields.updated_at, T2)
+    assert.deepEqual(artifact.derivedFields, ['started_at', 'updated_at'])
+    assert.equal('current_step' in artifact.fields, false)
+  })
+
+  it('a run with no ledger gets no dates instead of invented ones', async () => {
+    const bare = await mkdtemp(join(tmpdir(), 'nn-run-no-ledger-'))
+    try {
+      await mkdir(join(bare, '.git'), { recursive: true })
+      const procedures = join(bare, 'specs', 'bluepriNNts', 'bands', 'procedures')
+      await mkdir(procedures, { recursive: true })
+      await writeFile(join(procedures, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+      const runDir = join(bare, 'runs', RUN_ID)
+      await mkdir(runDir, { recursive: true })
+      await writeFile(join(runDir, `${RUN_ID}_runs_NN.md`), RUN_DOC, 'utf-8')
+      const res = await runCli([bare, '--domain'])
+      assert.equal(res.code, 0, res.stderr)
+      const model = modelOf(await readFile(join(bare, 'domaiNN_console.html'), 'utf-8'))
+      const run = (model.elements || []).find((e) => e.concept === 'Procedure Run')
+      assert.ok(run)
+      assert.equal(run.fields.current_step, 'Name the group')
+      assert.equal('started_at' in run.fields, false)
+      assert.equal('updated_at' in run.fields, false)
+    } finally {
+      await rm(bare, { recursive: true, force: true })
+    }
+  })
+})
+
+/**
  * An installed bluepriNNt package (one with an entry in `specs/bluepriNNts/.blueprint-lock.json`)
  * ships procedures for every domaiNN that installs it. They are not this domaiNN's procedures, so
  * the Procedures view must not list them as its own: a PMBOK domaiNN listed ten shared SOPs beside
