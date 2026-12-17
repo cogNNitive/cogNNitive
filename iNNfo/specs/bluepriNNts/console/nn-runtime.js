@@ -15922,7 +15922,11 @@
       if (record && targetModels.indexOf(plan.model) === -1) targetModels.push(plan.model)
       var label = '- `' + (plan.id || 'c-' + String(i + 1).padStart(2, '0')) + '`: '
       if (plan.problem) problems.push(label + plan.problem)
-      if (plan.target && models.length > 0 && !record) {
+      var isProvisionalRequest = drafts[i] && drafts[i].kind === 'new' &&
+        drafts[i].concept === 'Step Request' && drafts.some(function (d) {
+          return d && d.kind === 'run_start' && d.run && String(d.run) === String(plan.model)
+        })
+      if (plan.target && models.length > 0 && !record && !isProvisionalRequest) {
         // The console lists its own models: a target outside that list is a change no
         // reader of this console can resolve, and `apply_change` rejects it.
         problems.push(
@@ -16052,6 +16056,7 @@
       title: 'Review Changes: ' + domainOrModel,
       author: reviewer,
       changesBlueprintVersion: meta.changesBlueprintVersion || 'V_0-1-0',
+      includeRunRequests: true,
     }
     // A run request is not a change, but it is still sent: its own group is the file the
     // agent reads to start the procedure (saveChangesToDomain writes it the same way), so the
@@ -16086,6 +16091,10 @@
     // regenerates the console, and `regenerate_console` rebuilds it alone. A domain has no
     // package.json, `scripts/` or npm build, so naming one would send the agent nowhere.
     lines.push('## Actionable Instructions for AI Assistant')
+    if (drafts.some(function (d) { return d && d.kind === 'run_start' })) {
+      lines.push('For each NN Run Request, start the procedure with procedure_start using its explicit run id and parameters before applying the Step Request changes. Then consume the pending Step Requests in order with procedure_record. If the run already exists, verify it is the same procedure before continuing. When a saved console file is available, import it with import_console using apply and consume instead.')
+      lines.push('')
+    }
     lines.push(
       '1. Inspect and validate the requested modifications against the target domain blueprints and schemas.',
     )

@@ -349,6 +349,40 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
     assert.ok(copied, 'the changeset (or the prompt) reached the clipboard')
   })
 
+  it('opens the Send dialog and stays on the last step when a human answer closes the walk', () => {
+    // An untyped human step with no exit, as in the buyer persona run: the answer ends the
+    // walk, so the agent can close the run only once the person sends it.
+    const LAST = `${HEADER}
+# NN Step
+
+### NN Step: Draft
+slug:: draft
+executor:: agent
+next:: @accept
+
+### NN Step: Accept
+slug:: accept
+executor:: human
+`
+    mount(LAST, [
+      ...STARTED,
+      { kind: 'step_started', step: 'draft', attempt: 1 },
+      { kind: 'step_completed', step: 'draft', next: 'accept' },
+    ])
+    click(complete())
+    const dialog = doc.querySelector('[data-proc-send-handoff]')
+    assert.ok(dialog && dialog.hasAttribute('open'), 'the Send dialog is open')
+    const selected = container.querySelector('.ptv-row.sel')
+    assert.equal(
+      selected && selected.getAttribute('data-step'),
+      'accept',
+      'focus stays on the answered step',
+    )
+    const draft = container.querySelector('.ptv-row[data-step="draft"]')
+    assert.equal(draft.getAttribute('data-status'), 'done')
+    assert.ok(draft.querySelector('.ptv-done-mark'), 'a done step carries its check')
+  })
+
   it('does not open a handoff when the next step is human', () => {
     mount(CHANNEL, AT_DESCRIBE, { fields: { account: 'a', tier: 'pro', subscribers: 12 } })
     click(complete())

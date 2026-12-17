@@ -244,6 +244,38 @@ describe('procedure runner UX (standalone console)', () => {
   }
   const text = () => container.textContent
 
+  it('opens the first human task of a locally prepared run and keeps its answer with the start', () => {
+    const spy = storeSpy()
+    const data = payload([], deliverGraph())
+    const entry = data.model.procedureGraphs[0]
+    entry.slots = []
+    delete entry.graph.steps['write-sop'].stepType
+    const mount = () =>
+      stepper.mountProcedureSheet({
+        doc,
+        container,
+        payload: data,
+        unitData: { name: 'Document', modelFile: FILE },
+        viewData: { entry },
+        ...spy.ctx,
+      })
+    mount()
+    click(container.querySelector('[data-ptv-run]'))
+    assert.match(text(), /prepared locally/i)
+    const start = spy.drafts.find((d) => d.kind === 'run_start')
+    assert.ok(start.run)
+    assert.ok(container.querySelector('[data-proc-output="sop"]'), text())
+    const editor = container.querySelector('[data-proc-output="sop"]')
+    editor.value = 'First draft'
+    editor.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    click(container.querySelector('[data-proc-action="complete"]'))
+    assert.equal(spy.drafts.filter((d) => d.concept === 'Step Request').length, 2)
+    assert.equal(spy.drafts[1].knowledge_id, start.run)
+    mount()
+    assert.match(text(), /prepared locally/i)
+    assert.match(text(), /Publish/)
+  })
+
   it('resolves {slot} placeholders from the run params: question, command and file', () => {
     mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.match(container.querySelector('.exec-step-question').textContent, /batch b1 good/)
@@ -297,7 +329,7 @@ describe('procedure runner UX (standalone console)', () => {
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
     assert.ok(card.querySelector('[data-proc-system="agent"]'), 'labelled as a system step')
-    assert.match(card.textContent, /Next action: send your previous answer/)
+    assert.match(card.textContent, /Next action: send your changes/)
 
     click(container.querySelector('.dag-node[data-step="review"]'))
     const decided = container.querySelector('[data-proc-decided]')
@@ -605,16 +637,60 @@ describe('procedure runner UX (standalone console)', () => {
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
-    assert.match(card.textContent, /Next action: send your previous answer/)
+    assert.match(card.textContent, /Next action: send your changes/)
     assert.match(card.textContent, /Preview only: the Runner has not confirmed/)
+    assert.match(
+      card.textContent,
+      /Send your changes to the people responsible for this domain or its cogNNitive administrator/,
+    )
+    assert.match(
+      card.textContent,
+      /You can copy the changeset, download it, or send the console file/,
+    )
+    const reviewLink = card.querySelector('[data-proc-preview-send-link]')
+    const sendButton = card.querySelector('[data-proc-preview-send-button]')
+    assert.ok(reviewLink, 'a visible link opens the change modal')
+    assert.ok(sendButton, 'a visible button opens the change modal')
     assert.equal(card.querySelector('[data-proc-system-note]'), null)
     assert.equal(card.querySelector('[data-proc-action]'), null, 'nothing to complete yet')
     assert.equal(
       card.querySelector('[data-proc-preview-save]'),
       null,
-      'sending lives solely in the header — no second button inside the preview card',
+      'no obsolete preview-save control is rendered',
     )
+    const dialog = doc.querySelector('[data-proc-send-handoff]')
+    assert.match(dialog.textContent, /facilitar esta información al agente de IA/)
     assert.equal(spy.drafts.length, 1, 'preview renders without adding a second request')
+    click(dialog.querySelector('[data-proc-send-close]'))
+    click(reviewLink)
+    assert.ok(doc.querySelector('[data-proc-send-handoff][open]'), 'the link opens the Send dialog')
+    click(doc.querySelector('[data-proc-send-close]'))
+    click(sendButton)
+    assert.ok(
+      doc.querySelector('[data-proc-send-handoff][open]'),
+      'the button opens the Send dialog',
+    )
+  })
+
+  it('discards pending changes only after confirmation from the handoff dialog', () => {
+    let drafts = [{ id: 'one' }]
+    doc.__nnConsoleState = {
+      store: {
+        drafts: () => drafts,
+        clearDrafts: () => {
+          drafts = []
+        },
+      },
+      refreshUi() {},
+    }
+    dom.window.confirm = () => false
+    let dialog = stepper.openSendHandoff(doc, dom.window)
+    click(dialog.querySelector('[data-proc-send-discard]'))
+    assert.equal(drafts.length, 1)
+    dom.window.confirm = () => true
+    click(dialog.querySelector('[data-proc-send-discard]'))
+    assert.equal(drafts.length, 0)
+    assert.equal(doc.querySelector('[data-proc-send-handoff]'), null)
   })
 
   it('shows no preview-only handoff on the step the export itself is at', () => {
