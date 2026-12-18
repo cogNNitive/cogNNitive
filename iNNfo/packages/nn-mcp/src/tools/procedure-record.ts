@@ -179,7 +179,17 @@ export async function procedureStart(
     return fail('INVALID_ARGUMENT', 'params must be an object of slot values.')
   if (hasLegacyExecutionsDomain(root))
     return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
-  const resolved = await resolveProcedure(root, ref, text(args['path']) ?? '.')
+  const callerArg = args['caller']
+  const callingRun =
+    typeof callerArg === 'string' && callerArg.includes('@')
+      ? await readRun(root, callerArg.split('@')[0])
+      : undefined
+  const resolved = await resolveProcedure(
+    root,
+    ref,
+    text(args['path']) ?? '.',
+    callingRun?.ok ? callingRun.run.procedure : undefined,
+  )
   if (!resolved.ok) return resolved
   const { address, slots, graph } = resolved.procedure
 
@@ -228,7 +238,7 @@ export async function procedureStart(
       { missing: unfilled },
     )
 
-  const procId = procedureIdOf(ref)
+  const procId = resolved.procedure.calledAs ? resolved.procedure.id : procedureIdOf(ref)
   // A run id is a lowercase slug: `Run-Upper` is normalized rather than refused (UP-19).
   const run =
     text(args['run'])?.trim().toLowerCase() ??

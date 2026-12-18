@@ -69,6 +69,10 @@ export const fail = (
 const FLOOR_PREFIX = 'bluepriNNt:'
 
 export interface ResolvedProcedure {
+  /** The id the procedure is listed under. */
+  id: string
+  /** Set when the ref was a `call::` slug (a Procedure element slug) rather than the id. */
+  calledAs?: string
   /** What the run header records: a domain-relative document path, or `bluepriNNt:<package>/<doc>` for the floor. */
   address: string
   slots: readonly SlotDecl[]
@@ -130,6 +134,8 @@ export async function resolveProcedure(
   root: string,
   ref: string,
   scope = '.',
+  /** The document of the run that is calling: a `call::` slug is read in its folder first. */
+  callerDoc?: string,
 ): Promise<{ ok: true; procedure: ResolvedProcedure } | ToolError> {
   const target = ref
   const byPath = target.endsWith('.md')
@@ -155,6 +161,21 @@ export async function resolveProcedure(
       entry = scoped.procedures.find((p) => p.id === target && p.status === 'selected')
     }
   }
+  // A `call::` names the called Procedure by its element slug, not by the id its document is
+  // listed under: accept the slug when exactly one procedure of the scope carries it.
+  let calledAs: string | undefined
+  if (!entry && !byPath && declaredBy.length === 0) {
+    const called = await findCalledProcedure(root, listing.procedures, target, callerDoc)
+    if (called.kind === 'ambiguous')
+      return fail(
+        'PROCEDURE_NOT_FOUND',
+        `"${target}" is the slug of ${called.ids.length} procedures (${called.ids.join(', ')}); start one by its id.`,
+      )
+    if (called.kind === 'found') {
+      entry = called.entry
+      calledAs = target
+    }
+  }
   if (!entry) {
     if (declaredBy.length > 1)
       return fail(
@@ -166,7 +187,122 @@ export async function resolveProcedure(
   const document = entry.source_kind === 'blueprint' ? `${entry.source}/${entry.doc}` : entry.doc
   const loaded = await loadProcedure(root, document)
   if (!loaded.ok) return loaded
-  return { ok: true, procedure: { address: document, slots: entry.slots, graph: loaded.graph } }
+  return {
+    ok: true,
+    procedure: {
+      id: entry.id,
+      ...(calledAs !== undefined ? { calledAs } : {}),
+      address: document,
+      slots: entry.slots,
+      graph: loaded.graph,
+    },
+  }
+}
+
+type ScopedEntry = Extract<
+  Awaited<ReturnType<typeof listScopedProcedures>>,
+  { ok: true }
+>['procedures'][number]
+
+const documentOf = (e: ScopedEntry): string =>
+  e.source_kind === 'blueprint' ? `${e.source}/${e.doc}` : e.doc
+
+/**
+ * The selected procedure whose Procedure element slug is `slug` (what `call::` names). With a
+ * calling document, only procedures in its folder count, as in the console; without one, every
+ * procedure of the listing does. Two matches are never guessed between.
+ */
+async function findCalledProcedure(
+  root: string,
+  procedures: readonly ScopedEntry[],
+  slug: string,
+  callerDoc?: string,
+): Promise<
+  { kind: 'found'; entry: ScopedEntry } | { kind: 'ambiguous'; ids: string[] } | { kind: 'none' }
+> {
+  const dir = callerDoc ? posix.dirname(callerDoc) : undefined
+  const matches: ScopedEntry[] = []
+  for (const e of procedures) {
+    if (e.status !== 'selected') continue
+    if (dir !== undefined && posix.dirname(documentOf(e)) !== dir) continue
+    const loaded = await loadProcedure(root, documentOf(e))
+    if (loaded.ok && loaded.graph.procedure?.slug === slug) matches.push(e)
+  }
+  if (matches.length === 1) return { kind: 'found', entry: matches[0]! }
+  if (matches.length > 1) return { kind: 'ambiguous', ids: matches.map((m) => m.id) }
+  return { kind: 'none' }
+}
+
+/** What a step's `call::` resolves to: the slug as written (slots filled) and the id to start. */
+export interface CallView {
+  slug: string
+  /** The id `procedure_start` takes for the called procedure; absent when it cannot be resolved. */
+  procedure?: string
+}
+
+/**
+ * Resolves the `call::` of a step against the procedures visible from the run's own document.
+ * A slot form (`{name}`) is filled from the run's parameters first.
+ */
+export async function resolveStepCall(
+  f: Pick<FoldedRun, 'run' | 'graph' | 'root'>,
+  step: string,
+): Promise<CallView | undefined> {
+  const raw = f.graph.steps[step]?.call
+  if (raw === undefined) return undefined
+  const slug = substitute(raw, slotValuesOf(f.run)) ?? raw
+  if (/^\{[^{}]+\}$/.test(slug)) return { slug }
+  const listing = await listScopedProcedures(f.root, '.')
+  if (!listing.ok) return { slug }
+  const found = await findCalledProcedure(f.root, listing.procedures, slug, f.run.procedure)
+  return found.kind === 'found' ? { slug, procedure: found.entry.id } : { slug }
+}
+
+/** Who performs the step of the calling run that started this one; undefined when it cannot be read. */
+async function executorOfCallerStep(
+  root: string,
+  callerRun: string,
+  callerStep: string,
+): Promise<string | undefined> {
+  const read = await readRun(root, callerRun)
+  if (!read.ok) return undefined
+  const loaded = await loadProcedure(root, read.run.procedure)
+  return loaded.ok ? loaded.graph.steps[callerStep]?.executor : undefined
+}
+
+/** A run started from a `call::` step of another run, with how it stands. */
+export interface CalledRun {
+  run: string
+  status: RunState['status']
+}
+
+/**
+ * The runs whose `caller` is this step of this run, so the caller can see a called run finished
+ * without opening it. Scans `runs/`; a run that cannot be read is left out.
+ */
+export async function calledRunsOf(
+  root: string,
+  runId: string,
+  step: string,
+): Promise<CalledRun[]> {
+  const address = `${runId}@${step}`
+  let names: string[]
+  try {
+    names = readdirSync(join(root, 'runs'), { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name !== runId)
+      .map((e) => e.name)
+      .sort()
+  } catch {
+    return []
+  }
+  const out: CalledRun[] = []
+  for (const name of names) {
+    const read = await readRun(root, name)
+    if (!read.ok || read.run.caller !== address) continue
+    const folded = await foldStoredRun(root, read.run)
+    if (folded.ok) out.push({ run: name, status: folded.folded.state.status })
+  }
+  return out
 }
 
 export interface RunRecord extends RunModel {
@@ -604,9 +740,15 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     state,
     closed: run.closed,
   }
+  let call: CallView | undefined
   if (step && state.currentStep) {
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
+    call = await resolveStepCall(folded, state.currentStep)
+    if (call) {
+      step['call'] = call
+      step['called_runs'] = await calledRunsOf(folded.root, run.id, state.currentStep)
+    }
   }
   const freshness = consoleFreshness(folded.root, run.id, run.seq)
   // A failure recorded by a request that covers no run (an apply) still means the console on
@@ -625,6 +767,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
           banner: bannerText,
           caller: run.caller!,
           callerUrl: runStepConsoleUrl(folded.root, callerRun, callerStep),
+          callerExecutor: await executorOfCallerStep(folded.root, callerRun, callerStep),
         })
       : undefined
   return {
@@ -656,6 +799,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
             root: folded.root,
             graph,
             artifacts: run.artifacts,
+            ...(call ? { call, stepAddress: `${run.id}@${state.currentStep}` } : {}),
           }),
         }
       : {}),

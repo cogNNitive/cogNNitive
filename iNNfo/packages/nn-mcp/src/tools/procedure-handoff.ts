@@ -11,6 +11,10 @@ export interface PersonTurnInput {
   graph: Pick<ProcedureGraph, 'artifacts'>
   /** The run's artifact rows (`run.artifacts`): slug to its recorded value and status. */
   artifacts: Record<string, { value?: string; status?: string }>
+  /** The procedure this step calls, when it is a call step. */
+  call?: { slug: string; procedure?: string }
+  /** `<run-id>@<step-slug>`: what a called run is started with as its `caller`. */
+  stepAddress?: string
 }
 
 export interface ReturnToCallerInput {
@@ -19,6 +23,8 @@ export interface ReturnToCallerInput {
   caller: string
   /** Deep link that opens the calling run at that step. */
   callerUrl: string
+  /** Who performs the calling step; it decides whom the message addresses. */
+  callerExecutor?: string
 }
 
 /**
@@ -27,6 +33,14 @@ export interface ReturnToCallerInput {
  * until someone records it, so this is the only pointer back.
  */
 export function returnToCallerMessage(input: ReturnToCallerInput): string {
+  if (input.callerExecutor === 'agent') {
+    const [callerRun, callerStep] = input.caller.split('@')
+    return [
+      input.banner,
+      '',
+      `This run was called by **${input.caller}** and is complete. That step is an agent's: complete it now with \`procedure_record\` (run \`${callerRun}\`, step \`${callerStep}\`, action \`complete\`); there is nothing for the person to do.`,
+    ].join('\n')
+  }
   return [
     input.banner,
     '',
@@ -55,6 +69,12 @@ export function personTurnMessage(input: PersonTurnInput): string {
     input.consoleUrl,
     '```',
   ]
+  if (input.call) {
+    const start = input.call.procedure
+      ? `start it with \`procedure_start\` (procedure \`${input.call.procedure}\`${input.stepAddress ? `, caller \`${input.stepAddress}\`` : ''})`
+      : 'open it from the step in the console'
+    lines.push('', `This step calls **${input.call.slug}**: ${start}.`)
+  }
   if (!input.consoleFresh)
     lines.push(
       '',
