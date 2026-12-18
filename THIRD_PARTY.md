@@ -31,7 +31,7 @@ tooling is not distributed and is not listed.
 
 | Package | Version | License | Policy | Used by | Copyright |
 |---|---|---|---|---|---|
-| @hono/node-server | 2.1.3 | MIT | allow | nn-mcp | Copyright (c) 2022 - present, Yusuke Wada and Hono contributors |
+| @hono/node-server | 2.1.13 | MIT | allow | nn-mcp | Copyright (c) 2022 - present, Yusuke Wada and Hono contributors |
 | @modelcontextprotocol/sdk | 1.32.2 | MIT | allow | nn-mcp | Copyright (c) 2024 Anthropic, PBC |
 | @xmldom/xmldom | 0.8.15 | MIT | allow | nn-sources | Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors; Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors |
 | @xmldom/xmldom | 0.9.12 | MIT | allow | nn-core | Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors; Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors |
@@ -40,7 +40,7 @@ tooling is not distributed and is not listed.
 | ajv-formats | 3.0.1 | MIT | allow | nn-mcp | Copyright (c) 2020 Evgeny Poberezkin |
 | argparse | 3.0.4 | PSF-2.0 | allow | nn-sources | (see package) |
 | base64-js | 1.5.1 | MIT | allow | nn-sources | Copyright (c) 2014 Jameson Little |
-| body-parser | 2.3.0 | MIT | allow | nn-mcp | Copyright (c) 2014 Jonathan Ong <me@jongleberry.com>; Copyright (c) 2014-2015 Douglas Christopher Wilson <doug@somethingdoug.com> |
+| body-parser | 2.4.0 | MIT | allow | nn-mcp | Copyright (c) 2014 Jonathan Ong <me@jongleberry.com>; Copyright (c) 2014-2015 Douglas Christopher Wilson <doug@somethingdoug.com> |
 | bytes | 3.1.2 | MIT | allow | nn-mcp | Copyright (c) 2012-2014 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2015 Jed Watson <jed.watson@me.com> |
 | call-bind-apply-helpers | 1.0.2 | MIT | allow | nn-mcp | Copyright (c) 2024 Jordan Harband |
 | call-bound | 1.0.4 | MIT | allow | nn-mcp | Copyright (c) 2024 Jordan Harband |
@@ -70,7 +70,7 @@ tooling is not distributed and is not listed.
 | express | 5.2.1 | MIT | allow | nn-mcp | Copyright (c) 2009-2014 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2013-2014 Roman Shtylman <shtylman+expressjs@gmail.com>; Copyright (c) 2014-2015 Douglas Christopher Wilson <doug@somethingdoug.com> |
 | express-rate-limit | 8.7.1 | MIT | allow | nn-mcp | Copyright 2023 Nathan Friedly, Vedant K |
 | fast-deep-equal | 3.1.3 | MIT | allow | nn-mcp | Copyright (c) 2017 Evgeny Poberezkin |
-| fast-uri | 3.1.8 | BSD-3-Clause | allow | nn-mcp | Copyright (c) 2011-2021, Gary Court until https://github.com/garycourt/uri-js/commit/a1acf730b4bba3f1097c9f52e7d9d3aba8cdcaae; Copyright (c) 2021-present The Fastify team <https://github.com/fastify/fastify#team> |
+| fast-uri | 3.1.9 | BSD-3-Clause | allow | nn-mcp | Copyright (c) 2011-2021, Gary Court until https://github.com/garycourt/uri-js/commit/a1acf730b4bba3f1097c9f52e7d9d3aba8cdcaae; Copyright (c) 2021-present The Fastify team <https://github.com/fastify/fastify#team> |
 | finalhandler | 2.1.1 | MIT | allow | nn-mcp | Copyright (c) 2014-2022 Douglas Christopher Wilson <doug@somethingdoug.com> |
 | forwarded | 0.2.0 | MIT | allow | nn-mcp | Copyright (c) 2014-2017 Douglas Christopher Wilson |
 | fresh | 2.0.0 | MIT | allow | nn-mcp | Copyright (c) 2012 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2016-2017 Douglas Christopher Wilson <doug@somethingdoug.com> |
@@ -80,7 +80,7 @@ tooling is not distributed and is not listed.
 | gopd | 1.2.0 | MIT | allow | nn-mcp | Copyright (c) 2022 Jordan Harband |
 | has-symbols | 1.1.0 | MIT | allow | nn-mcp | Copyright (c) 2016 Jordan Harband |
 | hasown | 2.0.4 | MIT | allow | nn-mcp | Copyright (c) Jordan Harband and contributors |
-| hono | 4.13.13 | MIT | allow | nn-mcp | Copyright (c) 2021 - present, Yusuke Wada and Hono contributors |
+| hono | 4.13.27 | MIT | allow | nn-mcp | Copyright (c) 2021 - present, Yusuke Wada and Hono contributors |
 | http-errors | 2.0.1 | MIT | allow | nn-mcp | Copyright (c) 2014 Jonathan Ong me@jongleberry.com; Copyright (c) 2016 Douglas Christopher Wilson doug@somethingdoug.com |
 | iconv-lite | 0.7.3 | MIT | allow | nn-mcp | Copyright (c) 2011 Alexander Shtuchkin |
 | immediate | 3.0.6 | MIT | allow | nn-sources | Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, Domenic Denicola, Brian Cavalier |
@@ -124,7 +124,7 @@ tooling is not distributed and is not listed.
 | process-nextick-args | 2.0.1 | MIT | allow | nn-sources | (see package) |
 | prompts | 2.4.2 | MIT | allow | nn-sources | Copyright (c) 2018 Terkel Gjervig Nielsen |
 | proxy-addr | 2.0.8 | MIT | allow | nn-mcp | Copyright (c) 2014-2016 Douglas Christopher Wilson |
-| qs | 6.16.0 | BSD-3-Clause | allow | nn-mcp | Copyright (c) 2014, Nathan LaFreniere and other [contributors](https://github.com/ljharb/qs/graphs/contributors) |
+| qs | 6.17.2 | BSD-3-Clause | allow | nn-mcp | Copyright (c) 2014, Nathan LaFreniere and other [contributors](https://github.com/ljharb/qs/graphs/contributors) |
 | range-parser | 1.3.0 | MIT | allow | nn-mcp | Copyright (c) 2012-2014 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2015-2016 Douglas Christopher Wilson <doug@somethingdoug.com |
 | raw-body | 3.0.2 | MIT | allow | nn-mcp | Copyright (c) 2013-2014 Jonathan Ong <me@jongleberry.com>; Copyright (c) 2014-2022 Douglas Christopher Wilson <doug@somethingdoug.com> |
 | readable-stream | 2.3.8 | MIT | allow | nn-sources | (see package) |
@@ -156,7 +156,7 @@ tooling is not distributed and is not listed.
 | xlsx | 0.20.3 | Apache-2.0 | allow | nn-sources | (see package) |
 | xmlbuilder | 10.1.1 | MIT | allow | nn-sources | Copyright (c) 2013 Ozgur Ozcitak |
 | yaml | 2.9.1 | ISC | allow | nn-core | (see package) |
-| zod | 3.25.76 | MIT | allow | nn-mcp | Copyright (c) 2025 Colin McDonnell |
+| zod | 4.6.7 | MIT | allow | nn-mcp | Copyright (c) 2025 Colin McDonnell |
 | zod-to-json-schema | 3.25.2 | ISC | allow | nn-mcp | Copyright (c) 2020, Stefan Terdell |
 
 ## License texts
@@ -164,9 +164,9 @@ tooling is not distributed and is not listed.
 Each distinct license text shipped by the packages above, listed once with the packages that use it.
 Copyright lines are in the table above and in each package.
 
-### @hono/node-server@2.1.3, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1 and 32 more
+### @hono/node-server@2.1.13, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1 and 32 more
 
-Applies to: @hono/node-server@2.1.3, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1, call-bind-apply-helpers@1.0.2, call-bound@1.0.4, dunder-proto@1.0.1, es-define-property@1.0.1, es-errors@1.3.0, es-object-atoms@1.1.2, eventsource-parser@3.1.1, express-rate-limit@8.7.1, fast-deep-equal@3.1.3, get-intrinsic@1.3.0, get-proto@1.0.1, gopd@1.2.0, has-symbols@1.1.0, hasown@2.0.4, hono@4.13.13, json-schema-traverse@1.0.0, math-intrinsics@1.1.0, merge-descriptors@2.0.0, object-inspect@1.13.4, path-key@3.1.1, pkce-challenge@5.0.1, prompts@2.4.2, safer-buffer@2.1.2, shebang-command@2.0.0, shebang-regex@3.0.0, side-channel@1.1.1, side-channel-list@1.0.1, side-channel-map@1.0.1, side-channel-weakmap@1.0.2, sisteransi@1.0.5, toidentifier@1.0.1, zod@3.25.76.
+Applies to: @hono/node-server@2.1.13, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1, call-bind-apply-helpers@1.0.2, call-bound@1.0.4, dunder-proto@1.0.1, es-define-property@1.0.1, es-errors@1.3.0, es-object-atoms@1.1.2, eventsource-parser@3.1.1, express-rate-limit@8.7.1, fast-deep-equal@3.1.3, get-intrinsic@1.3.0, get-proto@1.0.1, gopd@1.2.0, has-symbols@1.1.0, hasown@2.0.4, hono@4.13.27, json-schema-traverse@1.0.0, math-intrinsics@1.1.0, merge-descriptors@2.0.0, object-inspect@1.13.4, path-key@3.1.1, pkce-challenge@5.0.1, prompts@2.4.2, safer-buffer@2.1.2, shebang-command@2.0.0, shebang-regex@3.0.0, side-channel@1.1.1, side-channel-list@1.0.1, side-channel-map@1.0.1, side-channel-weakmap@1.0.2, sisteransi@1.0.5, toidentifier@1.0.1, zod@4.6.7.
 
 ```text
 MIT License
@@ -190,9 +190,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### accepts@2.0.0, body-parser@2.3.0, bytes@3.1.2 and 29 more
+### accepts@2.0.0, body-parser@2.4.0, bytes@3.1.2 and 29 more
 
-Applies to: accepts@2.0.0, body-parser@2.3.0, bytes@3.1.2, content-disposition@1.1.0, content-type@1.0.5, content-type@2.1.0, cookie@0.7.2, cookie-signature@1.2.2, cors@2.8.6, debug@4.4.3, depd@2.0.0, encodeurl@2.0.0, escape-html@1.0.3, etag@1.8.1, express@5.2.1, finalhandler@2.1.1, forwarded@0.2.0, fresh@2.0.0, media-typer@1.1.1, mime-db@1.54.0, mime-types@3.0.2, negotiator@1.1.0, on-finished@2.4.1, parseurl@1.3.3, proxy-addr@2.0.8, range-parser@1.3.0, router@2.2.0, send@1.2.1, serve-static@2.2.1, type-is@2.1.0, unpipe@1.0.0, vary@1.1.2.
+Applies to: accepts@2.0.0, body-parser@2.4.0, bytes@3.1.2, content-disposition@1.1.0, content-type@1.0.5, content-type@2.1.0, cookie@0.7.2, cookie-signature@1.2.2, cors@2.8.6, debug@4.4.3, depd@2.0.0, encodeurl@2.0.0, escape-html@1.0.3, etag@1.8.1, express@5.2.1, finalhandler@2.1.1, forwarded@0.2.0, fresh@2.0.0, media-typer@1.1.1, mime-db@1.54.0, mime-types@3.0.2, negotiator@1.1.0, on-finished@2.4.1, parseurl@1.3.3, proxy-addr@2.0.8, range-parser@1.3.0, router@2.2.0, send@1.2.1, serve-static@2.2.1, type-is@2.1.0, unpipe@1.0.0, vary@1.1.2.
 
 ```text
 (The MIT License)
@@ -1132,7 +1132,7 @@ copy of the Program in return for a fee.
                      END OF TERMS AND CONDITIONS
 ```
 
-### fast-uri@3.1.8
+### fast-uri@3.1.9
 
 ```text
 All rights reserved.
@@ -2587,7 +2587,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.**
 ```
 
-### qs@6.16.0
+### qs@6.17.2
 
 ```text
 BSD 3-Clause License
