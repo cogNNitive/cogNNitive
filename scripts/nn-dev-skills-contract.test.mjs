@@ -171,3 +171,28 @@ test('nn-dev-maintenance conducts the pass by delegating to the owning skills', 
   assert.ok(stub.includes('.agents/skills/nn-dev-maintenance/SKILL.md'))
   assert.ok(read('AGENTS.md').includes('nn-dev-maintenance'), 'AGENTS.md must register it')
 })
+
+test('nn-dev-modernize decides before it pushes and leaves merging to the orchestrator', () => {
+  const path = '.agents/skills/nn-dev-modernize/SKILL.md'
+  const fields = frontmatter(read(path))
+  assert.equal(fields.name, 'nn-dev-modernize')
+  assert.match((fields.version ?? '').replace(/^"|"$/g, ''), /^\d+\.\d+\.\d+$/)
+  assert.match(fields.description ?? '', /Trigger:/)
+  const body = read(path)
+  for (const disposition of ['MODERNIZE', 'REWORK', 'CLOSE']) {
+    assert.ok(body.includes(`\`${disposition}\``), `the ${disposition} disposition must be named`)
+  }
+  assert.match(body, /Never merge, close, retarget or comment unasked/)
+  assert.match(body, /nn-dev-orchestrator/, 'merge authority stays with the orchestrator')
+  const stub = read('.claude/skills/nn-dev-modernize/SKILL.md')
+  assert.ok(stub.includes('pointer stub'))
+  assert.ok(stub.includes(path))
+  assert.ok(read('AGENTS.md').includes('nn-dev-modernize'), 'AGENTS.md must register it')
+})
+
+test('the review-loop budget stays below the per-task cap it refers to', () => {
+  const review = read('.agents/skills/nn-dev-code-review-request/SKILL.md')
+  assert.match(review, /stop after 3 fix rounds/i)
+  assert.match(review, /ceiling, not the default/)
+  assert.match(read('.agents/skills/nn-dev-scoped-re-review/SKILL.md'), /Five rounds maximum/)
+})
