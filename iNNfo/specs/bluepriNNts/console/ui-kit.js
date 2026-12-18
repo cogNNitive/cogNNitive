@@ -426,7 +426,8 @@
     // One field per row: a hairline divides the rows and the padding gives the
     // list room to breathe (the container itself carried `gap:0` since the rows
     // used to draw their own separator, which no longer matched).
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border)}',
+    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
+    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
     '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
     // ElementMini (collection item): accent stripe + small thumb + name + optional meta. No fields.
     '.nn-mini{display:flex;align-items:center;gap:.5em;background:var(--nn-surface);border:1px solid var(--nn-border);border-left:1px solid var(--nn-border);border-radius:8px;padding:.32em .55em .32em .45em;min-width:0;max-width:100%;text-align:left}',
@@ -1739,6 +1740,7 @@
      knowledge unit's identity is rendered by a single code path. */
   function elementThumb(doc, data, conceptIconName, iconSize) {
     var imageField = imageFieldOf(data.fields)
+    var avatarData = data.avatarData && data.avatarData.data ? data.avatarData : null
     function makeConceptThumb() {
       var ph = makeEl(doc, 'span', 'nn-card-thumb nn-card-thumb--concept nn-card-thumb--empty')
       ph.setAttribute('data-concept-icon', conceptIconName)
@@ -1747,11 +1749,16 @@
       ph.innerHTML = icon(conceptIconName, iconSize || 18)
       return ph
     }
-    if (imageField) {
+    if (avatarData || imageField) {
       var thumb = makeEl(doc, 'img', 'nn-card-thumb')
       thumb.setAttribute('alt', String(data.name || data.id || ''))
       thumb.setAttribute('loading', 'lazy')
-      thumb.setAttribute('src', normalizeAssetPath(String(imageField.value)))
+      thumb.setAttribute(
+        'src',
+        avatarData
+          ? 'data:' + String(avatarData.mime || 'image/png') + ';base64,' + avatarData.data
+          : normalizeAssetPath(String(imageField.value)),
+      )
       thumb.addEventListener('error', function () {
         retryImageSrc(thumb, function () {
           var ph = makeConceptThumb()

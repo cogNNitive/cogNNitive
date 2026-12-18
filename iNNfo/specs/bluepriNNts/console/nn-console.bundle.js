@@ -4213,7 +4213,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // One field per row: a hairline divides the rows and the padding gives the
     // list room to breathe (the container itself carried `gap:0` since the rows
     // used to draw their own separator, which no longer matched).
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border)}',
+    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
+    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
     '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
     // ElementMini (collection item): accent stripe + small thumb + name + optional meta. No fields.
     '.nn-mini{display:flex;align-items:center;gap:.5em;background:var(--nn-surface);border:1px solid var(--nn-border);border-left:1px solid var(--nn-border);border-radius:8px;padding:.32em .55em .32em .45em;min-width:0;max-width:100%;text-align:left}',
@@ -5526,6 +5527,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
      knowledge unit's identity is rendered by a single code path. */
   function elementThumb(doc, data, conceptIconName, iconSize) {
     var imageField = imageFieldOf(data.fields)
+    var avatarData = data.avatarData && data.avatarData.data ? data.avatarData : null
     function makeConceptThumb() {
       var ph = makeEl(doc, 'span', 'nn-card-thumb nn-card-thumb--concept nn-card-thumb--empty')
       ph.setAttribute('data-concept-icon', conceptIconName)
@@ -5534,11 +5536,16 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       ph.innerHTML = icon(conceptIconName, iconSize || 18)
       return ph
     }
-    if (imageField) {
+    if (avatarData || imageField) {
       var thumb = makeEl(doc, 'img', 'nn-card-thumb')
       thumb.setAttribute('alt', String(data.name || data.id || ''))
       thumb.setAttribute('loading', 'lazy')
-      thumb.setAttribute('src', normalizeAssetPath(String(imageField.value)))
+      thumb.setAttribute(
+        'src',
+        avatarData
+          ? 'data:' + String(avatarData.mime || 'image/png') + ';base64,' + avatarData.data
+          : normalizeAssetPath(String(imageField.value)),
+      )
       thumb.addEventListener('error', function () {
         retryImageSrc(thumb, function () {
           var ph = makeConceptThumb()
@@ -22917,6 +22924,7 @@ if (typeof window !== 'undefined') {
           id: element.id,
           name: element.name || element.id || '',
           conceptId: element.concept,
+          avatarData: element.avatarData,
           description: element.description,
           fields: fields,
           citations:
@@ -22973,6 +22981,9 @@ if (typeof window !== 'undefined') {
           },
         },
       )
+      if (element.concept === 'User') {
+        card.setAttribute('data-nn-user', String(element.slug || element.id || ''))
+      }
 
       // Discrete concept color left border, perimeter tint & badge affordance
       var cMeta = conceptMetaOf(concepts, element.concept)
@@ -25435,11 +25446,6 @@ if (typeof window !== 'undefined') {
         renderOnboarding(bodyHost)
 
         var rootTop = el('div', 'nn-explorer-root-bar')
-        var rootTitle = el('div', 'nn-explorer-root-title')
-        rootTitle.appendChild(levelBadge('domain', false))
-        rootTitle.appendChild(el('strong', null, meta.title || 'Domain'))
-        rootTop.appendChild(rootTitle)
-
         var scopeGroup = el('div', 'nn-viewmode nn-explorer-scope-group')
         scopeGroup.setAttribute('role', 'group')
         scopeGroup.setAttribute('aria-label', 'Model scope')
@@ -26116,6 +26122,7 @@ if (typeof window !== 'undefined') {
         var subBar = el('div', 'nn-explorer-subbar')
         var subNav = el('nav', 'nn-explorer-subtabs tabs tabs-bordered gap-1')
         subNav.setAttribute('aria-label', 'Navigator views')
+        var subNavList = el('div', 'nn-explorer-subtabs-list')
         ;[
           { id: 'browse', label: 'Browse', show: true },
           {
@@ -26137,7 +26144,7 @@ if (typeof window !== 'undefined') {
           var on = current.sub === tabDef.id
           var btn = el(
             'button',
-            'nn-view-tab tab nn-view-subtab' + (on ? ' active tab-active' : ''),
+            'nn-view-tab nn-explorer-subtab' + (on ? ' active' : ''),
             tabDef.label,
           )
           btn.type = 'button'
@@ -26146,8 +26153,9 @@ if (typeof window !== 'undefined') {
           btn.addEventListener('click', function () {
             go({ sub: tabDef.id })
           })
-          subNav.appendChild(btn)
+          subNavList.appendChild(btn)
         })
+        subNav.appendChild(subNavList)
         subBar.appendChild(subNav)
 
         var subControls = el('div', 'nn-explorer-subcontrols')
@@ -29852,25 +29860,24 @@ if (typeof window !== 'undefined') {
     if (isMixed) {
       var warnBox = el('div', 'nn-summary-model-warning')
       warnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
-      warnBox.appendChild(doc.createTextNode(' Holds distributed elements (mixed storage)'))
+      warnBox.appendChild(el('span', 'nn-summary-warning-text', 'Holds distributed elements (mixed storage)'))
       card.appendChild(warnBox)
     }
     if (m.lineageWarnings && m.lineageWarnings.total > 0) {
       var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
       lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       lineageWarnBox.appendChild(
-        doc.createTextNode(
-          ' ' +
-            String(m.lineageWarnings.total) +
-            (m.lineageWarnings.total === 1
-              ? ' lineage warning'
-              : ' lineage warnings'),
+        el(
+          'span',
+          'nn-summary-warning-text',
+          String(m.lineageWarnings.total) +
+            (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
         ),
       )
       var queuedCard = queuedAcceptDraftFor(doc, m.id)
       var acceptCardBtn = el(
         'button',
-        'nn-summary-instance-open nn-accept-warnings-btn ml-auto',
+        'nn-summary-instance-open nn-accept-warnings-btn nn-summary-warning-action',
         queuedCard ? 'Acceptance queued' : 'Accept warnings',
       )
       acceptCardBtn.setAttribute('type', 'button')
@@ -30013,6 +30020,17 @@ if (typeof window !== 'undefined') {
       }
     })
     var allDistConceptNames = Object.keys(distConceptByName)
+
+    // A group title is a concept, so it is the concept badge. It sits inside a <summary>, so a
+    // click on it opens the concept and must not also fold the group.
+    function groupConceptBadge(cName) {
+      var holder = el('span', 'nn-summary-group-title')
+      holder.appendChild(conceptBadge(doc, conceptHome(cName), cName, schema))
+      holder.addEventListener('click', function (ev) {
+        ev.preventDefault()
+      })
+      return holder
+    }
 
     // The model a concept belongs to, for its badge address: compact models first,
     // then the bluepriNNt that declares it. A concept has no owning instance.
@@ -30232,7 +30250,7 @@ if (typeof window !== 'undefined') {
         if (rcInstances.length > 0) group.setAttribute('open', '')
 
         var summary = el('summary', 'nn-summary-instance-group-head')
-        summary.appendChild(el('span', 'nn-summary-group-title', rcName))
+        summary.appendChild(groupConceptBadge(rcName))
         summary.appendChild(
           el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance', 'instances')),
         )
@@ -30262,7 +30280,7 @@ if (typeof window !== 'undefined') {
                 )
                 childGroup.setAttribute('open', '')
                 var childSummary = el('summary', 'nn-summary-instance-group-head')
-                childSummary.appendChild(el('span', 'nn-summary-group-title', childCName))
+                childSummary.appendChild(groupConceptBadge(childCName))
                 childSummary.appendChild(
                   el('span', 'nn-summary-group-container', 'container: ' + rcName),
                 )
@@ -30429,7 +30447,7 @@ if (typeof window !== 'undefined') {
     'PNG, JPEG, GIF or WebP image of at most 48 KB. Use the nn-innfo skill and the ' +
     'users blueprint spec; do not edit the console or the tokens by hand.'
 
-  function renderUsersView(doc, meta, model, elements) {
+  function renderUsersView(doc, meta, model, elements, options) {
     var host = doc.getElementById('nn-tab-users')
     if (!host) return
     host.innerHTML = ''
@@ -30472,32 +30490,36 @@ if (typeof window !== 'undefined') {
       host.appendChild(root)
       return
     }
-    var head = el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.')
-    root.appendChild(head)
-    var grid = el('div', 'nn-users-grid')
-    users.forEach(function (u) {
-      var card = el('article', 'nn-users-card')
-      card.setAttribute('data-nn-user', u.username)
-      var avatar = renderAvatar(doc, u, 44)
-      avatar.classList.add('nn-users-card-avatar')
-      card.appendChild(avatar)
-      var body = el('div', 'nn-users-card-body')
-      body.appendChild(el('h4', 'nn-users-card-name', u.name || u.username))
-      body.appendChild(el('p', 'nn-users-card-username', '@' + u.username))
-      var role = el('span', 'nn-users-card-role', u.role || 'member')
-      body.appendChild(role)
-      var stewards = u.stewardOf || []
-      body.appendChild(
-        el(
-          'p',
-          'nn-users-card-hint',
-          stewards.length ? 'Curates: ' + stewards.join(', ') : 'No area declared',
-        ),
-      )
-      card.appendChild(body)
-      grid.appendChild(card)
+    root.appendChild(
+      el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.'),
+    )
+    var listedUsers = {}
+    users.forEach(function (user) {
+      listedUsers[user.username] = true
     })
-    root.appendChild(grid)
+    var userElements = (Array.isArray(elements) ? elements : []).filter(function (element) {
+      var username = String((element && (element.slug || element.id)) || '').trim()
+      return element && element.concept === 'User' && listedUsers[username]
+    })
+    var modelId = String((userElements[0] && userElements[0].modelId) || '')
+    var sheets = el('div', 'nn-users-sheets')
+    root.appendChild(sheets)
+    var userOptions = options || {}
+    mountElementCards(
+      doc,
+      userElements,
+      userOptions.drafts || [],
+      userOptions.refs,
+      userOptions.concepts || [],
+      userOptions.schema || {},
+      userOptions.incomingById || {},
+      null,
+      userOptions.actions,
+      modelId,
+      userOptions.referenceIndex,
+      userOptions.sortState || { key: '', dir: 'asc' },
+      { target: sheets, universe: userElements, query: '' },
+    )
     host.appendChild(root)
   }
 
@@ -35795,7 +35817,16 @@ if (typeof window !== 'undefined') {
     }
     renderMetamodelView(active, schema, matrices, elements)
     renderSummaryView(active, model, schema, meta)
-    renderUsersView(active, meta, model, elements)
+    renderUsersView(active, meta, model, elements, {
+      drafts: state.store.drafts(),
+      refs: refs,
+      concepts: concepts,
+      schema: schema,
+      incomingById: incomingRelationsMap(elements),
+      actions: cardActions,
+      referenceIndex: referenceIndex,
+      sortState: sortState,
+    })
     renderVersionsView(active, meta)
     renderMapView(active, model, schema, meta)
 
