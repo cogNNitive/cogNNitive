@@ -88,6 +88,7 @@ describe('versions at export', () => {
     assert.equal(rows.TestLab.status, 'unlisted')
     assert.equal(rows.TestLab.pinned, 'V_0-1-0')
     assert.deepEqual(rows.TestLab.models, [
+      'TestLab_admin_cases_TestLab',
       'TestLab_coverage_TestLab',
       'TestLab_greeting_TestLab',
       'TestLab_intake_TestLab',

@@ -43,8 +43,13 @@ function domainFiles(): string[] {
   return all
 }
 
+/** Carried copies of published meta specs (iNNfo_V_x-y-z, defiNNition_V_x-y-z) are write-once text, not corpus. */
+const CARRIED_META_SPEC = /(^|[\\/])(iNNfo|defiNNition)_V_\d+-\d+-\d+_NN\.md$/
+
 function testlabFiles(): string[] {
-  return findModelDocuments(join(REPO_ROOT, 'test', 'fixtures', 'testlab'))
+  return findModelDocuments(join(REPO_ROOT, 'test', 'fixtures', 'testlab')).filter(
+    (f) => !CARRIED_META_SPEC.test(f),
+  )
 }
 
 function fullCorpus(): string[] {

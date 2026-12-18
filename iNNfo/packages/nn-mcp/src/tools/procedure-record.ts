@@ -10,12 +10,12 @@ import {
   chooseNext,
   fillSlots,
   formatUtcStamp,
-  guardOf,
   holderOf,
   loadChangeLog,
   parseKnowledge,
   inputSlugOf,
   procedureIdOf,
+  transitionsOf,
   unresolvedSlots,
 } from '@cognnitive/nn-core'
 import type { ChangeItem, RunState, StepRow } from '@cognnitive/nn-core'
@@ -179,7 +179,17 @@ export async function procedureStart(
     return fail('INVALID_ARGUMENT', 'params must be an object of slot values.')
   if (hasLegacyExecutionsDomain(root))
     return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
-  const resolved = await resolveProcedure(root, ref, text(args['path']) ?? '.')
+  const callerArg = args['caller']
+  const callingRun =
+    typeof callerArg === 'string' && callerArg.includes('@')
+      ? await readRun(root, callerArg.split('@')[0])
+      : undefined
+  const resolved = await resolveProcedure(
+    root,
+    ref,
+    text(args['path']) ?? '.',
+    callingRun?.ok ? callingRun.run.procedure : undefined,
+  )
   if (!resolved.ok) return resolved
   const { address, slots, graph } = resolved.procedure
 
@@ -228,7 +238,7 @@ export async function procedureStart(
       { missing: unfilled },
     )
 
-  const procId = procedureIdOf(ref)
+  const procId = resolved.procedure.calledAs ? resolved.procedure.id : procedureIdOf(ref)
   // A run id is a lowercase slug: `Run-Upper` is normalized rather than refused (UP-19).
   const run =
     text(args['run'])?.trim().toLowerCase() ??
@@ -1563,10 +1573,7 @@ function planEngineRun(
         }
       if (mapped && mapped !== 'failed') {
         // A named outcome branches exactly like a human one: it is what the guards test.
-        const targets = def.next.map((to) => ({
-          to,
-          guard: guardOf(f.graph, step, to, f.state.artifacts),
-        }))
+        const targets = transitionsOf(f.graph, step, f.state.artifacts)
         const chosen = chooseNext(targets, mapped, text(args['next']))
         if (!chosen.ok && chosen.reason === 'ambiguous')
           return fail(
@@ -1641,10 +1648,7 @@ function planEngineRun(
       }
     }
     // A step with no declared target never asks for one, so nothing can be ambiguous.
-    const targets = def.next.map((to) => ({
-      to,
-      guard: guardOf(f.graph, step, to, f.state.artifacts),
-    }))
+    const targets = transitionsOf(f.graph, step, f.state.artifacts)
     const chosen = chooseNext(targets, text(args['outcome']), text(args['next']))
     if (!chosen.ok && targets.length > 0)
       return fail(

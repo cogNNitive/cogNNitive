@@ -13,7 +13,7 @@ export { runModelOf, findRetiredRunFields, findRetiredModelFields } from './run.
 export type { LegacyFieldCode, LegacyFieldFinding } from './run.js'
 export { runAttemptsOf } from './attempts.js'
 export { chooseNext, holds, UNSTARTED_STEP_STATUSES } from './transitions.js'
-export { guardOf } from './fold.js'
+export { transitionsOf } from './fold.js'
 export type { TargetChoice } from './transitions.js'
 export {
   crashProbe,

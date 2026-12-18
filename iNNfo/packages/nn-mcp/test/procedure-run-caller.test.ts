@@ -163,9 +163,10 @@ describe('the caller never changes after the start', () => {
     for (const result of [finished, ok(await procedureState(root, { run: 'r1' }))]) {
       const message = String(result['handoff_message'])
       expect(message).toContain('parent-1@draft')
-      expect(message).toContain(
-        'focus=parent-1&concept=Procedure%20Run&element=parent-1%40parent-1&step=draft',
-      )
+      // `draft` is an agent's step: the message tells the agent to complete it, with no link
+      // for a person to follow.
+      expect(message).toContain('procedure_record')
+      expect(message).not.toContain('focus=parent-1')
       // It is a pointer, not a person's turn: no step of this run is waiting for anyone.
       expect(Object.hasOwn(result, 'person_turn')).toBe(false)
     }

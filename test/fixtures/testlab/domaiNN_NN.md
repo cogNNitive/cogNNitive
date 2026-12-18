@@ -60,22 +60,29 @@ status:: active
 author:: TestLab crew
 Procedure call family: one procedure whose steps call three sibling procedures (guided verification, review proposal pipeline, cycle retry), the hierarchy the Graph and Tree tabs draw.
 
+## NN Models: TestLab Administrative Case Files
+path:: kNNowledge/TestLab_admin_cases_TestLab_NN.md
+template:: testlab
+status:: active
+author:: TestLab crew
+The case files a person fills in during the administrative scenarios: invoice facts, the supplier decision and travel evidence.
+
 ## NN Models: Process Supplier Invoice
-path:: kNNowledge/TestLab_admin_handover_procedures_NN.md
+path:: procedures/TestLab_admin_handover_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Invoice case INV-2026-0417 and its nested agent/person handovers.
 
 ## NN Models: Prepare Travel Expense
-path:: kNNowledge/TestLab_admin_travel_procedures_NN.md
+path:: procedures/TestLab_admin_travel_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Travel case TRV-2026-118 and its nested policy, evidence, reconciliation, and approval handovers.
 
 ## NN Models: Fulfil Purchase Request
-path:: kNNowledge/TestLab_admin_purchase_procedures_NN.md
+path:: procedures/TestLab_admin_purchase_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
@@ -147,70 +154,70 @@ author:: TestLab crew
 The Template element that makes templates/greeting_template.md renderable.
 
 ## NN Models: Intake Invoice
-path:: kNNowledge/TestLab_sub_intake_invoice_procedures_NN.md
+path:: procedures/TestLab_sub_intake_invoice_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Reconcile Invoice
-path:: kNNowledge/TestLab_sub_reconcile_invoice_procedures_NN.md
+path:: procedures/TestLab_sub_reconcile_invoice_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Approve Invoice
-path:: kNNowledge/TestLab_sub_approve_invoice_procedures_NN.md
+path:: procedures/TestLab_sub_approve_invoice_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Check Travel Policy
-path:: kNNowledge/TestLab_sub_check_travel_policy_procedures_NN.md
+path:: procedures/TestLab_sub_check_travel_policy_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Collect Travel Evidence
-path:: kNNowledge/TestLab_sub_collect_travel_evidence_procedures_NN.md
+path:: procedures/TestLab_sub_collect_travel_evidence_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Reconcile Travel
-path:: kNNowledge/TestLab_sub_reconcile_travel_procedures_NN.md
+path:: procedures/TestLab_sub_reconcile_travel_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Approve Travel
-path:: kNNowledge/TestLab_sub_approve_travel_procedures_NN.md
+path:: procedures/TestLab_sub_approve_travel_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Compare Purchase Quotes
-path:: kNNowledge/TestLab_sub_compare_purchase_quotes_procedures_NN.md
+path:: procedures/TestLab_sub_compare_purchase_quotes_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Draft Purchase
-path:: kNNowledge/TestLab_sub_draft_purchase_procedures_NN.md
+path:: procedures/TestLab_sub_draft_purchase_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
 Nested administrative simulation procedure.
 
 ## NN Models: Approve Purchase
-path:: kNNowledge/TestLab_sub_approve_purchase_procedures_NN.md
+path:: procedures/TestLab_sub_approve_purchase_procedures_NN.md
 template:: procedures
 status:: active
 author:: TestLab crew
