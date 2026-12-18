@@ -924,13 +924,13 @@
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Copy it and attach the console file to your AI agent.',
+    unsentHelp: 'Only in your browser until you press Copy in the top bar.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you copy it and attach the console file to your AI agent.',
+      'It lives only in this console until you press Copy in the top bar and hand it to your AI agent.',
     exportFlow:
-      'Copy the changes to your clipboard, then paste them into your AI agent. Save this console file and attach it to the conversation so the agent can apply the changes and report anything it skips.',
+      'Press the Copy button: it copies your changes and saves this console file. Paste the changes into your AI agent and attach the saved file so it can apply them and report anything it skips.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
@@ -2445,6 +2445,20 @@
     })
   }
 
+  /** The fields of a Step Request draft (`kind: 'new'`, concept `Step Request`), or null. */
+  function stepRequestOfDraft(d) {
+    if (!d || d.kind !== 'new' || d.concept !== 'Step Request') return null
+    var raw = d.proposed
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw)
+      } catch (_) {
+        return null
+      }
+    }
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null
+  }
+
   /** Human-language title for a change op (provisional copy, [P]). */
   function cardTitle(op, entry) {
     var e = entry || {}
@@ -2575,9 +2589,20 @@
           push('params', JSON.stringify(e.params))
         return fields
       }
-      // One scalar row carries the edit: `4 -> 6` reads better than two rows.
-      push('value', cardDiff(op, e))
-      push('concept', e.concept)
+      // A Step Request is a person's answer on a run's step: its rows say which run, which
+      // step and what was decided, never the request's own id.
+      var request = stepRequestOfDraft(e)
+      if (request) {
+        push('run', e.knowledge_id)
+        push('step', request.step)
+        push('action', request.action)
+        push('outcome', request.requested_outcome)
+        push('note', request.requested_value)
+      } else {
+        // One scalar row carries the edit: `4 -> 6` reads better than two rows.
+        push('value', cardDiff(op, e))
+        push('concept', e.concept)
+      }
     } else {
       push('op', op)
       push('target', e.target)
@@ -2845,7 +2870,9 @@
             modelId: opts.modelId || opts.model || d.model || (el && el.modelId),
             // Resolve the element's display name once, here: the title is the
             // sheet's name and the only place the reviewer reads it.
-            title: cardTitle(op, Object.assign({}, d, { element: elementName })),
+            title:
+              (typeof opts.titleOf === 'function' && opts.titleOf(d)) ||
+              cardTitle(op, Object.assign({}, d, { element: elementName })),
             stateKind: 'unsent',
             elementId: d.element_id || elementName,
             onDiscard: typeof opts.onDelete === 'function' ? opts.onDelete : null,
@@ -6506,6 +6533,7 @@
     ElementPreview: ElementPreview,
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
+    stepRequestOfDraft: stepRequestOfDraft,
     ChangeHistory: ChangeHistory,
     ledgerEntryOf: ledgerEntryOf,
     changeUnitsOf: changeUnitsOf,

@@ -148,9 +148,18 @@ describe('one Send action for review and export', () => {
         },
       ]
       const { document, res, dom } = bootConsole({ ...withNavbar(), model })
-      const modal = openReview(document)
-      const revert = modal.querySelector('[data-nn="revert"]')
-      assert.ok(revert, 'history exposes Revert')
+      // The applied history, and Revert with it, is the Changes tab's: the copy dialog lists
+      // only what is about to be copied.
+      assert.equal(
+        openReview(document).querySelector('[data-nn="revert"]'),
+        null,
+        'the copy dialog carries no applied history',
+      )
+      document.getElementById('nn-feedback-modal').querySelector('[data-nn="close"]').click()
+      document.body.insertAdjacentHTML('beforeend', '<div id="nn-tab-review"></div>')
+      nnConsole.renderReviewTab(document, res.state, { needs: [] }, () => res.state.refreshUi())
+      const revert = document.querySelector('#nn-tab-review [data-nn="revert"]')
+      assert.ok(revert, 'the Changes tab history exposes Revert')
       revert.click()
       const [draft] = res.state.store.drafts()
       assert.equal(draft.original, field === 'description' ? 'Car.' : 'Interceptor')
@@ -163,11 +172,11 @@ describe('one Send action for review and export', () => {
         model.elements[0][field === 'description' ? field : 'name'],
         field === 'description' ? 'Car.' : 'Ecto-1',
       )
+      assert.match(menuButton(document).textContent, /Copy 1 change/)
       assert.match(
-        document.querySelector('[data-nn-tab-value=\"review\"]').textContent,
+        openReview(document).querySelector('[data-nn-tab-value="review"]').textContent,
         /Review what you copy\D+1/,
       )
-      assert.match(menuButton(document).textContent, /Copy 1 change/)
       dom.window.close()
     })
   }
@@ -323,7 +332,7 @@ describe('unsent work is a durable signal, not a toast', () => {
 })
 
 describe('the clipboard fallback stays the fallback', () => {
-  it('copies the agent prompt from the menu, never from the header', () => {
+  it('copies the agent prompt from the menu, never from the header', async () => {
     const { document, res, dom } = bootConsole(withNavbar())
     // After boot: the helper installs the jsdom store that `getReviewerName` reads.
     nnConsole.setReviewerName('Egon Spengler')
@@ -341,8 +350,10 @@ describe('the clipboard fallback stays the fallback', () => {
 
     document.execCommand = () => true
     openMenu(document)
+    assert.equal(document.querySelector('[data-nn="toast"]'), null, 'nothing is copied by opening')
     menuCopy.click()
-    assert.match(document.querySelector('[data-nn="copy-success"]').textContent, /copied/i)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.match(document.querySelector('[data-nn="toast"]').textContent, /copied/i)
     dom.window.close()
   })
 

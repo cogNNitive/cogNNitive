@@ -685,6 +685,52 @@
     return node
   }
 
+  /** The elements of a payload by id, by slug and by the bare id after `<model>@`. */
+  function indexElementsById(elements) {
+    var byId = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (el) {
+      if (!el) return
+      if (el.id) byId[el.id] = el
+      if (el.slug && !byId[el.slug]) byId[el.slug] = el
+      if (typeof el.id === 'string') {
+        var at = el.id.indexOf('@')
+        if (at !== -1) {
+          var bare = el.id.slice(at + 1)
+          if (!byId[bare]) byId[bare] = el
+        }
+      }
+    })
+    return byId
+  }
+
+  /**
+   * Drop the drafts the console can already see were settled: a field draft whose value now
+   * equals the element's current value, or an empty proposed value on a field the element no
+   * longer has, and a run request the agent already imported (the run, its request row or its
+   * handoff is in the payload). Every other draft stays Unsent until the reviewer discards it.
+   * Boot calls it before the header paints, so the pending count is right on the first frame.
+   */
+  function purgeSettledDrafts(store, elements, runs) {
+    if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
+      return
+    }
+    var elementsById = indexElementsById(elements)
+    var runsById = {}
+    ;(Array.isArray(runs) ? runs : []).forEach(function (r) {
+      if (r && r.id) runsById[r.id] = r
+    })
+    var ids = store
+      .drafts()
+      .filter(function (d) {
+        return isAlreadyApplied(d, elementsById) || isAlreadyImported(d, runsById)
+      })
+      .map(function (d) {
+        return d && d.id
+      })
+      .filter(Boolean)
+    if (ids.length) store.clearDrafts(ids)
+  }
+
   function createReviewController(doc, opts) {
     var options = isObject(opts) ? opts : {}
     var meta = isObject(options.meta) ? options.meta : {}
@@ -2067,22 +2113,7 @@
     // proposed value on a field the element no longer has, and a run request the agent
     // already imported (the run, its request row or its handoff is in the payload).
     // Every other draft stays Unsent until the reviewer discards it.
-    function purgeAppliedDrafts() {
-      if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
-        return
-      }
-      var ids = store
-        .drafts()
-        .filter(function (d) {
-          return isAlreadyApplied(d, elementsById) || isAlreadyImported(d, runsById)
-        })
-        .map(function (d) {
-          return d && d.id
-        })
-        .filter(Boolean)
-      if (ids.length) store.clearDrafts(ids)
-    }
-    purgeAppliedDrafts()
+    purgeSettledDrafts(store, elements, options.runs)
 
     /* no review-mode toggle: there is no mode */
     if (doc.addEventListener) doc.addEventListener('nn:rendered', onRendered)
@@ -2120,6 +2151,7 @@
     isTargetChanged: isTargetChanged,
     isAlreadyApplied: isAlreadyApplied,
     isAlreadyImported: isAlreadyImported,
+    purgeSettledDrafts: purgeSettledDrafts,
     progressByConcept: progressByConcept,
     canReview: canReview,
     flattenCitations: flattenCitations,

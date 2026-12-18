@@ -770,11 +770,69 @@
     followedCall = file && runId && stepSlug ? { file: file, caller: runId + '@' + stepSlug } : null
   }
 
-  /** The caller to put on a run requested for `file`, or undefined; it is used once. */
+  /** The caller held in page memory for a run requested for `file`, or undefined; used once. */
   function takeFollowedCall(file) {
     var held = followedCall
     followedCall = null
     return held && held.file === file ? held.caller : undefined
+  }
+
+  /** `#<address>?k=v&…` as `{ address, params }`; the legacy `#navigator&k=v` form too. */
+  function splitNavigatorHash(hash, doc) {
+    var raw = String(hash || '').replace(/^#/, '')
+    var q = raw.indexOf('?')
+    var amp = raw.indexOf('&')
+    var split = q !== -1 ? q : amp
+    var host = (doc && doc.defaultView) || GLOBAL
+    var Params = host.URLSearchParams || GLOBAL.URLSearchParams
+    return {
+      address: split === -1 ? raw : raw.slice(0, split),
+      params: new Params(split === -1 ? '' : raw.slice(split + 1)),
+    }
+  }
+
+  /**
+   * The `<run-id>@<step-slug>` a page address names when that step of that run, in this
+   * payload, calls the procedure of `file`; otherwise undefined. A guess is never returned:
+   * the run, the step and the call must all be there.
+   */
+  function callerNamedByHash(doc, model, hash, file) {
+    var at = splitNavigatorHash(hash, doc)
+    var stepSlug = at.params.get('step')
+    if (!stepSlug) return undefined
+    var runId = at.params.get('run') || ''
+    if (!runId) {
+      var elements = (model && Array.isArray(model.elements) && model.elements) || []
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i]
+        if (!el || el.concept !== 'Procedure Run') continue
+        if (String(el.id) === at.address || String(el.modelId || '') + '@' + String(el.id) === at.address) {
+          runId = String(el.slug || '')
+          break
+        }
+      }
+    }
+    var found = runId ? runInPayload(model, runId) : null
+    var step = found && found.entry.graph && found.entry.graph.steps && found.entry.graph.steps[stepSlug]
+    if (!step || !step.call) return undefined
+    var called = procedureEntryForCall(model.procedureGraphs, step.call, found.entry.file)
+    return called && called.file === file ? runId + '@' + stepSlug : undefined
+  }
+
+  /**
+   * The caller to put on a run requested for `file`: the Calls chip followed in this page
+   * lifetime, or else the calling step the page address still names. The address survives a
+   * reload and the procedure modal, which the chip click held in memory does not: it is either
+   * the `from=` of the called procedure's address, or the address of the calling step itself
+   * when the called procedure opens over it.
+   */
+  function callerForRun(doc, model, file) {
+    var held = takeFollowedCall(file)
+    if (held) return held
+    var hash = doc && doc.location ? doc.location.hash : ''
+    if (!hash) return undefined
+    var from = splitNavigatorHash(hash, doc).params.get('from')
+    return (from && callerNamedByHash(doc, model, from, file)) || callerNamedByHash(doc, model, hash, file)
   }
 
   /**
@@ -2657,7 +2715,7 @@
           // The draft names the procedure the way `procedure_start` resolves it: a
           // domain-relative document path. The bare file stem (the deliverable's own name) is
           // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
-          var startCaller = takeFollowedCall(active.file)
+          var startCaller = callerForRun(document, model, active.file)
           store.propose({
             kind: 'run_start',
             procedure: active.file,
@@ -3654,8 +3712,7 @@
           'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to the people responsible for this domain before the agent or processor continues. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
-      var lead =
-        'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
+      var lead = 'Your human task is complete.'
       var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes')
       reviewLink.href = '#send-changes'
       reviewLink.setAttribute('data-proc-preview-send-link', '')
@@ -3961,7 +4018,7 @@
           make(
             'li',
             null,
-            'Use "Send" in the header to put your answer and your choice in the console file.',
+            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
           ),
         )
         steps.appendChild(
@@ -4001,7 +4058,7 @@
           make(
             'li',
             null,
-            'Use "Send" in the header to put your answer and your choice in the console file.',
+            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
           ),
         )
         agentSteps.appendChild(
@@ -4683,7 +4740,7 @@
       var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
       if (waiting) {
         var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Press Send to send it.'
+          ? 'Your answer on this step is not sent yet. Press Copy in the top bar to hand it to your AI agent.'
           : 'Waiting for the agent: a "' +
             waiting.action +
             '" request on this step is pending. It acts on procedure_record.'
@@ -5679,6 +5736,33 @@
     return n
   }
 
+  /**
+   * What a run of this procedure needs to start: its slots (the header's, plus any the graph
+   * names) as `slots`, the defaults they already have as `params`, and `missing`, the
+   * required ones nobody has a value for yet.
+   */
+  function startValuesOf(entry) {
+    var slots = Array.isArray(entry && entry.slots) ? entry.slots.slice() : []
+    ;((entry && entry.graph && entry.graph.slots) || []).forEach(function (name) {
+      if (
+        name !== 'run' &&
+        !slots.some(function (slot) {
+          return slot && slot.name === name
+        })
+      ) {
+        slots.push({ name: name, kind: 'value', required: true })
+      }
+    })
+    var params = {}
+    slots.forEach(function (slot) {
+      if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
+    })
+    var missing = slots.filter(function (slot) {
+      return slot && slot.required && slot.default === undefined
+    })
+    return { slots: slots, params: params, missing: missing }
+  }
+
   function sheetProcedurePath(file) {
     var s = String(file || '')
     var path = s.replace(/^.*?(?=procedures\/)/, '')
@@ -6491,20 +6575,10 @@
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
-      var caller = takeFollowedCall(file)
-      var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
-      ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
-        if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
-          slots.push({ name: name, kind: 'value', required: true })
-        }
-      })
-      var missingSlots = slots.filter(function (slot) {
-        return slot && slot.required && slot.default === undefined
-      })
-      var params = {}
-      slots.forEach(function (slot) {
-        if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
-      })
+      var caller = callerForRun(doc, model, file)
+      var start = startValuesOf(entry)
+      var missingSlots = start.missing
+      var params = start.params
       if (missingSlots.length) {
         var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-start-dialog')
         dialog.setAttribute('data-proc-sheet-start', '')
@@ -6576,7 +6650,7 @@
           taskText || 'Follow the task definition in the procedure.',
           'Use the run_start request and its supplied values from the changeset, then carry out this task and record the result in the run.',
         ].join('\n\n')
-        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested. Copy the prompt below and provide it to your AI agent, together with the pending changeset.' })
+        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested.' })
       }
     }
 
@@ -6944,6 +7018,22 @@
         if (all[i].status === 'pending' && all[i].step === stepSlug) return all[i]
       }
       return null
+    }
+
+    /**
+     * The newest request made on this step when the runner refused it (rejected, or found out
+     * of date), or null. A request made after it, recorded or still a draft, replaces it: the
+     * person has already answered again.
+     */
+    function lastRefusedRequestOn(stepSlug) {
+      if (!run || !stepSlug) return null
+      var onStep = recordedRequestsOf(run)
+        .concat(draftRequestsFor(allDrafts(), run.id))
+        .filter(function (r) {
+          return r.step === stepSlug
+        })
+      var last = onStep[onStep.length - 1]
+      return last && (last.status === 'rejected' || last.status === 'stale') ? last : null
     }
 
     function nextRequestIdForRun() {
@@ -7517,7 +7607,7 @@
         what +
         ' recorded as a draft' +
         (edits ? ', together with ' + edits + (edits === 1 ? ' field edit' : ' field edits') : '') +
-        '. Press Send in the top menu to send it.'
+        '. Press Copy in the top bar to hand it to your AI agent.'
       )
     }
 
@@ -7537,6 +7627,25 @@
 
       var box = makeNode(doc, 'section', 'exec-step-card ptv-response-card')
       box.setAttribute('data-proc-step-response', slug)
+
+      var refused = waitingReq ? null : lastRefusedRequestOn(slug)
+      if (refused) {
+        var refusal = makeNode(
+          doc,
+          'div',
+          'proc-action-error ptv-rejected',
+          (refused.status === 'stale'
+            ? 'Your answer on this step was out of date and was not applied'
+            : 'Your answer on this step was not accepted') +
+            (refused.outcome ? ' (' + refused.outcome + ')' : '') +
+            ': ' +
+            (refused.reason || 'no reason was recorded') +
+            '. Answer it again below.',
+        )
+        refusal.setAttribute('data-proc-rejected', refused.id)
+        refusal.setAttribute('role', 'alert')
+        box.appendChild(refusal)
+      }
 
       if (waitingReq) {
         var msg = waitingReq.isDraft
@@ -7751,6 +7860,10 @@
       }
 
       var primary = makeNode(doc, 'div', 'proc-branches')
+      // A human step that hands its work to another procedure leads with running it: "Mark as
+      // done" is the way out once that run exists, so it waits second until then.
+      var callCta = completes && !choices.length ? calledRunButton(step, slug, err) : null
+      if (callCta) primary.appendChild(callCta)
       if (completes && choices.length > 0) {
         choices.forEach(function (c) {
           var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
@@ -7768,7 +7881,7 @@
         var doneBtn = makeNode(
           doc,
           'button',
-          'proc-action proc-branch-choice',
+          'proc-action proc-branch-choice' + (callCta ? ' proc-action-secondary' : ''),
           SHEET_ACTION_LABELS.complete,
         )
         doneBtn.type = 'button'
@@ -7851,6 +7964,58 @@
       return !!fillsCtl
     }
 
+    /**
+     * "Run <called procedure>" for a human step that calls one and has no run of it yet, or
+     * null. It asks for the run with this run and step as its caller; a procedure that needs
+     * values nobody gave is opened instead, on its own Run button, which carries the caller.
+     */
+    function calledRunButton(step, slug, errorEl) {
+      if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
+      var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
+      if (!called) return null
+      var address = String(run.id) + '@' + slug
+      if (runsCalledFrom(model, run.id, slug).length) return null
+      var asked = allDrafts().some(function (d) {
+        return d && d.kind === 'run_start' && d.caller === address
+      })
+      if (asked) return null
+      var procEl = findElementForProcedure(model, called)
+      var btn = makeNode(
+        doc,
+        'button',
+        'proc-action proc-branch-choice proc-call-run',
+        'Run ' + ((procEl && procEl.name) || called.title || step.call),
+      )
+      btn.type = 'button'
+      btn.setAttribute('data-proc-call-run', called.file)
+      btn.title = 'Run the procedure this step calls, then come back to mark the step as done'
+      btn.addEventListener('click', function () {
+        var start = startValuesOf(called)
+        if (start.missing.length) {
+          rememberFollowedCall(called.file, run.id, slug)
+          if (procEl) navigateToElementInConsole(doc, model, procEl)
+          return
+        }
+        try {
+          store.propose({
+            kind: 'run_start',
+            procedure: sheetProcedurePath(called.file),
+            params: start.params,
+            run: 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12),
+            caller: address,
+          })
+          actionError = ''
+        } catch (err) {
+          actionError =
+            'Could not request the run: ' + (err && err.message ? err.message : String(err))
+          if (errorEl) errorEl.textContent = actionError
+          return
+        }
+        render()
+      })
+      return btn
+    }
+
     /** A completed called run: the way back to the step that called it. */
     function renderReturnToCaller(target, state) {
       var caller = run && run.caller
@@ -7910,8 +8075,7 @@
         sendTo.setAttribute('data-proc-send-open', draft.choice)
         sendTo.addEventListener('click', function () {
           openSendHandoff(doc, host, {
-            lead:
-              'Your choice is recorded in this console. Copy or download the changeset and hand it to your AI assistant so the choice is registered and the run can be closed.',
+            lead: 'Your choice is recorded in this console.',
           })
         })
         box.appendChild(sendTo)

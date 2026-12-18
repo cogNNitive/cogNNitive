@@ -1075,7 +1075,7 @@ describe('procedure runner UX (standalone console)', () => {
       assert.ok(isOpen(modal), 'the guidance is open')
       assert.equal(modal.getAttribute('aria-modal'), 'true')
       assert.ok(modal.getAttribute('aria-labelledby'), 'it is labelled by its title')
-      assert.match(modal.textContent, /Use "Send" in the header/)
+      assert.match(modal.textContent, /Press Copy in the top bar/)
       assert.match(modal.textContent, /administrator/i)
       assert.match(modal.textContent, /send or share the saved HTML file/i)
       assert.equal(modal.querySelector('[data-proc-handoff-copy]'), null, 'no prompt to copy here')
