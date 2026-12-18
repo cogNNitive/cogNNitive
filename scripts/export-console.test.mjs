@@ -17,6 +17,7 @@ import {
 } from './export-console.mjs'
 import { createHash } from 'node:crypto'
 import { withDecodedModel } from './lib/console-fixture-freshness.js'
+import { createRequire } from 'node:module'
 
 /**
  * The nn-model slot of an exported page as `[whole, jsonText]` (the shape of a regex
@@ -29,6 +30,11 @@ function modelSlotMatch(html) {
 
 const execFileAsync = promisify(execFile)
 const here = dirname(fileURLToPath(import.meta.url))
+// The browser builds the `Change` units from the embedded ledger at decode; a test reads
+// them through that same expansion.
+const nnUI = createRequire(import.meta.url)(
+  join(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console', 'ui-kit.js'),
+)
 const scriptPath = resolve(here, 'export-console.mjs')
 
 function computeHash(str) {
@@ -1758,15 +1764,20 @@ notes:: "note ${n}"
       slot.meta.models.some((m) => m.filePath === '<changes>'),
       'the Changes model is materialized',
     )
-    assert.equal(slot.elements.filter((e) => e.modelId === 'changes').length, 3)
-    assert.ok(
-      slot.elements.filter((e) => e.modelId === 'changes').every((e) => e.blueprint === 'changes'),
-    )
     assert.equal(
-      slot.elements.find((e) => e.modelId === 'changes').scope,
-      slot.meta.models.find((m) => m.id === 'changes').structure ? 'structure' : 'content',
+      slot.elements.some((e) => e.modelId === 'changes'),
+      false,
+      'each change ships once, in the ledger',
     )
     assert.equal(slot.elements.find((e) => e.slug === 'enterprise').changeRefs.length, 3)
+    const decoded = nnUI.expandLedger(slot)
+    const units = decoded.elements.filter((e) => e.modelId === 'changes')
+    assert.equal(units.length, 3)
+    assert.ok(units.every((e) => e.blueprint === 'changes'))
+    assert.equal(
+      units[0].scope,
+      slot.meta.models.find((m) => m.id === 'changes').structure ? 'structure' : 'content',
+    )
     assert.doesNotMatch(html, /nn-changes-omitted/)
   })
 
@@ -1777,9 +1788,9 @@ notes:: "note ${n}"
       `\n## NN Change: c-01\nop:: set_fields\ntarget:: business@enterprise\nfrom:: {"tier":"basic"}\nto:: {"tier":"gold","owner":"Ana"}\nevidence:: decision\n`
     await writeFile(join(root, 'changes', 'c1_changes_NN.md'), cs, 'utf-8')
     const { slot } = await exportDomain()
-    const record = slot.elements.find(
-      (e) => e.modelId === 'changes' && e.fields.op === 'set_fields',
-    )
+    const record = nnUI
+      .expandLedger(slot)
+      .elements.find((e) => e.modelId === 'changes' && e.fields.op === 'set_fields')
     assert.ok(record, 'the set_fields change is materialized')
     assert.equal(record.fields.to, undefined, 'no raw JSON to field')
     assert.equal(record.fields.from, undefined, 'no raw JSON from field')

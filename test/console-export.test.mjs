@@ -17,6 +17,7 @@ import {
 } from '../scripts/lib/console-fixture-freshness.js'
 import { CONSOLE_SIZE_BUDGET } from '../scripts/console-views.mjs'
 import { JSDOM } from 'jsdom'
+import { createRequire } from 'node:module'
 import {
   CONSOLE_MODEL_SLOT_TYPE,
   decodedModelTextOf,
@@ -31,6 +32,11 @@ import {
 
 const execFileAsync = promisify(execFile)
 const here = dirname(fileURLToPath(import.meta.url))
+// The browser builds the `Change` units from the embedded ledger at decode; a test reads
+// them through that same expansion.
+const nnUI = createRequire(import.meta.url)(
+  join(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console', 'ui-kit.js'),
+)
 const scriptPath = resolve(here, '..', 'scripts', 'export-console.mjs')
 
 /**
@@ -1187,9 +1193,14 @@ scenarioMonths:: 12
       )
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const slot = await modelSlot()
-      const changeEl = slot.elements.find(
-        (el) => el.concept === 'Change' && String(el.location).includes('c-01'),
+      assert.equal(
+        slot.elements.some((el) => el.concept === 'Change'),
+        false,
+        'the payload carries each change once, in the ledger',
       )
+      const changeEl = nnUI
+        .expandLedger(slot)
+        .elements.find((el) => el.concept === 'Change' && String(el.location).includes('c-01'))
       assert.ok(changeEl, 'the changes collection embeds the Change element')
       assert.equal(changeEl.fields.reviewer, 'lucas')
       assert.equal(changeEl.fields.origin, 'console')
@@ -1208,7 +1219,7 @@ scenarioMonths:: 12
         'utf-8',
       )
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
-      const slot = await modelSlot()
+      const slot = nnUI.expandLedger(await modelSlot())
       const changeEl = slot.elements.find(
         (el) => el.concept === 'Change' && String(el.location).includes('c-02'),
       )
@@ -1433,13 +1444,9 @@ scenarioMonths:: 12
       )
       const raw = await readFile(domainFile(), 'utf-8')
       const slot = modelOf(raw)
-      const cites = [
-        slot.elements.find((e) => e.slug === 'big').citations.sources[0],
-        ...slot.elements
-          .filter((e) => e.concept === 'Change')
-          .map((e) => e.citations?.evidence?.[0]),
-      ]
-      assert.equal(cites.length, 2, 'the element citation and the change evidence both resolve')
+      // The change evidence ships as its ledger cell only: the browser turns it into a link.
+      assert.equal(slot.changes[0].changes[0].evidence, 'sources/data.csv@row-1')
+      const cites = [slot.elements.find((e) => e.slug === 'big').citations.sources[0]]
       for (const cite of cites) {
         assert.equal(JSON.stringify(cite).includes(SECRET), false, 'no cell of the source ships')
         assert.equal(cite.path, 'sources/data.csv')

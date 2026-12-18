@@ -22,6 +22,16 @@ The rule that decides which change targets which element (element slug, id or na
 - WHEN the domain console is exported
 - THEN each element's `changeRefs` MUST name exactly the changes whose unit address targets that element in its own model, and a change MUST NOT be referenced by an element of another model
 
+### Requirement: Each change is embedded once
+The console export MUST NOT embed the `Change` units of the `changes` collection as payload elements; the payload MUST carry each change once, in the `changes` ledger, plus the `changes` model summary in `meta.models`.
+The console MUST build one `Change` unit per ledger change at decode, with the fields, identity (`<batch>#<change id>`), location and collection membership the export gave it before, and the decode MUST be idempotent: a model expanded twice holds one unit per change.
+A unit's `evidence` citation MUST be built in the browser from the ledger cell, as the Changes tab builds it, and is not checked for existence; the existence of change evidence stays with `check_domain`.
+
+#### Scenario: The ledger is not copied into the elements
+- GIVEN a domaiNN whose ledger holds 3,324 changes
+- WHEN the domain console is exported
+- THEN the payload elements MUST hold no `Change` unit, and the console opened on it MUST list 3,324 `Change` units in the `changes` collection, the same ones the ledger holds
+
 ### Requirement: Citations carry no source content
 The console export MUST NOT read the content of a cited source file to build a citation, for a change's `evidence` and for an element citation field alike; a citation in the payload MUST carry only its path, its anchor, whether the file exists and, when a recorded `move_source` relocated it, the path it was cited under.
 The payload MUST NOT carry a citation `excerpt`, `truncated` flag, `sha256`, `media_sha256`, `version`, or an origin or author read from the cited file.

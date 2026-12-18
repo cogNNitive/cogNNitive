@@ -2898,6 +2898,152 @@
     })
   }
 
+  // A 16-hex content hash computed synchronously. A Change unit is derived from the
+  // ledger at decode, never edited and never sent back, so the only reader of its hash is
+  // the "reviewed, then changed" filter; it needs a stable fingerprint, not the server's
+  // SHA-256 (which `crypto.subtle` could only give asynchronously).
+  function canonicalJson(value) {
+    if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']'
+    if (value && typeof value === 'object') {
+      return (
+        '{' +
+        Object.keys(value)
+          .sort()
+          .map(function (k) {
+            return JSON.stringify(k) + ':' + canonicalJson(value[k])
+          })
+          .join(',') +
+        '}'
+      )
+    }
+    return JSON.stringify(value === undefined ? null : value)
+  }
+
+  function fingerprint(text) {
+    var h1 = 0x811c9dc5
+    var h2 = 0x01000193 ^ 0x9e3779b9
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charCodeAt(i)
+      h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0
+      h2 = Math.imul(h2 ^ ch, 0x5bd1e995) >>> 0
+    }
+    return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8)
+  }
+
+  /**
+   * The `Change` units of the `changes` collection, one per change of the embedded
+   * ledger, built from the ledger itself: the payload carries each change once (in
+   * `model.changes`), never a second copy as elements. `model.changes` is sorted newest
+   * first by path, so the units come out in the order the ledger gives them.
+   */
+  function changeUnitsOf(model) {
+    var ledger = model && Array.isArray(model.changes) ? model.changes : []
+    var meta = model && model.meta && typeof model.meta === 'object' ? model.meta : {}
+    var models = Array.isArray(meta.models) ? meta.models : []
+    var summary = null
+    for (var m = 0; m < models.length; m++) {
+      if (models[m] && models[m].id === 'changes') summary = models[m]
+    }
+    if (!summary) return []
+    var units = []
+    ledger.forEach(function (cs) {
+      var file = String((cs && cs.path) || '').split('/').pop() || ''
+      var batch = file.replace(/\.[^/.]+$/, '')
+      var items = cs && Array.isArray(cs.changes) ? cs.changes : []
+      items.forEach(function (c) {
+        if (!c || typeof c !== 'object') return
+        var id = batch + '#' + c.id
+        var name = c.op + ' ' + c.target
+        var description = c.notes || ''
+        var fields = { op: c.op, target: c.target }
+        ;['from', 'to'].forEach(function (key) {
+          if (c[key] === undefined) return
+          var payload = null
+          if (c.op === 'set_fields' && typeof c[key] === 'string') {
+            try {
+              var parsed = JSON.parse(c[key])
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed
+            } catch (e) {
+              payload = null
+            }
+          }
+          if (!payload) fields[key] = c[key]
+          else
+            Object.keys(payload).forEach(function (field) {
+              fields[key + '.' + field] = String(payload[field])
+            })
+        })
+        if (c.author) fields.author = c.author
+        if (c.blueprint_name) fields.blueprint_name = c.blueprint_name
+        if (c.status) fields.status = c.status
+        if (cs.reviewer) fields.reviewer = cs.reviewer
+        if (cs.origin) fields.origin = cs.origin
+        if (cs.run) fields.run = cs.run
+        if (c.evidence) fields.evidence = c.evidence
+        if (c.applied_at) fields.applied_at = c.applied_at
+        var unit = {
+          id: id,
+          slug: id,
+          concept: 'Change',
+          name: name,
+          description: description,
+          fields: fields,
+          markers: {},
+          hash: fingerprint(
+            canonicalJson({ concept: 'Change', description: description, fields: fields, name: name }),
+          ),
+          modelId: 'changes',
+          modelTitle: summary.title || 'Changes',
+          modelFile: '<changes>',
+          modelDir: 'changes',
+          ownership: 'derived',
+          location: batch + '@## NN Change: ' + c.id,
+          scope: summary.structure ? 'structure' : 'content',
+        }
+        if (summary.blueprint) unit.blueprint = summary.blueprint
+        if (c.evidence) {
+          var cite = citationOfEvidence(c.evidence, 'evidence', c.id)
+          delete cite.field
+          unit.citations = { evidence: [cite] }
+        }
+        units.push(unit)
+      })
+    })
+    return units
+  }
+
+  /**
+   * What the decoded payload gains from its ledger, once, before anything reads it: each
+   * element's `changeRefs` expand to the history its card and modal show, and the
+   * `changes` collection gets its `Change` units. Both are built from `model.changes`,
+   * the one copy of the ledger the payload carries. Safe to run twice.
+   */
+  function expandLedger(model) {
+    if (!model || typeof model !== 'object') return model
+    var ledger = Array.isArray(model.changes) ? model.changes : []
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    elements.forEach(function (el) {
+      if (!el || !Array.isArray(el.changeRefs)) return
+      var history = []
+      el.changeRefs.forEach(function (ref) {
+        var cs = ledger[ref[0]]
+        var change = cs && Array.isArray(cs.changes) ? cs.changes[ref[1]] : null
+        if (change) history.push(ledgerEntryOf(cs, change))
+      })
+      if (history.length) el.history = history
+    })
+    // Idempotent: the units the ledger yields replace any already there (a model expanded
+    // once, a saved snapshot), so a change is one unit, never two.
+    var units = changeUnitsOf(model)
+    if (!units.length) return model
+    model.elements = elements
+      .filter(function (el) {
+        return !(el && el.concept === 'Change' && el.modelId === 'changes')
+      })
+      .concat(units)
+    return model
+  }
+
   function ChangeHistory(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.ChangeHistory: data required')
     opts = opts || {}
@@ -6307,6 +6453,8 @@
     DraftList: DraftList,
     ChangeHistory: ChangeHistory,
     ledgerEntryOf: ledgerEntryOf,
+    changeUnitsOf: changeUnitsOf,
+    expandLedger: expandLedger,
     citationOfEvidence: citationOfEvidence,
     changeSheet: changeSheet,
     changeSheetFields: changeSheetFields,
