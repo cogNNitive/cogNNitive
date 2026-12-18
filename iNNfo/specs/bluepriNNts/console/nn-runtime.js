@@ -18152,6 +18152,26 @@
       }
       target.appendChild(actionsEl)
     }
+    var exportOptions = active.querySelector('#nn-feedback-modal .nn-export-more-actions')
+    if (exportOptions) {
+      var previousSection = exportOptions.querySelector('[data-nn="save-section"]')
+      if (previousSection) {
+        var previousSave = previousSection.querySelector('[data-nn-export-option="save-to-changes"]')
+        if (previousSave) exportOptions.insertBefore(previousSave, previousSection)
+        previousSection.remove()
+      }
+      var saveItem = exportOptions.querySelector('[data-nn-export-option="save-to-changes"]')
+      var folderPanel = buildFolderPanel(active, state)
+      if (folderPanel && saveItem) {
+        folderPanel.classList.add('nn-actions-menu-folder')
+        var section = active.createElement('div')
+        section.className = 'nn-actions-menu-section'
+        section.setAttribute('data-nn', 'save-section')
+        exportOptions.insertBefore(section, saveItem)
+        section.appendChild(saveItem)
+        section.appendChild(folderPanel)
+      }
+    }
     // The one Changes entry keeps its id: it is the menu's read-only review link, not a
     // second export control beside the action.
     var reviewItem = target.querySelector('[data-nn-menu="review"]')
@@ -18497,6 +18517,7 @@
         // change document, so a blank field never blocks the send.
         if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
           setReviewerName(identifier)
+        closeModal()
         Promise.resolve(
           copyPendingChangeset(doc, state, {
             identifier: identifier || getReviewerName(),

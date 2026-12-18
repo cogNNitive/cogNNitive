@@ -15,11 +15,11 @@ describe('the console starts in a sandboxed iframe (issue #779)', () => {
     // what killed boot: the guard around it evaluates the same throwing getter.
     const { document, dom } = bootConsole({ sandboxedStorage: true })
     assert.equal(
-      document.querySelectorAll('#nn-feedback-open').length,
+      document.querySelectorAll('#nn-navbar-actions [data-nn="export-menu"]').length,
       1,
       'the console rendered its feedback action',
     )
-    document.getElementById('nn-feedback-open').click()
+    document.querySelector('[data-nn="export-menu"]').click()
     const modal = document.getElementById('nn-feedback-modal')
     assert.ok(modal && modal.hasAttribute('open'), 'the draft store works with no storage at all')
     dom.window.close()

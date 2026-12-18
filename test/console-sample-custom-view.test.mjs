@@ -119,7 +119,7 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
   // would receive, without a second export control.
   const changeDocumentOf = (dom) => {
     const doc = dom.window.document
-    doc.getElementById('nn-feedback-open').click()
+    doc.querySelector('[data-nn="export-menu"]').click()
     const identifier = doc.querySelector('#nn-feedback-modal [data-nn="identifier"]')
     identifier.value = 'tester'
     identifier.dispatchEvent(new dom.window.Event('input'))
@@ -135,10 +135,10 @@ describe('sample custom view (test/_samples_nn/consoles/views/missing-descriptio
     row.querySelector('input').value = 'A proposed description.'
     row.querySelector('button').click()
 
-    assert.match(doc.querySelector('#nn-feedback-open').textContent, /Review what you send ·\s*1/)
+    assert.match(doc.querySelector('[data-nn="export-menu"]').textContent, /Copy 1 change/)
     assert.match(
       doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
-      /Send 1 change/,
+      /Copy 1 change/,
     )
     const text = changeDocumentOf(dom)
     assert.match(text, new RegExp(`title: "[^"]+ - Missing descriptions"`))

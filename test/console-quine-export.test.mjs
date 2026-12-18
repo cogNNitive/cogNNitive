@@ -927,13 +927,13 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
       // Verify the top-bar action reflects rehydrated drafts:
       const trigger = freshDoc.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
       assert.ok(trigger, 'the hand-back control is rendered')
-      assert.match(trigger.textContent, /Send 2 changes/)
+      assert.match(trigger.textContent, /Copy 2 changes/)
       assert.equal(trigger.getAttribute('data-nn-unsent'), 'true')
     })
   })
 
   describe('4. TopBarActions UI Kit & Header Integration', () => {
-    it('mounts one control with its menu into #nn-navbar-actions', () => {
+    it('mounts one control and the shared copy/review dialog', () => {
       bootDoc(document)
 
       const actionsContainer = document.getElementById('nn-navbar-actions')
@@ -941,19 +941,21 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
 
       const trigger = actionsContainer.querySelector('[data-nn="export-menu"]')
       assert.ok(trigger, 'the control is rendered in the navbar')
-      assert.match(trigger.textContent, /Nothing to send/)
+      assert.match(trigger.textContent, /Nothing to copy/)
       assert.equal(trigger.querySelectorAll('.nn-navbar-action-btn').length, 0, 'it is one button')
 
-      const menu = actionsContainer.querySelector('[data-nn="navbar-actions-menu"]')
-      assert.ok(menu, 'the menu is rendered in the navbar')
+      assert.equal(actionsContainer.querySelector('[data-nn="navbar-actions-menu"]'), null)
+      const menu = document.getElementById('nn-feedback-modal')
+      assert.ok(menu, 'the shared changes dialog is rendered')
       assert.equal(
         actionsContainer.querySelectorAll('.nn-navbar-actions-toggle').length,
         0,
-        'there is no second More trigger',
+        'there is no secondary action trigger',
       )
-      const copy = menu.querySelector('[data-nn-menu="copy-agent-prompt"]')
-      assert.ok(copy, 'the prompt fallback is a menu entry')
+      const copy = menu.querySelector('[data-nn-export-option="copy-agent-prompt"]')
+      assert.ok(copy, 'the prompt fallback is a dialog option')
       assert.match(copy.textContent, /Copy prompt/)
+      assert.ok(menu.querySelector('[data-nn-tab-value="review"]'), 'review is a tab')
     })
 
     it('TopBarActions updates the label dynamically on user edits', () => {
@@ -962,7 +964,7 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
 
       assert.match(
         document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
-        /Nothing to send/,
+        /Nothing to copy/,
         'no pending work, nothing to send',
       )
 
@@ -981,7 +983,7 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
 
       assert.match(
         document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
-        /Send 1 change/,
+        /Copy 1 change/,
         'the label names the pending set after the edit',
       )
     })

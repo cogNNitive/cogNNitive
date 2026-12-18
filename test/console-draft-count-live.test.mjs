@@ -8,16 +8,16 @@ describe('S1b: draft count stays live without reload', () => {
     assert.ok(res.controller, 'review controller present')
     res.controller.enable()
     assert.match(
-      document.querySelector('#nn-feedback-open').textContent,
-      /Review what you send ·\s*0/,
+      document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+      /Nothing to copy/,
     )
 
     addCommentDraft(document)
 
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
     assert.match(
-      document.querySelector('#nn-feedback-open').textContent,
-      /Review what you send ·\s*1/,
+      document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+      /Copy 1 change/,
     )
     assert.match(document.querySelector('.nn-review-count').textContent, /^1 pending change/)
   })
@@ -31,8 +31,8 @@ describe('S1b: draft count stays live without reload', () => {
     del.click()
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*0/)
     assert.match(
-      document.querySelector('#nn-feedback-open').textContent,
-      /Review what you send ·\s*0/,
+      document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+      /Nothing to copy/,
     )
     assert.match(document.querySelector('.nn-review-count').textContent, /^0 pending changes/)
   })
@@ -55,8 +55,8 @@ describe('S1b: draft count stays live without reload', () => {
     assert.ok(card.contains(control), 'control still inside the same card')
     assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
     assert.match(
-      document.querySelector('#nn-feedback-open').textContent,
-      /Review what you send ·\s*1/,
+      document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+      /Copy 1 change/,
     )
     assert.match(document.querySelector('.nn-review-count').textContent, /^1 pending change/)
   })

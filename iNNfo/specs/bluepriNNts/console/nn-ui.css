@@ -9496,7 +9496,6 @@ select {
   gap: 0;
   overflow: auto;
   min-height: 0;
-  padding: 18px 20px;
 }
 .nn-export-flow {
   margin: 0;
@@ -12532,7 +12531,7 @@ table.proc-artifacts-table tbody tr:hover {
   font-size: var(--nn-text-micro);
 }
 
-.nn-navbar-actions-menu .nn-actions-menu-section {
+.nn-export-more-actions .nn-actions-menu-section {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -12540,7 +12539,7 @@ table.proc-artifacts-table tbody tr:hover {
   border-bottom: 1px solid var(--nn-border, #e2e8f0);
   margin-bottom: 4px;
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder {
+.nn-export-more-actions .nn-actions-menu-folder {
   margin: 2px 0 0 0;
   padding: 8px 12px 10px 34px;
   border: none;
@@ -12548,17 +12547,17 @@ table.proc-artifacts-table tbody tr:hover {
   background: transparent;
   gap: 7px;
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-title {
+.nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-title {
   font-size: var(--nn-text-micro);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--nn-muted);
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-status {
+.nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-status {
   font-size: var(--nn-text-small);
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-actions {
+.nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-actions {
   margin-top: 2px;
 }
 /* ---- Procedures: runs bar, blueprint list and stepper (2026-11-27 feedback) ----

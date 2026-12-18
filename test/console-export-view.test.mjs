@@ -433,10 +433,10 @@ describe('export-console size budget and --view (S2c2)', () => {
       })
       assert.match(
         doc.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
-        /Send 1 change/,
+        /Copy 1 change/,
         'the one control names the pending set',
       )
-      doc.getElementById('nn-feedback-open').click()
+      doc.querySelector('[data-nn="export-menu"]').click()
       assert.match(
         doc.querySelector('#nn-feedback-modal [data-nn="instructions"]').textContent,
         /Review 1 pending item/,

@@ -3951,6 +3951,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-edit-modal-head h2,.nn-export-head h2{margin:0;font-size:var(--nn-text-body,16px);font-weight:700}',
     '.nn-edit-modal-close,.nn-export-close{border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-muted);border-radius:var(--nn-radius-sm);width:28px;height:28px;cursor:pointer;font-size:var(--nn-text-title-sm,18px);font-weight:700;display:flex;align-items:center;justify-content:center}',
     '.nn-edit-modal-body,.nn-export-body{padding:20px}',
+    '.nn-export-body{padding:18px 20px}',
     '.nn-edit-mode-selector{display:flex;gap:8px;margin-bottom:16px}',
     '.nn-edit-mode-btn{padding:6px 14px;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);border-radius:var(--nn-radius-sm);cursor:pointer;font:inherit;font-size:var(--nn-text-small,14px);font-weight:600}',
     '.nn-edit-mode-btn.active{background:var(--nn-accent);color:var(--nn-bg);border-color:var(--nn-accent)}',
@@ -34551,6 +34552,26 @@ if (typeof window !== 'undefined') {
       }
       target.appendChild(actionsEl)
     }
+    var exportOptions = active.querySelector('#nn-feedback-modal .nn-export-more-actions')
+    if (exportOptions) {
+      var previousSection = exportOptions.querySelector('[data-nn="save-section"]')
+      if (previousSection) {
+        var previousSave = previousSection.querySelector('[data-nn-export-option="save-to-changes"]')
+        if (previousSave) exportOptions.insertBefore(previousSave, previousSection)
+        previousSection.remove()
+      }
+      var saveItem = exportOptions.querySelector('[data-nn-export-option="save-to-changes"]')
+      var folderPanel = buildFolderPanel(active, state)
+      if (folderPanel && saveItem) {
+        folderPanel.classList.add('nn-actions-menu-folder')
+        var section = active.createElement('div')
+        section.className = 'nn-actions-menu-section'
+        section.setAttribute('data-nn', 'save-section')
+        exportOptions.insertBefore(section, saveItem)
+        section.appendChild(saveItem)
+        section.appendChild(folderPanel)
+      }
+    }
     // The one Changes entry keeps its id: it is the menu's read-only review link, not a
     // second export control beside the action.
     var reviewItem = target.querySelector('[data-nn-menu="review"]')
@@ -34896,6 +34917,7 @@ if (typeof window !== 'undefined') {
         // change document, so a blank field never blocks the send.
         if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
           setReviewerName(identifier)
+        closeModal()
         Promise.resolve(
           copyPendingChangeset(doc, state, {
             identifier: identifier || getReviewerName(),
@@ -37204,7 +37226,11 @@ if (typeof window !== 'undefined') {
     // In the full console, procedure handoff is a contextual entry point into the
     // same review-and-send dialog used by the header. Keep the standalone fallback
     // below for an isolated runner that has no export-review controller.
-    if (rt && typeof rt.openExportReview === 'function') {
+    if (
+      rt &&
+      typeof rt.openExportReview === 'function' &&
+      doc.getElementById('nn-feedback-modal')
+    ) {
       if (Array.isArray(opts.drafts)) doc.__nnSheetDrafts = opts.drafts.slice()
       rt.openExportReview(doc, undefined, { handoffLead: opts.lead || '' })
       return doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
@@ -37219,10 +37245,10 @@ if (typeof window !== 'undefined') {
     dialog.setAttribute('data-proc-send-handoff', '')
     dialog.setAttribute('role', 'dialog')
     dialog.setAttribute('aria-modal', 'true')
-    dialog.setAttribute('aria-label', 'Send your changes to continue')
+    dialog.setAttribute('aria-label', 'Copy your changes to continue')
     var titleId = 'proc-send-dialog-title'
     var head = makeNode(doc, 'div', 'nn-edit-modal-head')
-    var title = makeNode(doc, 'h2', null, 'Send your changes to continue')
+    var title = makeNode(doc, 'h2', null, 'Copy your changes to continue')
     title.id = titleId
     dialog.setAttribute('aria-labelledby', titleId)
     head.appendChild(title)
@@ -37236,7 +37262,7 @@ if (typeof window !== 'undefined') {
     var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
     var lead =
       opts.lead ||
-      'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
+      'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
     body.appendChild(makeNode(doc, 'p', null, lead))
     if (opts.prompt) {
       var promptLabel = makeNode(doc, 'label', 'proc-send-prompt-label', 'Prompt for the agent')
@@ -37392,7 +37418,7 @@ if (typeof window !== 'undefined') {
       actions.appendChild(sendFile)
     }
     if (rt && typeof rt.openExportReview === 'function') {
-      var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review what you send')
+      var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review changes')
       review.type = 'button'
       review.setAttribute('data-proc-send-review', '')
       review.title = 'Read-only list of what will be sent, with per-item discard'
@@ -39819,17 +39845,17 @@ if (typeof window !== 'undefined') {
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: send your changes'))
+      handoff.appendChild(make('strong', null, 'Next action: copy your changes'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Your human task is complete. Send your changes to the people responsible for this domain or its cogNNitive administrator before the agent or processor continues. You can copy the changeset, download it, or send the console file. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
+          'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to the people responsible for this domain before the agent or processor continues. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
       var lead =
-        'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
-      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes to send')
+        'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
+      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes')
       reviewLink.href = '#send-changes'
       reviewLink.setAttribute('data-proc-preview-send-link', '')
       reviewLink.setAttribute('aria-haspopup', 'dialog')
@@ -39838,7 +39864,7 @@ if (typeof window !== 'undefined') {
         openSendHandoff(card.ownerDocument, host, { lead: lead })
       })
       handoff.appendChild(reviewLink)
-      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Choose how to send')
+      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Copy changes')
       sendButton.type = 'button'
       sendButton.setAttribute('data-proc-preview-send-button', '')
       sendButton.setAttribute('aria-haspopup', 'dialog')
