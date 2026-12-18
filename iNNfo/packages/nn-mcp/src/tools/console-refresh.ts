@@ -79,10 +79,28 @@ function readJson<T>(path: string): T | null {
   }
 }
 
+/** Windows holds a file briefly while a reader or scanner has it open: rename retries a little. */
+const RENAME_RETRIES = 6
+const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES'])
+
+function renameWithRetry(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (attempt >= RENAME_RETRIES || !code || !TRANSIENT_RENAME.has(code)) throw err
+      // Synchronous on purpose: this runs inside sync callers and the wait is tens of ms.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * (attempt + 1))
+    }
+  }
+}
+
 function writeJson(dir: string, name: string, value: unknown): void {
   const tmp = join(dir, `${name}.${process.pid}.tmp`)
   writeFileSync(tmp, JSON.stringify(value), 'utf-8')
-  renameSync(tmp, join(dir, name))
+  renameWithRetry(tmp, join(dir, name))
 }
 
 /** Whether `lock` names a worker that is still running. */
@@ -111,10 +129,18 @@ const [modulePath, root, debounceArg] = process.argv.slice(2)
 const debounce = Number(debounceArg)
 const dir = join(root, '.cognnitive', 'console-refresh')
 const read = (name) => { try { return JSON.parse(readFileSync(join(dir, name), 'utf8')) } catch { return null } }
-const write = (name, value) => {
+const write = async (name, value) => {
   const tmp = join(dir, name + '.' + process.pid + '.tmp')
   writeFileSync(tmp, JSON.stringify(value))
-  renameSync(tmp, join(dir, name))
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(tmp, join(dir, name))
+      return
+    } catch (err) {
+      if (attempt >= 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) throw err
+      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)))
+    }
+  }
 }
 const live = (lock) => {
   if (!lock || typeof lock.pid !== 'number' || Date.now() - lock.at > 3600000) return false
@@ -161,7 +187,7 @@ while (pending() && acquire()) {
       } catch (err) {
         outcome = { status: 'failed', error: String((err && err.message) || err) }
       }
-      write('done.json', { ...outcome, token: request.token, runs: request.runs, at: new Date().toISOString() })
+      await write('done.json', { ...outcome, token: request.token, runs: request.runs, at: new Date().toISOString() })
     }
   } finally {
     rmSync(join(dir, 'lock'), { force: true })
@@ -271,16 +297,27 @@ export function refreshFailureWarning(root: string): string | undefined {
   return retryHint(done.error ?? 'unknown error')
 }
 
+/** Whether a background worker holds the lock right now. Read it BEFORE a synchronous regeneration. */
+export function workerIsLive(root: string): boolean {
+  return lockIsLive(readJson(join(root, STATE_DIR, 'lock')))
+}
+
 /**
- * A synchronous regeneration is about to run (or just ran) while the background worker is
- * mid-export: the worker may still finish an export that started from an older state and
- * overwrite this one. Record a run-less request so its last export covers the change that
- * caused the synchronous regeneration. A no-op when no worker is live.
+ * A synchronous regeneration just ran while the background worker may have been mid-export: the
+ * worker could finish an export that started from an older state and overwrite this one. Record
+ * a run-less request so its last export covers the change that caused the synchronous
+ * regeneration. `lockWasLive` is `workerIsLive(root)` read before the regeneration: a worker
+ * that finished its older export and released the lock in between is gone by now, yet its
+ * export is what sits on disk. A no-op when no worker was live before or is live after.
  */
-export function noteSynchronousRegeneration(root: string, opts: RefreshOptions = {}): void {
+export function noteSynchronousRegeneration(
+  root: string,
+  opts: RefreshOptions = {},
+  lockWasLive = false,
+): void {
   const env = opts.env ?? process.env
   if (env[REFRESH_ENV] === 'off') return
-  if (!lockIsLive(readJson(join(root, STATE_DIR, 'lock')))) return
+  if (!lockWasLive && !workerIsLive(root)) return
   requestConsoleRefresh(root, undefined, opts)
 }
 

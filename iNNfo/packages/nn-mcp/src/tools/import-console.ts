@@ -20,7 +20,7 @@ import {
 import type { StepRequestRow } from '@cognnitive/nn-core'
 import { applyChange } from './apply-change.js'
 import { applyWithConsole } from './console-regeneration.js'
-import { requestConsoleRefresh } from './console-refresh.js'
+import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.js'
 import type { RegenerateOptions } from './console-regeneration.js'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
@@ -828,7 +828,10 @@ export async function importConsole(
   )
   if (applyFailure) return applyFailure
 
-  const consoleWarning = outcome['console_warning'] as string | undefined
+  const scheduleWarning = outcome['console_warning'] as string | undefined
+  // A failure the background worker recorded earlier still describes the console on disk.
+  const earlierFailure = refreshFailureWarning(root)
+  const consoleWarning = scheduleWarning ?? earlierFailure
   const consolePath = join(root, consoleOutputPath('domain'))
   const lines = [
     changeset
@@ -851,6 +854,7 @@ export async function importConsole(
     ...(outcome['console_regenerating']
       ? [
           `The domain console is being regenerated in the background; open ${consolePath} once it has finished.`,
+          ...(earlierFailure ? [earlierFailure] : []),
         ]
       : consoleWarning
         ? [consoleWarning]

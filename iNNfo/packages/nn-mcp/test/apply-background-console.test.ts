@@ -29,12 +29,13 @@ const WRITER = `
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 const dir = ${'${DIR}'}
-export async function writeConsole({ rootDir }) {
+export async function writeConsole({ rootDir, scope }) {
   appendFileSync(join(dir, 'calls'), 'c')
   const delay = existsSync(join(dir, 'delay')) ? Number(readFileSync(join(dir, 'delay'), 'utf8')) : 0
   await new Promise((r) => setTimeout(r, delay))
   if (existsSync(join(dir, 'fail'))) throw new Error('sync export failed')
-  const path = join(rootDir, 'domaiNN_console.html')
+  // A model-scoped console is another file than the domain console the worker maintains.
+  const path = join(rootDir, typeof scope === 'object' ? 'model_console.html' : 'domaiNN_console.html')
   if (existsSync(join(dir, 'noop'))) return { path, status: 'unchanged', opened: false }
   writeFileSync(path, '<html></html>')
   return { path, status: 'written', opened: false }
@@ -274,5 +275,74 @@ describe('a synchronous regeneration while the worker is live', () => {
   it('records nothing when no worker is live', SLOW, async () => {
     await dispatchTool('propose_changeset', { domain, ...proposal('Clean') })
     expect(existsSync(join(stateDir(), 'request.json'))).toBe(false)
+  })
+})
+
+describe('a model-scoped regeneration', () => {
+  it('leaves the recorded domain-console failure standing', SLOW, async () => {
+    const consolePath = join(domain, 'domaiNN_console.html')
+    writeFileSync(consolePath, '<html>old</html>')
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(consolePath, old, old)
+    mkdirSync(stateDir(), { recursive: true })
+    const done = {
+      token: 7,
+      runs: {},
+      status: 'failed',
+      error: 'writer exploded',
+      at: new Date(Date.now() - 30_000).toISOString(),
+    }
+    writeFileSync(join(stateDir(), 'done.json'), JSON.stringify(done))
+    const scoped = body(await dispatchTool('regenerate_console', { domain, model: 'strategy' }))
+    expect(scoped.console.status).toBe('written')
+    expect(scoped.console_warning).toContain('writer exploded')
+    expect(JSON.parse(readFileSync(join(stateDir(), 'done.json'), 'utf8')).status).toBe('failed')
+    expect(
+      body(await dispatchTool('regenerate_console', { domain })).console_warning,
+    ).toBeUndefined()
+  })
+})
+
+describe('a synchronous regeneration the worker left behind', () => {
+  it('requests a refresh when the worker was live before it and gone after', SLOW, async () => {
+    mkdirSync(stateDir(), { recursive: true })
+    writeFileSync(join(stateDir(), 'lock'), JSON.stringify({ pid: process.pid, at: Date.now() }))
+    writeFileSync(join(assets, 'delay'), '600')
+    const pending = dispatchTool('regenerate_console', { domain })
+    // The older export finished and the worker released the lock while the regeneration ran.
+    setTimeout(() => rmSync(join(stateDir(), 'lock'), { force: true }), 200)
+    await pending
+    expect(existsSync(join(stateDir(), 'request.json'))).toBe(true)
+    await until(() => existsSync(join(stateDir(), 'done.json')))
+  })
+})
+
+describe('an apply that is regenerating and carries an earlier failure', () => {
+  it('names the failure in next_steps.notice too', SLOW, async () => {
+    const changeset = await proposeQuietly('Clean')
+    const consolePath = join(domain, 'domaiNN_console.html')
+    writeFileSync(consolePath, '<html>old</html>')
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(consolePath, old, old)
+    mkdirSync(stateDir(), { recursive: true })
+    writeFileSync(
+      join(stateDir(), 'done.json'),
+      JSON.stringify({
+        token: 1,
+        runs: {},
+        status: 'failed',
+        error: 'writer exploded',
+        at: new Date(Date.now() - 30_000).toISOString(),
+      }),
+    )
+    // A long debounce keeps the worker from rewriting the console before the result is read.
+    process.env.INNFO_CONSOLE_REFRESH_DEBOUNCE_MS = '1500'
+    const payload = body(await dispatchTool('apply_change', { domain, changeset }))
+    const result = payload.data ?? payload
+    const applied = result.result ?? result
+    expect(applied.console_regenerating).toBe(true)
+    expect(applied.console_warning).toContain('writer exploded')
+    expect(applied.next_steps.notice).toContain('being regenerated')
+    expect(applied.next_steps.notice).toContain('writer exploded')
   })
 })

@@ -77,6 +77,7 @@ import { procedureRecord, procedureStart } from './tools/procedure-record.js'
 import { withRunConsole } from './tools/procedure-console.js'
 import {
   noteSynchronousRegeneration,
+  workerIsLive,
   settleRecordedFailure,
   refreshFailureWarning,
   requestConsoleRefresh,
@@ -1094,7 +1095,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         'Import a console HTML a person sent with the console "Send" action into this domaiNN. Sending writes the console file the person opened, in place, so the path the conversation already knows stays valid; without a path this reads the domaiNN\'s own domaiNN_console.html, and a console saved anywhere else (for example an e-mail attachment) still passes its path. ' +
         'Importing is repeatable: a Step Request the run already holds with the same content is reported as duplicate and not written again (a pending one that nobody consumed yet is consumed now), a name that exists with other content refuses the whole import with REQUEST_CONFLICT, and a run_start draft without a run id derives one from the draft, so the same saved file starts its run once (reported as already_started). Drafts of kind run_handoff ({ kind: "run_handoff", run, choice: "administrator" | "agent" }) are the final choice of the person for a COMPLETED run: with apply the choice is recorded once beside the run (runs/<run>/handoff.json, read back by procedure_state as handoff) and nothing is added to the models of the domaiNN; a run that is not completed or does not exist is refused alone (RUN_NOT_COMPLETED, RUN_NOT_FOUND), and a run already handed off differently refuses the whole import with HANDOFF_CONFLICT. ' +
         "Reads its nn-drafts slot and turns the drafts into the changeset the console runtime composes for one file (the bytes match the review dialog's change document) and writes it to changes/. " +
-        'Without apply it writes only that changeset and reports the runs the person asked for (drafts of kind run_start: { kind: "run_start", procedure, params, run?, path? }). With apply it starts runs needed by their Step Requests first, applies the changeset through apply_change, and starts any other requested runs through procedure_start with the reviewer as actor. With consume it also consumes every Step Request the changeset added through procedure_record request=, reporting each as done, stale, rejected or failed. A complete request carrying requested_outputs (the deliverable a person wrote for a file output of the step) writes it privately to runs/<run>/outputs/<slug>/ and records it with the completion; a deliverable for a slug the step does not produce, a non-file output or a text over 256 KiB marks the request rejected with INVALID_OUTPUT. Duplicate detection compares requested_outputs too. The domain console is regenerated once at the end. ' +
+        'Without apply it writes only that changeset and reports the runs the person asked for (drafts of kind run_start: { kind: "run_start", procedure, params, run?, path? }). With apply it starts runs needed by their Step Requests first, applies the changeset through apply_change, and starts any other requested runs through procedure_start with the reviewer as actor. With consume it also consumes every Step Request the changeset added through procedure_record request=, reporting each as done, stale, rejected or failed. A complete request carrying requested_outputs (the deliverable a person wrote for a file output of the step) writes it privately to runs/<run>/outputs/<slug>/ and records it with the completion; a deliverable for a slug the step does not produce, a non-file output or a text over 256 KiB marks the request rejected with INVALID_OUTPUT. Duplicate detection compares requested_outputs too. The domain console is regenerated in the background once at the end, never awaited: the result carries console_regenerating: true while the worker is on it, and console_warning when an earlier background regeneration failed or none could be started. ' +
         "Instead of a file, changeset takes the pasted _changes_NN.md text of an agent prompt (NN Run Requests and Step Request additions only; anything else is INVALID_DRAFT; provenance unverified); it is read against the domaiNN's own console and is mutually exclusive with path. " +
         'The file must be a console of THIS domaiNN (its meta.domainId). Refusals write nothing: INVALID_ARGUMENT, CONSOLE_NOT_FOUND, NOT_A_CONSOLE, DOMAIN_MISMATCH, REVIEWER_REQUIRED (the file names no reviewer and no author was given), INVALID_DRAFT, REQUEST_CONFLICT, HANDOFF_CONFLICT, EXPORT_REFUSED, CHANGESET_EXISTS, CONSOLE_ASSETS_NOT_FOUND; APPLY_FAILED reports an apply refusal of the written changeset. Closing a run is never a request: ready_to_finish names each run the consumed requests brought to its end, for the agent to record procedure_record action=finish before its person can choose the handoff. Returns the changeset path, applied count, duplicates, requests consumed, runs started, handoffs, ready_to_finish and next_steps.',
       inputSchema: {
@@ -1471,7 +1472,15 @@ async function handleApplyChange(args: Record<string, unknown>): Promise<CallToo
   })
   const payload: Record<string, unknown> = { ...applied }
   const earlier = refreshFailureWarning(root)
-  if (earlier && payload.console_warning === undefined) payload.console_warning = earlier
+  if (earlier && payload.console_warning === undefined) {
+    payload.console_warning = earlier
+    // The regenerating notice alone would read as all clear: say the earlier failure too.
+    const steps = payload.next_steps as { notice?: string } | undefined
+    if (steps && typeof steps.notice === 'string') {
+      const count = steps.notice.split('\n').length
+      steps.notice = `${steps.notice}\n${count + 1}. ${earlier}`
+    }
+  }
   return textResult(JSON.stringify(envelope('innfo-apply-change', payload), null, 2))
 }
 
@@ -1493,6 +1502,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
   const root = (args.domain as string) || ROOT_DIR
   assertDomainRootForWrite('propose_changeset', root)
   const open = args.open === undefined ? false : Boolean(args.open)
+  const lockWasLive = workerIsLive(root)
   const result = await proposeChangeset(root, {
     operations: args.operations,
     title: typeof args.title === 'string' ? args.title : undefined,
@@ -1501,7 +1511,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
     open,
   })
   settleRecordedFailure(root, (result as { console?: { status?: string } }).console?.status)
-  noteSynchronousRegeneration(root)
+  noteSynchronousRegeneration(root, {}, lockWasLive)
   const warning = refreshFailureWarning(root)
   const text = JSON.stringify(
     envelope('innfo-propose-changeset', warning ? { ...result, console_warning: warning } : result),
@@ -1528,9 +1538,14 @@ async function handleRegenerateConsole(args: Record<string, unknown>): Promise<C
   assertDomainRootForWrite('regenerate_console', root)
   const model = typeof args.model === 'string' && args.model !== '' ? args.model : undefined
   const open = args.open === undefined ? false : Boolean(args.open)
+  const lockWasLive = workerIsLive(root)
   const outcome = await regenerateConsole(root, { scope: model ? { model } : 'domain', open })
-  settleRecordedFailure(root, outcome.status)
-  noteSynchronousRegeneration(root)
+  // Only a whole-domain regeneration says anything about domaiNN_console.html and the worker's
+  // export of it; a model-scoped console is a different file.
+  if (!model) {
+    settleRecordedFailure(root, outcome.status)
+    noteSynchronousRegeneration(root, {}, lockWasLive)
+  }
   const warning = refreshFailureWarning(root)
   const payload = {
     success: outcome.status !== 'failed',
