@@ -18395,7 +18395,7 @@
       instructions.textContent =
         'Review ' +
         drafts.length +
-        ' pending item(s), then Send: the file carries them all and the agent imports it once.'
+        ' pending item(s), then press Copy: the copy carries them all and the agent imports it once.'
     }
 
     var preview = modal.querySelector('[data-nn="preview"]')
