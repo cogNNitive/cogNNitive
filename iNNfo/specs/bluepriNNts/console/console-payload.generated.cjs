@@ -29440,6 +29440,7 @@ var index_exports = {};
 __export(index_exports, {
   CHANGE_CONCEPT: () => CHANGE_CONCEPT,
   CONSOLE_BUNDLE: () => CONSOLE_BUNDLE,
+  CONSOLE_HISTORY_LIMIT: () => CONSOLE_HISTORY_LIMIT,
   CONSOLE_PROVENANCE_INVALID_SECRET: () => CONSOLE_PROVENANCE_INVALID_SECRET,
   CONSOLE_PROVENANCE_ITEM_KEYS: () => CONSOLE_PROVENANCE_ITEM_KEYS,
   CONSOLE_PROVENANCE_TAMPERED: () => CONSOLE_PROVENANCE_TAMPERED,
@@ -29454,7 +29455,7 @@ __export(index_exports, {
   KNOWN_AGENT_TOOL_IDS: () => KNOWN_AGENT_TOOL_IDS,
   NORMALIZED_KNOWN_AGENT_TOOL_IDS: () => NORMALIZED_KNOWN_AGENT_TOOL_IDS,
   NO_OPEN_ENV: () => NO_OPEN_ENV,
-  attachChangeRefs: () => attachChangeRefs,
+  attachChangesetHistory: () => attachChangesetHistory,
   auditModelRecords: () => auditModelRecords,
   bindSlotEntries: () => bindSlotEntries,
   buildArtifactView: () => buildArtifactView,
@@ -29484,7 +29485,6 @@ __export(index_exports, {
   consoleOutputPath: () => consoleOutputPath,
   consoleSecretOfMeta: () => consoleSecretOfMeta,
   consoleSnapshotPayload: () => consoleSnapshotPayload,
-  createFsSourceLocator: () => createFsSourceLocator,
   createFsSourceResolver: () => createFsSourceResolver,
   deriveConsoleNonce: () => deriveConsoleNonce,
   deriveFieldOrigin: () => deriveFieldOrigin,
@@ -29513,8 +29513,6 @@ __export(index_exports, {
   loadChangesetRecords: () => loadChangesetRecords,
   loadDirProcedures: () => loadDirProcedures,
   loadScopeProcedures: () => loadScopeProcedures,
-  locateCitation: () => locateCitation,
-  locateEvidenceCitation: () => locateEvidenceCitation,
   mimeTypeFromPath: () => mimeTypeFromPath,
   natureOfBlueprint: () => natureOfBlueprint,
   normalizeToolId: () => normalizeToolId,
@@ -29535,6 +29533,7 @@ __export(index_exports, {
   resolveConsoleModulePath: () => resolveConsoleModulePath,
   resolveConsoleNonceFromMeta: () => resolveConsoleNonceFromMeta,
   resolveConsoleSchema: () => resolveConsoleSchema,
+  resolveEvidenceCitation: () => resolveEvidenceCitation,
   resolveProcedures: () => resolveProcedures,
   resolveRecordedSourceMove: () => resolveRecordedSourceMove,
   roleOf: () => roleOf,
@@ -41475,35 +41474,7 @@ function resolveCitation(raw, field, resolver2, modelPath = "") {
     ...version ? { version } : {}
   };
 }
-function locateCitation(raw, field, locator, modelPath = "") {
-  const ref = parseCitation(raw);
-  if (!ref) {
-    return { path: raw, exists: false, field, origin: "document", error: "MALFORMED" };
-  }
-  const anchor = anchorOf(ref);
-  const located = locator(ref.filePath, modelPath);
-  if (!located.exists) {
-    return {
-      path: ref.filePath,
-      anchor,
-      exists: false,
-      field,
-      origin: "document",
-      error: "DANGLING_FILE"
-    };
-  }
-  const currentPath = located.movedTo ?? ref.filePath;
-  return {
-    path: currentPath,
-    href: currentPath,
-    anchor,
-    exists: true,
-    field,
-    origin: "document",
-    ...currentPath !== ref.filePath ? { movedFrom: ref.filePath } : {}
-  };
-}
-function locateEvidenceCitation(evidence, locator, basePath = "") {
+function resolveEvidenceCitation(evidence, resolver2, basePath = "") {
   const ev = String(evidence ?? "").trim();
   if (ev === "decision") {
     return { path: "decision", exists: true, field: "evidence", origin: "human" };
@@ -41511,7 +41482,7 @@ function locateEvidenceCitation(evidence, locator, basePath = "") {
   if (ev === "unknown") {
     return { path: "unknown", exists: true, field: "evidence", origin: "document" };
   }
-  return locateCitation(ev, "evidence", locator, basePath);
+  return resolveCitation(ev, "evidence", resolver2, basePath);
 }
 function groupCitationsByField(citations) {
   const grouped = {};
@@ -41579,6 +41550,12 @@ function parseChangesetTarget(target) {
     elementPart: rest.split("&")[0].trim()
   };
 }
+function stripWrappingQuotes(value) {
+  if (typeof value !== "string") return value;
+  const t = value.trim();
+  if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) return t.slice(1, -1);
+  return value;
+}
 async function loadChangesetRecords(rootDir) {
   const read = readChangesDir((0, import_node_path8.join)(rootDir, "changes"), isChangesetFile).sort(
     (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0
@@ -41631,50 +41608,58 @@ async function loadChangesetRecords(rootDir) {
   });
   return records;
 }
-var elementPartIndexes = /* @__PURE__ */ new WeakMap();
-function elementPartIndex(log) {
-  const cached = elementPartIndexes.get(log);
-  if (cached) return cached;
-  const index = /* @__PURE__ */ new Map();
-  log.all.forEach((change, order) => {
-    const { modelPart, elementPart } = parseChangesetTarget(unitOf(change));
-    if (!elementPart) return;
-    const key = elementPart.toLowerCase();
-    const entry = { order, change, modelPart: modelPart || void 0 };
-    const list = index.get(key);
-    if (list) list.push(entry);
-    else index.set(key, [entry]);
-  });
-  elementPartIndexes.set(log, index);
-  return index;
-}
-function attachChangeRefs(elements, changesets, log, modelFilter) {
-  if (!Array.isArray(changesets) || changesets.length === 0) return;
-  const byElementPart = elementPartIndex(log);
-  if (byElementPart.size === 0) return;
-  const changesetIndex = /* @__PURE__ */ new Map();
-  changesets.forEach((cs, i) => changesetIndex.set(cs.path, i));
-  const matchesModel = (modelPart) => {
-    if (!modelFilter || !modelPart) return true;
-    return typeof modelFilter === "function" ? modelFilter(modelPart) : modelFilter instanceof Set ? modelFilter.has(modelPart.toLowerCase()) : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase());
+function historyItem(change, resolveEvidence) {
+  return {
+    id: change.id,
+    op: change.op,
+    target: unitOf(change),
+    ...change.batch !== void 0 ? { batch: change.batch } : {},
+    author: change.author,
+    ...change.reviewer !== void 0 ? { reviewer: change.reviewer } : {},
+    ...change.origin !== void 0 ? { origin: change.origin } : {},
+    ...change.run !== void 0 ? { run: change.run } : {},
+    timestamp: change.appliedAt,
+    notes: stripWrappingQuotes(change.notes),
+    status: change.status,
+    evidence: change.evidence,
+    ...change.evidence && resolveEvidence ? { evidenceCitation: resolveEvidence(change.evidence) } : {},
+    from: change.from,
+    to: change.to,
+    concept: change.concept,
+    name: change.name,
+    fields: change.fields ? { ...change.fields } : void 0,
+    resolution: change.resolution
   };
+}
+var CONSOLE_HISTORY_LIMIT = 12;
+function attachChangesetHistory(elements, changesets, resolveEvidence, prebuiltLog, modelFilter) {
+  if (!Array.isArray(changesets) || changesets.length === 0) return;
+  const log = prebuiltLog ?? buildChangeLogFromChangesets(changesets);
+  if (log.all.length === 0) return;
   for (const el of elements) {
     const keys = new Set(
       [el.slug, el.id, el.name].filter((value) => typeof value === "string" && value.length > 0).map((value) => value.toLowerCase())
     );
-    const seen = /* @__PURE__ */ new Map();
-    for (const key of keys) {
-      for (const { order, change, modelPart } of byElementPart.get(key) ?? []) {
-        if (!matchesModel(modelPart)) continue;
-        const cs = changesetIndex.get(change.changeset);
-        if (cs === void 0) continue;
-        const id = `${cs}:${change.index}`;
-        const known = seen.get(id);
-        if (!known || order < known.order) seen.set(id, { order, ref: [cs, change.index] });
+    if (keys.size === 0) continue;
+    for (const change of log.all) {
+      const { modelPart, elementPart } = parseChangesetTarget(unitOf(change));
+      if (!elementPart || !keys.has(elementPart.toLowerCase())) continue;
+      if (modelFilter && modelPart) {
+        const matchesModel = typeof modelFilter === "function" ? modelFilter(modelPart) : modelFilter instanceof Set ? modelFilter.has(modelPart.toLowerCase()) : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase());
+        if (!matchesModel) continue;
       }
+      if (!el.history) el.history = [];
+      el.history.push(historyItem(change, resolveEvidence));
     }
-    if (seen.size === 0) continue;
-    el.changeRefs = [...seen.values()].sort((a, b) => a.order - b.order).map((e) => e.ref);
+  }
+  for (const el of elements) {
+    if (!el.history || el.history.length <= CONSOLE_HISTORY_LIMIT) continue;
+    el.historyTotal = el.history.length;
+    el.history = el.history.sort((a, b) => {
+      const ta = String(a.timestamp ?? "");
+      const tb = String(b.timestamp ?? "");
+      return ta < tb ? -1 : ta > tb ? 1 : 0;
+    }).slice(-CONSOLE_HISTORY_LIMIT);
   }
 }
 
@@ -41984,31 +41969,6 @@ function resolveRecordedSourceMove(path4, moves) {
   }
   return moved ? current : void 0;
 }
-function candidateDirsOf(rootDir, referringPath) {
-  const rootResolved = (0, import_node_path9.resolve)(rootDir);
-  const candidateDirs = [];
-  if (referringPath) {
-    const absReferring = (0, import_node_path9.isAbsolute)(referringPath) ? referringPath : (0, import_node_path9.resolve)(rootDir, referringPath);
-    let cur = (0, import_node_path9.dirname)(absReferring);
-    while (true) {
-      const sourcesDir = (0, import_node_path9.join)(cur, "sources");
-      if ((0, import_node_fs6.existsSync)(sourcesDir)) {
-        candidateDirs.push(cur);
-      }
-      if (cur === rootResolved || (0, import_node_path9.dirname)(cur) === cur) {
-        break;
-      }
-      if (!isInsideRoot(rootResolved, cur)) {
-        break;
-      }
-      cur = (0, import_node_path9.dirname)(cur);
-    }
-  }
-  if (!candidateDirs.includes(rootResolved)) {
-    candidateDirs.push(rootResolved);
-  }
-  return candidateDirs;
-}
 function createFsSourceResolver(rootDir, options = {}) {
   const rootResolved = (0, import_node_path9.resolve)(rootDir);
   const moves = options.moves ?? [];
@@ -42026,7 +41986,27 @@ function createFsSourceResolver(rootDir, options = {}) {
     return { found: false };
   };
   return (refPath, referringPath) => {
-    const candidateDirs = candidateDirsOf(rootDir, referringPath);
+    const candidateDirs = [];
+    if (referringPath) {
+      const absReferring = (0, import_node_path9.isAbsolute)(referringPath) ? referringPath : (0, import_node_path9.resolve)(rootDir, referringPath);
+      let cur = (0, import_node_path9.dirname)(absReferring);
+      while (true) {
+        const sourcesDir = (0, import_node_path9.join)(cur, "sources");
+        if ((0, import_node_fs6.existsSync)(sourcesDir)) {
+          candidateDirs.push(cur);
+        }
+        if (cur === rootResolved || (0, import_node_path9.dirname)(cur) === cur) {
+          break;
+        }
+        if (!isInsideRoot(rootResolved, cur)) {
+          break;
+        }
+        cur = (0, import_node_path9.dirname)(cur);
+      }
+    }
+    if (!candidateDirs.includes(rootResolved)) {
+      candidateDirs.push(rootResolved);
+    }
     const movedTo = moves.length > 0 ? resolveRecordedSourceMove(refPath, moves) : void 0;
     if (movedTo !== void 0) {
       const moved = readUnder(candidateDirs, movedTo);
@@ -42075,19 +42055,6 @@ function createFsSourceResolver(rootDir, options = {}) {
       parentExists: true,
       suggestions
     };
-  };
-}
-function createFsSourceLocator(rootDir, options = {}) {
-  const moves = options.moves ?? [];
-  const present = (dirs, path4) => dirs.some((dir) => {
-    const abs = (0, import_node_path9.resolve)(dir, path4);
-    return isInsideRoot(dir, abs) && (0, import_node_fs6.existsSync)(abs);
-  });
-  return (refPath, referringPath) => {
-    const dirs = candidateDirsOf(rootDir, referringPath);
-    const movedTo = moves.length > 0 ? resolveRecordedSourceMove(refPath, moves) : void 0;
-    if (movedTo !== void 0 && present(dirs, movedTo)) return { exists: true, movedTo };
-    return { exists: present(dirs, refPath) };
   };
 }
 
@@ -42330,7 +42297,7 @@ function standaloneModelId(filePath, fallbackTitle) {
   return fallbackTitle ? slugify(fallbackTitle) : "model";
 }
 function buildConsolePayload(options) {
-  const { content, path: modelPath, schema: inputSchema, locator, changesets, generated } = options;
+  const { content, path: modelPath, schema: inputSchema, resolver: resolver2, changesets, generated } = options;
   const rawSha256 = computeSha256(content);
   const parsed = parseKnowledge(content);
   const fm = parsed.frontmatter || parseFrontmatter(content) || {};
@@ -42356,7 +42323,7 @@ function buildConsolePayload(options) {
     ...fm.id ? [String(fm.id).toLowerCase()] : [],
     ...fm.modelId ? [String(fm.modelId).toLowerCase()] : []
   ]) : void 0;
-  const changeLog = options.changeLog ?? (Array.isArray(changesets) && changesets.length > 0 ? buildChangeLogFromChangesets(changesets) : void 0);
+  const changeLog = Array.isArray(changesets) && changesets.length > 0 ? buildChangeLogFromChangesets(changesets) : void 0;
   const rawElements = [];
   const elementsByName = /* @__PURE__ */ new Map();
   const elementsById = /* @__PURE__ */ new Map();
@@ -42457,13 +42424,13 @@ function buildConsolePayload(options) {
     if (relations.length > 0) {
       elem.relations = relations;
     }
-    if (locator) {
+    if (resolver2) {
       const citationFields = citationFieldsFor(elem.concept, rawFields, inputSchema);
       const flatCitations = [];
       for (const fieldName of citationFields) {
         const val = rawFields[fieldName];
         for (const raw of splitSourceFieldValue(val)) {
-          flatCitations.push(locateCitation(raw, fieldName, locator, modelPath || ""));
+          flatCitations.push(resolveCitation(raw, fieldName, resolver2, modelPath || ""));
         }
       }
       if (flatCitations.length > 0) {
@@ -42526,7 +42493,13 @@ function buildConsolePayload(options) {
     options.procedures,
     parsed.conceptFields
   );
-  if (changeLog) attachChangeRefs(elements, changesets, changeLog, modelKeys);
+  attachChangesetHistory(
+    elements,
+    changesets,
+    resolver2 ? (evidence) => resolveEvidenceCitation(evidence, resolver2, modelPath || "") : void 0,
+    changeLog,
+    modelKeys
+  );
   const genTime = generated || (/* @__PURE__ */ new Date()).toISOString();
   const normalizedSource = modelPath ? modelPath.split("\\").join("/").replace(/^models\//i, "kNNowledge/").replace(/^.*?\/(kNNowledge\/)/i, "$1") : fm.title ? `kNNowledge/${slugify(fm.title)}_NN.md` : "kNNowledge/Model_NN.md";
   const sourceFile = modelPath && (modelPath.includes("/") || modelPath.includes("\\")) ? normalizedSource : normalizedSource.startsWith("kNNowledge/") ? normalizedSource : `kNNowledge/${normalizedSource}`;
@@ -43327,6 +43300,7 @@ function auditModelRecords(log, models) {
 0 && (module.exports = {
   CHANGE_CONCEPT,
   CONSOLE_BUNDLE,
+  CONSOLE_HISTORY_LIMIT,
   CONSOLE_PROVENANCE_INVALID_SECRET,
   CONSOLE_PROVENANCE_ITEM_KEYS,
   CONSOLE_PROVENANCE_TAMPERED,
@@ -43341,7 +43315,7 @@ function auditModelRecords(log, models) {
   KNOWN_AGENT_TOOL_IDS,
   NORMALIZED_KNOWN_AGENT_TOOL_IDS,
   NO_OPEN_ENV,
-  attachChangeRefs,
+  attachChangesetHistory,
   auditModelRecords,
   bindSlotEntries,
   buildArtifactView,
@@ -43371,7 +43345,6 @@ function auditModelRecords(log, models) {
   consoleOutputPath,
   consoleSecretOfMeta,
   consoleSnapshotPayload,
-  createFsSourceLocator,
   createFsSourceResolver,
   deriveConsoleNonce,
   deriveFieldOrigin,
@@ -43400,8 +43373,6 @@ function auditModelRecords(log, models) {
   loadChangesetRecords,
   loadDirProcedures,
   loadScopeProcedures,
-  locateCitation,
-  locateEvidenceCitation,
   mimeTypeFromPath,
   natureOfBlueprint,
   normalizeToolId,
@@ -43422,6 +43393,7 @@ function auditModelRecords(log, models) {
   resolveConsoleModulePath,
   resolveConsoleNonceFromMeta,
   resolveConsoleSchema,
+  resolveEvidenceCitation,
   resolveProcedures,
   resolveRecordedSourceMove,
   roleOf,
