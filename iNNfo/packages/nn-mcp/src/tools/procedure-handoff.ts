@@ -13,6 +13,31 @@ export interface PersonTurnInput {
   artifacts: Record<string, { value?: string; status?: string }>
 }
 
+export interface ReturnToCallerInput {
+  banner: string
+  /** `<run-id>@<step-slug>`: the Step Run row of the run that called the finished one. */
+  caller: string
+  /** Deep link that opens the calling run at that step. */
+  callerUrl: string
+}
+
+/**
+ * The Markdown block an agent relays when a CALLED run completes: it names the calling step the
+ * work goes back to. The called run ends on its own; the step that called it stays where it was
+ * until someone records it, so this is the only pointer back.
+ */
+export function returnToCallerMessage(input: ReturnToCallerInput): string {
+  return [
+    input.banner,
+    '',
+    `This run was called by **${input.caller}** and is complete. Go back to that step:`,
+    '',
+    '```',
+    input.callerUrl,
+    '```',
+  ].join('\n')
+}
+
 const SHOWN: ReadonlySet<string> = new Set(['produced', 'validated'])
 
 /**

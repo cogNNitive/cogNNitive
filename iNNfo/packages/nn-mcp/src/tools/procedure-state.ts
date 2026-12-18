@@ -35,9 +35,9 @@ import type { NodeDomainIndex } from './domain-index.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
-import { runBanner, runConsoleUrl } from './procedure-banner.js'
+import { runBanner, runConsoleUrl, runStepConsoleUrl } from './procedure-banner.js'
 import { consoleFreshness, refreshFailureWarning } from './console-refresh.js'
-import { personTurnMessage } from './procedure-handoff.js'
+import { personTurnMessage, returnToCallerMessage } from './procedure-handoff.js'
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 
@@ -616,6 +616,17 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
   const bannerText = runBanner(banner)
   const consoleUrl = runConsoleUrl(folded.root, banner)
   const personTurn = !run.closed && step !== null && step['executor'] === 'human'
+  // A called run that completed points back at the step that called it. Not a person's turn
+  // (no `person_turn`): the message only says where the work goes next.
+  const [callerRun, callerStep] = (run.caller ?? '').split('@')
+  const returnMessage =
+    run.closed && state.status === 'completed' && callerRun && callerStep
+      ? returnToCallerMessage({
+          banner: bannerText,
+          caller: run.caller!,
+          callerUrl: runStepConsoleUrl(folded.root, callerRun, callerStep),
+        })
+      : undefined
   return {
     ok: true,
     run: run.id,
@@ -648,6 +659,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
           }),
         }
       : {}),
+    ...(returnMessage !== undefined ? { handoff_message: returnMessage } : {}),
     ...(consoleWarning ? { console_warning: consoleWarning } : {}),
   }
 }
