@@ -22,6 +22,8 @@
   var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'domain_alert_ack', 'run_start', 'run_handoff']
   var HANDOFF_CHOICES = ['administrator', 'agent']
   var RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
+  // `<run-id>@<step-slug>`: the Step Run row that called a run.
+  var CALLER_ADDRESS = /^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9-]*$/
   // A verdict is a decision on a gate, not a mutation: it carries the gate, its outcome and
   // the hash of the content that was reviewed, never a `base_hash`.
   var VERDICTS = ['approved', 'needs-change']
@@ -140,6 +142,8 @@
     if (isObject(d.params)) draft.params = deepCopy(d.params)
     if (d.run != null && d.run !== '') draft.run = String(d.run)
     if (d.path != null && d.path !== '') draft.path = String(d.path)
+    // The Step Run row (`<run-id>@<step-slug>`) of the run that called this one.
+    if (d.caller != null && d.caller !== '') draft.caller = String(d.caller)
     if (d.choice != null && d.choice !== '') draft.choice = String(d.choice)
     // Canonical unit address of the target: `<model>@<slug>`, plus `&<field>` when the draft
     // edits one field. A record that predates the field is derived from its own keys, so the
@@ -398,6 +402,11 @@
           }
           if (raw.run != null && raw.run !== '' && !RUN_SLUG.test(String(raw.run))) {
             throw new TypeError('nnReview.createDraftStore: run_start run must be a lowercase slug')
+          }
+          if (raw.caller != null && raw.caller !== '' && !CALLER_ADDRESS.test(String(raw.caller))) {
+            throw new TypeError(
+              'nnReview.createDraftStore: run_start caller must be a <run-id>@<step-slug> address',
+            )
           }
         } else if (raw.kind === 'run_handoff') {
           if (raw.run == null || !RUN_SLUG.test(String(raw.run))) {

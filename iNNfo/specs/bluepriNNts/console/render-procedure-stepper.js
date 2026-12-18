@@ -759,6 +759,25 @@
   }
 
   /**
+   * The step a person followed a "Calls:" chip from, until they ask for a run of the procedure
+   * it opened: `{ file, caller }`, `caller` being `<run-id>@<step-slug>`. The sheet that opens
+   * is a different mount, so the hand-over lives here, in the page. A run asked for anywhere
+   * else carries no caller.
+   */
+  var followedCall = null
+
+  function rememberFollowedCall(file, runId, stepSlug) {
+    followedCall = file && runId && stepSlug ? { file: file, caller: runId + '@' + stepSlug } : null
+  }
+
+  /** The caller to put on a run requested for `file`, or undefined; it is used once. */
+  function takeFollowedCall(file) {
+    var held = followedCall
+    followedCall = null
+    return held && held.file === file ? held.caller : undefined
+  }
+
+  /**
    * The step's call as the called Procedure's Knowledge Unit badge: a click opens that
    * Procedure's sheet in the Navigator. A slot call names the slot; an unresolved slug
    * stays plain text.
@@ -792,6 +811,7 @@
         badge.setAttribute('data-proc-call-target', entry.file)
         badge.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault()
+          rememberFollowedCall(entry.file, o.runId, o.step && o.step.slug)
           navigateToElementInConsole(doc, model, procEl)
         })
       }
@@ -969,6 +989,7 @@
       description: element.description,
       values: (ctx.viewData && ctx.viewData.values) || {},
       runState: ctx.viewData && ctx.viewData.runState,
+      runId: ctx.viewData && ctx.viewData.runId,
       onSelectStep: (ctx.viewData && ctx.viewData.onSelectStep) || null,
       openArtifact: function (slug) {
         var artifact = artifactElementOf(model, found.file, slug)
@@ -2636,7 +2657,13 @@
           // The draft names the procedure the way `procedure_start` resolves it: a
           // domain-relative document path. The bare file stem (the deliverable's own name) is
           // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
-          store.propose({ kind: 'run_start', procedure: active.file, params: { ...params } })
+          var startCaller = takeFollowedCall(active.file)
+          store.propose({
+            kind: 'run_start',
+            procedure: active.file,
+            params: { ...params },
+            ...(startCaller ? { caller: startCaller } : {}),
+          })
         } catch (e) {
           err.textContent =
             'The console refused this request: ' + String(e && e.message ? e.message : e)
@@ -3735,6 +3762,7 @@
             'exec-step-call-link',
             target.title || target.file,
             function () {
+              rememberFollowedCall(target.file, activeRun && activeRun.id, step.slug)
               selectEntry(target)
               render()
             },
@@ -6461,6 +6489,7 @@
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
+      var caller = takeFollowedCall(file)
       var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
       ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
         if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
@@ -6499,7 +6528,7 @@
           }
           missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
           if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
-          submitRun(params, path)
+          submitRun(params, path, caller)
         })
         dialog.appendChild(submit)
         var cancel = makeNode(doc, 'button', 'proc-start-cancel', 'Cancel')
@@ -6511,13 +6540,19 @@
         else dialog.setAttribute('open', '')
         return
       }
-      submitRun(params, path)
+      submitRun(params, path, caller)
     }
 
-    function submitRun(params, path) {
+    function submitRun(params, path, caller) {
       try {
         var id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
-        store.propose({ kind: 'run_start', procedure: path, params: params, run: id })
+        store.propose({
+          kind: 'run_start',
+          procedure: path,
+          params: params,
+          run: id,
+          ...(caller ? { caller: caller } : {}),
+        })
         noticeText = ''
       } catch (err) {
         noticeText =
