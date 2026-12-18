@@ -21,6 +21,7 @@ Regenerate the console after editing any of them (`nn-mcp export-console`), then
 | `TestLab_topology_mesh_NN.md` | 8 | `mesh-join-ab>mesh-a` | Four lanes, two pairwise joins, and a join that loops back into one of its own inputs. |
 | `TestLab_topology_nested_call_NN.md` | 3 | none | A step with `call::`, so the tree has a relation that is not an edge. |
 | `TestLab_procedure_calls_NN.md` | 3 | none | A procedure calling three sibling procedures at once: the Graph and Tree home tabs draw the full hierarchy (one caller, three calls). |
+| `TestLab_admin_*_procedures_NN.md` | 3 parent procedures | 10 nested procedures | Invoice, travel, and purchase simulations with fictitious case IDs; each parent resumes after called agent/person steps. |
 | `TestLab_topology_degenerate_NN.md` | 4 | `bare-task>bare-decision` | Steps with no prose, no `decision::`, and a loop keyed off steps that carry almost nothing. |
 | `TestLab_topology_single_NN.md` | 1 | none | One step and no edges: the empty case that is not an error. |
 
