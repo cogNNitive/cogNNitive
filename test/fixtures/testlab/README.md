@@ -4,8 +4,8 @@ Synthetic English-only test domain. It exercises every field type, the Concept 1
 
 ## Layout
 
-- `kNNowledge/TestLab_admin_handover_procedures_NN.md`, `TestLab_admin_travel_procedures_NN.md`, and `TestLab_admin_purchase_procedures_NN.md` — three fictitious administrative workflows (invoice, travel expense, purchase) with nested calls and alternating agent/person handovers.
-- `kNNowledge/TestLab_sub_*_procedures_NN.md` — ten called subprocedures used by those workflows.
+- `procedures/TestLab_admin_handover_procedures_NN.md`, `TestLab_admin_travel_procedures_NN.md`, and `TestLab_admin_purchase_procedures_NN.md` — three fictitious administrative workflows (invoice, travel expense, purchase) with nested calls and alternating agent/person handovers.
+- `procedures/TestLab_sub_*_procedures_NN.md` — ten called subprocedures used by those workflows.
 
 - `domaiNN_NN.md` — workspace manifest (entrypoint the app opens; declares the models below).
 - `specs/TestLab_V_0-1-0_spec_NN.md` — Level 2 blueprint (Concept 1, Concept 2, Edge Cases, Modification Cases, and the distributed pair Shelf → Book with the compact Chapter → Passage nested in a Book). Engine tests use Shelf/Book as their distributed-storage example: a Shelf lives at `shelves/<slug>/`, a Book at `shelves/<shelf>/books/<slug>/`.

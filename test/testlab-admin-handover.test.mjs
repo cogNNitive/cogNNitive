@@ -48,19 +48,19 @@ describe('TestLab administrative handover procedures', () => {
     ]
 
     for (const [file, slug, firstCall, caseId] of parents) {
-      const source = read(`kNNowledge/${file}`)
+      const source = read(`procedures/${file}`)
       assert.match(source, new RegExp(`slug:: ${slug}`))
       assert.match(source, new RegExp(`call:: ${firstCall}`))
       assert.ok(source.includes(caseId), `missing fictitious case ${caseId}`)
     }
     for (const [slug, fileSlug] of children) {
-      const source = read(`kNNowledge/TestLab_sub_${fileSlug}_procedures_NN.md`)
+      const source = read(`procedures/TestLab_sub_${fileSlug}_procedures_NN.md`)
       assert.match(source, new RegExp(`slug:: ${slug}`))
     }
 
     const manifest = read('domaiNN_NN.md')
     for (const file of procedureFiles) {
-      const path = `path:: kNNowledge/${file}`
+      const path = `path:: procedures/${file}`
       assert.equal(manifest.split(path).length - 1, 1, `${file} is declared once`)
     }
 
@@ -70,7 +70,7 @@ describe('TestLab administrative handover procedures', () => {
       assert.ok(slugs.has(slug), `${slug} resolves in the exported console`)
     }
     for (const file of procedureFiles) {
-      const source = read(`kNNowledge/${file}`)
+      const source = read(`procedures/${file}`)
       for (const [, call] of source.matchAll(/^call:: (.+)$/gm)) {
         assert.ok(slugs.has(call), `${file} call target ${call} resolves`)
       }
