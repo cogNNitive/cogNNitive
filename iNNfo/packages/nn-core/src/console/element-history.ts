@@ -228,6 +228,36 @@ export async function loadChangesetRecords(rootDir: string): Promise<ChangesetRe
   return records
 }
 
+interface IndexedChange {
+  order: number
+  change: LoggedChange
+  modelPart: string | undefined
+}
+
+/**
+ * Lowercased element part -> the changes that name it, in log order, built once per log: the
+ * payload builder calls `attachChangeRefs` once per model, and rebuilding the index each time
+ * made the export models x changes. The model filter is applied at lookup, not baked in.
+ */
+const elementPartIndexes = new WeakMap<ChangeLog, Map<string, IndexedChange[]>>()
+
+function elementPartIndex(log: ChangeLog): Map<string, IndexedChange[]> {
+  const cached = elementPartIndexes.get(log)
+  if (cached) return cached
+  const index = new Map<string, IndexedChange[]>()
+  log.all.forEach((change, order) => {
+    const { modelPart, elementPart } = parseChangesetTarget(unitOf(change))
+    if (!elementPart) return
+    const key = elementPart.toLowerCase()
+    const entry = { order, change, modelPart: modelPart || undefined }
+    const list = index.get(key)
+    if (list) list.push(entry)
+    else index.set(key, [entry])
+  })
+  elementPartIndexes.set(log, index)
+  return index
+}
+
 /**
  * Attaches `changeRefs` to every element whose slug, id or name matches the element part
  * of a change's unit address. Matching is exact on the element part, so `a-b` and `ab`
@@ -242,30 +272,20 @@ export function attachChangeRefs(
   modelFilter?: Set<string> | string[] | ((modelPart: string) => boolean),
 ): void {
   if (!Array.isArray(changesets) || changesets.length === 0) return
-  if (log.all.length === 0) return
+  const byElementPart = elementPartIndex(log)
+  if (byElementPart.size === 0) return
 
   const changesetIndex = new Map<string, number>()
   changesets.forEach((cs, i) => changesetIndex.set(cs.path, i))
 
-  // Indexed once: lowercased element part -> the changes that name it, in log order.
-  const byElementPart = new Map<string, Array<{ order: number; change: LoggedChange }>>()
-  log.all.forEach((change, order) => {
-    const { modelPart, elementPart } = parseChangesetTarget(unitOf(change))
-    if (!elementPart) return
-    if (modelFilter && modelPart) {
-      const matchesModel =
-        typeof modelFilter === 'function'
-          ? modelFilter(modelPart)
-          : modelFilter instanceof Set
-            ? modelFilter.has(modelPart.toLowerCase())
-            : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase())
-      if (!matchesModel) return
-    }
-    const key = elementPart.toLowerCase()
-    const list = byElementPart.get(key)
-    if (list) list.push({ order, change })
-    else byElementPart.set(key, [{ order, change }])
-  })
+  const matchesModel = (modelPart: string | undefined): boolean => {
+    if (!modelFilter || !modelPart) return true
+    return typeof modelFilter === 'function'
+      ? modelFilter(modelPart)
+      : modelFilter instanceof Set
+        ? modelFilter.has(modelPart.toLowerCase())
+        : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase())
+  }
 
   for (const el of elements) {
     const keys = new Set(
@@ -277,7 +297,8 @@ export function attachChangeRefs(
     // entries of a `set_fields` and a change reached through two of the element's keys.
     const seen = new Map<string, { order: number; ref: [number, number] }>()
     for (const key of keys) {
-      for (const { order, change } of byElementPart.get(key) ?? []) {
+      for (const { order, change, modelPart } of byElementPart.get(key) ?? []) {
+        if (!matchesModel(modelPart)) continue
         const cs = changesetIndex.get(change.changeset)
         if (cs === undefined) continue
         const id = `${cs}:${change.index}`

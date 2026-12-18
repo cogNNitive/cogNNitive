@@ -192,6 +192,45 @@ describe('console element history (changeset lineage)', () => {
     expect(b[0].changeRefs).toEqual([[1, 0]])
   })
 
+  it('attachChangeRefs indexes one change log once, however many models ask', () => {
+    const changesets: any[] = [
+      {
+        path: 'changes/dom_a_changes_NN.md',
+        status: 'applied',
+        changes: [
+          { id: 'c-a', op: 'comment', target: 'model-a@shared&status' },
+          { id: 'c-b', op: 'comment', target: 'model-b@shared&status' },
+        ],
+      },
+    ]
+    const real = buildChangeLogFromChangesets(changesets)
+    let reads = 0
+    const log = Object.create(real, {
+      all: {
+        get() {
+          reads++
+          return real.all
+        },
+      },
+    })
+    const a: any[] = [{ id: 'a', slug: 'shared' }]
+    const b: any[] = [{ id: 'b', slug: 'shared' }]
+    attachChangeRefs(a, changesets, log, new Set(['model-a']))
+    attachChangeRefs(b, changesets, log, new Set(['model-b']))
+    expect(reads).toBe(1)
+    expect(a[0].changeRefs).toEqual([[0, 0]])
+    expect(b[0].changeRefs).toEqual([[0, 1]])
+    // No ledger: nothing to index, nothing read.
+    const untouched = Object.create(real, {
+      all: {
+        get() {
+          throw new Error('read')
+        },
+      },
+    })
+    expect(() => attachChangeRefs([{ id: 'x', slug: 'x' }], [], untouched)).not.toThrow()
+  })
+
   it('buildConsolePayload embeds changeRefs from changesets without touching the schema slot', () => {
     const payload = buildConsolePayload({
       content: MODEL,

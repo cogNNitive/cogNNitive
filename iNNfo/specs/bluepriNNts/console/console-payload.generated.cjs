@@ -29535,7 +29535,6 @@ __export(index_exports, {
   resolveConsoleModulePath: () => resolveConsoleModulePath,
   resolveConsoleNonceFromMeta: () => resolveConsoleNonceFromMeta,
   resolveConsoleSchema: () => resolveConsoleSchema,
-  resolveEvidenceCitation: () => resolveEvidenceCitation,
   resolveProcedures: () => resolveProcedures,
   resolveRecordedSourceMove: () => resolveRecordedSourceMove,
   roleOf: () => roleOf,
@@ -41514,16 +41513,6 @@ function locateEvidenceCitation(evidence, locator, basePath = "") {
   }
   return locateCitation(ev, "evidence", locator, basePath);
 }
-function resolveEvidenceCitation(evidence, resolver2, basePath = "") {
-  const ev = String(evidence ?? "").trim();
-  if (ev === "decision") {
-    return { path: "decision", exists: true, field: "evidence", origin: "human" };
-  }
-  if (ev === "unknown") {
-    return { path: "unknown", exists: true, field: "evidence", origin: "document" };
-  }
-  return resolveCitation(ev, "evidence", resolver2, basePath);
-}
 function groupCitationsByField(citations) {
   const grouped = {};
   for (const c of citations) {
@@ -41642,31 +41631,41 @@ async function loadChangesetRecords(rootDir) {
   });
   return records;
 }
-function attachChangeRefs(elements, changesets, log, modelFilter) {
-  if (!Array.isArray(changesets) || changesets.length === 0) return;
-  if (log.all.length === 0) return;
-  const changesetIndex = /* @__PURE__ */ new Map();
-  changesets.forEach((cs, i) => changesetIndex.set(cs.path, i));
-  const byElementPart = /* @__PURE__ */ new Map();
+var elementPartIndexes = /* @__PURE__ */ new WeakMap();
+function elementPartIndex(log) {
+  const cached = elementPartIndexes.get(log);
+  if (cached) return cached;
+  const index = /* @__PURE__ */ new Map();
   log.all.forEach((change, order) => {
     const { modelPart, elementPart } = parseChangesetTarget(unitOf(change));
     if (!elementPart) return;
-    if (modelFilter && modelPart) {
-      const matchesModel = typeof modelFilter === "function" ? modelFilter(modelPart) : modelFilter instanceof Set ? modelFilter.has(modelPart.toLowerCase()) : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase());
-      if (!matchesModel) return;
-    }
     const key = elementPart.toLowerCase();
-    const list = byElementPart.get(key);
-    if (list) list.push({ order, change });
-    else byElementPart.set(key, [{ order, change }]);
+    const entry = { order, change, modelPart: modelPart || void 0 };
+    const list = index.get(key);
+    if (list) list.push(entry);
+    else index.set(key, [entry]);
   });
+  elementPartIndexes.set(log, index);
+  return index;
+}
+function attachChangeRefs(elements, changesets, log, modelFilter) {
+  if (!Array.isArray(changesets) || changesets.length === 0) return;
+  const byElementPart = elementPartIndex(log);
+  if (byElementPart.size === 0) return;
+  const changesetIndex = /* @__PURE__ */ new Map();
+  changesets.forEach((cs, i) => changesetIndex.set(cs.path, i));
+  const matchesModel = (modelPart) => {
+    if (!modelFilter || !modelPart) return true;
+    return typeof modelFilter === "function" ? modelFilter(modelPart) : modelFilter instanceof Set ? modelFilter.has(modelPart.toLowerCase()) : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase());
+  };
   for (const el of elements) {
     const keys = new Set(
       [el.slug, el.id, el.name].filter((value) => typeof value === "string" && value.length > 0).map((value) => value.toLowerCase())
     );
     const seen = /* @__PURE__ */ new Map();
     for (const key of keys) {
-      for (const { order, change } of byElementPart.get(key) ?? []) {
+      for (const { order, change, modelPart } of byElementPart.get(key) ?? []) {
+        if (!matchesModel(modelPart)) continue;
         const cs = changesetIndex.get(change.changeset);
         if (cs === void 0) continue;
         const id = `${cs}:${change.index}`;
@@ -43423,7 +43422,6 @@ function auditModelRecords(log, models) {
   resolveConsoleModulePath,
   resolveConsoleNonceFromMeta,
   resolveConsoleSchema,
-  resolveEvidenceCitation,
   resolveProcedures,
   resolveRecordedSourceMove,
   roleOf,

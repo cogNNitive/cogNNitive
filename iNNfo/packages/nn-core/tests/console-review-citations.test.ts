@@ -11,7 +11,7 @@ describe('console review modal citations', () => {
   })
   afterEach(() => env.teardown())
 
-  it('flattenCitations maps field-grouped payload citations to {origin, source, quote}', () => {
+  it('flattenCitations maps field-grouped payload citations to {origin, source}', () => {
     const { Review } = env.loadConsole()
     const flat = Review.flattenCitations({
       sources: [
@@ -20,7 +20,6 @@ describe('console review modal citations', () => {
           anchor: 'findings',
           exists: true,
           origin: 'document',
-          excerpt: 'body',
         },
         {
           path: 'sources/b.csv',
@@ -36,7 +35,6 @@ describe('console review modal citations', () => {
         field: 'sources',
         origin: 'document',
         source: 'sources/a.md \u2192 findings',
-        quote: 'body',
         exists: true,
       },
       {

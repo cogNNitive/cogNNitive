@@ -609,7 +609,7 @@
   }
 
   // The payload groups resolved citations by field (`{ field: [citation] }`), but
-  // UI.EditModal renders a flat list of `{ origin, source, quote }`. Flatten and
+  // UI.EditModal renders a flat list of `{ origin, source }`. Flatten and
   // map here so the modal's "Citations" section renders.
   function flattenCitations(citations) {
     if (Array.isArray(citations)) return citations
@@ -624,7 +624,6 @@
           field: field,
           origin: c.error ? 'error' : (c.origin || 'document'),
           source: c.anchor ? String(c.path || '') + ' \u2192 ' + c.anchor : String(c.path || c.source || ''),
-          quote: c.excerpt,
           exists: c.exists,
           error: c.error,
         })

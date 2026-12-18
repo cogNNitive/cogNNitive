@@ -11,6 +11,7 @@ import { historyEntries } from './helpers/console-contract.mjs'
 
 const require = createRequire(import.meta.url)
 const ui = require(join(consoleDir, 'ui-kit.js'))
+const nnReview = require(join(consoleDir, 'review.js'))
 
 const newDoc = () =>
   new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>').window.document
@@ -175,5 +176,67 @@ describe('an omitted ledger explains itself in the element modal', () => {
     const panel = historyPanel(open({}, {}))
     assert.doesNotMatch(panel.textContent, /too much history/i)
     assert.equal(panel.querySelector('button.nn-history-copy-prompt'), null)
+  })
+})
+
+describe('an omitted ledger reaches the element modal through the review controller', () => {
+  it('shows the note and names the qualified element in the copied prompt', async () => {
+    const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
+      url: 'http://localhost',
+    })
+    const doc = dom.window.document
+    const prevWindow = global.window
+    const prevDocument = global.document
+    global.window = dom.window
+    global.document = doc
+    try {
+      const copied = []
+      const ctl = nnReview.createReviewController(doc, {
+        elements: [
+          {
+            id: 'business@enterprise',
+            slug: 'enterprise',
+            modelId: 'business',
+            concept: 'Entity',
+            name: 'Enterprise',
+            fields: {},
+            hash: '0123456789abcdef',
+          },
+        ],
+        store: nnReview.createDraftStore(null, 'business'),
+        meta: { modelId: 'business', changesOmitted: true },
+        copyText: (text) => {
+          copied.push(text)
+          return Promise.resolve(true)
+        },
+      })
+      ctl.openEdit({ elementId: 'business@enterprise', info: true })
+      const panel = doc.querySelector('[data-tab="history"]')
+      assert.ok(panel, 'the element modal opened')
+      assert.match(panel.textContent, /too much history/i)
+      const button = panel.querySelector('button.nn-history-copy-prompt')
+      assert.ok(button, 'a copy-prompt button is offered')
+      button.dispatchEvent(new dom.window.Event('click', { bubbles: true }))
+      await Promise.resolve()
+      assert.equal(copied.length, 1)
+      assert.match(copied[0], /"business@enterprise"/)
+    } finally {
+      global.window = prevWindow
+      global.document = prevDocument
+    }
+  })
+})
+
+describe('the copy-prompt button survives a refused clipboard', () => {
+  it('goes back to "Copy prompt" instead of staying stuck', async () => {
+    const el = decode()
+    const modal = ui.EditModal(
+      { title: el.name, element: el, elementId: 'business@enterprise', historyOmitted: true },
+      { doc: newDoc(), copyText: () => Promise.reject(new Error('denied')) },
+    )
+    const button = modal.querySelector('button.nn-history-copy-prompt')
+    button.dispatchEvent(new button.ownerDocument.defaultView.Event('click', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 2200))
+    assert.equal(button.textContent, 'Copy prompt')
   })
 })

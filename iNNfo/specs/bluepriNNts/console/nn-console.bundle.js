@@ -6383,10 +6383,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         name: fieldName,
         value: String(src),
         type: 'citation',
-        citations: [
-          (variant === 'applied' && e.evidenceCitation) ||
-            citationOfEvidence(src, fieldName, e.id),
-        ],
+        citations: [citationOfEvidence(src, fieldName, e.id)],
       })
     })
 
@@ -6439,14 +6436,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var evidenceList =
       rawEvidence == null ? [] : Array.isArray(rawEvidence) ? rawEvidence : [rawEvidence]
     var headerCitations = []
-    if (entry.evidenceCitation) {
-      headerCitations.push(entry.evidenceCitation)
-    } else if (evidenceList.length) {
-      evidenceList.forEach(function (src) {
-        if (src == null || src === '') return
-        headerCitations.push(citationOfEvidence(src, 'evidence', entry.id))
-      })
-    }
+    evidenceList.forEach(function (src) {
+      if (src == null || src === '') return
+      headerCitations.push(citationOfEvidence(src, 'evidence', entry.id))
+    })
     if (
       headerCitations.length &&
       typeof CitationIcons === 'function' &&
@@ -7731,9 +7724,17 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           : doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard
             ? doc.defaultView.navigator.clipboard.writeText(text)
             : null
-        Promise.resolve(done).then(function () {
-          promptBtn.textContent = 'Copied'
-        })
+        // A denied or unavailable clipboard leaves the button usable: say so briefly, then offer it again.
+        Promise.resolve(done)
+          .then(function () {
+            promptBtn.textContent = 'Copied'
+          })
+          .catch(function () {
+            promptBtn.textContent = 'Copy failed'
+            setTimeout(function () {
+              promptBtn.textContent = 'Copy prompt'
+            }, 2000)
+          })
       })
       histSection.appendChild(promptBtn)
     } else {
@@ -10739,7 +10740,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
 
   // The payload groups resolved citations by field (`{ field: [citation] }`), but
-  // UI.EditModal renders a flat list of `{ origin, source, quote }`. Flatten and
+  // UI.EditModal renders a flat list of `{ origin, source }`. Flatten and
   // map here so the modal's "Citations" section renders.
   function flattenCitations(citations) {
     if (Array.isArray(citations)) return citations
@@ -10754,7 +10755,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           field: field,
           origin: c.error ? 'error' : (c.origin || 'document'),
           source: c.anchor ? String(c.path || '') + ' \u2192 ' + c.anchor : String(c.path || c.source || ''),
-          quote: c.excerpt,
           exists: c.exists,
           error: c.error,
         })

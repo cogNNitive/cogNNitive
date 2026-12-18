@@ -2596,10 +2596,7 @@
         name: fieldName,
         value: String(src),
         type: 'citation',
-        citations: [
-          (variant === 'applied' && e.evidenceCitation) ||
-            citationOfEvidence(src, fieldName, e.id),
-        ],
+        citations: [citationOfEvidence(src, fieldName, e.id)],
       })
     })
 
@@ -2652,14 +2649,10 @@
     var evidenceList =
       rawEvidence == null ? [] : Array.isArray(rawEvidence) ? rawEvidence : [rawEvidence]
     var headerCitations = []
-    if (entry.evidenceCitation) {
-      headerCitations.push(entry.evidenceCitation)
-    } else if (evidenceList.length) {
-      evidenceList.forEach(function (src) {
-        if (src == null || src === '') return
-        headerCitations.push(citationOfEvidence(src, 'evidence', entry.id))
-      })
-    }
+    evidenceList.forEach(function (src) {
+      if (src == null || src === '') return
+      headerCitations.push(citationOfEvidence(src, 'evidence', entry.id))
+    })
     if (
       headerCitations.length &&
       typeof CitationIcons === 'function' &&
@@ -3944,9 +3937,17 @@
           : doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard
             ? doc.defaultView.navigator.clipboard.writeText(text)
             : null
-        Promise.resolve(done).then(function () {
-          promptBtn.textContent = 'Copied'
-        })
+        // A denied or unavailable clipboard leaves the button usable: say so briefly, then offer it again.
+        Promise.resolve(done)
+          .then(function () {
+            promptBtn.textContent = 'Copied'
+          })
+          .catch(function () {
+            promptBtn.textContent = 'Copy failed'
+            setTimeout(function () {
+              promptBtn.textContent = 'Copy prompt'
+            }, 2000)
+          })
       })
       histSection.appendChild(promptBtn)
     } else {

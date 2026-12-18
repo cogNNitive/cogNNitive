@@ -388,8 +388,7 @@ export function locateCitation(
 
 /**
  * Locate a change's `evidence` for display. The literal tokens `decision` and
- * `unknown` are not files: they yield the same minimal entries as
- * `resolveEvidenceCitation`.
+ * `unknown` are not files: they yield minimal, honest entries instead of a dangling citation.
  */
 export function locateEvidenceCitation(
   evidence: string,
@@ -404,26 +403,6 @@ export function locateEvidenceCitation(
     return { path: 'unknown', exists: true, field: 'evidence', origin: 'document' }
   }
   return locateCitation(ev, 'evidence', locator, basePath)
-}
-
-/**
- * Resolve a change's `evidence` into a citation entry for display. The literal tokens
- * `decision` (a human decision with no artifact) and `unknown` (an untraceable origin)
- * are not files: they yield a minimal, honest entry instead of a dangling citation.
- */
-export function resolveEvidenceCitation(
-  evidence: string,
-  resolver: SourceResolver,
-  basePath: string = '',
-): ResolvedCitation {
-  const ev = String(evidence ?? '').trim()
-  if (ev === 'decision') {
-    return { path: 'decision', exists: true, field: 'evidence', origin: 'human' }
-  }
-  if (ev === 'unknown') {
-    return { path: 'unknown', exists: true, field: 'evidence', origin: 'document' }
-  }
-  return resolveCitation(ev, 'evidence', resolver, basePath)
 }
 
 /**
