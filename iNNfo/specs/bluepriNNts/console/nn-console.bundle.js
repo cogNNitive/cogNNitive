@@ -6263,6 +6263,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         return 'Rename `' + (element || '') + '`'
       case 'rename_concept':
         return 'Rename concept `' + (e.concept || '') + '`'
+      case 'run_start':
+        return (
+          'Start a run of `' +
+          (e.procedure || 'a procedure') +
+          '`' +
+          (e.caller ? ', called by `' + e.caller + '`' : '')
+        )
+      case 'run_handoff':
+        return 'Hand off run `' + (e.run || '') + '`' + (e.choice ? ' to the ' + e.choice : '')
       case 'comment':
         return 'Comment on `' + (element || '') + '`'
       case 'accept_warnings':
@@ -6341,6 +6350,16 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           push('change_ids', '[' + e.change_ids.join(', ') + ']')
         }
         push('notes', e.notes || e.comment)
+        return fields
+      }
+      // A run request is an action on a run, not an edit of an element.
+      if (op === 'run_start' || op === 'run_handoff') {
+        push('procedure', e.procedure)
+        push('run', e.run)
+        push('called by', e.caller)
+        push('choice', e.choice)
+        if (e.params && typeof e.params === 'object' && Object.keys(e.params).length)
+          push('params', JSON.stringify(e.params))
         return fields
       }
       // One scalar row carries the edit: `4 -> 6` reads better than two rows.
@@ -6564,6 +6583,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
 
   function draftOp(d) {
+    if (d.kind === 'run_start' || d.kind === 'run_handoff') return d.kind
     if (d.kind === 'accept_warnings' || d.op === 'accept_warnings') return 'accept_warnings'
     if (d.matrix != null && d.matrix !== '') return 'update_matrix_cell'
     var canUpdate = !!d.field && d.proposed !== undefined
@@ -10336,6 +10356,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   var ITEM_KINDS = ['correction', 'comment', 'new', 'delete', 'verdict', 'accept_warnings', 'domain_alert_ack', 'run_start', 'run_handoff']
   var HANDOFF_CHOICES = ['administrator', 'agent']
   var RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
+  // `<run-id>@<step-slug>`: the Step Run row that called a run.
+  var CALLER_ADDRESS = /^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9-]*$/
   // A verdict is a decision on a gate, not a mutation: it carries the gate, its outcome and
   // the hash of the content that was reviewed, never a `base_hash`.
   var VERDICTS = ['approved', 'needs-change']
@@ -10454,6 +10476,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (isObject(d.params)) draft.params = deepCopy(d.params)
     if (d.run != null && d.run !== '') draft.run = String(d.run)
     if (d.path != null && d.path !== '') draft.path = String(d.path)
+    // The Step Run row (`<run-id>@<step-slug>`) of the run that called this one.
+    if (d.caller != null && d.caller !== '') draft.caller = String(d.caller)
     if (d.choice != null && d.choice !== '') draft.choice = String(d.choice)
     // Canonical unit address of the target: `<model>@<slug>`, plus `&<field>` when the draft
     // edits one field. A record that predates the field is derived from its own keys, so the
@@ -10713,6 +10737,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           if (raw.run != null && raw.run !== '' && !RUN_SLUG.test(String(raw.run))) {
             throw new TypeError('nnReview.createDraftStore: run_start run must be a lowercase slug')
           }
+          if (raw.caller != null && raw.caller !== '' && !CALLER_ADDRESS.test(String(raw.caller))) {
+            throw new TypeError(
+              'nnReview.createDraftStore: run_start caller must be a <run-id>@<step-slug> address',
+            )
+          }
         } else if (raw.kind === 'run_handoff') {
           if (raw.run == null || !RUN_SLUG.test(String(raw.run))) {
             throw new TypeError('nnReview.createDraftStore: run_handoff draft requires a run slug')
@@ -10856,6 +10885,41 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return String(current) === String(d.proposed)
   }
 
+  // A run request the agent already holds. A saved console keeps its drafts in the browser
+  // after import_console wrote them, so the regenerated console shows the same request twice:
+  // as the run's own row and as a pending draft. `runsById` is the payload's runs; a draft is
+  // imported when its run exists (run_start), the run holds a row of the same name, action and
+  // step (Step Request) or the run records its handoff (run_handoff). A row of that name with
+  // other content is a conflict the person resolves, so it stays.
+  function isAlreadyImported(draft, runsById) {
+    var d = isObject(draft) ? draft : {}
+    var runs = isObject(runsById) ? runsById : {}
+    if (d.kind === 'run_start') return !!(d.run && runs[d.run])
+    if (d.kind === 'run_handoff') return !!(d.run && runs[d.run] && runs[d.run].handoff)
+    if (d.kind !== 'new' || d.concept !== 'Step Request') return false
+    var run = runs[d.knowledge_id]
+    var name = d.element_slug || d.element
+    var row = run && isObject(run.requests) && name ? run.requests[name] : null
+    if (!isObject(row)) return false
+    var fields
+    try {
+      fields = typeof d.proposed === 'string' ? JSON.parse(d.proposed) : d.proposed
+    } catch (e) {
+      return false
+    }
+    if (!isObject(fields)) return false
+    function same(a, b) {
+      var left = a === undefined || a === null || a === '' ? '' : String(a).trim()
+      var right = b === undefined || b === null || b === '' ? '' : String(b).trim()
+      return left === right
+    }
+    return (
+      same(fields.action, row.action) &&
+      same(fields.step, row.step) &&
+      same(fields.base_seq, row.baseSeq)
+    )
+  }
+
   // How many of a concept's elements currently carry a change that lives only in
   // this console (an unsent local draft). This is the rail's progress readout now
   // that the reviewed marks are gone.
@@ -10961,6 +11025,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var elements = Array.isArray(options.elements) ? options.elements : []
     var needs = Array.isArray(options.needs) ? options.needs : []
     var store = options.store
+    var runsById = {}
+    ;(Array.isArray(options.runs) ? options.runs : []).forEach(function (r) {
+      if (r && r.id) runsById[r.id] = r
+    })
     var elementsById = {}
     function indexElement(el) {
       if (!el) return
@@ -12330,8 +12398,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     // On load, drop the drafts the console can already see were applied: a field
     // draft whose value now equals the element's current value, or an empty
-    // proposed value on a field the element no longer has. Every other draft stays
-    // Unsent until the reviewer discards it.
+    // proposed value on a field the element no longer has, and a run request the agent
+    // already imported (the run, its request row or its handoff is in the payload).
+    // Every other draft stays Unsent until the reviewer discards it.
     function purgeAppliedDrafts() {
       if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
         return
@@ -12339,7 +12408,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var ids = store
         .drafts()
         .filter(function (d) {
-          return isAlreadyApplied(d, elementsById)
+          return isAlreadyApplied(d, elementsById) || isAlreadyImported(d, runsById)
         })
         .map(function (d) {
           return d && d.id
@@ -12384,6 +12453,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     matrixCellDef: matrixCellDef,
     isTargetChanged: isTargetChanged,
     isAlreadyApplied: isAlreadyApplied,
+    isAlreadyImported: isAlreadyImported,
     progressByConcept: progressByConcept,
     canReview: canReview,
     flattenCitations: flattenCitations,
@@ -16889,6 +16959,18 @@ if (typeof window !== 'undefined') {
       if (!hit) return
       var name = usernameOfUser(user)
       if (name && out.indexOf(name) === -1) out.push(name)
+    })
+    return out
+  }
+
+  /** Every run of a payload's procedure entries (`model.procedureGraphs[].runs`). */
+  function payloadRunsOf(model) {
+    var entries = (model && Array.isArray(model.procedureGraphs) && model.procedureGraphs) || []
+    var out = []
+    entries.forEach(function (entry) {
+      ;(entry && Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
+        if (run && run.id) out.push(run)
+      })
     })
     return out
   }
@@ -27073,6 +27155,7 @@ if (typeof window !== 'undefined') {
                 params: p.params,
                 run: p.run,
                 path: p.path,
+                caller: p.caller,
               })
               var rc = opts.getController()
               if (rc) rc.refresh()
@@ -31851,7 +31934,10 @@ if (typeof window !== 'undefined') {
         if (list[i] && String(list[i].id || '') === elementId) rec = list[i]
       }
     }
-    if (!rec && wantedSlug) {
+    // A `new` draft creates its element, so it names a slug nothing holds yet: matching the
+    // slug against the payload would graft it onto another model's element of the same name
+    // (every run numbers its Step Requests q-001, q-002 ...) and mis-address the export.
+    if (!rec && wantedSlug && d.kind !== 'new') {
       for (i = 0; i < list.length && !rec; i++) {
         var e = list[i]
         if (!e || String(e.slug || '') !== wantedSlug) continue
@@ -32646,6 +32732,7 @@ if (typeof window !== 'undefined') {
         lines.push('params:: ' + JSON.stringify(draft.params))
       if (nonEmptyString(draft.run)) lines.push('run:: ' + oneLine(draft.run))
       if (nonEmptyString(draft.path)) lines.push('path:: ' + oneLine(draft.path))
+      if (nonEmptyString(draft.caller)) lines.push('caller:: ' + oneLine(draft.caller))
       if (nonEmptyString(draft.created_at))
         lines.push('created_at:: ' + oneLine(draft.created_at))
     } else {
@@ -35813,6 +35900,8 @@ if (typeof window !== 'undefined') {
       state.controller = Review.createReviewController(active, {
         meta: meta,
         elements: elements,
+        // The runs the payload holds: drafts the agent already imported are dropped on load.
+        runs: payloadRunsOf(model),
         sheetForElement: function (element) {
           return elementSheetMount(active, element, incomingRelationsMap(elements))
         },
@@ -37016,6 +37105,25 @@ if (typeof window !== 'undefined') {
   }
 
   /**
+   * The step a person followed a "Calls:" chip from, until they ask for a run of the procedure
+   * it opened: `{ file, caller }`, `caller` being `<run-id>@<step-slug>`. The sheet that opens
+   * is a different mount, so the hand-over lives here, in the page. A run asked for anywhere
+   * else carries no caller.
+   */
+  var followedCall = null
+
+  function rememberFollowedCall(file, runId, stepSlug) {
+    followedCall = file && runId && stepSlug ? { file: file, caller: runId + '@' + stepSlug } : null
+  }
+
+  /** The caller to put on a run requested for `file`, or undefined; it is used once. */
+  function takeFollowedCall(file) {
+    var held = followedCall
+    followedCall = null
+    return held && held.file === file ? held.caller : undefined
+  }
+
+  /**
    * The step's call as the called Procedure's Knowledge Unit badge: a click opens that
    * Procedure's sheet in the Navigator. A slot call names the slot; an unresolved slug
    * stays plain text.
@@ -37049,6 +37157,7 @@ if (typeof window !== 'undefined') {
         badge.setAttribute('data-proc-call-target', entry.file)
         badge.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault()
+          rememberFollowedCall(entry.file, o.runId, o.step && o.step.slug)
           navigateToElementInConsole(doc, model, procEl)
         })
       }
@@ -37226,6 +37335,7 @@ if (typeof window !== 'undefined') {
       description: element.description,
       values: (ctx.viewData && ctx.viewData.values) || {},
       runState: ctx.viewData && ctx.viewData.runState,
+      runId: ctx.viewData && ctx.viewData.runId,
       onSelectStep: (ctx.viewData && ctx.viewData.onSelectStep) || null,
       openArtifact: function (slug) {
         var artifact = artifactElementOf(model, found.file, slug)
@@ -38893,7 +39003,13 @@ if (typeof window !== 'undefined') {
           // The draft names the procedure the way `procedure_start` resolves it: a
           // domain-relative document path. The bare file stem (the deliverable's own name) is
           // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
-          store.propose({ kind: 'run_start', procedure: active.file, params: { ...params } })
+          var startCaller = takeFollowedCall(active.file)
+          store.propose({
+            kind: 'run_start',
+            procedure: active.file,
+            params: { ...params },
+            ...(startCaller ? { caller: startCaller } : {}),
+          })
         } catch (e) {
           err.textContent =
             'The console refused this request: ' + String(e && e.message ? e.message : e)
@@ -39992,6 +40108,7 @@ if (typeof window !== 'undefined') {
             'exec-step-call-link',
             target.title || target.file,
             function () {
+              rememberFollowedCall(target.file, activeRun && activeRun.id, step.slug)
               selectEntry(target)
               render()
             },
@@ -42654,6 +42771,8 @@ if (typeof window !== 'undefined') {
     var value = makeNode(doc, 'div', 'ptv-fact-v')
     called.forEach(function (c) {
       value.appendChild(runLinkButton(doc, model, c.run, '', c.run.id))
+      // The called run's status, so the calling step shows whether its call is done.
+      value.appendChild(makeNode(doc, 'span', 'ptv-called-status', ' · ' + sheetRunStatusLabel(c.run)))
     })
     fact.appendChild(value)
     return fact
@@ -42718,6 +42837,7 @@ if (typeof window !== 'undefined') {
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
+      var caller = takeFollowedCall(file)
       var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
       ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
         if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
@@ -42756,7 +42876,7 @@ if (typeof window !== 'undefined') {
           }
           missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
           if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
-          submitRun(params, path)
+          submitRun(params, path, caller)
         })
         dialog.appendChild(submit)
         var cancel = makeNode(doc, 'button', 'proc-start-cancel', 'Cancel')
@@ -42768,13 +42888,19 @@ if (typeof window !== 'undefined') {
         else dialog.setAttribute('open', '')
         return
       }
-      submitRun(params, path)
+      submitRun(params, path, caller)
     }
 
-    function submitRun(params, path) {
+    function submitRun(params, path, caller) {
       try {
         var id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
-        store.propose({ kind: 'run_start', procedure: path, params: params, run: id })
+        store.propose({
+          kind: 'run_start',
+          procedure: path,
+          params: params,
+          run: id,
+          ...(caller ? { caller: caller } : {}),
+        })
         noticeText = ''
       } catch (err) {
         noticeText =
@@ -44071,6 +44197,27 @@ if (typeof window !== 'undefined') {
       return !!fillsCtl
     }
 
+    /** A completed called run: the way back to the step that called it. */
+    function renderReturnToCaller(target, state) {
+      var caller = run && run.caller
+      var at = caller ? String(caller).indexOf('@') : -1
+      if (at <= 0 || !state || state.status !== 'completed') return
+      var box = makeNode(doc, 'div', 'ptv-fact ptv-run-return')
+      box.setAttribute('data-run-return', String(caller))
+      box.appendChild(makeNode(doc, 'div', 'ptv-fact-k', 'This run is complete. Return to'))
+      var value = makeNode(doc, 'div', 'ptv-fact-v')
+      var found = runInPayload(model, String(caller).slice(0, at))
+      if (found) {
+        value.appendChild(
+          runLinkButton(doc, model, found.run, String(caller).slice(at + 1), String(caller)),
+        )
+      } else {
+        value.appendChild(doc.createTextNode(String(caller)))
+      }
+      box.appendChild(value)
+      target.appendChild(box)
+    }
+
     function renderHandoffBanner(target, state) {
       if (!run || !entry || !state || state.status !== 'completed') return
       var draft = allDrafts().filter(function (d) {
@@ -44316,6 +44463,7 @@ if (typeof window !== 'undefined') {
       }
 
       renderHandoffBanner(target, state)
+      renderReturnToCaller(target, state)
 
       target.appendChild(
         renderSpineWorkspace({

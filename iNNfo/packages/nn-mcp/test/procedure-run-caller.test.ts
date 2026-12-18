@@ -141,6 +141,46 @@ describe('the caller never changes after the start', () => {
     expect(await callerLines()).toEqual([`caller:: ${CALLER}`])
   })
 
+  it('finishing a called run points back at the step that called it', SLOW, async () => {
+    await startRun(true)
+    const rec = async (args: Record<string, unknown>) =>
+      ok(await procedureRecord(root, { run: 'r1', ...args }))
+    await rec({ action: 'start' })
+    await rec({
+      action: 'artifact',
+      fact: 'validated',
+      field: 'draft-doc',
+      value: 'spec.md',
+      rev: SPEC_REV,
+    })
+    await rec({ action: 'complete' })
+    await rec({ action: 'start' })
+    await rec({ action: 'wait', value: 'human' })
+    await rec({ action: 'complete', outcome: 'approve' })
+    await rec({ action: 'start' })
+    await rec({ action: 'complete' })
+    const finished = await rec({ action: 'finish' })
+    for (const result of [finished, ok(await procedureState(root, { run: 'r1' }))]) {
+      const message = String(result['handoff_message'])
+      expect(message).toContain('parent-1@draft')
+      expect(message).toContain(
+        'focus=parent-1&concept=Procedure%20Run&element=parent-1%40parent-1&step=draft',
+      )
+      // It is a pointer, not a person's turn: no step of this run is waiting for anyone.
+      expect(Object.hasOwn(result, 'person_turn')).toBe(false)
+    }
+  })
+
+  it('a completed run nobody called carries no return pointer', SLOW, async () => {
+    await startRun(false)
+    const rec = async (args: Record<string, unknown>) =>
+      ok(await procedureRecord(root, { run: 'r1', ...args }))
+    await rec({ action: 'cancel' })
+    expect(Object.hasOwn(ok(await procedureState(root, { run: 'r1' })), 'handoff_message')).toBe(
+      false,
+    )
+  })
+
   it('a run that had no caller still has none after cancel', SLOW, async () => {
     await startRun(false)
     ok(await procedureRecord(root, { run: 'r1', action: 'cancel' }))

@@ -486,6 +486,18 @@
     return out
   }
 
+  /** Every run of a payload's procedure entries (`model.procedureGraphs[].runs`). */
+  function payloadRunsOf(model) {
+    var entries = (model && Array.isArray(model.procedureGraphs) && model.procedureGraphs) || []
+    var out = []
+    entries.forEach(function (entry) {
+      ;(entry && Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
+        if (run && run.id) out.push(run)
+      })
+    })
+    return out
+  }
+
   function payloadElementsOf(payload) {
     if (Array.isArray(payload)) return payload
     if (payload && Array.isArray(payload.elements)) return payload.elements
@@ -10666,6 +10678,7 @@
                 params: p.params,
                 run: p.run,
                 path: p.path,
+                caller: p.caller,
               })
               var rc = opts.getController()
               if (rc) rc.refresh()
@@ -15444,7 +15457,10 @@
         if (list[i] && String(list[i].id || '') === elementId) rec = list[i]
       }
     }
-    if (!rec && wantedSlug) {
+    // A `new` draft creates its element, so it names a slug nothing holds yet: matching the
+    // slug against the payload would graft it onto another model's element of the same name
+    // (every run numbers its Step Requests q-001, q-002 ...) and mis-address the export.
+    if (!rec && wantedSlug && d.kind !== 'new') {
       for (i = 0; i < list.length && !rec; i++) {
         var e = list[i]
         if (!e || String(e.slug || '') !== wantedSlug) continue
@@ -16239,6 +16255,7 @@
         lines.push('params:: ' + JSON.stringify(draft.params))
       if (nonEmptyString(draft.run)) lines.push('run:: ' + oneLine(draft.run))
       if (nonEmptyString(draft.path)) lines.push('path:: ' + oneLine(draft.path))
+      if (nonEmptyString(draft.caller)) lines.push('caller:: ' + oneLine(draft.caller))
       if (nonEmptyString(draft.created_at))
         lines.push('created_at:: ' + oneLine(draft.created_at))
     } else {
@@ -19406,6 +19423,8 @@
       state.controller = Review.createReviewController(active, {
         meta: meta,
         elements: elements,
+        // The runs the payload holds: drafts the agent already imported are dropped on load.
+        runs: payloadRunsOf(model),
         sheetForElement: function (element) {
           return elementSheetMount(active, element, incomingRelationsMap(elements))
         },

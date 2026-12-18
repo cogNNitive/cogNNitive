@@ -63,6 +63,8 @@ export interface RunStartDraft {
   run?: string
   /** Optional scope the procedure id is resolved from (default the domain root). */
   path?: string
+  /** Optional `<run-id>@<step-slug>`: the Step Run row of the run that called this one. */
+  caller?: string
 }
 
 export interface ConsumedRequest {
@@ -123,7 +125,7 @@ export interface ImportConsoleResult {
   /** Step Requests consumed (apply + consume only). */
   requests: ConsumedRequest[]
   /** Runs the file asks for; started only with apply. */
-  would_start: Array<Pick<RunStartDraft, 'procedure' | 'params' | 'run' | 'path'>>
+  would_start: Array<Pick<RunStartDraft, 'procedure' | 'params' | 'run' | 'path' | 'caller'>>
   runs_started: RunStartReport[]
   /** The person's final choice per completed run; recorded only with apply. */
   handoffs: HandoffReport[]
@@ -151,6 +153,8 @@ export interface ImportConsoleOptions {
 
 const DRAFTS_SLOT = /<script type="application\/json" id="nn-drafts">([\s\S]*?)<\/script>/
 const RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
+/** `<run-id>@<step-slug>`: the address of the Step Run row that called a run. */
+const CALLER_ADDRESS = /^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9-]*$/
 /** The console `writeConsole` puts at the domain root; the default import source. */
 const DEFAULT_CONSOLE_FILE = 'domaiNN_console.html'
 /** The console's placeholder reviewer: the export treats it as "no identifier". */
@@ -162,7 +166,7 @@ const text = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined
 
 interface ExportConsoleModule {
-  readConsoleModel: (html: string) => { meta?: Json } | null
+  readConsoleModel: (html: string) => { meta?: Json; elements?: unknown } | null
   domainIdSourcePath: (root: string) => string
 }
 
@@ -202,7 +206,13 @@ async function loadExportModule(opts: ImportConsoleOptions): Promise<ExportConso
  */
 async function composeWithConsole(
   bundlePath: string,
-  input: { meta: Json; drafts: unknown[]; reviewer: string; exportedAt?: string },
+  input: {
+    meta: Json
+    drafts: unknown[]
+    reviewer: string
+    exportedAt?: string
+    elements?: unknown[]
+  },
 ): Promise<SavedExport> {
   const source = await readFile(bundlePath, 'utf-8')
   const quiet = { log() {}, info() {}, warn() {}, error() {}, debug() {} }
@@ -301,6 +311,7 @@ export function runRequestsOfChangeset(markdown: string): Json[] {
     }
     if (fields['run']) request['run'] = fields['run']
     if (fields['path']) request['path'] = fields['path']
+    if (fields['caller']) request['caller'] = fields['caller']
     if (fields['created_at']) request['created_at'] = fields['created_at']
     out.push(request)
   }
@@ -317,6 +328,13 @@ function validateRunStart(d: Json): string | null {
   }
   if (d['path'] !== undefined && d['path'] !== null && typeof d['path'] !== 'string')
     return 'run_start path must be a string'
+  if (
+    d['caller'] !== undefined &&
+    d['caller'] !== null &&
+    d['caller'] !== '' &&
+    (typeof d['caller'] !== 'string' || !CALLER_ADDRESS.test(d['caller']))
+  )
+    return 'run_start caller must be a <run-id>@<step-slug> address'
   return null
 }
 
@@ -519,6 +537,7 @@ export async function importConsole(
       ...(isObject(d['params']) ? { params: d['params'] } : {}),
       ...(text(d['run']) ? { run: text(d['run'])! } : {}),
       ...(text(d['path']) ? { path: text(d['path'])! } : {}),
+      ...(text(d['caller']) ? { caller: text(d['caller'])! } : {}),
     })
     // A request that names no run gets one derived from the draft itself, so importing the
     // same saved file again finds the run it already started instead of starting another.
@@ -549,11 +568,12 @@ export async function importConsole(
       .map((d) => text(d['knowledge_id']))
       .filter((id): id is string => !!id),
   )
-  const wouldStart = runStarts.map(({ procedure, params, run, path }) => ({
+  const wouldStart = runStarts.map(({ procedure, params, run, path, caller }) => ({
     procedure,
     ...(params ? { params } : {}),
     ...(run ? { run } : {}),
     ...(path ? { path } : {}),
+    ...(caller ? { caller } : {}),
   }))
 
   // 2b. Reconcile with what the runs already hold: a saved console keeps its drafts after they
@@ -598,6 +618,9 @@ export async function importConsole(
       meta,
       drafts: freshDrafts,
       reviewer: author,
+      // The saved console's own elements: element-scoped drafts resolve their targets against
+      // them exactly as in the live page, and are refused when none is passed.
+      ...(Array.isArray(model?.elements) ? { elements: model.elements } : {}),
       ...(savedAt ? { exportedAt: savedAt } : {}),
     })
     if (!composed.ok || !composed.changesetText || !composed.changesetFilename)
@@ -718,6 +741,7 @@ export async function importConsole(
           params: r.params ?? {},
           ...(r.run ? { run: r.run } : {}),
           ...(r.path ? { path: r.path } : {}),
+          ...(r.caller ? { caller: r.caller } : {}),
           actor: author,
         })
         if (

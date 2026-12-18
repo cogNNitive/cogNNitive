@@ -2476,6 +2476,15 @@
         return 'Rename `' + (element || '') + '`'
       case 'rename_concept':
         return 'Rename concept `' + (e.concept || '') + '`'
+      case 'run_start':
+        return (
+          'Start a run of `' +
+          (e.procedure || 'a procedure') +
+          '`' +
+          (e.caller ? ', called by `' + e.caller + '`' : '')
+        )
+      case 'run_handoff':
+        return 'Hand off run `' + (e.run || '') + '`' + (e.choice ? ' to the ' + e.choice : '')
       case 'comment':
         return 'Comment on `' + (element || '') + '`'
       case 'accept_warnings':
@@ -2554,6 +2563,16 @@
           push('change_ids', '[' + e.change_ids.join(', ') + ']')
         }
         push('notes', e.notes || e.comment)
+        return fields
+      }
+      // A run request is an action on a run, not an edit of an element.
+      if (op === 'run_start' || op === 'run_handoff') {
+        push('procedure', e.procedure)
+        push('run', e.run)
+        push('called by', e.caller)
+        push('choice', e.choice)
+        if (e.params && typeof e.params === 'object' && Object.keys(e.params).length)
+          push('params', JSON.stringify(e.params))
         return fields
       }
       // One scalar row carries the edit: `4 -> 6` reads better than two rows.
@@ -2777,6 +2796,7 @@
   }
 
   function draftOp(d) {
+    if (d.kind === 'run_start' || d.kind === 'run_handoff') return d.kind
     if (d.kind === 'accept_warnings' || d.op === 'accept_warnings') return 'accept_warnings'
     if (d.matrix != null && d.matrix !== '') return 'update_matrix_cell'
     var canUpdate = !!d.field && d.proposed !== undefined
