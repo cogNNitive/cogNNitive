@@ -283,3 +283,22 @@ export function noteSynchronousRegeneration(root: string, opts: RefreshOptions =
   if (!lockIsLive(readJson(join(root, STATE_DIR, 'lock')))) return
   requestConsoleRefresh(root, undefined, opts)
 }
+
+/**
+ * A synchronous regeneration succeeded (`written` or `unchanged`): a failure the worker recorded
+ * earlier no longer describes the console. `written` already clears the warning by rewriting the
+ * console file; `unchanged` rewrites nothing, so `done.json` takes that outcome (token and runs
+ * kept, fresh `at`) and the warning goes away. Never throws; any other status leaves it be.
+ */
+export function settleRecordedFailure(root: string, status: string | undefined): void {
+  if (status !== 'written' && status !== 'unchanged') return
+  const dir = join(root, STATE_DIR)
+  try {
+    const done = readJson<RefreshDoneFile>(join(dir, 'done.json'))
+    if (!done || done.status !== 'failed') return
+    const { error: _error, ...rest } = done
+    writeJson(dir, 'done.json', { ...rest, status, at: new Date().toISOString() })
+  } catch {
+    /* the warning simply stays until the next regeneration */
+  }
+}

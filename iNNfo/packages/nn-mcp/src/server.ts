@@ -77,6 +77,7 @@ import { procedureRecord, procedureStart } from './tools/procedure-record.js'
 import { withRunConsole } from './tools/procedure-console.js'
 import {
   noteSynchronousRegeneration,
+  settleRecordedFailure,
   refreshFailureWarning,
   requestConsoleRefresh,
 } from './tools/console-refresh.js'
@@ -1499,6 +1500,7 @@ async function handleProposeChangeset(args: Record<string, unknown>): Promise<Ca
     atomic: typeof args.atomic === 'boolean' ? args.atomic : undefined,
     open,
   })
+  settleRecordedFailure(root, (result as { console?: { status?: string } }).console?.status)
   noteSynchronousRegeneration(root)
   const warning = refreshFailureWarning(root)
   const text = JSON.stringify(
@@ -1527,6 +1529,7 @@ async function handleRegenerateConsole(args: Record<string, unknown>): Promise<C
   const model = typeof args.model === 'string' && args.model !== '' ? args.model : undefined
   const open = args.open === undefined ? false : Boolean(args.open)
   const outcome = await regenerateConsole(root, { scope: model ? { model } : 'domain', open })
+  settleRecordedFailure(root, outcome.status)
   noteSynchronousRegeneration(root)
   const warning = refreshFailureWarning(root)
   const payload = {

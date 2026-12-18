@@ -33,6 +33,7 @@ export async function writeConsole({ rootDir }) {
   appendFileSync(join(dir, 'calls'), 'c')
   const delay = existsSync(join(dir, 'delay')) ? Number(readFileSync(join(dir, 'delay'), 'utf8')) : 0
   await new Promise((r) => setTimeout(r, delay))
+  if (existsSync(join(dir, 'fail'))) throw new Error('sync export failed')
   const path = join(rootDir, 'domaiNN_console.html')
   if (existsSync(join(dir, 'noop'))) return { path, status: 'unchanged', opened: false }
   writeFileSync(path, '<html></html>')
@@ -201,7 +202,7 @@ describe('a recorded background failure', () => {
     'rides on the next apply, propose and regenerate results until a regeneration rewrites the console',
     SLOW,
     async () => {
-      writeFileSync(join(assets, 'noop'), '1')
+      writeFileSync(join(assets, 'fail'), '1')
       const changeset = await proposeQuietly('Clean')
       seedFailure()
 
@@ -217,7 +218,7 @@ describe('a recorded background failure', () => {
       const regenerated = body(await dispatchTool('regenerate_console', { domain }))
       expect(regenerated.console_warning).toContain('writer exploded')
 
-      rmSync(join(assets, 'noop'))
+      rmSync(join(assets, 'fail'))
       const rewritten = body(await dispatchTool('regenerate_console', { domain }))
       expect(rewritten.console_warning).toBeUndefined()
       expect(
@@ -225,6 +226,35 @@ describe('a recorded background failure', () => {
       ).toBeUndefined()
     },
   )
+})
+
+describe('a synchronous regeneration that finds the console unchanged', () => {
+  it('clears a recorded failure although it rewrites nothing', SLOW, async () => {
+    writeFileSync(join(assets, 'noop'), '1')
+    const consolePath = join(domain, 'domaiNN_console.html')
+    writeFileSync(consolePath, '<html>old</html>')
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(consolePath, old, old)
+    mkdirSync(stateDir(), { recursive: true })
+    writeFileSync(
+      join(stateDir(), 'done.json'),
+      JSON.stringify({
+        token: 7,
+        runs: { r1: 2 },
+        status: 'failed',
+        error: 'writer exploded',
+        at: new Date(Date.now() - 30_000).toISOString(),
+      }),
+    )
+    const first = body(await dispatchTool('regenerate_console', { domain }))
+    expect(first.console.status).toBe('unchanged')
+    expect(first.console_warning).toBeUndefined()
+    expect(
+      body(await dispatchTool('regenerate_console', { domain })).console_warning,
+    ).toBeUndefined()
+    const done = JSON.parse(readFileSync(join(stateDir(), 'done.json'), 'utf8'))
+    expect(done).toMatchObject({ token: 7, runs: { r1: 2 }, status: 'unchanged' })
+  })
 })
 
 describe('a synchronous regeneration while the worker is live', () => {
