@@ -3612,8 +3612,8 @@ export async function writeConsole(opts = {}) {
     allProcedures.splice(0, allProcedures.length, ...withBindings)
   }
 
-  // Change B: materialize the `changes` collection (structure: members) — one unit per
-  // `Change` across every batch document, the batch being the grouping. Read-only.
+  // Change B: the `changes` collection (structure: members) — one unit per `Change` across
+  // every batch document, the batch being the grouping. Read-only.
   if (Array.isArray(payloadChangesets) && payloadChangesets.length > 0) {
     const CHANGES_MODEL_ID = 'changes'
     const CHANGES_MODEL_TITLE = 'Changes'
@@ -3622,75 +3622,12 @@ export async function writeConsole(opts = {}) {
     const changesNature = payloadHelper.natureOfBlueprint
       ? payloadHelper.natureOfBlueprint(CHANGES_MODEL_ID)
       : undefined
-    let changeUnitCount = 0
-    for (const cs of payloadChangesets) {
-      const batch = (String(cs.path).split('/').pop() || '').replace(/\.[^/.]+$/, '')
-      for (const c of cs.changes) {
-        const id = `${batch}#${c.id}`
-        const name = `${c.op} ${c.target}`
-        const description = c.notes || ''
-        const fields = { op: c.op, target: c.target }
-        // set_fields carries `from`/`to` as JSON objects: show one row per field
-        // (`to.<field>`, `from.<field>`) instead of the raw JSON string.
-        const payloadOf = (raw) => {
-          if (c.op !== 'set_fields' || typeof raw !== 'string') return null
-          try {
-            const parsed = JSON.parse(raw)
-            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
-          } catch {
-            return null
-          }
-        }
-        for (const key of ['from', 'to']) {
-          if (c[key] === undefined) continue
-          const payload = payloadOf(c[key])
-          if (!payload) fields[key] = c[key]
-          else
-            for (const [field, value] of Object.entries(payload))
-              fields[`${key}.${field}`] = String(value)
-        }
-        if (c.author) fields.author = c.author
-        if (c.blueprint_name) fields.blueprint_name = c.blueprint_name
-        if (c.status) fields.status = c.status
-        if (cs.reviewer) fields.reviewer = cs.reviewer
-        if (cs.origin) fields.origin = cs.origin
-        if (cs.run) fields.run = cs.run
-        if (c.evidence) fields.evidence = c.evidence
-        if (c.applied_at) fields.applied_at = c.applied_at
-        const markers = {}
-        // Resolve `evidence` (a citation) so the display shows the value plus the
-        // clickable citation icon through the standard field renderer.
-        const citations = {}
-        if (c.evidence && locator && payloadHelper.locateEvidenceCitation) {
-          citations.evidence = [
-            payloadHelper.locateEvidenceCitation(c.evidence, locator, `changes/${batch}.md`),
-          ]
-        }
-        allElements.push({
-          id,
-          slug: id,
-          concept: 'Change',
-          name,
-          description,
-          fields,
-          markers,
-          ...(Object.keys(citations).length ? { citations } : {}),
-          hash: payloadHelper.computeElementHash({
-            concept: 'Change',
-            name,
-            description,
-            fields,
-          }),
-          modelId: CHANGES_MODEL_ID,
-          modelTitle: CHANGES_MODEL_TITLE,
-          modelFile: '<changes>',
-          modelDir: 'changes',
-          ownership: 'derived',
-          location: `${batch}@## NN Change: ${c.id}`,
-        })
-        changeUnitCount++
-      }
-    }
+    // The units themselves are NOT embedded: the browser builds them from the ledger at
+    // decode (`nnUI.changeUnitsOf`), so each change ships once, in `changes`.
+    const changeUnitCount = payloadChangesets.reduce(
+      (n, cs) => n + (Array.isArray(cs.changes) ? cs.changes.length : 0),
+      0,
+    )
     if (changeUnitCount > 0) {
       modelSummaries.push({
         id: CHANGES_MODEL_ID,

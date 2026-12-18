@@ -6,12 +6,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bootConsole } from './helpers/console-boot.mjs'
+import { createRequire } from 'node:module'
+import { bootConsole, consoleDir } from './helpers/console-boot.mjs'
 import { modelOf } from './helpers/console-slots.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const payload = modelOf(
-  readFileSync(join(here, 'fixtures', 'testlab', 'domaiNN_console.html'), 'utf8'),
+// The model as the browser holds it after decode: the `Change` units are built from the
+// embedded ledger then, not shipped as elements.
+const nnUI = createRequire(import.meta.url)(join(consoleDir, 'ui-kit.js'))
+const payload = nnUI.expandLedger(
+  modelOf(readFileSync(join(here, 'fixtures', 'testlab', 'domaiNN_console.html'), 'utf8')),
 )
 
 const structuralIds = new Set(payload.meta.models.filter((m) => m.structure).map((m) => m.id))

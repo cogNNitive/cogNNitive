@@ -240,3 +240,72 @@ describe('the copy-prompt button survives a refused clipboard', () => {
     assert.equal(button.textContent, 'Copy prompt')
   })
 })
+
+describe('decode builds the Change units from the ledger', () => {
+  const withChangesModel = () => {
+    const raw = payload()
+    raw.meta.models = [
+      { id: 'changes', title: 'Changes', blueprint: 'changes', structure: 'members' },
+    ]
+    raw.changes[0].reviewer = 'lucas'
+    raw.changes[1].changes[0].evidence = 'sources/brief.md@## Overview'
+    return raw
+  }
+  const units = (raw) =>
+    nnConsole
+      .parseSlots('{}', JSON.stringify(raw))
+      .model.elements.filter((e) => e.concept === 'Change')
+
+  it('adds one unit per ledger change, in ledger order', () => {
+    assert.deepEqual(
+      units(withChangesModel()).map((u) => u.id),
+      ['dom_b_changes_NN#c-0217', 'dom_a_changes_NN#c-0001', 'dom_a_changes_NN#c-0002'],
+    )
+  })
+
+  it('a unit carries the change, its changeset facts and its collection identity', () => {
+    const [setFields, comment] = units(withChangesModel())
+    assert.equal(setFields.fields['to.url'], 'value 0', 'set_fields shows one row per field')
+    assert.equal(setFields.fields.reviewer, 'lucas')
+    assert.equal(setFields.modelId, 'changes')
+    assert.equal(setFields.blueprint, 'changes')
+    assert.equal(setFields.ownership, 'derived')
+    assert.equal(setFields.scope, 'structure')
+    assert.equal(setFields.location, 'dom_b_changes_NN@## NN Change: c-0217')
+    assert.match(setFields.hash, /^[0-9a-f]{16}$/)
+    assert.deepEqual(comment.citations.evidence, [
+      {
+        origin: 'document',
+        unchecked: true,
+        path: 'sources/brief.md',
+        href: 'sources/brief.md',
+        anchor: '## Overview',
+        changeId: 'c-0001',
+      },
+    ])
+  })
+
+  it('the hash moves with the content and only with it', () => {
+    const a = units(withChangesModel())[0].hash
+    assert.equal(units(withChangesModel())[0].hash, a)
+    const changed = withChangesModel()
+    changed.changes[0].changes[0].notes = 'why'
+    assert.notEqual(units(changed)[0].hash, a)
+  })
+
+  it('builds no unit when the payload declares no changes collection', () => {
+    assert.deepEqual(units(payload()), [])
+  })
+})
+
+describe('the ledger expansion is idempotent', () => {
+  it('a model expanded twice keeps one Change unit per change', () => {
+    const raw = payload()
+    raw.meta.models = [{ id: 'changes', title: 'Changes', blueprint: 'changes' }]
+    const once = ui.expandLedger(JSON.parse(JSON.stringify(raw)))
+    const twice = ui.expandLedger(ui.expandLedger(JSON.parse(JSON.stringify(raw))))
+    const count = (m) => m.elements.filter((e) => e.concept === 'Change').length
+    assert.equal(count(once), 3)
+    assert.equal(count(twice), 3)
+  })
+})
