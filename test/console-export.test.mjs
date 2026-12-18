@@ -1299,25 +1299,63 @@ scenarioMonths:: 12
       )
     })
 
-    it('embeds the precomputed per-element history from the domain changesets', async () => {
-      await mkdir(join(tempDir, 'changes'), { recursive: true })
+    it('embeds refs into the sorted ledger, not history', async () => {
+      const model = (title, slug) =>
+        `---\ntitle: "${title}"\nknowledge_version: "V_1-0-0"\nlevel: 3\n---\n\n# NN Widget\n## NN Widget: Gauge\n  slug:: ${slug}\n\n  A widget.\n`
       await writeFile(
-        join(tempDir, 'changes', 'c1_changes_NN.md'),
-        `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.test/changes/spec_NN.md"\nblueprint_version: "V_0-2-0"\nstatus: applied\ntitle: "C"\n---\n\n# NN Change\n\n## NN Change: c-01\nop:: comment\ntarget:: business@enterprise\nnotes:: "a note"\nauthor:: OpenCode\n`,
+        join(tempDir, 'models', 'second_V_1-0-0_NN.md'),
+        model('Second', 'gauge'),
+        'utf-8',
+      )
+      await writeFile(
+        join(tempDir, 'models', 'third_V_1-0-0_NN.md'),
+        model('Third', 'gauge'),
+        'utf-8',
+      )
+      await mkdir(join(tempDir, 'changes'), { recursive: true })
+      const changeset = (stamp, ...changes) =>
+        `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.test/changes/spec_NN.md"\nblueprint_version: "V_0-2-0"\nstatus: applied\ntitle: "C"\n---\n\n# NN Change\n\n${changes
+          .map(
+            ([id, target]) =>
+              `## NN Change: ${id}\nop:: comment\ntarget:: ${target}\nnotes:: "a note"\nauthor:: OpenCode\n`,
+          )
+          .join('\n')}`
+      // Written oldest first; the payload ledger is newest first, so the refs must
+      // follow the sorted order, not the load order.
+      await writeFile(
+        join(tempDir, 'changes', 'c1_20260101T000000Z_changes_NN.md'),
+        changeset('1', ['c-01', 'business@enterprise'], ['c-02', 'second@gauge']),
+        'utf-8',
+      )
+      await writeFile(
+        join(tempDir, 'changes', 'c2_20260102T000000Z_changes_NN.md'),
+        changeset('2', ['c-03', 'third@gauge'], ['c-04', 'business@enterprise']),
         'utf-8',
       )
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const slot = await modelSlot()
-      const el = slot.elements.find((e) => e.slug === 'enterprise')
-      assert.ok(el, 'the enterprise element is embedded')
-      assert.ok(
-        Array.isArray(el.history) && el.history.length >= 1,
-        'history is embedded on the element',
-      )
-      assert.equal(el.history[0].op, 'comment')
-      assert.equal(el.history[0].notes, 'a note')
+      const withRefs = slot.elements.filter((e) => Array.isArray(e.changeRefs))
+      assert.ok(withRefs.length >= 3, 'the elements the changes name carry refs')
+      for (const el of slot.elements) {
+        assert.equal(el.history, undefined, `${el.slug}: no baked history`)
+        assert.equal(el.historyTotal, undefined, `${el.slug}: no historyTotal`)
+      }
+      const targetOf = (el, [i, j]) => slot.changes[i].changes[j].target
+      for (const el of withRefs) {
+        for (const ref of el.changeRefs) {
+          const target = targetOf(el, ref)
+          assert.ok(
+            target.endsWith(`@${el.slug}`) &&
+              String(el.modelId).startsWith(target.slice(0, target.indexOf('@'))),
+            `${el.modelId}/${el.slug}: ref ${ref} points at ${target}`,
+          )
+        }
+      }
+      const enterprise = slot.elements.find((e) => e.slug === 'enterprise')
+      assert.equal(enterprise.changeRefs.length, 2)
+      assert.equal(slot.changes[0].path > slot.changes[1].path, true, 'the ledger is newest first')
       assert.equal(
-        Object.prototype.hasOwnProperty.call(el, 'provenance'),
+        Object.prototype.hasOwnProperty.call(enterprise, 'provenance'),
         false,
         'no per-element provenance map ships: the console has no reader for it',
       )

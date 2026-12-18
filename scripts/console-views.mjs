@@ -1249,34 +1249,6 @@ export function stripConsoleCitations(payload) {
 }
 
 /**
- * The second degrade step: drops the per-element `history` maps (the change
- * sheets behind the Changes tab). They repeat the change log per element, so a
- * domain that is still over the hard limit after losing its citations often
- * lands under it here. The change log itself is untouched, so the history stays
- * reconstructible from `changes/`.
- *
- * Matrices are not walked and need no step: a matrix ships its definition and its
- * cells, no history map (`matrix.provenance` was never read by a console source and
- * is gone), so there is nothing to strip there.
- *
- * @param {any} payload
- * @returns {number} how many elements lost their history
- */
-export function stripConsoleHistory(payload) {
-  const elements = payload?.model?.elements
-  if (!Array.isArray(elements)) return 0
-  let dropped = 0
-  for (const element of elements) {
-    if (!element) continue
-    if (element.history) {
-      delete element.history
-      dropped += 1
-    }
-  }
-  return dropped
-}
-
-/**
  * The size budget a domain declares in its manifest frontmatter, validated and
  * merged over the shipped defaults. An unusable value never changes the budget:
  * it is reported and the default stays. Returns the effective thresholds, where

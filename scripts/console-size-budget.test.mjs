@@ -5,7 +5,6 @@ import {
   evaluateSizeBudget,
   resolveSizeBudget,
   stripConsoleCitations,
-  stripConsoleHistory,
 } from './console-views.mjs'
 
 describe('resolveSizeBudget', () => {
@@ -102,16 +101,6 @@ describe('evaluateSizeBudget', () => {
     const gate = evaluateSizeBudget({ ...parts, total: 500, strategy: 'strip-citations' })
     assert.match(gate.message, /\[strategy: strip-citations\]/)
   })
-
-  it('names the history degrade step by what it drops', () => {
-    const gate = evaluateSizeBudget({
-      ...parts,
-      total: CONSOLE_SIZE_BUDGET.failBytes + 1,
-      strategy: 'strip-citations+history',
-    })
-    assert.match(gate.message, /\[strategy: strip-citations\+history\]/)
-    assert.match(gate.message, /larger than/)
-  })
 })
 
 describe('degrade steps', () => {
@@ -133,16 +122,8 @@ describe('degrade steps', () => {
     assert.notEqual(p.model.elements[0].history, undefined)
   })
 
-  it('drops the per-element history as the second step', () => {
-    const p = payload()
-    assert.equal(stripConsoleHistory(p), 1)
-    assert.equal(p.model.elements[0].history, undefined)
-  })
-
-  it('reports nothing to do on a payload without either', () => {
+  it('reports nothing to do on a payload without citations', () => {
     assert.equal(stripConsoleCitations({ model: { elements: [{ id: 'a' }] } }), 0)
-    assert.equal(stripConsoleHistory({ model: { elements: [{ id: 'a' }] } }), 0)
     assert.equal(stripConsoleCitations(null), 0)
-    assert.equal(stripConsoleHistory({}), 0)
   })
 })

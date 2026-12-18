@@ -3109,7 +3109,16 @@ export async function writeConsole(opts = {}) {
     opts.changes === false ||
     changesBytes > CHANGES_EMBED_MAX_BYTES ||
     changeCount > CHANGES_EMBED_MAX_COUNT
-  const payloadChangesets = omitChanges ? [] : changesets
+  // The ledger the payload embeds, sorted ONCE, newest first: an element's `changeRefs`
+  // are positions into this array, so it is never reordered after the payload is built.
+  const payloadChangesets = omitChanges
+    ? []
+    : changesets.slice().sort((a, b) => viewsLib.compareCodeUnits(String(b.path), String(a.path)))
+  // The change log of the whole ledger, built once: the element refs, the model-record
+  // audit and the provenance check all read this one log.
+  const changeLog = payloadHelper.buildChangeLogFromChangesets
+    ? payloadHelper.buildChangeLogFromChangesets(Array.isArray(changesets) ? changesets : [])
+    : undefined
 
   let domainViews
   try {
@@ -3280,11 +3289,8 @@ export async function writeConsole(opts = {}) {
     const exported = new Set(
       payloadModels.map((m) => relative(root, m.filePath).replace(/\\/g, '/')),
     )
-    const log = payloadHelper.buildChangeLogFromChangesets(
-      Array.isArray(changesets) ? changesets : [],
-    )
     for (const diagnostic of payloadHelper.auditModelRecords(
-      log,
+      changeLog,
       domainIndex.models
         .filter((m) => exported.has(m.path))
         .map((m) => ({ modelId: m.id, path: m.path })),
@@ -3356,6 +3362,7 @@ export async function writeConsole(opts = {}) {
       path: relPath,
       resolver,
       changesets: payloadChangesets,
+      changeLog,
       schema: modelSchemaResolution.schema,
       procedures: modelSchemaResolution.procedures,
       // The domain index id: `<container>/<slug>` for a distributed instance, the stem
@@ -3699,7 +3706,9 @@ export async function writeConsole(opts = {}) {
         blueprint: 'changes',
         family: 'changes',
         version: changesBlueprintVersion || null,
-        sha256: changesSummarySha256(payloadChangesets),
+        // The loaded order, not the embedded (sorted) one: freshness compares this hash
+        // with the one of a fresh `loadChangesetRecords`.
+        sha256: changesSummarySha256(changesets),
         citationsResolvedAt: null,
         sources: [],
         changeCount: changeUnitCount,
@@ -3817,9 +3826,7 @@ export async function writeConsole(opts = {}) {
     payloadHelper.parseKnowledge
   ) {
     try {
-      const log = payloadHelper.buildChangeLogFromChangesets(
-        Array.isArray(changesets) ? changesets : [],
-      )
+      const log = changeLog
       const provModels = []
       for (const m of payloadModels) {
         const relPath = relative(root, m.filePath).replace(/\\/g, '/')
@@ -4032,9 +4039,7 @@ export async function writeConsole(opts = {}) {
       matrices: allMatrices,
       // D2: the domain's changesets, newest first by file stamp. Read-only, never
       // written into a model.
-      changes: (Array.isArray(payloadChangesets) ? payloadChangesets.slice() : []).sort((a, b) =>
-        viewsLib.compareCodeUnits(String(b.path), String(a.path)),
-      ),
+      changes: payloadChangesets,
       ...(filesData ? { files: filesData } : {}),
       ...(procedureGraphs.length > 0 ? { procedureGraphs } : {}),
     },
@@ -4218,10 +4223,10 @@ export async function writeConsole(opts = {}) {
   let html = buildHtml(new Date().toISOString())
   let budget = budgetOf(html)
 
-  // Degrade instead of refusing to write, in a fixed order: the resolved citation
-  // payload first (the raw field values survive), then the per-element history
-  // maps (the change log still holds the same facts). The strategy each step
-  // applied travels in the gate's message.
+  // Degrade instead of refusing to write: the resolved citation payload goes first (the
+  // raw field values survive). There is no history step: an element carries positions
+  // into the embedded ledger, never a copy of its changes. The strategy the step applied
+  // travels in the gate's message.
   let strategy = 'none'
   if (budget.status === 'fail') {
     const strippedCitations = viewsLib.stripConsoleCitations(domainPayload)
@@ -4229,19 +4234,9 @@ export async function writeConsole(opts = {}) {
       strategy = 'strip-citations'
       html = buildHtml(new Date().toISOString())
       budget = budgetOf(html, strategy)
-      let strippedHistory = 0
-      if (budget.status === 'fail') {
-        strippedHistory = viewsLib.stripConsoleHistory(domainPayload)
-        if (strippedHistory > 0) {
-          strategy = 'strip-citations+history'
-          html = buildHtml(new Date().toISOString())
-          budget = budgetOf(html, strategy)
-        }
-      }
       warn(
         `console exceeded ${sizeBudget.failBytes} B; ` +
           `exported degraded (${strategy}) — dropped the resolved citations of ${strippedCitations} elements` +
-          (strippedHistory > 0 ? ` and the history of ${strippedHistory} elements` : '') +
           ` (their raw field values are untouched).`,
       )
     }
