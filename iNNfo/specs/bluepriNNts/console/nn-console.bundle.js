@@ -15935,7 +15935,7 @@ var nnProcedureFold = (() => {
   var fold_exports = {}
   __export(fold_exports, {
     foldRun: () => foldRun,
-    transitionsOf: () => transitionsOf,
+    guardOf: () => guardOf,
   })
 
   // iNNfo/packages/nn-core/src/procedure/graph.ts
@@ -16098,7 +16098,12 @@ var nnProcedureFold = (() => {
       path,
       steps,
       artifacts,
-      allowedNext: current ? transitionsOf(graph, current, artifacts) : [],
+      allowedNext: current
+        ? graph.steps[current].next.map((to) => ({
+            to,
+            guard: guardOf(graph, current, to, artifacts),
+          }))
+        : [],
       stale,
       reopened,
       drift,
@@ -16140,14 +16145,9 @@ var nnProcedureFold = (() => {
     }
     return seen
   }
-  function transitionsOf(graph, from, artifacts) {
-    return (graph.steps[from]?.edges ?? []).map((edge) => ({
-      to: edge.to,
-      guard: evaluateGuard(edge.guard, artifacts),
-    }))
-  }
-  function evaluateGuard(guard, artifacts) {
-    if (guard.kind === 'none') return { kind: 'none' }
+  function guardOf(graph, from, to, artifacts) {
+    const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard
+    if (!guard || guard.kind === 'none') return { kind: 'none' }
     if (guard.kind === 'outcome') return guard
     return {
       kind: 'artifact',
