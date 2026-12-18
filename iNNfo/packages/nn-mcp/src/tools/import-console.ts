@@ -162,7 +162,7 @@ const text = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined
 
 interface ExportConsoleModule {
-  readConsoleModel: (html: string) => { meta?: Json } | null
+  readConsoleModel: (html: string) => { meta?: Json; elements?: unknown } | null
   domainIdSourcePath: (root: string) => string
 }
 
@@ -202,7 +202,13 @@ async function loadExportModule(opts: ImportConsoleOptions): Promise<ExportConso
  */
 async function composeWithConsole(
   bundlePath: string,
-  input: { meta: Json; drafts: unknown[]; reviewer: string; exportedAt?: string },
+  input: {
+    meta: Json
+    drafts: unknown[]
+    reviewer: string
+    exportedAt?: string
+    elements?: unknown[]
+  },
 ): Promise<SavedExport> {
   const source = await readFile(bundlePath, 'utf-8')
   const quiet = { log() {}, info() {}, warn() {}, error() {}, debug() {} }
@@ -598,6 +604,9 @@ export async function importConsole(
       meta,
       drafts: freshDrafts,
       reviewer: author,
+      // The saved console's own elements: element-scoped drafts resolve their targets against
+      // them exactly as in the live page, and are refused when none is passed.
+      ...(Array.isArray(model?.elements) ? { elements: model.elements } : {}),
       ...(savedAt ? { exportedAt: savedAt } : {}),
     })
     if (!composed.ok || !composed.changesetText || !composed.changesetFilename)

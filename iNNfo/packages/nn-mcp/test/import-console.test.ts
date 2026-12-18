@@ -35,6 +35,7 @@ const REPO = join(import.meta.dirname!, '..', '..', '..', '..')
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
 const CONSOLE_DIR = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'console')
 const RUNS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'runs', 'spec_NN.md')
+const PROCEDURES_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'procedures', 'spec_NN.md')
 const req = createRequire(import.meta.url)
 
 const scratch: string[] = []
@@ -451,6 +452,32 @@ describe('import_console', SLOW, () => {
     expect(existsSync(join(root, 'runs', 'r2'))).toBe(true)
     const csText = await readFile(join(root, res.changeset as string), 'utf-8')
     expect(csText).toMatch(/^status: applied$/m)
+  })
+
+  it('imports an element-scoped field edit: the saved console holds the element it targets', async () => {
+    const edit = {
+      id: 'fb-010',
+      kind: 'edit',
+      concept: 'Step',
+      element_id: 'review_procedures@publish',
+      element_slug: 'publish',
+      element: 'Publish',
+      field: 'executor',
+      proposed: 'human',
+      base_hash: '',
+      created_at: '2026-11-23T09:59:00.000Z',
+    }
+    // Applying a field edit needs the bluepriNNt that owns the model's write policy.
+    mkdirSync(join(root, 'specs', 'bluepriNNts', 'procedures'), { recursive: true })
+    cpSync(PROCEDURES_SPEC, join(root, 'specs', 'bluepriNNts', 'procedures', 'spec_NN.md'))
+    carryMetaSpecs(root, PROCEDURES_SPEC)
+    const file = await savedConsole([edit])
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res).toMatchObject({ applied: true, applied_count: 1 })
+    const doc = await readFile(join(root, 'procedures', 'review_procedures_NN.md'), 'utf-8')
+    expect(doc).toMatch(
+      /### NN Step: Publish\r?\nslug:: publish\r?\nstep_type:: task\r?\nexecutor:: human/,
+    )
   })
 
   it('reports a request whose step moved since it was made as stale', async () => {
