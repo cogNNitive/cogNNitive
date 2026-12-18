@@ -770,11 +770,69 @@
     followedCall = file && runId && stepSlug ? { file: file, caller: runId + '@' + stepSlug } : null
   }
 
-  /** The caller to put on a run requested for `file`, or undefined; it is used once. */
+  /** The caller held in page memory for a run requested for `file`, or undefined; used once. */
   function takeFollowedCall(file) {
     var held = followedCall
     followedCall = null
     return held && held.file === file ? held.caller : undefined
+  }
+
+  /** `#<address>?k=v&…` as `{ address, params }`; the legacy `#navigator&k=v` form too. */
+  function splitNavigatorHash(hash, doc) {
+    var raw = String(hash || '').replace(/^#/, '')
+    var q = raw.indexOf('?')
+    var amp = raw.indexOf('&')
+    var split = q !== -1 ? q : amp
+    var host = (doc && doc.defaultView) || GLOBAL
+    var Params = host.URLSearchParams || GLOBAL.URLSearchParams
+    return {
+      address: split === -1 ? raw : raw.slice(0, split),
+      params: new Params(split === -1 ? '' : raw.slice(split + 1)),
+    }
+  }
+
+  /**
+   * The `<run-id>@<step-slug>` a page address names when that step of that run, in this
+   * payload, calls the procedure of `file`; otherwise undefined. A guess is never returned:
+   * the run, the step and the call must all be there.
+   */
+  function callerNamedByHash(doc, model, hash, file) {
+    var at = splitNavigatorHash(hash, doc)
+    var stepSlug = at.params.get('step')
+    if (!stepSlug) return undefined
+    var runId = at.params.get('run') || ''
+    if (!runId) {
+      var elements = (model && Array.isArray(model.elements) && model.elements) || []
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i]
+        if (!el || el.concept !== 'Procedure Run') continue
+        if (String(el.id) === at.address || String(el.modelId || '') + '@' + String(el.id) === at.address) {
+          runId = String(el.slug || '')
+          break
+        }
+      }
+    }
+    var found = runId ? runInPayload(model, runId) : null
+    var step = found && found.entry.graph && found.entry.graph.steps && found.entry.graph.steps[stepSlug]
+    if (!step || !step.call) return undefined
+    var called = procedureEntryForCall(model.procedureGraphs, step.call, found.entry.file)
+    return called && called.file === file ? runId + '@' + stepSlug : undefined
+  }
+
+  /**
+   * The caller to put on a run requested for `file`: the Calls chip followed in this page
+   * lifetime, or else the calling step the page address still names. The address survives a
+   * reload and the procedure modal, which the chip click held in memory does not: it is either
+   * the `from=` of the called procedure's address, or the address of the calling step itself
+   * when the called procedure opens over it.
+   */
+  function callerForRun(doc, model, file) {
+    var held = takeFollowedCall(file)
+    if (held) return held
+    var hash = doc && doc.location ? doc.location.hash : ''
+    if (!hash) return undefined
+    var from = splitNavigatorHash(hash, doc).params.get('from')
+    return (from && callerNamedByHash(doc, model, from, file)) || callerNamedByHash(doc, model, hash, file)
   }
 
   /**
@@ -2657,7 +2715,7 @@
           // The draft names the procedure the way `procedure_start` resolves it: a
           // domain-relative document path. The bare file stem (the deliverable's own name) is
           // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
-          var startCaller = takeFollowedCall(active.file)
+          var startCaller = callerForRun(document, model, active.file)
           store.propose({
             kind: 'run_start',
             procedure: active.file,
@@ -6491,7 +6549,7 @@
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
-      var caller = takeFollowedCall(file)
+      var caller = callerForRun(doc, model, file)
       var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
       ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
         if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
