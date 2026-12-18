@@ -18827,6 +18827,10 @@
         ),
       },
     )
+    // Drafts the payload shows as settled are dropped before anything paints: the header's
+    // pending count reads the store on its first frame, and the review controller that used
+    // to do this is only created after the first (slow) paint.
+    Review.purgeSettledDrafts(state.store, elements, payloadRunsOf(model))
     state.refreshUi = function () {
       refresh(activeSearchQuery)
       refreshDraftCounts()
