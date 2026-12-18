@@ -997,6 +997,14 @@
   function openSendHandoff(doc, host, options) {
     var opts = options || {}
     var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    // In the full console, procedure handoff is a contextual entry point into the
+    // same review-and-send dialog used by the header. Keep the standalone fallback
+    // below for an isolated runner that has no export-review controller.
+    if (rt && typeof rt.openExportReview === 'function') {
+      if (Array.isArray(opts.drafts)) doc.__nnSheetDrafts = opts.drafts.slice()
+      rt.openExportReview(doc, undefined, { handoffLead: opts.lead || '' })
+      return doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
+    }
     var existing = doc.querySelector && doc.querySelector('dialog[data-proc-send-handoff]')
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
     // In a booted console the dialog reads the live console state; in a standalone run sheet
