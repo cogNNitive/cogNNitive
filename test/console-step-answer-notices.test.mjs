@@ -73,7 +73,12 @@ function runAt(id, step, extra = {}) {
     const next = path[path.indexOf(done) + 1]
     events.push(
       { kind: 'step_started', step: done, attempt: 1 },
-      { kind: 'step_completed', step: done, next, ...(done === 'resolve' ? { outcome: 'credit' } : {}) },
+      {
+        kind: 'step_completed',
+        step: done,
+        next,
+        ...(done === 'resolve' ? { outcome: 'credit' } : {}),
+      },
     )
   }
   events.push({ kind: 'step_started', step, attempt: 1 })
@@ -185,7 +190,7 @@ describe('the step panel of a Run sheet', () => {
     drafts = []
   })
 
-  describe("a rejected Step Request (N2)", () => {
+  describe('a rejected Step Request (N2)', () => {
     const rejected = (extra = {}) => ({
       'q-001': {
         action: 'complete',
@@ -286,7 +291,10 @@ describe('the step panel of a Run sheet', () => {
         buttons.map((b) => b.getAttribute('data-proc-outcome')),
         ['credit', 'correction'],
       )
-      assert.equal(container.querySelector('[data-proc-action="complete"]:not([data-proc-outcome])'), null)
+      assert.equal(
+        container.querySelector('[data-proc-action="complete"]:not([data-proc-outcome])'),
+        null,
+      )
     })
 
     it('records the label that was chosen', () => {

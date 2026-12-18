@@ -79,7 +79,9 @@ describe('the review list of a pending run answer', () => {
 
   it('names the step and what was done, not the request id', () => {
     store.addDraft(request('q-001', { action: 'complete', step: 'confirm-facts' }))
-    store.addDraft(request('q-002', { action: 'complete', step: 'resolve', requested_outcome: 'credit' }))
+    store.addDraft(
+      request('q-002', { action: 'complete', step: 'resolve', requested_outcome: 'credit' }),
+    )
     const text = renderDialogList().textContent
     assert.match(text, /Confirm invoice facts: done/)
     assert.match(text, /Resolve the invoice: credit/)
@@ -88,7 +90,9 @@ describe('the review list of a pending run answer', () => {
 
   it('says started, failed and waiting for the other actions', () => {
     store.addDraft(request('q-001', { action: 'start', step: 'confirm-facts' }))
-    store.addDraft(request('q-002', { action: 'fail', step: 'confirm-facts', requested_value: 'x' }))
+    store.addDraft(
+      request('q-002', { action: 'fail', step: 'confirm-facts', requested_value: 'x' }),
+    )
     store.addDraft(request('q-003', { action: 'wait', step: 'resolve', requested_value: 'y' }))
     const text = renderDialogList().textContent
     assert.match(text, /Confirm invoice facts: started/)
