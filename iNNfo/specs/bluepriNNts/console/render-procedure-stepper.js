@@ -6425,6 +6425,8 @@
     var value = makeNode(doc, 'div', 'ptv-fact-v')
     called.forEach(function (c) {
       value.appendChild(runLinkButton(doc, model, c.run, '', c.run.id))
+      // The called run's status, so the calling step shows whether its call is done.
+      value.appendChild(makeNode(doc, 'span', 'ptv-called-status', ' · ' + sheetRunStatusLabel(c.run)))
     })
     fact.appendChild(value)
     return fact
@@ -7849,6 +7851,27 @@
       return !!fillsCtl
     }
 
+    /** A completed called run: the way back to the step that called it. */
+    function renderReturnToCaller(target, state) {
+      var caller = run && run.caller
+      var at = caller ? String(caller).indexOf('@') : -1
+      if (at <= 0 || !state || state.status !== 'completed') return
+      var box = makeNode(doc, 'div', 'ptv-fact ptv-run-return')
+      box.setAttribute('data-run-return', String(caller))
+      box.appendChild(makeNode(doc, 'div', 'ptv-fact-k', 'This run is complete. Return to'))
+      var value = makeNode(doc, 'div', 'ptv-fact-v')
+      var found = runInPayload(model, String(caller).slice(0, at))
+      if (found) {
+        value.appendChild(
+          runLinkButton(doc, model, found.run, String(caller).slice(at + 1), String(caller)),
+        )
+      } else {
+        value.appendChild(doc.createTextNode(String(caller)))
+      }
+      box.appendChild(value)
+      target.appendChild(box)
+    }
+
     function renderHandoffBanner(target, state) {
       if (!run || !entry || !state || state.status !== 'completed') return
       var draft = allDrafts().filter(function (d) {
@@ -8094,6 +8117,7 @@
       }
 
       renderHandoffBanner(target, state)
+      renderReturnToCaller(target, state)
 
       target.appendChild(
         renderSpineWorkspace({
