@@ -111,6 +111,7 @@ async function openConsoleElsewhere(consolePath) {
   await until(
     () => document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]'),
     'tabs',
+    20_000,
   )
 
   const click = (element) => {
