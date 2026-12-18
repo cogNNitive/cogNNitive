@@ -40654,6 +40654,13 @@ function fillsOf2(value, toArtifact) {
   }
   return { fills, malformed: malformed2 };
 }
+var DATA_ENTRY_VERB = /\b(enter|fill in|fill out|type in|key in|upload|attach|provide|supply|choose|select|pick)\b/i;
+function asksPersonForData(prose, step) {
+  if (step.executor !== "human" || step.stepType === "event") return false;
+  if (step.outputs.length > 0 || step.fills.length > 0 || step.call) return false;
+  if (step.edges.some((e) => e.guard.kind === "outcome")) return false;
+  return DATA_ENTRY_VERB.test(prose);
+}
 function designDiagnostics(ctx) {
   const { stepNodes, steps, artifacts } = ctx;
   const out = [];
@@ -40687,6 +40694,14 @@ function designDiagnostics(ctx) {
           step: slug,
           detail: `Step "${slug}" fills "@${fill.artifact}.${fill.field}", but ${problem}.`
         });
+    }
+    if (asksPersonForData(n.description ?? "", step)) {
+      out.push({
+        code: "HUMAN_STEP_WITHOUT_FORM",
+        severity: "warning",
+        step: slug,
+        detail: `Step "${slug}" is done by a person and its text asks them to enter or choose something, but it declares no output:: or fills::, so the console has no form to collect it. Add output:: @<element artifact> and fills:: @<artifact>.<field> for each fact the person gives.`
+      });
     }
     if (step.stepType === "event") {
       const carriesWork = ["executor", "command", "output", "call"].filter(
@@ -40729,15 +40744,23 @@ function designDiagnostics(ctx) {
     const tokens = /* @__PURE__ */ new Map();
     for (const edge of step.edges)
       if (edge.guard.kind === "outcome")
-        tokens.set(edge.guard.token, (tokens.get(edge.guard.token) ?? 0) + 1);
-    for (const [token, count] of tokens)
-      if (count > 1)
+        tokens.set(edge.guard.token, [...tokens.get(edge.guard.token) ?? [], edge.to]);
+    for (const [token, targets] of tokens) {
+      if (new Set(targets).size > 1)
         out.push({
           code: "AMBIGUOUS_BRANCH",
           severity: "warning",
           step: slug,
-          detail: `Step "${slug}" has ${count} edges labelled "${token}"; the runner refuses more than one.`
+          detail: `Step "${slug}" has ${targets.length} edges labelled "${token}" leading to different steps (${[...new Set(targets)].map((t) => `"${t}"`).join(", ")}); the runner refuses more than one.`
         });
+      else if (targets.length > 1)
+        out.push({
+          code: "DUPLICATE_EDGE",
+          severity: "warning",
+          step: slug,
+          detail: `Step "${slug}" writes the edge "${token} \u2192 @${targets[0]}" ${targets.length} times; keep one. Different outcomes may share a target (next:: [credit \u2192 @check, correction \u2192 @check]), but a repeated label tells the run nothing new.`
+        });
+    }
     const produced = new Set(
       Object.values(step.exitCodes ?? {}).filter((o) => o !== "waiting" && o !== "failed")
     );
@@ -41038,10 +41061,7 @@ function foldRun(graph, run, opts) {
     path: path4,
     steps,
     artifacts,
-    allowedNext: current ? graph.steps[current].next.map((to) => ({
-      to,
-      guard: guardOf(graph, current, to, artifacts)
-    })) : [],
+    allowedNext: current ? transitionsOf(graph, current, artifacts) : [],
     stale,
     reopened,
     drift,
@@ -41083,9 +41103,14 @@ function reachable(graph, from) {
   }
   return seen;
 }
-function guardOf(graph, from, to, artifacts) {
-  const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard;
-  if (!guard || guard.kind === "none") return { kind: "none" };
+function transitionsOf(graph, from, artifacts) {
+  return (graph.steps[from]?.edges ?? []).map((edge) => ({
+    to: edge.to,
+    guard: evaluateGuard(edge.guard, artifacts)
+  }));
+}
+function evaluateGuard(guard, artifacts) {
+  if (guard.kind === "none") return { kind: "none" };
   if (guard.kind === "outcome") return guard;
   return {
     kind: "artifact",
