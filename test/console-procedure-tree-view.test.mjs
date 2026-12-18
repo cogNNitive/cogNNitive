@@ -365,10 +365,16 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
   })
 
   it('follows the row a person picks and requests a run from the Definition Procedure sheet', () => {
-    openFirstProcedure(payload())
+    const p = payload()
+    openFirstProcedure(p)
     rowOf('Review').click()
     assert.equal(card().getAttribute('data-step'), 'review')
     assert.equal(stepPanel().querySelector('.exec-step-question').textContent, 'Approve the draft?')
+    assert.equal(p.model.procedureGraphs[0].graph.steps.draft.executor, 'agent')
+    assert.equal(
+      p.model.procedureGraphs[0].graph.steps[p.model.procedureGraphs[0].graph.start].executor,
+      'agent',
+    )
     assert.deepEqual(
       [...stepPanel().querySelectorAll('.branch-outcome')].map((b) => b.textContent),
       ['Approve → Publish', 'Decline → Rework'],
@@ -379,6 +385,31 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.equal(proposed[0].procedure, 'procedures/review_procedures_NN.md')
     assert.deepEqual(proposed[0].params, {})
     assert.match(proposed[0].run, /^local-[a-z0-9-]+$/)
+    const agentPrompt = doc.querySelector('[data-proc-agent-prompt]')
+    assert.ok(
+      agentPrompt,
+      'starting on an agent step presents a prompt to hand off: ' +
+        container.textContent.slice(-500),
+    )
+    assert.match(agentPrompt.value, /Active task: 1\. Draft/)
+    assert.match(agentPrompt.value, /Write the draft of \*\*Publish\*\*/)
+    assert.match(container.querySelector('.ptv-provisional-run').textContent, /Draft/)
+  })
+
+  it('collects required start values from the procedure sheet and then starts the agent task', () => {
+    const p = payload()
+    p.model.procedureGraphs[0].slots = [{ name: 'channel', label: 'Channel', required: true }]
+    openFirstProcedure(p)
+    container.querySelector('[data-ptv-run]').click()
+    const dialog = doc.querySelector('[data-proc-sheet-start]')
+    assert.ok(dialog, 'Run opens the required start value form')
+    dialog.querySelector('[name="channel"]').value = 'low channel'
+    dialog.querySelector('.proc-start-submit').click()
+    assert.equal(proposed.length, 1)
+    assert.equal(proposed[0].kind, 'run_start')
+    assert.deepEqual(proposed[0].params, { channel: 'low channel' })
+    assert.equal(doc.querySelector('[data-proc-agent-prompt]') !== null, true)
+    assert.match(container.textContent, /first task belongs to an agent/i)
   })
 
   it('derives the Procedure sheet Overview contract from the step graph, with no header fields', () => {
