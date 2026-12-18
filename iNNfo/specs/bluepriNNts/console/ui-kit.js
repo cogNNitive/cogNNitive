@@ -348,7 +348,7 @@
     '.nn-cite-meta{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .6rem;font-size:var(--nn-text-micro,12px)}',
     '.nn-cite-meta dt{color:var(--nn-muted)}',
     '.nn-cite-meta dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:var(--nn-text-micro,12px)}',
-    '.nn-cite-excerpt{margin:0;padding:.5rem .6rem;background:var(--nn-surface-2);border-radius:var(--nn-radius-sm);font-family:ui-monospace,monospace;font-size:var(--nn-text-micro,12px);line-height:1.45;white-space:pre-wrap;max-height:9em;overflow:auto}',
+    '.nn-cite-copy{align-self:flex-start;cursor:pointer;border:1px solid var(--nn-border,#4b5563);border-radius:var(--nn-radius-sm);padding:.25rem .6rem;background:transparent;color:inherit;font:inherit;font-size:var(--nn-text-micro,12px)}',
     '.nn-cite-open{justify-self:start;font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-link)}',
     // Filter: the AND/OR segmented control and the two-step field facet.
     '.nn-op-toggle{display:inline-flex;align-items:center;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden}',
@@ -2597,12 +2597,8 @@
         value: String(src),
         type: 'citation',
         citations: [
-          (variant === 'applied' && e.evidenceCitation) || {
-            origin: 'document',
-            path: String(src),
-            exists: true,
-            field: fieldName,
-          },
+          (variant === 'applied' && e.evidenceCitation) ||
+            citationOfEvidence(src, fieldName, e.id),
         ],
       })
     })
@@ -2661,12 +2657,7 @@
     } else if (evidenceList.length) {
       evidenceList.forEach(function (src) {
         if (src == null || src === '') return
-        headerCitations.push({
-          origin: typeof src === 'object' && src.origin ? src.origin : 'document',
-          path: typeof src === 'object' && src.path ? src.path : String(src),
-          exists: true,
-          field: 'evidence',
-        })
+        headerCitations.push(citationOfEvidence(src, 'evidence', entry.id))
       })
     }
     if (
@@ -2861,6 +2852,33 @@
   // all in one pass is most of the page's DOM. The entry list is built first (cheap
   // objects) and the sheets mount a page at a time.
   var CHANGE_PAGE = 100
+
+  /**
+   * The citation entry of a raw `evidence` / `sources` string, which is all the summary
+   * carries: the path and its `@` (or `#`) anchor, split without reading the source. The
+   * entry is `unchecked`: nothing has resolved the file, so it claims no existence and the
+   * dialog offers a copy-prompt (resolve_sources) in place of an excerpt. The literal
+   * tokens `decision` and `unknown` are not files and keep their own entries.
+   */
+  function citationOfEvidence(src, field, changeId) {
+    var raw = src && typeof src === 'object' ? src.path : src
+    var text = String(raw == null ? '' : raw).trim()
+    var origin = src && typeof src === 'object' && src.origin ? src.origin : 'document'
+    if (text === 'decision') return { origin: 'human', path: text, exists: true, field: field }
+    if (text === 'unknown') return { origin: origin, path: text, exists: true, field: field }
+    var cut = text.indexOf('@')
+    if (cut === -1) cut = text.indexOf('#')
+    var entry = {
+      origin: origin,
+      unchecked: true,
+      path: cut === -1 ? text : text.slice(0, cut),
+      field: field,
+    }
+    entry.href = entry.path
+    if (cut !== -1 && cut < text.length - 1) entry.anchor = text.slice(cut + 1)
+    if (changeId) entry.changeId = String(changeId)
+    return entry
+  }
 
   /**
    * The entry one change of the embedded ledger shows as: the change fields plus the
@@ -6256,6 +6274,7 @@
     DraftList: DraftList,
     ChangeHistory: ChangeHistory,
     ledgerEntryOf: ledgerEntryOf,
+    citationOfEvidence: citationOfEvidence,
     changeSheet: changeSheet,
     changeSheetFields: changeSheetFields,
     AnnotationPopover: AnnotationPopover,

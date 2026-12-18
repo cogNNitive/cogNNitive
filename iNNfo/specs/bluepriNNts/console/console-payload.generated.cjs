@@ -29484,6 +29484,7 @@ __export(index_exports, {
   consoleOutputPath: () => consoleOutputPath,
   consoleSecretOfMeta: () => consoleSecretOfMeta,
   consoleSnapshotPayload: () => consoleSnapshotPayload,
+  createFsSourceLocator: () => createFsSourceLocator,
   createFsSourceResolver: () => createFsSourceResolver,
   deriveConsoleNonce: () => deriveConsoleNonce,
   deriveFieldOrigin: () => deriveFieldOrigin,
@@ -29512,6 +29513,8 @@ __export(index_exports, {
   loadChangesetRecords: () => loadChangesetRecords,
   loadDirProcedures: () => loadDirProcedures,
   loadScopeProcedures: () => loadScopeProcedures,
+  locateCitation: () => locateCitation,
+  locateEvidenceCitation: () => locateEvidenceCitation,
   mimeTypeFromPath: () => mimeTypeFromPath,
   natureOfBlueprint: () => natureOfBlueprint,
   normalizeToolId: () => normalizeToolId,
@@ -41473,6 +41476,44 @@ function resolveCitation(raw, field, resolver2, modelPath = "") {
     ...version ? { version } : {}
   };
 }
+function locateCitation(raw, field, locator, modelPath = "") {
+  const ref = parseCitation(raw);
+  if (!ref) {
+    return { path: raw, exists: false, field, origin: "document", error: "MALFORMED" };
+  }
+  const anchor = anchorOf(ref);
+  const located = locator(ref.filePath, modelPath);
+  if (!located.exists) {
+    return {
+      path: ref.filePath,
+      anchor,
+      exists: false,
+      field,
+      origin: "document",
+      error: "DANGLING_FILE"
+    };
+  }
+  const currentPath = located.movedTo ?? ref.filePath;
+  return {
+    path: currentPath,
+    href: currentPath,
+    anchor,
+    exists: true,
+    field,
+    origin: "document",
+    ...currentPath !== ref.filePath ? { movedFrom: ref.filePath } : {}
+  };
+}
+function locateEvidenceCitation(evidence, locator, basePath = "") {
+  const ev = String(evidence ?? "").trim();
+  if (ev === "decision") {
+    return { path: "decision", exists: true, field: "evidence", origin: "human" };
+  }
+  if (ev === "unknown") {
+    return { path: "unknown", exists: true, field: "evidence", origin: "document" };
+  }
+  return locateCitation(ev, "evidence", locator, basePath);
+}
 function resolveEvidenceCitation(evidence, resolver2, basePath = "") {
   const ev = String(evidence ?? "").trim();
   if (ev === "decision") {
@@ -41944,6 +41985,31 @@ function resolveRecordedSourceMove(path4, moves) {
   }
   return moved ? current : void 0;
 }
+function candidateDirsOf(rootDir, referringPath) {
+  const rootResolved = (0, import_node_path9.resolve)(rootDir);
+  const candidateDirs = [];
+  if (referringPath) {
+    const absReferring = (0, import_node_path9.isAbsolute)(referringPath) ? referringPath : (0, import_node_path9.resolve)(rootDir, referringPath);
+    let cur = (0, import_node_path9.dirname)(absReferring);
+    while (true) {
+      const sourcesDir = (0, import_node_path9.join)(cur, "sources");
+      if ((0, import_node_fs6.existsSync)(sourcesDir)) {
+        candidateDirs.push(cur);
+      }
+      if (cur === rootResolved || (0, import_node_path9.dirname)(cur) === cur) {
+        break;
+      }
+      if (!isInsideRoot(rootResolved, cur)) {
+        break;
+      }
+      cur = (0, import_node_path9.dirname)(cur);
+    }
+  }
+  if (!candidateDirs.includes(rootResolved)) {
+    candidateDirs.push(rootResolved);
+  }
+  return candidateDirs;
+}
 function createFsSourceResolver(rootDir, options = {}) {
   const rootResolved = (0, import_node_path9.resolve)(rootDir);
   const moves = options.moves ?? [];
@@ -41961,27 +42027,7 @@ function createFsSourceResolver(rootDir, options = {}) {
     return { found: false };
   };
   return (refPath, referringPath) => {
-    const candidateDirs = [];
-    if (referringPath) {
-      const absReferring = (0, import_node_path9.isAbsolute)(referringPath) ? referringPath : (0, import_node_path9.resolve)(rootDir, referringPath);
-      let cur = (0, import_node_path9.dirname)(absReferring);
-      while (true) {
-        const sourcesDir = (0, import_node_path9.join)(cur, "sources");
-        if ((0, import_node_fs6.existsSync)(sourcesDir)) {
-          candidateDirs.push(cur);
-        }
-        if (cur === rootResolved || (0, import_node_path9.dirname)(cur) === cur) {
-          break;
-        }
-        if (!isInsideRoot(rootResolved, cur)) {
-          break;
-        }
-        cur = (0, import_node_path9.dirname)(cur);
-      }
-    }
-    if (!candidateDirs.includes(rootResolved)) {
-      candidateDirs.push(rootResolved);
-    }
+    const candidateDirs = candidateDirsOf(rootDir, referringPath);
     const movedTo = moves.length > 0 ? resolveRecordedSourceMove(refPath, moves) : void 0;
     if (movedTo !== void 0) {
       const moved = readUnder(candidateDirs, movedTo);
@@ -42030,6 +42076,19 @@ function createFsSourceResolver(rootDir, options = {}) {
       parentExists: true,
       suggestions
     };
+  };
+}
+function createFsSourceLocator(rootDir, options = {}) {
+  const moves = options.moves ?? [];
+  const present = (dirs, path4) => dirs.some((dir) => {
+    const abs = (0, import_node_path9.resolve)(dir, path4);
+    return isInsideRoot(dir, abs) && (0, import_node_fs6.existsSync)(abs);
+  });
+  return (refPath, referringPath) => {
+    const dirs = candidateDirsOf(rootDir, referringPath);
+    const movedTo = moves.length > 0 ? resolveRecordedSourceMove(refPath, moves) : void 0;
+    if (movedTo !== void 0 && present(dirs, movedTo)) return { exists: true, movedTo };
+    return { exists: present(dirs, refPath) };
   };
 }
 
@@ -42272,7 +42331,7 @@ function standaloneModelId(filePath, fallbackTitle) {
   return fallbackTitle ? slugify(fallbackTitle) : "model";
 }
 function buildConsolePayload(options) {
-  const { content, path: modelPath, schema: inputSchema, resolver: resolver2, changesets, generated } = options;
+  const { content, path: modelPath, schema: inputSchema, locator, changesets, generated } = options;
   const rawSha256 = computeSha256(content);
   const parsed = parseKnowledge(content);
   const fm = parsed.frontmatter || parseFrontmatter(content) || {};
@@ -42399,13 +42458,13 @@ function buildConsolePayload(options) {
     if (relations.length > 0) {
       elem.relations = relations;
     }
-    if (resolver2) {
+    if (locator) {
       const citationFields = citationFieldsFor(elem.concept, rawFields, inputSchema);
       const flatCitations = [];
       for (const fieldName of citationFields) {
         const val = rawFields[fieldName];
         for (const raw of splitSourceFieldValue(val)) {
-          flatCitations.push(resolveCitation(raw, fieldName, resolver2, modelPath || ""));
+          flatCitations.push(locateCitation(raw, fieldName, locator, modelPath || ""));
         }
       }
       if (flatCitations.length > 0) {
@@ -43313,6 +43372,7 @@ function auditModelRecords(log, models) {
   consoleOutputPath,
   consoleSecretOfMeta,
   consoleSnapshotPayload,
+  createFsSourceLocator,
   createFsSourceResolver,
   deriveConsoleNonce,
   deriveFieldOrigin,
@@ -43341,6 +43401,8 @@ function auditModelRecords(log, models) {
   loadChangesetRecords,
   loadDirProcedures,
   loadScopeProcedures,
+  locateCitation,
+  locateEvidenceCitation,
   mimeTypeFromPath,
   natureOfBlueprint,
   normalizeToolId,

@@ -28,14 +28,22 @@ type ResolvedCitation = {
   sha256?: string
   version?: string
   error?: string
+  unchecked?: boolean
+  changeId?: string
 }
 
 interface RuntimeApi {
-  renderCitationDialog: (doc: Document, fieldName: string, entries: ResolvedCitation[]) => void
+  renderCitationDialog: (
+    doc: Document,
+    fieldName: string,
+    entries: ResolvedCitation[],
+    subject?: string,
+  ) => void
 }
 
 interface UiKitApi {
   icon: (name: string, size?: number, cls?: string) => string
+  citationOfEvidence?: (src: unknown, field: string, changeId?: string) => Record<string, unknown>
 }
 
 function loadRuntime(): RuntimeApi {
@@ -91,7 +99,7 @@ describe('nn-runtime.js — renderCitationDialog', () => {
     expect(dialog!.parentElement).toBe(document.body)
   })
 
-  it('opens via showModal() and shows path, anchor, and excerpt', () => {
+  it('opens via showModal() and shows path and anchor, with no excerpt block', () => {
     const api = loadRuntime()
     api.renderCitationDialog(document, 'sources', [
       {
@@ -100,7 +108,6 @@ describe('nn-runtime.js — renderCitationDialog', () => {
         exists: true,
         origin: 'agent',
         author: 'ClaudeCode',
-        excerpt: 'the resolved excerpt text',
       },
     ])
 
@@ -109,24 +116,85 @@ describe('nn-runtime.js — renderCitationDialog', () => {
     const text = dialog.textContent ?? ''
     expect(text).toContain('sources/import/conversations/s1_source.md')
     expect(text).toContain('nn-agent-modification--update-field')
-    expect(text).toContain('the resolved excerpt text')
+    expect(document.querySelectorAll('.nn-cite-excerpt')).toHaveLength(0)
   })
 
-  it('shows a visible truncation mark for a truncated excerpt', () => {
-    const api = loadRuntime()
-    api.renderCitationDialog(document, 'sources', [
-      {
-        path: 'sources/a.md',
-        exists: true,
-        origin: 'document',
-        excerpt: 'capped excerpt text',
-        truncated: true,
-      },
-    ])
+  describe('a citation offers a copy-prompt instead of an excerpt', () => {
+    const copied: string[] = []
+    beforeEach(() => {
+      copied.length = 0
+      Object.defineProperty(window.navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (t: string) => {
+            copied.push(t)
+            return Promise.resolve()
+          },
+        },
+      })
+    })
 
-    const excerptNode = document.querySelector('.nn-cite-excerpt')!
-    expect(excerptNode.textContent).toContain('capped excerpt text')
-    expect(excerptNode.textContent).toMatch(/truncat/i)
+    it('names the path, the anchor and the change, and suggests resolve_sources', () => {
+      loadRuntime().renderCitationDialog(document, 'evidence', [
+        {
+          path: 'sources/data.csv',
+          anchor: 'row-7',
+          origin: 'document',
+          unchecked: true,
+          changeId: 'c-42',
+        },
+      ])
+      const button = document.querySelector('.nn-cite-copy') as HTMLButtonElement | null
+      expect(button, 'the dialog has a copy-prompt action').not.toBeNull()
+      button!.click()
+      expect(copied).toHaveLength(1)
+      expect(copied[0]).toContain('sources/data.csv')
+      expect(copied[0]).toContain('row-7')
+      expect(copied[0]).toContain('c-42')
+      expect(copied[0]).toContain('resolve_sources')
+    })
+
+    it('names the element when the citation belongs to an element', () => {
+      loadRuntime().renderCitationDialog(
+        document,
+        'sources',
+        [{ path: 'sources/brief.md', anchor: 'overview', exists: true, origin: 'document' }],
+        'Enterprise Plan',
+      )
+      const button = document.querySelector('.nn-cite-copy') as HTMLButtonElement | null
+      expect(button).not.toBeNull()
+      button!.click()
+      expect(copied[0]).toContain('sources/brief.md')
+      expect(copied[0]).toContain('overview')
+      expect(copied[0]).toContain('Enterprise Plan')
+    })
+
+    it('offers no copy action for the decision and unknown evidence tokens', () => {
+      loadRuntime().renderCitationDialog(document, 'evidence', [
+        { path: 'decision', exists: true, origin: 'human' },
+        { path: 'unknown', exists: true, origin: 'document' },
+      ])
+      expect(document.querySelectorAll('.nn-cite-copy')).toHaveLength(0)
+    })
+  })
+
+  it('splits a raw ledger evidence into path and anchor without claiming it exists', () => {
+    const fn = loadKit().citationOfEvidence
+    expect(typeof fn, 'nnUI.citationOfEvidence is exported').toBe('function')
+    const got = fn!('sources/x.csv@row-id', 'evidence', 'c-1')
+    expect(got).toMatchObject({
+      path: 'sources/x.csv',
+      anchor: 'row-id',
+      field: 'evidence',
+      origin: 'document',
+      unchecked: true,
+      changeId: 'c-1',
+    })
+    expect('exists' in got).toBe(false)
+    expect(fn!('sources/y.md', 'evidence')).toMatchObject({ path: 'sources/y.md' })
+    expect('anchor' in fn!('sources/y.md', 'evidence')).toBe(false)
+    expect(fn!('sources/y.md@## Overview', 'evidence')).toMatchObject({ anchor: '## Overview' })
+    expect(fn!('decision', 'evidence')).toMatchObject({ path: 'decision', origin: 'human' })
   })
 
   it('omits the author line and shows no generic "Reviewer" placeholder when author is absent', () => {
@@ -195,19 +263,21 @@ describe('nn-runtime.js — renderCitationDialog', () => {
     expect(document.querySelectorAll('a.nn-cite-open')).toHaveLength(0)
   })
 
-  it('all citation text renders through textContent — an <img onerror> payload in an excerpt stays inert', () => {
+  it('all citation text renders through textContent: an <img onerror> payload in a path stays inert', () => {
     const api = loadRuntime()
     api.renderCitationDialog(document, 'sources', [
       {
-        path: 'sources/a.md',
+        path: '<img src=x onerror="window.__pwned = true">',
+        anchor: '<img src=y onerror="window.__pwned = true">',
         exists: true,
         origin: 'document',
-        excerpt: '<img src=x onerror="window.__pwned = true">',
       },
     ])
 
     expect((window as unknown as { __pwned?: boolean }).__pwned).toBeUndefined()
-    expect(document.querySelectorAll('.nn-cite-excerpt img')).toHaveLength(0)
-    expect(document.querySelector('.nn-cite-excerpt')!.textContent).toContain('<img src=x onerror=')
+    expect(document.querySelectorAll('#nn-citation-dialog img')).toHaveLength(0)
+    expect(document.getElementById('nn-citation-dialog')!.textContent).toContain(
+      '<img src=x onerror=',
+    )
   })
 })
