@@ -3917,6 +3917,38 @@
           ),
         )
       })
+    } else if (data.historyOmitted) {
+      // The export left the ledger out because it is too large: say so, and hand the
+      // person a prompt that asks the agent for this element's history instead.
+      var qualified = String(data.elementId || (data.element && data.element.id) || '')
+      histSection.appendChild(
+        makeEl(
+          doc,
+          'div',
+          'nn-history-empty',
+          'This domaiNN holds too much history for the console to embed, so the changes of this element are not shown here.',
+        ),
+      )
+      var promptBtn = makeEl(doc, 'button', 'nn-history-copy-prompt', 'Copy prompt')
+      promptBtn.setAttribute('type', 'button')
+      promptBtn.setAttribute('title', 'Copy a prompt that asks the agent for this element\'s history')
+      promptBtn.addEventListener('click', function () {
+        var text =
+          'The console omits this domaiNN\'s change history because it is too large. ' +
+          'Use the nn-mcp read_lineage and query_units tools to list the changes that target "' +
+          qualified +
+          '", then summarise them, newest first.'
+        var copy = opts && typeof opts.copyText === 'function' ? opts.copyText : null
+        var done = copy
+          ? copy(text)
+          : doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard
+            ? doc.defaultView.navigator.clipboard.writeText(text)
+            : null
+        Promise.resolve(done).then(function () {
+          promptBtn.textContent = 'Copied'
+        })
+      })
+      histSection.appendChild(promptBtn)
     } else {
       histSection.appendChild(
         makeEl(

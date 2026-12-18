@@ -1093,6 +1093,7 @@
           candidates: target.candidates,
           modelId: target.modelId,
           history: target.history,
+          historyOmitted: !!(meta && meta.changesOmitted),
           isComment: !!target.isComment,
           structure: !!target.structure,
           reviewer: typeof options.getReviewer === 'function' ? String(options.getReviewer() || '') : '',
@@ -1119,6 +1120,7 @@
             targetEl && typeof options.sheetForElement === 'function'
               ? options.sheetForElement(targetEl)
               : undefined,
+          copyText: typeof options.copyText === 'function' ? options.copyText : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
           userOf: options.userOf,

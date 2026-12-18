@@ -19279,6 +19279,9 @@
         schema: schema,
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
+        copyText: function (text) {
+          return copyTextToClipboard(active, text)
+        },
         userOf: userNamed,
         renderAvatar: renderAvatar,
         stewardsOf: function (element) {

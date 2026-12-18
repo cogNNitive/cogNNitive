@@ -138,3 +138,42 @@ describe('decode expands changeRefs into whole-change history', () => {
     assert.doesNotMatch(modal.textContent, /Showing the last/)
   })
 })
+
+describe('an omitted ledger explains itself in the element modal', () => {
+  const open = (extra, opts) => {
+    const el = decode()
+    return ui.EditModal(
+      { title: el.name, element: el, elementId: 'business@enterprise', ...extra },
+      { doc: newDoc(), ...opts },
+    )
+  }
+  const historyPanel = (modal) => modal.querySelector('[data-tab="history"]')
+
+  it('says the domaiNN holds too much history and offers a prompt naming the element', async () => {
+    const copied = []
+    const modal = open(
+      { historyOmitted: true },
+      {
+        copyText: (text) => {
+          copied.push(text)
+          return Promise.resolve(true)
+        },
+      },
+    )
+    const panel = historyPanel(modal)
+    assert.match(panel.textContent, /too much history/i)
+    assert.doesNotMatch(panel.textContent, /No recorded changes for this element/)
+    const button = panel.querySelector('button.nn-history-copy-prompt')
+    assert.ok(button, 'a copy-prompt button is offered')
+    button.dispatchEvent(new button.ownerDocument.defaultView.Event('click', { bubbles: true }))
+    await Promise.resolve()
+    assert.equal(copied.length, 1)
+    assert.match(copied[0], /business@enterprise/)
+  })
+
+  it('shows no explanation while the ledger is embedded', () => {
+    const panel = historyPanel(open({}, {}))
+    assert.doesNotMatch(panel.textContent, /too much history/i)
+    assert.equal(panel.querySelector('button.nn-history-copy-prompt'), null)
+  })
+})
