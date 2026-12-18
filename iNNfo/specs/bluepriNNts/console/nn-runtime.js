@@ -15444,7 +15444,10 @@
         if (list[i] && String(list[i].id || '') === elementId) rec = list[i]
       }
     }
-    if (!rec && wantedSlug) {
+    // A `new` draft creates its element, so it names a slug nothing holds yet: matching the
+    // slug against the payload would graft it onto another model's element of the same name
+    // (every run numbers its Step Requests q-001, q-002 ...) and mis-address the export.
+    if (!rec && wantedSlug && d.kind !== 'new') {
       for (i = 0; i < list.length && !rec; i++) {
         var e = list[i]
         if (!e || String(e.slug || '') !== wantedSlug) continue
