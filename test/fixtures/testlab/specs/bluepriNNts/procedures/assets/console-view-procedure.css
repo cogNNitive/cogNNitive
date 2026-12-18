@@ -176,57 +176,40 @@
   margin: 0;
 }
 
-/* Blueprint procedures: listed from schema.procedures when the export carries no
-   procedure graph yet (a domaiNN right after installing its blueprint). */
-.nn-procedure-tree-view .ptv-blueprint-procedures {
+/* Blueprint procedure opened from the unified Definition table. */
+.nn-procedure-tree-view .ptv-blueprint-detail {
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: var(--nn-radius, 8px);
   background: var(--nn-surface, #fff);
   padding: 12px 16px;
-  margin-bottom: 12px;
-}
-
-.nn-procedure-tree-view .ptv-blueprint-label {
-  margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--nn-muted, #71717a);
-}
-
-.nn-procedure-tree-view .ptv-blueprint-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.nn-procedure-tree-view .ptv-blueprint-item {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.nn-procedure-tree-view .ptv-blueprint-name {
-  font-weight: 600;
+.nn-procedure-tree-view .ptv-blueprint-detail-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
   color: var(--nn-text, #0a0a0a);
 }
 
-.nn-procedure-tree-view .ptv-blueprint-path,
-.nn-procedure-tree-view .ptv-blueprint-source {
+.nn-procedure-tree-view .ptv-blueprint-detail-path {
   font-size: 12px;
   color: var(--nn-muted, #71717a);
 }
 
-.nn-procedure-tree-view .ptv-blueprint-hint {
-  margin: 8px 0 0;
+.nn-procedure-tree-view .ptv-blueprint-detail-source {
   font-size: 12px;
   color: var(--nn-muted, #71717a);
 }
+
+.nn-procedure-tree-view .ptv-blueprint-detail-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--nn-muted, #71717a);
+}
+
 
 /* ---------- Home: Graph and Tree tabs (procedure call hierarchy) ---------- */
 .nn-procedure-tree-view .ptv-home-section {
