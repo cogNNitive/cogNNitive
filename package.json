@@ -59,5 +59,24 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "overrides": {
+    "tar": "8.0.2",
+    "glob": "14.0.6",
+    "@npmcli/arborist": {
+      "minimatch": "11.0.18"
+    },
+    "@npmcli/map-workspaces": {
+      "minimatch": "11.0.18"
+    },
+    "@opencode/util": {
+      "minimatch": "11.0.18"
+    },
+    "@tufjs/models": {
+      "minimatch": "11.0.18"
+    },
+    "ignore-walk": {
+      "minimatch": "11.0.18"
+    }
   }
 }
