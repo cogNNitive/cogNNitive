@@ -2445,6 +2445,20 @@
     })
   }
 
+  /** The fields of a Step Request draft (`kind: 'new'`, concept `Step Request`), or null. */
+  function stepRequestOfDraft(d) {
+    if (!d || d.kind !== 'new' || d.concept !== 'Step Request') return null
+    var raw = d.proposed
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw)
+      } catch (_) {
+        return null
+      }
+    }
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null
+  }
+
   /** Human-language title for a change op (provisional copy, [P]). */
   function cardTitle(op, entry) {
     var e = entry || {}
@@ -2575,9 +2589,20 @@
           push('params', JSON.stringify(e.params))
         return fields
       }
-      // One scalar row carries the edit: `4 -> 6` reads better than two rows.
-      push('value', cardDiff(op, e))
-      push('concept', e.concept)
+      // A Step Request is a person's answer on a run's step: its rows say which run, which
+      // step and what was decided, never the request's own id.
+      var request = stepRequestOfDraft(e)
+      if (request) {
+        push('run', e.knowledge_id)
+        push('step', request.step)
+        push('action', request.action)
+        push('outcome', request.requested_outcome)
+        push('note', request.requested_value)
+      } else {
+        // One scalar row carries the edit: `4 -> 6` reads better than two rows.
+        push('value', cardDiff(op, e))
+        push('concept', e.concept)
+      }
     } else {
       push('op', op)
       push('target', e.target)
@@ -2845,7 +2870,9 @@
             modelId: opts.modelId || opts.model || d.model || (el && el.modelId),
             // Resolve the element's display name once, here: the title is the
             // sheet's name and the only place the reviewer reads it.
-            title: cardTitle(op, Object.assign({}, d, { element: elementName })),
+            title:
+              (typeof opts.titleOf === 'function' && opts.titleOf(d)) ||
+              cardTitle(op, Object.assign({}, d, { element: elementName })),
             stateKind: 'unsent',
             elementId: d.element_id || elementName,
             onDiscard: typeof opts.onDelete === 'function' ? opts.onDelete : null,
@@ -6506,6 +6533,7 @@
     ElementPreview: ElementPreview,
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
+    stepRequestOfDraft: stepRequestOfDraft,
     ChangeHistory: ChangeHistory,
     ledgerEntryOf: ledgerEntryOf,
     changeUnitsOf: changeUnitsOf,
