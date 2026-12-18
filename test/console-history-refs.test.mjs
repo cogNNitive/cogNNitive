@@ -84,6 +84,16 @@ describe('decode expands changeRefs into whole-change history', () => {
     assert.equal(comment.notes, 'Whole element.', 'wrapping quotes are stripped')
   })
 
+  it('shows the change own applied_at over its changeset one', () => {
+    const raw = payload()
+    raw.changes[1].changes[0].applied_at = '2026-11-04T09:00:00Z'
+    const el = nnConsole
+      .parseSlots('{}', JSON.stringify(raw))
+      .model.elements.find((e) => e.id === 'e1')
+    assert.equal(el.history[1].timestamp, '2026-11-04T09:00:00Z')
+    assert.equal(el.history[0].timestamp, '2026-11-06T10:00:00Z', 'else the changeset time')
+  })
+
   it('leaves an element without refs without a history', () => {
     const model = nnConsole.parseSlots('{}', JSON.stringify(payload())).model
     assert.equal(model.elements.find((e) => e.id === 'e2').history, undefined)

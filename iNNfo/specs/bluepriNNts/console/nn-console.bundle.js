@@ -6669,7 +6669,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       origin: c.origin || (cs && cs.origin),
       run: c.run || (cs && cs.run),
       status: status,
-      timestamp: (cs && cs.appliedAt) || c.timestamp,
+      timestamp: c.applied_at || (cs && cs.appliedAt) || c.timestamp,
       resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
     })
   }
