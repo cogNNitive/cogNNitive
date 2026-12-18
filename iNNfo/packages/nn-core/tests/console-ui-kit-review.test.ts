@@ -382,7 +382,7 @@ describe('nnUI.StatusBadge', () => {
   it('defaults the title to what the state means and what to do next', () => {
     const b = UI.StatusBadge({ status: 'local' })
     expect(b.getAttribute('title')).toBe(
-      'Only in your browser. Send it and give the file to the agent.',
+      'Only in your browser. Copy it and attach the console file to your AI agent.',
     )
   })
 
