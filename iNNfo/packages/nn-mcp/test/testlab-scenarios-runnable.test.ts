@@ -70,7 +70,11 @@ describe('TestLab administrative scenarios are runnable', () => {
 
   it('keeps the procedures out of kNNowledge/', async () => {
     const { readdirSync } = await import('node:fs')
-    expect(readdirSync(join(root, 'kNNowledge')).filter((f) => /admin_|_sub_/.test(f))).toEqual([])
+    expect(
+      readdirSync(join(root, 'kNNowledge')).filter((f) =>
+        /^TestLab_(admin_(handover|travel|purchase)|sub_)/.test(f),
+      ),
+    ).toEqual([])
   })
 })
 

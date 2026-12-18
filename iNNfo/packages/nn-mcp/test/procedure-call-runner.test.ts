@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { procedureStart, procedureRecord } from '../src/tools/procedure-record.js'
 import { procedureState } from '../src/tools/procedure-state.js'
+import { applyChange } from '../src/tools/apply-change.js'
+import { writeProposedChangeset } from '../src/tools/propose-changeset.js'
 
 /**
  * `call::` in the runner: the state of a step that calls a procedure names the call and the id
@@ -50,9 +52,31 @@ interface State extends Result {
 }
 const stateOf = async (run: string) => ok((await procedureState(root, { run })) as Result) as State
 
+/** What a console sends: the person's field values, applied as one changeset. */
+async function fillCurrentStep(run: string): Promise<void> {
+  const s = await stateOf(run)
+  const fills = (s.step as { fills?: Array<{ target: string }> } | null)?.fills ?? []
+  if (fills.length === 0) return
+  const written = await writeProposedChangeset(root, {
+    changes: fills.map((f) => ({
+      op: 'update_field',
+      target: f.target,
+      to: 'filled',
+      evidence: 'decision',
+    })) as never,
+    title: 'fill',
+    author: 'ana',
+    authorKind: 'agent',
+    atomic: true,
+  })
+  const applied = await applyChange(root, written.path)
+  if (!applied.success) throw new Error(JSON.stringify(applied.errors))
+}
+
 /** Completes the current step of a run: start (when asked) then complete. */
 async function step(run: string, outcome?: string) {
   ok(await procedureRecord(root, { run, action: 'start' }))
+  await fillCurrentStep(run)
   ok(await procedureRecord(root, { run, action: 'complete', ...(outcome ? { outcome } : {}) }))
 }
 
@@ -161,6 +185,7 @@ describe('the return message of a finished called run', () => {
     const s = await finishedChild('invoice-intake', 'inv-intake', 'admin-invoice-intake')
     expect(s.handoff_message).toContain('Go back to that step')
     expect(s.handoff_message).toContain('inv@invoice-intake')
+    expect(s.handoff_message).toContain('focus=inv&')
   })
 
   it('tells the agent to complete an agent step itself', SLOW, async () => {
