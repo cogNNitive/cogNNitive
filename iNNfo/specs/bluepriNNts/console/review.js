@@ -551,6 +551,41 @@
     return String(current) === String(d.proposed)
   }
 
+  // A run request the agent already holds. A saved console keeps its drafts in the browser
+  // after import_console wrote them, so the regenerated console shows the same request twice:
+  // as the run's own row and as a pending draft. `runsById` is the payload's runs; a draft is
+  // imported when its run exists (run_start), the run holds a row of the same name, action and
+  // step (Step Request) or the run records its handoff (run_handoff). A row of that name with
+  // other content is a conflict the person resolves, so it stays.
+  function isAlreadyImported(draft, runsById) {
+    var d = isObject(draft) ? draft : {}
+    var runs = isObject(runsById) ? runsById : {}
+    if (d.kind === 'run_start') return !!(d.run && runs[d.run])
+    if (d.kind === 'run_handoff') return !!(d.run && runs[d.run] && runs[d.run].handoff)
+    if (d.kind !== 'new' || d.concept !== 'Step Request') return false
+    var run = runs[d.knowledge_id]
+    var name = d.element_slug || d.element
+    var row = run && isObject(run.requests) && name ? run.requests[name] : null
+    if (!isObject(row)) return false
+    var fields
+    try {
+      fields = typeof d.proposed === 'string' ? JSON.parse(d.proposed) : d.proposed
+    } catch (e) {
+      return false
+    }
+    if (!isObject(fields)) return false
+    function same(a, b) {
+      var left = a === undefined || a === null || a === '' ? '' : String(a).trim()
+      var right = b === undefined || b === null || b === '' ? '' : String(b).trim()
+      return left === right
+    }
+    return (
+      same(fields.action, row.action) &&
+      same(fields.step, row.step) &&
+      same(fields.base_seq, row.baseSeq)
+    )
+  }
+
   // How many of a concept's elements currently carry a change that lives only in
   // this console (an unsent local draft). This is the rail's progress readout now
   // that the reviewed marks are gone.
@@ -656,6 +691,10 @@
     var elements = Array.isArray(options.elements) ? options.elements : []
     var needs = Array.isArray(options.needs) ? options.needs : []
     var store = options.store
+    var runsById = {}
+    ;(Array.isArray(options.runs) ? options.runs : []).forEach(function (r) {
+      if (r && r.id) runsById[r.id] = r
+    })
     var elementsById = {}
     function indexElement(el) {
       if (!el) return
@@ -2025,8 +2064,9 @@
 
     // On load, drop the drafts the console can already see were applied: a field
     // draft whose value now equals the element's current value, or an empty
-    // proposed value on a field the element no longer has. Every other draft stays
-    // Unsent until the reviewer discards it.
+    // proposed value on a field the element no longer has, and a run request the agent
+    // already imported (the run, its request row or its handoff is in the payload).
+    // Every other draft stays Unsent until the reviewer discards it.
     function purgeAppliedDrafts() {
       if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
         return
@@ -2034,7 +2074,7 @@
       var ids = store
         .drafts()
         .filter(function (d) {
-          return isAlreadyApplied(d, elementsById)
+          return isAlreadyApplied(d, elementsById) || isAlreadyImported(d, runsById)
         })
         .map(function (d) {
           return d && d.id
@@ -2079,6 +2119,7 @@
     matrixCellDef: matrixCellDef,
     isTargetChanged: isTargetChanged,
     isAlreadyApplied: isAlreadyApplied,
+    isAlreadyImported: isAlreadyImported,
     progressByConcept: progressByConcept,
     canReview: canReview,
     flattenCitations: flattenCitations,

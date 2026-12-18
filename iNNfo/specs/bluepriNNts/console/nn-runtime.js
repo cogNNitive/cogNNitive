@@ -486,6 +486,18 @@
     return out
   }
 
+  /** Every run of a payload's procedure entries (`model.procedureGraphs[].runs`). */
+  function payloadRunsOf(model) {
+    var entries = (model && Array.isArray(model.procedureGraphs) && model.procedureGraphs) || []
+    var out = []
+    entries.forEach(function (entry) {
+      ;(entry && Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
+        if (run && run.id) out.push(run)
+      })
+    })
+    return out
+  }
+
   function payloadElementsOf(payload) {
     if (Array.isArray(payload)) return payload
     if (payload && Array.isArray(payload.elements)) return payload.elements
@@ -19411,6 +19423,8 @@
       state.controller = Review.createReviewController(active, {
         meta: meta,
         elements: elements,
+        // The runs the payload holds: drafts the agent already imported are dropped on load.
+        runs: payloadRunsOf(model),
         sheetForElement: function (element) {
           return elementSheetMount(active, element, incomingRelationsMap(elements))
         },
