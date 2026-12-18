@@ -165,6 +165,11 @@ describe('TestLab coverage domain fixtures', () => {
     // The procedures blueprint's Procedure view is inlined and fed the guided steps.
     assert.match(console, /data-nn-view="procedure"/)
     assert.match(console, /TestLab Guided Verification/)
+    assert.match(
+      console,
+      /ptv-definition-browser/,
+      'Definition exports its shared filterable procedure browser',
+    )
     // The seeded changeset is embedded as Element 1B's changeset lineage.
     assert.match(console, /concept-1-element-1b/)
     assert.match(console, /fb-001/)
