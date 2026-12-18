@@ -65,8 +65,14 @@ describe('locateCitation', () => {
   })
 
   it('the evidence tokens decision and unknown are not files', () => {
-    const fn = (citations as unknown as { locateEvidenceCitation?: Function })
-      .locateEvidenceCitation
+    const fn = (
+      citations as unknown as {
+        locateEvidenceCitation?: (
+          cell: string,
+          exists: (path: string) => { exists: boolean },
+        ) => unknown
+      }
+    ).locateEvidenceCitation
     expect(typeof fn, 'locateEvidenceCitation is exported').toBe('function')
     expect(fn!('decision', () => ({ exists: false }))).toMatchObject({
       path: 'decision',
