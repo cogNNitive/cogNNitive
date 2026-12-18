@@ -41256,6 +41256,7 @@ function runModelOf(model) {
     procedure: str3(header.fields["procedure"]) ?? "",
     defRev: str3(header.fields["def_rev"]) ?? null,
     params: json(header.fields["params"]) ?? {},
+    ...str3(header.fields["caller"]) !== void 0 ? { caller: str3(header.fields["caller"]) } : {},
     steps,
     artifacts,
     inputs,
