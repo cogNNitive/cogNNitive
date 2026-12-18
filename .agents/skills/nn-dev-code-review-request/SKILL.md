@@ -1,6 +1,6 @@
 ---
 name: nn-dev-code-review-request
-version: "0.1.0"
+version: "0.2.0"
 description: Internal developer skill for cogNNitive maintainers, extracted from Superpowers' requesting-code-review. Dispatches a focused code-review subagent with precisely crafted context over a frozen commit range, returns strengths and Critical/Important/Minor findings with file:line. Read-only; never fixes. Trigger: request review, code review before merge, reviewer subagent, review this diff.
 ---
 
@@ -31,6 +31,24 @@ branch. Valuable when stuck, before a refactor (baseline), or after a complex bu
    description, requirements (plan path or task text), BASE, HEAD, diff package path.
 4. Act: Critical fixed at once; Important fixed before proceeding; Minor recorded for the
    final review. Wrong findings are pushed back with reasoning and evidence.
+
+## Review-loop budget
+
+Review-loop stop rules derived from [tstack](https://github.com/t3dotgg/tstack) `sol-loop` (MIT).
+The five-round cap in `nn-dev-scoped-re-review` and `nn-dev-subagent-driven-development`
+is the ceiling, not the default.
+
+- **Rounds:** stop after 3 fix rounds. Go up to the cap of 5 only for security,
+  permissions or secrets, data loss, or concurrency, or when the maintainer asks.
+- **Early stop:** end the loop when a round yields only Minor findings, or when your own
+  edits are only docs, comments, formatting or deleting redundant tests.
+- **Verify severity yourself.** A rare edge case, an "other code path" and a bare "add a
+  test" are Minor however the reviewer labels them. Ask for a test only if the reviewer
+  names the realistic regression and why existing checks miss it.
+- **Smallest fix.** Prefer deleting or narrowing code to adding a helper or an option.
+- **Scope growth:** if review fixes make the diff grow meaningfully, stop and ask the
+  maintainer. Reaching the cap is not approval: summarise both sides and let the
+  maintainer decide.
 
 ## Rules
 
