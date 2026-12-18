@@ -10,22 +10,18 @@ import type { BlueprintRole } from '../schema/nature.js'
 import type { BlueprintStructure } from '../schema/nature.js'
 import { coreBlueprintKey, displayStem, parentSpecNameOf } from '../naming/contract.js'
 import type { SourceResolver } from '../index.js'
-import {
-  resolveCitation,
-  groupCitationsByField,
-  citationFieldsFor,
-  resolveEvidenceCitation,
-} from './citations.js'
+import { resolveCitation, groupCitationsByField, citationFieldsFor } from './citations.js'
 import type { ResolvedCitation } from './citations.js'
 import { canonicalJsonStringify, computeElementHash } from './element-hash.js'
 import { buildConsoleSchemaSlot } from './slot.js'
 import type { ConsoleSchemaSlot, ConsoleProcedureSlot } from './slot.js'
 import { inheritConceptValues } from '../schema/field-values.js'
 import { resolveBlueprintSchema } from '../schema/compose.js'
-import { attachChangesetHistory } from './element-history.js'
+import { attachChangeRefs } from './element-history.js'
 import { buildChangeLogFromChangesets, type ChangesetLike } from '../changelog/load.js'
+import type { ChangeLog } from '../changelog/index.js'
 import { matrixAxes } from '../matrix.js'
-import type { ChangesetRecord, ElementHistoryItem } from './element-history.js'
+import type { ChangesetRecord } from './element-history.js'
 import type {
   FileCategory,
   FileSidecarStatus,
@@ -94,7 +90,8 @@ export interface ConsolePayloadElement {
   inherited?: Record<string, { value: unknown; from: string }>
   relations?: ConsolePayloadElementRelation[]
   citations?: Record<string, Omit<ResolvedCitation, 'field'>[]>
-  history?: ElementHistoryItem[]
+  /** Positions `[changeset, change]` into the payload `changes` ledger; the browser expands them into history. */
+  changeRefs?: Array<[number, number]>
 }
 
 export interface ConsoleMatrixHeadEntry {
@@ -189,6 +186,8 @@ export interface BuildConsolePayloadOptions {
   schema?: any
   resolver?: SourceResolver
   changesets?: ChangesetRecord[]
+  /** The change log of `changesets`, when the caller already built it (it is never rebuilt per model). */
+  changeLog?: ChangeLog
   generated?: string
   /** Blueprint procedure catalog to attach to the schema slot (parent + includes). */
   procedures?: ConsoleProcedureSlot[]
@@ -325,9 +324,10 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   // One log for the whole payload: the element history reads it (built once, never
   // per element).
   const changeLog =
-    Array.isArray(changesets) && changesets.length > 0
+    options.changeLog ??
+    (Array.isArray(changesets) && changesets.length > 0
       ? buildChangeLogFromChangesets(changesets as unknown as ChangesetLike[])
-      : undefined
+      : undefined)
 
   // Elements (Pass 1: instantiate elements and compute hashes)
   const rawElements: {
@@ -564,15 +564,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   )
   // Attach changeset lineage AFTER the schema slot so the schema is unaffected by
   // history (only the model slot carries it).
-  attachChangesetHistory(
-    elements,
-    changesets,
-    resolver
-      ? (evidence: string) => resolveEvidenceCitation(evidence, resolver, modelPath || '')
-      : undefined,
-    changeLog,
-    modelKeys,
-  )
+  if (changeLog) attachChangeRefs(elements, changesets, changeLog, modelKeys)
   const genTime = generated || new Date().toISOString()
 
   const normalizedSource = modelPath

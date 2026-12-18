@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { resolveCitation, resolveEvidenceCitation } from '../src/console/citations.js'
-import { attachChangesetHistory } from '../src/console/element-history.js'
 
 describe('resolveCitation — href for "Open original"', () => {
   it('carries the workspace-relative path as href when the file resolves', () => {
@@ -50,43 +49,5 @@ describe('resolveEvidenceCitation', () => {
       field: 'evidence',
       exists: true,
     })
-  })
-})
-
-describe('attachChangesetHistory — evidenceCitation', () => {
-  const elements: any[] = [{ id: 'e-1', name: 'E 1' }]
-  const changesets = [
-    {
-      path: 'changes/dom_changes_NN.md',
-      status: 'applied',
-      changes: [
-        {
-          id: 'c-01',
-          op: 'update_field',
-          target: 'Domain@e-1&summary',
-          evidence: 'sources/a.md@## H',
-        },
-      ],
-    },
-  ]
-
-  it('attaches the resolved evidence citation when a resolver is provided', () => {
-    attachChangesetHistory(elements, changesets as any, (evidence) => ({
-      path: evidence.split('@')[0],
-      exists: true,
-      field: 'evidence',
-      origin: 'document',
-    }))
-    expect(elements[0].history?.[0].evidenceCitation).toMatchObject({
-      path: 'sources/a.md',
-      origin: 'document',
-    })
-  })
-
-  it('omits evidenceCitation when no resolver is provided', () => {
-    elements[0].history = undefined
-    attachChangesetHistory(elements, changesets as any)
-    expect(elements[0].history?.[0].evidence).toBe('sources/a.md@## H')
-    expect(elements[0].history?.[0].evidenceCitation).toBeUndefined()
   })
 })

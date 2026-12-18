@@ -4,7 +4,8 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
-import { attachChangesetHistory, loadChangesetRecords } from '../src/index.js'
+import { attachChangeRefs, loadChangesetRecords } from '../src/index.js'
+import { buildChangeLogFromChangesets } from '../src/changelog/load.js'
 
 /**
  * T6 (changes-compact-format): the console reads `set_fields` and the inherited
@@ -128,10 +129,10 @@ describe('console payload: resolved facts', () => {
     })
   })
 
-  it('element history items carry the inherited batch for the change pseudo-unit', async () => {
+  it('an element refs the change of an inherited changeset', async () => {
     const elements = [{ id: 'e1', name: 'E1', slug: 'e1' }] as any[]
-    attachChangesetHistory(elements, await recordsOf(INHERITED))
-    expect(elements[0].history.length).toBeGreaterThan(0)
-    for (const item of elements[0].history) expect(item.batch).toBe(STEM)
+    const records = await recordsOf(INHERITED)
+    attachChangeRefs(elements, records, buildChangeLogFromChangesets(records as any))
+    expect(elements[0].changeRefs).toEqual([[0, 0]])
   })
 })
