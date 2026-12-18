@@ -14,14 +14,8 @@ The authoritative documentation and web delivery domaiNN for the cogNNitive ecos
 
 # NN kNNowledge
 
-## NN kNNowledge: iNNfo Technical Documentation
-path:: innfo/documentation/documentation_NN.md
-blueprint:: documentation
-status:: active
-author:: cogNNitive Maintainers
-
-## NN kNNowledge: Agent Skills Documentation
-path:: skills/documentation/documentation_NN.md
+## NN kNNowledge: cogNNitive Documentation
+path:: documentation/documentation_NN.md
 blueprint:: documentation
 status:: active
 author:: cogNNitive Maintainers
