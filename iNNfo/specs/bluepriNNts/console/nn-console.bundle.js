@@ -42131,6 +42131,84 @@ if (typeof window !== 'undefined') {
     return null
   }
 
+  /**
+   * Run-to-run links (runs V_0-11-0). A run header may hold `caller`, `<run-id>@<step-slug>`: the
+   * Step Run row of the run that called it. Both directions are computed from the payload's runs;
+   * nothing is stored on the calling run.
+   */
+  function runInPayload(model, id) {
+    var entries = (model && Array.isArray(model.procedureGraphs) && model.procedureGraphs) || []
+    for (var i = 0; i < entries.length; i++) {
+      var runs = Array.isArray(entries[i].runs) ? entries[i].runs : []
+      for (var j = 0; j < runs.length; j++) {
+        if (runs[j] && String(runs[j].id) === String(id)) return { entry: entries[i], run: runs[j] }
+      }
+    }
+    return null
+  }
+
+  function runsCalledFrom(model, runId, stepSlug) {
+    var address = String(runId) + '@' + String(stepSlug)
+    var entries = (model && Array.isArray(model.procedureGraphs) && model.procedureGraphs) || []
+    var out = []
+    entries.forEach(function (entry) {
+      ;(Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
+        if (run && run.caller === address) out.push({ entry: entry, run: run })
+      })
+    })
+    return out
+  }
+
+  /** A button that opens a run in the Navigator, at a step when one is given. */
+  function runLinkButton(doc, model, run, stepSlug, label) {
+    var btn = makeNode(doc, 'button', 'ptv-link-btn', label)
+    btn.type = 'button'
+    btn.setAttribute('data-run-link', run.id)
+    if (stepSlug) btn.setAttribute('data-run-link-step', stepSlug)
+    btn.addEventListener('click', function () {
+      var el = findElementForRun(model, run)
+      if (el) navigateToElementInConsole(doc, model, el, stepSlug ? { step: stepSlug } : null)
+    })
+    return btn
+  }
+
+  /** "Called by <address>": a link when the calling run is in the payload, plain text otherwise. */
+  function callerFactOf(doc, model, run) {
+    var caller = run && run.caller
+    if (!caller) return null
+    var at = String(caller).indexOf('@')
+    var callerRunId = at > 0 ? String(caller).slice(0, at) : String(caller)
+    var callerStep = at > 0 ? String(caller).slice(at + 1) : ''
+    var fact = makeNode(doc, 'div', 'ptv-fact ptv-run-caller')
+    fact.setAttribute('data-run-caller', String(caller))
+    fact.appendChild(makeNode(doc, 'div', 'ptv-fact-k', 'Called by'))
+    var value = makeNode(doc, 'div', 'ptv-fact-v')
+    var found = at > 0 ? runInPayload(model, callerRunId) : null
+    if (found) {
+      value.appendChild(runLinkButton(doc, model, found.run, callerStep, String(caller)))
+    } else {
+      value.appendChild(doc.createTextNode(String(caller)))
+    }
+    fact.appendChild(value)
+    return fact
+  }
+
+  /** The runs of the payload that this step of this run called, each as a link that opens it. */
+  function calledRunsFactOf(doc, model, run, step, stepSlug) {
+    if (!run || !step || !step.call) return null
+    var called = runsCalledFrom(model, run.id, stepSlug)
+    if (!called.length) return null
+    var fact = makeNode(doc, 'div', 'ptv-fact ptv-called-runs')
+    fact.setAttribute('data-called-runs', String(run.id) + '@' + String(stepSlug))
+    fact.appendChild(makeNode(doc, 'div', 'ptv-fact-k', 'Called runs'))
+    var value = makeNode(doc, 'div', 'ptv-fact-v')
+    called.forEach(function (c) {
+      value.appendChild(runLinkButton(doc, model, c.run, '', c.run.id))
+    })
+    fact.appendChild(value)
+    return fact
+  }
+
   function sheetRunStatusCode(run) {
     var st = run && run.state
     if (!st) return 'unknown'
@@ -43740,6 +43818,12 @@ if (typeof window !== 'undefined') {
           },
           renderAfterStepCard: function (panel, step, slug, st) {
             renderStepFacts(panel, step, slug, st)
+            var calledFact = calledRunsFactOf(doc, model, run, step, slug)
+            if (calledFact) {
+              var calledFacts = makeNode(doc, 'div', 'ptv-facts')
+              calledFacts.appendChild(calledFact)
+              panel.appendChild(calledFacts)
+            }
           },
         }),
       )
@@ -43822,6 +43906,12 @@ if (typeof window !== 'undefined') {
       bar.appendChild(titleWrap)
 
       root.appendChild(bar)
+      var callerFact = callerFactOf(doc, model, run)
+      if (callerFact) {
+        var callerFacts = makeNode(doc, 'div', 'ptv-facts')
+        callerFacts.appendChild(callerFact)
+        root.appendChild(callerFacts)
+      }
 
       var recordedArtifacts = state && state.artifacts ? Object.keys(state.artifacts) : []
       if (recordedArtifacts.length) {

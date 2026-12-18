@@ -101,3 +101,25 @@ artifact_model:: artifacts/models/a1_NN.md
     }
   })
 })
+
+describe('runModelOf caller', () => {
+  const header = (extra: string) => `# NN Procedure Run
+
+## NN Procedure Run: r1
+slug:: r1
+procedure:: procedures/review_procedures_NN.md
+${extra}seq:: 1
+status:: open
+`
+
+  it('reads the caller address of the header', () => {
+    const model = runModelOf(parse(header('caller:: parent-1@start-child\n')))
+    expect(model?.caller).toBe('parent-1@start-child')
+  })
+
+  it('leaves the caller key absent when the header holds none', () => {
+    const model = runModelOf(parse(header('')))
+    expect(model).not.toBeNull()
+    expect(Object.hasOwn(model!, 'caller')).toBe(false)
+  })
+})

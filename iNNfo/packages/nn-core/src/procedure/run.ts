@@ -307,6 +307,9 @@ export function runModelOf(model: ParsedKnowledge): RunModel | null {
     procedure: str(header.fields['procedure']) ?? '',
     defRev: str(header.fields['def_rev']) ?? null,
     params: json(header.fields['params']) ?? {},
+    ...(str(header.fields['caller']) !== undefined
+      ? { caller: str(header.fields['caller'])! }
+      : {}),
     steps,
     artifacts,
     inputs,

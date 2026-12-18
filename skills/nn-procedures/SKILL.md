@@ -135,6 +135,7 @@ run's recorded events.
    `procedure_record` actions allowed now. It writes nothing. The built-in `{run}`
    slot always reads as the run id, in the state, an engine `command` and an
    artifact `verify`; never pass it as a parameter.
+   **Called procedures.** When a step declares `call::` and you start the run of that procedure, pass `caller` as `<run-id>@<step-slug>` (the calling run and its step): `procedure_start` writes it once into the new run's header and never touches the calling run. Without `caller` the run is valid but unlinked.
 3. **Record each step in one call** with `procedure_record`: do the work, then
    `complete` the step with its `outcome` (a decision step's answer) and its
    artifact facts in `artifacts` (`[{ fact: validated, field: <artifact slug>,
