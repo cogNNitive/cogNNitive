@@ -5737,6 +5737,33 @@
     return n
   }
 
+  /**
+   * What a run of this procedure needs to start: its slots (the header's, plus any the graph
+   * names) as `slots`, the defaults they already have as `params`, and `missing`, the
+   * required ones nobody has a value for yet.
+   */
+  function startValuesOf(entry) {
+    var slots = Array.isArray(entry && entry.slots) ? entry.slots.slice() : []
+    ;((entry && entry.graph && entry.graph.slots) || []).forEach(function (name) {
+      if (
+        name !== 'run' &&
+        !slots.some(function (slot) {
+          return slot && slot.name === name
+        })
+      ) {
+        slots.push({ name: name, kind: 'value', required: true })
+      }
+    })
+    var params = {}
+    slots.forEach(function (slot) {
+      if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
+    })
+    var missing = slots.filter(function (slot) {
+      return slot && slot.required && slot.default === undefined
+    })
+    return { slots: slots, params: params, missing: missing }
+  }
+
   function sheetProcedurePath(file) {
     var s = String(file || '')
     var path = s.replace(/^.*?(?=procedures\/)/, '')
@@ -6550,19 +6577,9 @@
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
       var caller = callerForRun(doc, model, file)
-      var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
-      ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
-        if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
-          slots.push({ name: name, kind: 'value', required: true })
-        }
-      })
-      var missingSlots = slots.filter(function (slot) {
-        return slot && slot.required && slot.default === undefined
-      })
-      var params = {}
-      slots.forEach(function (slot) {
-        if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
-      })
+      var start = startValuesOf(entry)
+      var missingSlots = start.missing
+      var params = start.params
       if (missingSlots.length) {
         var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-start-dialog')
         dialog.setAttribute('data-proc-sheet-start', '')
@@ -7002,6 +7019,22 @@
         if (all[i].status === 'pending' && all[i].step === stepSlug) return all[i]
       }
       return null
+    }
+
+    /**
+     * The newest request made on this step when the runner refused it (rejected, or found out
+     * of date), or null. A request made after it, recorded or still a draft, replaces it: the
+     * person has already answered again.
+     */
+    function lastRefusedRequestOn(stepSlug) {
+      if (!run || !stepSlug) return null
+      var onStep = recordedRequestsOf(run)
+        .concat(draftRequestsFor(allDrafts(), run.id))
+        .filter(function (r) {
+          return r.step === stepSlug
+        })
+      var last = onStep[onStep.length - 1]
+      return last && (last.status === 'rejected' || last.status === 'stale') ? last : null
     }
 
     function nextRequestIdForRun() {
@@ -7596,6 +7629,25 @@
       var box = makeNode(doc, 'section', 'exec-step-card ptv-response-card')
       box.setAttribute('data-proc-step-response', slug)
 
+      var refused = waitingReq ? null : lastRefusedRequestOn(slug)
+      if (refused) {
+        var refusal = makeNode(
+          doc,
+          'div',
+          'proc-action-error ptv-rejected',
+          (refused.status === 'stale'
+            ? 'Your answer on this step was out of date and was not applied'
+            : 'Your answer on this step was not accepted') +
+            (refused.outcome ? ' (' + refused.outcome + ')' : '') +
+            ': ' +
+            (refused.reason || 'no reason was recorded') +
+            '. Answer it again below.',
+        )
+        refusal.setAttribute('data-proc-rejected', refused.id)
+        refusal.setAttribute('role', 'alert')
+        box.appendChild(refusal)
+      }
+
       if (waitingReq) {
         var msg = waitingReq.isDraft
           ? recordedSentence(waitingReq, step, state)
@@ -7809,6 +7861,10 @@
       }
 
       var primary = makeNode(doc, 'div', 'proc-branches')
+      // A human step that hands its work to another procedure leads with running it: "Mark as
+      // done" is the way out once that run exists, so it waits second until then.
+      var callCta = completes && !choices.length ? calledRunButton(step, slug, err) : null
+      if (callCta) primary.appendChild(callCta)
       if (completes && choices.length > 0) {
         choices.forEach(function (c) {
           var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
@@ -7826,7 +7882,7 @@
         var doneBtn = makeNode(
           doc,
           'button',
-          'proc-action proc-branch-choice',
+          'proc-action proc-branch-choice' + (callCta ? ' proc-action-secondary' : ''),
           SHEET_ACTION_LABELS.complete,
         )
         doneBtn.type = 'button'
@@ -7907,6 +7963,58 @@
       box.appendChild(actionsBox)
       panel.appendChild(box)
       return !!fillsCtl
+    }
+
+    /**
+     * "Run <called procedure>" for a human step that calls one and has no run of it yet, or
+     * null. It asks for the run with this run and step as its caller; a procedure that needs
+     * values nobody gave is opened instead, on its own Run button, which carries the caller.
+     */
+    function calledRunButton(step, slug, errorEl) {
+      if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
+      var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
+      if (!called) return null
+      var address = String(run.id) + '@' + slug
+      if (runsCalledFrom(model, run.id, slug).length) return null
+      var asked = allDrafts().some(function (d) {
+        return d && d.kind === 'run_start' && d.caller === address
+      })
+      if (asked) return null
+      var procEl = findElementForProcedure(model, called)
+      var btn = makeNode(
+        doc,
+        'button',
+        'proc-action proc-branch-choice proc-call-run',
+        'Run ' + ((procEl && procEl.name) || called.title || step.call),
+      )
+      btn.type = 'button'
+      btn.setAttribute('data-proc-call-run', called.file)
+      btn.title = 'Run the procedure this step calls, then come back to mark the step as done'
+      btn.addEventListener('click', function () {
+        var start = startValuesOf(called)
+        if (start.missing.length) {
+          rememberFollowedCall(called.file, run.id, slug)
+          if (procEl) navigateToElementInConsole(doc, model, procEl)
+          return
+        }
+        try {
+          store.propose({
+            kind: 'run_start',
+            procedure: sheetProcedurePath(called.file),
+            params: start.params,
+            run: 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12),
+            caller: address,
+          })
+          actionError = ''
+        } catch (err) {
+          actionError =
+            'Could not request the run: ' + (err && err.message ? err.message : String(err))
+          if (errorEl) errorEl.textContent = actionError
+          return
+        }
+        render()
+      })
+      return btn
     }
 
     /** A completed called run: the way back to the step that called it. */
