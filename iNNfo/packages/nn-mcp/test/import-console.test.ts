@@ -147,7 +147,125 @@ async function runSeq(run: string): Promise<number> {
   return ok(await procedureState(root, { run })).seq
 }
 
+/** A pasted `_changes_NN.md` as the console agent prompt carries it. */
+function pastedChangeset(blocks: string[], author = 'ana'): string {
+  return [
+    '---',
+    'spec_version: "V_0-4-0"',
+    'level: 3',
+    'parent_spec: { name: changes, url: "https://example.test/changes" }',
+    'blueprint_version: "V_0-19-1"',
+    'status: proposed',
+    'title: "Review Changes: testlab Domain"',
+    `author: "${author}"`,
+    '---',
+    '# NN index',
+    '* [[Change]]',
+    '# NN Change',
+    ...blocks,
+  ].join('\n')
+}
+
+const pastedRunRequest = (run: string) =>
+  [
+    '## NN Run Request: fb-001',
+    'kind:: run_start',
+    'procedure:: review',
+    'params:: {"doc":"guide"}',
+    `run:: ${run}`,
+    'created_at:: 2026-11-23T09:58:00.000Z',
+    '',
+  ].join('\n')
+
+const pastedStepRequest = (id: string, run: string, name: string, to: Record<string, unknown>) =>
+  [
+    `## NN Change: ${id}`,
+    'op:: add_element',
+    `target:: ${run}@Step Request`,
+    'evidence:: decision',
+    'concept:: Step Request',
+    `name:: ${name}`,
+    'author:: ana',
+    `to:: ${JSON.stringify({ status: 'pending', ...to })}`,
+    '',
+  ].join('\n')
+
 describe('import_console', SLOW, () => {
+  describe('pasted changeset', () => {
+    const pasted = () =>
+      pastedChangeset([
+        pastedRunRequest('local-abc'),
+        pastedStepRequest('fb-003', 'local-abc', 'q-001', {
+          action: 'start',
+          step: 'draft',
+          base_seq: 1,
+        }),
+        pastedStepRequest('fb-004', 'local-abc', 'q-002', {
+          action: 'complete',
+          step: 'draft',
+          base_seq: 1,
+          requested_outputs: JSON.stringify({ 'draft-doc': { text: 'Brief from the person' } }),
+        }),
+      ])
+    const withConsole = async () =>
+      writeFile(join(root, 'domaiNN_console.html'), await exportConsole(root), 'utf-8')
+
+    it('starts the provisional run and consumes its requests like the HTML import', async () => {
+      await withConsole()
+      const res = ok(await importConsole(root, { changeset: pasted(), apply: true, consume: true }))
+      expect(res).toMatchObject({
+        source: 'pasted changeset',
+        author: 'ana',
+        provenance: 'unverified',
+      })
+      expect(res.runs_started).toEqual([expect.objectContaining({ run: 'local-abc', ok: true })])
+      expect(res.requests).toEqual([
+        expect.objectContaining({ run: 'local-abc', status: 'done' }),
+        expect.objectContaining({ run: 'local-abc', status: 'done' }),
+      ])
+      expect(ok(await procedureState(root, { run: 'local-abc' })).state.currentStep).toBe('review')
+      expect(
+        await readFile(
+          join(root, 'runs', 'local-abc', 'outputs', 'draft-doc', 'draft-doc.md'),
+          'utf-8',
+        ),
+      ).toBe('Brief from the person')
+    })
+
+    it('importing the same text twice starts no second run', async () => {
+      await withConsole()
+      ok(await importConsole(root, { changeset: pasted(), apply: true, consume: true }))
+      const again = ok(
+        await importConsole(root, { changeset: pasted(), apply: true, consume: true }),
+      )
+      expect(again.runs_started).toEqual([
+        expect.objectContaining({ run: 'local-abc', already_started: true }),
+      ])
+      expect(again.duplicates).toBe(2)
+      expect(again.requests).toEqual([
+        expect.objectContaining({ status: 'duplicate' }),
+        expect.objectContaining({ status: 'duplicate' }),
+      ])
+    })
+
+    it('refuses a model change with INVALID_DRAFT and writes nothing', async () => {
+      await withConsole()
+      const before = await snapshot(root)
+      const text = pastedChangeset([
+        pastedRunRequest('local-abc'),
+        '## NN Change: fb-005\nop:: update_field\ntarget:: m@Concept@el@field\nfrom:: a\nto:: b\n',
+      ])
+      const res = await importConsole(root, { changeset: text, apply: true, consume: true })
+      expect(res).toMatchObject({ ok: false, code: 'INVALID_DRAFT' })
+      expect(await snapshot(root)).toEqual(before)
+    })
+
+    it('refuses path and changeset together', async () => {
+      const res = await importConsole(root, { path: 'x.html', changeset: pasted() })
+      expect(res).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
+    })
+  })
+
   it('starts a provisional run before importing its first human request and replays safely', async () => {
     const file = await savedConsole([
       runStartDraft(),
@@ -441,7 +559,7 @@ describe('import_console over MCP', SLOW, () => {
     expect(tool).toBeDefined()
     expect(tool.annotations?.readOnlyHint).toBe(false)
     expect(Object.keys(tool.inputSchema.properties as object).sort()).toEqual(
-      ['apply', 'author', 'consume', 'domain', 'path'].sort(),
+      ['apply', 'author', 'changeset', 'consume', 'domain', 'path'].sort(),
     )
     // `path` is optional: omitting it reads the domaiNN's own console (save in place).
     expect(tool.inputSchema.required).toBeUndefined()
