@@ -242,6 +242,22 @@ export async function procedureStart(
   }
   if (taken) return fail('RUN_EXISTS', `A model "${run}" already exists.`)
 
+  // The run that called this one: the address names its Step Run row. Nothing is written to it.
+  const caller = args['caller']
+  if (caller !== undefined) {
+    const parts = typeof caller === 'string' ? caller.split('@') : []
+    const [callerRun, callerStep] = parts
+    if (parts.length !== 2 || !RUN_ID.test(callerRun!) || !RUN_ID.test(callerStep!))
+      return fail('INVALID_ARGUMENT', 'caller must be a <run-id>@<step-slug> address.')
+    const calling = await readRun(root, callerRun)
+    if (!calling.ok && calling.code !== 'RUN_NOT_FOUND') return calling
+    if (!calling.ok || calling.run.steps[callerStep!] === undefined)
+      return fail(
+        'CALLER_NOT_FOUND',
+        `Run "${callerRun}" has no Step Run row "${callerStep}" in this domaiNN.`,
+      )
+  }
+
   // add_model places a run from the declarations it resolves; without them the run would not
   // land at its `runs/{slug}/` placement, so refuse before writing anything.
   const declared = existsSync(join(root, RUNS_LOCAL))
@@ -262,6 +278,7 @@ export async function procedureStart(
     status: 'open',
   }
   if (graph.defRev) header['def_rev'] = graph.defRev
+  if (typeof caller === 'string') header['caller'] = caller
 
   const slotValues = Object.fromEntries(
     Object.entries(params).map(([k, v]) => [k, String(v)]),

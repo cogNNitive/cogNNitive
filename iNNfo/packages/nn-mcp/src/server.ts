@@ -874,7 +874,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       description:
         'Start a run of a procedure. Resolves the procedure with the list_blueprint_procedures precedence (an id visible from path, or a domain-relative *_procedures_NN.md path), applies slot defaults to params and refuses a missing required slot (MISSING_REQUIRED_SLOT) or an unknown procedure (PROCEDURE_NOT_FOUND), and refuses a procedure that declares no steps (PROCEDURE_NOT_IMPLEMENTED). A run always walks a whole procedure document. ' +
         'Creates the run as a runs instance model (runs/<run>/) with its header (procedure, def_rev pinned to the procedure knowledge_version, params) and its started event, in ONE changeset applied through apply_change. ' +
-        'Other codes: RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. ' +
+        'Other codes: INVALID_ARGUMENT for a malformed caller, CALLER_NOT_FOUND (the calling run or its Step Run row does not exist; nothing is written), RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. ' +
         RUN_BANNER_RULE,
       inputSchema: {
         type: 'object',
@@ -889,6 +889,11 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
             description: 'Optional run id, a lowercase slug (default <procedure>-<UTC stamp>)',
           },
           actor: { type: 'string', description: 'Who starts the run (default agent)' },
+          caller: {
+            type: 'string',
+            description:
+              'Optional <run-id>@<step-slug>: the Step Run row of the run whose step called this procedure. Written to the new run header only; the calling run is never written.',
+          },
           path: {
             type: 'string',
             description:
