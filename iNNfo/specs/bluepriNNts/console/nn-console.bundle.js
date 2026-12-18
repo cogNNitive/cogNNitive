@@ -36959,6 +36959,31 @@ if (typeof window !== 'undefined') {
       opts.lead ||
       'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
     body.appendChild(makeNode(doc, 'p', null, lead))
+    if (opts.prompt) {
+      var promptLabel = makeNode(doc, 'label', 'proc-send-prompt-label', 'Prompt for the agent')
+      var prompt = makeNode(doc, 'textarea', 'proc-send-prompt', String(opts.prompt))
+      prompt.setAttribute('readonly', '')
+      prompt.setAttribute('data-proc-agent-prompt', '')
+      promptLabel.appendChild(prompt)
+      body.appendChild(promptLabel)
+      var copyPrompt = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Copy agent prompt')
+      copyPrompt.type = 'button'
+      copyPrompt.setAttribute('data-proc-agent-prompt-copy', '')
+      copyPrompt.addEventListener('click', function () {
+        var clipboard = host && host.navigator && host.navigator.clipboard
+        if (clipboard && typeof clipboard.writeText === 'function') {
+          clipboard.writeText(prompt.value).then(
+            function () { status.textContent = 'Copied the agent prompt.' },
+            function () { prompt.focus(); prompt.select(); status.textContent = 'Select the prompt and press Ctrl+C.' },
+          )
+        } else {
+          prompt.focus()
+          prompt.select()
+          status.textContent = 'Select the prompt and press Ctrl+C.'
+        }
+      })
+      body.appendChild(copyPrompt)
+    }
     var summary = null
     if (rt && typeof rt.pendingSummary === 'function') {
       try {
@@ -42357,19 +42382,60 @@ if (typeof window !== 'undefined') {
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
-      var slots = Array.isArray(entry.slots) ? entry.slots : []
+      var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
+      ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
+        if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
+          slots.push({ name: name, kind: 'value', required: true })
+        }
+      })
       var missingSlots = slots.filter(function (slot) {
         return slot && slot.required && slot.default === undefined
       })
-      if (missingSlots.length) {
-        noticeText = 'This procedure needs start values. Open it from Procedures and provide the required values there.'
-        render()
-        return
-      }
       var params = {}
       slots.forEach(function (slot) {
         if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
       })
+      if (missingSlots.length) {
+        var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-start-dialog')
+        dialog.setAttribute('data-proc-sheet-start', '')
+        dialog.appendChild(makeNode(doc, 'h2', null, 'Start ' + (unit.name || 'procedure')))
+        var inputs = Object.create(null)
+        missingSlots.forEach(function (slot) {
+          var label = makeNode(doc, 'label', 'proc-start-field', slot.label || slot.name)
+          var input = makeNode(doc, 'input', 'proc-start-input')
+          input.type = 'text'
+          input.required = true
+          input.name = slot.name
+          label.appendChild(input)
+          dialog.appendChild(label)
+          inputs[slot.name] = input
+        })
+        var submit = makeNode(doc, 'button', 'proc-start-submit', 'Start procedure')
+        submit.type = 'button'
+        submit.addEventListener('click', function () {
+          var incomplete = missingSlots.some(function (slot) { return !inputs[slot.name].value.trim() })
+          if (incomplete) {
+            noticeText = 'Fill in all required start values.'
+            return
+          }
+          missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
+          if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+          submitRun(params, path)
+        })
+        dialog.appendChild(submit)
+        var cancel = makeNode(doc, 'button', 'proc-start-cancel', 'Cancel')
+        cancel.type = 'button'
+        cancel.addEventListener('click', function () { if (dialog.parentNode) dialog.parentNode.removeChild(dialog) })
+        dialog.appendChild(cancel)
+        doc.body.appendChild(dialog)
+        if (typeof dialog.showModal === 'function') dialog.showModal()
+        else dialog.setAttribute('open', '')
+        return
+      }
+      submitRun(params, path)
+    }
+
+    function submitRun(params, path) {
       try {
         var id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
         store.propose({ kind: 'run_start', procedure: path, params: params, run: id })
@@ -42380,7 +42446,21 @@ if (typeof window !== 'undefined') {
       }
       render()
       if (!noticeText && isSystemStep(entry.graph.steps[entry.graph.start])) {
-        openSendHandoff(doc, host, { drafts: store.drafts() })
+        var firstStep = entry.graph.steps[entry.graph.start]
+        var firstStepElement = (model.elements || []).find(function (el) {
+          return el && el.modelFile === entry.file && el.slug === entry.graph.start
+        })
+        var taskText = firstStepElement && firstStepElement.description
+        var prompt = [
+          'Start the requested procedure run from the attached/pasted console changeset.',
+          'Procedure: ' + (unit.name || path) + ' (' + path + ')',
+          'Active task: 1. ' + (firstStep.name || entry.graph.start),
+          'Executor: ' + firstStep.executor,
+          'Task instructions:',
+          taskText || 'Follow the task definition in the procedure.',
+          'Use the run_start request and its supplied values from the changeset, then carry out this task and record the result in the run.',
+        ].join('\n\n')
+        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested. Copy the prompt below and provide it to your AI agent, together with the pending changeset.' })
       }
     }
 
@@ -42599,12 +42679,26 @@ if (typeof window !== 'undefined') {
         var core = sheetResolveCore(doc)
         var runModel = { state: 'open', seq: 1, procedure: file, defRev: entry.graph.defRev, params: localStart.params || {}, steps: {}, artifacts: {}, inputs: {} }
         var state = core && core.project({ graph: entry.graph, model: runModel }, [], { defRev: entry.graph.defRev })
+        if (!state) {
+          var startSlug = entry.graph.start
+          var provisionalSteps = {}
+          provisionalSteps[startSlug] = { status: 'active', attempt: 1 }
+          state = {
+            status: 'open',
+            currentStep: startSlug,
+            path: [startSlug],
+            allowedNext: [],
+            steps: provisionalSteps,
+            artifacts: {},
+            inputs: {},
+          }
+        }
         if (state) {
           var provisional = { id: localStart.run, seq: 1, defRev: entry.graph.defRev, params: localStart.params || {}, model: runModel, state: state, requests: {}, provisional: true }
           var firstHuman = isHumanStep(entry.graph.steps[entry.graph.start])
           var notice = makeNode(doc, 'div', 'ptv-notice', firstHuman
             ? 'Procedure Run prepared locally. You can complete your first task now. Your work will be sent when the next participant needs it.'
-            : 'Procedure Run prepared locally. Send the request to the domain team or cogNNitive administrator to start the first task.')
+            : 'Procedure Run prepared locally. The first task belongs to an agent. Copy the generated prompt and send it with the pending changeset.')
           notice.setAttribute('role', 'status')
           root.appendChild(notice)
           root.appendChild(makeNode(doc, 'h3', 'ptv-overview-heading', 'Procedure Run'))
