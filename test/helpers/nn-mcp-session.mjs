@@ -9,10 +9,6 @@ const mcp = fileURLToPath(
   new URL('../../iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js', import.meta.url),
 )
 const specs = fileURLToPath(new URL('../../iNNfo/specs', import.meta.url))
-const consoleAssets = fileURLToPath(
-  new URL('../../iNNfo/specs/bluepriNNts/console', import.meta.url),
-)
-
 /**
  * A disposable domaiNN served by the shipped nn-mcp bundle over stdio, with the network
  * disabled. `procedures` maps a file name to the shipped procedure document it is copied
@@ -51,21 +47,6 @@ export async function openSession({ procedures = {}, blueprints = [] } = {}) {
     })
     for (const [file, from] of Object.entries(procedures))
       await writeFile(join(domain, 'procedures', file), await readFile(join(specs, from), 'utf8'))
-    const assets = join(domain, '.console-assets')
-    await mkdir(assets)
-    for (const name of [
-      'artifact_shell.html',
-      'nn-console.bundle.js',
-      'nn-ui.css',
-      'export-console.mjs',
-      'console-payload.generated.cjs',
-    ]) {
-      try {
-        await cp(join(consoleAssets, name), join(assets, name))
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error
-      }
-    }
     const offline = join(domain, 'offline.cjs')
     await writeFile(
       offline,
@@ -75,7 +56,6 @@ export async function openSession({ procedures = {}, blueprints = [] } = {}) {
       cwd: domain,
       env: {
         ...process.env,
-        INNFO_CONSOLE_DIR: assets,
         INNFO_CACHE_DIR: join(domain, '.cache'),
         INNFO_GLOBAL_DIR: join(domain, '.global'),
         INNFO_SKILLS_DIR: join(domain, '.skills'),
