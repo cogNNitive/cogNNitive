@@ -1038,19 +1038,17 @@ describe('Users sub-tab', () => {
     assert.match(pre.textContent, /users bluepriNNt/)
   })
 
-  it('lists the domaiNN users with avatar, role and curated area', () => {
+  it('lists the domaiNN users as element sheets with role and curated area', () => {
     const { document } = bootConsole({ model: USER_MODEL, schema: USER_SCHEMA })
     const host = document.getElementById('nn-tab-users')
-    const cards = [...host.querySelectorAll('.nn-users-card')]
+    const cards = [...host.querySelectorAll('.nn-card[data-nn-user]')]
     assert.equal(cards.length, 2)
-    const lucas = host.querySelector('.nn-users-card[data-nn-user="lucas"]')
-    assert.equal(lucas.querySelector('.nn-users-card-name').textContent, 'Lucas Cervera')
-    assert.equal(lucas.querySelector('.nn-avatar').textContent, 'LC')
-    assert.match(lucas.textContent, /Curates: blueprint:innovation/)
-    assert.equal(
-      host.querySelector('.nn-users-card[data-nn-user="ana"] .nn-avatar').textContent,
-      'AR',
-    )
+    const lucas = host.querySelector('.nn-card[data-nn-user="lucas"]')
+    assert.equal(lucas.getAttribute('data-nn-component'), 'element-card')
+    assert.match(lucas.textContent, /Lucas Cervera/)
+    assert.match(lucas.textContent, /admin/)
+    assert.match(lucas.textContent, /blueprint:innovation/)
+    assert.match(host.querySelector('.nn-card[data-nn-user="ana"]').textContent, /Ana Ruiz/)
     assert.match(host.textContent, /2 users in this domaiNN/)
   })
 })

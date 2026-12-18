@@ -369,7 +369,8 @@ it('opens Navigator from the header and navigates to a model using a reproducibl
   assert.equal(document.__nnConsoleState.tabs.current(), 'navigator')
   const panel = document.querySelector('#nn-tab-navigator')
   assert.ok(panel?.classList.contains('active'))
-  assert.equal(panel.querySelector('[data-navigator-level="domain"]').textContent, 'Domain')
+  // The domain is the root of the tree, so the Navigator carries no redundant DOMAIN header.
+  assert.equal(panel.querySelector('[data-navigator-level="domain"]'), null)
   assert.ok(panel.querySelector('[data-navigator-model]'), 'model list is shown')
   assert.equal(
     panel.querySelector('[data-navigator-model] [data-navigator-level]').textContent,

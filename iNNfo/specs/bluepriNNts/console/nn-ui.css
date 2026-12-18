@@ -10432,13 +10432,23 @@ select {
 }
 
 .nn-summary-instance-warning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: var(--nn-text-micro);
-  font-weight: 700;
+  font-weight: 600;
   color: #92400e;
-  background: #fef3c7;
+  background: #fffbeb;
   border: 1px solid #fde68a;
-  border-radius: 4px;
-  padding: 1px 6px;
+  border-radius: 999px;
+  padding: 1px 9px 1px 7px;
+}
+.nn-summary-instance-warning-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
 }
 
 .nn-summary-instance-actions {
@@ -10460,16 +10470,56 @@ select {
 }
 
 .nn-summary-model-warning {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  color: #b45309;
+  font-size: var(--nn-text-small);
+  font-weight: 500;
+  color: #78350f;
   background: #fffbeb;
   border: 1px solid #fde68a;
-  border-radius: 4px;
-  padding: 4px 8px;
+  border-left: 3px solid #f59e0b;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 6px 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+}
+.nn-summary-model-warning .nn-warning-icon {
+  flex: 0 0 auto;
+  color: #d97706;
+  line-height: 1;
+}
+.nn-summary-warning-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.nn-summary-instance-open.nn-summary-warning-action,
+.nn-summary-instance-open.nn-accept-warnings-btn {
+  flex: 0 0 auto;
+  text-decoration: none;
+  color: #92400e;
+  background: #ffffff;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 3px 10px;
+}
+.nn-summary-instance-open.nn-accept-warnings-btn:hover {
+  background: #fef3c7;
+}
+.nn-summary-instance-open.nn-accept-warnings-btn:focus-visible {
+  outline: 2px solid var(--nn-focus);
+  outline-offset: 2px;
+}
+.nn-summary-instance-actions .nn-summary-instance-open:not(.nn-accept-warnings-btn),
+.nn-summary-instance-link {
+  text-decoration: none;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface, #fff);
+}
+.nn-summary-instance-actions .nn-summary-instance-open:not(.nn-accept-warnings-btn):hover,
+.nn-summary-instance-link:hover {
+  background: var(--surface-2, #f8fafc);
 }
 
 .nn-lineage-list {
@@ -14552,53 +14602,10 @@ button.proc-artifact-link {
   user-select: all;
 }
 
-.nn-users-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-}
-
-.nn-users-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-  padding: 12px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.nn-users-card-body {
+.nn-users-sheets {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.nn-users-card-name {
-  margin: 0;
-  font-size: var(--nn-text-body);
-  font-weight: 700;
-  color: var(--text);
-}
-
-.nn-users-card-username {
-  margin: 0;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-
-.nn-users-card-role {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.nn-users-card-hint {
-  margin: 2px 0 0;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
+  gap: 8px;
 }
 
 /* Unified Explorer view */
@@ -14609,6 +14616,47 @@ button.proc-artifact-link {
   gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 12px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  padding: 0;
+}
+.nn-explorer-subtabs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+}
+.nn-explorer-subtabs-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.nn-explorer-subtab {
+  min-height: auto;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted, #475569);
+  background: transparent;
+  font: inherit;
+  font-size: var(--nn-text-small);
+  margin-bottom: -1px;
+  transition: color .15s ease, border-color .15s ease;
+}
+.nn-explorer-subtab:hover {
+  color: var(--text, #0f172a);
+}
+.nn-explorer-subtab.active {
+  border-bottom-color: currentColor;
+  color: var(--text, #0f172a);
+  font-weight: 600;
+}
+.nn-explorer-subtab:focus-visible {
+  outline: 2px solid var(--nn-focus);
+  outline-offset: 2px;
 }
 .nn-explorer-subcontrols {
   display: flex;
@@ -14671,11 +14719,6 @@ button.proc-artifact-link {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-}
-.nn-explorer-root-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .nn-explorer-section-head {
   display: flex;
