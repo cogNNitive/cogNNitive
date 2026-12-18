@@ -109,7 +109,7 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     vi.restoreAllMocks()
   })
 
-  it('injects single [data-nn-feedback-root] and #nn-feedback-open when evaluated twice', () => {
+  it('injects one shared header action and dialog when evaluated twice', () => {
     renderModelConsole()
 
     // First evaluation
@@ -123,14 +123,14 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     const roots = document.querySelectorAll('[data-nn-feedback-root]')
     expect(roots.length).toBe(1)
 
-    const openBtns = document.querySelectorAll('#nn-feedback-open')
+    const openBtns = document.querySelectorAll('#nn-navbar-actions [data-nn="export-menu"]')
     expect(openBtns.length).toBe(1)
 
     const modals = document.querySelectorAll('#nn-feedback-modal')
     expect(modals.length).toBe(1)
   }, 20_000)
 
-  it('calls showModal once per click on #nn-feedback-open', () => {
+  it('opens the shared copy dialog from the header action', () => {
     renderModelConsole()
     const api = loadRuntime()
     api.boot(document, { modelText: decodedModelText(document) })
@@ -138,7 +138,7 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     const modal = document.getElementById('nn-feedback-modal') as HTMLDialogElement
     const showModalSpy = vi.spyOn(modal, 'showModal')
 
-    const openBtn = document.getElementById('nn-feedback-open')!
+    const openBtn = document.querySelector('#nn-navbar-actions [data-nn="export-menu"]')!
     openBtn.dispatchEvent(new Event('click', { bubbles: true }))
 
     expect(showModalSpy).toHaveBeenCalledTimes(1)
@@ -251,13 +251,12 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     expect(modal.textContent).not.toContain('Sealed')
     expect(modal.textContent).not.toContain('proposal_sha')
     expect(modal.textContent).not.toContain('PROPOSAL_TAMPERED')
-    expect(modal.textContent).toContain('give it to the agent')
-    // The full flow paragraph: send, hand over, what the agent reports, how to retry.
+    expect(modal.textContent).toContain('paste them into your AI agent')
+    // The shared dialog explains copying changes and attaching the saved console.
     const exportFlow = (globalThis as any).nnUI.COPY.exportFlow as string
     expect(modal.textContent).toContain(exportFlow)
-    expect(exportFlow).toContain('Send the file and give it to the agent.')
-    expect(exportFlow).toContain('reports every skipped change and its reason')
-    expect(exportFlow).toContain('send a new file with only the skipped changes')
+    expect(exportFlow).toContain('Copy the changes to your clipboard')
+    expect(exportFlow).toContain('Save this console file and attach it')
   })
 
   it('the agent prompt asks the agent to apply and report skipped changes with reasons', () => {
@@ -265,7 +264,7 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     const api = loadRuntime()
     api.boot(document, { modelText: decodedModelText(document) })
     document
-      .getElementById('nn-feedback-open')!
+      .querySelector('#nn-navbar-actions [data-nn="export-menu"]')!
       .dispatchEvent(new Event('click', { bubbles: true }))
     const prompt = document.querySelector('#nn-feedback-modal [data-nn="agent-prompt"]')!
     const lower = (prompt.textContent || '').toLowerCase()
