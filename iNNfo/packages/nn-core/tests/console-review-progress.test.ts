@@ -139,7 +139,7 @@ describe('console-review-progress (change state + rail progress, no reviewed mar
     const ctl = boot()
     ctl.propose({ elementId: 'equip-trap' }, { kind: 'comment', comment: 'x' })
     const body = env.document.querySelector('.nn-change-toast-text')!
-    expect(body.textContent).toContain('copy it')
+    expect(body.textContent).toContain('press Copy in the top bar')
     expect(body.textContent).not.toContain('from cogNNitive')
   })
 

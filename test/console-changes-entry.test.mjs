@@ -332,7 +332,7 @@ describe('unsent work is a durable signal, not a toast', () => {
 })
 
 describe('the clipboard fallback stays the fallback', () => {
-  it('copies the agent prompt from the menu, never from the header', () => {
+  it('copies the agent prompt from the menu, never from the header', async () => {
     const { document, res, dom } = bootConsole(withNavbar())
     // After boot: the helper installs the jsdom store that `getReviewerName` reads.
     nnConsole.setReviewerName('Egon Spengler')
@@ -350,8 +350,10 @@ describe('the clipboard fallback stays the fallback', () => {
 
     document.execCommand = () => true
     openMenu(document)
+    assert.equal(document.querySelector('[data-nn="toast"]'), null, 'nothing is copied by opening')
     menuCopy.click()
-    assert.match(document.querySelector('[data-nn="copy-success"]').textContent, /copied/i)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.match(document.querySelector('[data-nn="toast"]').textContent, /copied/i)
     dom.window.close()
   })
 

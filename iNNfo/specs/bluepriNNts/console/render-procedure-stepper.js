@@ -3712,8 +3712,7 @@
           'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to the people responsible for this domain before the agent or processor continues. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
-      var lead =
-        'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
+      var lead = 'Your human task is complete.'
       var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes')
       reviewLink.href = '#send-changes'
       reviewLink.setAttribute('data-proc-preview-send-link', '')
@@ -4019,7 +4018,7 @@
           make(
             'li',
             null,
-            'Use "Send" in the header to put your answer and your choice in the console file.',
+            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
           ),
         )
         steps.appendChild(
@@ -4059,7 +4058,7 @@
           make(
             'li',
             null,
-            'Use "Send" in the header to put your answer and your choice in the console file.',
+            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
           ),
         )
         agentSteps.appendChild(
@@ -4741,7 +4740,7 @@
       var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
       if (waiting) {
         var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Press Send to send it.'
+          ? 'Your answer on this step is not sent yet. Press Copy in the top bar to hand it to your AI agent.'
           : 'Waiting for the agent: a "' +
             waiting.action +
             '" request on this step is pending. It acts on procedure_record.'
@@ -6651,7 +6650,7 @@
           taskText || 'Follow the task definition in the procedure.',
           'Use the run_start request and its supplied values from the changeset, then carry out this task and record the result in the run.',
         ].join('\n\n')
-        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested. Copy the prompt below and provide it to your AI agent, together with the pending changeset.' })
+        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested.' })
       }
     }
 
@@ -7608,7 +7607,7 @@
         what +
         ' recorded as a draft' +
         (edits ? ', together with ' + edits + (edits === 1 ? ' field edit' : ' field edits') : '') +
-        '. Press Send in the top menu to send it.'
+        '. Press Copy in the top bar to hand it to your AI agent.'
       )
     }
 
@@ -8076,8 +8075,7 @@
         sendTo.setAttribute('data-proc-send-open', draft.choice)
         sendTo.addEventListener('click', function () {
           openSendHandoff(doc, host, {
-            lead:
-              'Your choice is recorded in this console. Copy or download the changeset and hand it to your AI assistant so the choice is registered and the run can be closed.',
+            lead: 'Your choice is recorded in this console.',
           })
         })
         box.appendChild(sendTo)

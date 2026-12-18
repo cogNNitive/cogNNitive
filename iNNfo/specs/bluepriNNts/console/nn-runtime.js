@@ -15305,11 +15305,9 @@
       '</div>' +
       '<div class="nn-export-body">' +
       '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
-      '<div data-nn="handoff-context-slot"></div>' +
-      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
-      '<p class="nn-export-flow">' + UI.COPY.exportFlow + '</p>' +
+      '<p class="nn-export-flow" data-nn="export-flow"><span data-nn="handoff-context"></span>' + UI.COPY.exportFlow + '</p>' +
       '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
-      '<p>Click the button below to copy your changes and save this console file. Paste the copied changes into your AI agent and attach the saved file so it can apply them.</p>' +
+      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
       '<details class="nn-export-more-options">' +
       '<summary>Other ways to hand off</summary>' +
       '<div class="nn-export-more-actions">' +
@@ -18475,21 +18473,9 @@
     if (statusMessage) statusMessage.hidden = true
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
     var agentPrompt = modal.querySelector('[data-nn="agent-prompt"]')
+    // One message: what brought the person here, then the one thing to do about it.
     var handoffContext = modal.querySelector('[data-nn="handoff-context"]')
-    if (opts.handoffLead) {
-      if (!handoffContext) {
-        handoffContext = doc.createElement('p')
-        handoffContext.className = 'nn-export-handoff-context'
-        handoffContext.setAttribute('data-nn', 'handoff-context')
-        var contextSlot = modal.querySelector('[data-nn="handoff-context-slot"]')
-        if (contextSlot) contextSlot.appendChild(handoffContext)
-      }
-      handoffContext.textContent = opts.handoffLead
-      handoffContext.hidden = false
-    } else if (handoffContext) {
-      handoffContext.hidden = true
-      handoffContext.textContent = ''
-    }
+    if (handoffContext) handoffContext.textContent = opts.handoffLead ? opts.handoffLead + ' ' : ''
 
     // One held exported_at per modal opening, so download and copy emit
     // byte-identical JSON.
@@ -18605,16 +18591,11 @@
         if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
           setReviewerName(identifier)
         closeModal()
+        // The dialog closes with the press, so the result is said where the person still is:
+        // the console's own toast.
         Promise.resolve(
           copyPendingChangeset(doc, state, {
             identifier: identifier || getReviewerName(),
-            onStatus: function (message) {
-              var status = modal.querySelector('[data-nn="copy-success"]')
-              if (!status) return
-              status.textContent = message
-              status.hidden = !/^Copied/.test(message)
-              status.setAttribute('data-nn-copy-ok', /^Copied/.test(message) ? 'true' : 'false')
-            },
           }),
         ).then(function (res) {
           if (res && res.ok) {
@@ -18623,22 +18604,9 @@
         })
       })
     }
-    // Prepare the clipboard when the modal opens so the user can paste directly
-    // into the AI agent. Keep the explicit button as a retry and file-save action.
-    if (true) {
-      var reviewer = identifierInput && identifierInput.value
-      Promise.resolve(copyPendingChangeset(doc, state, {
-        identifier: reviewer || getReviewerName(),
-        onStatus: function (message) {
-          var status = modal.querySelector('[data-nn="copy-success"]')
-          if (!status) return
-          status.textContent = message === 'Copied the changeset to the clipboard.'
-            ? 'Your changes have been copied to the clipboard. Paste them into your AI agent to save the changes.'
-            : message
-          status.hidden = !/^Copied/.test(message)
-        },
-      }))
-    }
+    // Nothing is copied by opening the dialog: its Copy button is the one way to copy, so a
+    // "copied" message never appears before a copy, and the clipboard is never overwritten
+    // by a dialog the person only opened to read.
 
     // Discard Changes: the store already supports a bulk clear; the confirmation is
     // the only new bit, because the drafts are gone for good.

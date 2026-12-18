@@ -924,13 +924,13 @@
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Copy it and attach the console file to your AI agent.',
+    unsentHelp: 'Only in your browser until you press Copy in the top bar.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you copy it and attach the console file to your AI agent.',
+      'It lives only in this console until you press Copy in the top bar and hand it to your AI agent.',
     exportFlow:
-      'Copy the changes to your clipboard, then paste them into your AI agent. Save this console file and attach it to the conversation so the agent can apply the changes and report anything it skips.',
+      'Press the Copy button: it copies your changes and saves this console file. Paste the changes into your AI agent and attach the saved file so it can apply them and report anything it skips.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
