@@ -5,11 +5,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   buildConsolePayload,
-  attachChangesetHistory,
+  attachChangeRefs,
   loadChangesetRecords,
   parseChangesetTarget,
-  CONSOLE_HISTORY_LIMIT,
 } from '../src/index.js'
+import { buildChangeLogFromChangesets } from '../src/changelog/load.js'
+
+/** Attaches refs the way the export does: one log built from the ledger it indexes. */
+function attachRefs(elements: any[], changesets: any[], modelFilter?: any): void {
+  attachChangeRefs(elements, changesets, buildChangeLogFromChangesets(changesets), modelFilter)
+}
 
 const MODEL = `---
 title: "TestLab Coverage Model"
@@ -80,7 +85,7 @@ describe('console element history (changeset lineage)', () => {
     expect(parseChangesetTarget('no-at-sign')).toEqual({ modelPart: '', elementPart: '' })
   })
 
-  it('attachChangesetHistory matches by element id and name, strips quotes, ignores non-matches', () => {
+  it('attachChangeRefs matches by element id and name and ignores non-matches', () => {
     const elements: any[] = [
       { id: 'concept-1-element-1a', name: 'Element 1A' },
       { id: 'concept-2-element-2a', name: 'Element 2A' },
@@ -99,33 +104,134 @@ describe('console element history (changeset lineage)', () => {
             target: 'Domain@concept-1-element-1a&__description',
             notes: '"A comment"',
           },
-          {
-            id: 'c-02',
-            op: 'update_field',
-            target: 'Domain@Element 2A&summary',
-            notes: 'no quotes',
-          },
+          { id: 'c-02', op: 'update_field', target: 'Domain@Element 2A&summary' },
           { id: 'c-03', op: 'update_field', target: 'Domain@ghost&summary' },
         ],
       },
     ]
-    attachChangesetHistory(elements, changesets as any)
-    expect(elements[0].history).toEqual([
-      {
-        id: 'c-01',
-        op: 'comment',
-        target: 'Domain@concept-1-element-1a&__description',
-        author: 'lucas',
-        timestamp: '2026-10-10T17:20:19.500Z',
-        notes: 'A comment',
-        status: 'applied',
-      },
-    ])
-    expect(elements[1].history?.[0]).toMatchObject({ id: 'c-02', notes: 'no quotes' })
-    expect(elements[2].history).toBeUndefined()
+    attachRefs(elements, changesets)
+    expect(elements[0].changeRefs).toEqual([[0, 0]])
+    expect(elements[1].changeRefs).toEqual([[0, 1]])
+    expect(elements[2].changeRefs).toBeUndefined()
+    // The payload carries a position, never a copy of the change.
+    for (const el of elements) {
+      expect(el.history).toBeUndefined()
+      expect(el.historyTotal).toBeUndefined()
+    }
   })
 
-  it('buildConsolePayload embeds history from changesets without touching the schema slot', () => {
+  it('attachChangeRefs gives a set_fields change one ref', () => {
+    const fields = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`f${i}`, `v${i}`]))
+    const elements: any[] = [{ id: 'el', name: 'El', slug: 'el' }]
+    const changesets = [
+      {
+        path: 'changes/dom_lucas_1_changes_NN.md',
+        status: 'applied',
+        appliedAt: '2026-10-10T17:20:19.500Z',
+        changes: [
+          {
+            id: 'c-01',
+            op: 'set_fields',
+            target: 'M@el',
+            to: JSON.stringify(fields),
+            from: JSON.stringify({}),
+            status: 'applied',
+          },
+        ],
+      },
+    ]
+    attachRefs(elements, changesets)
+    expect(elements[0].changeRefs).toEqual([[0, 0]])
+    expect(elements[0].history).toBeUndefined()
+    expect(elements[0].historyTotal).toBeUndefined()
+  })
+
+  it('a logged change index is its position inside the changeset', () => {
+    const changesets: any[] = [
+      {
+        path: 'changes/dom_lucas_1_changes_NN.md',
+        status: 'applied',
+        changes: ['a', 'b', 'c'].map((id) => ({
+          id,
+          op: 'update_field',
+          target: `M@el-${id}&owner`,
+          status: 'applied',
+        })),
+      },
+    ]
+    for (const logged of buildChangeLogFromChangesets(changesets).all) {
+      expect(changesets[0].changes[logged.index].id).toBe(logged.id)
+    }
+  })
+
+  it('attachChangeRefs keeps model boundaries', () => {
+    const changesets: any[] = [
+      {
+        path: 'changes/dom_a_changes_NN.md',
+        status: 'applied',
+        changes: [
+          { id: 'c-a', op: 'comment', target: 'model-a@shared&status' },
+          // Addressed by element name, through the model's title alias.
+          { id: 'c-a2', op: 'comment', target: 'Model A Title@Shared Name&status' },
+        ],
+      },
+      {
+        path: 'changes/dom_b_changes_NN.md',
+        status: 'applied',
+        changes: [{ id: 'c-b', op: 'comment', target: 'model-b@shared&status' }],
+      },
+    ]
+    const a: any[] = [{ id: 'a-shared', name: 'Shared Name', slug: 'shared' }]
+    const b: any[] = [{ id: 'b-shared', name: 'Shared B', slug: 'shared' }]
+    attachRefs(a, changesets, new Set(['model-a', 'model a title']))
+    attachRefs(b, changesets, new Set(['model-b']))
+    expect(a[0].changeRefs).toEqual([
+      [0, 0],
+      [0, 1],
+    ])
+    expect(b[0].changeRefs).toEqual([[1, 0]])
+  })
+
+  it('attachChangeRefs indexes one change log once, however many models ask', () => {
+    const changesets: any[] = [
+      {
+        path: 'changes/dom_a_changes_NN.md',
+        status: 'applied',
+        changes: [
+          { id: 'c-a', op: 'comment', target: 'model-a@shared&status' },
+          { id: 'c-b', op: 'comment', target: 'model-b@shared&status' },
+        ],
+      },
+    ]
+    const real = buildChangeLogFromChangesets(changesets)
+    let reads = 0
+    const log = Object.create(real, {
+      all: {
+        get() {
+          reads++
+          return real.all
+        },
+      },
+    })
+    const a: any[] = [{ id: 'a', slug: 'shared' }]
+    const b: any[] = [{ id: 'b', slug: 'shared' }]
+    attachChangeRefs(a, changesets, log, new Set(['model-a']))
+    attachChangeRefs(b, changesets, log, new Set(['model-b']))
+    expect(reads).toBe(1)
+    expect(a[0].changeRefs).toEqual([[0, 0]])
+    expect(b[0].changeRefs).toEqual([[0, 1]])
+    // No ledger: nothing to index, nothing read.
+    const untouched = Object.create(real, {
+      all: {
+        get() {
+          throw new Error('read')
+        },
+      },
+    })
+    expect(() => attachChangeRefs([{ id: 'x', slug: 'x' }], [], untouched)).not.toThrow()
+  })
+
+  it('buildConsolePayload embeds changeRefs from changesets without touching the schema slot', () => {
     const payload = buildConsolePayload({
       content: MODEL,
       path: 'kNNowledge/TestLab_NN.md',
@@ -147,17 +253,8 @@ describe('console element history (changeset lineage)', () => {
       ],
     })
     const el = payload.model.elements.find((e) => e.name === 'Element 1A')!
-    expect(el.history).toEqual([
-      {
-        id: 'fb-001',
-        op: 'comment',
-        target: 'Domain@element-1a&__description',
-        author: 'lucas',
-        timestamp: 'T',
-        notes: 'nota',
-        status: 'applied',
-      },
-    ])
+    expect(el.changeRefs).toEqual([[0, 0]])
+    expect((el as any).history).toBeUndefined()
     expect(JSON.stringify(payload.schema)).not.toContain('fb-001')
   })
 
@@ -239,7 +336,7 @@ fields:: {"owner":"ana"}
     expect(await loadChangesetRecords(dir)).toEqual([])
   })
 
-  it('lists every status in the element history and attaches no per-field provenance map', () => {
+  it('refs every status and attaches no per-field provenance map', () => {
     const payload = buildConsolePayload({
       content: MODEL,
       path: 'kNNowledge/TestLab_NN.md',
@@ -278,8 +375,11 @@ fields:: {"owner":"ana"}
       ],
     })
     const el = payload.model.elements.find((e) => e.name === 'Element 1A')!
-    expect(el.history?.map((h) => h.id)).toEqual(['c-01', 'c-02', 'c-03'])
-    expect(el.history?.map((h) => h.status)).toEqual(['applied', 'conflict', 'applied'])
+    expect(el.changeRefs).toEqual([
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ])
     // The applied-only per-field map (`element.provenance`) had no reader in the
     // console: it is gone from the payload instead of paying deriveValueHistory
     // on every export (console-unread-provenance-payload).
@@ -287,48 +387,19 @@ fields:: {"owner":"ana"}
     expect(JSON.stringify(payload.model)).not.toContain('"provenance"')
   })
 
-  it('caps each element at the last 12 hops and records the total it dropped', () => {
+  it('refs every change of an element: there is no cap and no total', () => {
     const elements: any[] = [{ id: 'el-1', name: 'Element 1A', slug: 'el-1a' }]
-    const changes = Array.from({ length: 30 }, (_, i) => {
-      const n = i + 1
-      return {
-        id: `c-${String(n).padStart(2, '0')}`,
-        op: 'update_field',
-        target: 'M@el-1a&owner',
-        applied_at: `2026-10-${String(n).padStart(2, '0')}T10:00:00Z`,
-      }
-    })
-    attachChangesetHistory(elements, [
-      { path: 'changes/dom_lucas_1_changes_NN.md', status: 'applied', changes } as any,
-    ])
-    const el = elements[0]
-    // The cap is the newest hops, not the first ones: a lineage that kept the oldest twelve
-    // would hide the changes a reader is actually asking about.
-    expect(el.history).toHaveLength(CONSOLE_HISTORY_LIMIT)
-    expect(CONSOLE_HISTORY_LIMIT).toBe(12)
-    expect(el.history.map((h: any) => h.id)).toEqual(
-      Array.from({ length: 12 }, (_, i) => `c-${String(19 + i).padStart(2, '0')}`),
-    )
-    // `historyTotal` is what lets the modal say "Showing the last 12 of 30" instead of
-    // presenting twelve as though it were all of them.
-    expect(el.historyTotal).toBe(30)
-  })
-
-  it('leaves an element under the cap exactly as it was, with no total', () => {
-    const elements: any[] = [{ id: 'el-1', name: 'Element 1A', slug: 'el-1a' }]
-    const changes = Array.from({ length: 12 }, (_, i) => ({
+    const changes = Array.from({ length: 30 }, (_, i) => ({
       id: `c-${String(i + 1).padStart(2, '0')}`,
       op: 'update_field',
       target: 'M@el-1a&owner',
       applied_at: `2026-10-${String(i + 1).padStart(2, '0')}T10:00:00Z`,
     }))
-    attachChangesetHistory(elements, [
+    attachRefs(elements, [
       { path: 'changes/dom_lucas_1_changes_NN.md', status: 'applied', changes } as any,
     ])
-    const el = elements[0]
-    expect(el.history).toHaveLength(12)
-    // Exactly at the cap is not a truncation, so the notice must not fire.
-    expect(el.historyTotal).toBeUndefined()
+    expect(elements[0].changeRefs).toHaveLength(30)
+    expect(elements[0].historyTotal).toBeUndefined()
   })
 
   it('matches the element part exactly, so a-b and ab never collide', () => {
@@ -336,7 +407,7 @@ fields:: {"owner":"ana"}
       { id: 'a-b', name: 'A B' },
       { id: 'ab', name: 'AB' },
     ]
-    attachChangesetHistory(elements, [
+    attachRefs(elements, [
       {
         path: 'changes/dom_lucas_1_changes_NN.md',
         status: 'applied',
@@ -346,10 +417,8 @@ fields:: {"owner":"ana"}
         ],
       } as any,
     ])
-    expect(elements[0].history).toHaveLength(1)
-    expect(elements[0].history?.[0].id).toBe('c-01')
-    expect(elements[1].history).toHaveLength(1)
-    expect(elements[1].history?.[0].id).toBe('c-02')
+    expect(elements[0].changeRefs).toEqual([[0, 0]])
+    expect(elements[1].changeRefs).toEqual([[0, 1]])
   })
 
   it('does not bleed element history across different models with same element slug', () => {
@@ -417,8 +486,8 @@ slug:: plantilla
     const elAcme = payloadAcme.model.elements.find((e) => e.slug === 'plantilla')!
     const elGlobex = payloadGlobex.model.elements.find((e) => e.slug === 'plantilla')!
 
-    expect(elAcme.history?.map((h) => h.id)).toEqual(['c-acme-01'])
-    expect(elGlobex.history?.map((h) => h.id)).toEqual(['c-globex-01'])
+    expect(elAcme.changeRefs).toEqual([[0, 0]])
+    expect(elGlobex.changeRefs).toEqual([[1, 0]])
   })
 
   it('loadChangesetRecords orders applied changesets and verdicts by applied_at rather than filename (U2-2)', async () => {

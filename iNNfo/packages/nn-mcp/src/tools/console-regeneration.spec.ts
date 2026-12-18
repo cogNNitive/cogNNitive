@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   applyWithConsole,
+  buildApplyNextSteps,
   buildNextSteps,
   regenerateConsole,
   resolveConsoleModulePath,
@@ -235,30 +236,38 @@ describe('buildNextSteps', () => {
     expect(steps.console_path).toBe(outcome.path)
   })
 
-  it('apply notice has steps 1-3 and offers no approval', () => {
-    const steps = buildNextSteps('apply', { console: writtenOutcome(), changeset })
+  it('apply notice says the console is being regenerated and offers no approval', () => {
+    const steps = buildApplyNextSteps({
+      changeset,
+      refresh: { regenerating: true },
+      consolePath: '/d/domaiNN_console.html',
+    })
     expect(steps.approve).toBeUndefined()
     expect(steps.notice).toContain('1.')
     expect(steps.notice).toContain('2.')
-    expect(steps.notice).toContain('3.')
+    expect(steps.notice).toContain('being regenerated')
     expect(steps.notice).not.toContain('reply OK')
+    expect(steps.opened).toBe(false)
+    expect(steps.console_path).toBe('/d/domaiNN_console.html')
   })
 
   it('apply notice lists the conflicted change ids', () => {
-    const steps = buildNextSteps('apply', {
-      console: writtenOutcome(),
+    const steps = buildApplyNextSteps({
       changeset,
+      refresh: { regenerating: true },
       conflicted: ['c-02', 'c-05'],
     })
     expect(steps.notice).toContain('c-02, c-05')
   })
 
-  it('puts the absolute console path in the notice when the console was not opened', () => {
-    const outcome = writtenOutcome({ opened: false })
-    const steps = buildNextSteps('apply', { console: outcome, changeset })
-    expect(steps.opened).toBe(false)
-    expect(steps.notice).toContain(outcome.path!)
-    expect(steps.notice).toMatch(/Open .* in a browser/)
+  it('apply notice reports a console that could not be scheduled, and is silent when off', () => {
+    const warned = buildApplyNextSteps({
+      changeset,
+      refresh: { regenerating: false, warning: 'no assets' },
+    })
+    expect(warned.notice).toContain('no assets')
+    const off = buildApplyNextSteps({ changeset, refresh: { regenerating: false } })
+    expect(off.notice).not.toMatch(/console/i)
   })
 
   it('says the console failed and points a proposal at the changeset file', () => {
@@ -272,7 +281,7 @@ describe('buildNextSteps', () => {
   })
 
   it('never mentions an editor or live-preview URL', () => {
-    for (const kind of ['proposal', 'apply', 'regenerate'] as const) {
+    for (const kind of ['proposal', 'regenerate'] as const) {
       const steps = buildNextSteps(kind, { console: writtenOutcome(), changeset })
       expect(JSON.stringify(steps)).not.toMatch(/https?:|preview|editor/i)
     }
@@ -280,57 +289,67 @@ describe('buildNextSteps', () => {
 })
 
 describe('applyWithConsole', () => {
-  const stubWriter: ConsoleWriter = async () => ({
-    path: join(sandbox, 'domaiNN_console.html'),
-    status: 'written',
-    opened: false,
+  const never: ConsoleWriter = () => new Promise(() => undefined)
+  const applied = async () => ({
+    success: true,
+    status: 'applied',
+    changeset: 'changes/x_changes_NN.md',
+    appliedCount: 2,
   })
 
-  it('leaves conflict and rejected results without a console field', async () => {
+  it('leaves conflict and rejected results without a console field or a request', async () => {
     for (const status of ['conflict', 'rejected']) {
+      let asked = 0
       const payload = await applyWithConsole(sandbox, async () => ({ success: false, status }), {
-        writer: stubWriter,
+        requestRefresh: () => (asked++, { regenerating: true }),
       })
-      expect(payload.console).toBeUndefined()
+      expect(asked).toBe(0)
+      expect(payload.console_regenerating).toBeUndefined()
       expect(payload.next_steps).toBeUndefined()
     }
   })
 
-  it('regenerates for applied and partially_applied and keeps the apply fields', async () => {
+  it('asks for a refresh and does not await the writer', async () => {
     for (const status of ['applied', 'partially_applied']) {
+      const asked: string[] = []
       const payload = await applyWithConsole(
         sandbox,
-        async () => ({
-          success: true,
-          status,
-          changeset: 'changes/x_changes_NN.md',
-          appliedCount: 2,
-        }),
-        { writer: stubWriter },
+        async () => ({ ...(await applied()), status }),
+        {
+          writer: never,
+          requestRefresh: (root) => (asked.push(root), { regenerating: true }),
+        },
       )
+      expect(asked).toEqual([sandbox])
       expect(payload.status).toBe(status)
       expect(payload.appliedCount).toBe(2)
-      expect((payload.console as ConsoleOutcome).status).toBe('written')
-      expect(payload.next_steps).toBeDefined()
+      expect(payload.console_regenerating).toBe(true)
+      expect('console' in payload).toBe(false)
+      expect((payload.next_steps as { notice: string }).notice).toContain('being regenerated')
     }
   })
 
-  it('does not alter the apply outcome when regeneration fails', async () => {
-    const writer: ConsoleWriter = async () => {
-      throw new Error('boom')
-    }
+  it('still awaits the manifest sync', async () => {
     const payload = await applyWithConsole(
       sandbox,
-      async () => ({
-        success: true,
-        status: 'applied',
-        changeset: 'changes/x_changes_NN.md',
-        appliedCount: 1,
-      }),
-      { writer },
+      async () => ({ ...(await applied()), createdModels: ['m'] }),
+      {
+        writer: never,
+        requestRefresh: () => ({ regenerating: true }),
+        syncManifest: async () => ({ written: true }),
+      },
     )
+    expect(payload.manifest).toEqual({ written: true })
+  })
+
+  it('reports an unschedulable refresh as console_warning without touching success', async () => {
+    const payload = await applyWithConsole(sandbox, applied, {
+      requestRefresh: () => ({ regenerating: false, warning: 'no assets' }),
+    })
     expect(payload.success).toBe(true)
     expect(payload.status).toBe('applied')
-    expect((payload.console as ConsoleOutcome).status).toBe('failed')
+    expect(payload.console_warning).toBe('no assets')
+    expect(payload.console_regenerating).toBeUndefined()
+    expect((payload.next_steps as { notice: string }).notice).toContain('no assets')
   })
 })

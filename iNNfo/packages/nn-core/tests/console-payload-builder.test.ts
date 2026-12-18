@@ -10,6 +10,7 @@ import {
   parseKnowledge,
   hashParsedElement,
 } from '../src/index.js'
+import { buildChangeLogFromChangesets } from '../src/changelog/load.js'
 
 describe('Console Payload Builder', () => {
   const sampleMarkdown = `---
@@ -179,7 +180,7 @@ slug:: kickoff
     const payload = buildConsolePayload({
       content: sampleMarkdown,
       path: 'kNNowledge/biz/Ghostbusters_NN.md',
-      resolver: mockResolver,
+      locator: mockResolver,
     })
 
     const mission = payload.model.elements[0]
@@ -427,5 +428,24 @@ slug:: alice
     })
 
     expect(payload.model.meta.sources).toEqual(['characters/alice_NN.md'])
+  })
+
+  it('buildConsolePayload uses the changeLog it is given', () => {
+    const doc = `---\ntitle: "M"\nknowledge_version: "V_1-0-0"\n---\n\n# NN Item\n## NN Item: Alpha\nslug:: alpha\n`
+    const record = (changes: any[]): any => ({
+      path: 'changes/dom_a_changes_NN.md',
+      status: 'applied',
+      changes,
+    })
+    const change = (id: string) => ({ id, op: 'comment', target: 'm@alpha&status' })
+    // `changesets` holds one change; the given log holds two. The refs follow the log.
+    const changesets = [record([change('c-1')])]
+    const changeLog = buildChangeLogFromChangesets([record([change('c-1'), change('c-2')])])
+    const payload = buildConsolePayload({ content: doc, modelId: 'm', changesets, changeLog })
+    const el = payload.model.elements.find((e) => e.slug === 'alpha')!
+    expect(el.changeRefs).toEqual([
+      [0, 0],
+      [0, 1],
+    ])
   })
 })

@@ -36,7 +36,7 @@ import { listScopedProcedures } from './scoped-procedures.js'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
 import { runBanner, runConsoleUrl } from './procedure-banner.js'
-import { consoleFreshness } from './console-refresh.js'
+import { consoleFreshness, refreshFailureWarning } from './console-refresh.js'
 import { personTurnMessage } from './procedure-handoff.js'
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
@@ -609,6 +609,10 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     if (fills.length > 0) step['fills'] = fills
   }
   const freshness = consoleFreshness(folded.root, run.id, run.seq)
+  // A failure recorded by a request that covers no run (an apply) still means the console on
+  // disk is stale: report it unless the run's own freshness already carries the same failure.
+  const recorded = refreshFailureWarning(folded.root)
+  const consoleWarning = freshness.warning ?? recorded
   const bannerText = runBanner(banner)
   const consoleUrl = runConsoleUrl(folded.root, banner)
   const personTurn = !run.closed && step !== null && step['executor'] === 'human'
@@ -644,7 +648,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
           }),
         }
       : {}),
-    ...(freshness.warning ? { console_warning: freshness.warning } : {}),
+    ...(consoleWarning ? { console_warning: consoleWarning } : {}),
   }
 }
 

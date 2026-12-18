@@ -15,6 +15,11 @@ import {
   type ProposeChangesetArgs,
   type ProposalError,
 } from './propose-changeset.js'
+import {
+  noteSynchronousRegeneration,
+  settleRecordedFailure,
+  workerIsLive,
+} from './console-refresh.js'
 import { regenerateConsole, type RegenerateOptions } from './console-regeneration.js'
 
 const RETRACTABLE_STATUSES = new Set(['proposed', 'conflict'])
@@ -130,10 +135,13 @@ export async function withdrawChangeset(
     await persistFrontmatterTransition(resolved, doc)
 
     if (regenerate.writer || input.open !== undefined) {
-      await regenerateConsole(rootDir, {
+      const lockWasLive = workerIsLive(rootDir)
+      const outcome = await regenerateConsole(rootDir, {
         ...regenerate,
         open: input.open ?? regenerate.open ?? false,
       }).catch(() => undefined)
+      settleRecordedFailure(rootDir, outcome?.status)
+      noteSynchronousRegeneration(rootDir, regenerate, lockWasLive)
     }
 
     return {
@@ -292,10 +300,13 @@ export async function supersedeChangeset(
     await persistFrontmatterTransition(resolved, doc)
 
     if (regenerate.writer || input.open !== undefined) {
-      await regenerateConsole(rootDir, {
+      const lockWasLive = workerIsLive(rootDir)
+      const outcome = await regenerateConsole(rootDir, {
         ...regenerate,
         open: input.open ?? regenerate.open ?? false,
       }).catch(() => undefined)
+      settleRecordedFailure(rootDir, outcome?.status)
+      noteSynchronousRegeneration(rootDir, regenerate, lockWasLive)
     }
 
     return {

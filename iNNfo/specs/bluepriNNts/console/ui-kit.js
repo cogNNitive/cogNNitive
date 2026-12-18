@@ -348,7 +348,7 @@
     '.nn-cite-meta{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.25rem .6rem;font-size:var(--nn-text-micro,12px)}',
     '.nn-cite-meta dt{color:var(--nn-muted)}',
     '.nn-cite-meta dd{margin:0;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:var(--nn-text-micro,12px)}',
-    '.nn-cite-excerpt{margin:0;padding:.5rem .6rem;background:var(--nn-surface-2);border-radius:var(--nn-radius-sm);font-family:ui-monospace,monospace;font-size:var(--nn-text-micro,12px);line-height:1.45;white-space:pre-wrap;max-height:9em;overflow:auto}',
+    '.nn-cite-copy{align-self:flex-start;cursor:pointer;border:1px solid var(--nn-border,#4b5563);border-radius:var(--nn-radius-sm);padding:.25rem .6rem;background:transparent;color:inherit;font:inherit;font-size:var(--nn-text-micro,12px)}',
     '.nn-cite-open{justify-self:start;font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-link)}',
     // Filter: the AND/OR segmented control and the two-step field facet.
     '.nn-op-toggle{display:inline-flex;align-items:center;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden}',
@@ -2596,14 +2596,7 @@
         name: fieldName,
         value: String(src),
         type: 'citation',
-        citations: [
-          (variant === 'applied' && e.evidenceCitation) || {
-            origin: 'document',
-            path: String(src),
-            exists: true,
-            field: fieldName,
-          },
-        ],
+        citations: [citationOfEvidence(src, fieldName, e.id)],
       })
     })
 
@@ -2656,19 +2649,10 @@
     var evidenceList =
       rawEvidence == null ? [] : Array.isArray(rawEvidence) ? rawEvidence : [rawEvidence]
     var headerCitations = []
-    if (entry.evidenceCitation) {
-      headerCitations.push(entry.evidenceCitation)
-    } else if (evidenceList.length) {
-      evidenceList.forEach(function (src) {
-        if (src == null || src === '') return
-        headerCitations.push({
-          origin: typeof src === 'object' && src.origin ? src.origin : 'document',
-          path: typeof src === 'object' && src.path ? src.path : String(src),
-          exists: true,
-          field: 'evidence',
-        })
-      })
-    }
+    evidenceList.forEach(function (src) {
+      if (src == null || src === '') return
+      headerCitations.push(citationOfEvidence(src, 'evidence', entry.id))
+    })
     if (
       headerCitations.length &&
       typeof CitationIcons === 'function' &&
@@ -2862,6 +2846,58 @@
   // objects) and the sheets mount a page at a time.
   var CHANGE_PAGE = 100
 
+  /**
+   * The citation entry of a raw `evidence` / `sources` string, which is all the summary
+   * carries: the path and its `@` (or `#`) anchor, split without reading the source. The
+   * entry is `unchecked`: nothing has resolved the file, so it claims no existence and the
+   * dialog offers a copy-prompt (resolve_sources) in place of an excerpt. The literal
+   * tokens `decision` and `unknown` are not files and keep their own entries.
+   */
+  function citationOfEvidence(src, field, changeId) {
+    var raw = src && typeof src === 'object' ? src.path : src
+    var text = String(raw == null ? '' : raw).trim()
+    var origin = src && typeof src === 'object' && src.origin ? src.origin : 'document'
+    if (text === 'decision') return { origin: 'human', path: text, exists: true, field: field }
+    if (text === 'unknown') return { origin: origin, path: text, exists: true, field: field }
+    var cut = text.indexOf('@')
+    if (cut === -1) cut = text.indexOf('#')
+    var entry = {
+      origin: origin,
+      unchecked: true,
+      path: cut === -1 ? text : text.slice(0, cut),
+      field: field,
+    }
+    entry.href = entry.path
+    if (cut !== -1 && cut < text.length - 1) entry.anchor = text.slice(cut + 1)
+    if (changeId) entry.changeId = String(changeId)
+    return entry
+  }
+
+  /**
+   * The entry one change of the embedded ledger shows as: the change fields plus the
+   * facts its changeset carries (author, reviewer, origin, run, status, time, why it was
+   * skipped), folded in so a sheet reads the change as one record. `cs` is a payload
+   * `changes` item, `c` one of its changes. The element modal and the Changes tab both
+   * render this one shape.
+   */
+  function ledgerEntryOf(cs, c) {
+    var status = c.status || (cs && cs.status)
+    var notes = typeof c.notes === 'string' ? c.notes.trim() : c.notes
+    if (typeof notes === 'string' && notes.length >= 2 && notes[0] === '"' && notes[notes.length - 1] === '"') {
+      notes = notes.slice(1, -1)
+    }
+    return Object.assign({}, c, {
+      notes: notes,
+      author: c.author || (cs && cs.author),
+      reviewer: c.reviewer || (cs && cs.reviewer),
+      origin: c.origin || (cs && cs.origin),
+      run: c.run || (cs && cs.run),
+      status: status,
+      timestamp: c.applied_at || (cs && cs.appliedAt) || c.timestamp,
+      resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
+    })
+  }
+
   function ChangeHistory(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.ChangeHistory: data required')
     opts = opts || {}
@@ -2876,26 +2912,19 @@
       var items = Array.isArray(cs && cs.changes) ? cs.changes : []
       items.forEach(function (c) {
         if (!c || typeof c !== 'object') return
-        var status = c.status || (cs && cs.status)
+        var entry = ledgerEntryOf(cs, c)
+        var status = entry.status
         if (status !== 'applied' && status !== 'conflict' && status !== 'rejected') return
         var op = c.op
         var parts = cardTargetParts(c.target)
         var elementName = parts.element
         var el = byId[elementName] || byId[c.element_id]
-        // Fold the changeset-level facts into the entry so the sheet reads the
-        // change as one record: author, applied time and why it was skipped.
         entries.push({
           op: op,
           el: el,
           elementName: elementName,
           applied: status === 'applied',
-          entry: Object.assign({}, c, {
-            author: c.author || (cs && cs.author),
-            reviewer: c.reviewer || (cs && cs.reviewer),
-            status: status,
-            timestamp: (cs && cs.appliedAt) || c.timestamp,
-            resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
-          }),
+          entry: entry,
         })
       })
     })
@@ -3846,6 +3875,13 @@
     if (data.fieldName) {
       historyItems = historyItems.filter(function (h) {
         if (!h) return false
+        // A set_fields change targets the element and names its fields in its payload:
+        // it belongs to a field's view when that field is one it set, whole.
+        if (h.op === 'set_fields') {
+          return setFieldsOf(h).some(function (f) {
+            return f.field === data.fieldName
+          })
+        }
         // An entry that names no field is a change to the element as a whole: it
         // belongs in every field-scoped view instead of vanishing from all of them.
         if (h.field == null && typeof h.target !== 'string') return true
@@ -3874,6 +3910,46 @@
           ),
         )
       })
+    } else if (data.historyOmitted) {
+      // The export left the ledger out because it is too large: say so, and hand the
+      // person a prompt that asks the agent for this element's history instead.
+      var qualified = String(data.elementId || (data.element && data.element.id) || '')
+      histSection.appendChild(
+        makeEl(
+          doc,
+          'div',
+          'nn-history-empty',
+          'This domaiNN holds too much history for the console to embed, so the changes of this element are not shown here.',
+        ),
+      )
+      var promptBtn = makeEl(doc, 'button', 'nn-history-copy-prompt', 'Copy prompt')
+      promptBtn.setAttribute('type', 'button')
+      promptBtn.setAttribute('title', 'Copy a prompt that asks the agent for this element\'s history')
+      promptBtn.addEventListener('click', function () {
+        var text =
+          'The console omits this domaiNN\'s change history because it is too large. ' +
+          'Use the nn-mcp read_lineage and query_units tools to list the changes that target "' +
+          qualified +
+          '", then summarise them, newest first.'
+        var copy = opts && typeof opts.copyText === 'function' ? opts.copyText : null
+        var done = copy
+          ? copy(text)
+          : doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard
+            ? doc.defaultView.navigator.clipboard.writeText(text)
+            : null
+        // A denied or unavailable clipboard leaves the button usable: say so briefly, then offer it again.
+        Promise.resolve(done)
+          .then(function () {
+            promptBtn.textContent = 'Copied'
+          })
+          .catch(function () {
+            promptBtn.textContent = 'Copy failed'
+            setTimeout(function () {
+              promptBtn.textContent = 'Copy prompt'
+            }, 2000)
+          })
+      })
+      histSection.appendChild(promptBtn)
     } else {
       histSection.appendChild(
         makeEl(
@@ -3883,27 +3959,6 @@
           data.fieldName
             ? 'No recorded changes for this field.'
             : 'No recorded changes for this element.',
-        ),
-      )
-    }
-    // The payload keeps the newest hops only. Say so, and say where the rest lives:
-    // showing twelve of forty without a word is the console claiming the element has
-    // twelve changes.
-    if (
-      !data.fieldName &&
-      typeof data.historyTotal === 'number' &&
-      data.historyTotal > historyItems.length
-    ) {
-      histSection.appendChild(
-        makeEl(
-          doc,
-          'div',
-          'nn-history-empty',
-          'Showing the last ' +
-            String(historyItems.length) +
-            ' of ' +
-            String(data.historyTotal) +
-            ' recorded changes. The full lineage is in the changes model.',
         ),
       )
     }
@@ -6251,6 +6306,8 @@
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
     ChangeHistory: ChangeHistory,
+    ledgerEntryOf: ledgerEntryOf,
+    citationOfEvidence: citationOfEvidence,
     changeSheet: changeSheet,
     changeSheetFields: changeSheetFields,
     AnnotationPopover: AnnotationPopover,

@@ -8567,6 +8567,31 @@ function resolveRecordedSourceMove(path6, moves) {
   }
   return moved ? current : void 0;
 }
+function candidateDirsOf(rootDir, referringPath) {
+  const rootResolved = (0, import_node_path2.resolve)(rootDir);
+  const candidateDirs = [];
+  if (referringPath) {
+    const absReferring = (0, import_node_path2.isAbsolute)(referringPath) ? referringPath : (0, import_node_path2.resolve)(rootDir, referringPath);
+    let cur = (0, import_node_path2.dirname)(absReferring);
+    while (true) {
+      const sourcesDir = (0, import_node_path2.join)(cur, "sources");
+      if ((0, import_node_fs.existsSync)(sourcesDir)) {
+        candidateDirs.push(cur);
+      }
+      if (cur === rootResolved || (0, import_node_path2.dirname)(cur) === cur) {
+        break;
+      }
+      if (!isInsideRoot(rootResolved, cur)) {
+        break;
+      }
+      cur = (0, import_node_path2.dirname)(cur);
+    }
+  }
+  if (!candidateDirs.includes(rootResolved)) {
+    candidateDirs.push(rootResolved);
+  }
+  return candidateDirs;
+}
 function createFsSourceResolver(rootDir, options = {}) {
   const rootResolved = (0, import_node_path2.resolve)(rootDir);
   const moves = options.moves ?? [];
@@ -8584,27 +8609,7 @@ function createFsSourceResolver(rootDir, options = {}) {
     return { found: false };
   };
   return (refPath, referringPath) => {
-    const candidateDirs = [];
-    if (referringPath) {
-      const absReferring = (0, import_node_path2.isAbsolute)(referringPath) ? referringPath : (0, import_node_path2.resolve)(rootDir, referringPath);
-      let cur = (0, import_node_path2.dirname)(absReferring);
-      while (true) {
-        const sourcesDir = (0, import_node_path2.join)(cur, "sources");
-        if ((0, import_node_fs.existsSync)(sourcesDir)) {
-          candidateDirs.push(cur);
-        }
-        if (cur === rootResolved || (0, import_node_path2.dirname)(cur) === cur) {
-          break;
-        }
-        if (!isInsideRoot(rootResolved, cur)) {
-          break;
-        }
-        cur = (0, import_node_path2.dirname)(cur);
-      }
-    }
-    if (!candidateDirs.includes(rootResolved)) {
-      candidateDirs.push(rootResolved);
-    }
+    const candidateDirs = candidateDirsOf(rootDir, referringPath);
     const movedTo = moves.length > 0 ? resolveRecordedSourceMove(refPath, moves) : void 0;
     if (movedTo !== void 0) {
       const moved = readUnder(candidateDirs, movedTo);

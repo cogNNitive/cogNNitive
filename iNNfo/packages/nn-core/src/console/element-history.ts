@@ -11,13 +11,7 @@
 import { join } from 'node:path'
 import { readChangesDir } from '../changeset/changeset-index.js'
 import { isNNName, isSidecarName, parseName } from '../naming/contract.js'
-import type { ResolvedCitation } from './citations.js'
-import {
-  buildChangeLogFromChangesets,
-  changesetLikeOf,
-  resolveChangeFacts,
-  type ChangesetLike,
-} from '../changelog/load.js'
+import { changesetLikeOf, resolveChangeFacts } from '../changelog/load.js'
 import type { ChangeLog, LoggedChange } from '../changelog/index.js'
 import { unitOf } from '../changelog/index.js'
 
@@ -62,8 +56,6 @@ export interface ElementHistoryItem {
   status?: string
   /** The evidence the change derives from (its proposal-time `evidence`). */
   evidence?: string
-  /** The evidence resolved to a citation entry (for the icon's dialog), when a resolver ran. */
-  evidenceCitation?: ResolvedCitation
   /** Diff / payload for the change card. */
   from?: string
   to?: string
@@ -143,13 +135,15 @@ export interface ChangesetRecord {
 }
 
 /** Structural element shape this module needs (avoids importing payload-builder). */
-interface HistoryBearingElement {
+interface RefBearingElement {
   id: string
   name: string
   slug?: string
-  history?: ElementHistoryItem[]
-  /** Total hops before the cap, present only when `history` was truncated. */
-  historyTotal?: number
+  /**
+   * Positions into the payload's `changes` ledger: `[changeset index, change index]`,
+   * one per change, oldest first. The browser expands them into the element's history.
+   */
+  changeRefs?: Array<[number, number]>
 }
 
 /** A `changes/` document: an `_NN.md` file (not a sidecar) whose stem ends in `_changes`. */
@@ -168,13 +162,6 @@ export function parseChangesetTarget(target: string): { modelPart: string; eleme
     modelPart: String(target).slice(0, at).trim(),
     elementPart: rest.split('&')[0].trim(),
   }
-}
-
-function stripWrappingQuotes(value?: string): string | undefined {
-  if (typeof value !== 'string') return value
-  const t = value.trim()
-  if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) return t.slice(1, -1)
-  return value
 }
 
 /**
@@ -241,61 +228,64 @@ export async function loadChangesetRecords(rootDir: string): Promise<ChangesetRe
   return records
 }
 
-function historyItem(
-  change: LoggedChange,
-  resolveEvidence?: (evidence: string) => ResolvedCitation,
-): ElementHistoryItem {
-  return {
-    id: change.id,
-    op: change.op,
-    target: unitOf(change),
-    ...(change.batch !== undefined ? { batch: change.batch } : {}),
-    author: change.author,
-    ...(change.reviewer !== undefined ? { reviewer: change.reviewer } : {}),
-    ...(change.origin !== undefined ? { origin: change.origin } : {}),
-    ...(change.run !== undefined ? { run: change.run } : {}),
-    timestamp: change.appliedAt,
-    notes: stripWrappingQuotes(change.notes),
-    status: change.status,
-    evidence: change.evidence,
-    ...(change.evidence && resolveEvidence
-      ? { evidenceCitation: resolveEvidence(change.evidence) }
-      : {}),
-    from: change.from,
-    to: change.to,
-    concept: change.concept,
-    name: change.name,
-    fields: change.fields ? { ...change.fields } : undefined,
-    resolution: change.resolution,
-  }
+interface IndexedChange {
+  order: number
+  change: LoggedChange
+  modelPart: string | undefined
 }
 
 /**
- * How many hops of an element's change history the console payload carries.
- *
- * `history` repeats the change log on every element and measured about half of a real
- * payload (9.27 MB of ~18 MB). The modal shows the recent hops; the full lineage lives
- * in the `changes` model, and the payload says when it truncated (`historyTotal`) so the
- * modal can point there instead of quietly showing less.
+ * Lowercased element part -> the changes that name it, in log order, built once per log: the
+ * payload builder calls `attachChangeRefs` once per model, and rebuilding the index each time
+ * made the export models x changes. The model filter is applied at lookup, not baked in.
  */
-export const CONSOLE_HISTORY_LIMIT = 12
+const elementPartIndexes = new WeakMap<ChangeLog, Map<string, IndexedChange[]>>()
+
+function elementPartIndex(log: ChangeLog): Map<string, IndexedChange[]> {
+  const cached = elementPartIndexes.get(log)
+  if (cached) return cached
+  const index = new Map<string, IndexedChange[]>()
+  log.all.forEach((change, order) => {
+    const { modelPart, elementPart } = parseChangesetTarget(unitOf(change))
+    if (!elementPart) return
+    const key = elementPart.toLowerCase()
+    const entry = { order, change, modelPart: modelPart || undefined }
+    const list = index.get(key)
+    if (list) list.push(entry)
+    else index.set(key, [entry])
+  })
+  elementPartIndexes.set(log, index)
+  return index
+}
 
 /**
- * Attaches `history` (every status, for the Changes tab) to every element whose
- * slug, id or name matches the element part of a change's unit address. Matching
- * is exact on the element part, so `a-b` and `ab` never collide. Mutates
- * `elements`.
+ * Attaches `changeRefs` to every element whose slug, id or name matches the element part
+ * of a change's unit address. Matching is exact on the element part, so `a-b` and `ab`
+ * never collide. A ref is a position into `changesets` (the payload's ledger), so the
+ * payload carries no copy of the change: a `set_fields` is one ref whatever its field
+ * count. Mutates `elements`.
  */
-export function attachChangesetHistory(
-  elements: HistoryBearingElement[],
+export function attachChangeRefs(
+  elements: RefBearingElement[],
   changesets: ChangesetRecord[] | undefined,
-  resolveEvidence?: (evidence: string) => ResolvedCitation,
-  prebuiltLog?: ChangeLog,
+  log: ChangeLog,
   modelFilter?: Set<string> | string[] | ((modelPart: string) => boolean),
 ): void {
   if (!Array.isArray(changesets) || changesets.length === 0) return
-  const log = prebuiltLog ?? buildChangeLogFromChangesets(changesets as unknown as ChangesetLike[])
-  if (log.all.length === 0) return
+  const byElementPart = elementPartIndex(log)
+  if (byElementPart.size === 0) return
+
+  const changesetIndex = new Map<string, number>()
+  changesets.forEach((cs, i) => changesetIndex.set(cs.path, i))
+
+  const matchesModel = (modelPart: string | undefined): boolean => {
+    if (!modelFilter || !modelPart) return true
+    return typeof modelFilter === 'function'
+      ? modelFilter(modelPart)
+      : modelFilter instanceof Set
+        ? modelFilter.has(modelPart.toLowerCase())
+        : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase())
+  }
 
   for (const el of elements) {
     const keys = new Set(
@@ -303,37 +293,20 @@ export function attachChangesetHistory(
         .filter((value): value is string => typeof value === 'string' && value.length > 0)
         .map((value) => value.toLowerCase()),
     )
-    if (keys.size === 0) continue
-
-    for (const change of log.all) {
-      const { modelPart, elementPart } = parseChangesetTarget(unitOf(change))
-      if (!elementPart || !keys.has(elementPart.toLowerCase())) continue
-      if (modelFilter && modelPart) {
-        const matchesModel =
-          typeof modelFilter === 'function'
-            ? modelFilter(modelPart)
-            : modelFilter instanceof Set
-              ? modelFilter.has(modelPart.toLowerCase())
-              : modelFilter.some((k) => k.toLowerCase() === modelPart.toLowerCase())
-        if (!matchesModel) continue
+    // One ref per change: dedupe on the position, which also folds the per-field
+    // entries of a `set_fields` and a change reached through two of the element's keys.
+    const seen = new Map<string, { order: number; ref: [number, number] }>()
+    for (const key of keys) {
+      for (const { order, change, modelPart } of byElementPart.get(key) ?? []) {
+        if (!matchesModel(modelPart)) continue
+        const cs = changesetIndex.get(change.changeset)
+        if (cs === undefined) continue
+        const id = `${cs}:${change.index}`
+        const known = seen.get(id)
+        if (!known || order < known.order) seen.set(id, { order, ref: [cs, change.index] })
       }
-      if (!el.history) el.history = []
-      el.history.push(historyItem(change, resolveEvidence))
     }
-  }
-
-  // Cap after collecting: `log.all` order is not a promise, so sort by each change's own
-  // timestamp and keep the newest. `historyTotal` is what lets the modal say it truncated
-  // instead of showing fewer hops and letting the reader believe that is all there is.
-  for (const el of elements) {
-    if (!el.history || el.history.length <= CONSOLE_HISTORY_LIMIT) continue
-    el.historyTotal = el.history.length
-    el.history = el.history
-      .sort((a, b) => {
-        const ta = String(a.timestamp ?? '')
-        const tb = String(b.timestamp ?? '')
-        return ta < tb ? -1 : ta > tb ? 1 : 0
-      })
-      .slice(-CONSOLE_HISTORY_LIMIT)
+    if (seen.size === 0) continue
+    el.changeRefs = [...seen.values()].sort((a, b) => a.order - b.order).map((e) => e.ref)
   }
 }

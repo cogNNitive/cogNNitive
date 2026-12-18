@@ -1134,7 +1134,26 @@
     if (!isObject(schema) || !isObject(model)) {
       throw new Error('nn-console: slots must decode to JSON objects')
     }
+    expandChangeRefs(model)
     return { schema: schema, model: model }
+  }
+
+  // An element carries `changeRefs`: positions `[changeset, change]` into the payload's
+  // own `changes` ledger, never a copy of the change. The history the cards and the modal
+  // read is expanded here once, at decode, from the entry the Changes tab renders.
+  function expandChangeRefs(model) {
+    var ledger = Array.isArray(model.changes) ? model.changes : []
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    elements.forEach(function (el) {
+      if (!el || !Array.isArray(el.changeRefs)) return
+      var history = []
+      el.changeRefs.forEach(function (ref) {
+        var cs = ledger[ref[0]]
+        var change = cs && Array.isArray(cs.changes) ? cs.changes[ref[1]] : null
+        if (change) history.push(UI.ledgerEntryOf(cs, change))
+      })
+      if (history.length) el.history = history
+    })
   }
 
   // The nn-model slot (`<script type="application/x-nn-deflate-base64">`) holds the
@@ -6548,7 +6567,6 @@
               : undefined,
           history:
             Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          historyTotal: typeof element.historyTotal === 'number' ? element.historyTotal : undefined,
           qud: {
             id: element.id,
             concept: element.concept,
@@ -6593,7 +6611,7 @@
               element.citations && typeof element.citations === 'object' ? element.citations : {}
             var list = fName && Array.isArray(elCitations[fName]) ? elCitations[fName] : []
             if (citeData && citeData.entry) list = [citeData.entry]
-            renderCitationDialog(doc, fName || element.name || element.id, list)
+            renderCitationDialog(doc, fName || element.name || element.id, list, element.name)
           },
         },
       )
@@ -9613,7 +9631,7 @@
               item.citations && typeof item.citations === 'object' ? item.citations : {}
             var list = fName && Array.isArray(elCitations[fName]) ? elCitations[fName] : []
             if (citeData && citeData.entry) list = [citeData.entry]
-            renderCitationDialog(doc, fName || item.name || item.id, list)
+            renderCitationDialog(doc, fName || item.name || item.id, list, item.name)
           },
         },
       )
@@ -14952,7 +14970,23 @@
   // renderRefDialog, it creates #nn-citation-dialog and appends it to
   // <body> when the shell does not already declare it, so old shells (built
   // before this change) still work once the runtime is updated.
-  function renderCitationDialog(doc, fieldName, entries) {
+  // The summary carries no source content, so the dialog shows where a citation points
+  // (path, anchor) and a copy-prompt that sends the agent to read it. `subject` names the
+  // element the citation belongs to; an entry's own `changeId` names the change.
+  function citationPrompt(entry, subject) {
+    var anchor = entry.anchor ? ' at anchor "' + entry.anchor + '"' : ''
+    var owner = entry.changeId
+      ? 'cited by change ' + entry.changeId
+      : subject
+        ? 'cited by "' + subject + '"'
+        : 'cited in this domaiNN'
+    return (
+      'Read the source this console cites (' + owner + '): "' + entry.path + '"' + anchor + '. ' +
+      'Use the nn-mcp resolve_sources tool for that path and anchor, then tell me what that unit says.'
+    )
+  }
+
+  function renderCitationDialog(doc, fieldName, entries, subject) {
     if (!doc || !Array.isArray(entries)) return
     var dialog = doc.getElementById('nn-citation-dialog')
     if (!dialog) {
@@ -15053,10 +15087,19 @@
         }
       }
 
-      if (entry.excerpt && card) {
-        var excerptText = entry.excerpt + (entry.truncated ? ' … (truncated)' : '')
-        var pre = el('pre', 'nn-cite-excerpt', excerptText)
-        if (pre) card.appendChild(pre)
+      // `decision` and `unknown` are not files: nothing to read.
+      if (entry.path && entry.path !== 'decision' && entry.path !== 'unknown' && card) {
+        var copy = el('button', 'nn-cite-copy', 'Copy prompt')
+        if (copy) {
+          copy.setAttribute('type', 'button')
+          copy.setAttribute('title', 'Copy a prompt that asks the agent to read this source')
+          copy.addEventListener('click', function () {
+            copyTextToClipboard(doc, citationPrompt(entry, subject)).then(function () {
+              copy.textContent = 'Copied'
+            })
+          })
+          card.appendChild(copy)
+        }
       }
     })
 
@@ -18121,15 +18164,7 @@
   // A change `sources` value is a path plus an optional `#anchor`. Nothing resolves it
   // here, so the entry is marked `unchecked` and the dialog claims no status for it.
   function openSourceCitation(doc, source) {
-    var text = String(source)
-    var hash = text.indexOf('#')
-    var entry = {
-      origin: 'document',
-      unchecked: true,
-      path: hash === -1 ? text : text.slice(0, hash),
-    }
-    if (hash !== -1 && hash < text.length - 1) entry.anchor = text.slice(hash + 1)
-    renderCitationDialog(doc, 'sources', [entry])
+    renderCitationDialog(doc, 'sources', [UI.citationOfEvidence(source, 'sources')])
   }
 
   // Renders the pending changes as change sheets — one ElementCard per draft,
@@ -19244,6 +19279,9 @@
         schema: schema,
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
+        copyText: function (text) {
+          return copyTextToClipboard(active, text)
+        },
         userOf: userNamed,
         renderAvatar: renderAvatar,
         stewardsOf: function (element) {
@@ -19284,13 +19322,7 @@
             return
           }
           renderCitationDialog(active, 'evidence', [
-            entry || {
-              origin: 'document',
-              path: ev,
-              exists: true,
-              field: 'evidence',
-              ...(ev ? { href: ev } : {}),
-            },
+            entry || UI.citationOfEvidence(ev, 'evidence'),
           ])
         },
       })

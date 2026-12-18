@@ -5,6 +5,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
 import {
+  consoleOutputPath,
   CONSOLE_PROVENANCE_TAMPERED,
   CONSOLE_SECRET_FILE,
   consoleSecretOfMeta,
@@ -19,6 +20,7 @@ import {
 import type { StepRequestRow } from '@cognnitive/nn-core'
 import { applyChange } from './apply-change.js'
 import { applyWithConsole } from './console-regeneration.js'
+import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.js'
 import type { RegenerateOptions } from './console-regeneration.js'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
@@ -819,11 +821,18 @@ export async function importConsole(
       }
       return { success: true, status: 'applied', createdModels }
     },
-    opts.regenerate ?? {},
+    {
+      requestRefresh: (dir) => requestConsoleRefresh(dir, undefined, opts.regenerate ?? {}),
+      ...opts.regenerate,
+    },
   )
   if (applyFailure) return applyFailure
 
-  const consoleOutcome = outcome['console'] as { status?: string; path?: string; error?: string }
+  const scheduleWarning = outcome['console_warning'] as string | undefined
+  // A failure the background worker recorded earlier still describes the console on disk.
+  const earlierFailure = refreshFailureWarning(root)
+  const consoleWarning = scheduleWarning ?? earlierFailure
+  const consolePath = join(root, consoleOutputPath('domain'))
   const lines = [
     changeset
       ? `The console changes were applied: ${changeset}.`
@@ -842,9 +851,14 @@ export async function importConsole(
         `Run ${r} reached its end: record procedure_record action=finish outcome=completed, then its person can choose the handoff in the regenerated console.`,
     ),
     ...handoffNotes(handed),
-    consoleOutcome?.status === 'failed'
-      ? `The domain console could not be regenerated (${consoleOutcome.error ?? 'unknown error'}); call regenerate_console to retry.`
-      : `The domain console was regenerated (${consoleOutcome?.path ?? 'domaiNN_console.html'}).`,
+    ...(outcome['console_regenerating']
+      ? [
+          `The domain console is being regenerated in the background; open ${consolePath} once it has finished.`,
+          ...(earlierFailure ? [earlierFailure] : []),
+        ]
+      : consoleWarning
+        ? [consoleWarning]
+        : []),
   ]
   return {
     ...base,
@@ -855,11 +869,12 @@ export async function importConsole(
     runs_started: started,
     handoffs: handed,
     ready_to_finish: readyToFinish,
-    console: outcome['console'],
+    ...(outcome['console_regenerating'] ? { console_regenerating: true } : {}),
+    ...(consoleWarning ? { console_warning: consoleWarning } : {}),
     ...(outcome['manifest'] ? { manifest: outcome['manifest'] } : {}),
     next_steps: {
       notice: lines.map((l, i) => `${i + 1}. ${l}`).join('\n'),
-      ...(consoleOutcome?.path ? { console_path: consoleOutcome.path } : {}),
+      ...(outcome['console_regenerating'] ? { console_path: consolePath } : {}),
     },
   }
 }

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { parseChangeset, resolveConsoleModulePath } from '../../index.js'
+import { consoleOutputPath, parseChangeset, resolveConsoleModulePath } from '../../index.js'
 import { syncDomainManifest } from './workspace-sync.js'
 
 /**
@@ -106,6 +106,12 @@ export interface RegenerateOptions {
   devRoot?: string | null
   /** Injected manifest reconciler (tests). Defaults to `sync_domain_manifest` (non-dry). */
   syncManifest?: (root: string, options: { dry_run: boolean }) => Promise<unknown>
+  /**
+   * Asks for the domain console to be regenerated in the background and returns at once
+   * (injected by nn-mcp, which owns the detached worker). `applyWithConsole` uses it instead of
+   * awaiting a regeneration: a whole-domain export takes minutes on a domaiNN with sources.
+   */
+  requestRefresh?: (root: string) => { regenerating: boolean; warning?: string }
 }
 
 /** Never open a browser when this is set (CI, headless runs, test suites). */
@@ -199,14 +205,12 @@ export async function regenerateConsole(
   }
 }
 
-export type NextStepsKind = 'proposal' | 'apply' | 'regenerate'
+export type NextStepsKind = 'proposal' | 'regenerate'
 
 export interface NextStepsInput {
   console: ConsoleOutcome
-  /** Workspace-relative changeset path (proposal and apply). */
+  /** Workspace-relative changeset path (proposal). */
   changeset?: string
-  /** Ids of conflicted changes (apply with partially_applied). */
-  conflicted?: string[]
 }
 
 function consoleStep(outcome: ConsoleOutcome, what: string): string[] {
@@ -237,7 +241,7 @@ function consoleStep(outcome: ConsoleOutcome, what: string): string[] {
  * is static HTML and cannot call the MCP, so approval always returns through the agent.
  */
 export function buildNextSteps(kind: NextStepsKind, input: NextStepsInput): NextSteps {
-  const { console: outcome, changeset, conflicted } = input
+  const { console: outcome, changeset } = input
   const failed = outcome.status === 'failed'
   const parts: string[] = []
 
@@ -249,12 +253,6 @@ export function buildNextSteps(kind: NextStepsKind, input: NextStepsInput): Next
     parts.push(
       'If you trust the changes you may skip the review and simply reply OK to apply them.',
     )
-  } else if (kind === 'apply') {
-    parts.push(`The changeset was applied: ${changeset}.`)
-    if (conflicted && conflicted.length > 0) {
-      parts.push(`These changes conflicted and were not applied: ${conflicted.join(', ')}.`)
-    }
-    parts.push(...consoleStep(outcome, 'the applied changes'))
   } else {
     parts.push(...consoleStep(outcome, 'the domain'))
   }
@@ -269,6 +267,42 @@ export function buildNextSteps(kind: NextStepsKind, input: NextStepsInput): Next
     steps.approve = { reply: 'OK', tool: 'apply_change', changeset }
   }
   return steps
+}
+
+export interface ApplyNextStepsInput {
+  /** Workspace-relative changeset path. */
+  changeset?: string
+  /** Ids of conflicted changes (partially_applied). */
+  conflicted?: string[]
+  /** What asking for the background regeneration returned. */
+  refresh: { regenerating: boolean; warning?: string }
+  /** Absolute path of the domain console the worker is writing. */
+  consolePath?: string
+}
+
+/**
+ * The relay contract of an apply. The console is regenerated in the background, so the notice
+ * says it is being regenerated rather than that it was; it never opens a browser tab.
+ */
+export function buildApplyNextSteps(input: ApplyNextStepsInput): NextSteps {
+  const { changeset, conflicted, refresh, consolePath } = input
+  const parts = [`The changeset was applied: ${changeset}.`]
+  if (conflicted && conflicted.length > 0) {
+    parts.push(`These changes conflicted and were not applied: ${conflicted.join(', ')}.`)
+  }
+  if (refresh.regenerating) {
+    parts.push(
+      'The domain console is being regenerated in the background (it can take minutes on a large domaiNN); ' +
+        `open ${consolePath ?? 'the domain console'} in a browser once it has finished to review the applied changes.`,
+    )
+  } else if (refresh.warning) {
+    parts.push(refresh.warning)
+  }
+  return {
+    notice: parts.map((part, index) => `${index + 1}. ${part}`).join('\n'),
+    ...(refresh.regenerating && consolePath ? { console_path: consolePath } : {}),
+    opened: false,
+  }
 }
 
 /** Ids of the changes a partially applied changeset left conflicted. */
@@ -294,12 +328,12 @@ export interface ApplyOutcomeLike {
 }
 
 /**
- * Run an apply, then reconcile the manifest (if models were created) and regenerate
- * the console. Both happen AFTER the apply
- * returned, so the apply has committed and `changes/.lock` is already released. It runs
- * for `applied` and `partially_applied` (including an idempotent replay) and never for
- * `conflict` or `rejected`. Its outcome is a separate `console` field: it can never change
- * `success`, `status`, `models` or `appliedCount`.
+ * Run an apply, then reconcile the manifest (if models were created) and ask for the console
+ * to be regenerated in the background (`opts.requestRefresh`; never awaited). Both happen AFTER
+ * the apply returned, so the apply has committed and `changes/.lock` is already released. It
+ * runs for `applied` and `partially_applied` (including an idempotent replay) and never for
+ * `conflict` or `rejected`. The request shows as `console_regenerating: true` or
+ * `console_warning`: it can never change `success`, `status`, `models` or `appliedCount`.
  */
 export async function applyWithConsole<T extends ApplyOutcomeLike>(
   root: string,
@@ -322,13 +356,19 @@ export async function applyWithConsole<T extends ApplyOutcomeLike>(
       payload.manifest = { error: err instanceof Error ? err.message : String(err), written: false }
     }
   }
-  const outcome = await regenerateConsole(root, opts)
+  const refresh = opts.requestRefresh?.(root) ?? { regenerating: false }
   const changeset = result.changeset ?? result.changesetPath
   const conflicted =
     result.status === 'partially_applied' && changeset
       ? await conflictedChangeIds(root, changeset)
       : []
-  payload.console = outcome
-  payload.next_steps = buildNextSteps('apply', { console: outcome, changeset, conflicted })
+  if (refresh.regenerating) payload.console_regenerating = true
+  else if (refresh.warning) payload.console_warning = refresh.warning
+  payload.next_steps = buildApplyNextSteps({
+    changeset,
+    conflicted,
+    refresh,
+    consolePath: join(root, consoleOutputPath('domain')),
+  })
   return payload
 }

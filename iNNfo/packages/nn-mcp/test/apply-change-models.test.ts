@@ -360,12 +360,13 @@ describe('add_model: manifest reconciliation after commit', () => {
       writer,
       open: false,
       syncManifest,
+      requestRefresh: () => ({ regenerating: true }),
     })
 
     expect(payload.success).toBe(true)
     expect(payload.status).toBe('applied')
     expect((payload.manifest as { error: string }).error).toBe('manifest locked')
-    expect((payload.console as { status: string }).status).toBe('written')
+    expect(payload.console_regenerating).toBe(true)
   })
 
   it('does not sync when no model was created', async () => {

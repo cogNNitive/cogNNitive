@@ -7,6 +7,7 @@ import { basename, dirname, join, relative, resolve, isAbsolute } from 'node:pat
 import { isInsideRoot } from '../path-guard.js'
 import { extractHeadings, levenshteinDistance } from '../sourceRef.js'
 import type { SourceResolver } from '../index.js'
+import type { SourceLocator } from './citations.js'
 import type { SourceMove } from '../changelog/fold.js'
 
 /** Options of a disk-backed resolver. */
@@ -35,6 +36,35 @@ export function resolveRecordedSourceMove(
     moved = true
   }
   return moved ? current : undefined
+}
+
+/** The directories a path is looked up under: the referring document's `sources/` ancestors, then the root. */
+function candidateDirsOf(rootDir: string, referringPath: string | undefined): string[] {
+  const rootResolved = resolve(rootDir)
+  const candidateDirs: string[] = []
+
+  if (referringPath) {
+    const absReferring = isAbsolute(referringPath) ? referringPath : resolve(rootDir, referringPath)
+    let cur = dirname(absReferring)
+    while (true) {
+      const sourcesDir = join(cur, 'sources')
+      if (existsSync(sourcesDir)) {
+        candidateDirs.push(cur)
+      }
+      if (cur === rootResolved || dirname(cur) === cur) {
+        break
+      }
+      if (!isInsideRoot(rootResolved, cur)) {
+        break
+      }
+      cur = dirname(cur)
+    }
+  }
+
+  if (!candidateDirs.includes(rootResolved)) {
+    candidateDirs.push(rootResolved)
+  }
+  return candidateDirs
 }
 
 /**
@@ -75,31 +105,7 @@ export function createFsSourceResolver(
   }
 
   return (refPath, referringPath) => {
-    const candidateDirs: string[] = []
-
-    if (referringPath) {
-      const absReferring = isAbsolute(referringPath)
-        ? referringPath
-        : resolve(rootDir, referringPath)
-      let cur = dirname(absReferring)
-      while (true) {
-        const sourcesDir = join(cur, 'sources')
-        if (existsSync(sourcesDir)) {
-          candidateDirs.push(cur)
-        }
-        if (cur === rootResolved || dirname(cur) === cur) {
-          break
-        }
-        if (!isInsideRoot(rootResolved, cur)) {
-          break
-        }
-        cur = dirname(cur)
-      }
-    }
-
-    if (!candidateDirs.includes(rootResolved)) {
-      candidateDirs.push(rootResolved)
-    }
+    const candidateDirs = candidateDirsOf(rootDir, referringPath)
 
     // The recorded move wins when its destination is readable: the register says where
     // the file is now, whatever path the citation still spells.
@@ -160,5 +166,29 @@ export function createFsSourceResolver(
       parentExists: true,
       suggestions,
     }
+  }
+}
+
+/**
+ * Creates a disk-backed SourceLocator: where a cited path is, never what is in it.
+ * It shares the resolver's lookup order and its recorded `move_source` chain but only
+ * asks `existsSync`, so a citation of any size costs a stat, not a read.
+ */
+export function createFsSourceLocator(
+  rootDir: string,
+  options: FsSourceResolverOptions = {},
+): SourceLocator {
+  const moves = options.moves ?? []
+  const present = (dirs: string[], path: string): boolean =>
+    dirs.some((dir) => {
+      const abs = resolve(dir, path)
+      return isInsideRoot(dir, abs) && existsSync(abs)
+    })
+
+  return (refPath, referringPath) => {
+    const dirs = candidateDirsOf(rootDir, referringPath)
+    const movedTo = moves.length > 0 ? resolveRecordedSourceMove(refPath, moves) : undefined
+    if (movedTo !== undefined && present(dirs, movedTo)) return { exists: true, movedTo }
+    return { exists: present(dirs, refPath) }
   }
 }

@@ -609,7 +609,7 @@
   }
 
   // The payload groups resolved citations by field (`{ field: [citation] }`), but
-  // UI.EditModal renders a flat list of `{ origin, source, quote }`. Flatten and
+  // UI.EditModal renders a flat list of `{ origin, source }`. Flatten and
   // map here so the modal's "Citations" section renders.
   function flattenCitations(citations) {
     if (Array.isArray(citations)) return citations
@@ -624,7 +624,6 @@
           field: field,
           origin: c.error ? 'error' : (c.origin || 'document'),
           source: c.anchor ? String(c.path || '') + ' \u2192 ' + c.anchor : String(c.path || c.source || ''),
-          quote: c.excerpt,
           exists: c.exists,
           error: c.error,
         })
@@ -953,7 +952,6 @@
       var base = {
         citations: flattenCitations(el.citations),
         history: Array.isArray(el.history) ? el.history : [],
-        historyTotal: typeof el.historyTotal === 'number' ? el.historyTotal : undefined,
       }
       if (anchorData.relRetarget) {
         var relTargetEl = resolveElement(anchorData.relTarget, anchorData.modelId)
@@ -969,7 +967,7 @@
           draftField: anchorData.relField,
           original: anchorData.relTarget,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       var field = anchorData.field
@@ -979,7 +977,7 @@
           fieldName: null,
           value: null,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
           modelId: el.modelId || meta.modelId,
         }
       }
@@ -992,7 +990,7 @@
           draftField: 'name',
           original: el.name,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       if (field === '__description') {
@@ -1004,7 +1002,7 @@
           draftField: 'description',
           original: el.description,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       var fieldVal = docFieldValue(el, field)
@@ -1043,7 +1041,7 @@
         citations: base.citations.filter(function (c) {
           return !c.field || c.field === field
         }),
-        history: base.history, historyTotal: base.historyTotal,
+        history: base.history,
       }
     }
 
@@ -1094,6 +1092,7 @@
           candidates: target.candidates,
           modelId: target.modelId,
           history: target.history,
+          historyOmitted: !!(meta && meta.changesOmitted),
           isComment: !!target.isComment,
           structure: !!target.structure,
           reviewer: typeof options.getReviewer === 'function' ? String(options.getReviewer() || '') : '',
@@ -1120,6 +1119,7 @@
             targetEl && typeof options.sheetForElement === 'function'
               ? options.sheetForElement(targetEl)
               : undefined,
+          copyText: typeof options.copyText === 'function' ? options.copyText : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
           userOf: options.userOf,

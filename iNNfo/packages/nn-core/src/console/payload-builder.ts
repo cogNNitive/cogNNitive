@@ -9,23 +9,19 @@ import { natureOfBlueprint } from '../schema/nature.js'
 import type { BlueprintRole } from '../schema/nature.js'
 import type { BlueprintStructure } from '../schema/nature.js'
 import { coreBlueprintKey, displayStem, parentSpecNameOf } from '../naming/contract.js'
-import type { SourceResolver } from '../index.js'
-import {
-  resolveCitation,
-  groupCitationsByField,
-  citationFieldsFor,
-  resolveEvidenceCitation,
-} from './citations.js'
+import { locateCitation, groupCitationsByField, citationFieldsFor } from './citations.js'
+import type { SourceLocator } from './citations.js'
 import type { ResolvedCitation } from './citations.js'
 import { canonicalJsonStringify, computeElementHash } from './element-hash.js'
 import { buildConsoleSchemaSlot } from './slot.js'
 import type { ConsoleSchemaSlot, ConsoleProcedureSlot } from './slot.js'
 import { inheritConceptValues } from '../schema/field-values.js'
 import { resolveBlueprintSchema } from '../schema/compose.js'
-import { attachChangesetHistory } from './element-history.js'
+import { attachChangeRefs } from './element-history.js'
 import { buildChangeLogFromChangesets, type ChangesetLike } from '../changelog/load.js'
+import type { ChangeLog } from '../changelog/index.js'
 import { matrixAxes } from '../matrix.js'
-import type { ChangesetRecord, ElementHistoryItem } from './element-history.js'
+import type { ChangesetRecord } from './element-history.js'
 import type {
   FileCategory,
   FileSidecarStatus,
@@ -94,7 +90,8 @@ export interface ConsolePayloadElement {
   inherited?: Record<string, { value: unknown; from: string }>
   relations?: ConsolePayloadElementRelation[]
   citations?: Record<string, Omit<ResolvedCitation, 'field'>[]>
-  history?: ElementHistoryItem[]
+  /** Positions `[changeset, change]` into the payload `changes` ledger; the browser expands them into history. */
+  changeRefs?: Array<[number, number]>
 }
 
 export interface ConsoleMatrixHeadEntry {
@@ -187,8 +184,11 @@ export interface BuildConsolePayloadOptions {
    */
   modelId?: string
   schema?: any
-  resolver?: SourceResolver
+  /** Where a cited file is (existence only): the summary never reads source content. */
+  locator?: SourceLocator
   changesets?: ChangesetRecord[]
+  /** The change log of `changesets`, when the caller already built it (it is never rebuilt per model). */
+  changeLog?: ChangeLog
   generated?: string
   /** Blueprint procedure catalog to attach to the schema slot (parent + includes). */
   procedures?: ConsoleProcedureSlot[]
@@ -265,7 +265,7 @@ function standaloneModelId(filePath?: string, fallbackTitle?: string): string {
  * Builds the canonical 2-slot console payload (schema + model).
  */
 export function buildConsolePayload(options: BuildConsolePayloadOptions): ConsolePayload {
-  const { content, path: modelPath, schema: inputSchema, resolver, changesets, generated } = options
+  const { content, path: modelPath, schema: inputSchema, locator, changesets, generated } = options
   const rawSha256 = computeSha256(content)
   const parsed = parseKnowledge(content)
   const fm = (parsed.frontmatter || parseFrontmatter(content) || {}) as Record<string, any>
@@ -325,9 +325,10 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   // One log for the whole payload: the element history reads it (built once, never
   // per element).
   const changeLog =
-    Array.isArray(changesets) && changesets.length > 0
+    options.changeLog ??
+    (Array.isArray(changesets) && changesets.length > 0
       ? buildChangeLogFromChangesets(changesets as unknown as ChangesetLike[])
-      : undefined
+      : undefined)
 
   // Elements (Pass 1: instantiate elements and compute hashes)
   const rawElements: {
@@ -483,13 +484,13 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
     }
 
     // Citations
-    if (resolver) {
+    if (locator) {
       const citationFields = citationFieldsFor(elem.concept, rawFields, inputSchema)
       const flatCitations: ResolvedCitation[] = []
       for (const fieldName of citationFields) {
         const val = rawFields[fieldName]
         for (const raw of splitSourceFieldValue(val)) {
-          flatCitations.push(resolveCitation(raw, fieldName, resolver, modelPath || ''))
+          flatCitations.push(locateCitation(raw, fieldName, locator, modelPath || ''))
         }
       }
       if (flatCitations.length > 0) {
@@ -564,15 +565,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
   )
   // Attach changeset lineage AFTER the schema slot so the schema is unaffected by
   // history (only the model slot carries it).
-  attachChangesetHistory(
-    elements,
-    changesets,
-    resolver
-      ? (evidence: string) => resolveEvidenceCitation(evidence, resolver, modelPath || '')
-      : undefined,
-    changeLog,
-    modelKeys,
-  )
+  if (changeLog) attachChangeRefs(elements, changesets, changeLog, modelKeys)
   const genTime = generated || new Date().toISOString()
 
   const normalizedSource = modelPath

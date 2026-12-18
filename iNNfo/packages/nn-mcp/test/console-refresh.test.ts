@@ -165,6 +165,25 @@ describe('requestConsoleRefresh', () => {
   })
 })
 
+describe('a request without a run', () => {
+  it('is recorded and debounced with run requests', SLOW, async () => {
+    writeFileSync(join(assets, 'delay'), '300')
+    expect(requestConsoleRefresh(root, undefined, { env })).toEqual({ regenerating: true })
+    requestConsoleRefresh(root, { run: 'r1', seq: 4 }, { env })
+    requestConsoleRefresh(root, undefined, { env })
+    const token = JSON.parse(
+      readFileSync(join(root, '.cognnitive', 'console-refresh', 'request.json'), 'utf8'),
+    ).token
+    await until(() => consoleFreshness(root, 'r1', 4).fresh)
+    expect(calls()).toBe(1)
+    const done = JSON.parse(
+      readFileSync(join(root, '.cognnitive', 'console-refresh', 'done.json'), 'utf8'),
+    )
+    expect(done.token).toBe(token)
+    expect(done.runs).toEqual({ r1: 4 })
+  })
+})
+
 describe('withRunConsole', () => {
   it('adds console_regenerating and leaves the result untouched', SLOW, async () => {
     writeFileSync(join(assets, 'delay'), '1500')

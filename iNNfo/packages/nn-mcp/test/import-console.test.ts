@@ -1,5 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -230,6 +239,28 @@ describe('import_console', SLOW, () => {
           'utf-8',
         ),
       ).toBe('Brief from the person')
+    })
+
+    it('carries a failure the background worker recorded earlier', async () => {
+      await withConsole()
+      const consolePath = join(root, 'domaiNN_console.html')
+      const old = new Date(Date.now() - 60_000)
+      utimesSync(consolePath, old, old)
+      const dir = join(root, '.cognnitive', 'console-refresh')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(
+        join(dir, 'done.json'),
+        JSON.stringify({
+          token: 1,
+          runs: {},
+          status: 'failed',
+          error: 'writer exploded',
+          at: new Date(Date.now() - 30_000).toISOString(),
+        }),
+      )
+      const res = ok(await importConsole(root, { changeset: pasted(), apply: true, consume: true }))
+      expect(res.console_warning).toContain('writer exploded')
+      expect(res.next_steps.notice).toContain('writer exploded')
     })
 
     it('importing the same text twice starts no second run', async () => {

@@ -16,7 +16,7 @@ Model Context Protocol (MCP) server wrapping `@cognnitive/nn-core` for the `cogN
 - **`validate_knowledge_url`**: Validates a knowledge document fetched directly from a URL without local disk writes.
 - **`validate_blueprint`**: Validates a Level-2 blueprint against its Level-1 spec.
 - **`propose_changeset`**: Writes a sealed changeset with `status: proposed` under `changes/` from a list of operations (`update_field`, `add_element`, `remove_element`, `rename_element`, `rename_concept`, `update_matrix_cell`, `comment`, `add_model`), then regenerates and opens the domain console. Validates before writing and never applies.
-- **`apply_change`**: Applies a changeset (or a deterministic direct operation such as `bump_version`). After an applied or partially applied changeset it regenerates the domain console and opens it (`open: false` skips the browser).
+- **`apply_change`**: Applies a changeset (or a deterministic direct operation such as `bump_version`). After an applied or partially applied changeset it asks a background worker to regenerate the domain console and answers at once (`console_regenerating: true`, or `console_warning`); it never opens a browser tab.
 - **`regenerate_console`**: Regenerates the domain console (or one model-scoped console) as a stable file under `artifacts/<stem>_console/` and opens it. Idempotent; also the retry path after a failed regeneration.
 - **`query_units`**: Queries atomic knowledge units and citations across the domain.
 - **`cognitivize`**: Creates or refreshes the sidecar of one raw markdown, CSV, or JSON file in place; binaries return `requires-cli`.

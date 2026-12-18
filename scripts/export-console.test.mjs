@@ -339,12 +339,12 @@ notes:: "Please review the tagline"
       const modelJson = JSON.parse(jsonMatch[1])
       const element = modelJson.elements.find((e) => e.name === 'Enterprise Customer')
       assert.ok(element, 'fixture element exists')
-      assert.ok(Array.isArray(element.history) && element.history.length === 1, 'history attached')
-      assert.equal(element.history[0].id, 'fb-001')
-      assert.equal(element.history[0].op, 'comment')
-      assert.equal(element.history[0].author, 'reviewer')
-      assert.equal(element.history[0].notes, 'Please review the tagline')
-      assert.equal(element.history[0].timestamp, '2026-01-01T00:00:00.000Z')
+      assert.deepEqual(element.changeRefs, [[0, 0]], 'the element points into the ledger')
+      const entry = modelJson.changes[0].changes[0]
+      assert.equal(entry.id, 'fb-001')
+      assert.equal(entry.op, 'comment')
+      assert.equal(modelJson.changes[0].author, 'reviewer')
+      assert.equal(entry.notes, 'Please review the tagline')
     })
 
     it('reports status tags correctly with --status in read-only mode', async () => {
@@ -1766,7 +1766,7 @@ notes:: "note ${n}"
       slot.elements.find((e) => e.modelId === 'changes').scope,
       slot.meta.models.find((m) => m.id === 'changes').structure ? 'structure' : 'content',
     )
-    assert.equal(slot.elements.find((e) => e.slug === 'enterprise').history.length, 3)
+    assert.equal(slot.elements.find((e) => e.slug === 'enterprise').changeRefs.length, 3)
     assert.doesNotMatch(html, /nn-changes-omitted/)
   })
 
@@ -1788,35 +1788,54 @@ notes:: "note ${n}"
     assert.equal(record.fields['from.tier'], 'basic')
   })
 
-  it('--no-changes omits the history, records changesOmitted and injects the banner', async () => {
-    await seed(3)
-    assertOmitted(await exportDomain(['--no-changes']), 3)
+  // Three changes of ~7 MB of notes each: over the 20 MB byte limit with few files.
+  const seedHuge = async () => {
+    await seed(0)
+    const big = 'x'.repeat(7 * 1024 * 1024)
+    const blocks = [1, 2, 3]
+      .map(
+        (n) =>
+          `\n## NN Change: c-${n}\nop:: comment\ntarget:: business@enterprise\nnotes:: "${big}${n}"\n`,
+      )
+      .join('')
+    await writeFile(join(root, 'changes', 'c1_changes_NN.md'), changeset(0) + blocks, 'utf-8')
+  }
+
+  it('embeds a ledger of 20,000 small changes: only bytes omit, never a count', async () => {
+    await seed(20000)
+    const { slot } = await exportDomain()
+    assert.equal(slot.meta.changesOmitted, undefined)
+    assert.equal(slot.changes[0].changes.length, 20000)
   })
 
-  it('the programmatic opts.changes === false behaves like --no-changes', async () => {
+  it('omits a ledger over 20 MB and injects the banner', async () => {
+    await seedHuge()
+    const out = await exportDomain()
+    assertOmitted(out, 3)
+    assert.ok(out.slot.meta.changesOmitted.bytes > 20 * 1024 * 1024)
+  })
+
+  it('--no-changes is an unknown option: the command fails and writes no console', async () => {
+    await seed(3)
+    const res = await runCli([root, '--domain', '--no-changes'])
+    assert.notEqual(res.code, 0)
+    assert.match(res.stderr, /--no-changes/)
+    assert.equal(existsSync(domainFile()), false)
+  })
+
+  it('writeConsole({ changes: false }) no longer omits the ledger', async () => {
     await seed(2)
     const { writeConsole } = await import('./export-console.mjs')
     await writeConsole({ rootDir: root, open: false, changes: false })
     const html = await readFile(domainFile(), 'utf-8')
     const slot = JSON.parse(modelSlotMatch(html)[1])
-    assertOmitted({ html, slot }, 2)
-  })
-
-  it('omits automatically above the change-count threshold', async () => {
-    await seed(5001)
-    assertOmitted(await exportDomain(), 5001)
-  })
-
-  it('keeps the history at exactly the change-count threshold', async () => {
-    await seed(5000)
-    const { slot } = await exportDomain()
     assert.equal(slot.meta.changesOmitted, undefined)
-    assert.equal(slot.changes[0].changes.length, 5000)
+    assert.equal(slot.changes[0].changes.length, 2)
   })
 
   it('allows the banner inline script through the page CSP', async () => {
-    await seed(2)
-    const { html } = await exportDomain(['--no-changes'])
+    await seedHuge()
+    const { html } = await exportDomain()
     const csp = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i)
     assert.ok(csp, 'the page declares a CSP')
     const banner = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find((m) =>

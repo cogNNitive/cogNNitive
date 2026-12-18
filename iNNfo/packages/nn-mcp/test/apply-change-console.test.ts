@@ -1,15 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { computeProposalSha, serializeChangeset } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
 import { applyChange } from '../src/tools/apply-change.js'
-import {
-  applyWithConsole,
-  type ConsoleOutcome,
-  type ConsoleWriter,
-} from '../src/tools/console-regeneration.js'
+import { applyWithConsole } from '../src/tools/console-regeneration.js'
 
 const root = join(import.meta.dirname!, '..', 'temp-test-apply-console')
 const knowledgeDir = join(root, 'kNNowledge')
@@ -92,12 +88,6 @@ const STALE: ChangeItem = {
   to: 'Never applied',
 }
 
-const NOOP_WRITER: ConsoleWriter = async () => ({
-  path: join(root, 'domaiNN_console.html'),
-  status: 'written',
-  opened: false,
-})
-
 describe('apply_change regenerates the console after commit', () => {
   beforeEach(async () => {
     await rm(root, { recursive: true, force: true })
@@ -120,85 +110,79 @@ describe('apply_change regenerates the console after commit', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  it('runs the writer after the model is committed and the lock is released', async () => {
+  it('asks for the refresh after the model is committed and the lock is released', async () => {
     const changeset = await writeChangeset([CLEAN])
     const observed: { lockPresent?: boolean; modelHasNewValue?: boolean } = {}
-    const writer: ConsoleWriter = async (options) => {
-      observed.lockPresent = existsSync(join(changesDir, '.lock'))
-      const live = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
-      observed.modelHasNewValue = live.includes('Accelerate clean energy')
-      return NOOP_WRITER(options)
-    }
     const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
-      writer,
-      open: false,
+      requestRefresh: () => {
+        observed.lockPresent = existsSync(join(changesDir, '.lock'))
+        observed.modelHasNewValue = readFileSync(
+          join(knowledgeDir, 'strategy_NN.md'),
+          'utf-8',
+        ).includes('Accelerate clean energy')
+        return { regenerating: true }
+      },
     })
 
     expect(payload.status).toBe('applied')
     expect(observed).toEqual({ lockPresent: false, modelHasNewValue: true })
-    expect((payload.console as ConsoleOutcome).status).toBe('written')
+    expect(payload.console_regenerating).toBe(true)
+    expect('console' in payload).toBe(false)
     const steps = payload.next_steps as { notice: string; approve?: unknown }
     expect(steps.notice).toContain(changeset)
     expect(steps.approve).toBeUndefined()
   })
 
-  it('regenerates for partially_applied and names the conflicted change ids', async () => {
+  it('refreshes for partially_applied and names the conflicted change ids', async () => {
     const changeset = await writeChangeset([CLEAN, STALE], false)
     const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
-      writer: NOOP_WRITER,
-      open: false,
+      requestRefresh: () => ({ regenerating: true }),
     })
 
     expect(payload.status).toBe('partially_applied')
-    expect((payload.console as ConsoleOutcome).status).toBe('written')
+    expect(payload.console_regenerating).toBe(true)
     expect((payload.next_steps as { notice: string }).notice).toContain('c-02')
   })
 
-  it('keeps status applied and the applied content when the writer fails', async () => {
+  it('keeps status applied and the applied content when the refresh cannot be scheduled', async () => {
     const changeset = await writeChangeset([CLEAN])
-    const writer: ConsoleWriter = async () => {
-      throw new Error('console assets unavailable')
-    }
     const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
-      writer,
-      open: false,
+      requestRefresh: () => ({ regenerating: false, warning: 'console assets unavailable' }),
     })
 
     expect(payload.success).toBe(true)
     expect(payload.status).toBe('applied')
-    expect((payload.console as ConsoleOutcome).status).toBe('failed')
+    expect(payload.console_warning).toBe('console assets unavailable')
     const live = await readFile(join(knowledgeDir, 'strategy_NN.md'), 'utf-8')
     expect(live).toContain('Accelerate clean energy')
-    expect((payload.next_steps as { notice: string }).notice).toContain('could not be regenerated')
+    expect((payload.next_steps as { notice: string }).notice).toContain(
+      'console assets unavailable',
+    )
   })
 
   it('adds no console field when every change conflicts', async () => {
     const changeset = await writeChangeset([STALE])
     let called = false
-    const writer: ConsoleWriter = async (options) => {
-      called = true
-      return NOOP_WRITER(options)
-    }
     const payload = await applyWithConsole(root, () => applyChange(root, changeset), {
-      writer,
-      open: false,
+      requestRefresh: () => ((called = true), { regenerating: true }),
     })
 
     expect(payload.status).toBe('conflict')
-    expect(payload.console).toBeUndefined()
+    expect(payload.console_regenerating).toBeUndefined()
     expect(called).toBe(false)
   })
 
   it('adds no console field when the changeset is rejected', async () => {
-    const writer: ConsoleWriter = async () => {
-      throw new Error('must not run')
-    }
     const payload = await applyWithConsole(
       root,
       () => applyChange(root, 'changes/missing_changes_NN.md'),
-      { writer },
+      {
+        requestRefresh: () => {
+          throw new Error('must not run')
+        },
+      },
     )
     expect(payload.status).toBe('rejected')
-    expect(payload.console).toBeUndefined()
+    expect(payload.console_regenerating).toBeUndefined()
   })
 })

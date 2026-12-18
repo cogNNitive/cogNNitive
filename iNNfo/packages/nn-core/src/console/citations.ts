@@ -337,13 +337,62 @@ export function resolveCitation(
 }
 
 /**
- * Resolve a change's `evidence` into a citation entry for display. The literal tokens
- * `decision` (a human decision with no artifact) and `unknown` (an untraceable origin)
- * are not files: they yield a minimal, honest entry instead of a dangling citation.
+ * Host-supplied callback that says where a cited path is: whether the file exists and,
+ * when a recorded `move_source` chain relocated it, the path it lives at now. It never
+ * reads the file, so locating a citation costs a stat however large the source is.
  */
-export function resolveEvidenceCitation(
+export type SourceLocator = (
+  refPath: string,
+  referringPath?: string,
+) => { exists: boolean; movedTo?: string }
+
+/**
+ * Locate a single citation string with an injected SourceLocator: path, anchor and
+ * existence only. The console summary carries no source content, so no excerpt, hash or
+ * version is read; the anchor is not checked against the file (a reader resolves it on
+ * demand, e.g. with `resolve_sources`).
+ */
+export function locateCitation(
+  raw: string,
+  field: string,
+  locator: SourceLocator,
+  modelPath: string = '',
+): ResolvedCitation {
+  const ref = parseCitation(raw)
+  if (!ref) {
+    return { path: raw, exists: false, field, origin: 'document', error: 'MALFORMED' }
+  }
+  const anchor = anchorOf(ref)
+  const located = locator(ref.filePath, modelPath)
+  if (!located.exists) {
+    return {
+      path: ref.filePath,
+      anchor,
+      exists: false,
+      field,
+      origin: 'document',
+      error: 'DANGLING_FILE',
+    }
+  }
+  const currentPath = located.movedTo ?? ref.filePath
+  return {
+    path: currentPath,
+    href: currentPath,
+    anchor,
+    exists: true,
+    field,
+    origin: 'document',
+    ...(currentPath !== ref.filePath ? { movedFrom: ref.filePath } : {}),
+  }
+}
+
+/**
+ * Locate a change's `evidence` for display. The literal tokens `decision` and
+ * `unknown` are not files: they yield minimal, honest entries instead of a dangling citation.
+ */
+export function locateEvidenceCitation(
   evidence: string,
-  resolver: SourceResolver,
+  locator: SourceLocator,
   basePath: string = '',
 ): ResolvedCitation {
   const ev = String(evidence ?? '').trim()
@@ -353,7 +402,7 @@ export function resolveEvidenceCitation(
   if (ev === 'unknown') {
     return { path: 'unknown', exists: true, field: 'evidence', origin: 'document' }
   }
-  return resolveCitation(ev, 'evidence', resolver, basePath)
+  return locateCitation(ev, 'evidence', locator, basePath)
 }
 
 /**

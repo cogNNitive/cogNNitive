@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -187,6 +195,37 @@ describe('console_fresh', () => {
       expect(state['console_warning']).toContain('kaput')
     },
   )
+})
+
+describe('a failure recorded by a run-less request', () => {
+  it('rides on procedure_state until a regeneration rewrites the console', SLOW, async () => {
+    ok(await startReview())
+    const dir = join(root, '.cognnitive', 'console-refresh')
+    mkdirSync(dir, { recursive: true })
+    const done = {
+      token: 1,
+      runs: {},
+      status: 'failed',
+      error: 'apply export exploded',
+      at: new Date().toISOString(),
+    }
+    writeFileSync(join(dir, 'done.json'), JSON.stringify(done), 'utf-8')
+    const state = ok(await procedureState(root, { run: 'r1' }))
+    expect(state['console_warning']).toContain('apply export exploded')
+    // The same failure is never reported twice when the run itself is covered by it.
+    writeFileSync(
+      join(dir, 'done.json'),
+      JSON.stringify({ ...done, runs: { r1: state['seq'] } }),
+      'utf-8',
+    )
+    const covered = ok(await procedureState(root, { run: 'r1' }))
+    expect((covered['console_warning'] as string).match(/apply export exploded/g)).toHaveLength(1)
+    writeFileSync(join(dir, 'done.json'), JSON.stringify(done), 'utf-8')
+    writeFileSync(join(root, 'domaiNN_console.html'), '<html></html>', 'utf-8')
+    const later = new Date(Date.now() + 5000)
+    utimesSync(join(root, 'domaiNN_console.html'), later, later)
+    expect(ok(await procedureState(root, { run: 'r1' }))['console_warning']).toBeUndefined()
+  })
 })
 
 describe('LEGACY_EXECUTIONS_DOMAIN detail', () => {

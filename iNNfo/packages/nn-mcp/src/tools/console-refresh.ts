@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { consoleOutputPath } from '@cognnitive/nn-core'
 import { resolveConsoleModulePath } from './console-regeneration.js'
 import type { RegenerateOptions } from './console-regeneration.js'
 
@@ -78,10 +79,28 @@ function readJson<T>(path: string): T | null {
   }
 }
 
+/** Windows holds a file briefly while a reader or scanner has it open: rename retries a little. */
+const RENAME_RETRIES = 6
+const TRANSIENT_RENAME = new Set(['EPERM', 'EBUSY', 'EACCES'])
+
+function renameWithRetry(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (attempt >= RENAME_RETRIES || !code || !TRANSIENT_RENAME.has(code)) throw err
+      // Synchronous on purpose: this runs inside sync callers and the wait is tens of ms.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10 * (attempt + 1))
+    }
+  }
+}
+
 function writeJson(dir: string, name: string, value: unknown): void {
   const tmp = join(dir, `${name}.${process.pid}.tmp`)
   writeFileSync(tmp, JSON.stringify(value), 'utf-8')
-  renameSync(tmp, join(dir, name))
+  renameWithRetry(tmp, join(dir, name))
 }
 
 /** Whether `lock` names a worker that is still running. */
@@ -110,10 +129,18 @@ const [modulePath, root, debounceArg] = process.argv.slice(2)
 const debounce = Number(debounceArg)
 const dir = join(root, '.cognnitive', 'console-refresh')
 const read = (name) => { try { return JSON.parse(readFileSync(join(dir, name), 'utf8')) } catch { return null } }
-const write = (name, value) => {
+const write = async (name, value) => {
   const tmp = join(dir, name + '.' + process.pid + '.tmp')
   writeFileSync(tmp, JSON.stringify(value))
-  renameSync(tmp, join(dir, name))
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(tmp, join(dir, name))
+      return
+    } catch (err) {
+      if (attempt >= 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) throw err
+      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)))
+    }
+  }
 }
 const live = (lock) => {
   if (!lock || typeof lock.pid !== 'number' || Date.now() - lock.at > 3600000) return false
@@ -160,7 +187,7 @@ while (pending() && acquire()) {
       } catch (err) {
         outcome = { status: 'failed', error: String((err && err.message) || err) }
       }
-      write('done.json', { ...outcome, token: request.token, runs: request.runs, at: new Date().toISOString() })
+      await write('done.json', { ...outcome, token: request.token, runs: request.runs, at: new Date().toISOString() })
     }
   } finally {
     rmSync(join(dir, 'lock'), { force: true })
@@ -171,13 +198,14 @@ while (pending() && acquire()) {
 export interface RefreshOptions extends Pick<RegenerateOptions, 'env' | 'home' | 'devRoot'> {}
 
 /**
- * Record that the console must cover `run` at `seq`, and make sure a worker is regenerating it.
+ * Record that the console must be regenerated (covering `run` at `seq` when given, as a procedure
+ * step does; an apply covers no run), and make sure a worker is on it.
  * Returns at once: the regeneration is never awaited. Never throws; when the console cannot be
  * regenerated at all (no console assets, no writable state folder) it says so as `warning`.
  */
 export function requestConsoleRefresh(
   root: string,
-  covers: { run: string; seq: number },
+  covers?: { run: string; seq: number },
   opts: RefreshOptions & { debounceMs?: number } = {},
 ): RefreshRequest {
   const env = opts.env ?? process.env
@@ -195,7 +223,7 @@ export function requestConsoleRefresh(
     }
     mkdirSync(dir, { recursive: true })
     const previous = readJson<RefreshRequestFile>(join(dir, 'request.json'))
-    const runs = { ...(previous?.runs ?? {}), [covers.run]: covers.seq }
+    const runs = { ...(previous?.runs ?? {}), ...(covers ? { [covers.run]: covers.seq } : {}) }
     for (const old of Object.keys(runs).slice(0, Math.max(0, Object.keys(runs).length - MAX_RUNS)))
       delete runs[old]
     writeJson(dir, 'request.json', {
@@ -247,4 +275,67 @@ export function consoleFreshness(root: string, run: string, seq: number): Refres
     return { fresh: false, warning: retryHint(done.error ?? 'unknown error') }
   }
   return { fresh: true }
+}
+
+/**
+ * The recorded failure of the last background regeneration, while it still describes the
+ * console on disk: `done.json` says `failed` and the domain console file is older than that
+ * failure. A later successful regeneration (the worker's, or a synchronous one) rewrites the
+ * console file or `done.json`, which clears the warning without any extra state.
+ */
+export function refreshFailureWarning(root: string): string | undefined {
+  const done = readJson<RefreshDoneFile>(join(root, STATE_DIR, 'done.json'))
+  if (!done || done.status !== 'failed') return undefined
+  const failedAt = Date.parse(done.at)
+  let consoleAt = -Infinity
+  try {
+    consoleAt = statSync(join(root, consoleOutputPath('domain'))).mtimeMs
+  } catch {
+    /* no console file yet: the failure still stands */
+  }
+  if (Number.isFinite(failedAt) && consoleAt >= failedAt) return undefined
+  return retryHint(done.error ?? 'unknown error')
+}
+
+/** Whether a background worker holds the lock right now. Read it BEFORE a synchronous regeneration. */
+export function workerIsLive(root: string): boolean {
+  return lockIsLive(readJson(join(root, STATE_DIR, 'lock')))
+}
+
+/**
+ * A synchronous regeneration just ran while the background worker may have been mid-export: the
+ * worker could finish an export that started from an older state and overwrite this one. Record
+ * a run-less request so its last export covers the change that caused the synchronous
+ * regeneration. `lockWasLive` is `workerIsLive(root)` read before the regeneration: a worker
+ * that finished its older export and released the lock in between is gone by now, yet its
+ * export is what sits on disk. A no-op when no worker was live before or is live after.
+ */
+export function noteSynchronousRegeneration(
+  root: string,
+  opts: RefreshOptions = {},
+  lockWasLive = false,
+): void {
+  const env = opts.env ?? process.env
+  if (env[REFRESH_ENV] === 'off') return
+  if (!lockWasLive && !workerIsLive(root)) return
+  requestConsoleRefresh(root, undefined, opts)
+}
+
+/**
+ * A synchronous regeneration succeeded (`written` or `unchanged`): a failure the worker recorded
+ * earlier no longer describes the console. `written` already clears the warning by rewriting the
+ * console file; `unchanged` rewrites nothing, so `done.json` takes that outcome (token and runs
+ * kept, fresh `at`) and the warning goes away. Never throws; any other status leaves it be.
+ */
+export function settleRecordedFailure(root: string, status: string | undefined): void {
+  if (status !== 'written' && status !== 'unchanged') return
+  const dir = join(root, STATE_DIR)
+  try {
+    const done = readJson<RefreshDoneFile>(join(dir, 'done.json'))
+    if (!done || done.status !== 'failed') return
+    const { error: _error, ...rest } = done
+    writeJson(dir, 'done.json', { ...rest, status, at: new Date().toISOString() })
+  } catch {
+    /* the warning simply stays until the next regeneration */
+  }
 }
