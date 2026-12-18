@@ -2,6 +2,7 @@ import { describe, it, before, after, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, mkdir, writeFile, readFile, readdir, cp, utimes } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import fsSync from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -1381,7 +1382,8 @@ scenarioMonths:: 12
         'source index embedded on the element',
       )
       assert.equal(el.citations.sources[0].path, 'sources/brief.md')
-      assert.ok(el.citations.sources[0].excerpt.includes('Enterprise context'))
+      assert.equal(el.citations.sources[0].exists, true)
+      assert.equal('excerpt' in el.citations.sources[0], false, 'no source content ships')
       const cited = slot.meta.models.find((m) => m.filePath === 'models/cited_V_1-0-0_NN.md')
       assert.deepEqual(
         cited.sources,
@@ -1390,27 +1392,62 @@ scenarioMonths:: 12
       )
     })
 
-    it('links a source above the excerpt threshold instead of embedding its full body', async () => {
+    it('the export reads no cited source: citations are path, anchor and existence', async () => {
       await mkdir(join(tempDir, 'sources'), { recursive: true })
-      const longBody = 'A'.repeat(1200)
+      const SECRET = 'ROW-BODY-MARKER-4242'
+      const csv = join(tempDir, 'sources', 'data.csv')
+      await writeFile(csv, `id,note\nrow-1,${SECRET}\n`, 'utf8')
       await writeFile(
-        join(tempDir, 'sources', 'long.md'),
-        `# Long\n\n## Section\n${longBody}\n`,
-        'utf8',
-      )
-      await writeFile(
-        join(tempDir, 'models', 'longref_V_1-0-0_NN.md'),
-        `---\ntitle: "LongRef"\nknowledge_version: "V_1-0-0"\nlevel: 3\n---\n\n# NN Concept\n## NN Concept: Big\n  slug:: big\n  sources:: "sources/long.md#section"\n`,
+        join(tempDir, 'models', 'csvref_V_1-0-0_NN.md'),
+        `---\ntitle: "CsvRef"\nknowledge_version: "V_1-0-0"\nlevel: 3\n---\n\n# NN Concept\n## NN Concept: Big\n  slug:: big\n  sources:: "sources/data.csv@row-1"\n`,
         'utf-8',
       )
-      assert.equal((await runCli([tempDir, '--domain'])).code, 0)
-      const html = withDecodedModel(await readFile(domainFile(), 'utf-8'))
-      const slot = modelOf(await readFile(domainFile(), 'utf-8'))
-      const cite = slot.elements.find((e) => e.slug === 'big').citations.sources[0]
-      assert.equal(cite.truncated, true, 'a heavy source is truncated')
-      assert.equal(cite.excerpt.length, 500, 'the excerpt is capped, not the whole body')
-      assert.equal(html.includes(longBody), false, 'the full source body is never embedded')
-      assert.ok(html.includes('A'.repeat(400)), 'only the capped excerpt is embedded')
+      await mkdir(join(tempDir, 'changes'), { recursive: true })
+      await writeFile(
+        join(tempDir, 'changes', 'a_reviewer_1_changes_NN.md'),
+        `---\nspec_version: "V_0-4-0"\nlevel: 3\nparent_spec:\n  name: changes\n  url: "https://example.test/changes/spec_NN.md"\nblueprint_version: "V_0-2-0"\nstatus: applied\ntitle: "A"\n---\n\n# NN Change\n\n## NN Change: c-01\nop:: comment\ntarget:: Business Model@enterprise&tagline\nnotes:: "note"\nevidence:: sources/data.csv@row-1\n`,
+        'utf-8',
+      )
+      const readPaths = []
+      const realRead = fsSync.readFileSync
+      fsSync.readFileSync = function (path, ...rest) {
+        readPaths.push({ path: String(path), stack: new Error('read').stack })
+        return realRead.call(this, path, ...rest)
+      }
+      let res
+      try {
+        res = await runCli([tempDir, '--domain'])
+      } finally {
+        fsSync.readFileSync = realRead
+      }
+      assert.equal(res.code, 0, res.stderr)
+      // The Files inventory (readLineageSnapshot) reads every file under sources/ for its
+      // own view; that is not a citation path and is out of this requirement.
+      assert.deepEqual(
+        readPaths
+          .filter((r) => r.path.replace(/\\/g, '/').endsWith('sources/data.csv'))
+          .filter((r) => !r.stack.includes('readLineageSnapshot'))
+          .map((r) => r.stack),
+        [],
+        'no citation path reads the cited CSV',
+      )
+      const raw = await readFile(domainFile(), 'utf-8')
+      const slot = modelOf(raw)
+      const cites = [
+        slot.elements.find((e) => e.slug === 'big').citations.sources[0],
+        ...slot.elements
+          .filter((e) => e.concept === 'Change')
+          .map((e) => e.citations?.evidence?.[0]),
+      ]
+      assert.equal(cites.length, 2, 'the element citation and the change evidence both resolve')
+      for (const cite of cites) {
+        assert.equal(JSON.stringify(cite).includes(SECRET), false, 'no cell of the source ships')
+        assert.equal(cite.path, 'sources/data.csv')
+        assert.equal(cite.anchor, 'row-1')
+        assert.equal(cite.exists, true)
+        for (const key of ['excerpt', 'truncated', 'sha256', 'version'])
+          assert.equal(key in cite, false, `no ${key}`)
+      }
     })
 
     it('fails an oversized export through the size budget and writes no artifact', async () => {

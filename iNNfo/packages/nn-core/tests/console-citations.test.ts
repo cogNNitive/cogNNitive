@@ -133,7 +133,7 @@ precio_source:: sources/import/pricing.md#rates
     const payload = buildConsolePayload({
       content: markdown,
       schema: mockSchema,
-      resolver: mockResolver,
+      locator: mockResolver,
     })
 
     expect(payload.model.meta.citationsResolvedAt).toBeDefined()

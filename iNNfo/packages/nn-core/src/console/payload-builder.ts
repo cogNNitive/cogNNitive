@@ -9,8 +9,8 @@ import { natureOfBlueprint } from '../schema/nature.js'
 import type { BlueprintRole } from '../schema/nature.js'
 import type { BlueprintStructure } from '../schema/nature.js'
 import { coreBlueprintKey, displayStem, parentSpecNameOf } from '../naming/contract.js'
-import type { SourceResolver } from '../index.js'
-import { resolveCitation, groupCitationsByField, citationFieldsFor } from './citations.js'
+import { locateCitation, groupCitationsByField, citationFieldsFor } from './citations.js'
+import type { SourceLocator } from './citations.js'
 import type { ResolvedCitation } from './citations.js'
 import { canonicalJsonStringify, computeElementHash } from './element-hash.js'
 import { buildConsoleSchemaSlot } from './slot.js'
@@ -184,7 +184,8 @@ export interface BuildConsolePayloadOptions {
    */
   modelId?: string
   schema?: any
-  resolver?: SourceResolver
+  /** Where a cited file is (existence only): the summary never reads source content. */
+  locator?: SourceLocator
   changesets?: ChangesetRecord[]
   /** The change log of `changesets`, when the caller already built it (it is never rebuilt per model). */
   changeLog?: ChangeLog
@@ -264,7 +265,7 @@ function standaloneModelId(filePath?: string, fallbackTitle?: string): string {
  * Builds the canonical 2-slot console payload (schema + model).
  */
 export function buildConsolePayload(options: BuildConsolePayloadOptions): ConsolePayload {
-  const { content, path: modelPath, schema: inputSchema, resolver, changesets, generated } = options
+  const { content, path: modelPath, schema: inputSchema, locator, changesets, generated } = options
   const rawSha256 = computeSha256(content)
   const parsed = parseKnowledge(content)
   const fm = (parsed.frontmatter || parseFrontmatter(content) || {}) as Record<string, any>
@@ -483,13 +484,13 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
     }
 
     // Citations
-    if (resolver) {
+    if (locator) {
       const citationFields = citationFieldsFor(elem.concept, rawFields, inputSchema)
       const flatCitations: ResolvedCitation[] = []
       for (const fieldName of citationFields) {
         const val = rawFields[fieldName]
         for (const raw of splitSourceFieldValue(val)) {
-          flatCitations.push(resolveCitation(raw, fieldName, resolver, modelPath || ''))
+          flatCitations.push(locateCitation(raw, fieldName, locator, modelPath || ''))
         }
       }
       if (flatCitations.length > 0) {

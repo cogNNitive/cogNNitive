@@ -180,7 +180,7 @@ slug:: kickoff
     const payload = buildConsolePayload({
       content: sampleMarkdown,
       path: 'kNNowledge/biz/Ghostbusters_NN.md',
-      resolver: mockResolver,
+      locator: mockResolver,
     })
 
     const mission = payload.model.elements[0]

@@ -3210,8 +3210,9 @@ export async function writeConsole(opts = {}) {
   // Knowledge as its landing page.
   if (wholeDomain) config.defaultView = 'domain'
 
-  const resolver = payloadHelper.createFsSourceResolver
-    ? payloadHelper.createFsSourceResolver(root)
+  // One locator per export: citations are located (path, anchor, existence), never read.
+  const locator = payloadHelper.createFsSourceLocator
+    ? payloadHelper.createFsSourceLocator(root)
     : undefined
 
   // Single shared schema path (nn-core) — the same helper the console payload
@@ -3360,7 +3361,7 @@ export async function writeConsole(opts = {}) {
     const payload = payloadHelper.buildConsolePayload({
       content: m.content,
       path: relPath,
-      resolver,
+      locator,
       changesets: payloadChangesets,
       changeLog,
       schema: modelSchemaResolution.schema,
@@ -3668,9 +3669,9 @@ export async function writeConsole(opts = {}) {
         // Resolve `evidence` (a citation) so the display shows the value plus the
         // clickable citation icon through the standard field renderer.
         const citations = {}
-        if (c.evidence && resolver && payloadHelper.resolveEvidenceCitation) {
+        if (c.evidence && locator && payloadHelper.locateEvidenceCitation) {
           citations.evidence = [
-            payloadHelper.resolveEvidenceCitation(c.evidence, resolver, `changes/${batch}.md`),
+            payloadHelper.locateEvidenceCitation(c.evidence, locator, `changes/${batch}.md`),
           ]
         }
         allElements.push({
