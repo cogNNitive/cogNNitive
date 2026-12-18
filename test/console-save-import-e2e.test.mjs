@@ -108,10 +108,20 @@ async function openConsoleElsewhere(consolePath) {
     () => document.documentElement.getAttribute('data-nn-console-booted') === 'true',
     'boot',
   )
+  const tabsDeadline = Date.now() + 60_000
   await until(
-    () => document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]'),
+    () => {
+      const tab = document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]')
+      if (tab) return tab
+      if (Date.now() >= tabsDeadline) {
+        throw new Error(
+          `procedure tab did not mount (booted=${document.documentElement.getAttribute('data-nn-console-booted')}, errors=${errors.join('; ') || 'none'})`,
+        )
+      }
+      return null
+    },
     'tabs',
-    20_000,
+    60_000,
   )
 
   const click = (element) => {

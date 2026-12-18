@@ -29,7 +29,8 @@ export async function openSession({ procedures = {}, blueprints = [] } = {}) {
       server.stdin.end()
       await closed
     }
-    await rm(domain, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await rm(domain, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 })
   }
   try {
     await mkdir(join(domain, 'procedures'))
