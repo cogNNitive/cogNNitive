@@ -191,7 +191,9 @@ describe('resuming the same private run', SLOW, () => {
       expect.objectContaining({ run: 'r1', request: 'q-001', status: 'done' }),
     ])
 
-    // The domaiNN regenerated its console: it already carries the run where it now stands.
+    // The import hands the regeneration to a background worker (off in tests): regenerate the
+    // console in place so it carries the run where it now stands.
+    await dispatchTool('regenerate_console', { domain: root })
     const consolePath = join(root, 'domaiNN_console.html')
     const html = await readFile(consolePath, 'utf-8')
     const graphs = (await consoleModule()).readConsoleModel(html)!['procedureGraphs'] as Json[]
