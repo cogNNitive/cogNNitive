@@ -480,6 +480,21 @@ describe('import_console', SLOW, () => {
     )
   })
 
+  it('starts a requested run under the run and step that called it', async () => {
+    const file = await savedConsole([runStartDraft({ caller: 'r1@draft' })])
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res.runs_started).toEqual([expect.objectContaining({ run: 'r2', ok: true })])
+    expect(ok(await procedureState(root, { run: 'r2' })).caller).toBe('r1@draft')
+  })
+
+  it('refuses a run request whose caller is not a run@step address, writing nothing', async () => {
+    const file = await savedConsole([runStartDraft({ caller: 'r1' })])
+    const before = await snapshot(root)
+    const res = await importConsole(root, { path: file, apply: true, consume: true })
+    expect(res).toMatchObject({ ok: false, code: 'INVALID_DRAFT' })
+    expect(await snapshot(root)).toEqual(before)
+  })
+
   it('reports a request whose step moved since it was made as stale', async () => {
     const file = await savedConsole([])
     const seq = await runSeq('r1')
@@ -728,6 +743,17 @@ describe('run requests carried by a changeset', () => {
     })
     expect(out[0]!['params']).toEqual({ folder: 'sources' })
     expect(out[1]).toMatchObject({ kind: 'run_handoff', run: 'intake-0', choice: 'agent' })
+  })
+
+  it('reads the caller of a run start from its block', () => {
+    const md = [
+      '## NN Run Request: fb-001',
+      'kind:: run_start',
+      'procedure:: review',
+      'run:: child-1',
+      'caller:: parent-1@call-step',
+    ].join(String.fromCharCode(10))
+    expect(runRequestsOfChangeset(md)[0]).toMatchObject({ caller: 'parent-1@call-step' })
   })
 
   it('ignores a changeset with no run request block', () => {
