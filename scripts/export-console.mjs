@@ -375,7 +375,6 @@ const CLI_FLAGS = [
   '--filter <pattern>',
   '--no-open',
   '--no-files',
-  '--no-changes',
   '--no-origin',
 ]
 const KNOWN_FLAG_NAMES = CLI_FLAGS.map((flag) => flag.split(' ')[0])
@@ -415,7 +414,6 @@ function parseArgs(argv) {
     model: null,
     open: true,
     files: true,
-    changes: true,
     origin: true,
     errors: [],
   }
@@ -455,8 +453,6 @@ function parseArgs(argv) {
       args.open = false
     } else if (a === '--no-files') {
       args.files = false
-    } else if (a === '--no-changes') {
-      args.changes = false
     } else if (a === '--no-origin') {
       args.origin = false
     } else if (a.startsWith('-')) {
@@ -902,7 +898,7 @@ async function domainConsoleStaleness(models, rootDir) {
   if (!Array.isArray(embedded)) return 'models'
   // The synthetic changes summary is not a model document: it is compared by the hash of
   // the changeset records it was built from, so a changeset that touches no model still
-  // makes the page stale. A page that omitted its changes (--no-changes or over budget)
+  // makes the page stale. A page that omitted its changes (over the size limit)
   // never carried them, so there is nothing to compare.
   if (!embeddedMeta.changesOmitted) {
     const summary = embedded.find((e) => e && e.filePath === CHANGES_SUMMARY_FILE_PATH)
@@ -2564,7 +2560,6 @@ const SNIPPET_TOTAL_BUDGET = 2 * 1024 * 1024
 // under this budget; above it the console omits the history and shows a notice
 // with a copyable agent prompt.
 const CHANGES_EMBED_MAX_BYTES = 20 * 1024 * 1024
-const CHANGES_EMBED_MAX_COUNT = 5000
 
 function injectChangesNotice(html, info) {
   const prompt = `This domain's console omits its change history because it is too large to embed (${info.count} changes, ${Math.round(info.bytes / 1e6)} MB). Use the agent to read the lineage and the change history for this domain (check_domain, read_lineage, query_units) and answer this: `
@@ -3105,10 +3100,7 @@ export async function writeConsole(opts = {}) {
     (n, cs) => n + (Array.isArray(cs.changes) ? cs.changes.length : 0),
     0,
   )
-  const omitChanges =
-    opts.changes === false ||
-    changesBytes > CHANGES_EMBED_MAX_BYTES ||
-    changeCount > CHANGES_EMBED_MAX_COUNT
+  const omitChanges = changesBytes > CHANGES_EMBED_MAX_BYTES
   // The ledger the payload embeds, sorted ONCE, newest first: an element's `changeRefs`
   // are positions into this array, so it is never reordered after the payload is built.
   const payloadChangesets = omitChanges
@@ -4728,7 +4720,6 @@ async function runMain(argv, options = {}) {
     open: args.open,
     launcher: args.launcher,
     files: args.files,
-    changes: args.changes,
     origin: args.origin,
     models,
     log: out.out,
