@@ -22,7 +22,7 @@ describe('console shell actions', () => {
     const MENU = [
       {
         key: 'send',
-        label: 'Send',
+        label: 'Copy changes',
         icon: ICON,
         help: 'Write this console as the one file the agent imports.',
         disabled: false,
@@ -33,12 +33,12 @@ describe('console shell actions', () => {
         icon: ICON,
         help: 'Fallback when the file cannot be attached.',
       },
-      { key: 'review', label: 'Review what you send · 2', icon: ICON, help: 'Read-only list.' },
+      { key: 'review', label: 'Review what you copy · 2', icon: ICON, help: 'Read-only list.' },
     ]
 
     it('is ONE control: the header carries no second button', () => {
       const group = UI.TopBarActions(
-        { draftsCount: 2, sendLabel: 'Send 2 changes', menuItems: MENU },
+        { draftsCount: 2, sendLabel: 'Copy 2 changes', menuItems: MENU },
         { doc, onSelect: () => {} },
       )
       const inline = group.querySelector('.nn-navbar-actions-inner')
@@ -48,7 +48,7 @@ describe('console shell actions', () => {
       assert.equal(group.querySelectorAll('[data-nn="export-menu"]').length, 1)
 
       const trigger = group.querySelector('[data-nn="export-menu"]')
-      assert.match(trigger.textContent, /Send 2 changes/, 'the label states what is pending')
+      assert.match(trigger.textContent, /Copy 2 changes/, 'the label states what is pending')
       assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
       assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'it starts closed')
     })
@@ -125,7 +125,9 @@ describe('console shell actions', () => {
       const group = UI.TopBarActions(
         {
           draftsCount: 0,
-          menuItems: [{ key: 'send', label: 'Send', help: 'Nothing is pending.', disabled: true }],
+          menuItems: [
+            { key: 'send', label: 'Copy changes', help: 'Nothing is pending.', disabled: true },
+          ],
         },
         { doc, onSelect: (key) => calls.push(key) },
       )
@@ -135,7 +137,7 @@ describe('console shell actions', () => {
 
     it('reveals nothing on hover: the menu is the only detail surface', () => {
       const group = UI.TopBarActions(
-        { draftsCount: 2, sendLabel: 'Send 1 change + 1 action', menuItems: MENU },
+        { draftsCount: 2, sendLabel: 'Copy 1 change + 1 action', menuItems: MENU },
         { doc },
       )
       const trigger = group.querySelector('[data-nn="export-menu"]')
@@ -157,7 +159,7 @@ describe('console shell actions', () => {
       const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
       const trigger = group.querySelector('[data-nn="export-menu"]')
       assert.equal(trigger.disabled, false, 'the control is not disabled by an empty pending set')
-      assert.match(trigger.textContent, /Nothing to send/)
+      assert.match(trigger.textContent, /Nothing to copy/)
     })
   })
 

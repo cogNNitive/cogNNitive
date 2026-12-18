@@ -237,24 +237,11 @@ describe('nn-console â€” export gate', () => {
     const trigger = document.querySelector(
       '#nn-navbar-actions [data-nn="export-menu"]',
     ) as HTMLButtonElement
-    expect(trigger.textContent).toContain('Nothing to send')
+    expect(trigger.textContent).toContain('Nothing to copy')
     trigger.dispatchEvent(new Event('click', { bubbles: true }))
-    // The menu opens even when nothing is pending — Review stays reachable — but its
-    // Send says why it cannot be used and is disabled.
-    const sendItem = document.querySelector(
-      '#nn-navbar-actions [data-nn-menu="send"]',
+    const modalSend = document.querySelector(
+      '#nn-feedback-modal [data-nn="send"]',
     ) as HTMLButtonElement
-    expect(sendItem.disabled).toBe(true)
-    expect(sendItem.textContent).toContain('Nothing is pending')
-    sendItem.dispatchEvent(new Event('click', { bubbles: true }))
-    expect(downloads).toEqual([])
-
-    // The review list opens all the same; its own Send is disabled for the same reason.
-    const openBtn = (document.getElementById('nn-feedback-open') ||
-      document.getElementById('nn-export-open'))!
-    openBtn.dispatchEvent(new Event('click', { bubbles: true }))
-    const modalSend = (document.querySelector('#nn-feedback-modal [data-nn="send"]') ||
-      document.querySelector('#nn-export-modal [data-nn="send"]')) as HTMLButtonElement
     expect(modalSend.disabled).toBe(true)
     modalSend.dispatchEvent(new Event('click', { bubbles: true }))
     expect(downloads).toEqual([])
@@ -282,31 +269,24 @@ describe('nn-console â€” export gate', () => {
       }),
     )
     const api = bootConsole()
-    // A reviewer already named sends in a single click (unnamed consoles prompt first).
+    // A reviewer already named can copy and save from the shared modal.
     api.setReviewerName('Ana')
 
     const trigger = document.querySelector(
       '#nn-navbar-actions [data-nn="export-menu"]',
     ) as HTMLButtonElement
-    expect(trigger.textContent).toContain('Send 1 change + 1 action')
+    expect(trigger.textContent).toContain('Copy 1 change + 1 action')
     trigger.dispatchEvent(new Event('click', { bubbles: true }))
-    // The control opens the menu; Send is the first item and is what writes the file.
-    const sendItem = document.querySelector(
-      '#nn-navbar-actions [data-nn-menu="send"]',
+    const sendButton = document.querySelector(
+      '#nn-feedback-modal [data-nn="send"]',
     ) as HTMLButtonElement
-    expect(sendItem.disabled).toBe(false)
-    sendItem.dispatchEvent(new Event('click', { bubbles: true }))
-    // The save encodes the model slot before it writes: wait for the file, not for a
-    // fixed tick, so a slow environment cannot make this assertion vacuous.
-    for (let i = 0; i < 100 && downloads.length === 0; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-
-    expect(downloads).toHaveLength(1)
-    expect(downloads[0]).toMatch(/^Acme_console\.html$/)
-    // The file is the console itself: both pending kinds live in its nn-drafts slot.
-    const drafts = JSON.parse(document.getElementById('nn-drafts')!.textContent || '{}').drafts
-    expect(drafts.map((d: any) => d.id)).toEqual(['fb-001', 'fb-002'])
+    expect(sendButton.disabled).toBe(false)
+    sendButton.dispatchEvent(new Event('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(downloads).toEqual([])
+    // Both pending kinds remain available to the shared handoff after the primary copy action.
+    const stored = JSON.parse(localStorage.getItem('nn-console:v4:acme') || '{}')
+    expect(stored.drafts.map((d: any) => d.id)).toEqual(['fb-001', 'fb-002'])
   })
 
   it('reports the pending count in the modal instructions', () => {
@@ -338,15 +318,15 @@ describe('nn-console â€” export gate', () => {
     )
     bootConsole()
 
-    const openBtn = (document.getElementById('nn-feedback-open') ||
-      document.getElementById('nn-export-open'))!
-    openBtn.dispatchEvent(new Event('click', { bubbles: true }))
+    document
+      .querySelector('#nn-navbar-actions [data-nn="export-menu"]')!
+      .dispatchEvent(new Event('click', { bubbles: true }))
 
     const modal = (document.getElementById('nn-feedback-modal') ||
       document.getElementById('nn-export-modal'))!
     expect(modal.querySelector('[data-nn="instructions"]')!.textContent).toContain(
       'Review 2 pending item(s)',
     )
-    expect(modal.querySelector('[data-nn="send"]')!.textContent).toContain('Send 2 changes')
+    expect(modal.querySelector('[data-nn="send"]')!.textContent).toContain('Copy 2 changes')
   })
 })

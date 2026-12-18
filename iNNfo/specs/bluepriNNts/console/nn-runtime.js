@@ -9762,7 +9762,7 @@
           var on = current.sub === tabDef.id
           var btn = el(
             'button',
-            'nn-view-tab nn-explorer-subtab' + (on ? ' active' : ''),
+            'nn-view-tab nn-view-subtab nn-explorer-subtab' + (on ? ' active' : ''),
             tabDef.label,
           )
           btn.type = 'button'
@@ -14088,7 +14088,7 @@
       ;[
         'Add a document of the users bluepriNNt to this domaiNN (kNNNowledge/users_NN.md) with one User element per person.',
         'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
-        'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the console shows initials.',
+        'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
         'Export the console again to see the users here and pick one in the top bar.',
       ].forEach(function (line) {
         how.appendChild(el('li', null, line))
@@ -15278,19 +15278,32 @@
     modal.setAttribute('aria-label', 'Changes')
     modal.innerHTML =
       '<header class="nn-export-head">' +
-      '<h2>Review what you send</h2>' +
+      '<h2>Copy changes</h2>' +
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
       '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
       '</header>' +
-      '<div class="nn-export-body">' +
-      '<p class="nn-export-flow">' +
-      UI.COPY.exportFlow +
-      '</p>' +
-      '<div class="nn-export-field">' +
-      '<label class="nn-edit-field-label" for="nn-export-identifier">Author / Reviewer identifier</label>' +
-      '<input id="nn-export-identifier" class="nn-edit-input" data-nn="identifier" type="text" placeholder="e.g. round-2" />' +
+      '<div class="nn-export-tabs" role="tablist" aria-label="Copy and review">' +
+      '<button class="nn-export-tab" id="nn-export-tab-send" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="send" aria-controls="nn-export-panel-send">Copy</button>' +
+      '<button class="nn-export-tab" id="nn-export-tab-review" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="review" aria-controls="nn-export-panel-review">Review what you copy</button>' +
       '</div>' +
-      '<p>Everything listed here leaves in ONE file: this console, with your pending changes and run requests inside it. Send writes that file; attach it to your reply. Nothing is applied until the agent imports it.</p>' +
+      '<div class="nn-export-body">' +
+      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
+      '<div data-nn="handoff-context-slot"></div>' +
+      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
+      '<p class="nn-export-flow">' + UI.COPY.exportFlow + '</p>' +
+      '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
+      '<p>Click the button below to copy your changes and save this console file. Paste the copied changes into your AI agent and attach the saved file so it can apply them.</p>' +
+      '<details class="nn-export-more-options">' +
+      '<summary>Other ways to hand off</summary>' +
+      '<div class="nn-export-more-actions">' +
+      '<button class="nn-export-btn" type="button" data-nn-export-option="copy-changeset">Copy changeset</button>' +
+      '<button class="nn-export-btn" type="button" data-nn-export-option="download-changeset">Download changeset .md</button>' +
+      '<button class="nn-export-btn" type="button" data-nn-export-option="save-to-changes">Save Changes</button>' +
+      '<button class="nn-export-btn" type="button" data-nn-export-option="copy-agent-prompt">Copy prompt</button>' +
+      '</div>' +
+      '</details>' +
+      '</section>' +
+      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" aria-labelledby="nn-export-tab-review" data-nn="export-panel">' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -15302,16 +15315,26 @@
       '<h4>Agent prompt</h4>' +
       '<pre data-nn="agent-prompt"></pre>' +
       '</details>' +
+      '</section>' +
       '</div>' +
       '<footer class="nn-export-actions">' +
-      '<button class="nn-export-btn nn-export-inspect-btn" data-nn="inspect-drafts" type="button" style="display: none;">Inspect affected elements in Knowledge</button>' +
+      '<button class="nn-export-btn nn-export-inspect-btn" data-nn="inspect-drafts" type="button" style="display: none;">Review changes</button>' +
+      '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
-      '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Write this console, with everything pending, as the one file the agent imports">' +
-      '<span data-nn="send-label">Nothing to send</span>' +
+      '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Copy the pending changes and save this console file to attach to your AI agent">' +
+      '<span data-nn="send-label">Copy changes</span>' +
       '</button>' +
-      '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
       '</footer>'
+
+    var reviewerSlot = modal.querySelector('[data-nn="reviewer-slot"]')
+    var reviewerChip = buildReviewerChip(active)
+    var reviewerInput = reviewerChip && reviewerChip.querySelector('input')
+    if (reviewerSlot && reviewerChip && reviewerInput) {
+      reviewerInput.id = 'nn-export-identifier'
+      reviewerInput.setAttribute('data-nn', 'identifier')
+      reviewerSlot.appendChild(reviewerChip)
+    }
 
     var inspectDraftsBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectDraftsBtn) {
@@ -15540,13 +15563,13 @@
     return 'change ' + address + (field ? '&' + field : '')
   }
 
-  /** "Send 2 changes + 1 action" — the label of the one export action. */
+  /** "Copy 2 changes + 1 action" — the label of the one export action. */
   function pendingSendLabel(changes, actions) {
-    if (!changes && !actions) return 'Nothing to send'
+    if (!changes && !actions) return 'Nothing to copy'
     var parts = []
     if (changes) parts.push(changes + (changes === 1 ? ' change' : ' changes'))
     if (actions) parts.push(actions + (actions === 1 ? ' action' : ' actions'))
-    return 'Send ' + parts.join(' + ')
+    return 'Copy ' + parts.join(' + ')
   }
 
   /**
@@ -17667,9 +17690,9 @@
       },
       {
         key: 'review',
-        label: 'Review what you send · ' + summary.total,
+        label: 'Review what you copy · ' + summary.total,
         icon: menuIconSvg('review'),
-        help: 'Read-only list of what will be sent, with per-item discard and the generated change document.',
+        help: 'Read-only list of what will be copied, with per-item discard and the generated change document.',
         disabled: false,
       },
     ]
@@ -18113,10 +18136,7 @@
             downloadPendingChangeset(active, state, { identifier: getReviewerName() })
         },
         onOpenModal: function () {
-          var win = active.defaultView || (typeof window !== 'undefined' ? window : null)
-          var st = (win && win.nnProcedureStepper) || (typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null)
-          if (st && typeof st.openSendHandoff === 'function') return st.openSendHandoff(active, win)
-          return null
+          return openExportModal(active, state, { startTab: 'send' })
         },
       },
     )
@@ -18147,6 +18167,26 @@
       }
       target.appendChild(actionsEl)
     }
+    var exportOptions = active.querySelector('#nn-feedback-modal .nn-export-more-actions')
+    if (exportOptions) {
+      var previousSection = exportOptions.querySelector('[data-nn="save-section"]')
+      if (previousSection) {
+        var previousSave = previousSection.querySelector('[data-nn-export-option="save-to-changes"]')
+        if (previousSave) exportOptions.insertBefore(previousSave, previousSection)
+        previousSection.remove()
+      }
+      var saveItem = exportOptions.querySelector('[data-nn-export-option="save-to-changes"]')
+      var folderPanel = buildFolderPanel(active, state)
+      if (folderPanel && saveItem) {
+        folderPanel.classList.add('nn-actions-menu-folder')
+        var section = active.createElement('div')
+        section.className = 'nn-actions-menu-section'
+        section.setAttribute('data-nn', 'save-section')
+        exportOptions.insertBefore(section, saveItem)
+        section.appendChild(saveItem)
+        section.appendChild(folderPanel)
+      }
+    }
     // The one Changes entry keeps its id: it is the menu's read-only review link, not a
     // second export control beside the action.
     var reviewItem = target.querySelector('[data-nn-menu="review"]')
@@ -18154,7 +18194,12 @@
       reviewItem.id = 'nn-feedback-open'
       reviewItem.setAttribute('data-nn-bound', '1')
     }
-    if (newElementButton) target.appendChild(newElementButton)
+    // Keep creation actions in the application header; moving this button into the
+    // export dialog makes it look like part of the send/review workflow.
+    if (newElementButton && newElementButton.parentNode !== target) {
+      var navbar = active.querySelector('.nn-navbar')
+      if (navbar) navbar.appendChild(newElementButton)
+    }
     applyUnsentSignal(active, summary.total)
     return target
   }
@@ -18267,6 +18312,8 @@
       badge.textContent = drafts.length + ' unsent'
       badge.style.display = drafts.length ? '' : 'none'
     }
+    var reviewTab = modal.querySelector('[data-nn-tab-value="review"]')
+    if (reviewTab) reviewTab.textContent = 'Review what you copy · ' + drafts.length
     var countLabel = modal.querySelector('[data-nn="draft-count"]')
     if (countLabel) {
       countLabel.textContent = drafts.length
@@ -18344,14 +18391,33 @@
     }
   }
 
-  function openExportModal(doc, state) {
+  function openExportModal(doc, state, options) {
+    var opts = options || {}
+    state = state || (doc && doc.__nnConsoleState) || activeState || null
     var modal = doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
     if (!modal) {
       sendPending(doc, state)
       return
     }
+    var statusMessage = modal.querySelector('[data-nn="copy-success"]')
+    if (statusMessage) statusMessage.hidden = true
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
     var agentPrompt = modal.querySelector('[data-nn="agent-prompt"]')
+    var handoffContext = modal.querySelector('[data-nn="handoff-context"]')
+    if (opts.handoffLead) {
+      if (!handoffContext) {
+        handoffContext = doc.createElement('p')
+        handoffContext.className = 'nn-export-handoff-context'
+        handoffContext.setAttribute('data-nn', 'handoff-context')
+        var contextSlot = modal.querySelector('[data-nn="handoff-context-slot"]')
+        if (contextSlot) contextSlot.appendChild(handoffContext)
+      }
+      handoffContext.textContent = opts.handoffLead
+      handoffContext.hidden = false
+    } else if (handoffContext) {
+      handoffContext.hidden = true
+      handoffContext.textContent = ''
+    }
 
     // One held exported_at per modal opening, so download and copy emit
     // byte-identical JSON.
@@ -18368,6 +18434,50 @@
     }
 
     updateExportPreview(doc, state)
+
+    function selectExportTab(value) {
+      var tabs = modal.querySelectorAll('[data-nn="export-tab"]')
+      var panels = modal.querySelectorAll('[data-nn="export-panel"]')
+      tabs.forEach(function (tab) {
+        var selected = tab.getAttribute('data-nn-tab-value') === value
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false')
+        tab.tabIndex = selected ? 0 : -1
+      })
+      panels.forEach(function (panel) {
+        var selected = panel.id === 'nn-export-panel-' + value
+        panel.hidden = !selected
+      })
+    }
+    var exportTabs = modal.querySelectorAll('[data-nn="export-tab"]')
+    exportTabs.forEach(function (tab) {
+      if (tab.getAttribute('data-nn-bound')) return
+      tab.setAttribute('data-nn-bound', '1')
+      tab.addEventListener('click', function () {
+        selectExportTab(tab.getAttribute('data-nn-tab-value'))
+      })
+      tab.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return
+        ev.preventDefault()
+        var next = tab.getAttribute('data-nn-tab-value') === 'send' ? 'review' : 'send'
+        selectExportTab(next)
+        var nextTab = modal.querySelector('[data-nn-tab-value="' + next + '"]')
+        if (nextTab) nextTab.focus()
+      })
+    })
+    selectExportTab(opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
+    modal.querySelectorAll('[data-nn-export-option]').forEach(function (button) {
+      if (button.getAttribute('data-nn-bound')) return
+      button.setAttribute('data-nn-bound', '1')
+      button.addEventListener('click', function () {
+        var option = button.getAttribute('data-nn-export-option')
+        if (option === 'copy-changeset')
+          copyPendingChangeset(doc, state, { identifier: getReviewerName() })
+        else if (option === 'download-changeset')
+          downloadPendingChangeset(doc, state, { identifier: getReviewerName() })
+        else if (option === 'save-to-changes') saveChangesToDomain(doc, state)
+        else if (option === 'copy-agent-prompt') copyAgentPrompt(doc, state)
+      })
+    })
 
     function closeModal() {
       if (typeof modal.close === 'function') {
@@ -18422,13 +18532,40 @@
         // change document, so a blank field never blocks the send.
         if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
           setReviewerName(identifier)
-        Promise.resolve(sendPending(doc, state)).then(function (res) {
+        closeModal()
+        Promise.resolve(
+          copyPendingChangeset(doc, state, {
+            identifier: identifier || getReviewerName(),
+            onStatus: function (message) {
+              var status = modal.querySelector('[data-nn="copy-success"]')
+              if (!status) return
+              status.textContent = message
+              status.hidden = !/^Copied/.test(message)
+              status.setAttribute('data-nn-copy-ok', /^Copied/.test(message) ? 'true' : 'false')
+            },
+          }),
+        ).then(function (res) {
           if (res && res.ok) {
-            if (typeof modal.close === 'function') modal.close()
-            else modal.removeAttribute('open')
+            saveSnapshot(doc, state)
           }
         })
       })
+    }
+    // Prepare the clipboard when the modal opens so the user can paste directly
+    // into the AI agent. Keep the explicit button as a retry and file-save action.
+    if (true) {
+      var reviewer = identifierInput && identifierInput.value
+      Promise.resolve(copyPendingChangeset(doc, state, {
+        identifier: reviewer || getReviewerName(),
+        onStatus: function (message) {
+          var status = modal.querySelector('[data-nn="copy-success"]')
+          if (!status) return
+          status.textContent = message === 'Copied the changeset to the clipboard.'
+            ? 'Your changes have been copied to the clipboard. Paste them into your AI agent to save the changes.'
+            : message
+          status.hidden = !/^Copied/.test(message)
+        },
+      }))
     }
 
     // Discard Changes: the store already supports a bulk clear; the confirmation is

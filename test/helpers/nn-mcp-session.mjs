@@ -9,7 +9,6 @@ const mcp = fileURLToPath(
   new URL('../../iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js', import.meta.url),
 )
 const specs = fileURLToPath(new URL('../../iNNfo/specs', import.meta.url))
-
 /**
  * A disposable domaiNN served by the shipped nn-mcp bundle over stdio, with the network
  * disabled. `procedures` maps a file name to the shipped procedure document it is copied
@@ -26,7 +25,8 @@ export async function openSession({ procedures = {}, blueprints = [] } = {}) {
       server.stdin.end()
       await closed
     }
-    await rm(domain, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await rm(domain, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 })
   }
   try {
     await mkdir(join(domain, 'procedures'))
