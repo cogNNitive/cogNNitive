@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { consoleOutputPath } from '@cognnitive/nn-core'
 import { resolveConsoleModulePath } from './console-regeneration.js'
 import type { RegenerateOptions } from './console-regeneration.js'
 
@@ -171,13 +172,14 @@ while (pending() && acquire()) {
 export interface RefreshOptions extends Pick<RegenerateOptions, 'env' | 'home' | 'devRoot'> {}
 
 /**
- * Record that the console must cover `run` at `seq`, and make sure a worker is regenerating it.
+ * Record that the console must be regenerated (covering `run` at `seq` when given, as a procedure
+ * step does; an apply covers no run), and make sure a worker is on it.
  * Returns at once: the regeneration is never awaited. Never throws; when the console cannot be
  * regenerated at all (no console assets, no writable state folder) it says so as `warning`.
  */
 export function requestConsoleRefresh(
   root: string,
-  covers: { run: string; seq: number },
+  covers?: { run: string; seq: number },
   opts: RefreshOptions & { debounceMs?: number } = {},
 ): RefreshRequest {
   const env = opts.env ?? process.env
@@ -195,7 +197,7 @@ export function requestConsoleRefresh(
     }
     mkdirSync(dir, { recursive: true })
     const previous = readJson<RefreshRequestFile>(join(dir, 'request.json'))
-    const runs = { ...(previous?.runs ?? {}), [covers.run]: covers.seq }
+    const runs = { ...(previous?.runs ?? {}), ...(covers ? { [covers.run]: covers.seq } : {}) }
     for (const old of Object.keys(runs).slice(0, Math.max(0, Object.keys(runs).length - MAX_RUNS)))
       delete runs[old]
     writeJson(dir, 'request.json', {
@@ -247,4 +249,37 @@ export function consoleFreshness(root: string, run: string, seq: number): Refres
     return { fresh: false, warning: retryHint(done.error ?? 'unknown error') }
   }
   return { fresh: true }
+}
+
+/**
+ * The recorded failure of the last background regeneration, while it still describes the
+ * console on disk: `done.json` says `failed` and the domain console file is older than that
+ * failure. A later successful regeneration (the worker's, or a synchronous one) rewrites the
+ * console file or `done.json`, which clears the warning without any extra state.
+ */
+export function refreshFailureWarning(root: string): string | undefined {
+  const done = readJson<RefreshDoneFile>(join(root, STATE_DIR, 'done.json'))
+  if (!done || done.status !== 'failed') return undefined
+  const failedAt = Date.parse(done.at)
+  let consoleAt = -Infinity
+  try {
+    consoleAt = statSync(join(root, consoleOutputPath('domain'))).mtimeMs
+  } catch {
+    /* no console file yet: the failure still stands */
+  }
+  if (Number.isFinite(failedAt) && consoleAt >= failedAt) return undefined
+  return retryHint(done.error ?? 'unknown error')
+}
+
+/**
+ * A synchronous regeneration is about to run (or just ran) while the background worker is
+ * mid-export: the worker may still finish an export that started from an older state and
+ * overwrite this one. Record a run-less request so its last export covers the change that
+ * caused the synchronous regeneration. A no-op when no worker is live.
+ */
+export function noteSynchronousRegeneration(root: string, opts: RefreshOptions = {}): void {
+  const env = opts.env ?? process.env
+  if (env[REFRESH_ENV] === 'off') return
+  if (!lockIsLive(readJson(join(root, STATE_DIR, 'lock')))) return
+  requestConsoleRefresh(root, undefined, opts)
 }
