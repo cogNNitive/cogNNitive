@@ -30,7 +30,9 @@ slug:: purchase-select
 step_type:: decision
 executor:: human
 next:: [keyco → @purchase-draft, officehub → @purchase-draft, typingworks → @purchase-draft]
-Choose a vendor and reason. Simulation default: KeyCo meets deadline below the fastest quote.
+output:: @supplier-decision
+fills:: @supplier-decision.summary
+Choose a vendor (the outcome) and write the reason in the summary. Simulation default: KeyCo meets deadline below the fastest quote.
 
 ### NN Step: Draft purchase
 slug:: purchase-draft
@@ -46,3 +48,10 @@ step_type:: task
 executor:: human
 call:: admin-purchase-approval
 Approve, reject, or request correction. No real order is placed.
+
+# NN Artifact
+
+## NN Artifact: Supplier decision
+slug:: supplier-decision
+kind:: element
+at:: TestLab_admin_cases_TestLab@supplier-decision

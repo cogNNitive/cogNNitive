@@ -136,6 +136,8 @@ run's recorded events.
    slot always reads as the run id, in the state, an engine `command` and an
    artifact `verify`; never pass it as a parameter.
    **Called procedures.** When a step declares `call::` and you start the run of that procedure, pass `caller` as `<run-id>@<step-slug>` (the calling run and its step): `procedure_start` writes it once into the new run's header and never touches the calling run. Without `caller` the run is valid but unlinked.
+
+   `procedure_state.step.call` (`{ slug, procedure }`) names what the current step calls and the id to start; `procedure_start` also accepts the call slug itself (an id wins when both match). `step.called_runs` (`[{ run, status }]`) lists the runs started with that step as `caller`, so a finished call is visible on the calling step. The runner does not yet refuse to complete a call step with no called run: check `called_runs` yourself. When a called run completes, its `handoff_message` tells the person to go back to a person's step, or tells you to complete an agent's step with `procedure_record`.
 3. **Record each step in one call** with `procedure_record`: do the work, then
    `complete` the step with its `outcome` (a decision step's answer) and its
    artifact facts in `artifacts` (`[{ fact: validated, field: <artifact slug>,
@@ -292,6 +294,7 @@ its reason and a tiny example; `validate_procedure` backs most of them with a li
    | `DUPLICATE_FIELD` | warning | A step repeats a `key::` line; the parser keeps the last one |
    | `FILE_ARTIFACT_MANY_WRITERS` | warning | A `kind:: file` artifact is an output of three or more steps; model it as an element and use `fills::` |
    | `AMBIGUOUS_BRANCH` | warning | One outcome token leads to two different steps; the runner refuses more than one |
+   | `HUMAN_STEP_WITHOUT_FORM` | warning | A person's step asks to enter or choose data (enter, fill in, upload, choose, select, pick...) but declares no `output::`/`fills::`; a decision whose choice is an outcome label and a step with `call::` are not flagged |
    | `DUPLICATE_EDGE` | warning | The same label is written twice towards one step; different outcomes may share a target, a repeated one tells the run nothing |
 
    Runtime refusals to expect while running: `INPUT_NOT_VALIDATED` (a step starts before an

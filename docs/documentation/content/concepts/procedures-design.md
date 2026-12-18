@@ -166,6 +166,7 @@ The rules below are reported by `validate_procedure` in the edge-guard model; th
 |`INVALID_EDGE_LABEL`|error|a label is neither an outcome token nor `@artifact validated`|
 |`UNPRODUCIBLE_LABEL`|error / warning|a label can never be produced: an artifact nobody produces, `waiting` or `failed` on an engine step, or a token no declared exit code maps to|
 |`AMBIGUOUS_BRANCH`|warning|one outcome token leads to two different steps|
+|`HUMAN_STEP_WITHOUT_FORM`|warning|a person's step asks to enter or choose data but declares no `output::` / `fills::`, so the console has no form for it|
 |`DUPLICATE_EDGE`|warning|the same label is written twice towards one step; different outcomes may share a target|
 |`INPUT_NOT_ALWAYS_PRODUCED`|error|a step's input artifact is not produced on every path that reaches it|
 |`DUPLICATE_FIELD`|warning|a step repeats a `key::` line (two `decision::`); the parser keeps the last|

@@ -26,4 +26,13 @@ Extract supplier, dates, amount, PO, quantities, and bank suffix. Flag 12 receiv
 slug:: confirm-invoice
 step_type:: task
 executor:: human
-Confirm the extraction and return it to the caller.
+output:: @invoice-facts
+fills:: @invoice-facts.summary, @invoice-facts.long_description
+Confirm the extraction: enter the supplier, amount and PO in the summary and the 12-versus-13 discrepancy in the long description, then return to the caller.
+
+# NN Artifact
+
+## NN Artifact: Invoice facts
+slug:: invoice-facts
+kind:: element
+at:: TestLab_admin_cases_TestLab@invoice-facts

@@ -468,6 +468,25 @@ interface DesignContext {
  * The design rules of a procedure: what a step may declare, whether its branches can be taken and
  * whether its inputs exist when it starts. Structural facts only: nothing here reads a run.
  */
+/**
+ * Verbs that ask a person to hand data over. Deliberately short: a false positive here is noise on
+ * every procedure, a miss only a lint not shown. Whole words only.
+ */
+const DATA_ENTRY_VERB =
+  /\b(enter|fill in|fill out|type in|key in|upload|attach|provide|supply|choose|select|pick)\b/i
+
+/**
+ * A person's step whose text asks for data entry or a choice but that declares nowhere to put it.
+ * A decision whose choice is an outcome label, a step that calls a procedure (the called one
+ * collects the data), an event and a step with an output or fills are not flagged.
+ */
+function asksPersonForData(prose: string, step: ProcedureStep): boolean {
+  if (step.executor !== 'human' || step.stepType === 'event') return false
+  if (step.outputs.length > 0 || step.fills.length > 0 || step.call) return false
+  if (step.edges.some((e) => e.guard.kind === 'outcome')) return false
+  return DATA_ENTRY_VERB.test(prose)
+}
+
 function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
   const { stepNodes, steps, artifacts } = ctx
   const out: GraphDiagnostic[] = []
@@ -513,6 +532,15 @@ function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
           step: slug,
           detail: `Step "${slug}" fills "@${fill.artifact}.${fill.field}", but ${problem}.`,
         })
+    }
+
+    if (asksPersonForData(n.description ?? '', step)) {
+      out.push({
+        code: 'HUMAN_STEP_WITHOUT_FORM',
+        severity: 'warning',
+        step: slug,
+        detail: `Step "${slug}" is done by a person and its text asks them to enter or choose something, but it declares no output:: or fills::, so the console has no form to collect it. Add output:: @<element artifact> and fills:: @<artifact>.<field> for each fact the person gives.`,
+      })
     }
 
     if (step.stepType === 'event') {

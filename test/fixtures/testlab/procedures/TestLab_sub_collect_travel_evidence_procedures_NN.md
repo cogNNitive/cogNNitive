@@ -20,7 +20,9 @@ slug:: state-folio
 step_type:: task
 executor:: human
 next:: @record-folio-status
-State unavailable or provide the folio; default is unavailable.
+output:: @travel-evidence
+fills:: @travel-evidence.summary
+State unavailable or provide the folio in the summary; default is unavailable.
 
 ### NN Step: Record folio status
 slug:: record-folio-status
@@ -28,3 +30,10 @@ step_type:: task
 executor:: agent
 Record missing evidence as pending; never fabricate a receipt.
 
+
+# NN Artifact
+
+## NN Artifact: Travel evidence
+slug:: travel-evidence
+kind:: element
+at:: TestLab_admin_cases_TestLab@travel-evidence

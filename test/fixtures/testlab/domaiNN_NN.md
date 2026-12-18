@@ -60,6 +60,13 @@ status:: active
 author:: TestLab crew
 Procedure call family: one procedure whose steps call three sibling procedures (guided verification, review proposal pipeline, cycle retry), the hierarchy the Graph and Tree tabs draw.
 
+## NN Models: TestLab Administrative Case Files
+path:: kNNowledge/TestLab_admin_cases_TestLab_NN.md
+template:: testlab
+status:: active
+author:: TestLab crew
+The case files a person fills in during the administrative scenarios: invoice facts, the supplier decision and travel evidence.
+
 ## NN Models: Process Supplier Invoice
 path:: procedures/TestLab_admin_handover_procedures_NN.md
 template:: procedures
