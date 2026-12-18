@@ -1134,7 +1134,26 @@
     if (!isObject(schema) || !isObject(model)) {
       throw new Error('nn-console: slots must decode to JSON objects')
     }
+    expandChangeRefs(model)
     return { schema: schema, model: model }
+  }
+
+  // An element carries `changeRefs`: positions `[changeset, change]` into the payload's
+  // own `changes` ledger, never a copy of the change. The history the cards and the modal
+  // read is expanded here once, at decode, from the entry the Changes tab renders.
+  function expandChangeRefs(model) {
+    var ledger = Array.isArray(model.changes) ? model.changes : []
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    elements.forEach(function (el) {
+      if (!el || !Array.isArray(el.changeRefs)) return
+      var history = []
+      el.changeRefs.forEach(function (ref) {
+        var cs = ledger[ref[0]]
+        var change = cs && Array.isArray(cs.changes) ? cs.changes[ref[1]] : null
+        if (change) history.push(UI.ledgerEntryOf(cs, change))
+      })
+      if (history.length) el.history = history
+    })
   }
 
   // The nn-model slot (`<script type="application/x-nn-deflate-base64">`) holds the
@@ -6548,7 +6567,6 @@
               : undefined,
           history:
             Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          historyTotal: typeof element.historyTotal === 'number' ? element.historyTotal : undefined,
           qud: {
             id: element.id,
             concept: element.concept,

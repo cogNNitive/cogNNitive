@@ -6649,6 +6649,31 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // objects) and the sheets mount a page at a time.
   var CHANGE_PAGE = 100
 
+  /**
+   * The entry one change of the embedded ledger shows as: the change fields plus the
+   * facts its changeset carries (author, reviewer, origin, run, status, time, why it was
+   * skipped), folded in so a sheet reads the change as one record. `cs` is a payload
+   * `changes` item, `c` one of its changes. The element modal and the Changes tab both
+   * render this one shape.
+   */
+  function ledgerEntryOf(cs, c) {
+    var status = c.status || (cs && cs.status)
+    var notes = typeof c.notes === 'string' ? c.notes.trim() : c.notes
+    if (typeof notes === 'string' && notes.length >= 2 && notes[0] === '"' && notes[notes.length - 1] === '"') {
+      notes = notes.slice(1, -1)
+    }
+    return Object.assign({}, c, {
+      notes: notes,
+      author: c.author || (cs && cs.author),
+      reviewer: c.reviewer || (cs && cs.reviewer),
+      origin: c.origin || (cs && cs.origin),
+      run: c.run || (cs && cs.run),
+      status: status,
+      timestamp: (cs && cs.appliedAt) || c.timestamp,
+      resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
+    })
+  }
+
   function ChangeHistory(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.ChangeHistory: data required')
     opts = opts || {}
@@ -6663,26 +6688,19 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var items = Array.isArray(cs && cs.changes) ? cs.changes : []
       items.forEach(function (c) {
         if (!c || typeof c !== 'object') return
-        var status = c.status || (cs && cs.status)
+        var entry = ledgerEntryOf(cs, c)
+        var status = entry.status
         if (status !== 'applied' && status !== 'conflict' && status !== 'rejected') return
         var op = c.op
         var parts = cardTargetParts(c.target)
         var elementName = parts.element
         var el = byId[elementName] || byId[c.element_id]
-        // Fold the changeset-level facts into the entry so the sheet reads the
-        // change as one record: author, applied time and why it was skipped.
         entries.push({
           op: op,
           el: el,
           elementName: elementName,
           applied: status === 'applied',
-          entry: Object.assign({}, c, {
-            author: c.author || (cs && cs.author),
-            reviewer: c.reviewer || (cs && cs.reviewer),
-            status: status,
-            timestamp: (cs && cs.appliedAt) || c.timestamp,
-            resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
-          }),
+          entry: entry,
         })
       })
     })
@@ -7633,6 +7651,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (data.fieldName) {
       historyItems = historyItems.filter(function (h) {
         if (!h) return false
+        // A set_fields change targets the element and names its fields in its payload:
+        // it belongs to a field's view when that field is one it set, whole.
+        if (h.op === 'set_fields') {
+          return setFieldsOf(h).some(function (f) {
+            return f.field === data.fieldName
+          })
+        }
         // An entry that names no field is a change to the element as a whole: it
         // belongs in every field-scoped view instead of vanishing from all of them.
         if (h.field == null && typeof h.target !== 'string') return true
@@ -7670,27 +7695,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           data.fieldName
             ? 'No recorded changes for this field.'
             : 'No recorded changes for this element.',
-        ),
-      )
-    }
-    // The payload keeps the newest hops only. Say so, and say where the rest lives:
-    // showing twelve of forty without a word is the console claiming the element has
-    // twelve changes.
-    if (
-      !data.fieldName &&
-      typeof data.historyTotal === 'number' &&
-      data.historyTotal > historyItems.length
-    ) {
-      histSection.appendChild(
-        makeEl(
-          doc,
-          'div',
-          'nn-history-empty',
-          'Showing the last ' +
-            String(historyItems.length) +
-            ' of ' +
-            String(data.historyTotal) +
-            ' recorded changes. The full lineage is in the changes model.',
         ),
       )
     }
@@ -10038,6 +10042,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
     ChangeHistory: ChangeHistory,
+    ledgerEntryOf: ledgerEntryOf,
     changeSheet: changeSheet,
     changeSheetFields: changeSheetFields,
     AnnotationPopover: AnnotationPopover,
@@ -11027,7 +11032,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var base = {
         citations: flattenCitations(el.citations),
         history: Array.isArray(el.history) ? el.history : [],
-        historyTotal: typeof el.historyTotal === 'number' ? el.historyTotal : undefined,
       }
       if (anchorData.relRetarget) {
         var relTargetEl = resolveElement(anchorData.relTarget, anchorData.modelId)
@@ -11043,7 +11047,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           draftField: anchorData.relField,
           original: anchorData.relTarget,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       var field = anchorData.field
@@ -11053,7 +11057,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           fieldName: null,
           value: null,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
           modelId: el.modelId || meta.modelId,
         }
       }
@@ -11066,7 +11070,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           draftField: 'name',
           original: el.name,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       if (field === '__description') {
@@ -11078,7 +11082,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           draftField: 'description',
           original: el.description,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       var fieldVal = docFieldValue(el, field)
@@ -11117,7 +11121,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         citations: base.citations.filter(function (c) {
           return !c.field || c.field === field
         }),
-        history: base.history, historyTotal: base.historyTotal,
+        history: base.history,
       }
     }
 
@@ -17304,7 +17308,26 @@ if (typeof window !== 'undefined') {
     if (!isObject(schema) || !isObject(model)) {
       throw new Error('nn-console: slots must decode to JSON objects')
     }
+    expandChangeRefs(model)
     return { schema: schema, model: model }
+  }
+
+  // An element carries `changeRefs`: positions `[changeset, change]` into the payload's
+  // own `changes` ledger, never a copy of the change. The history the cards and the modal
+  // read is expanded here once, at decode, from the entry the Changes tab renders.
+  function expandChangeRefs(model) {
+    var ledger = Array.isArray(model.changes) ? model.changes : []
+    var elements = Array.isArray(model.elements) ? model.elements : []
+    elements.forEach(function (el) {
+      if (!el || !Array.isArray(el.changeRefs)) return
+      var history = []
+      el.changeRefs.forEach(function (ref) {
+        var cs = ledger[ref[0]]
+        var change = cs && Array.isArray(cs.changes) ? cs.changes[ref[1]] : null
+        if (change) history.push(UI.ledgerEntryOf(cs, change))
+      })
+      if (history.length) el.history = history
+    })
   }
 
   // The nn-model slot (`<script type="application/x-nn-deflate-base64">`) holds the
@@ -22718,7 +22741,6 @@ if (typeof window !== 'undefined') {
               : undefined,
           history:
             Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          historyTotal: typeof element.historyTotal === 'number' ? element.historyTotal : undefined,
           qud: {
             id: element.id,
             concept: element.concept,

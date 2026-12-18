@@ -953,7 +953,6 @@
       var base = {
         citations: flattenCitations(el.citations),
         history: Array.isArray(el.history) ? el.history : [],
-        historyTotal: typeof el.historyTotal === 'number' ? el.historyTotal : undefined,
       }
       if (anchorData.relRetarget) {
         var relTargetEl = resolveElement(anchorData.relTarget, anchorData.modelId)
@@ -969,7 +968,7 @@
           draftField: anchorData.relField,
           original: anchorData.relTarget,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       var field = anchorData.field
@@ -979,7 +978,7 @@
           fieldName: null,
           value: null,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
           modelId: el.modelId || meta.modelId,
         }
       }
@@ -992,7 +991,7 @@
           draftField: 'name',
           original: el.name,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       if (field === '__description') {
@@ -1004,7 +1003,7 @@
           draftField: 'description',
           original: el.description,
           citations: base.citations,
-          history: base.history, historyTotal: base.historyTotal,
+          history: base.history,
         }
       }
       var fieldVal = docFieldValue(el, field)
@@ -1043,7 +1042,7 @@
         citations: base.citations.filter(function (c) {
           return !c.field || c.field === field
         }),
-        history: base.history, historyTotal: base.historyTotal,
+        history: base.history,
       }
     }
 

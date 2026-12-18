@@ -2862,6 +2862,31 @@
   // objects) and the sheets mount a page at a time.
   var CHANGE_PAGE = 100
 
+  /**
+   * The entry one change of the embedded ledger shows as: the change fields plus the
+   * facts its changeset carries (author, reviewer, origin, run, status, time, why it was
+   * skipped), folded in so a sheet reads the change as one record. `cs` is a payload
+   * `changes` item, `c` one of its changes. The element modal and the Changes tab both
+   * render this one shape.
+   */
+  function ledgerEntryOf(cs, c) {
+    var status = c.status || (cs && cs.status)
+    var notes = typeof c.notes === 'string' ? c.notes.trim() : c.notes
+    if (typeof notes === 'string' && notes.length >= 2 && notes[0] === '"' && notes[notes.length - 1] === '"') {
+      notes = notes.slice(1, -1)
+    }
+    return Object.assign({}, c, {
+      notes: notes,
+      author: c.author || (cs && cs.author),
+      reviewer: c.reviewer || (cs && cs.reviewer),
+      origin: c.origin || (cs && cs.origin),
+      run: c.run || (cs && cs.run),
+      status: status,
+      timestamp: (cs && cs.appliedAt) || c.timestamp,
+      resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
+    })
+  }
+
   function ChangeHistory(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.ChangeHistory: data required')
     opts = opts || {}
@@ -2876,26 +2901,19 @@
       var items = Array.isArray(cs && cs.changes) ? cs.changes : []
       items.forEach(function (c) {
         if (!c || typeof c !== 'object') return
-        var status = c.status || (cs && cs.status)
+        var entry = ledgerEntryOf(cs, c)
+        var status = entry.status
         if (status !== 'applied' && status !== 'conflict' && status !== 'rejected') return
         var op = c.op
         var parts = cardTargetParts(c.target)
         var elementName = parts.element
         var el = byId[elementName] || byId[c.element_id]
-        // Fold the changeset-level facts into the entry so the sheet reads the
-        // change as one record: author, applied time and why it was skipped.
         entries.push({
           op: op,
           el: el,
           elementName: elementName,
           applied: status === 'applied',
-          entry: Object.assign({}, c, {
-            author: c.author || (cs && cs.author),
-            reviewer: c.reviewer || (cs && cs.reviewer),
-            status: status,
-            timestamp: (cs && cs.appliedAt) || c.timestamp,
-            resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
-          }),
+          entry: entry,
         })
       })
     })
@@ -3846,6 +3864,13 @@
     if (data.fieldName) {
       historyItems = historyItems.filter(function (h) {
         if (!h) return false
+        // A set_fields change targets the element and names its fields in its payload:
+        // it belongs to a field's view when that field is one it set, whole.
+        if (h.op === 'set_fields') {
+          return setFieldsOf(h).some(function (f) {
+            return f.field === data.fieldName
+          })
+        }
         // An entry that names no field is a change to the element as a whole: it
         // belongs in every field-scoped view instead of vanishing from all of them.
         if (h.field == null && typeof h.target !== 'string') return true
@@ -3883,27 +3908,6 @@
           data.fieldName
             ? 'No recorded changes for this field.'
             : 'No recorded changes for this element.',
-        ),
-      )
-    }
-    // The payload keeps the newest hops only. Say so, and say where the rest lives:
-    // showing twelve of forty without a word is the console claiming the element has
-    // twelve changes.
-    if (
-      !data.fieldName &&
-      typeof data.historyTotal === 'number' &&
-      data.historyTotal > historyItems.length
-    ) {
-      histSection.appendChild(
-        makeEl(
-          doc,
-          'div',
-          'nn-history-empty',
-          'Showing the last ' +
-            String(historyItems.length) +
-            ' of ' +
-            String(data.historyTotal) +
-            ' recorded changes. The full lineage is in the changes model.',
         ),
       )
     }
@@ -6251,6 +6255,7 @@
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
     ChangeHistory: ChangeHistory,
+    ledgerEntryOf: ledgerEntryOf,
     changeSheet: changeSheet,
     changeSheetFields: changeSheetFields,
     AnnotationPopover: AnnotationPopover,

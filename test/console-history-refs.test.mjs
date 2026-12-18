@@ -1,0 +1,130 @@
+// An element carries `changeRefs` (positions into the payload's `changes` ledger), never a
+// copy of its changes. The browser expands them once at decode (`parseSlots`), from the one
+// entry shape the Changes tab renders (`nnUI.ledgerEntryOf`).
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { consoleDir, nnConsole } from './helpers/console-boot.mjs'
+import { historyEntries } from './helpers/console-contract.mjs'
+
+const require = createRequire(import.meta.url)
+const ui = require(join(consoleDir, 'ui-kit.js'))
+
+const newDoc = () =>
+  new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>').window.document
+
+const FIELDS = Object.fromEntries(
+  Array.from({ length: 14 }, (_, i) => [i === 0 ? 'url' : `field${i}`, `value ${i}`]),
+)
+
+/** A payload whose ledger holds a 14-field set_fields, a comment and an unrelated change. */
+function payload() {
+  return {
+    meta: { title: 'M', modelId: 'm' },
+    elements: [
+      {
+        id: 'e1',
+        name: 'Alpha',
+        concept: 'Item',
+        fields: {},
+        changeRefs: [
+          [0, 0],
+          [1, 0],
+        ],
+      },
+      { id: 'e2', name: 'Beta', concept: 'Item', fields: {} },
+    ],
+    changes: [
+      {
+        path: 'changes/dom_b_changes_NN.md',
+        status: 'applied',
+        author: 'ana',
+        appliedAt: '2026-11-06T10:00:00Z',
+        changes: [
+          {
+            id: 'c-0217',
+            op: 'set_fields',
+            target: 'm@e1',
+            from: '{}',
+            to: JSON.stringify(FIELDS),
+          },
+        ],
+      },
+      {
+        path: 'changes/dom_a_changes_NN.md',
+        status: 'applied',
+        author: 'lucas',
+        appliedAt: '2026-11-05T10:00:00Z',
+        changes: [
+          { id: 'c-0001', op: 'comment', target: 'm@e1', notes: '"Whole element."' },
+          { id: 'c-0002', op: 'update_field', target: 'm@e2&name', to: 'B' },
+        ],
+      },
+    ],
+  }
+}
+
+const decode = () =>
+  nnConsole.parseSlots('{}', JSON.stringify(payload())).model.elements.find((e) => e.id === 'e1')
+
+describe('decode expands changeRefs into whole-change history', () => {
+  it('builds one history entry per ref, with the changeset facts folded in', () => {
+    const el = decode()
+    assert.deepEqual(
+      el.history.map((h) => h.id),
+      ['c-0217', 'c-0001'],
+    )
+    const [setFields, comment] = el.history
+    assert.equal(setFields.op, 'set_fields')
+    assert.equal(setFields.author, 'ana', 'the changeset author is folded in')
+    assert.equal(setFields.status, 'applied')
+    assert.equal(setFields.timestamp, '2026-11-06T10:00:00Z')
+    assert.equal(comment.notes, 'Whole element.', 'wrapping quotes are stripped')
+  })
+
+  it('leaves an element without refs without a history', () => {
+    const model = nnConsole.parseSlots('{}', JSON.stringify(payload())).model
+    assert.equal(model.elements.find((e) => e.id === 'e2').history, undefined)
+  })
+
+  it('renders one sheet for the set_fields, listing its fields', () => {
+    const el = decode()
+    const modal = ui.EditModal(
+      { title: el.name, element: el, elementId: el.id, history: el.history },
+      { doc: newDoc() },
+    )
+    const entries = historyEntries(modal)
+    assert.deepEqual(entries.map((e) => e.id).sort(), ['c-0001', 'c-0217'])
+    const sheet = entries.find((e) => e.id === 'c-0217')
+    for (const name of Object.keys(FIELDS)) assert.match(sheet.text, new RegExp(name))
+  })
+
+  it('a field-scoped view of url includes the whole set_fields entry', () => {
+    const el = decode()
+    const scoped = (fieldName) =>
+      historyEntries(
+        ui.EditModal(
+          { title: el.name, element: el, elementId: el.id, fieldName, history: el.history },
+          { doc: newDoc() },
+        ),
+      )
+    const url = scoped('url')
+    assert.deepEqual(
+      url.map((e) => e.id),
+      ['c-0217'],
+    )
+    assert.match(url[0].text, /field13/, 'the entry is whole, not narrowed to the field')
+    assert.deepEqual(scoped('not-a-field'), [])
+  })
+
+  it('never says the history was truncated', () => {
+    const el = decode()
+    const modal = ui.EditModal(
+      { title: el.name, element: el, elementId: el.id, history: el.history },
+      { doc: newDoc() },
+    )
+    assert.doesNotMatch(modal.textContent, /Showing the last/)
+  })
+})
