@@ -15,6 +15,7 @@ import {
   type ProposeChangesetArgs,
   type ProposalError,
 } from './propose-changeset.js'
+import { noteSynchronousRegeneration } from './console-refresh.js'
 import { regenerateConsole, type RegenerateOptions } from './console-regeneration.js'
 
 const RETRACTABLE_STATUSES = new Set(['proposed', 'conflict'])
@@ -134,6 +135,7 @@ export async function withdrawChangeset(
         ...regenerate,
         open: input.open ?? regenerate.open ?? false,
       }).catch(() => undefined)
+      noteSynchronousRegeneration(rootDir, regenerate)
     }
 
     return {
@@ -296,6 +298,7 @@ export async function supersedeChangeset(
         ...regenerate,
         open: input.open ?? regenerate.open ?? false,
       }).catch(() => undefined)
+      noteSynchronousRegeneration(rootDir, regenerate)
     }
 
     return {
