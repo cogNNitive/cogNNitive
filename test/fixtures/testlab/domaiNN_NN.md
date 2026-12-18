@@ -81,7 +81,6 @@ status:: active
 author:: TestLab crew
 Purchase case PR-2026-077 and its nested quote, draft, and authorization handovers.
 
-
 ## NN Models: TestLab Topology Cycle Retry
 path:: kNNowledge/TestLab_topology_cycle_retry_NN.md
 template:: procedures
