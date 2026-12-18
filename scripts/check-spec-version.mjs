@@ -315,7 +315,6 @@ function isUrlResolutionTarget(rel) {
   // Showcase and simulation models adopt domain blueprints now owned outside this repo.
   if (
     rel.startsWith('docs/cognitive_nn/use-cases/') ||
-    rel.startsWith('docs/innfo/samples/') ||
     rel === 'docs/documentation/documentation_NN.md' ||
     rel.startsWith('test/simulation/fixtures/')
   ) {
