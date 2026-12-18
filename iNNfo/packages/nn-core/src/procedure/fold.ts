@@ -2,6 +2,7 @@ import type {
   ArtifactRow,
   ArtifactState,
   FoldOptions,
+  EdgeGuard,
   Guard,
   ProcedureGraph,
   RunModel,
@@ -9,6 +10,7 @@ import type {
   RunStatus,
   StepRow,
   StepState,
+  Transition,
 } from './types.js'
 import { inputSlugOf } from './graph.js'
 
@@ -199,12 +201,7 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     path,
     steps,
     artifacts,
-    allowedNext: current
-      ? graph.steps[current].next.map((to) => ({
-          to,
-          guard: guardOf(graph, current!, to, artifacts),
-        }))
-      : [],
+    allowedNext: current ? transitionsOf(graph, current, artifacts) : [],
     stale,
     reopened,
     drift,
@@ -259,15 +256,25 @@ function reachable(graph: ProcedureGraph, from: string | null): Set<string> {
   return seen
 }
 
-/** The label on the edge `from -> to`, evaluated: an outcome token to match, or whether an artifact is validated. */
-export function guardOf(
+/**
+ * The edges of `from`, each with its own label evaluated: an outcome token to match, or whether
+ * an artifact is validated. One entry per declared edge, so several labelled edges to one target
+ * (`next:: [credit → @check, correction → @check]`) stay distinct instead of collapsing onto the
+ * first edge that reaches that target.
+ */
+export function transitionsOf(
   graph: ProcedureGraph,
   from: string,
-  to: string,
   artifacts: Record<string, ArtifactState>,
-): Guard {
-  const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard
-  if (!guard || guard.kind === 'none') return { kind: 'none' }
+): Transition[] {
+  return (graph.steps[from]?.edges ?? []).map((edge) => ({
+    to: edge.to,
+    guard: evaluateGuard(edge.guard, artifacts),
+  }))
+}
+
+function evaluateGuard(guard: EdgeGuard, artifacts: Record<string, ArtifactState>): Guard {
+  if (guard.kind === 'none') return { kind: 'none' }
   if (guard.kind === 'outcome') return guard
   return {
     kind: 'artifact',

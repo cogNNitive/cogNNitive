@@ -291,7 +291,8 @@ its reason and a tiny example; `validate_procedure` backs most of them with a li
    | `EVENT_IS_TASK` | error | An `event` step carries work (`executor`, `command`, `output`, `call`); make it a task |
    | `DUPLICATE_FIELD` | warning | A step repeats a `key::` line; the parser keeps the last one |
    | `FILE_ARTIFACT_MANY_WRITERS` | warning | A `kind:: file` artifact is an output of three or more steps; model it as an element and use `fills::` |
-   | `AMBIGUOUS_BRANCH` | warning | Two edges of one step carry the same outcome token; the runner refuses more than one |
+   | `AMBIGUOUS_BRANCH` | warning | One outcome token leads to two different steps; the runner refuses more than one |
+   | `DUPLICATE_EDGE` | warning | The same label is written twice towards one step; different outcomes may share a target, a repeated one tells the run nothing |
 
    Runtime refusals to expect while running: `INPUT_NOT_VALIDATED` (a step starts before an
    internal input is validated) and `FILLS_INCOMPLETE` (`complete` while a `fills::` field is

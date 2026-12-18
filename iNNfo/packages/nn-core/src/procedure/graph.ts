@@ -560,18 +560,28 @@ function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
       }
     }
 
-    const tokens = new Map<string, number>()
+    // An outcome token leading to two different steps is a choice the runner cannot make. The
+    // same token written twice towards ONE step is a redundant edge, never a choice.
+    const tokens = new Map<string, string[]>()
     for (const edge of step.edges)
       if (edge.guard.kind === 'outcome')
-        tokens.set(edge.guard.token, (tokens.get(edge.guard.token) ?? 0) + 1)
-    for (const [token, count] of tokens)
-      if (count > 1)
+        tokens.set(edge.guard.token, [...(tokens.get(edge.guard.token) ?? []), edge.to])
+    for (const [token, targets] of tokens) {
+      if (new Set(targets).size > 1)
         out.push({
           code: 'AMBIGUOUS_BRANCH',
           severity: 'warning',
           step: slug,
-          detail: `Step "${slug}" has ${count} edges labelled "${token}"; the runner refuses more than one.`,
+          detail: `Step "${slug}" has ${targets.length} edges labelled "${token}" leading to different steps (${[...new Set(targets)].map((t) => `"${t}"`).join(', ')}); the runner refuses more than one.`,
         })
+      else if (targets.length > 1)
+        out.push({
+          code: 'DUPLICATE_EDGE',
+          severity: 'warning',
+          step: slug,
+          detail: `Step "${slug}" writes the edge "${token} → @${targets[0]}" ${targets.length} times; keep one. Different outcomes may share a target (next:: [credit → @check, correction → @check]), but a repeated label tells the run nothing new.`,
+        })
+    }
 
     const produced = new Set(
       Object.values(step.exitCodes ?? {}).filter((o) => o !== 'waiting' && o !== 'failed'),
