@@ -144,3 +144,30 @@ test('nn-dev-domain-verify closes the loop with the domaiNN repo', () => {
   assert.ok(existsSync(join(ROOT, 'scripts/domain-rehydrate-notice.mjs')))
   assert.match(read('.agents/skills/nn-dev-development/SKILL.md'), /nn-dev-domain-verify/)
 })
+
+test('nn-dev-maintenance conducts the pass by delegating to the owning skills', () => {
+  const path = '.agents/skills/nn-dev-maintenance/SKILL.md'
+  const fields = frontmatter(read(path))
+  assert.equal(fields.name, 'nn-dev-maintenance')
+  assert.match((fields.version ?? '').replace(/^"|"$/g, ''), /^\d+\.\d+\.\d+$/)
+  assert.match(fields.description ?? '', /Trigger:/)
+  const body = read(path)
+  for (const owner of [
+    'nn-repo-state',
+    'nn-dev-orchestrator',
+    'nn-dev-development',
+    'nn-dev-reduce-technical-debt',
+    'nn-dev-backlog',
+    'nn-dev-domain-verify',
+  ]) {
+    assert.ok(body.includes(owner), `nn-dev-maintenance must delegate to ${owner}`)
+  }
+  assert.match(body, /`checkpoint`/, 'the cheap in-wave mode must be named')
+  assert.match(body, /`full`/, 'the post-wave mode must be named')
+  assert.match(body, /Never bypass a hook/, 'blocked deletions are handed over, not routed around')
+  assert.ok(existsSync(join(ROOT, '.agents/skills/nn-dev-maintenance/references/briefs.md')))
+  const stub = read('.claude/skills/nn-dev-maintenance/SKILL.md')
+  assert.ok(stub.includes('pointer stub'))
+  assert.ok(stub.includes('.agents/skills/nn-dev-maintenance/SKILL.md'))
+  assert.ok(read('AGENTS.md').includes('nn-dev-maintenance'), 'AGENTS.md must register it')
+})
