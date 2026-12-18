@@ -12662,6 +12662,9 @@
             { drafts: drafts, byId: byId },
             {
               doc: doc,
+              titleOf: function (d) {
+                return stepRequestLabel(state, d)
+              },
               isTargetChanged: Review.isTargetChanged,
               onDelete: function (id) {
                 if (state && state.store) state.store.removeDraft(id)
@@ -12689,7 +12692,8 @@
       root.appendChild(unsent)
     }
 
-    var applied = el('section', 'nn-changes-applied')
+    // The dialog lists what is about to be copied; the applied history is the Changes tab's.
+    var applied = inDialog ? null : el('section', 'nn-changes-applied')
     if (applied) {
       applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
       var history = UI.ChangeHistory(
@@ -15301,11 +15305,9 @@
       '</div>' +
       '<div class="nn-export-body">' +
       '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
-      '<div data-nn="handoff-context-slot"></div>' +
-      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
-      '<p class="nn-export-flow">' + UI.COPY.exportFlow + '</p>' +
+      '<p class="nn-export-flow" data-nn="export-flow"><span data-nn="handoff-context"></span>' + UI.COPY.exportFlow + '</p>' +
       '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
-      '<p>Click the button below to copy your changes and save this console file. Paste the copied changes into your AI agent and attach the saved file so it can apply them.</p>' +
+      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
       '<details class="nn-export-more-options">' +
       '<summary>Other ways to hand off</summary>' +
       '<div class="nn-export-more-actions">' +
@@ -15558,9 +15560,60 @@
     return Boolean(draft && (draft.kind === 'run_start' || draft.kind === 'run_handoff'))
   }
 
+  /** What a Step Request draft does, in the words of the step's button. */
+  var STEP_REQUEST_WHAT = { start: 'started', fail: 'failed', wait: 'waiting' }
+
+  /**
+   * "Confirm invoice facts: done": the step a pending Step Request answers and what it
+   * records, or '' for a draft that is not one. The step's name comes from the payload's
+   * procedure graphs through the run (or, for a run the person is starting, through the
+   * run_start draft that names its procedure); the slug stands in when neither is known.
+   */
+  function stepRequestLabel(state, draft) {
+    var request = UI && typeof UI.stepRequestOfDraft === 'function' ? UI.stepRequestOfDraft(draft) : null
+    if (!request || !request.step) return ''
+    var graphs = (state && Array.isArray(state.procedureGraphs) && state.procedureGraphs) || []
+    var runId = String(draft.knowledge_id || '')
+    var entry = null
+    graphs.forEach(function (candidate) {
+      var runs = (candidate && Array.isArray(candidate.runs) && candidate.runs) || []
+      if (
+        !entry &&
+        runs.some(function (run) {
+          return run && String(run.id) === runId
+        })
+      )
+        entry = candidate
+    })
+    if (!entry) {
+      var started = (state && state.store && typeof state.store.drafts === 'function'
+        ? state.store.drafts()
+        : []
+      ).filter(function (d) {
+        return d && d.kind === 'run_start' && String(d.run) === runId && d.procedure
+      })[0]
+      if (started) {
+        var wanted = String(started.procedure)
+        graphs.forEach(function (candidate) {
+          var file = String(candidate && candidate.file)
+          if (!entry && file && (file === wanted || wanted.slice(-file.length) === file || file.slice(-wanted.length) === wanted))
+            entry = candidate
+        })
+      }
+    }
+    var step = entry && entry.graph && entry.graph.steps && entry.graph.steps[request.step]
+    var what =
+      request.action === 'complete'
+        ? request.requested_outcome || 'done'
+        : STEP_REQUEST_WHAT[request.action] || String(request.action || 'requested')
+    return ((step && step.name) || request.step) + ': ' + what
+  }
+
   /** One line per pending item: the preview of what Send will carry. */
-  function pendingItemLabel(draft, elements, fallbackModel) {
+  function pendingItemLabel(draft, elements, fallbackModel, state) {
     var d = isObject(draft) ? draft : {}
+    var stepAnswer = stepRequestLabel(state, d)
+    if (stepAnswer) return 'answer step ' + oneLine(stepAnswer)
     if (d.kind === 'run_start') return 'start run ' + oneLine(d.procedure || 'a procedure')
     if (d.kind === 'run_handoff') return 'answer run ' + oneLine(d.run || 'a run')
     if (d.kind === 'domain_alert_ack') return 'acknowledge a local diagnostic in ' + oneLine(d.target || 'this domaiNN')
@@ -15602,7 +15655,7 @@
     var items = drafts.map(function (draft) {
       return {
         kind: isPendingAction(draft) ? 'action' : 'change',
-        label: pendingItemLabel(draft, elements, fallbackModel),
+        label: pendingItemLabel(draft, elements, fallbackModel, state),
       }
     })
     var actions = items.filter(function (item) {
@@ -18342,7 +18395,7 @@
       instructions.textContent =
         'Review ' +
         drafts.length +
-        ' pending item(s), then Send: the file carries them all and the agent imports it once.'
+        ' pending item(s), then press Copy: the copy carries them all and the agent imports it once.'
     }
 
     var preview = modal.querySelector('[data-nn="preview"]')
@@ -18420,21 +18473,9 @@
     if (statusMessage) statusMessage.hidden = true
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
     var agentPrompt = modal.querySelector('[data-nn="agent-prompt"]')
+    // One message: what brought the person here, then the one thing to do about it.
     var handoffContext = modal.querySelector('[data-nn="handoff-context"]')
-    if (opts.handoffLead) {
-      if (!handoffContext) {
-        handoffContext = doc.createElement('p')
-        handoffContext.className = 'nn-export-handoff-context'
-        handoffContext.setAttribute('data-nn', 'handoff-context')
-        var contextSlot = modal.querySelector('[data-nn="handoff-context-slot"]')
-        if (contextSlot) contextSlot.appendChild(handoffContext)
-      }
-      handoffContext.textContent = opts.handoffLead
-      handoffContext.hidden = false
-    } else if (handoffContext) {
-      handoffContext.hidden = true
-      handoffContext.textContent = ''
-    }
+    if (handoffContext) handoffContext.textContent = opts.handoffLead ? opts.handoffLead + ' ' : ''
 
     // One held exported_at per modal opening, so download and copy emit
     // byte-identical JSON.
@@ -18550,16 +18591,11 @@
         if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
           setReviewerName(identifier)
         closeModal()
+        // The dialog closes with the press, so the result is said where the person still is:
+        // the console's own toast.
         Promise.resolve(
           copyPendingChangeset(doc, state, {
             identifier: identifier || getReviewerName(),
-            onStatus: function (message) {
-              var status = modal.querySelector('[data-nn="copy-success"]')
-              if (!status) return
-              status.textContent = message
-              status.hidden = !/^Copied/.test(message)
-              status.setAttribute('data-nn-copy-ok', /^Copied/.test(message) ? 'true' : 'false')
-            },
           }),
         ).then(function (res) {
           if (res && res.ok) {
@@ -18568,22 +18604,9 @@
         })
       })
     }
-    // Prepare the clipboard when the modal opens so the user can paste directly
-    // into the AI agent. Keep the explicit button as a retry and file-save action.
-    if (true) {
-      var reviewer = identifierInput && identifierInput.value
-      Promise.resolve(copyPendingChangeset(doc, state, {
-        identifier: reviewer || getReviewerName(),
-        onStatus: function (message) {
-          var status = modal.querySelector('[data-nn="copy-success"]')
-          if (!status) return
-          status.textContent = message === 'Copied the changeset to the clipboard.'
-            ? 'Your changes have been copied to the clipboard. Paste them into your AI agent to save the changes.'
-            : message
-          status.hidden = !/^Copied/.test(message)
-        },
-      }))
-    }
+    // Nothing is copied by opening the dialog: its Copy button is the one way to copy, so a
+    // "copied" message never appears before a copy, and the clipboard is never overwritten
+    // by a dialog the person only opened to read.
 
     // Discard Changes: the store already supports a bulk clear; the confirmation is
     // the only new bit, because the drafts are gone for good.
@@ -18797,6 +18820,8 @@
         // The domain's changesets, newest first (export-console sorts them): the
         // Changes tab's applied history.
         changes: Array.isArray(model.changes) ? model.changes : [],
+        // The procedures and their runs: a pending Step Request is labelled by its step.
+        procedureGraphs: Array.isArray(model.procedureGraphs) ? model.procedureGraphs : [],
         // Reference rendering/autocomplete index (collections + model titles).
         referenceIndex: referenceIndex,
         collections: payloadCollections,
@@ -18827,6 +18852,10 @@
         ),
       },
     )
+    // Drafts the payload shows as settled are dropped before anything paints: the header's
+    // pending count reads the store on its first frame, and the review controller that used
+    // to do this is only created after the first (slow) paint.
+    Review.purgeSettledDrafts(state.store, elements, payloadRunsOf(model))
     state.refreshUi = function () {
       refresh(activeSearchQuery)
       refreshDraftCounts()

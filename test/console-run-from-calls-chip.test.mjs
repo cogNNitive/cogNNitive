@@ -267,3 +267,147 @@ describe('the Calls chip hands its step to the Run button of the called procedur
     assert.equal(start.caller, undefined)
   })
 })
+
+describe('the caller is derived from the page address when the chip click is not in memory', () => {
+  let dom
+  let doc
+  let stepper
+  let proposed
+
+  const elementsOf = (text, file, prefix) => {
+    const parsed = payloadCore.parseKnowledge(text)
+    const elements = []
+    for (const [concept, nodes] of parsed.elements)
+      for (const n of nodes)
+        elements.push({
+          id: `${prefix}@${n.slug}`,
+          slug: n.slug,
+          concept,
+          name: n.name,
+          description: n.description || '',
+          fields: Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, String(v)])),
+          modelFile: file,
+          modelId: prefix,
+        })
+    return { parsed, elements }
+  }
+
+  const buildPayload = () => {
+    const caller = elementsOf(CALLER, CALLER_FILE, 'caller')
+    const callee = elementsOf(CALLEE, CALLEE_FILE, 'callee')
+    const callerRun = { id: 'sim2-calls', closed: false, state: {} }
+    const model = {
+      meta: { modelId: 'caller', domainId: 'calls-1234' },
+      elements: [
+        ...caller.elements,
+        ...callee.elements,
+        {
+          id: 'sim2-calls@sim2-calls',
+          slug: 'sim2-calls',
+          name: 'sim2-calls',
+          concept: 'Procedure Run',
+          modelFile: 'runs/sim2-calls/sim2-calls_runs_NN.md',
+          modelId: 'sim2-calls',
+          fields: {},
+        },
+      ],
+      matrices: [],
+      procedureGraphs: [
+        {
+          file: CALLER_FILE,
+          title: 'Caller',
+          graph: payloadCore.procedureGraph(caller.parsed),
+          runs: [callerRun],
+        },
+        {
+          file: CALLEE_FILE,
+          title: 'Callee',
+          graph: payloadCore.procedureGraph(callee.parsed),
+          slots: [],
+          runs: [],
+        },
+      ],
+    }
+    return { schema: { concepts: [] }, model }
+  }
+
+  beforeEach(() => {
+    dom = new JSDOM('<!doctype html><html><body></body></html>', {
+      url: 'https://console.test/domaiNN_console.html',
+    })
+    doc = dom.window.document
+    global.window = dom.window
+    global.document = doc
+    global.self = dom.window
+    const page = Object.assign({}, runtime, { openInNavigator: () => true })
+    for (const scope of [dom.window, global]) {
+      scope.nnConsole = page
+      scope.nnUI = ui
+    }
+    delete require.cache[require.resolve(join(consoleDir, 'nn-procedure-core.js'))]
+    const core = require(join(consoleDir, 'nn-procedure-core.js'))
+    core.use({ foldRun: payloadCore.foldRun })
+    dom.window.nnProcedureCore = core
+    global.nnProcedureCore = core
+    stepper = require(join(consoleDir, 'render-procedure-stepper.js'))
+    // A chip click earlier in this process must not leak into the next test.
+    const flush = doc.createElement('div')
+    const flushPayload = buildPayload()
+    stepper.mountProcedureSheet({
+      doc,
+      container: flush,
+      payload: flushPayload,
+      unitData: { name: 'Callee', modelFile: CALLEE_FILE },
+      viewData: { entry: flushPayload.model.procedureGraphs[1] },
+      store: { drafts: () => [], propose: (p) => p },
+    })
+    flush.querySelector('[data-ptv-run]').click()
+    proposed = []
+  })
+
+  const runCallee = (hash) => {
+    dom.window.location.hash = hash
+    const payload = buildPayload()
+    const store = { drafts: () => proposed, propose: (p) => (proposed.push(p), p) }
+    const host = doc.createElement('div')
+    doc.body.appendChild(host)
+    stepper.mountProcedureSheet({
+      doc,
+      container: host,
+      payload,
+      unitData: { name: 'Callee', modelFile: CALLEE_FILE },
+      viewData: { entry: payload.model.procedureGraphs[1] },
+      store,
+    })
+    host.querySelector('[data-ptv-run]').click()
+    return proposed.find((d) => d.kind === 'run_start')
+  }
+
+  const FROM = encodeURIComponent('#sim2-calls@sim2-calls?step=ask-review')
+
+  it('after a reload, the from= of the address names the calling run and step', () => {
+    const start = runCallee(`#callee@callee-procedure?from=${FROM}`)
+    assert.ok(start, 'a run_start was proposed')
+    assert.equal(start.caller, 'sim2-calls@ask-review')
+  })
+
+  it('from the procedure modal opened over the calling step, the page address names it', () => {
+    const start = runCallee('#sim2-calls@sim2-calls?step=ask-review')
+    assert.ok(start, 'a run_start was proposed')
+    assert.equal(start.caller, 'sim2-calls@ask-review')
+  })
+
+  it('names no caller when the step in the address does not call this procedure', () => {
+    const wrong = encodeURIComponent('#sim2-calls@sim2-calls?step=other-step')
+    assert.equal(runCallee(`#callee@callee-procedure?from=${wrong}`).caller, undefined)
+  })
+
+  it('names no caller when the run in the address is not in the payload', () => {
+    const gone = encodeURIComponent('#ghost-9@ghost-9?step=ask-review')
+    assert.equal(runCallee(`#callee@callee-procedure?from=${gone}`).caller, undefined)
+  })
+
+  it('names no caller for an address that holds neither', () => {
+    assert.equal(runCallee('#callee@callee-procedure').caller, undefined)
+  })
+})

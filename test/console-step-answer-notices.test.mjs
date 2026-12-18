@@ -1,0 +1,307 @@
+/* What the person sees on a step they answer in the Run sheet: a rejected Step Request does
+   not vanish silently (N2), a human step that calls another procedure leads with Run of that
+   procedure and keeps "Mark as done" second (N6), and a decision with labelled edges shows one
+   button per label even when two labels lead to the same step (N8). Real stepper, real fold. */
+import { describe, it, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { JSDOM } from 'jsdom'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { runModelOfEvents } from './helpers/run-model-of-events.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const consoleDir = join(resolve(here, '..'), 'iNNfo', 'specs', 'bluepriNNts', 'console')
+const require = createRequire(import.meta.url)
+const runtime = require(join(consoleDir, 'nn-runtime.js'))
+const payloadCore = require(join(consoleDir, 'console-payload.generated.cjs'))
+
+const HEADER = (title) => `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "${title}"
+---
+
+# NN Procedure
+
+## NN Procedure: ${title}
+slug:: ${title.toLowerCase()}
+`
+const MAIN_FILE = 'procedures/main_procedures_NN.md'
+const SUB_FILE = 'procedures/sub_procedures_NN.md'
+const MAIN = `${HEADER('Main')}
+# NN Step
+
+## NN Step: Resolve
+slug:: resolve
+step_type:: decision
+executor:: human
+decision:: Credit or correct?
+next:: [credit → @confirm, correction → @confirm]
+
+## NN Step: Confirm
+slug:: confirm
+step_type:: task
+executor:: human
+call:: sub
+next:: @check
+
+## NN Step: Check
+slug:: check
+step_type:: task
+executor:: human
+`
+const SUB = `${HEADER('Sub')}
+# NN Step
+
+## NN Step: Work
+slug:: work
+step_type:: task
+executor:: agent
+`
+
+const graphOf = (text) => payloadCore.procedureGraph(payloadCore.parseKnowledge(text))
+
+function runAt(id, step, extra = {}) {
+  const g = graphOf(MAIN)
+  const path = ['resolve', 'confirm', 'check']
+  const events = [{ kind: 'started', actor: 'agent' }]
+  for (const done of path.slice(0, path.indexOf(step))) {
+    const next = path[path.indexOf(done) + 1]
+    events.push(
+      { kind: 'step_started', step: done, attempt: 1 },
+      {
+        kind: 'step_completed',
+        step: done,
+        next,
+        ...(done === 'resolve' ? { outcome: 'credit' } : {}),
+      },
+    )
+  }
+  events.push({ kind: 'step_started', step, attempt: 1 })
+  const model = runModelOfEvents(events, { defRev: 'V_1-0-0', procedure: MAIN_FILE })
+  model.seq = 4
+  return {
+    id,
+    file: `runs/${id}/${id}_runs_NN.md`,
+    closed: false,
+    defRev: 'V_1-0-0',
+    params: {},
+    seq: 4,
+    requests: {},
+    model,
+    embeds: {},
+    state: payloadCore.foldRun(g, model, { defRev: 'V_1-0-0' }),
+    ...extra,
+  }
+}
+
+function payloadOf(run, extraRuns = []) {
+  const mainElements = ['resolve', 'confirm', 'check'].map((slug) => ({
+    id: `main@${slug}`,
+    slug,
+    name: slug,
+    concept: 'Step',
+    modelFile: MAIN_FILE,
+    modelId: 'main',
+    fields: {},
+  }))
+  return {
+    schema: { concepts: [] },
+    model: {
+      meta: { modelId: 'main', domainId: 'main-1234' },
+      elements: [
+        ...mainElements,
+        {
+          id: 'sub@sub',
+          slug: 'sub',
+          name: 'Sub',
+          concept: 'Procedure',
+          modelFile: SUB_FILE,
+          modelId: 'sub',
+          fields: {},
+        },
+      ],
+      matrices: [],
+      procedureGraphs: [
+        { file: MAIN_FILE, title: 'Main', graph: graphOf(MAIN), slots: [], runs: [run] },
+        { file: SUB_FILE, title: 'Sub', graph: graphOf(SUB), slots: [], runs: extraRuns },
+      ],
+    },
+  }
+}
+
+describe('the step panel of a Run sheet', () => {
+  let dom
+  let doc
+  let container
+  let stepper
+  let drafts
+  let opened
+
+  const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
+  const store = () => ({
+    drafts: () => drafts.slice(),
+    propose: (p) => {
+      const d = { ...p, id: 'd' + (drafts.length + 1) }
+      drafts.push(d)
+      return d
+    },
+    remove: (id) => {
+      const i = drafts.findIndex((d) => d.id === id)
+      if (i !== -1) drafts.splice(i, 1)
+    },
+  })
+  const mountStep = (run, focusStep, payload = payloadOf(run)) => {
+    const entry = payload.model.procedureGraphs[0]
+    stepper.mountRunSheet({
+      doc,
+      container,
+      payload,
+      unitData: { id: `${run.id}@${run.id}`, slug: run.id, name: run.id, concept: 'Procedure Run' },
+      viewData: { entry, run, focusStep },
+      store: store(),
+    })
+  }
+
+  beforeEach(() => {
+    dom = new JSDOM('<!doctype html><html><body><div id="c"></div></body></html>', {
+      url: 'https://console.test/domaiNN_console.html',
+    })
+    doc = dom.window.document
+    container = doc.getElementById('c')
+    global.window = dom.window
+    global.document = doc
+    global.self = dom.window
+    opened = []
+    const page = Object.assign({}, runtime, {
+      openInNavigator: (_doc, target) => (opened.push(target), true),
+    })
+    for (const scope of [dom.window, global]) scope.nnConsole = page
+    delete require.cache[require.resolve(join(consoleDir, 'nn-procedure-core.js'))]
+    const core = require(join(consoleDir, 'nn-procedure-core.js'))
+    core.use({ foldRun: payloadCore.foldRun })
+    dom.window.nnProcedureCore = core
+    global.nnProcedureCore = core
+    stepper = require(join(consoleDir, 'render-procedure-stepper.js'))
+    drafts = []
+  })
+
+  describe('a rejected Step Request (N2)', () => {
+    const rejected = (extra = {}) => ({
+      'q-001': {
+        action: 'complete',
+        status: 'rejected',
+        step: 'resolve',
+        outcome: 'credit',
+        reason: 'The step is not active in this run',
+        ...extra,
+      },
+    })
+
+    it('stays on the step it came from, with its reason, while the step is current again', () => {
+      mountStep(runAt('r1', 'resolve', { requests: rejected() }), 'resolve')
+      const notice = container.querySelector('[data-proc-rejected]')
+      assert.ok(notice, 'a notice says the answer was not accepted')
+      assert.match(notice.textContent, /not accepted/i)
+      assert.match(notice.textContent, /The step is not active in this run/)
+      assert.match(notice.textContent, /credit/)
+    })
+
+    it('says the same for a request the runner found out of date', () => {
+      mountStep(
+        runAt('r1', 'resolve', { requests: rejected({ status: 'stale', reason: 'seq moved' }) }),
+        'resolve',
+      )
+      const notice = container.querySelector('[data-proc-rejected]')
+      assert.ok(notice)
+      assert.match(notice.textContent, /seq moved/)
+    })
+
+    it('is not shown on a step the rejected request was not made on', () => {
+      mountStep(runAt('r1', 'confirm', { requests: rejected() }), 'confirm')
+      assert.equal(container.querySelector('[data-proc-rejected]'), null)
+    })
+
+    it('goes away once a newer request on the step is on its way', () => {
+      mountStep(
+        runAt('r1', 'resolve', {
+          requests: {
+            ...rejected(),
+            'q-002': { action: 'complete', status: 'pending', step: 'resolve', outcome: 'credit' },
+          },
+        }),
+        'resolve',
+      )
+      assert.equal(container.querySelector('[data-proc-rejected]'), null)
+    })
+
+    it('does not show an accepted request as rejected', () => {
+      mountStep(
+        runAt('r1', 'resolve', { requests: rejected({ status: 'done', reason: undefined }) }),
+        'resolve',
+      )
+      assert.equal(container.querySelector('[data-proc-rejected]'), null)
+    })
+  })
+
+  describe('a human step that calls a procedure (N6)', () => {
+    it('leads with Run of the called procedure and keeps Mark as done second', () => {
+      mountStep(runAt('r1', 'confirm'), 'confirm')
+      const buttons = [...container.querySelectorAll('.proc-branches button')]
+      assert.equal(buttons.length, 2, buttons.map((b) => b.textContent).join(' | '))
+      assert.match(buttons[0].textContent, /^Run Sub$/)
+      assert.ok(buttons[0].hasAttribute('data-proc-call-run'))
+      assert.equal(buttons[1].textContent, 'Mark as done')
+      assert.ok(buttons[1].classList.contains('proc-action-secondary'))
+      assert.ok(!buttons[0].classList.contains('proc-action-secondary'))
+    })
+
+    it('asks for the called run with the calling run and step as its caller', () => {
+      mountStep(runAt('r1', 'confirm'), 'confirm')
+      click(container.querySelector('[data-proc-call-run]'))
+      const start = drafts.find((d) => d.kind === 'run_start')
+      assert.ok(start, 'a run_start was proposed')
+      assert.equal(start.procedure, SUB_FILE)
+      assert.equal(start.caller, 'r1@confirm')
+    })
+
+    it('leads with Mark as done again once the step has called a run', () => {
+      const called = runAt('child-1', 'work', { caller: 'r1@confirm' })
+      mountStep(runAt('r1', 'confirm'), 'confirm', payloadOf(runAt('r1', 'confirm'), [called]))
+      assert.equal(container.querySelector('[data-proc-call-run]'), null)
+      assert.equal(container.querySelector('.proc-branches button').textContent, 'Mark as done')
+    })
+
+    it('leaves a human step that calls nothing with Mark as done alone', () => {
+      mountStep(runAt('r1', 'check'), 'check')
+      assert.equal(container.querySelector('[data-proc-call-run]'), null)
+      assert.equal(container.querySelector('.proc-branches button').textContent, 'Mark as done')
+    })
+  })
+
+  describe('a decision with labelled edges (N8)', () => {
+    it('shows one button per label, even when two labels lead to the same step', () => {
+      mountStep(runAt('r1', 'resolve'), 'resolve')
+      const buttons = [...container.querySelectorAll('.proc-branches button[data-proc-outcome]')]
+      assert.deepEqual(
+        buttons.map((b) => b.getAttribute('data-proc-outcome')),
+        ['credit', 'correction'],
+      )
+      assert.equal(
+        container.querySelector('[data-proc-action="complete"]:not([data-proc-outcome])'),
+        null,
+      )
+    })
+
+    it('records the label that was chosen', () => {
+      mountStep(runAt('r1', 'resolve'), 'resolve')
+      click(container.querySelector('[data-proc-outcome="correction"]'))
+      const request = drafts.find((d) => d.concept === 'Step Request')
+      assert.equal(JSON.parse(request.proposed).requested_outcome, 'correction')
+    })
+  })
+})

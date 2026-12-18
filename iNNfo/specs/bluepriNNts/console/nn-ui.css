@@ -9394,16 +9394,6 @@ select {
   color: var(--nn-text, var(--text, #0a0a0a));
   box-shadow: var(--nn-shadow, 0 12px 40px rgba(0, 0, 0, 0.15));
 }
-.nn-export-handoff-context {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  border-left: 3px solid var(--nn-accent, #2563eb);
-  border-radius: var(--nn-radius-sm, 6px);
-  background: var(--nn-surface-2, #f4f4f5);
-  color: var(--nn-text, #0a0a0a);
-  line-height: 1.45;
-}
 .nn-export-modal::backdrop {
   background: rgba(0, 0, 0, 0.35);
 }

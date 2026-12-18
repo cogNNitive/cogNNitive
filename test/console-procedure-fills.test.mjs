@@ -517,7 +517,7 @@ executor:: human
     click(container.querySelector('.ptv-row[data-step="decide"]'))
     const note = container.querySelector('[data-proc-waiting]')
     assert.match(note.textContent, /Decision 'bind' recorded as a draft/)
-    assert.match(note.textContent, /Press Send/)
+    assert.match(note.textContent, /Press Copy in the top bar/)
     assert.doesNotMatch(container.textContent, /Your answer on this step/)
   })
 

@@ -4711,13 +4711,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Copy it and attach the console file to your AI agent.',
+    unsentHelp: 'Only in your browser until you press Copy in the top bar.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you copy it and attach the console file to your AI agent.',
+      'It lives only in this console until you press Copy in the top bar and hand it to your AI agent.',
     exportFlow:
-      'Copy the changes to your clipboard, then paste them into your AI agent. Save this console file and attach it to the conversation so the agent can apply the changes and report anything it skips.',
+      'Press the Copy button: it copies your changes and saves this console file. Paste the changes into your AI agent and attach the saved file so it can apply them and report anything it skips.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
@@ -6232,6 +6232,20 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     })
   }
 
+  /** The fields of a Step Request draft (`kind: 'new'`, concept `Step Request`), or null. */
+  function stepRequestOfDraft(d) {
+    if (!d || d.kind !== 'new' || d.concept !== 'Step Request') return null
+    var raw = d.proposed
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw)
+      } catch (_) {
+        return null
+      }
+    }
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null
+  }
+
   /** Human-language title for a change op (provisional copy, [P]). */
   function cardTitle(op, entry) {
     var e = entry || {}
@@ -6362,9 +6376,20 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           push('params', JSON.stringify(e.params))
         return fields
       }
-      // One scalar row carries the edit: `4 -> 6` reads better than two rows.
-      push('value', cardDiff(op, e))
-      push('concept', e.concept)
+      // A Step Request is a person's answer on a run's step: its rows say which run, which
+      // step and what was decided, never the request's own id.
+      var request = stepRequestOfDraft(e)
+      if (request) {
+        push('run', e.knowledge_id)
+        push('step', request.step)
+        push('action', request.action)
+        push('outcome', request.requested_outcome)
+        push('note', request.requested_value)
+      } else {
+        // One scalar row carries the edit: `4 -> 6` reads better than two rows.
+        push('value', cardDiff(op, e))
+        push('concept', e.concept)
+      }
     } else {
       push('op', op)
       push('target', e.target)
@@ -6632,7 +6657,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
             modelId: opts.modelId || opts.model || d.model || (el && el.modelId),
             // Resolve the element's display name once, here: the title is the
             // sheet's name and the only place the reviewer reads it.
-            title: cardTitle(op, Object.assign({}, d, { element: elementName })),
+            title:
+              (typeof opts.titleOf === 'function' && opts.titleOf(d)) ||
+              cardTitle(op, Object.assign({}, d, { element: elementName })),
             stateKind: 'unsent',
             elementId: d.element_id || elementName,
             onDiscard: typeof opts.onDelete === 'function' ? opts.onDelete : null,
@@ -10293,6 +10320,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     ElementPreview: ElementPreview,
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
+    stepRequestOfDraft: stepRequestOfDraft,
     ChangeHistory: ChangeHistory,
     ledgerEntryOf: ledgerEntryOf,
     changeUnitsOf: changeUnitsOf,
@@ -11017,6 +11045,52 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (cls) node.className = cls
     if (text != null) node.textContent = String(text)
     return node
+  }
+
+  /** The elements of a payload by id, by slug and by the bare id after `<model>@`. */
+  function indexElementsById(elements) {
+    var byId = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (el) {
+      if (!el) return
+      if (el.id) byId[el.id] = el
+      if (el.slug && !byId[el.slug]) byId[el.slug] = el
+      if (typeof el.id === 'string') {
+        var at = el.id.indexOf('@')
+        if (at !== -1) {
+          var bare = el.id.slice(at + 1)
+          if (!byId[bare]) byId[bare] = el
+        }
+      }
+    })
+    return byId
+  }
+
+  /**
+   * Drop the drafts the console can already see were settled: a field draft whose value now
+   * equals the element's current value, or an empty proposed value on a field the element no
+   * longer has, and a run request the agent already imported (the run, its request row or its
+   * handoff is in the payload). Every other draft stays Unsent until the reviewer discards it.
+   * Boot calls it before the header paints, so the pending count is right on the first frame.
+   */
+  function purgeSettledDrafts(store, elements, runs) {
+    if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
+      return
+    }
+    var elementsById = indexElementsById(elements)
+    var runsById = {}
+    ;(Array.isArray(runs) ? runs : []).forEach(function (r) {
+      if (r && r.id) runsById[r.id] = r
+    })
+    var ids = store
+      .drafts()
+      .filter(function (d) {
+        return isAlreadyApplied(d, elementsById) || isAlreadyImported(d, runsById)
+      })
+      .map(function (d) {
+        return d && d.id
+      })
+      .filter(Boolean)
+    if (ids.length) store.clearDrafts(ids)
   }
 
   function createReviewController(doc, opts) {
@@ -12401,22 +12475,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // proposed value on a field the element no longer has, and a run request the agent
     // already imported (the run, its request row or its handoff is in the payload).
     // Every other draft stays Unsent until the reviewer discards it.
-    function purgeAppliedDrafts() {
-      if (!store || typeof store.drafts !== 'function' || typeof store.clearDrafts !== 'function') {
-        return
-      }
-      var ids = store
-        .drafts()
-        .filter(function (d) {
-          return isAlreadyApplied(d, elementsById) || isAlreadyImported(d, runsById)
-        })
-        .map(function (d) {
-          return d && d.id
-        })
-        .filter(Boolean)
-      if (ids.length) store.clearDrafts(ids)
-    }
-    purgeAppliedDrafts()
+    purgeSettledDrafts(store, elements, options.runs)
 
     /* no review-mode toggle: there is no mode */
     if (doc.addEventListener) doc.addEventListener('nn:rendered', onRendered)
@@ -12454,6 +12513,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     isTargetChanged: isTargetChanged,
     isAlreadyApplied: isAlreadyApplied,
     isAlreadyImported: isAlreadyImported,
+    purgeSettledDrafts: purgeSettledDrafts,
     progressByConcept: progressByConcept,
     canReview: canReview,
     flattenCitations: flattenCitations,
@@ -15935,7 +15995,7 @@ var nnProcedureFold = (() => {
   var fold_exports = {}
   __export(fold_exports, {
     foldRun: () => foldRun,
-    guardOf: () => guardOf,
+    transitionsOf: () => transitionsOf,
   })
 
   // iNNfo/packages/nn-core/src/procedure/graph.ts
@@ -16098,12 +16158,7 @@ var nnProcedureFold = (() => {
       path,
       steps,
       artifacts,
-      allowedNext: current
-        ? graph.steps[current].next.map((to) => ({
-            to,
-            guard: guardOf(graph, current, to, artifacts),
-          }))
-        : [],
+      allowedNext: current ? transitionsOf(graph, current, artifacts) : [],
       stale,
       reopened,
       drift,
@@ -16145,9 +16200,14 @@ var nnProcedureFold = (() => {
     }
     return seen
   }
-  function guardOf(graph, from, to, artifacts) {
-    const guard = graph.steps[from]?.edges.find((e) => e.to === to)?.guard
-    if (!guard || guard.kind === 'none') return { kind: 'none' }
+  function transitionsOf(graph, from, artifacts) {
+    return (graph.steps[from]?.edges ?? []).map((edge) => ({
+      to: edge.to,
+      guard: evaluateGuard(edge.guard, artifacts),
+    }))
+  }
+  function evaluateGuard(guard, artifacts) {
+    if (guard.kind === 'none') return { kind: 'none' }
     if (guard.kind === 'outcome') return guard
     return {
       kind: 'artifact',
@@ -29139,6 +29199,9 @@ if (typeof window !== 'undefined') {
             { drafts: drafts, byId: byId },
             {
               doc: doc,
+              titleOf: function (d) {
+                return stepRequestLabel(state, d)
+              },
               isTargetChanged: Review.isTargetChanged,
               onDelete: function (id) {
                 if (state && state.store) state.store.removeDraft(id)
@@ -29166,7 +29229,8 @@ if (typeof window !== 'undefined') {
       root.appendChild(unsent)
     }
 
-    var applied = el('section', 'nn-changes-applied')
+    // The dialog lists what is about to be copied; the applied history is the Changes tab's.
+    var applied = inDialog ? null : el('section', 'nn-changes-applied')
     if (applied) {
       applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
       var history = UI.ChangeHistory(
@@ -31778,11 +31842,9 @@ if (typeof window !== 'undefined') {
       '</div>' +
       '<div class="nn-export-body">' +
       '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
-      '<div data-nn="handoff-context-slot"></div>' +
-      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
-      '<p class="nn-export-flow">' + UI.COPY.exportFlow + '</p>' +
+      '<p class="nn-export-flow" data-nn="export-flow"><span data-nn="handoff-context"></span>' + UI.COPY.exportFlow + '</p>' +
       '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
-      '<p>Click the button below to copy your changes and save this console file. Paste the copied changes into your AI agent and attach the saved file so it can apply them.</p>' +
+      '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
       '<details class="nn-export-more-options">' +
       '<summary>Other ways to hand off</summary>' +
       '<div class="nn-export-more-actions">' +
@@ -32035,9 +32097,60 @@ if (typeof window !== 'undefined') {
     return Boolean(draft && (draft.kind === 'run_start' || draft.kind === 'run_handoff'))
   }
 
+  /** What a Step Request draft does, in the words of the step's button. */
+  var STEP_REQUEST_WHAT = { start: 'started', fail: 'failed', wait: 'waiting' }
+
+  /**
+   * "Confirm invoice facts: done": the step a pending Step Request answers and what it
+   * records, or '' for a draft that is not one. The step's name comes from the payload's
+   * procedure graphs through the run (or, for a run the person is starting, through the
+   * run_start draft that names its procedure); the slug stands in when neither is known.
+   */
+  function stepRequestLabel(state, draft) {
+    var request = UI && typeof UI.stepRequestOfDraft === 'function' ? UI.stepRequestOfDraft(draft) : null
+    if (!request || !request.step) return ''
+    var graphs = (state && Array.isArray(state.procedureGraphs) && state.procedureGraphs) || []
+    var runId = String(draft.knowledge_id || '')
+    var entry = null
+    graphs.forEach(function (candidate) {
+      var runs = (candidate && Array.isArray(candidate.runs) && candidate.runs) || []
+      if (
+        !entry &&
+        runs.some(function (run) {
+          return run && String(run.id) === runId
+        })
+      )
+        entry = candidate
+    })
+    if (!entry) {
+      var started = (state && state.store && typeof state.store.drafts === 'function'
+        ? state.store.drafts()
+        : []
+      ).filter(function (d) {
+        return d && d.kind === 'run_start' && String(d.run) === runId && d.procedure
+      })[0]
+      if (started) {
+        var wanted = String(started.procedure)
+        graphs.forEach(function (candidate) {
+          var file = String(candidate && candidate.file)
+          if (!entry && file && (file === wanted || wanted.slice(-file.length) === file || file.slice(-wanted.length) === wanted))
+            entry = candidate
+        })
+      }
+    }
+    var step = entry && entry.graph && entry.graph.steps && entry.graph.steps[request.step]
+    var what =
+      request.action === 'complete'
+        ? request.requested_outcome || 'done'
+        : STEP_REQUEST_WHAT[request.action] || String(request.action || 'requested')
+    return ((step && step.name) || request.step) + ': ' + what
+  }
+
   /** One line per pending item: the preview of what Send will carry. */
-  function pendingItemLabel(draft, elements, fallbackModel) {
+  function pendingItemLabel(draft, elements, fallbackModel, state) {
     var d = isObject(draft) ? draft : {}
+    var stepAnswer = stepRequestLabel(state, d)
+    if (stepAnswer) return 'answer step ' + oneLine(stepAnswer)
     if (d.kind === 'run_start') return 'start run ' + oneLine(d.procedure || 'a procedure')
     if (d.kind === 'run_handoff') return 'answer run ' + oneLine(d.run || 'a run')
     if (d.kind === 'domain_alert_ack') return 'acknowledge a local diagnostic in ' + oneLine(d.target || 'this domaiNN')
@@ -32079,7 +32192,7 @@ if (typeof window !== 'undefined') {
     var items = drafts.map(function (draft) {
       return {
         kind: isPendingAction(draft) ? 'action' : 'change',
-        label: pendingItemLabel(draft, elements, fallbackModel),
+        label: pendingItemLabel(draft, elements, fallbackModel, state),
       }
     })
     var actions = items.filter(function (item) {
@@ -34819,7 +34932,7 @@ if (typeof window !== 'undefined') {
       instructions.textContent =
         'Review ' +
         drafts.length +
-        ' pending item(s), then Send: the file carries them all and the agent imports it once.'
+        ' pending item(s), then press Copy: the copy carries them all and the agent imports it once.'
     }
 
     var preview = modal.querySelector('[data-nn="preview"]')
@@ -34897,21 +35010,9 @@ if (typeof window !== 'undefined') {
     if (statusMessage) statusMessage.hidden = true
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
     var agentPrompt = modal.querySelector('[data-nn="agent-prompt"]')
+    // One message: what brought the person here, then the one thing to do about it.
     var handoffContext = modal.querySelector('[data-nn="handoff-context"]')
-    if (opts.handoffLead) {
-      if (!handoffContext) {
-        handoffContext = doc.createElement('p')
-        handoffContext.className = 'nn-export-handoff-context'
-        handoffContext.setAttribute('data-nn', 'handoff-context')
-        var contextSlot = modal.querySelector('[data-nn="handoff-context-slot"]')
-        if (contextSlot) contextSlot.appendChild(handoffContext)
-      }
-      handoffContext.textContent = opts.handoffLead
-      handoffContext.hidden = false
-    } else if (handoffContext) {
-      handoffContext.hidden = true
-      handoffContext.textContent = ''
-    }
+    if (handoffContext) handoffContext.textContent = opts.handoffLead ? opts.handoffLead + ' ' : ''
 
     // One held exported_at per modal opening, so download and copy emit
     // byte-identical JSON.
@@ -35027,16 +35128,11 @@ if (typeof window !== 'undefined') {
         if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
           setReviewerName(identifier)
         closeModal()
+        // The dialog closes with the press, so the result is said where the person still is:
+        // the console's own toast.
         Promise.resolve(
           copyPendingChangeset(doc, state, {
             identifier: identifier || getReviewerName(),
-            onStatus: function (message) {
-              var status = modal.querySelector('[data-nn="copy-success"]')
-              if (!status) return
-              status.textContent = message
-              status.hidden = !/^Copied/.test(message)
-              status.setAttribute('data-nn-copy-ok', /^Copied/.test(message) ? 'true' : 'false')
-            },
           }),
         ).then(function (res) {
           if (res && res.ok) {
@@ -35045,22 +35141,9 @@ if (typeof window !== 'undefined') {
         })
       })
     }
-    // Prepare the clipboard when the modal opens so the user can paste directly
-    // into the AI agent. Keep the explicit button as a retry and file-save action.
-    if (true) {
-      var reviewer = identifierInput && identifierInput.value
-      Promise.resolve(copyPendingChangeset(doc, state, {
-        identifier: reviewer || getReviewerName(),
-        onStatus: function (message) {
-          var status = modal.querySelector('[data-nn="copy-success"]')
-          if (!status) return
-          status.textContent = message === 'Copied the changeset to the clipboard.'
-            ? 'Your changes have been copied to the clipboard. Paste them into your AI agent to save the changes.'
-            : message
-          status.hidden = !/^Copied/.test(message)
-        },
-      }))
-    }
+    // Nothing is copied by opening the dialog: its Copy button is the one way to copy, so a
+    // "copied" message never appears before a copy, and the clipboard is never overwritten
+    // by a dialog the person only opened to read.
 
     // Discard Changes: the store already supports a bulk clear; the confirmation is
     // the only new bit, because the drafts are gone for good.
@@ -35274,6 +35357,8 @@ if (typeof window !== 'undefined') {
         // The domain's changesets, newest first (export-console sorts them): the
         // Changes tab's applied history.
         changes: Array.isArray(model.changes) ? model.changes : [],
+        // The procedures and their runs: a pending Step Request is labelled by its step.
+        procedureGraphs: Array.isArray(model.procedureGraphs) ? model.procedureGraphs : [],
         // Reference rendering/autocomplete index (collections + model titles).
         referenceIndex: referenceIndex,
         collections: payloadCollections,
@@ -35304,6 +35389,10 @@ if (typeof window !== 'undefined') {
         ),
       },
     )
+    // Drafts the payload shows as settled are dropped before anything paints: the header's
+    // pending count reads the store on its first frame, and the review controller that used
+    // to do this is only created after the first (slow) paint.
+    Review.purgeSettledDrafts(state.store, elements, payloadRunsOf(model))
     state.refreshUi = function () {
       refresh(activeSearchQuery)
       refreshDraftCounts()
@@ -37116,11 +37205,69 @@ if (typeof window !== 'undefined') {
     followedCall = file && runId && stepSlug ? { file: file, caller: runId + '@' + stepSlug } : null
   }
 
-  /** The caller to put on a run requested for `file`, or undefined; it is used once. */
+  /** The caller held in page memory for a run requested for `file`, or undefined; used once. */
   function takeFollowedCall(file) {
     var held = followedCall
     followedCall = null
     return held && held.file === file ? held.caller : undefined
+  }
+
+  /** `#<address>?k=v&…` as `{ address, params }`; the legacy `#navigator&k=v` form too. */
+  function splitNavigatorHash(hash, doc) {
+    var raw = String(hash || '').replace(/^#/, '')
+    var q = raw.indexOf('?')
+    var amp = raw.indexOf('&')
+    var split = q !== -1 ? q : amp
+    var host = (doc && doc.defaultView) || GLOBAL
+    var Params = host.URLSearchParams || GLOBAL.URLSearchParams
+    return {
+      address: split === -1 ? raw : raw.slice(0, split),
+      params: new Params(split === -1 ? '' : raw.slice(split + 1)),
+    }
+  }
+
+  /**
+   * The `<run-id>@<step-slug>` a page address names when that step of that run, in this
+   * payload, calls the procedure of `file`; otherwise undefined. A guess is never returned:
+   * the run, the step and the call must all be there.
+   */
+  function callerNamedByHash(doc, model, hash, file) {
+    var at = splitNavigatorHash(hash, doc)
+    var stepSlug = at.params.get('step')
+    if (!stepSlug) return undefined
+    var runId = at.params.get('run') || ''
+    if (!runId) {
+      var elements = (model && Array.isArray(model.elements) && model.elements) || []
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i]
+        if (!el || el.concept !== 'Procedure Run') continue
+        if (String(el.id) === at.address || String(el.modelId || '') + '@' + String(el.id) === at.address) {
+          runId = String(el.slug || '')
+          break
+        }
+      }
+    }
+    var found = runId ? runInPayload(model, runId) : null
+    var step = found && found.entry.graph && found.entry.graph.steps && found.entry.graph.steps[stepSlug]
+    if (!step || !step.call) return undefined
+    var called = procedureEntryForCall(model.procedureGraphs, step.call, found.entry.file)
+    return called && called.file === file ? runId + '@' + stepSlug : undefined
+  }
+
+  /**
+   * The caller to put on a run requested for `file`: the Calls chip followed in this page
+   * lifetime, or else the calling step the page address still names. The address survives a
+   * reload and the procedure modal, which the chip click held in memory does not: it is either
+   * the `from=` of the called procedure's address, or the address of the calling step itself
+   * when the called procedure opens over it.
+   */
+  function callerForRun(doc, model, file) {
+    var held = takeFollowedCall(file)
+    if (held) return held
+    var hash = doc && doc.location ? doc.location.hash : ''
+    if (!hash) return undefined
+    var from = splitNavigatorHash(hash, doc).params.get('from')
+    return (from && callerNamedByHash(doc, model, from, file)) || callerNamedByHash(doc, model, hash, file)
   }
 
   /**
@@ -39003,7 +39150,7 @@ if (typeof window !== 'undefined') {
           // The draft names the procedure the way `procedure_start` resolves it: a
           // domain-relative document path. The bare file stem (the deliverable's own name) is
           // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
-          var startCaller = takeFollowedCall(active.file)
+          var startCaller = callerForRun(document, model, active.file)
           store.propose({
             kind: 'run_start',
             procedure: active.file,
@@ -40000,8 +40147,7 @@ if (typeof window !== 'undefined') {
           'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to the people responsible for this domain before the agent or processor continues. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
-      var lead =
-        'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
+      var lead = 'Your human task is complete.'
       var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes')
       reviewLink.href = '#send-changes'
       reviewLink.setAttribute('data-proc-preview-send-link', '')
@@ -40307,7 +40453,7 @@ if (typeof window !== 'undefined') {
           make(
             'li',
             null,
-            'Use "Send" in the header to put your answer and your choice in the console file.',
+            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
           ),
         )
         steps.appendChild(
@@ -40347,7 +40493,7 @@ if (typeof window !== 'undefined') {
           make(
             'li',
             null,
-            'Use "Send" in the header to put your answer and your choice in the console file.',
+            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
           ),
         )
         agentSteps.appendChild(
@@ -41029,7 +41175,7 @@ if (typeof window !== 'undefined') {
       var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
       if (waiting) {
         var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Press Send to send it.'
+          ? 'Your answer on this step is not sent yet. Press Copy in the top bar to hand it to your AI agent.'
           : 'Waiting for the agent: a "' +
             waiting.action +
             '" request on this step is pending. It acts on procedure_record.'
@@ -42025,6 +42171,33 @@ if (typeof window !== 'undefined') {
     return n
   }
 
+  /**
+   * What a run of this procedure needs to start: its slots (the header's, plus any the graph
+   * names) as `slots`, the defaults they already have as `params`, and `missing`, the
+   * required ones nobody has a value for yet.
+   */
+  function startValuesOf(entry) {
+    var slots = Array.isArray(entry && entry.slots) ? entry.slots.slice() : []
+    ;((entry && entry.graph && entry.graph.slots) || []).forEach(function (name) {
+      if (
+        name !== 'run' &&
+        !slots.some(function (slot) {
+          return slot && slot.name === name
+        })
+      ) {
+        slots.push({ name: name, kind: 'value', required: true })
+      }
+    })
+    var params = {}
+    slots.forEach(function (slot) {
+      if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
+    })
+    var missing = slots.filter(function (slot) {
+      return slot && slot.required && slot.default === undefined
+    })
+    return { slots: slots, params: params, missing: missing }
+  }
+
   function sheetProcedurePath(file) {
     var s = String(file || '')
     var path = s.replace(/^.*?(?=procedures\/)/, '')
@@ -42837,20 +43010,10 @@ if (typeof window !== 'undefined') {
       }
       var file = (entry && entry.file) || unit.modelFile || ''
       var path = sheetProcedurePath(file)
-      var caller = takeFollowedCall(file)
-      var slots = Array.isArray(entry.slots) ? entry.slots.slice() : []
-      ;((entry.graph && entry.graph.slots) || []).forEach(function (name) {
-        if (name !== 'run' && !slots.some(function (slot) { return slot && slot.name === name })) {
-          slots.push({ name: name, kind: 'value', required: true })
-        }
-      })
-      var missingSlots = slots.filter(function (slot) {
-        return slot && slot.required && slot.default === undefined
-      })
-      var params = {}
-      slots.forEach(function (slot) {
-        if (slot && slot.name && slot.default !== undefined) params[slot.name] = slot.default
-      })
+      var caller = callerForRun(doc, model, file)
+      var start = startValuesOf(entry)
+      var missingSlots = start.missing
+      var params = start.params
       if (missingSlots.length) {
         var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-start-dialog')
         dialog.setAttribute('data-proc-sheet-start', '')
@@ -42922,7 +43085,7 @@ if (typeof window !== 'undefined') {
           taskText || 'Follow the task definition in the procedure.',
           'Use the run_start request and its supplied values from the changeset, then carry out this task and record the result in the run.',
         ].join('\n\n')
-        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested. Copy the prompt below and provide it to your AI agent, together with the pending changeset.' })
+        openSendHandoff(doc, host, { drafts: store.drafts(), prompt: prompt, lead: 'Run requested.' })
       }
     }
 
@@ -43290,6 +43453,22 @@ if (typeof window !== 'undefined') {
         if (all[i].status === 'pending' && all[i].step === stepSlug) return all[i]
       }
       return null
+    }
+
+    /**
+     * The newest request made on this step when the runner refused it (rejected, or found out
+     * of date), or null. A request made after it, recorded or still a draft, replaces it: the
+     * person has already answered again.
+     */
+    function lastRefusedRequestOn(stepSlug) {
+      if (!run || !stepSlug) return null
+      var onStep = recordedRequestsOf(run)
+        .concat(draftRequestsFor(allDrafts(), run.id))
+        .filter(function (r) {
+          return r.step === stepSlug
+        })
+      var last = onStep[onStep.length - 1]
+      return last && (last.status === 'rejected' || last.status === 'stale') ? last : null
     }
 
     function nextRequestIdForRun() {
@@ -43863,7 +44042,7 @@ if (typeof window !== 'undefined') {
         what +
         ' recorded as a draft' +
         (edits ? ', together with ' + edits + (edits === 1 ? ' field edit' : ' field edits') : '') +
-        '. Press Send in the top menu to send it.'
+        '. Press Copy in the top bar to hand it to your AI agent.'
       )
     }
 
@@ -43883,6 +44062,25 @@ if (typeof window !== 'undefined') {
 
       var box = makeNode(doc, 'section', 'exec-step-card ptv-response-card')
       box.setAttribute('data-proc-step-response', slug)
+
+      var refused = waitingReq ? null : lastRefusedRequestOn(slug)
+      if (refused) {
+        var refusal = makeNode(
+          doc,
+          'div',
+          'proc-action-error ptv-rejected',
+          (refused.status === 'stale'
+            ? 'Your answer on this step was out of date and was not applied'
+            : 'Your answer on this step was not accepted') +
+            (refused.outcome ? ' (' + refused.outcome + ')' : '') +
+            ': ' +
+            (refused.reason || 'no reason was recorded') +
+            '. Answer it again below.',
+        )
+        refusal.setAttribute('data-proc-rejected', refused.id)
+        refusal.setAttribute('role', 'alert')
+        box.appendChild(refusal)
+      }
 
       if (waitingReq) {
         var msg = waitingReq.isDraft
@@ -44097,6 +44295,10 @@ if (typeof window !== 'undefined') {
       }
 
       var primary = makeNode(doc, 'div', 'proc-branches')
+      // A human step that hands its work to another procedure leads with running it: "Mark as
+      // done" is the way out once that run exists, so it waits second until then.
+      var callCta = completes && !choices.length ? calledRunButton(step, slug, err) : null
+      if (callCta) primary.appendChild(callCta)
       if (completes && choices.length > 0) {
         choices.forEach(function (c) {
           var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
@@ -44114,7 +44316,7 @@ if (typeof window !== 'undefined') {
         var doneBtn = makeNode(
           doc,
           'button',
-          'proc-action proc-branch-choice',
+          'proc-action proc-branch-choice' + (callCta ? ' proc-action-secondary' : ''),
           SHEET_ACTION_LABELS.complete,
         )
         doneBtn.type = 'button'
@@ -44197,6 +44399,58 @@ if (typeof window !== 'undefined') {
       return !!fillsCtl
     }
 
+    /**
+     * "Run <called procedure>" for a human step that calls one and has no run of it yet, or
+     * null. It asks for the run with this run and step as its caller; a procedure that needs
+     * values nobody gave is opened instead, on its own Run button, which carries the caller.
+     */
+    function calledRunButton(step, slug, errorEl) {
+      if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
+      var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
+      if (!called) return null
+      var address = String(run.id) + '@' + slug
+      if (runsCalledFrom(model, run.id, slug).length) return null
+      var asked = allDrafts().some(function (d) {
+        return d && d.kind === 'run_start' && d.caller === address
+      })
+      if (asked) return null
+      var procEl = findElementForProcedure(model, called)
+      var btn = makeNode(
+        doc,
+        'button',
+        'proc-action proc-branch-choice proc-call-run',
+        'Run ' + ((procEl && procEl.name) || called.title || step.call),
+      )
+      btn.type = 'button'
+      btn.setAttribute('data-proc-call-run', called.file)
+      btn.title = 'Run the procedure this step calls, then come back to mark the step as done'
+      btn.addEventListener('click', function () {
+        var start = startValuesOf(called)
+        if (start.missing.length) {
+          rememberFollowedCall(called.file, run.id, slug)
+          if (procEl) navigateToElementInConsole(doc, model, procEl)
+          return
+        }
+        try {
+          store.propose({
+            kind: 'run_start',
+            procedure: sheetProcedurePath(called.file),
+            params: start.params,
+            run: 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12),
+            caller: address,
+          })
+          actionError = ''
+        } catch (err) {
+          actionError =
+            'Could not request the run: ' + (err && err.message ? err.message : String(err))
+          if (errorEl) errorEl.textContent = actionError
+          return
+        }
+        render()
+      })
+      return btn
+    }
+
     /** A completed called run: the way back to the step that called it. */
     function renderReturnToCaller(target, state) {
       var caller = run && run.caller
@@ -44256,8 +44510,7 @@ if (typeof window !== 'undefined') {
         sendTo.setAttribute('data-proc-send-open', draft.choice)
         sendTo.addEventListener('click', function () {
           openSendHandoff(doc, host, {
-            lead:
-              'Your choice is recorded in this console. Copy or download the changeset and hand it to your AI assistant so the choice is registered and the run can be closed.',
+            lead: 'Your choice is recorded in this console.',
           })
         })
         box.appendChild(sendTo)
