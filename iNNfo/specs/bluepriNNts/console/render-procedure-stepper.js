@@ -997,6 +997,18 @@
   function openSendHandoff(doc, host, options) {
     var opts = options || {}
     var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    // In the full console, procedure handoff is a contextual entry point into the
+    // same review-and-send dialog used by the header. Keep the standalone fallback
+    // below for an isolated runner that has no export-review controller.
+    if (
+      rt &&
+      typeof rt.openExportReview === 'function' &&
+      doc.getElementById('nn-feedback-modal')
+    ) {
+      if (Array.isArray(opts.drafts)) doc.__nnSheetDrafts = opts.drafts.slice()
+      rt.openExportReview(doc, undefined, { handoffLead: opts.lead || '' })
+      return doc.getElementById('nn-feedback-modal') || doc.getElementById('nn-export-modal')
+    }
     var existing = doc.querySelector && doc.querySelector('dialog[data-proc-send-handoff]')
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
     // In a booted console the dialog reads the live console state; in a standalone run sheet
@@ -1007,10 +1019,10 @@
     dialog.setAttribute('data-proc-send-handoff', '')
     dialog.setAttribute('role', 'dialog')
     dialog.setAttribute('aria-modal', 'true')
-    dialog.setAttribute('aria-label', 'Send your changes to continue')
+    dialog.setAttribute('aria-label', 'Copy your changes to continue')
     var titleId = 'proc-send-dialog-title'
     var head = makeNode(doc, 'div', 'nn-edit-modal-head')
-    var title = makeNode(doc, 'h2', null, 'Send your changes to continue')
+    var title = makeNode(doc, 'h2', null, 'Copy your changes to continue')
     title.id = titleId
     dialog.setAttribute('aria-labelledby', titleId)
     head.appendChild(title)
@@ -1024,7 +1036,7 @@
     var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
     var lead =
       opts.lead ||
-      'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
+      'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
     body.appendChild(makeNode(doc, 'p', null, lead))
     if (opts.prompt) {
       var promptLabel = makeNode(doc, 'label', 'proc-send-prompt-label', 'Prompt for the agent')
@@ -1180,7 +1192,7 @@
       actions.appendChild(sendFile)
     }
     if (rt && typeof rt.openExportReview === 'function') {
-      var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review what you send')
+      var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review changes')
       review.type = 'button'
       review.setAttribute('data-proc-send-review', '')
       review.title = 'Read-only list of what will be sent, with per-item discard'
@@ -3607,17 +3619,17 @@
     function renderPreviewHandoff(card) {
       var handoff = make('div', 'proc-actions proc-preview-handoff')
       handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: send your changes'))
+      handoff.appendChild(make('strong', null, 'Next action: copy your changes'))
       handoff.appendChild(
         make(
           'p',
           null,
-          'Your human task is complete. Send your changes to the people responsible for this domain or its cogNNitive administrator before the agent or processor continues. You can copy the changeset, download it, or send the console file. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
+          'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to the people responsible for this domain before the agent or processor continues. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
         ),
       )
       var lead =
-        'Your human task is complete. Ahora tienes que facilitar esta información al agente de IA que estés usando con cogNNitive o hacérsela llegar a una persona que sí tenga acceso.'
-      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes to send')
+        'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
+      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes')
       reviewLink.href = '#send-changes'
       reviewLink.setAttribute('data-proc-preview-send-link', '')
       reviewLink.setAttribute('aria-haspopup', 'dialog')
@@ -3626,7 +3638,7 @@
         openSendHandoff(card.ownerDocument, host, { lead: lead })
       })
       handoff.appendChild(reviewLink)
-      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Choose how to send')
+      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Copy changes')
       sendButton.type = 'button'
       sendButton.setAttribute('data-proc-preview-send-button', '')
       sendButton.setAttribute('aria-haspopup', 'dialog')

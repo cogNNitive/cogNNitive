@@ -329,7 +329,7 @@ describe('procedure runner UX (standalone console)', () => {
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
     assert.ok(card.querySelector('[data-proc-system="agent"]'), 'labelled as a system step')
-    assert.match(card.textContent, /Next action: send your changes/)
+    assert.match(card.textContent, /Next action: copy your changes/)
 
     click(container.querySelector('.dag-node[data-step="review"]'))
     const decided = container.querySelector('[data-proc-decided]')
@@ -637,15 +637,12 @@ describe('procedure runner UX (standalone console)', () => {
     click(container.querySelector('[data-proc-outcome="approve"]'))
     const card = container.querySelector('.exec-step-card')
     assert.equal(card.getAttribute('data-step'), 'normalize')
-    assert.match(card.textContent, /Next action: send your changes/)
+    assert.match(card.textContent, /Next action: copy your changes/)
     assert.match(card.textContent, /Preview only: the Runner has not confirmed/)
+    assert.match(card.textContent, /Copy your changes and paste them into your AI agent/)
     assert.match(
       card.textContent,
-      /Send your changes to the people responsible for this domain or its cogNNitive administrator/,
-    )
-    assert.match(
-      card.textContent,
-      /You can copy the changeset, download it, or send the console file/,
+      /give the saved console file to the people responsible for this domain/,
     )
     const reviewLink = card.querySelector('[data-proc-preview-send-link]')
     const sendButton = card.querySelector('[data-proc-preview-send-button]')
@@ -659,7 +656,7 @@ describe('procedure runner UX (standalone console)', () => {
       'no obsolete preview-save control is rendered',
     )
     const dialog = doc.querySelector('[data-proc-send-handoff]')
-    assert.match(dialog.textContent, /facilitar esta información al agente de IA/)
+    assert.match(dialog.textContent, /Copy your changes and paste them into your AI agent/)
     assert.equal(spy.drafts.length, 1, 'preview renders without adding a second request')
     click(dialog.querySelector('[data-proc-send-close]'))
     click(reviewLink)

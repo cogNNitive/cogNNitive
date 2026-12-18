@@ -183,9 +183,9 @@ describe('console-review (no mode, always-on decoration)', () => {
     // The floating dock is gone: pending changes and history share the single
     // entry the banner renders, which reads the draft count.
     expect(env.document.getElementById('nn-review-dock')).toBeNull()
-    const entries = env.document.querySelectorAll('#nn-feedback-open')
+    const entries = env.document.querySelectorAll('[data-nn="export-menu"]')
     expect(entries.length).toBe(1)
-    expect(entries[0].textContent).toMatch(/Review what you send\D*0/)
+    expect(entries[0].textContent).toMatch(/Nothing to copy/)
   })
 
   it('re-render re-decorates idempotently', () => {

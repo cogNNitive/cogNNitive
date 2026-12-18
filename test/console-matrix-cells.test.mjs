@@ -78,7 +78,7 @@ describe('console matrix cell review editing', () => {
 
     assert.equal(document.querySelectorAll('[data-draft-id]').length, 1, 'one draft recorded')
 
-    document.getElementById('nn-feedback-open').click()
+    document.querySelector('[data-nn="export-menu"]').click()
     const identifier = document.querySelector('#nn-feedback-modal [data-nn="identifier"]')
     identifier.value = 'tester'
     identifier.dispatchEvent(new Ev('input', { bubbles: true }))
@@ -158,7 +158,7 @@ describe('console matrix cell review editing', () => {
     modal.querySelector('.nn-edit-input').value = 'relevant'
     modal.querySelector('.nn-edit-btn-save').click()
 
-    document.getElementById('nn-feedback-open').click()
+    document.querySelector('[data-nn="export-menu"]').click()
     const identifier = document.querySelector('#nn-feedback-modal [data-nn="identifier"]')
     identifier.value = 'tester'
     identifier.dispatchEvent(new Ev('input', { bubbles: true }))
@@ -242,7 +242,7 @@ describe('constrained matrix cell editor', () => {
     assert.ok(cb, 'a checkbox is offered')
     cb.checked = true
     modal.querySelector('.nn-edit-btn-save').click()
-    env.document.getElementById('nn-feedback-open').click()
+    env.document.querySelector('[data-nn="export-menu"]').click()
     const id = env.document.querySelector('#nn-feedback-modal [data-nn="identifier"]')
     id.value = 'tester'
     id.dispatchEvent(new env.dom.window.Event('input', { bubbles: true }))

@@ -164,6 +164,7 @@
     '.nn-edit-modal-head h2,.nn-export-head h2{margin:0;font-size:var(--nn-text-body,16px);font-weight:700}',
     '.nn-edit-modal-close,.nn-export-close{border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-muted);border-radius:var(--nn-radius-sm);width:28px;height:28px;cursor:pointer;font-size:var(--nn-text-title-sm,18px);font-weight:700;display:flex;align-items:center;justify-content:center}',
     '.nn-edit-modal-body,.nn-export-body{padding:20px}',
+    '.nn-export-body{padding:18px 20px}',
     '.nn-edit-mode-selector{display:flex;gap:8px;margin-bottom:16px}',
     '.nn-edit-mode-btn{padding:6px 14px;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);border-radius:var(--nn-radius-sm);cursor:pointer;font:inherit;font-size:var(--nn-text-small,14px);font-weight:600}',
     '.nn-edit-mode-btn.active{background:var(--nn-accent);color:var(--nn-bg);border-color:var(--nn-accent)}',
@@ -922,13 +923,13 @@
     discard: 'Discard',
     revert: 'Revert',
     goToElement: 'Go to element',
-    unsentHelp: 'Only in your browser. Send it and give the file to the agent.',
+    unsentHelp: 'Only in your browser. Copy it and attach the console file to your AI agent.',
     appliedHelp: 'Recorded in the domain.',
     toastTitle: 'Change recorded',
     toastBody:
-      'It lives only in this console until you send it and give the file to the agent to apply.',
+      'It lives only in this console until you copy it and attach the console file to your AI agent.',
     exportFlow:
-      'Send the file and give it to the agent. The agent applies what it can and reports every skipped change and its reason. To retry, send a new file with only the skipped changes.',
+      'Copy the changes to your clipboard, then paste them into your AI agent. Save this console file and attach it to the conversation so the agent can apply the changes and report anything it skips.',
     agentPromptSkipped:
       'Apply the attached changeset and report every change you skipped and the reason it was skipped.',
     banner:
@@ -4813,7 +4814,7 @@
   //   3. Review        — the read-only list of what will be sent, with per-item discard.
   //
   // The button itself carries the state signal and nothing else: its label is the
-  // pending summary ("Send 2 changes + 1 action", "Nothing to send") and the console
+  // pending summary ("Copy 2 changes + 1 action", "Nothing to copy") and the console
   // marks it red while anything is unsent. Hovering reveals nothing; the menu is the
   // only detail surface.
   //
@@ -4831,7 +4832,7 @@
       d.sendLabel ||
       (draftsCount
         ? 'Send ' + draftsCount + (draftsCount === 1 ? ' change' : ' changes')
-        : 'Nothing to send')
+        : 'Nothing to copy')
     var menuItems = Array.isArray(d.menuItems) ? d.menuItems : []
 
     var htmlTag =
@@ -4914,6 +4915,33 @@
    */
   function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
     var trigger = group.querySelector('[data-nn="export-menu"]')
+    var openModal = opts && typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
+    if (openModal) {
+      // The main Send control opens the shared review dialog directly. Rendering
+      // the action list as a second centered dialog made Send and procedure handoff
+      // feel like two unrelated workflows.
+      if (trigger) {
+        trigger.setAttribute('aria-haspopup', 'dialog')
+        trigger.setAttribute('aria-expanded', 'false')
+        trigger.addEventListener('click', function (e) {
+          if (e && e.preventDefault) e.preventDefault()
+          e.stopPropagation()
+          trigger.setAttribute('aria-expanded', 'true')
+          var dialog = doc.getElementById('nn-feedback-modal')
+          if (dialog) {
+            dialog.addEventListener(
+              'close',
+              function () {
+                trigger.setAttribute('aria-expanded', 'false')
+              },
+              { once: true },
+            )
+          }
+          openModal()
+        })
+      }
+      return
+    }
     // In modal mode the same list of ways back is a <dialog> shown modally instead of a
     // dropdown hanging off the control: one surface, the same items, no hover menu.
     var modal = Boolean(opts && opts.modal)

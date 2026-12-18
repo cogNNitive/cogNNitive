@@ -84,7 +84,7 @@ function boot() {
 }
 
 function openModal() {
-  ;(env.document.getElementById('nn-feedback-open') as HTMLElement).dispatchEvent(
+  ;(env.document.querySelector('[data-nn="export-menu"]') as HTMLElement).dispatchEvent(
     new env.window.Event('click', { bubbles: true }),
   )
 }
@@ -149,7 +149,7 @@ describe('console-review-export (preview + clipboard)', () => {
     const modal = env.document.getElementById('nn-feedback-modal')!
     const send = modal.querySelector('[data-nn="send"]') as HTMLButtonElement
     const discard = modal.querySelector('[data-nn="discard-all"]') as HTMLButtonElement
-    expect(send.textContent).toContain('Send 1 change')
+    expect(send.textContent).toContain('Copy 1 change')
     expect(send.disabled).toBe(false)
     expect(discard).not.toBeNull()
     expect(discard.textContent).toBe('Discard Changes')

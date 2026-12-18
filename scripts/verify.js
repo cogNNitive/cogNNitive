@@ -383,7 +383,7 @@ const SLOW_SUITES = new Set([
  * Suites that must not share the machine with another suite. Run one at a time after the
  * parallel pool (and before the guards). Add an entry only with the reason.
  */
-const SERIAL_SUITES = new Set([])
+const SERIAL_SUITES = new Set(['test/console-save-import-e2e.test.mjs'])
 
 /**
  * Resolves the pool size: `--jobs=N` beats `VERIFY_JOBS`, which beats

@@ -9377,6 +9377,8 @@ select {
    list (see ui-kit COMPONENT_CSS_TEXT), plus one change sheet per unsent draft.
    No !important, no per-render <style>: tokens only. */
 .nn-export-modal[open] {
+  position: fixed;
+  inset: 3vh 0 auto;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -9385,17 +9387,98 @@ select {
   padding: 0;
   max-width: 760px;
   width: 92%;
-  max-height: 86vh;
+  max-height: 94vh;
+  margin: 0 auto;
   overflow: hidden;
   background: var(--nn-surface, var(--surface, #fff));
   color: var(--nn-text, var(--text, #0a0a0a));
   box-shadow: var(--nn-shadow, 0 12px 40px rgba(0, 0, 0, 0.15));
+}
+.nn-export-handoff-context {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-left: 3px solid var(--nn-accent, #2563eb);
+  border-radius: var(--nn-radius-sm, 6px);
+  background: var(--nn-surface-2, #f4f4f5);
+  color: var(--nn-text, #0a0a0a);
+  line-height: 1.45;
 }
 .nn-export-modal::backdrop {
   background: rgba(0, 0, 0, 0.35);
 }
 .nn-export-head {
   gap: 10px;
+}
+.nn-export-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff);
+}
+.nn-export-tab {
+  padding: 10px 12px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--nn-muted, #71717a);
+  font: inherit;
+  font-size: var(--nn-text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.nn-export-tab[aria-selected='true'] {
+  border-bottom-color: var(--nn-accent, #2563eb);
+  color: var(--nn-text, #0a0a0a);
+}
+.nn-export-tab:focus-visible {
+  outline: 2px solid var(--nn-focus, #2563eb);
+  outline-offset: -2px;
+}
+.nn-export-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+.nn-export-panel[hidden] {
+  display: none;
+}
+.nn-export-reviewer .nn-reviewer-chip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nn-export-reviewer .nn-reviewer-name {
+  min-width: 14rem;
+  padding: 7px 10px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-radius: var(--nn-radius-sm, 6px);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-text, #0a0a0a);
+  font: inherit;
+}
+.nn-export-more-options {
+  border-top: 1px solid var(--nn-border, #e5e5e5);
+  padding-top: 10px;
+}
+.nn-export-more-options summary {
+  color: var(--nn-muted, #71717a);
+  font-size: var(--nn-text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.nn-export-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+}
+.nn-export-more-actions .nn-export-btn {
+  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-text, #0a0a0a);
 }
 .nn-export-count {
   margin-left: auto;
@@ -9410,7 +9493,7 @@ select {
 .nn-export-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 0;
   overflow: auto;
   min-height: 0;
 }
@@ -9526,12 +9609,13 @@ select {
   margin-left: auto;
 }
 .nn-export-discard {
-  background: var(--nn-surface, #fff);
-  color: var(--nn-status-rejected, #b91c1c);
-  border: 1px solid var(--nn-border, #e5e5e5);
+  background: var(--nn-status-rejected, #b91c1c);
+  color: #fff;
+  border: 1px solid var(--nn-status-rejected, #b91c1c);
 }
 .nn-export-discard:hover:not(:disabled) {
   border-color: var(--nn-status-rejected, #b91c1c);
+  background: #991b1b;
 }
 .nn-export-modal .nn-navbar-action-btn {
   padding: 7px 12px;
@@ -12447,7 +12531,7 @@ table.proc-artifacts-table tbody tr:hover {
   font-size: var(--nn-text-micro);
 }
 
-.nn-navbar-actions-menu .nn-actions-menu-section {
+.nn-export-more-actions .nn-actions-menu-section {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -12455,7 +12539,7 @@ table.proc-artifacts-table tbody tr:hover {
   border-bottom: 1px solid var(--nn-border, #e2e8f0);
   margin-bottom: 4px;
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder {
+.nn-export-more-actions .nn-actions-menu-folder {
   margin: 2px 0 0 0;
   padding: 8px 12px 10px 34px;
   border: none;
@@ -12463,17 +12547,17 @@ table.proc-artifacts-table tbody tr:hover {
   background: transparent;
   gap: 7px;
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-title {
+.nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-title {
   font-size: var(--nn-text-micro);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--nn-muted);
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-status {
+.nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-status {
   font-size: var(--nn-text-small);
 }
-.nn-navbar-actions-menu .nn-actions-menu-folder .nn-folder-access-actions {
+.nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-actions {
   margin-top: 2px;
 }
 /* ---- Procedures: runs bar, blueprint list and stepper (2026-11-27 feedback) ----
@@ -14303,6 +14387,25 @@ button.proc-artifact-link {
 }
 .nn-export-inspect-btn {
   margin-right: auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--nn-muted, #71717a);
+  font-size: var(--nn-text-small);
+}
+.nn-export-inspect-btn:hover:not(:disabled) {
+  border-color: var(--nn-border, #e5e5e5);
+  background: var(--nn-surface, #fff);
+  color: var(--nn-text, #0a0a0a);
+}
+.nn-export-copy-success {
+  border: 1px solid var(--nn-status-success, #15803d);
+  border-radius: var(--nn-radius-sm, 6px);
+  padding: 10px 12px;
+  background: var(--nn-status-success-bg, #f0fdf4);
+  color: var(--nn-status-success, #166534);
+}
+.nn-export-copy-success[hidden] {
+  display: none;
 }
 
 /* User avatars (#1637): the embedded image or initials on a username-derived colour. */

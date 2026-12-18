@@ -1,10 +1,7 @@
 /**
  * test/console-reviewer-in-menu.test.mjs
  *
- * The reviewer identifier is captured where the person already is: the actions menu.
- * Saving a changeset needs an identifier, and the menu offered no field, so the export
- * refused at the end with nowhere to type it. The menu now carries the field and Save
- * says why it is unavailable instead of failing after the click.
+ * The reviewer identifier lives in the shared changes dialog, beside the handoff actions.
  */
 
 import test from 'node:test'
@@ -35,57 +32,52 @@ function mountMenu(withFsa = false) {
     doc.defaultView.showDirectoryPicker = () => Promise.reject(new Error('not used'))
   }
   nnConsole.mountNavbarActions(doc, state)
+  doc.querySelector('[data-nn="export-menu"]').click()
   return { doc, state }
 }
 
-const menuField = (doc) => doc.querySelector('#nn-navbar-actions [data-nn="reviewer-menu-input"]')
-const saveItem = (doc) => doc.querySelector('#nn-navbar-actions [data-nn-menu="save-to-changes"]')
+const menuField = (doc) => doc.querySelector('#nn-feedback-modal [data-nn="identifier"]')
+const saveItem = (doc) =>
+  doc.querySelector('#nn-feedback-modal [data-nn-export-option="save-to-changes"]')
 
-test('the actions menu carries a reviewer field that writes the stored identifier', () => {
+test('the changes dialog carries a reviewer field that writes the stored identifier', () => {
   try {
     const { doc } = mountMenu()
     localStorage.removeItem('nn_reviewer_name')
     const input = menuField(doc)
-    assert.ok(input, 'the menu exposes the reviewer field')
+    assert.ok(input, 'the dialog exposes the reviewer field')
     assert.equal(input.tagName, 'INPUT')
 
     input.value = 'Ana'
     input.dispatchEvent(new doc.defaultView.Event('change'))
-    assert.equal(nnConsole.getReviewerName(), 'Ana', 'the menu writes the one identifier')
+    assert.equal(nnConsole.getReviewerName(), 'Ana', 'the dialog writes the shared identifier')
   } finally {
     localStorage.removeItem('nn_reviewer_name')
   }
 })
 
-test('Save Changes is disabled with the reason while the identifier is the placeholder', () => {
+test('Save Changes remains available as an alternative in the copy dialog', () => {
   try {
     const { doc } = mountMenu(true)
     localStorage.removeItem('nn_reviewer_name')
     const item = saveItem(doc)
-    assert.ok(item, 'the save item exists')
-    assert.equal(item.disabled, true, 'nothing is composed without an identifier')
-    const help = item.querySelector('[data-nn-menu-help]')
-    assert.match(help.textContent, /reviewer/i, 'the reason names the missing identifier')
+    assert.ok(item, 'the save option exists in the dialog')
+    assert.equal(item.textContent, 'Save Changes')
   } finally {
     localStorage.removeItem('nn_reviewer_name')
   }
 })
 
-test('setting the identifier in the menu does not unlock Save by itself when no change is pending', () => {
+test('the copy dialog keeps the reviewer value when no changes are pending', () => {
   try {
     const { doc } = mountMenu()
     localStorage.removeItem('nn_reviewer_name')
     const input = menuField(doc)
     input.value = 'Ana'
     input.dispatchEvent(new doc.defaultView.Event('change'))
-    nnConsole.mountNavbarActions(doc, { meta: MODEL.meta, store: { drafts: () => [] } })
-    const item = saveItem(doc)
-    assert.equal(item.disabled, true, 'an empty pending set keeps Save unavailable')
-    assert.doesNotMatch(
-      item.querySelector('[data-nn-menu-help]').textContent,
-      /reviewer/i,
-      'the reason moves on to the pending set once the identifier is set',
-    )
+    assert.equal(nnConsole.getReviewerName(), 'Ana')
+    assert.equal(saveItem(doc).disabled, false)
+    assert.doesNotMatch(doc.querySelector('[data-nn="changeset-preview"]').value, /## NN Change:/)
   } finally {
     localStorage.removeItem('nn_reviewer_name')
   }

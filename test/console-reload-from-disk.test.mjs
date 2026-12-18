@@ -404,22 +404,22 @@ describe('the domaiNN folder panel', () => {
     assert.equal(nnConsole.buildFolderPanel(s.document, scoped, { win: s.win }), null)
   })
 
-  it('sits in the menu directly under Save Changes', async () => {
+  it('sits in the copy dialog directly under Save Changes', async () => {
     const s = setup({ page: diskPage({ model: modelOf(['Ecto-1']) }) })
     await tick()
-    const menu = s.document.querySelector('.nn-navbar-actions-menu')
-    assert.ok(menu, 'the menu exists')
+    const menu = s.document.querySelector('#nn-feedback-modal .nn-export-more-actions')
+    assert.ok(menu, 'the copy options exist')
     const panel = menu.querySelector('.nn-folder-access')
     assert.ok(panel, 'the folder block is inside the menu')
     // One section, two halves: saving needs a folder, so the folder block follows Save.
-    assert.equal(panel.previousElementSibling.dataset.nnMenu, 'save-to-changes')
+    assert.equal(panel.previousElementSibling.dataset.nnExportOption, 'save-to-changes')
     assert.equal(s.document.querySelectorAll('.nn-folder-access').length, 1)
   })
 
   it('groups Save Changes and the folder block into one menu section', async () => {
     const s = setup({ page: diskPage({ model: modelOf(['Ecto-1']) }) })
     await tick()
-    const menu = s.document.querySelector('.nn-navbar-actions-menu')
+    const menu = s.document.querySelector('#nn-feedback-modal .nn-export-more-actions')
     // The section is what makes them read as one thing: both live inside it, and no other
     // menu entry does. Without the wrapper the folder block is a sibling entry that looks
     // like a command of its own.
@@ -427,7 +427,7 @@ describe('the domaiNN folder panel', () => {
     assert.ok(section, 'the save section exists')
     assert.equal(section.dataset.nn, 'save-section')
     assert.equal(
-      section.querySelector('[data-nn-menu="save-to-changes"]') !== null,
+      section.querySelector('[data-nn-export-option="save-to-changes"]') !== null,
       true,
       'Save Changes is inside the section',
     )
@@ -437,21 +437,21 @@ describe('the domaiNN folder panel', () => {
       'the folder block is inside the same section',
     )
     assert.equal(
-      menu.querySelectorAll('.nn-actions-menu-section .nn-actions-menu-item').length,
+      menu.querySelectorAll('.nn-actions-menu-section .nn-export-btn').length,
       1,
       'no other menu entry joins the save section',
     )
     // The send modal opens with the two changeset actions (copy / download), then the
     // save section: one block with Save Changes and the folder panel together.
-    const entries = [...menu.querySelectorAll('.nn-actions-menu-item, [data-nn-menu]')]
+    const entries = [...menu.querySelectorAll('[data-nn-export-option]')]
     assert.equal(
-      entries[0].getAttribute('data-nn-menu'),
+      entries[0].getAttribute('data-nn-export-option'),
       'copy-changeset',
       'the changeset copy leads the entries',
     )
-    assert.equal(entries[1].getAttribute('data-nn-menu'), 'download-changeset')
+    assert.equal(entries[1].getAttribute('data-nn-export-option'), 'download-changeset')
     assert.equal(
-      entries[2].getAttribute('data-nn-menu'),
+      entries[2].getAttribute('data-nn-export-option'),
       'save-to-changes',
       'the save section follows the changeset actions',
     )
