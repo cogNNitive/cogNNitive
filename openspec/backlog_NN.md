@@ -290,8 +290,8 @@ risk:: H
 status:: open
 lane:: heavy
 verdict:: current
-evidence:: Rechecked 2026-12-13 at e3b4532fe: scripts/blueprint-catalog.mjs:141-158 resolves a matching release tag and scripts/release/blueprint-versions.js:249-262 stamps each catalog entry with the batch tag. coNNtent is now distributed independently, so the former coNNtent example cannot validate a core bluepriNNt release. Confirm the per-unit pin contract for the currently shipped core units before implementation.
-done_when:: A release that changes one core bluepriNNt moves only that unit's manifest pin and catalog release_tag while unchanged core units keep theirs; versions.json for an unchanged unit still names the release that last changed it; a PR that edits a blueprint directory without bumping its blueprint_version fails spec-integrity; node scripts/release/plan-auto-tags.js still plans one blueprints-v* tag for that commit.
+evidence:: Rechecked 2026-12-19 against origin/main 491e23d57 (git grep and Read only; no release was run). Two of the four done_when clauses look shipped. (1) scripts/blueprint-catalog.mjs:133-158 (makeReleaseTagResolver) resolves each catalog entry's release_tag as the newest blueprints-v* tag whose git tree for that entry's directory equals HEAD's, so the generated catalog already pins per unit. (2) scripts/guard-template-immutability.js:340-346 fails a modified blueprint with no strictly increasing blueprint_version, and scripts/verify.js:833-838 runs it as the template-immutability step; it runs in the verify job, not in the spec-integrity job, so the clause below names the wrong job. Still open or unverified: scripts/release/blueprint-versions.js:249-262 (stampCatalog, called from run-release.js:93) still writes the one batch tag into every entry's release_tag at publish time, which overrides the per-unit resolution for the published catalog; the manifest pin side (one pin per unit instead of the shared blueprints ref_key in manifest/source.yaml) and the versions.json clause were not examined; plan-auto-tags was not run. coNNtent is distributed independently, so it cannot validate a core bluepriNNt release.
+done_when:: A release that changes one core bluepriNNt moves only that unit's manifest pin and catalog release_tag while unchanged core units keep theirs (the generated catalog already does; the publish stamp and the manifest pin do not, as verified 2026-12-19); versions.json for an unchanged unit still names the release that last changed it; node scripts/release/plan-auto-tags.js still plans one blueprints-v* tag for that commit. Already shipped, no work left: a PR that edits a blueprint directory without bumping its blueprint_version fails (the template-immutability step of verify).
 batch:: b6-on-hold-blueprints
 
 ## NN Item: channel-drift-gate-shape
@@ -300,9 +300,10 @@ effort:: S
 risk:: M
 status:: open
 lane:: heavy
-verdict:: current
-evidence:: Re-verified 2026-12-04: the gate passes vacuously because the committed snapshot carries no released pin, and scripts/release/channel-drift.js:28 hardcodes the five key names, so RELEASE_TAG_RE stays correct but the per-entry assertion is still missing. Per the 2026-11-28 decision this gate is the enforcement of per-unit pins, so it moves with blueprints-per-unit-pins.
-done_when:: The gate fails on a deliberately moved pin in a fixture, one per failure kind (an entry pinned to a tag that is not the release that last changed that unit, a tag whose tree does not carry the entry bytes, a released entry with no commit), and CI runs it blocking.
+verdict:: unverifiable
+evidence:: Decision 2B on #1705 (2026-12-19): stop publishing the preview manifest. Re-checked at origin/main 491e23d57: docs/use/manifest-next.md has not changed since f2e8ad01d (2026-12-10) and every entry in it carries ref "main", so scripts/release/channel-drift.js (run by the spec-integrity job, ci.yml:315, on DEFAULT_MANIFEST = docs/use/manifest-next.md, channel-drift.js:29) passes vacuously: there is no released pin for it to compare. Once #1705 removes the preview manifest, the gate's target disappears. Whether a per-entry pin gate is still wanted for the stable manifest was not decided; that follows the outcome of blueprints-per-unit-pins. The 2026-12-04 observation that channel-drift.js hardcodes the five key names was not re-read on 2026-12-19.
+done_when:: Superseded by #1705 unless the decision changes. If a per-entry pin gate is still wanted after blueprints-per-unit-pins, it fails on a deliberately moved pin in a fixture, one per failure kind (an entry pinned to a tag that is not the release that last changed that unit, a tag whose tree does not carry the entry bytes, a released entry with no commit), and CI runs it blocking.
+ref:: #1705
 batch:: b6-on-hold-blueprints
 
 ## NN Item: blueprint-status-repair
@@ -419,7 +420,7 @@ lane:: heavy
 items:: blueprints-per-unit-pins, channel-drift-gate-shape
 risk:: H
 state:: planned
-note:: Trimmed 2026-12-05 again: blueprint-status-repair left for its own batch b6a, because it was diagnostic output with no release-shape risk and nothing here justified making it wait behind two high-risk items. What remains is one atomic release-shape change plus the gate that enforces it. Still one isolated batch, still run in series.
+note:: Trimmed 2026-12-05 again: blueprint-status-repair left for its own batch b6a, because it was diagnostic output with no release-shape risk and nothing here justified making it wait behind two high-risk items. What remains is one atomic release-shape change plus the gate that enforces it. Still one isolated batch, still run in series. Updated 2026-12-19: channel-drift-gate-shape is superseded by decision 2B on #1705 (stop publishing the preview manifest), so its scope here is #1705 only and the gate is no longer part of this release-shape work; blueprints-per-unit-pins is partly shipped (see its evidence) and its remaining scope is the publish-time catalog stamp and the manifest pin.
 
 ## NN Batch: b7-package-dependencies
 order:: 65
@@ -467,7 +468,47 @@ lane:: light
 items::
 risk:: L
 state:: done
-note:: Closed 2026-12-19 (issue #1700). The 21 shipped change deltas were verified against origin/main (merged PR or the named code) and moved with git mv to openspec/changes/archive/2026-12-19-<slug>/, listed in archive/INDEX.md; none failed verification, so none stayed behind. generate and publish are archived as two changes: they are separate folders (package-generate-publish, blueprint-publish) with separate requirements, and each maps to its own code path (cmdGenerate and cmdPublish). The batch touched no runtime code.
+note:: Closed 2026-12-19 (issue #1700, archived by PR #1762). The batch used to list an item openspec-change-folder-retention that never existed in this document (the 2026-12-18 backlog-state report found only the batch line); the dangling reference was removed rather than invented as an item, because the work it described was the archive move below. The 21 shipped change deltas were verified against origin/main (merged PR or the named code) and moved with git mv to openspec/changes/archive/2026-12-19-<slug>/, listed in archive/INDEX.md; none failed verification, so none stayed behind. generate and publish are archived as two changes: they are separate folders (package-generate-publish, blueprint-publish) with separate requirements, and each maps to its own code path (cmdGenerate and cmdPublish). The batch touched no runtime code.
+
+## NN Batch: b12-reproduce-defects
+order:: 71
+lane:: light
+items::
+risk:: L
+state:: done
+note:: Closed 2026-12-19. Reproduction batch for the deep-link defects, no code change of its own. #1638 does not reproduce: the &step= parameter works. The reading that it was not honoured came from the CURRENT badge (.ptv-cur-mark, render-procedure-stepper.js) staying on model.seq by design, which marks the run's current step, not the step the link opened. #1639 is covered by the tests and docs added in #1769. The work that followed is recorded in b13.
+
+## NN Batch: b13-deep-link-export
+order:: 72
+lane:: light
+items::
+risk:: L
+state:: done
+note:: Closed 2026-12-19. #1638 and #1639 via PR #1769 (a test that proves the navigator-run-step link on the real run sheet, plus the contract docs); #1689 via PR #1770 (the console export folds each run with the live revisions of its inputs, so a stale external input shows). Issue #1639 was still open when this was written; closing it is a tracker action outside this document.
+
+## NN Batch: b14-engine-debt
+order:: 73
+lane:: light
+items::
+risk:: M
+state:: planned
+note:: Stage 1 done, stage 2 pending. #1706 is done in PR #1768 (dead remote hydration and auth code) and PR #1771 (dead template freshness plumbing). #1708 stage 1 is done in PR #1767 (nn-core stops resolving bluepriNNts bundled inside installed skills). Stage 2 of #1708 is pending: remove skillsDir and INNFO_SKILLS_DIR together with their roughly 130 callers, to start after #1726 lands. The caller count is an estimate carried from the issue discussion and was not re-counted here.
+
+## NN Batch: b15-tooling-cleanup
+order:: 74
+lane:: light
+items::
+risk:: L
+state:: planned
+note:: Not started. Tooling cleanup with no items listed yet; scope it with an audit before briefing, per the nn-dev-backlog skill.
+
+## NN Batch: b16-preflight-update-contract
+order:: 75
+lane:: light
+items::
+risk:: L
+state:: done
+note:: Closed 2026-12-19 in PR #1764: #1713 (nn-preflight reported a missing include as a cyclic include) and #1722 (the nn-update SKILL contract narrowed to what the CLI enforces). Remaining check, not done: #1713 still has to be verified on a real domaiNN with nn-dev-domain-verify. The #1722 issue was still open when this was written.
 
 
 # NN Item
@@ -481,4 +522,4 @@ lane:: light
 verdict:: unverifiable
 evidence:: Triaged 2026-12-05 from #1321 on a domaiNN update report. Verified against the live endpoints, the installed manager and the profile index, and the report overstates all three halves. LATENT: the two distribution endpoints serve byte-identical content today, `https://cognnitive.com/innfo/blueprints/catalog.json` and the raw GitHub path, both stamped `blueprints-v0.129.4` with the same 8 core blueprints and the same adopted versions, zero diff; divergence is a future risk of the publish ordering, not a current defect. LATENT: the installed skills-manager.js reads the catalog shipped beside it (`DEFAULT_CATALOG_PATH`) before any URL, and the profile index `~/.agents/bluepriNNts/catalog.json` reads `blueprints-v0.129.4`, written 2026-12-05 20:42, so the '44 releases of drift' in the issue body is one machine's history, not the current state. MECHANICAL only: the in-repo copy `iNNfo/specs/bluepriNNts/catalog.json` reads `blueprints-v0.129.3` while both endpoints read `0.129.4`, which is the one-release regen lag the release wave absorbs after a merge, never a hand fix. The issue's third finding (14 ghost entries for blueprints that moved to standalone packages) is already gone: the published catalog lists only the 8 core units.
 done_when:: Deferred, not scheduled. Open work again only when a catalog consumer reports a wrong classification it can attribute to the index it read, or when the two endpoints are observed to disagree on a release. Neither holds as of 2026-12-05.
-ref:: #1321
+ref:: cogNNitive-web#56
