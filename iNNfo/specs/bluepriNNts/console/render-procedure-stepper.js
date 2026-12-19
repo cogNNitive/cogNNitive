@@ -6454,6 +6454,23 @@
   }
 
   /**
+   * The name a person knows a procedure by: its element name ("Process Supplier Invoice"), not
+   * the title of the document it sits in, which several procedures share ("Administrative
+   * Scenario"). Falls back to the document title, then to the file's short name.
+   */
+  function procedureNameOf(model, entry) {
+    if (!entry) return ''
+    var el = findElementForProcedure(model, entry)
+    return (el && el.name) || entry.title || spineShortProcName(entry.file) || String(entry.file || '')
+  }
+
+  /** "20261204T0930" in a run id -> "2026-12-04 09:30"; empty when the id carries no stamp. */
+  function runStartStampOf(run) {
+    var m = /(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})/i.exec(String((run && run.id) || ''))
+    return m ? m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] : ''
+  }
+
+  /**
    * The Navigator hash that lists the runs of one procedure: the `Procedure Run` concept, its
    * `procedure` field set to the procedure file, as a table, the most recently changed first.
    */
@@ -7186,11 +7203,26 @@
      * runner's refusal says so, and the latest request it refused because of the pause. The
      * engine stores no pause note, so this is all there is. Empty when nothing is on record.
      */
-    function pauseReasonOfRun() {
+    function pauseRefusalOfRun() {
       var found = null
       recordedRequestsOf(run).forEach(function (r) {
         if (r.status === 'rejected' && /^RUN_PAUSED\b/.test(String(r.reason || ''))) found = r
       })
+      return found
+    }
+
+    /**
+     * The pause the runner stored with the run (`{ by, at, reason? }`), or null for a run that
+     * carries none (paused before the runner stored it).
+     */
+    function pauseRecordOf(state) {
+      var p =
+        (state && state.pause) || (run && run.state && run.state.pause) || (run && run.pause) || null
+      return p && typeof p === 'object' && (p.by || p.at || p.reason) ? p : null
+    }
+
+    function pauseReasonOfRun() {
+      var found = pauseRefusalOfRun()
       if (!found) return ''
       var reason = String(found.reason || '')
       var by = /\bpaused by ([^\s;,()]+)/.exec(reason)
@@ -8034,9 +8066,11 @@
       var callCta = call && call.phase === 'unrequested' ? calledRunButton(call, err) : null
       var callAsked = call && call.phase === 'requested' ? requestedCallNote(call, choices.length > 0) : null
       var callOpen = call && call.phase === 'open' ? openCallNote(call, choices.length > 0) : null
+      var callOver = call && call.phase === 'done' ? overCallNote(call, choices.length > 0) : null
       if (callCta) primary.appendChild(callCta)
       if (callAsked) actionsBox.appendChild(callAsked.note)
       if (callOpen) actionsBox.appendChild(callOpen)
+      if (callOver) actionsBox.appendChild(callOver)
       var secondaryClass =
         call && (call.phase === 'unrequested' || call.phase === 'requested')
           ? ' proc-action-secondary'
@@ -8263,6 +8297,47 @@
     }
 
     /**
+     * The hint on a call step once every run called from it is over: said plainly, so the person
+     * does not have to look in "Called runs" to learn the step is theirs to close. A run that
+     * did not finish (cancelled or failed) is named as such; what to do about it is the
+     * agent's handoff to say.
+     */
+    function overCallNote(call, isDecision) {
+      var statuses = call.existing.map(function (c) {
+        return c.run && c.run.state ? c.run.state.status : ''
+      })
+      var plural = call.existing.length > 1
+      var bad = statuses.filter(function (st) {
+        return st === 'cancelled' || st === 'failed'
+      })
+      var text
+      if (bad.length) {
+        text =
+          'The called run of ' +
+          call.name +
+          ' was ' +
+          (bad.every(function (st) {
+            return st === 'cancelled'
+          })
+            ? 'cancelled'
+            : bad.every(function (st) {
+                  return st === 'failed'
+                })
+              ? 'marked as failed'
+              : 'cancelled or failed') +
+          '.'
+      } else {
+        text =
+          (plural ? 'The called runs finished: ' : 'The called run finished: ') +
+          (isDecision ? 'answer this step.' : 'mark this step as done.')
+      }
+      var note = makeNode(doc, 'div', 'proc-hint proc-call-over', text)
+      note.setAttribute('data-proc-call-over', bad.length ? 'ended' : 'finished')
+      note.setAttribute('aria-live', 'polite')
+      return note
+    }
+
+    /**
      * "Run <called procedure>" for a human step that calls one and has no run of it yet, or
      * null. It asks for the run with this run and step as its caller; a procedure that needs
      * values nobody gave is opened instead, on its own Run button, which carries the caller.
@@ -8395,6 +8470,38 @@
       target.appendChild(box)
     }
 
+    /**
+     * The mismatch between the outcome a call step was completed with and what its completed
+     * called runs decided, or null. The console's own derivation of nn-core's
+     * `decisionMismatchOf` and `decidedOutcomeOf` (procedure/decision-mismatch.ts), which the
+     * bundled fold does not export: test/console-decision-mismatch.test.mjs holds the two equal.
+     */
+    function decisionMismatchOnStep(step, slug, row) {
+      if (!run || !step || !step.call || !row || row.status !== 'done' || row.outcome === undefined)
+        return null
+      var decided = []
+      runsCalledFrom(model, run.id, slug).forEach(function (c) {
+        var st = c.run && c.run.state
+        if (!st || st.status !== 'completed' || !c.entry || !c.entry.graph) return
+        var path = Array.isArray(st.path) ? st.path : []
+        for (var i = path.length - 1; i >= 0; i--) {
+          var def = c.entry.graph.steps && c.entry.graph.steps[path[i]]
+          var done = st.steps && st.steps[path[i]]
+          if (def && done && done.status === 'done' && done.outcome !== undefined) {
+            decided.push({ run: c.run.id, outcome: done.outcome })
+            return
+          }
+        }
+      })
+      if (!decided.length) return null
+      var agrees = decided.some(function (d) {
+        return d.outcome === row.outcome
+      })
+      if (agrees) return null
+      var last = decided[decided.length - 1]
+      return { stepOutcome: row.outcome, calledOutcome: last.outcome, calledRun: last.run }
+    }
+
     function renderStepFacts(panel, step, slug, state) {
       var st8 = state && state.steps && state.steps[slug]
       var rows = []
@@ -8402,6 +8509,17 @@
       if (st8 && st8.outcome) rows.push(['Outcome', labelOfToken(st8.outcome)])
       if (st8 && st8.waitingOn) rows.push(['Waiting on', String(st8.waitingOn)])
       if (st8 && st8.failure) rows.push(['Failure', String(st8.failure)])
+      var mismatch = (st8 && st8.decisionMismatch) || decisionMismatchOnStep(step, slug, st8)
+      if (mismatch && (mismatch.calledOutcome || mismatch.stepOutcome)) {
+        rows.push([
+          'Decisions differ',
+          'The called run decided ' +
+            mismatch.calledOutcome +
+            ', this step decided ' +
+            mismatch.stepOutcome +
+            '.',
+        ])
+      }
       if (!rows.length) return
       var facts = makeNode(doc, 'div', 'ptv-facts')
       rows.forEach(function (pair) {
@@ -8537,26 +8655,44 @@
         )
       }
       if (state && state.paused) {
-        target.appendChild(makeNode(doc, 'div', 'ptv-alert', pausedSentence()))
+        target.appendChild(makeNode(doc, 'div', 'ptv-alert', pausedSentence(state)))
       }
       if (state && state.blockedBy) {
         target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Blocked: ' + state.blockedBy))
       }
 
-      if (
-        waitingForHuman &&
+      // A link or a reload can open a step the run has already left. Say where the run is now
+      // and whose turn it is, with one click to get there, instead of leaving the old step as if
+      // it were current.
+      var movedOn =
+        !waitingForHuman &&
+        state &&
+        state.currentStep &&
         selectedStep &&
-        selectedStep !== state.currentStep
+        selectedStep !== state.currentStep &&
+        run &&
+        !run.closed &&
+        !TERMINAL_RUN[state.status] &&
+        !state.drift &&
+        !state.paused
+      if (
+        (waitingForHuman && selectedStep && selectedStep !== state.currentStep) ||
+        movedOn
       ) {
         var jumpBar = makeNode(doc, 'div', 'ptv-turn-banner')
-        jumpBar.appendChild(
-          makeNode(
-            doc,
-            'span',
-            null,
-            'Your turn is waiting on step "' + stepNameOf(state.currentStep) + '".',
-          ),
-        )
+        var currentDef = stepsMap()[state.currentStep]
+        var turnText = waitingForHuman
+          ? 'Your turn is waiting on step "' + stepNameOf(state.currentStep) + '".'
+          : 'The run is now on step "' +
+            stepNameOf(state.currentStep) +
+            '"' +
+            (isHumanStep(currentDef) && !pendingRequestForStep(state.currentStep)
+              ? ': your turn.'
+              : isSystemStep(currentDef)
+                ? ": the agent's turn."
+                : '.')
+        jumpBar.setAttribute('data-proc-turn', waitingForHuman ? 'you' : 'moved-on')
+        jumpBar.appendChild(makeNode(doc, 'span', null, turnText))
         var jumpBtn = makeNode(doc, 'button', 'ptv-secondary-btn', 'Jump to active step')
         jumpBtn.type = 'button'
         jumpBtn.addEventListener('click', function () {
@@ -8601,8 +8737,22 @@
       )
     }
 
-    function pausedSentence() {
-      return pauseReasonOfRun() || 'Run is paused.'
+    /**
+     * The banner of a paused run, in plain words: who paused it and when, then the reason when
+     * one was given. A run that stored no pause falls back to what its refused request says.
+     */
+    function pausedSentence(state) {
+      var rec = pauseRecordOf(state)
+      if (!rec) return pauseReasonOfRun() || 'Run is paused.'
+      var when = rec.at ? plainTimestamp(rec.at) : ''
+      var text = 'Paused' + (rec.by ? ' by ' + rec.by : '') + (when ? ' on ' + when : '') + '.'
+      var reason = String(rec.reason || '')
+        .trim()
+        .replace(/[.\s]+$/, '')
+      if (reason) text += ' Reason: ' + reason + '.'
+      var refused = pauseRefusalOfRun()
+      if (refused) text += ' Request ' + refused.id + ' was refused while the run was paused.'
+      return text
     }
 
     function openParentProcedure() {
@@ -8724,8 +8874,7 @@
       }
       var totalSteps = Object.keys(entry.graph.steps || {}).length
       var walkedCount = state && Array.isArray(state.path) ? state.path.length : 0
-      var procLabel =
-        (entry && (entry.title || spineShortProcName(entry.file))) || String(fields.procedure || '')
+      var procLabel = procedureNameOf(model, entry) || String(fields.procedure || '')
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
@@ -8745,6 +8894,8 @@
       }
       titleWrap.appendChild(heading)
       var metaParts = []
+      var startStamp = runStartStampOf(run)
+      if (startStamp) metaParts.push('started ' + startStamp)
       if (totalSteps) metaParts.push(walkedCount + ' of ' + totalSteps + ' walked')
       var seq = runSeqOf()
       if (seq) metaParts.push('seq ' + seq)

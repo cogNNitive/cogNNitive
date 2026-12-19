@@ -15,6 +15,7 @@ const consoleDir = join(resolve(here, '..'), 'iNNfo', 'specs', 'bluepriNNts', 'c
 const require = createRequire(import.meta.url)
 const runtime = require(join(consoleDir, 'nn-runtime.js'))
 const payloadCore = require(join(consoleDir, 'console-payload.generated.cjs'))
+const core = await import(new URL('../iNNfo/packages/nn-core/dist/index.js', import.meta.url).href)
 
 const HEADER = (title) => `---
 level: 3
@@ -257,6 +258,175 @@ describe('a human step that calls a procedure: the call gates the answer (#1737)
       mountStep(parentAt('confirm'), 'confirm', [over])
       assert.equal(container.querySelector('[data-proc-call-open]'), null)
       assert.equal(done().disabled, false)
+    })
+
+    it('tells the person on the step that the called run finished (hint 12)', () => {
+      const over = childAt('child-1', 'review', 'r1@confirm')
+      over.state = { ...over.state, status: 'completed' }
+      mountStep(parentAt('confirm'), 'confirm', [over])
+      const hint = container.querySelector('[data-proc-call-over="finished"]')
+      assert.ok(hint, container.textContent)
+      assert.equal(hint.textContent, 'The called run finished: mark this step as done.')
+      assert.equal(done().disabled, false)
+    })
+
+    it('says a decision step is answered, not marked as done, once the called run finished', () => {
+      const over = childAt('child-1', 'review', 'r1@approve')
+      over.state = { ...over.state, status: 'completed' }
+      mountStep(parentAt('approve'), 'approve', [over])
+      assert.equal(
+        container.querySelector('[data-proc-call-over]').textContent,
+        'The called run finished: answer this step.',
+      )
+    })
+
+    it('names a cancelled called run plainly instead of calling it finished', () => {
+      const over = childAt('child-1', 'review', 'r1@confirm')
+      over.state = { ...over.state, status: 'cancelled' }
+      mountStep(parentAt('confirm'), 'confirm', [over])
+      const hint = container.querySelector('[data-proc-call-over="ended"]')
+      assert.ok(hint, container.textContent)
+      assert.equal(hint.textContent, 'The called run of Sub Procedure was cancelled.')
+      assert.doesNotMatch(container.textContent, /called run finished/)
+    })
+
+    it('says nothing about a finished call while the called run is still open', () => {
+      mountStep(parentAt('confirm'), 'confirm', [childAt('child-1', 'review', 'r1@confirm')])
+      assert.equal(container.querySelector('[data-proc-call-over]'), null)
+    })
+  })
+
+  describe('a decision that differs from the called run (round 7, item 16)', () => {
+    it('says it plainly on the parent step when the runner stored the mismatch', () => {
+      const parent = parentAt('confirm')
+      parent.state = {
+        ...parent.state,
+        steps: {
+          ...parent.state.steps,
+          confirm: {
+            ...parent.state.steps.confirm,
+            decisionMismatch: {
+              stepOutcome: 'approve',
+              calledOutcome: 'reject',
+              calledRun: 'child-1',
+            },
+          },
+        },
+      }
+      mountStep(parent, 'confirm', [childAt('child-1', 'review', 'r1@confirm')])
+      assert.match(
+        container.textContent,
+        /The called run decided reject, this step decided approve\./,
+      )
+    })
+
+    it('shows nothing when the step stored no mismatch', () => {
+      mountStep(parentAt('confirm'), 'confirm', [childAt('child-1', 'review', 'r1@confirm')])
+      assert.doesNotMatch(container.textContent, /called run decided/)
+    })
+
+    // The console derives the mismatch from the runs it decodes; nn-core's own functions decide
+    // what is right, so every case is compared with them.
+    const parentDone = (outcome) =>
+      runOf(MAIN_FILE, graphOf(MAIN), 'r1', [
+        { kind: 'step_started', step: 'confirm', attempt: 1 },
+        {
+          kind: 'step_completed',
+          step: 'confirm',
+          next: 'approve',
+          ...(outcome ? { outcome } : {}),
+        },
+        { kind: 'step_started', step: 'approve', attempt: 1 },
+      ])
+    const childDecided = (outcome) => {
+      const child = runOf(
+        SUB_FILE,
+        graphOf(SUB),
+        'child-1',
+        [
+          { kind: 'step_started', step: 'review', attempt: 1 },
+          {
+            kind: 'step_completed',
+            step: 'review',
+            next: 'archive',
+            ...(outcome ? { outcome } : {}),
+          },
+          { kind: 'step_started', step: 'archive', attempt: 1 },
+        ],
+        { caller: 'r1@confirm' },
+      )
+      child.state = { ...child.state, status: 'completed' }
+      return child
+    }
+    for (const [stepOutcome, calledOutcome] of [
+      ['approve', 'reject'],
+      ['reject', 'reject'],
+      ['approve', undefined],
+      [undefined, 'reject'],
+    ]) {
+      it(`derives it like nn-core: step ${stepOutcome}, called run ${calledOutcome}`, () => {
+        const parent = parentDone(stepOutcome)
+        const child = childDecided(calledOutcome)
+        const decided = core.decidedOutcomeOf(graphOf(SUB), child.state)
+        assert.equal(decided, calledOutcome)
+        const expected = core.decisionMismatchOf(
+          parent.state.steps.confirm.outcome,
+          decided === undefined ? [] : [{ run: child.id, outcome: decided }],
+        )
+        mountStep(parent, 'confirm', [child])
+        const shown = /The called run decided (\S+), this step decided (\S+)\./.exec(
+          container.textContent,
+        )
+        if (expected) {
+          assert.ok(shown, container.textContent)
+          assert.deepEqual([shown[1], shown[2]], [expected.calledOutcome, expected.stepOutcome])
+        } else {
+          assert.equal(shown, null)
+        }
+      })
+    }
+  })
+
+  describe('a link to a step the run has left (round 7, item 15)', () => {
+    const mountChild = (child, focusStep) => {
+      const payload = payloadOf(parentAt('confirm'), [child])
+      stepper.mountRunSheet({
+        doc,
+        container,
+        payload,
+        unitData: {
+          id: 'child-1@child-1',
+          slug: 'child-1',
+          name: 'child-1',
+          concept: 'Procedure Run',
+        },
+        viewData: { entry: payload.model.procedureGraphs[1], run: child, focusStep },
+        store: store(),
+      })
+    }
+    const banner = () => container.querySelector('[data-proc-turn]')
+
+    it('says the run moved on and whose turn it is, and one click goes to the current step', () => {
+      mountChild(childAt('child-1', 'archive', 'r1@confirm'), 'review')
+      assert.equal(banner().getAttribute('data-proc-turn'), 'moved-on')
+      assert.equal(
+        banner().querySelector('span').textContent,
+        'The run is now on step "Archive": the agent\'s turn.',
+      )
+      click(banner().querySelector('button'))
+      assert.equal(banner(), null, 'on the current step there is nothing to jump to')
+    })
+
+    it('says nothing when the link points at the current step', () => {
+      mountChild(childAt('child-1', 'review', 'r1@confirm'), 'review')
+      assert.equal(banner(), null)
+    })
+
+    it('says nothing for a run that is over', () => {
+      const over = childAt('child-1', 'archive', 'r1@confirm')
+      over.state = { ...over.state, status: 'completed' }
+      mountChild(over, 'review')
+      assert.equal(banner(), null)
     })
   })
 

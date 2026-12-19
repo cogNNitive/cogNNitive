@@ -385,6 +385,98 @@ describe('the step panel of a Run sheet', () => {
     })
   })
 
+  describe('the pause the runner stored (round 7, item 11)', () => {
+    const banner = () =>
+      [...container.querySelectorAll('.ptv-alert')].find((a) => /paused/i.test(a.textContent))
+    const rejected = (reason) => ({
+      'q-001': {
+        action: 'complete',
+        status: 'rejected',
+        step: 'resolve',
+        outcome: 'credit',
+        reason,
+      },
+    })
+    const pausedRun = (pause, extra = {}) => {
+      const run = runAt('r1', 'resolve', extra, { paused: true })
+      run.state = { ...run.state, pause }
+      return run
+    }
+
+    it('always says who paused it and when, and the reason they gave', () => {
+      mountStep(
+        pausedRun({
+          by: 'agent',
+          at: '2026-12-19T04:28:23.195Z',
+          reason: 'Waiting for the supplier.',
+        }),
+        'resolve',
+      )
+      assert.equal(
+        banner().textContent,
+        'Paused by agent on 19 Dec 2026, 04:28 UTC. Reason: Waiting for the supplier.',
+      )
+    })
+
+    it('says nothing about a reason when none was given, and shows no refused request without one', () => {
+      mountStep(pausedRun({ by: 'lucas', at: '2026-12-19T04:28:23.195Z' }), 'resolve')
+      assert.equal(banner().textContent, 'Paused by lucas on 19 Dec 2026, 04:28 UTC.')
+      assert.doesNotMatch(banner().textContent, /reason|[()]|resume/i)
+    })
+
+    it('adds the refused request after the pause, in plain words', () => {
+      mountStep(
+        pausedRun(
+          { by: 'agent', at: '2026-12-19T04:28:23.195Z' },
+          { requests: rejected('RUN_PAUSED: The run is paused; record resume first.') },
+        ),
+        'resolve',
+      )
+      assert.equal(
+        banner().textContent,
+        'Paused by agent on 19 Dec 2026, 04:28 UTC. Request q-001 was refused while the run was paused.',
+      )
+    })
+  })
+
+  describe('a procedure is named the same everywhere (round 7, item 14)', () => {
+    it('shows the procedure name, not the title of the document it sits in', () => {
+      const run = runAt('local-mkx1-abc', 'resolve')
+      const payload = payloadOf(run)
+      payload.model.elements.push({
+        id: 'main@main',
+        slug: 'main',
+        name: 'Process Supplier Invoice',
+        concept: 'Procedure',
+        modelFile: MAIN_FILE,
+        modelId: 'main',
+        fields: {},
+      })
+      payload.model.procedureGraphs[0].title = 'Administrative Scenario'
+      mountStep(run, 'resolve', payload)
+      const link = container.querySelector('[data-exec-open-definition]')
+      assert.equal(link.textContent, 'Process Supplier Invoice')
+      assert.doesNotMatch(container.textContent, /Administrative Scenario/)
+      assert.match(
+        container.querySelector('[data-proc-scope-chip="run"]').textContent,
+        /local-mkx1-abc/,
+      )
+    })
+
+    it('falls back to the document title when the procedure has no element', () => {
+      mountStep(runAt('r1', 'resolve'), 'resolve')
+      assert.equal(container.querySelector('[data-exec-open-definition]').textContent, 'Main')
+    })
+
+    it('shows when the run started when its id carries a stamp', () => {
+      mountStep(runAt('inv-20261204T0930', 'resolve'), 'resolve')
+      assert.match(
+        container.querySelector('.ptv-sheet-meta').textContent,
+        /^started 2026-12-04 09:30/,
+      )
+    })
+  })
+
   describe('a decision with labelled edges (N8)', () => {
     it('shows one button per label, even when two labels lead to the same step', () => {
       mountStep(runAt('r1', 'resolve'), 'resolve')

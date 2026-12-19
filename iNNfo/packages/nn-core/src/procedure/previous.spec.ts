@@ -110,6 +110,15 @@ describe('previousStepOf', () => {
     expect(previousOf(afterCall, calling)).toBeUndefined()
   })
 
+  it('names the outcome of a call step that also decided', () => {
+    const calling = procedureGraph(parse(REVIEW_MD))
+    calling.steps['draft'] = { ...calling.steps['draft']!, call: 'some-procedure' }
+    const afterCall = run({
+      steps: { draft: step({ status: 'done', attempt: 1, outcome: 'approve' }) },
+    })
+    expect(previousOf(afterCall, calling)).toMatchObject({ step: 'draft', outcome: 'approve' })
+  })
+
   it('folds a run that carries no completion info at all (an old state)', () => {
     const old = run({
       steps: { draft: step({ status: 'done', attempt: 1 }) },

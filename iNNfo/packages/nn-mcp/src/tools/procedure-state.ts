@@ -276,16 +276,26 @@ export async function resolveStepCall(
     : { slug }
 }
 
-/** Who performs the step of the calling run that started this one; undefined when it cannot be read. */
-async function executorOfCallerStep(
+/**
+ * The step of the calling run that started this one: who performs it and what a person calls it
+ * (the procedure's name and the step's title). Empty when the caller cannot be read.
+ */
+async function callerStepInfo(
   root: string,
   callerRun: string,
   callerStep: string,
-): Promise<string | undefined> {
+): Promise<{ executor?: string; stepName?: string; procedureName?: string }> {
   const read = await readRun(root, callerRun)
-  if (!read.ok) return undefined
+  if (!read.ok) return {}
   const loaded = await loadProcedure(root, read.run.procedure)
-  return loaded.ok ? loaded.graph.steps[callerStep]?.executor : undefined
+  if (!loaded.ok) return {}
+  const step = loaded.graph.steps[callerStep]
+  const procedureName = loaded.graph.procedure?.name
+  return {
+    ...(step?.executor !== undefined ? { executor: step.executor } : {}),
+    ...(step?.name ? { stepName: step.name } : {}),
+    ...(procedureName ? { procedureName } : {}),
+  }
 }
 
 /** A run started from a `call::` step of another run, with how it stands. */
@@ -902,13 +912,19 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
   // A called run that completed points back at the step that called it. Not a person's turn
   // (no `person_turn`): the message only says where the work goes next.
   const [callerRun, callerStep] = (run.caller ?? '').split('@')
-  const returnMessage =
+  const callerInfo =
     run.closed && state.status === 'completed' && callerRun && callerStep
+      ? await callerStepInfo(folded.root, callerRun, callerStep)
+      : undefined
+  const returnMessage =
+    callerInfo && callerRun && callerStep
       ? returnToCallerMessage({
           banner: bannerText,
           caller: run.caller!,
           callerUrl: runStepConsoleUrl(folded.root, callerRun, callerStep),
-          callerExecutor: await executorOfCallerStep(folded.root, callerRun, callerStep),
+          callerExecutor: callerInfo.executor,
+          callerStepName: callerInfo.stepName,
+          callerProcedureName: callerInfo.procedureName,
         })
       : undefined
   return {

@@ -156,7 +156,7 @@ describe('Step Request queue', SLOW, () => {
     expect(refused).toMatchObject({ ok: false, code: 'REQUEST_STALE' })
     const after = ok(await procedurePending(root, { run: 'r1' }))
     expect(after.requests[0]).toMatchObject({ id: 'q1', status: 'stale' })
-    expect(after.requests[0]!.reason).toContain('moved')
+    expect(after.requests[0]!.reason).toContain('no longer applies')
   })
 
   it('a request the planner refuses is marked rejected with the reason', async () => {

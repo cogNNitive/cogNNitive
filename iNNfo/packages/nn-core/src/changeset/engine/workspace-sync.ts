@@ -193,7 +193,9 @@ export async function syncWorkspaceManifest(
   const manifestRelPath = toRelative(root, manifestPath)
   const manifestContent = await readFile(manifestPath, 'utf-8')
   const { models, catalogs } = await discoverManifestInput(root, manifestRelPath)
-  const { content, changes } = reconcileManifest(manifestContent, models, catalogs)
+  const reconciled = reconcileManifest(manifestContent, models, catalogs)
+  const { content } = reconciled
+  const changes = await sayWhatIsOnDisk(root, reconciled.changes)
 
   // A report-only change (skipped-not-owned, missing-target) never writes: the
   // write follows the CONTENT, so a record that mutates nothing is not a write.
@@ -217,6 +219,33 @@ export async function syncWorkspaceManifest(
     ...(diff !== undefined ? { diff } : {}),
     written,
   }
+}
+
+/**
+ * `reconcileManifest` is pure and only knows the discovered models, so it reports an entry
+ * outside them as "file missing". The file may well be there: a procedures or sources document is
+ * a catalog document, and the naming contract excludes other files from the models. Say which.
+ */
+async function sayWhatIsOnDisk(root: string, changes: ManifestChange[]): Promise<ManifestChange[]> {
+  const out: ManifestChange[] = []
+  for (const change of changes) {
+    const reason = (change as { reason?: string }).reason
+    if (
+      change.kind === 'skipped-not-owned' &&
+      reason?.startsWith('file missing') &&
+      (await stat(join(root, change.path)).then(
+        (s) => s.isFile(),
+        () => false,
+      ))
+    )
+      out.push({
+        ...change,
+        reason:
+          'file present on disk, but not a kNNowledge model (a procedures or sources document, or a file the naming contract excludes), entry not tool-owned',
+      } as ManifestChange)
+    else out.push(change)
+  }
+  return out
 }
 
 export const syncDomainManifest = syncWorkspaceManifest
