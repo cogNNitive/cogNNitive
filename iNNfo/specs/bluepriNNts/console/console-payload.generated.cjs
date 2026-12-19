@@ -34816,7 +34816,6 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   const { join: join14 } = await import("node:path");
   const { homedir: homedir2 } = await import("node:os");
   const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join14(homedir2(), ".agents", "bluepriNNts");
-  const skillsDir = options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join14(homedir2(), ".agents", "skills");
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
@@ -34922,69 +34921,6 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         isPackageDir: false,
         tier: "global-cache"
       };
-    }
-  }
-  try {
-    const skillEntries = await readdir2(skillsDir, { withFileTypes: true });
-    const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name);
-    for (const skillName of skillDirs) {
-      const skillPkgBase = await packageDirOf(join14(skillsDir, skillName, "bluepriNNts"), base);
-      try {
-        const entries = await readdir2(skillPkgBase, { withFileTypes: true });
-        const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
-        let matchDir = null;
-        let matchVer;
-        if (targetVersion) {
-          for (const d of verDirs) {
-            if (normalizeVersion(d.name) === targetVersion) {
-              matchDir = join14(skillPkgBase, d.name);
-              matchVer = targetVersion;
-              break;
-            }
-          }
-        } else if (verDirs.length > 0) {
-          let bestVer = "";
-          for (const d of verDirs) {
-            const v = normalizeVersion(d.name);
-            if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-              bestVer = v;
-              matchDir = join14(skillPkgBase, d.name);
-              matchVer = v;
-            }
-          }
-        }
-        if (matchDir) {
-          const specFile = await findSpecInPackageDir(matchDir, base);
-          if (specFile) {
-            return {
-              name: base,
-              version: matchVer || "V_0-1-0",
-              packagePath: matchDir,
-              specFilePath: specFile,
-              isPackageDir: true,
-              tier: "installed-skill"
-            };
-          }
-        }
-      } catch {
-        const matchFile = await findLocalSpec(join14(skillsDir, skillName, "bluepriNNts"), reqName) || await findLocalSpec(join14(skillsDir, skillName), reqName);
-        if (matchFile) {
-          const content = await readFile3(matchFile, "utf-8").catch(() => "");
-          const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
-          return {
-            name: base,
-            version: v,
-            packagePath: matchFile,
-            specFilePath: matchFile,
-            isPackageDir: false,
-            tier: "installed-skill"
-          };
-        }
-      }
-    }
-  } catch (err) {
-    if (err?.code !== "ENOENT") {
-      console.warn(`[resolver] Failed to scan skills dir: ${err}`);
     }
   }
   return null;
