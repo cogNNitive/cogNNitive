@@ -145,6 +145,8 @@ export async function resolveProcedure(
 ): Promise<{ ok: true; procedure: ResolvedProcedure } | ToolError> {
   const target = ref
   const byPath = target.endsWith('.md')
+  const qualified = byPath ? null : splitQualifiedCall(target)
+  if (qualified) return resolveQualifiedCall(root, scope, qualified, target)
   const doc = byPath ? posix.normalize(target.replace(/\\/g, '/')) : undefined
   // A document is read in its own chain, so the floor is the bluepriNNt its own `parent_spec`
   // names; an id is read from the scope the caller named.
@@ -214,24 +216,85 @@ const documentOf = (e: ScopedEntry): string =>
   e.source_kind === 'blueprint' ? `${e.source}/${e.doc}` : e.doc
 
 /**
+ * `<package>/<slug>`: a `call::` that names a Procedure of another installed bluepriNNt package
+ * instead of one of the calling document's own folder. A file name (`.md`) and a `{slot}` are
+ * not one.
+ */
+export function splitQualifiedCall(call: string): { pkg: string; slug: string } | null {
+  const m = /^([^/{}\s]+)\/([^/{}\s]+)$/.exec(call)
+  return m && !/\.md$/i.test(call) ? { pkg: m[1]!, slug: m[2]! } : null
+}
+
+/**
+ * Resolves `<package>/<slug>`: the Procedure element `slug` among the procedures `package`
+ * ships. The package is read as the floor, so a scope procedure of the same id never hides it
+ * from a call that names its package.
+ */
+export async function resolveQualifiedCall(
+  root: string,
+  scope: string,
+  q: { pkg: string; slug: string },
+  ref: string,
+): Promise<{ ok: true; procedure: ResolvedProcedure } | ToolError> {
+  const installed = await listInstalledProcedures(root)
+  if (!installed.some((p) => p.name === q.pkg))
+    return fail(
+      'PROCEDURE_NOT_FOUND',
+      `"${ref}" names the package "${q.pkg}", which is not installed in this domaiNN or ships no procedures.`,
+      { reason: 'package' },
+    )
+  const listing = await listScopedProcedures(root, scope, {}, q.pkg)
+  if (!listing.ok) return fail(listing.code, listing.detail)
+  const called = await findCalledProcedure(root, listing.procedures, q.slug, undefined, q.pkg)
+  if (called.kind === 'ambiguous')
+    return fail(
+      'PROCEDURE_NOT_FOUND',
+      `"${ref}" is the slug of ${called.ids.length} procedures of "${q.pkg}" (${called.ids.join(', ')}); start one by its id.`,
+    )
+  if (called.kind === 'none')
+    return fail(
+      'PROCEDURE_NOT_FOUND',
+      `The package "${q.pkg}" declares no procedure "${q.slug}".`,
+      { reason: 'slug' },
+    )
+  const document = documentOf(called.entry)
+  const loaded = await loadProcedure(root, document)
+  if (!loaded.ok) return loaded
+  return {
+    ok: true,
+    procedure: {
+      id: called.entry.id,
+      calledAs: ref,
+      address: document,
+      slots: called.entry.slots,
+      graph: loaded.graph,
+    },
+  }
+}
+
+/**
  * The selected procedure whose Procedure element slug is `slug` (what `call::` names). With a
  * calling document, only procedures in its folder count, as in the console; without one, every
- * procedure of the listing does. Two matches are never guessed between.
+ * procedure of the listing does. With `pkg`, the procedures that package ships count, whatever
+ * the caller's folder. Two matches are never guessed between.
  */
 async function findCalledProcedure(
   root: string,
   procedures: readonly ScopedEntry[],
   slug: string,
   callerDoc?: string,
+  pkg?: string,
 ): Promise<
   | { kind: 'found'; entry: ScopedEntry; name?: string }
   | { kind: 'ambiguous'; ids: string[] }
   | { kind: 'none' }
 > {
-  const dir = callerDoc ? posix.dirname(callerDoc) : undefined
+  const dir = pkg === undefined && callerDoc ? posix.dirname(callerDoc) : undefined
   const matches: Array<{ entry: ScopedEntry; name?: string }> = []
   for (const e of procedures) {
-    if (e.status !== 'selected') continue
+    if (pkg !== undefined) {
+      if (e.source !== `${FLOOR_PREFIX}${pkg}`) continue
+    } else if (e.status !== 'selected') continue
     if (dir !== undefined && posix.dirname(documentOf(e)) !== dir) continue
     const loaded = await loadProcedure(root, documentOf(e))
     if (loaded.ok && loaded.graph.procedure?.slug === slug) {
@@ -247,7 +310,10 @@ async function findCalledProcedure(
 /** What a step's `call::` resolves to: the slug as written (slots filled) and the id to start. */
 export interface CallView {
   slug: string
-  /** The id `procedure_start` takes for the called procedure; absent when it cannot be resolved. */
+  /**
+   * What `procedure_start` takes for the called procedure: its id, or the qualified call itself
+   * for a procedure of another package; absent when it cannot be resolved.
+   */
   procedure?: string
   /**
    * The called procedure's display name, the label of the console's "Run <name>" button. Only the
@@ -268,6 +334,14 @@ export async function resolveStepCall(
   if (raw === undefined) return undefined
   const slug = substitute(raw, slotValuesOf(f.run)) ?? raw
   if (/^\{[^{}]+\}$/.test(slug)) return { slug }
+  const qualified = splitQualifiedCall(slug)
+  if (qualified) {
+    // `procedure_start` takes the qualified call itself: an id is not unique across packages.
+    const resolved = await resolveQualifiedCall(f.root, '.', qualified, slug)
+    if (!resolved.ok) return { slug }
+    const name = resolved.procedure.graph.procedure?.name
+    return { slug, procedure: slug, ...(name ? { name } : {}) }
+  }
   const listing = await listScopedProcedures(f.root, '.')
   if (!listing.ok) return { slug }
   const found = await findCalledProcedure(f.root, listing.procedures, slug, f.run.procedure)
