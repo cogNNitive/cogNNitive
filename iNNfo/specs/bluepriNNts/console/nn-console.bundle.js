@@ -22325,13 +22325,25 @@ if (typeof window !== 'undefined') {
   // Projects live drafts over the element list: a correction draft patches its
   // field value and a new draft becomes a projected element. Shared by the card
   // and table explorer views so both show the same pending state.
-  function projectElements(elements, drafts) {
+  /**
+   * Whether an unsent `kind: 'new'` draft is a card of an element list. A Step Request is a
+   * row of a run, answered in Procedures: it is never an element, so no list shows it.
+   * `scopeConcepts` (an array, or null for an unscoped list) keeps the list to the drafts of
+   * its own concepts; without it every new element draft is listed.
+   */
+  function isListedNewDraft(draft, scopeConcepts) {
+    if (!draft || draft.concept === 'Step Request') return false
+    if (!Array.isArray(scopeConcepts)) return true
+    return scopeConcepts.indexOf(String(draft.concept || '')) !== -1
+  }
+
+  function projectElements(elements, drafts, scopeConcepts) {
     var draftsByElementId = {}
     var newDrafts = []
     ;(Array.isArray(drafts) ? drafts : []).forEach(function (d) {
       if (!d) return
       if (d.kind === 'new') {
-        newDrafts.push(d)
+        if (isListedNewDraft(d, scopeConcepts)) newDrafts.push(d)
       } else if (d.element_id) {
         draftsByElementId[String(d.element_id)] = d
       }
@@ -22974,7 +22986,10 @@ if (typeof window !== 'undefined') {
     // stale window can never paint cards into a table or a badge list.
     content.__nnCardWindow = null
 
-    var projectedElements = sortElements(projectElements(elements, drafts), sortState)
+    var projectedElements = sortElements(
+      projectElements(elements, drafts, options && options.scopeConcepts),
+      sortState,
+    )
     if (!projectedElements.length) {
       return mountEmptyFilterState(
         content,
@@ -23224,7 +23239,10 @@ if (typeof window !== 'undefined') {
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var wrap = el('div', 'nn-element-badges-wrap')
     wrap.setAttribute('data-nn-component', 'element-badges-view')
-    var projectedElements = sortElements(projectElements(elements, drafts), sortState)
+    var projectedElements = sortElements(
+      projectElements(elements, drafts, options && options.scopeConcepts),
+      sortState,
+    )
     if (!projectedElements.length) {
       return mountEmptyFilterState(
         content,
@@ -23287,7 +23305,10 @@ if (typeof window !== 'undefined') {
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var grid = el('div', 'nn-element-minicards-grid')
     grid.setAttribute('data-nn-component', 'element-minicards-view')
-    var projectedElements = sortElements(projectElements(elements, drafts), sortState)
+    var projectedElements = sortElements(
+      projectElements(elements, drafts, options && options.scopeConcepts),
+      sortState,
+    )
     if (!projectedElements.length) {
       return mountEmptyFilterState(
         content,
@@ -23441,7 +23462,7 @@ if (typeof window !== 'undefined') {
     if (!content) return
     content.innerHTML = ''
     content.__nnCardWindow = null
-    var projected = projectElements(elements, drafts)
+    var projected = projectElements(elements, drafts, options && options.scopeConcepts)
     var table = el('table', 'nn-element-table')
     if (!table) return
     if (hierarchy) table.setAttribute('role', 'treegrid')
@@ -25346,8 +25367,24 @@ if (typeof window !== 'undefined') {
       parent.appendChild(bar)
     }
 
+    /**
+     * The concepts a unit list owns, for its unsent new-element drafts: the concept being
+     * browsed plus those of its unfiltered members. The domain root lists every concept, so
+     * it stays unscoped (null).
+     */
+    function listScopeConcepts(universe) {
+      if (!current.focus && !current.concept) return null
+      var names = current.concept ? [String(current.concept)] : []
+      ;(Array.isArray(universe) ? universe : []).forEach(function (e) {
+        var name = e && e.concept ? String(e.concept) : ''
+        if (name && names.indexOf(name) === -1) names.push(name)
+      })
+      return names.length ? names : null
+    }
+
     function renderUnitCollection(targetHost, list, rawUniverse, modelId, hierarchyCfg) {
       var drafts = draftsList()
+      var scopeConcepts = listScopeConcepts(rawUniverse)
       var refIndex = (doc.__nnConsoleState && doc.__nnConsoleState.referenceIndex) || null
       var sortObj = { key: current.sort || '', dir: current.dir || 'asc' }
       var actions = buildCardActions()
@@ -25370,6 +25407,7 @@ if (typeof window !== 'undefined') {
           models: models,
           hierarchy: hierarchyCfg,
           onPick: openElement,
+          scopeConcepts: scopeConcepts,
         })
         return
       }
@@ -25387,7 +25425,12 @@ if (typeof window !== 'undefined') {
           modelId,
           refIndex,
           sortObj,
-          { target: targetHost, universe: rawUniverse, query: current.q },
+          {
+            target: targetHost,
+            universe: rawUniverse,
+            query: current.q,
+            scopeConcepts: scopeConcepts,
+          },
         )
         return
       }
@@ -25400,7 +25443,13 @@ if (typeof window !== 'undefined') {
           refs,
           modelId,
           sortObj,
-          { target: targetHost, universe: rawUniverse, query: current.q, onPick: openElement },
+          {
+            target: targetHost,
+            universe: rawUniverse,
+            query: current.q,
+            onPick: openElement,
+            scopeConcepts: scopeConcepts,
+          },
         )
         return
       }
@@ -25410,6 +25459,7 @@ if (typeof window !== 'undefined') {
           models: models,
           hierarchy: hierarchyCfg,
           onPick: openElement,
+          scopeConcepts: scopeConcepts,
         })
         return
       }
@@ -25423,7 +25473,13 @@ if (typeof window !== 'undefined') {
         actions,
         modelId,
         sortObj,
-        { target: targetHost, universe: rawUniverse, query: current.q, onPick: openElement },
+        {
+          target: targetHost,
+          universe: rawUniverse,
+          query: current.q,
+          onPick: openElement,
+          scopeConcepts: scopeConcepts,
+        },
       )
     }
 
@@ -30779,7 +30835,7 @@ if (typeof window !== 'undefined') {
       modelId,
       userOptions.referenceIndex,
       userOptions.sortState || { key: '', dir: 'asc' },
-      { target: sheets, universe: userElements, query: '' },
+      { target: sheets, universe: userElements, query: '', scopeConcepts: ['User'] },
     )
     host.appendChild(root)
   }
