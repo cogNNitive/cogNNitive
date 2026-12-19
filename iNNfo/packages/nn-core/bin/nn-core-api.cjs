@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.125.0
+ * Version: 0.125.1
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -14254,147 +14254,6 @@ var init_hierarchy = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/src/validator/crypto.ts
-function computeSha256(content) {
-  return sha256Hex(new TextEncoder().encode(content));
-}
-function computeSha256Bytes(bytes) {
-  return sha256Hex(bytes);
-}
-function sha256Hex(utf8) {
-  function rotr(n, x) {
-    return x >>> n | x << 32 - n;
-  }
-  const K = [
-    1116352408,
-    1899447441,
-    3049323471,
-    3921009573,
-    961987163,
-    1508970993,
-    2453635748,
-    2870763221,
-    3624381080,
-    310598401,
-    607225278,
-    1426881987,
-    1925078388,
-    2162078206,
-    2614888103,
-    3248222580,
-    3835390401,
-    4022224774,
-    264347078,
-    604807628,
-    770255983,
-    1249150122,
-    1555081692,
-    1996064986,
-    2554220882,
-    2821834349,
-    2952996808,
-    3210313671,
-    3336571891,
-    3584528711,
-    113926993,
-    338241895,
-    666307205,
-    773529912,
-    1294757372,
-    1396182291,
-    1695183700,
-    1986661051,
-    2177026350,
-    2456956037,
-    2730485921,
-    2820302411,
-    3259730800,
-    3345764771,
-    3516065817,
-    3600352804,
-    4094571909,
-    275423344,
-    430227734,
-    506948616,
-    659060556,
-    883997877,
-    958139571,
-    1322822218,
-    1537002063,
-    1747873779,
-    1955562222,
-    2024104815,
-    2227730452,
-    2361852424,
-    2428436474,
-    2756734187,
-    3204031479,
-    3329325298
-  ];
-  let H = [
-    1779033703,
-    3144134277,
-    1013904242,
-    2773480762,
-    1359893119,
-    2600822924,
-    528734635,
-    1541459225
-  ];
-  const len = utf8.length;
-  const bitLen = len * 8;
-  const padLen = (len + 8 >> 6 << 6) + 64;
-  const msg = new Uint8Array(padLen);
-  msg.set(utf8);
-  msg[len] = 128;
-  const view = new DataView(msg.buffer);
-  view.setUint32(padLen - 4, bitLen, false);
-  const W = new Int32Array(64);
-  for (let i = 0; i < padLen; i += 64) {
-    for (let t = 0; t < 16; t++) {
-      W[t] = view.getInt32(i + t * 4, false);
-    }
-    for (let t = 16; t < 64; t++) {
-      const s0 = rotr(7, W[t - 15]) ^ rotr(18, W[t - 15]) ^ W[t - 15] >>> 3;
-      const s1 = rotr(17, W[t - 2]) ^ rotr(19, W[t - 2]) ^ W[t - 2] >>> 10;
-      W[t] = W[t - 16] + s0 + W[t - 7] + s1 | 0;
-    }
-    let [a, b, c, d, e, f, g, h] = H;
-    for (let t = 0; t < 64; t++) {
-      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
-      const ch = e & f ^ ~e & g;
-      const temp1 = h + S1 + ch + K[t] + W[t] | 0;
-      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
-      const maj = a & b ^ a & c ^ b & c;
-      const temp2 = S0 + maj | 0;
-      h = g;
-      g = f;
-      f = e;
-      e = d + temp1 | 0;
-      d = c;
-      c = b;
-      b = a;
-      a = temp1 + temp2 | 0;
-    }
-    H = [
-      H[0] + a | 0,
-      H[1] + b | 0,
-      H[2] + c | 0,
-      H[3] + d | 0,
-      H[4] + e | 0,
-      H[5] + f | 0,
-      H[6] + g | 0,
-      H[7] + h | 0
-    ];
-  }
-  return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
-}
-var init_crypto = __esm({
-  "iNNfo/packages/nn-core/src/validator/crypto.ts"() {
-    "use strict";
-  }
-});
-
 // iNNfo/packages/nn-core/src/validator/knowledge-checks.ts
 function checkFrontmatterInvariants(model, d) {
   const fm = model.frontmatter;
@@ -15421,12 +15280,12 @@ var init_template_declarations = __esm({
 });
 
 // iNNfo/packages/nn-core/src/validator/knowledge.ts
-function reportCheckFromWarning(w, templateName) {
+function reportCheckFromWarning(w) {
   return {
-    id: w.code === "TEMPLATE_CACHE_STALE" ? `template-freshness-${templateName ?? "spec"}` : w.code || w.path || "warning",
-    label: w.code === "TEMPLATE_CACHE_STALE" ? "Template Cache Freshness" : w.path || "Validation warning",
-    description: w.code === "TEMPLATE_CACHE_STALE" ? "Verifies that local cached template in specs/ matches canonical remote upstream." : w.message,
-    category: w.code === "TEMPLATE_CACHE_STALE" ? "governance" : "convention",
+    id: w.code || w.path || "warning",
+    label: w.path || "Validation warning",
+    description: w.message,
+    category: "convention",
     severity: w.severity === "info" ? "info" : "warning",
     passed: false,
     message: w.message,
@@ -15435,13 +15294,13 @@ function reportCheckFromWarning(w, templateName) {
     meta: w.meta
   };
 }
-function buildReportMetadata(res, templateName) {
+function buildReportMetadata(res) {
   const checks = [
     ...res.errors.map((e) => ({
       id: e.code || e.path || "error",
       label: e.path || "Validation error",
       description: e.message,
-      category: e.code === "TEMPLATE_CACHE_STALE" ? "governance" : "convention",
+      category: "convention",
       severity: "error",
       passed: false,
       message: e.message,
@@ -15449,7 +15308,7 @@ function buildReportMetadata(res, templateName) {
       promptHint: e.promptHint,
       meta: e.meta
     })),
-    ...res.warnings.map((w) => reportCheckFromWarning(w, templateName))
+    ...res.warnings.map(reportCheckFromWarning)
   ];
   return {
     checks,
@@ -15504,60 +15363,8 @@ function validateKnowledge(model, template, _formatSpec, resolveIncludeOrOptions
   for (const diag of validateTaxonomyHierarchy(model, templateConcepts, composed.schema.taxonomy)) {
     d.add(diag);
   }
-  if (opts.checkFreshness) {
-    const parentRef = model.frontmatter?.parent_spec;
-    const canonicalUrl = opts.canonicalUrl || (typeof parentRef === "object" && parentRef ? parentRef.url : void 0) || "";
-    const templateName = (typeof parentRef === "object" && parentRef ? parentRef.name : void 0) || template.name || "template";
-    let isStale = false;
-    let localHash = "";
-    let remoteHash = "";
-    if (opts.freshness) {
-      if (opts.freshness.verdict === "stale") {
-        isStale = true;
-        localHash = opts.freshness.localHash || "";
-        remoteHash = opts.freshness.remoteHash || "";
-      }
-    } else if (opts.remoteContent !== void 0) {
-      if (opts.remoteContent !== null) {
-        localHash = computeSha256(template.rawContent || "");
-        remoteHash = computeSha256(opts.remoteContent);
-        if (localHash !== remoteHash) {
-          isStale = true;
-        }
-      }
-    } else if (opts.fetchRemoteBlueprint && canonicalUrl) {
-      try {
-        const fetched = opts.fetchRemoteBlueprint(canonicalUrl);
-        if (typeof fetched === "string") {
-          localHash = computeSha256(template.rawContent || "");
-          remoteHash = computeSha256(fetched);
-          if (localHash !== remoteHash) {
-            isStale = true;
-          }
-        }
-      } catch (err) {
-        console.warn(`[validator] Remote template freshness check skipped: ${err}`);
-      }
-    }
-    if (isStale) {
-      d.warn(
-        "parent_spec",
-        `Cached template specs/bluepriNNts/${templateName}_NN.md differs from canonical remote upstream.`,
-        {
-          code: "TEMPLATE_CACHE_STALE",
-          promptHint: `Update the template under specs/ with the canonical remote version "${canonicalUrl}" and re-validate the model.`,
-          meta: {
-            canonicalUrl,
-            localHash,
-            remoteHash,
-            templateName
-          }
-        }
-      );
-    }
-  }
   const res = d.result();
-  const { checks, summary } = buildReportMetadata(res, template.name);
+  const { checks, summary } = buildReportMetadata(res);
   return { ...res, checks, summary };
 }
 var init_knowledge = __esm({
@@ -15567,7 +15374,6 @@ var init_knowledge = __esm({
     init_diagnostics();
     init_references();
     init_hierarchy();
-    init_crypto();
     init_knowledge_checks();
     init_removed_constructs();
     init_template_declarations();
@@ -22722,9 +22528,9 @@ function renameElement(model, args, schema) {
       if (cell.row.toLowerCase() === lowerOld) cell.row = newName;
       if (cell.col.toLowerCase() === lowerOld) cell.col = newName;
     }
-    const rename6 = (label) => label.toLowerCase() === lowerOld ? newName : label;
-    if (matrix.rows) matrix.rows = matrix.rows.map(rename6);
-    if (matrix.cols) matrix.cols = matrix.cols.map(rename6);
+    const rename5 = (label) => label.toLowerCase() === lowerOld ? newName : label;
+    if (matrix.rows) matrix.rows = matrix.rows.map(rename5);
+    if (matrix.cols) matrix.cols = matrix.cols.map(rename5);
   }
   const refsByConcept = referenceFieldsByConcept(schema);
   for (const [, elements] of model.elements.entries()) {
@@ -23333,6 +23139,147 @@ var init_history = __esm({
     init_versionStatus();
     init_slug();
     init_load();
+  }
+});
+
+// iNNfo/packages/nn-core/src/validator/crypto.ts
+function computeSha256(content) {
+  return sha256Hex2(new TextEncoder().encode(content));
+}
+function computeSha256Bytes(bytes) {
+  return sha256Hex2(bytes);
+}
+function sha256Hex2(utf8) {
+  function rotr(n, x) {
+    return x >>> n | x << 32 - n;
+  }
+  const K = [
+    1116352408,
+    1899447441,
+    3049323471,
+    3921009573,
+    961987163,
+    1508970993,
+    2453635748,
+    2870763221,
+    3624381080,
+    310598401,
+    607225278,
+    1426881987,
+    1925078388,
+    2162078206,
+    2614888103,
+    3248222580,
+    3835390401,
+    4022224774,
+    264347078,
+    604807628,
+    770255983,
+    1249150122,
+    1555081692,
+    1996064986,
+    2554220882,
+    2821834349,
+    2952996808,
+    3210313671,
+    3336571891,
+    3584528711,
+    113926993,
+    338241895,
+    666307205,
+    773529912,
+    1294757372,
+    1396182291,
+    1695183700,
+    1986661051,
+    2177026350,
+    2456956037,
+    2730485921,
+    2820302411,
+    3259730800,
+    3345764771,
+    3516065817,
+    3600352804,
+    4094571909,
+    275423344,
+    430227734,
+    506948616,
+    659060556,
+    883997877,
+    958139571,
+    1322822218,
+    1537002063,
+    1747873779,
+    1955562222,
+    2024104815,
+    2227730452,
+    2361852424,
+    2428436474,
+    2756734187,
+    3204031479,
+    3329325298
+  ];
+  let H = [
+    1779033703,
+    3144134277,
+    1013904242,
+    2773480762,
+    1359893119,
+    2600822924,
+    528734635,
+    1541459225
+  ];
+  const len = utf8.length;
+  const bitLen = len * 8;
+  const padLen = (len + 8 >> 6 << 6) + 64;
+  const msg = new Uint8Array(padLen);
+  msg.set(utf8);
+  msg[len] = 128;
+  const view = new DataView(msg.buffer);
+  view.setUint32(padLen - 4, bitLen, false);
+  const W = new Int32Array(64);
+  for (let i = 0; i < padLen; i += 64) {
+    for (let t = 0; t < 16; t++) {
+      W[t] = view.getInt32(i + t * 4, false);
+    }
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(7, W[t - 15]) ^ rotr(18, W[t - 15]) ^ W[t - 15] >>> 3;
+      const s1 = rotr(17, W[t - 2]) ^ rotr(19, W[t - 2]) ^ W[t - 2] >>> 10;
+      W[t] = W[t - 16] + s0 + W[t - 7] + s1 | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+      const ch = e & f ^ ~e & g;
+      const temp1 = h + S1 + ch + K[t] + W[t] | 0;
+      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+      const maj = a & b ^ a & c ^ b & c;
+      const temp2 = S0 + maj | 0;
+      h = g;
+      g = f;
+      f = e;
+      e = d + temp1 | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = temp1 + temp2 | 0;
+    }
+    H = [
+      H[0] + a | 0,
+      H[1] + b | 0,
+      H[2] + c | 0,
+      H[3] + d | 0,
+      H[4] + e | 0,
+      H[5] + f | 0,
+      H[6] + g | 0,
+      H[7] + h | 0
+    ];
+  }
+  return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+var init_crypto = __esm({
+  "iNNfo/packages/nn-core/src/validator/crypto.ts"() {
+    "use strict";
   }
 });
 
@@ -26417,9 +26364,9 @@ var require_dom = __commonJS({
       if (parent.nodeType === Node.DOCUMENT_NODE) {
         (_inDocumentAssertion || assertPreInsertionValidityInDocument)(parent, node, child);
       }
-      var cp3 = node.parentNode;
-      if (cp3) {
-        cp3.removeChild(node);
+      var cp2 = node.parentNode;
+      if (cp2) {
+        cp2.removeChild(node);
       }
       if (node.nodeType === DOCUMENT_FRAGMENT_NODE) {
         var newFirst = node.firstChild;
@@ -33704,19 +33651,19 @@ var require_get_tags = __commonJS({
           }
           if (part.cellParsed) {
             for (var _i6 = 0, _part$cellPostParsed2 = part.cellPostParsed; _i6 < _part$cellPostParsed2.length; _i6++) {
-              var cp3 = _part$cellPostParsed2[_i6];
-              if (cp3.type === "placeholder") {
-                if (cp3.module === "pro-xml-templating/xls-module-loop") {
+              var cp2 = _part$cellPostParsed2[_i6];
+              if (cp2.type === "placeholder") {
+                if (cp2.module === "pro-xml-templating/xls-module-loop") {
                   continue;
-                } else if (cp3.subparsed) {
+                } else if (cp2.subparsed) {
                   var _localTags2, _cp$value;
-                  (_localTags2 = localTags)[_cp$value = cp3.value] || (_localTags2[_cp$value] = {});
-                  processFiltered(cp3, current, cp3.subparsed.filter(isPlaceholder));
+                  (_localTags2 = localTags)[_cp$value = cp2.value] || (_localTags2[_cp$value] = {});
+                  processFiltered(cp2, current, cp2.subparsed.filter(isPlaceholder));
                 } else {
                   var _localTags3, _cp$value2;
                   var sizeScope = getScopeSize(part, current.parents);
                   localTags = getLocalTags(tags, current.path, sizeScope);
-                  (_localTags3 = localTags)[_cp$value2 = cp3.value] || (_localTags3[_cp$value2] = {});
+                  (_localTags3 = localTags)[_cp$value2 = cp2.value] || (_localTags3[_cp$value2] = {});
                 }
               }
             }
@@ -47761,6 +47708,16 @@ var init_fold2 = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/procedure/current-revs.ts
+var init_current_revs = __esm({
+  "iNNfo/packages/nn-core/src/procedure/current-revs.ts"() {
+    "use strict";
+    init_address();
+    init_fold();
+    init_graph2();
+  }
+});
+
 // iNNfo/packages/nn-core/src/procedure/run.ts
 var init_run = __esm({
   "iNNfo/packages/nn-core/src/procedure/run.ts"() {
@@ -47820,6 +47777,7 @@ var init_procedure = __esm({
     init_graph2();
     init_document2();
     init_fold2();
+    init_current_revs();
     init_run();
     init_attempts();
     init_previous();
@@ -47860,6 +47818,7 @@ var init_console = __esm({
     init_drift();
     init_audit();
     init_parser2();
+    init_path_guard();
     init_procedure();
     init_scope();
     init_declarations();
@@ -48532,15 +48491,6 @@ var init_path_guard2 = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/src/changeset/engine/safe-fetch.ts
-var MAX_FETCH_BYTES;
-var init_safe_fetch = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/safe-fetch.ts"() {
-    "use strict";
-    MAX_FETCH_BYTES = 5 * 1024 * 1024;
-  }
-});
-
 // iNNfo/packages/nn-core/src/changeset/engine/resolver-node.ts
 function isLocalPath(url) {
   if (!url) return false;
@@ -48607,7 +48557,6 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
   const specsDir = (0, import_node_path14.join)(rootDir, "specs");
   const specs = /* @__PURE__ */ new Map();
   const chain = [];
-  const freshness = /* @__PURE__ */ new Map();
   let currentUrl = parentUrl;
   let currentName = parentName;
   let depth = 0;
@@ -48663,9 +48612,7 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
     throw new Error(`Circular parent chain detected at depth ${maxDepth}`);
   }
   await resolveIncludesInto(specs, specsDir);
-  const result = { specs, chain };
-  if (options.checkFreshness === true) result.freshness = freshness;
-  return result;
+  return { specs, chain };
 }
 async function fetchSpecContent(name, url, specsDir) {
   const rootDir = specsDir.replace(/[/\\]specs[/\\]?$/, "");
@@ -48710,7 +48657,6 @@ var init_resolver_node = __esm({
     import_promises4 = require("node:fs/promises");
     import_node_path14 = require("node:path");
     init_path_guard2();
-    init_safe_fetch();
     import_node_url = require("node:url");
     init_index();
     init_index();
@@ -49103,8 +49049,7 @@ async function resolveBlueprintWithCache(rootDir, url, name, options) {
     }
     return null;
   };
-  const freshness = cache?.freshness?.get(name) ?? null;
-  return { template, cache, resolveInclude, freshness };
+  return { template, cache, resolveInclude };
 }
 async function loadCatalog(rootDir, opts) {
   if (opts?.catalog) return opts.catalog;
@@ -50040,6 +49985,15 @@ var init_propose_changeset = __esm({
     CHANGES_SPEC_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md";
     CHANGESET_SPEC_VERSION = "V_0-4-0";
     MAX_CHANGESETS_PER_SECOND = 1e4;
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/safe-fetch.ts
+var MAX_FETCH_BYTES;
+var init_safe_fetch = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/safe-fetch.ts"() {
+    "use strict";
+    MAX_FETCH_BYTES = 5 * 1024 * 1024;
   }
 });
 
