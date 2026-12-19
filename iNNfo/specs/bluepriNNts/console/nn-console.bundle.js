@@ -34979,6 +34979,38 @@ if (typeof window !== 'undefined') {
     return composed
   }
 
+  var REVIEWER_REQUIRED_MESSAGE = 'Enter your name to send'
+
+  /** Says on the dialog's Reviewer field why Copy did not run, and puts the cursor there. */
+  function showReviewerRequired(modal, input) {
+    var slot = modal.querySelector('[data-nn="reviewer-slot"]')
+    var note = modal.querySelector('[data-nn="reviewer-required"]')
+    if (!note && slot) {
+      note = modal.ownerDocument.createElement('p')
+      note.className = 'nn-edit-error nn-export-reviewer-required'
+      note.setAttribute('data-nn', 'reviewer-required')
+      note.setAttribute('role', 'alert')
+      note.id = 'nn-export-reviewer-required'
+      note.textContent = REVIEWER_REQUIRED_MESSAGE
+      slot.appendChild(note)
+    }
+    if (note) note.hidden = false
+    if (input) {
+      input.setAttribute('aria-invalid', 'true')
+      input.setAttribute('aria-describedby', 'nn-export-reviewer-required')
+      if (typeof input.focus === 'function') input.focus()
+    }
+  }
+
+  function clearReviewerRequired(modal, input) {
+    var note = modal.querySelector('[data-nn="reviewer-required"]')
+    if (note) note.hidden = true
+    if (input) {
+      input.removeAttribute('aria-invalid')
+      input.removeAttribute('aria-describedby')
+    }
+  }
+
   function _readIdentifier(modal) {
     var input = modal && modal.querySelector('[data-nn="identifier"]')
     return input && input.value ? String(input.value) : ''
@@ -35009,6 +35041,7 @@ if (typeof window !== 'undefined') {
     var statusMessage = modal.querySelector('[data-nn="copy-success"]')
     if (statusMessage) statusMessage.hidden = true
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
+    clearReviewerRequired(modal, identifierInput)
     var agentPrompt = modal.querySelector('[data-nn="agent-prompt"]')
     // One message: what brought the person here, then the one thing to do about it.
     var handoffContext = modal.querySelector('[data-nn="handoff-context"]')
@@ -35113,6 +35146,7 @@ if (typeof window !== 'undefined') {
     if (identifierInput && !identifierInput.getAttribute('data-nn-bound')) {
       identifierInput.setAttribute('data-nn-bound', '1')
       identifierInput.addEventListener('input', function () {
+        clearReviewerRequired(modal, identifierInput)
         updateExportPreview(doc, state)
       })
     }
@@ -35123,10 +35157,15 @@ if (typeof window !== 'undefined') {
       sendBtn.addEventListener('click', function () {
         var identifier =
           identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
-        // The identifier is optional for the file itself; it only names the author of the
-        // change document, so a blank field never blocks the send.
-        if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
-          setReviewerName(identifier)
+        // A change must name who proposed it, so the copy waits for a name: the one typed here,
+        // else the one already known (the header user). With neither, the dialog stays open and
+        // says why on the field, instead of closing on a copy the agent would refuse.
+        var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
+        if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
+          showReviewerRequired(modal, identifierInput)
+          return
+        }
+        if (named) setReviewerName(identifier)
         closeModal()
         // The dialog closes with the press, so the result is said where the person still is:
         // the console's own toast.
@@ -44468,7 +44507,7 @@ if (typeof window !== 'undefined') {
       // a draft the agent has not read: say so, and keep the answer off until the run exists.
       var call = completes ? callStateOf(step, slug) : null
       var callCta = call && call.phase === 'unrequested' ? calledRunButton(call, err) : null
-      var callAsked = call && call.phase === 'requested' ? requestedCallNote(call) : null
+      var callAsked = call && call.phase === 'requested' ? requestedCallNote(call, choices.length > 0) : null
       var callOpen = call && call.phase === 'open' ? openCallNote(call, choices.length > 0) : null
       if (callCta) primary.appendChild(callCta)
       if (callAsked) actionsBox.appendChild(callAsked.note)
@@ -44477,8 +44516,8 @@ if (typeof window !== 'undefined') {
         call && (call.phase === 'unrequested' || call.phase === 'requested')
           ? ' proc-action-secondary'
           : ''
-      // Mark as done waits only for a run that was asked for and does not exist yet; a decision
-      // repeats the called run's own choice, so it waits until that run exists (see callWaitOf).
+      // Mark as done and a decision both wait until a run of the called procedure exists
+      // (see callWaitOf): the step is answered from that run.
       function holdOnCall(btn, isDecision) {
         var reason = callWaitOf(call, isDecision)
         if (!reason) return
@@ -44636,29 +44675,40 @@ if (typeof window !== 'undefined') {
     }
 
     /**
-     * Why the person cannot answer a call step yet, or '' when they can. Mark as done waits
-     * while the run it asked for does not exist; a decision (labelled edges) repeats the choice
-     * the called run asks, so it waits until a called run exists, asked for or not. Once a run
+     * Why the person cannot answer a call step yet, or '' when they can. A call step is answered
+     * from the run it calls, so neither Mark as done nor a decision (labelled edges, which repeats
+     * the choice the called run asks) is available before a run of the called procedure exists:
+     * not while none was asked for, and not while the one asked for is still a draft. A call this
+     * console cannot resolve has no state at all (callStateOf), so it gates nothing. Once a run
      * exists, open or over, nothing waits.
      */
     function callWaitOf(call, isDecision) {
       if (!call) return ''
       if (call.phase === 'requested')
         return 'Waiting for the requested run of ' + call.name + ': send the request first.'
-      if (isDecision && call.phase === 'unrequested')
-        return 'Run ' + call.name + ' first: this decision can be made once that run exists.'
+      if (call.phase === 'unrequested')
+        return (
+          'Run ' +
+          call.name +
+          ' first: ' +
+          (isDecision
+            ? 'this decision can be made once that run exists.'
+            : 'this step can be marked as done once that run exists.')
+        )
       return ''
     }
 
     /** The note for a call whose run was asked for and has not been imported yet. */
-    function requestedCallNote(call) {
+    function requestedCallNote(call, isDecision) {
       var note = makeNode(
         doc,
         'div',
         'proc-action-waiting',
         'Run requested: ' +
           call.name +
-          '. Press Copy in the top bar to send it. Mark as done waits until that run exists.',
+          '. Press Copy in the top bar to send it. ' +
+          (isDecision ? 'The decision' : 'Mark as done') +
+          ' waits until that run exists.',
       )
       note.setAttribute('data-proc-call-requested', call.called.file)
       note.setAttribute('aria-live', 'polite')
