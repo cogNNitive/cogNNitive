@@ -131,16 +131,16 @@ describe('Diagnostics accumulator', () => {
   })
 
   it('supports code, promptHint, and meta in warnings and errors', () => {
-    const d = new Diagnostics().warn('parent_spec', 'Stale template cache', {
-      code: 'TEMPLATE_CACHE_STALE',
+    const d = new Diagnostics().warn('parent_spec', 'Template drifted', {
+      code: 'MATRIX_LABEL_DRIFT',
       promptHint: 'Update template in specs/',
       meta: { canonicalUrl: 'https://example.com/spec.md' },
     })
     expect(d.warnings[0]).toMatchObject({
       path: 'parent_spec',
-      message: 'Stale template cache',
+      message: 'Template drifted',
       severity: 'warning',
-      code: 'TEMPLATE_CACHE_STALE',
+      code: 'MATRIX_LABEL_DRIFT',
       promptHint: 'Update template in specs/',
       meta: { canonicalUrl: 'https://example.com/spec.md' },
     })
