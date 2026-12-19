@@ -1,8 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   bootConsole,
   bootConsoleFromShell,
+  consoleDir,
   nnConsole,
   openModelSheets,
 } from './helpers/console-boot.mjs'
@@ -322,5 +325,142 @@ describe('Universal Explorer Sort dropdown', () => {
       null,
     )
     assert.match(document.getElementById('nn-sort-btn').textContent, /Sort/)
+  })
+})
+
+describe('Element table ergonomics', () => {
+  const shellCss = () =>
+    readFileSync(join(consoleDir, 'artifact_shell.html'), 'utf8').replace(/\s+/g, ' ')
+
+  function mountTable(document, sortState = { key: 'name', dir: 'asc' }) {
+    const host = document.createElement('section')
+    document.body.appendChild(host)
+    nnConsole.mountElementTable(
+      document,
+      MODEL.elements,
+      [],
+      [],
+      sortState,
+      { fields: [] },
+      () => {},
+      'sort-model',
+      { target: host, onPick: () => {} },
+    )
+    return host
+  }
+
+  function drag(handle, fromX, toX) {
+    const view = handle.ownerDocument.defaultView
+    const fire = (target, type, x) =>
+      target.dispatchEvent(
+        new view.MouseEvent(type, { bubbles: true, clientX: x, button: 0, pointerId: 1 }),
+      )
+    fire(handle, 'pointerdown', fromX)
+    fire(handle.ownerDocument, 'pointermove', toX)
+    fire(handle.ownerDocument, 'pointerup', toX)
+  }
+
+  it('mirrors the horizontal scrollbar above the table', () => {
+    const { document } = bootConsole({ model: MODEL })
+    const host = mountTable(document)
+    const top = host.querySelector('.nn-element-table-topscroll')
+    const wrap = host.querySelector('.nn-element-table-wrap')
+    assert.ok(top && wrap, 'top scroller and table wrapper both render')
+    assert.equal(top.nextElementSibling, wrap, 'the mirror sits directly above the table')
+    const spacer = top.querySelector('.nn-element-table-topscroll-spacer')
+    const table = host.querySelector('.nn-element-table')
+    assert.equal(spacer.style.width, table.style.width, 'the spacer is as wide as the table')
+
+    let wrapLeft = 0
+    let topLeft = 0
+    Object.defineProperty(wrap, 'scrollLeft', { get: () => wrapLeft, set: (v) => (wrapLeft = v) })
+    Object.defineProperty(top, 'scrollLeft', { get: () => topLeft, set: (v) => (topLeft = v) })
+    topLeft = 80
+    top.dispatchEvent(new document.defaultView.Event('scroll'))
+    assert.equal(wrapLeft, 80, 'scrolling the mirror scrolls the table')
+    wrapLeft = 20
+    wrap.dispatchEvent(new document.defaultView.Event('scroll'))
+    assert.equal(topLeft, 20, 'scrolling the table scrolls the mirror')
+  })
+
+  it('declares one <col> per header and a resize handle on every data header', () => {
+    const { document } = bootConsole({ model: MODEL })
+    const host = mountTable(document)
+    const table = host.querySelector('.nn-element-table')
+    const ths = table.querySelectorAll('thead th')
+    assert.equal(table.querySelectorAll('colgroup > col').length, ths.length)
+    const dataHeads = [...ths].filter((th) => th.getAttribute('data-sort-key'))
+    assert.ok(dataHeads.length >= 3)
+    dataHeads.forEach((th) =>
+      assert.ok(th.querySelector('.nn-element-table-resizer'), 'handle on ' + th.dataset.sortKey),
+    )
+  })
+
+  it('dragging a handle resizes its column and the table, and survives a re-sort', () => {
+    const { document } = bootConsole({ model: MODEL })
+    const host = mountTable(document)
+    const table = () => host.querySelector('.nn-element-table')
+    const colOf = (key) => {
+      const ths = [...table().querySelectorAll('thead th')]
+      const i = ths.findIndex((th) => th.getAttribute('data-sort-key') === key)
+      return table().querySelectorAll('colgroup > col')[i]
+    }
+    const before = parseInt(colOf('rank').style.width, 10)
+    const tableBefore = parseInt(table().style.width, 10)
+    drag(table().querySelector('th[data-sort-key="rank"] .nn-element-table-resizer'), 100, 160)
+    assert.equal(parseInt(colOf('rank').style.width, 10), before + 60)
+    assert.equal(parseInt(table().style.width, 10), tableBefore + 60)
+
+    // A narrower drag never collapses the column below its minimum.
+    drag(table().querySelector('th[data-sort-key="rank"] .nn-element-table-resizer'), 500, 0)
+    assert.ok(parseInt(colOf('rank').style.width, 10) >= 48, 'minimum width holds')
+
+    drag(table().querySelector('th[data-sort-key="rank"] .nn-element-table-resizer'), 0, 200)
+    const resized = parseInt(colOf('rank').style.width, 10)
+    mountTable(document, { key: 'rank', dir: 'asc' }) // a sort remounts the table
+    const again = document.querySelectorAll('.nn-element-table')
+    assert.ok(again.length >= 1)
+    const last = again[again.length - 1]
+    const ths = [...last.querySelectorAll('thead th')]
+    const i = ths.findIndex((th) => th.getAttribute('data-sort-key') === 'rank')
+    assert.equal(parseInt(last.querySelectorAll('colgroup > col')[i].style.width, 10), resized)
+  })
+
+  it('a resize drag does not trigger the header sort', () => {
+    const { document } = bootConsole({ model: MODEL })
+    const host = mountTable(document, null)
+    drag(host.querySelector('th[data-sort-key="rank"] .nn-element-table-resizer'), 0, 40)
+    assert.equal(
+      host.querySelector('th[data-sort-key="rank"]').getAttribute('aria-sort'),
+      null,
+      'the column is still unsorted',
+    )
+  })
+
+  it('keeps full text reachable on hover for every truncated cell', () => {
+    const { document } = bootConsole({ model: MODEL })
+    const host = mountTable(document)
+    const nameTd = host.querySelector('tbody tr td.nn-element-table-name')
+    assert.ok(nameTd.getAttribute('title'), 'the name cell carries the full name')
+    const rankTd = host.querySelector('tbody td.nn-element-table-cell')
+    assert.ok(rankTd.getAttribute('title'), 'field cells carry the full value')
+  })
+
+  it('shell CSS: bounded scroll port, fixed layout, ellipsis through the badge', () => {
+    const css = shellCss()
+    assert.match(css, /\.nn-element-table-wrap \{[^}]*max-height:/, 'wrapper scrolls vertically')
+    assert.match(css, /\.nn-element-table \{[^}]*table-layout: fixed/, 'fixed layout')
+    assert.match(css, /\.nn-element-table-topscroll \{[^}]*overflow-x: auto/, 'mirror scroller')
+    assert.match(css, /\.nn-element-table-resizer \{[^}]*cursor: col-resize/, 'resize cursor')
+    assert.match(
+      css,
+      /\.nn-element-table td \.nn-ku-label[^{]*\{[^}]*text-overflow: ellipsis/,
+      'badge label truncates',
+    )
+    assert.doesNotMatch(
+      css,
+      /\.nn-element-table th, \.nn-element-table td \{[^}]*max-width: 320px/,
+      'the fixed 320px cap is gone: widths come from the <col> elements',
+    )
   })
 })

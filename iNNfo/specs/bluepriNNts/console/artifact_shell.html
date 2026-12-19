@@ -227,10 +227,27 @@
       .nn-viewmode-btn + .nn-viewmode-btn { border-left: 1px solid var(--border); }
       .nn-viewmode-btn:hover { color: var(--text); background: var(--surface-2); }
       .nn-viewmode-btn.active { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
-      .nn-element-table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
-      .nn-element-table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
-      .nn-element-table th, .nn-element-table td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      /* The wrapper is the table's ONLY scroll port in both axes: a bounded height is what
+         lets the sticky header stay put while the rows scroll under it. */
+      .nn-element-table-wrap { overflow: auto; max-height: max(320px, calc(100vh - 17rem)); border: 1px solid var(--border); border-radius: var(--radius); }
+      /* A second horizontal scrollbar ABOVE the table, kept in step by nn-runtime. */
+      .nn-element-table-topscroll { overflow-x: auto; overflow-y: hidden; margin-bottom: 4px; }
+      .nn-element-table-topscroll-spacer { height: 1px; }
+      /* Fixed layout: widths come from the <col> elements (user-resizable), and a cell that
+         does not fit is cut with an ellipsis. The full text rides on each cell's title. */
+      .nn-element-table { border-collapse: collapse; table-layout: fixed; min-width: 100%; font-size: 0.82rem; }
+      .nn-element-table th, .nn-element-table td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .nn-element-table thead th { position: sticky; top: 0; z-index: 5; background: var(--surface-2); user-select: none; }
+      /* The knowledge-unit badge inside a cell shrinks with the column: wrapper, badge and
+         label all lose their intrinsic width so the label can ellipsize. */
+      .nn-element-table td .nn-ku-wrap, .nn-element-table th .nn-ku-wrap { max-width: 100%; min-width: 0; vertical-align: middle; }
+      .nn-element-table td .nn-ku, .nn-element-table th .nn-ku { min-width: 0; max-width: 100%; }
+      .nn-element-table td .nn-ku-label, .nn-element-table th .nn-ku-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .nn-element-table th .nn-ku-wrap { max-width: calc(100% - 22px); }
+      /* Column resize handle: a thin grab strip on the right edge of each header. */
+      .nn-element-table-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: col-resize; touch-action: none; }
+      .nn-element-table-resizer::after { content: ""; position: absolute; top: 25%; bottom: 25%; right: 3px; width: 1px; background: var(--border); }
+      .nn-element-table-resizer:hover::after, .nn-element-table th.resizing .nn-element-table-resizer::after { width: 2px; right: 2px; background: var(--primary); }
       .nn-element-table thead th.sorted { color: var(--text); }
       /* Sort control: the only clickable part of a header. Muted double triangle when
          unsorted; a single dark triangle once the column is sorted. */

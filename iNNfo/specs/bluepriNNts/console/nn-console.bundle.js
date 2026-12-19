@@ -23408,6 +23408,11 @@ if (typeof window !== 'undefined') {
   // Read-only table of the filtered elements: one row per element, one column
   // per field key, sortable by clicking a header. Mirrors the editor's
   // ConceptTableView (table view + header sort) inside the domain console.
+  // Widths the user dragged, per model and column; a remount (sort, filter) reads them back.
+  var elementTableColWidths = {}
+  var TABLE_MIN_COL_WIDTH = 48
+  var TABLE_ACTION_COL_WIDTH = 72
+
   function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId, options) {
     var target =
       options && options.target && options.target.nodeType === 1
@@ -23468,6 +23473,76 @@ if (typeof window !== 'undefined') {
       return null
     }
 
+    // Column widths: one <col> each under `table-layout: fixed`, so a width is set
+    // once per column and never per row (rows mount progressively). A dragged width
+    // is remembered per model and column, so a sort (which remounts) keeps it.
+    var colgroup = el('colgroup')
+    var colEls = {}
+    function colWidthKey(col) {
+      return String(modelId || '') + '|' + String(col.key)
+    }
+    function defaultColWidth(col) {
+      if (col.key === '__action') return TABLE_ACTION_COL_WIDTH
+      if (col.key === 'name') return 240
+      if (col.key === 'concept') return 150
+      if (col.key === 'tags') return 160
+      return 200
+    }
+    columns.forEach(function (col) {
+      var colEl = el('col')
+      var stored = elementTableColWidths[colWidthKey(col)]
+      colEl.style.width = String(stored || defaultColWidth(col)) + 'px'
+      colEls[col.key] = colEl
+      colgroup.appendChild(colEl)
+    })
+    table.appendChild(colgroup)
+    // A scrollbar above the table mirrors the one below it, so a wide table can be
+    // scrolled sideways without first scrolling down to its end.
+    var topScroll = el('div', 'nn-element-table-topscroll')
+    var topSpacer = el('div', 'nn-element-table-topscroll-spacer')
+    topScroll.appendChild(topSpacer)
+    function syncTableWidth() {
+      var total = 0
+      columns.forEach(function (col) {
+        total += parseInt(colEls[col.key].style.width, 10) || 0
+      })
+      table.style.width = String(total) + 'px'
+      topSpacer.style.width = table.style.width
+    }
+    syncTableWidth()
+    function attachResizer(th, col) {
+      var handle = el('span', 'nn-element-table-resizer')
+      handle.setAttribute('role', 'separator')
+      handle.setAttribute('aria-orientation', 'vertical')
+      handle.setAttribute('aria-label', 'Resize column ' + col.label)
+      handle.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation()
+      })
+      handle.addEventListener('pointerdown', function (ev) {
+        if (ev.preventDefault) ev.preventDefault()
+        if (ev.stopPropagation) ev.stopPropagation()
+        var startX = ev.clientX
+        var startW = parseInt(colEls[col.key].style.width, 10) || defaultColWidth(col)
+        th.classList.add('resizing')
+        function onMove(moveEv) {
+          var w = Math.max(TABLE_MIN_COL_WIDTH, Math.round(startW + moveEv.clientX - startX))
+          colEls[col.key].style.width = String(w) + 'px'
+          elementTableColWidths[colWidthKey(col)] = w
+          syncTableWidth()
+        }
+        function onUp() {
+          th.classList.remove('resizing')
+          doc.removeEventListener('pointermove', onMove)
+          doc.removeEventListener('pointerup', onUp)
+          doc.removeEventListener('pointercancel', onUp)
+        }
+        doc.addEventListener('pointermove', onMove)
+        doc.addEventListener('pointerup', onUp)
+        doc.addEventListener('pointercancel', onUp)
+      })
+      th.appendChild(handle)
+    }
+
     var thead = el('thead')
     var headTr = el('tr')
     columns.forEach(function (col) {
@@ -23480,6 +23555,7 @@ if (typeof window !== 'undefined') {
       var th = el('th', 'nn-element-table-th')
       th.setAttribute('data-sort-key', col.key)
       th.setAttribute('scope', 'col')
+      th.setAttribute('title', col.label)
       var fieldDef = fieldDefOf(col.key)
       // Every header is a knowledge unit too: a `field` badge, like the cells below.
       // The plain label stays only as the no-kit / unblessable fallback.
@@ -23524,6 +23600,7 @@ if (typeof window !== 'undefined') {
         if (typeof onSort === 'function') onSort(col.key)
       })
       th.appendChild(sortBtn)
+      attachResizer(th, col)
       if (isSorted) {
         th.classList.add('sorted')
         th.setAttribute('aria-sort', sortState.dir === 'desc' ? 'descending' : 'ascending')
@@ -23679,9 +23756,11 @@ if (typeof window !== 'undefined') {
           nameTd.appendChild(el('span', 'badge badge-sm badge-info ml-2', 'Unsent'))
         }
       }
+      nameTd.setAttribute('title', String(element.name || element.id || ''))
       tr.appendChild(nameTd)
 
       var conceptTd = el('td')
+      if (element.concept) conceptTd.setAttribute('title', String(element.concept))
       var cBadge =
         UI && typeof UI.Ku === 'function'
           ? UI.Ku(
@@ -23775,6 +23854,15 @@ if (typeof window !== 'undefined') {
 
     var wrap = el('div', 'nn-element-table-wrap')
     wrap.appendChild(table)
+    // The mirror scroller and the table scroll as one: each follows the other, and the
+    // equality guard stops the pair from echoing a scroll back and forth.
+    topScroll.addEventListener('scroll', function () {
+      if (wrap.scrollLeft !== topScroll.scrollLeft) wrap.scrollLeft = topScroll.scrollLeft
+    })
+    wrap.addEventListener('scroll', function () {
+      if (topScroll.scrollLeft !== wrap.scrollLeft) topScroll.scrollLeft = wrap.scrollLeft
+    })
+    content.appendChild(topScroll)
     content.appendChild(wrap)
 
     chunked(
