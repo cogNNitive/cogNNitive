@@ -298,8 +298,8 @@ export async function resolveCatalog(
 
 /**
  * Read-only resolve for one model's parent template. Reads through
- * `resolveParentChainNode({ checkFreshness: false })`:
- * a 4-tier local hit is `resolved` and a `SpecResolutionError` is
+ * `resolveParentChainNode`:
+ * a local hit is `resolved` and a `SpecResolutionError` is
  * `unresolved` — never throws out of the port. Merges the returned
  * `SpecCache` into the shared context.
  *
@@ -316,9 +316,7 @@ async function resolveBlueprintForKnowledge(
   }
   const existingPkg = await resolveBlueprintPackage(rootDir, model.parentName).catch(() => null)
   try {
-    const cache = await resolveParentChainNode(rootDir, model.parentUrl, model.parentName, {
-      checkFreshness: false,
-    })
+    const cache = await resolveParentChainNode(rootDir, model.parentUrl, model.parentName)
     mergeCache(ctx.mergedCache, cache)
     const depth0 = cache.specs.get(model.parentName)
     const localContent = depth0?.rawContent
@@ -493,7 +491,6 @@ async function validateAll(
     if (model.id) {
       try {
         const result = await validateKnowledge(ctx.rootDir, model.id, undefined, undefined, false, {
-          checkFreshness: false,
           index,
         })
         fileErrors = toIntegrityDiagnostics(result.errors)
