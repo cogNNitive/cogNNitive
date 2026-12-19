@@ -211,3 +211,24 @@ Changes archived after this snapshot keep their folder here until the next prune
 | `2026-11-30-procedure-document-structure` | A run addresses a procedure document | `procedure-runner`, `procedures-blueprint` |
 | `2026-11-30-procedures-prose` | Every Procedure header declares its short_name | `procedures-blueprint` |
 | `2026-11-30-site-blueprint` | The site blueprint packages the UI skill | `skill-catalog` |
+| `2026-12-19-accept-provenance-warnings` | Accept Provenance Warnings | `provenance` |
+| `2026-12-19-blueprint-publish` | Blueprint Publish | `blueprint-package` |
+| `2026-12-19-concept-extension` | Concept Extension | `concept-extension` |
+| `2026-12-19-console-copy-identity` | Console Copy Identity | `console-copy-identity` |
+| `2026-12-19-console-filter-engine` | Console Filter Engine | `domain-console` |
+| `2026-12-19-console-filter-links` | Console Filter Links | `domain-console` |
+| `2026-12-19-console-run-requests` | Console Run Requests | `console-direct-save` |
+| `2026-12-19-core-skills-procedure-runner` | Core Skills and Procedure Runner | `core-skills` |
+| `2026-12-19-derived-artifacts-view` | Derived Artifacts View | `lineage` |
+| `2026-12-19-domain-alert-acknowledgements` | Domain Alert Acknowledgements | `domain-console` |
+| `2026-12-19-domain-users` | Domain Users | `users-blueprint` |
+| `2026-12-19-mcp-build-reload` | MCP Build Reload | `mcp-build-reload` |
+| `2026-12-19-package-generate-publish` | Package Generate | `blueprint-package` |
+| `2026-12-19-package-procedures-listing` | Package Procedures Listing | `blueprint-procedures`, `mcp-tools` |
+| `2026-12-19-procedure-edge-guards-and-fills` | Procedure Edge Guards and Fills | `procedures` |
+| `2026-12-19-procedure-templates` | Procedure Templates | `procedure-templates` |
+| `2026-12-19-procedures-cmmn-alignment` | Procedures CMMN Alignment | `procedures` |
+| `2026-12-19-procedures-derived-io` | Procedures Derived Inputs and Outputs | `procedures` |
+| `2026-12-19-procedures-external-inputs` | Procedures External Inputs | `executions`, `procedures` |
+| `2026-12-19-procedures-runs-rename` | Procedures Runs Rename | `procedures`, `runs` |
+| `2026-12-19-typed-procedure-call` | Typed Procedure Call | `procedures` |
