@@ -220,7 +220,7 @@ describe('a human step that calls a procedure: the call gates the answer (#1737)
   describe('Mark as done waits for the requested run (NEW-2)', () => {
     it('is disabled, with the reason as its title, once the run is requested', () => {
       mountStep(parentAt('confirm'), 'confirm')
-      assert.equal(done().disabled, false, 'nothing asked yet: the person may still answer')
+      assert.equal(done().disabled, true, 'nothing asked yet: the run comes first (NEW-13)')
       click(container.querySelector('[data-proc-call-run]'))
       assert.equal(done().disabled, true)
       assert.match(done().title, /Waiting for the requested run of Sub Procedure/)
@@ -366,6 +366,74 @@ describe('a human step that calls a procedure: the call gates the answer (#1737)
       })
       assert.equal(container.querySelector('[data-proc-call-run]'), null)
       for (const b of decisions()) assert.equal(b.disabled, false)
+    })
+  })
+
+  describe('a plain call task waits for its run too (NEW-13)', () => {
+    it('disables Mark as done before Run <procedure> is pressed, and says why', () => {
+      mountStep(parentAt('confirm'), 'confirm')
+      assert.ok(container.querySelector('[data-proc-call-run]'), 'Run Sub Procedure is offered')
+      assert.equal(done().disabled, true)
+      assert.match(done().title, /^Run Sub Procedure first/)
+    })
+
+    it('records nothing when its handler runs before any run was asked for', () => {
+      mountStep(parentAt('confirm'), 'confirm')
+      const btn = done()
+      btn.disabled = false // a click that gets past the disabled state must still be refused
+      click(btn)
+      assert.equal(stepRequests().length, 0, 'the step was not completed without a called run')
+      assert.match(
+        container.querySelector('.proc-action-error').textContent,
+        /Run Sub Procedure first/,
+      )
+    })
+
+    it('stays disabled once the run is requested, and opens once the run exists', () => {
+      mountStep(parentAt('confirm'), 'confirm')
+      click(container.querySelector('[data-proc-call-run]'))
+      assert.equal(done().disabled, true)
+      assert.match(done().title, /Waiting for the requested run/)
+      drafts.length = 0
+      mountStep(parentAt('confirm'), 'confirm', [childAt('child-1', 'review', 'r1@confirm')])
+      assert.equal(done().disabled, false)
+      click(done())
+      assert.equal(stepRequests().length, 1)
+    })
+
+    it('does not gate a call this console cannot resolve (nothing to run)', () => {
+      const parent = parentAt('confirm')
+      const payload = payloadOf(parent)
+      payload.model.procedureGraphs[0].graph = graphOf(
+        MAIN.replace('call:: sub\nnext:: @approve', 'call:: elsewhere\nnext:: @approve'),
+      )
+      stepper.mountRunSheet({
+        doc,
+        container,
+        payload,
+        unitData: { id: 'r1@r1', slug: 'r1', name: 'r1', concept: 'Procedure Run' },
+        viewData: { entry: payload.model.procedureGraphs[0], run: parent, focusStep: 'confirm' },
+        store: store(),
+      })
+      assert.equal(container.querySelector('[data-proc-call-run]'), null)
+      assert.equal(done().disabled, false)
+    })
+  })
+
+  describe('the Run requested note names what actually waits (NEW-13 copy)', () => {
+    it('says Mark as done waits on a plain call task', () => {
+      mountStep(parentAt('confirm'), 'confirm')
+      click(container.querySelector('[data-proc-call-run]'))
+      const note = container.querySelector('[data-proc-call-requested]').textContent
+      assert.match(note, /Mark as done waits until that run exists\./)
+    })
+
+    it('says the decision waits on a decision call step, which has no Mark as done', () => {
+      mountStep(parentAt('approve'), 'approve')
+      click(container.querySelector('[data-proc-call-run]'))
+      const note = container.querySelector('[data-proc-call-requested]').textContent
+      assert.match(note, /The decision waits until that run exists\./)
+      assert.doesNotMatch(note, /Mark as done/)
     })
   })
 
