@@ -16164,6 +16164,7 @@ var nnProcedureFold = (() => {
       drift,
       crashed,
       paused,
+      pause: paused ? (run.pause ?? null) : null,
       blockedBy,
       canComplete: terminal === void 0 && current === null && path.length > 0 && !blockedBy,
       inputs: run.inputs,

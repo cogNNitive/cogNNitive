@@ -7,6 +7,8 @@ import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 import {
   crashProbe,
+  decidedOutcomeOf,
+  decisionMismatchOf,
   findRetiredRunFields,
   elementKeyOf,
   fillSlots,
@@ -23,9 +25,11 @@ import {
   runAttemptsOf,
   runCompletionsOf,
   runModelOf,
+  runPauseOf,
 } from '@cognnitive/nn-core'
 import type {
   ChangeLog,
+  DecisionMismatch,
   GraphDiagnostic,
   ProcedureGraph,
   RunModel,
@@ -296,6 +300,8 @@ export interface CalledRunDetail extends CalledRun {
   procedure: string
   /** Whose turn the open run waits on; absent once the run is paused or finished. */
   turn?: 'person' | 'agent'
+  /** What a completed run decided for itself (its last recorded outcome); absent otherwise. */
+  outcome?: string
 }
 
 /**
@@ -325,6 +331,7 @@ export async function calledRunDetailsOf(
     if (!folded.ok) continue
     const { state, graph } = folded.folded
     const executor = state.currentStep ? graph.steps[state.currentStep]?.executor : undefined
+    const outcome = state.status === 'completed' ? decidedOutcomeOf(graph, state) : undefined
     out.push({
       run: name,
       status: state.status,
@@ -332,6 +339,7 @@ export async function calledRunDetailsOf(
       ...(state.status === 'open' && executor !== undefined
         ? { turn: executor === 'human' ? ('person' as const) : ('agent' as const) }
         : {}),
+      ...(outcome !== undefined ? { outcome } : {}),
     })
   }
   return out
@@ -344,6 +352,43 @@ export async function calledRunsOf(
   step: string,
 ): Promise<CalledRun[]> {
   return (await calledRunDetailsOf(root, runId, step)).map(({ run, status }) => ({ run, status }))
+}
+
+/**
+ * The mismatch between the outcome a call step was completed with and what its called run
+ * decided for itself (`state.steps[step].decisionMismatch`), or null. Warn-only: nothing here
+ * ever blocks a completion. Needs the called runs, so only a reader of the domaiNN can derive it.
+ */
+export async function decisionMismatchOfStep(
+  f: Pick<FoldedRun, 'run' | 'graph' | 'state' | 'root'>,
+  step: string,
+): Promise<DecisionMismatch | null> {
+  if (f.graph.steps[step]?.call === undefined) return null
+  const row = f.state.steps[step]
+  if (row?.status !== 'done' || row.outcome === undefined) return null
+  const called = (await calledRunDetailsOf(f.root, f.run.id, step)).filter(
+    (r) => r.status === 'completed',
+  )
+  return decisionMismatchOf(row.outcome, called)
+}
+
+/**
+ * What a call step whose called run was cancelled needs next: the called run is no call at all,
+ * so the step either calls again or the run ends. Undefined while a called run is live or
+ * completed, or when nothing was cancelled.
+ */
+export function cancelledCallHint(
+  run: string,
+  step: string,
+  calledRuns: ReadonlyArray<{ run: string; status: string }>,
+): string | undefined {
+  if (calledRuns.some((r) => r.status !== 'cancelled' && r.status !== 'failed')) return undefined
+  const cancelled = calledRuns.filter((r) => r.status === 'cancelled')
+  if (cancelled.length === 0) return undefined
+  return (
+    `Called run ${cancelled.map((r) => r.run).join(', ')} was cancelled. ` +
+    `Start a new called run from this step (procedure_start with caller ${run}@${step}) and wait for it, or cancel this run.`
+  )
 }
 
 export interface RunRecord extends RunModel {
@@ -822,6 +867,16 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
   }
   let call: CallView | undefined
   let calledRuns: CalledRunDetail[] = []
+  // A paused run says who paused it, when and why: the change log has all three.
+  if (state.paused && state.pause === null) {
+    const pause = runPauseOf(loadChangeLog(folded.root).all, run.id)
+    if (pause) state.pause = pause
+  }
+  // A call step that also decided and disagrees with its called run carries the marker.
+  for (const slug of state.path) {
+    const mismatch = await decisionMismatchOfStep(folded, slug)
+    if (mismatch) state.steps[slug]!.decisionMismatch = mismatch
+  }
   if (step && state.currentStep) {
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
@@ -832,6 +887,8 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
       step['call'] = { slug: call.slug, ...(call.procedure ? { procedure: call.procedure } : {}) }
       calledRuns = await calledRunDetailsOf(folded.root, run.id, state.currentStep)
       step['called_runs'] = calledRuns.map(({ run: id, status }) => ({ run: id, status }))
+      const hint = cancelledCallHint(run.id, state.currentStep, calledRuns)
+      if (hint) step['call_hint'] = hint
     }
   }
   const freshness = consoleFreshness(folded.root, run.id, run.seq)

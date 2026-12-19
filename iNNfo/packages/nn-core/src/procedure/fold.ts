@@ -207,6 +207,7 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     drift,
     crashed,
     paused,
+    pause: paused ? (run.pause ?? null) : null,
     blockedBy,
     canComplete: terminal === undefined && current === null && path.length > 0 && !blockedBy,
     inputs: run.inputs,
