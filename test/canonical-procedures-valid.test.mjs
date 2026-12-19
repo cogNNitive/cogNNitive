@@ -13,6 +13,8 @@ const procedureRoots = [
   'specs/bluepriNNts/procedures/procedures',
   'specs/bluepriNNts/artifacts/procedures',
   'specs/bluepriNNts/sources/procedures',
+  'specs/bluepriNNts/changes/procedures',
+  'specs/bluepriNNts/users/procedures',
 ]
 
 async function procedurePaths(dir) {
@@ -66,10 +68,16 @@ test('all canonical procedures validate without errors or prose/folder warnings'
       })
       results.push({ path, ...JSON.parse(response.content[0].text) })
     }
+    // A `<package>/<slug>` call resolves against the packages a domaiNN installs, and `iNNfo/` is
+    // no domaiNN, so this file cannot judge it. scripts/check-procedures-runnable.mjs checks every
+    // such call against the shipped tree.
+    const needsInstalledPackages = (diagnostic) =>
+      ['CALL_PACKAGE_NOT_INSTALLED', 'CALL_TARGET_NOT_FOUND'].includes(diagnostic.code) &&
+      /calls "[^"/]+\/[^"/]+"/.test(diagnostic.message)
     const failures = results.flatMap((result) => [
-      ...result.errors.map(
-        (diagnostic) => `${result.path}: ${diagnostic.code}: ${diagnostic.message}`,
-      ),
+      ...result.errors
+        .filter((diagnostic) => !needsInstalledPackages(diagnostic))
+        .map((diagnostic) => `${result.path}: ${diagnostic.code}: ${diagnostic.message}`),
       ...result.warnings
         .filter((diagnostic) =>
           /prose condition|condition.*prose|folder|directory|FILE_ARTIFACT_MANY_WRITERS|UNPRODUCIBLE_LABEL|DUPLICATE_FIELD/i.test(
@@ -78,7 +86,7 @@ test('all canonical procedures validate without errors or prose/folder warnings'
         )
         .map((diagnostic) => `${result.path}: ${diagnostic.code}: ${diagnostic.message}`),
     ])
-    assert.equal(paths.length, 25, `expected 25 Core procedure documents, found ${paths.length}`)
+    assert.equal(paths.length, 29, `expected 29 Core procedure documents, found ${paths.length}`)
     assert.equal(failures.length, 0, failures.join('\n'))
   } finally {
     server.stdin.end()
