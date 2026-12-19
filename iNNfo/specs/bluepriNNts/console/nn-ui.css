@@ -8715,12 +8715,12 @@ button.cite-icon,
 
 /* 9. Elementos estrictamente justificados con borde */
 [data-nn-component='element-card'].nn-card {
-  /* Content realm: solid subtle border + 22% tint of the concept colour (blue by default). */
-  border: var(--nn-realm-border, 1.5px) solid
-    color-mix(in srgb, var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 35%, #fff) !important;
+  /* Content realm: solid subtle border + 11% tint of the concept colour (blue by default). */
+  border: var(--nn-realm-border, 1px) solid
+    color-mix(in srgb, var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 20%, #fff) !important;
   background: color-mix(
     in srgb,
-    var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 22%,
+    var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 11%,
     #fff
   );
   border-radius: 10px !important;
@@ -13480,7 +13480,7 @@ button.proc-run.active {
 }
 .ptv-status-pill {
   font-size: var(--nn-text-micro);
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px 9px;
@@ -14758,7 +14758,7 @@ button.proc-artifact-link {
   border: 1px solid;
   border-radius: var(--radius-sm, 6px);
   font-size: var(--nn-text-micro);
-  font-weight: 700;
+  font-weight: 600;
 }
 .proc-scope-chip[data-proc-scope-chip='definition'] {
   color: #fff;

@@ -3866,7 +3866,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       // Realms: structure = black (--nn-accent), content = the concept colour (blue by
       // default, --c), execution = orange. One border width for all three.
       '--nn-realm-execution': '#ea580c',
-      '--nn-realm-border': '1.5px',
+      '--nn-realm-border': '1px',
+      '--nn-realm-structure': '#3f3f46',
       '--nn-radius-sm': '6px',
       '--nn-radius': '8px',
       '--nn-radius-lg': '10px',
@@ -4022,7 +4023,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-ku[data-ku-kind=field],.nn-ku[data-ku-kind=cell]{background:var(--nn-surface-2)}',
     // Element badges read as card titles by size alone (never bold: a page of
     // them is heavy); concept/document badges stay semibold as the hierarchy above.
-    '.nn-ku[data-ku-kind=concept],.nn-ku[data-ku-kind=document]{font-weight:600}',
+    '.nn-ku[data-ku-kind=concept],.nn-ku[data-ku-kind=document]{font-weight:500}',
     '.nn-ku[data-ku-kind=element]{font-size:var(--nn-text-small,14px)}',
     '.nn-ku .nn-ku-label{color:var(--nn-muted)}',
     '.nn-ku .nn-ku-value{color:var(--nn-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -4032,7 +4033,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // while in tables/grids they remain compact inline-flex elements.
     '.nn-card-fields>.nn-ku-unit>.nn-ku[data-ku-kind=field],.nn-card-fields>.nn-ku[data-ku-kind=field]{flex:1 1 16em;align-items:flex-start;font-size:var(--nn-text-small,14px);line-height:1.5;padding:.4em .6em;gap:.45em}',
     '.nn-ku[data-ku-kind=field]{min-width:0;align-items:center;line-height:1.3}',
-    '.nn-ku[data-ku-kind=field] .nn-ku-label{flex:0 0 auto;white-space:nowrap;font-weight:600}',
+    '.nn-ku[data-ku-kind=field] .nn-ku-label{flex:0 0 auto;white-space:nowrap;font-weight:500}',
     '.nn-ku[data-ku-kind=field] .nn-ku-value{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word;text-align:left}',
     '.nn-ku[data-ku-kind=field] .nn-ku-icon{margin-top:.18em}',
     '.nn-ku .nn-ku-values{display:inline-flex;flex-wrap:wrap;gap:.25em}',
@@ -4048,7 +4049,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // The name chip is a FIXED column so every value in the sheet starts on the
     // same x. A name longer than the column ellipsizes; the chip keeps the `title`
     // `Ku` already set, so the full name stays reachable.
-    '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-label{box-sizing:content-box;flex:0 0 var(--nn-field-name-w,17ch);width:var(--nn-field-name-w,17ch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:.35em;padding:.1em .45em}',
+    '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-label{box-sizing:content-box;flex:0 0 var(--nn-field-name-w,17ch);width:var(--nn-field-name-w,17ch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:500;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:.35em;padding:.1em .45em}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-icon{display:none}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value]>.nn-ku-value{min-width:0;color:var(--nn-text);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:.35em;padding:.1em .45em}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value][data-field-empty=true]>.nn-ku-value{display:none}',
@@ -9799,22 +9800,22 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       '.nn-ku{display:inline-flex;align-items:center;gap:.3em;border-radius:.4em;padding:.12em .5em;font-size:var(--nn-text-small,14px);line-height:1.4;background:var(--nn-surface-2,#f1f5f9);--c:var(--nn-concept-1,#3b82f6);--cb:var(--nn-concept-1-bg,#eff6ff)}',
       // Realm grammar, derived from `data-ku-nature` / `data-ku-kind` (no realm
       // attribute): one border width, three line styles and three colours.
-      //   structure (container + structure natures): solid, black fill, white ink.
-      //   content: solid subtle border and a 22% tint of the concept colour `--c`
+      //   structure (container + structure natures): solid, dark fill, white ink.
+      //   content: solid subtle border and a 11% tint of the concept colour `--c`
       //     (blue by default, overridden by the concept's own colour).
       //   execution (change): dashed orange. A pending-change count is the pip, never
       //     a border style.
       // Field and cell badges hold free text inside a sheet, so they stay neutral.
-      '.nn-ku{--w:var(--nn-realm-border,1.5px);--x:var(--nn-realm-execution,#ea580c)}',
-      '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change]){border:var(--w) solid var(--nn-accent,#171717);background:var(--nn-accent,#171717);color:#fff;font-family:ui-monospace,monospace}',
+      '.nn-ku{--w:var(--nn-realm-border,1px);--s:var(--nn-realm-structure,#3f3f46);--x:var(--nn-realm-execution,#ea580c)}',
+      '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change]){border:var(--w) solid var(--s);background:var(--s);color:#fff;font-family:ui-monospace,monospace}',
       '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change])>:is(.nn-ku-label,.nn-ku-value,.nn-ku-icon){color:#fff}',
       '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change])>.nn-ku-label{opacity:.75}',
       '.nn-ku[data-ku-kind=field],.nn-ku[data-ku-kind=cell]{border:var(--w) solid var(--nn-border,#e5e5e5)}',
-      '.nn-ku[data-ku-nature=content]{border:var(--w) solid color-mix(in srgb,var(--c) 35%,#fff);background:color-mix(in srgb,var(--c) 22%,#fff)}',
+      '.nn-ku[data-ku-nature=content]{border:var(--w) solid color-mix(in srgb,var(--c) 20%,#fff);background:color-mix(in srgb,var(--c) 11%,#fff)}',
       '.nn-ku[data-ku-nature=content]>:is(.nn-ku-label,.nn-ku-value){color:var(--nn-text,#0a0a0a)}',
       '.nn-ku[data-ku-nature=content]>.nn-ku-icon{color:var(--c)}',
-      '.nn-ku[data-ku-kind=change]{border:var(--w) dashed var(--x);background:color-mix(in srgb,var(--x) 10%,#fff);--c:var(--x)}',
-      '.nn-ku[data-ku-kind=change]>:is(.nn-ku-icon,.nn-ku-label,.nn-ku-value){color:color-mix(in srgb,var(--x) 75%,#000)}',
+      '.nn-ku[data-ku-kind=change]{border:var(--w) dashed color-mix(in srgb,var(--x) 60%,#fff);background:color-mix(in srgb,var(--x) 5%,#fff);--c:var(--x)}',
+      '.nn-ku[data-ku-kind=change]>:is(.nn-ku-icon,.nn-ku-label,.nn-ku-value){color:color-mix(in srgb,var(--x) 65%,#000)}',
       '.nn-ku--block{display:flex;width:100%;padding:.5em .7em}',
       '.nn-ku-more{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--nn-muted);cursor:pointer}',
       '.nn-ku-more:hover,.nn-ku-more[aria-expanded=true]{color:var(--nn-text,#0a0a0a);background:var(--nn-surface-2,#f1f5f9)}',

@@ -4,10 +4,10 @@ spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNf
 knowledge_slug: "topology-multi-back"
 level: 3
 parent_spec:
-  name: "runs"
+  name: "runs_V_0-8-0"
   url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-3-0"
-blueprint_version: "V_0-7-0"
+blueprint_version: "V_0-8-0"
 title: "topology-multi-back"
 ---
 
@@ -59,4 +59,3 @@ attempt:: 0
 slug:: multi-end
 status:: pending
 attempt:: 0
-

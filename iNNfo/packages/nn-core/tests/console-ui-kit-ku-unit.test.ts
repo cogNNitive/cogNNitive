@@ -135,7 +135,7 @@ describe('realm grammar', () => {
       .map((s) => s.textContent)
       .join('\n')
     expect(css).toContain('[data-ku-nature=content]{border:var(--w) solid')
-    expect(css).toContain('[data-ku-kind=change]{border:var(--w) dashed var(--x)')
+    expect(css).toContain('[data-ku-kind=change]{border:var(--w) dashed')
     expect(css).toMatch(/\[data-ku-nature=structure\]\):not\([^)]*\)\{border:var\(--w\) solid/)
     // Pending changes are the pip, never a border style.
     expect(css).not.toMatch(/data-ku-changes\]\s*\{[^}]*border-style/)
