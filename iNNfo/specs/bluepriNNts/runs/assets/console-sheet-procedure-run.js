@@ -40,7 +40,7 @@ registerSheet({
       wrap.setAttribute('data-nn-run-actor', '')
       var label = doc.createElement('span')
       label.className = 'nn-section-label nn-run-actor-label'
-      label.textContent = 'Actor'
+      label.textContent = 'Recorded by'
       wrap.appendChild(label)
       var party = doc.createElement('span')
       party.className = 'nn-change-party'
