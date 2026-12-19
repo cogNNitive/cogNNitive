@@ -507,7 +507,11 @@ describe('procedure spine view', () => {
     it('lists one line per declared edge with its own label, case kept', () => {
       mountDefinition(SAME_TARGET)
       const labels = [...stepCard().querySelectorAll('.branch-outcome')].map((b) => b.textContent)
-      assert.deepEqual(labels, ['Credit → Reconcile', 'Correction → Reconcile', 'KeyCo → Reconcile'])
+      assert.deepEqual(labels, [
+        'Credit → Reconcile',
+        'Correction → Reconcile',
+        'KeyCo → Reconcile',
+      ])
     })
   })
 

@@ -226,7 +226,7 @@ describe('the step panel of a Run sheet', () => {
     const STALE_REASON =
       'Step "resolve" moved to status "pending" before the complete request was consumed.'
 
-    it('names the pause, not a later request\'s stale reason, as the cause', () => {
+    it("names the pause, not a later request's stale reason, as the cause", () => {
       mountStep(
         runAt('r1', 'resolve', {
           requests: {
@@ -266,7 +266,9 @@ describe('the step panel of a Run sheet', () => {
         runAt('r1', 'resolve', { requests: rejected({ reason: PAUSED_REASON }) }, { paused: true }),
         'resolve',
       )
-      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) => /paused/i.test(a.textContent))
+      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) =>
+        /paused/i.test(a.textContent),
+      )
       assert.ok(alert, container.textContent)
       assert.match(alert.textContent, /^Run is paused: /)
       assert.match(alert.textContent, /q-001/)
@@ -275,7 +277,9 @@ describe('the step panel of a Run sheet', () => {
 
     it('says only that the run is paused when nothing recorded why', () => {
       mountStep(runAt('r1', 'resolve', {}, { paused: true }), 'resolve')
-      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) => /paused/i.test(a.textContent))
+      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) =>
+        /paused/i.test(a.textContent),
+      )
       assert.equal(alert.textContent, 'Run is paused.')
     })
 

@@ -146,6 +146,17 @@
   var SYSTEM_STEP_NOTE =
     'No action for you on this step. The agent or Runner handles it outside this HTML.'
 
+  /**
+   * The summary of the instruction an agent step offers. The top bar's Copy is what sends a
+   * person's requests (a run request included); this instruction only resumes an agent that
+   * is already working on the step, so it is never what starts anything.
+   */
+  var AGENT_INSTRUCTION_SUMMARY = 'Agent instruction (only to resume this step)'
+
+  /** Said under SYSTEM_STEP_NOTE when the console can send: which Copy does the sending. */
+  var SYSTEM_STEP_SEND_NOTE =
+    ' Press Copy in the top bar to send your requests to the agent; the instruction below is only for resuming it.'
+
   // ---- Pure helpers (exported for tests) ----
 
   /** A `{name}` placeholder in prose, a command or a path. */
@@ -3679,7 +3690,7 @@
         status !== 'done' &&
         status !== 'off_path'
       ) {
-        var note = make('div', 'proc-system-note', SYSTEM_STEP_NOTE)
+        var note = make('div', 'proc-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : ''))
         note.setAttribute('data-proc-system-note', '')
         run.appendChild(note)
       }
@@ -4784,7 +4795,7 @@
       if (!askable.length || isSystemStep(stepDef)) {
         var hint = make('details', 'proc-agent-hint')
         hint.setAttribute('data-proc-agent-hint', '')
-        hint.appendChild(make('summary', null, 'Copy instruction for the agent'))
+        hint.appendChild(make('summary', null, AGENT_INSTRUCTION_SUMMARY))
         var instruction = agentInstruction(state)
         var pre = make('pre', 'proc-agent-hint-text', instruction)
         hint.appendChild(pre)
@@ -7747,10 +7758,12 @@
       }
 
       if (isSystemStep(step)) {
-        box.appendChild(makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE))
+        box.appendChild(
+          makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : '')),
+        )
         var hint = makeNode(doc, 'details', 'proc-agent-hint')
         hint.setAttribute('data-proc-agent-hint', '')
-        hint.appendChild(makeNode(doc, 'summary', null, 'Copy instruction for the agent'))
+        hint.appendChild(makeNode(doc, 'summary', null, AGENT_INSTRUCTION_SUMMARY))
         var ref = JSON.stringify({ run: run.id })
         var instruction =
           'Next action (agent): procedure_state ' +

@@ -996,6 +996,10 @@ describe('procedure runner UX (standalone console)', () => {
     assert.equal(hint.hasAttribute('open'), false, 'collapsed')
     assert.match(hint.textContent, /procedure_record \{"run":"r-c"/)
     assert.equal(card.querySelector('[data-proc-action]'), null, 'nothing to click for a person')
+    // NEW-5: the top bar sends the request; the step's instruction only resumes an agent.
+    assert.match(card.textContent, /Press Copy in the top bar to send your requests/)
+    assert.match(hint.querySelector('summary').textContent, /only to resume this step/i)
+    assert.doesNotMatch(hint.querySelector('summary').textContent, /^Copy/)
   })
 
   it('shows a closed run as its summary, with short hashes', () => {

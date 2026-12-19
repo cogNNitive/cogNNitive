@@ -408,7 +408,9 @@ describe('the caller is derived from the page address when the chip click is not
   })
 
   it('after a reload of the called page that carries a legacy from=', () => {
-    const start = runCallee(`#callee@callee-procedure?from=${encodeURIComponent(LEGACY('ask-review'))}`)
+    const start = runCallee(
+      `#callee@callee-procedure?from=${encodeURIComponent(LEGACY('ask-review'))}`,
+    )
     assert.ok(start, 'a run_start was proposed')
     assert.equal(start.caller, 'sim2-calls@ask-review')
   })
