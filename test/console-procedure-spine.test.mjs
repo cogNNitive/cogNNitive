@@ -76,6 +76,20 @@ slug:: merge
 slug:: inbox-messages
 `
 
+// A decision whose labelled edges lead to the same step: one line per declared edge.
+const SAME_TARGET = `${HEADER}
+# NN Step
+
+### NN Step: Resolve
+slug:: resolve
+step_type:: decision
+executor:: human
+next:: [Credit → @reconcile, correction → @reconcile, KeyCo → @reconcile]
+
+### NN Step: Reconcile
+slug:: reconcile
+`
+
 // Step "a" forks to "b" and straight to "f", which the chain b → c → d → e also reaches.
 const SKIP = `${HEADER}
 # NN Step
@@ -486,6 +500,18 @@ describe('procedure spine view', () => {
       assert.equal(opened.length, 1)
       assert.equal(opened[0].concept, 'Procedure')
       assert.equal(opened[0].element, 'publish@publish-a-draft')
+    })
+  })
+
+  describe('edges that share a target (N1)', () => {
+    it('lists one line per declared edge with its own label, case kept', () => {
+      mountDefinition(SAME_TARGET)
+      const labels = [...stepCard().querySelectorAll('.branch-outcome')].map((b) => b.textContent)
+      assert.deepEqual(labels, [
+        'Credit → Reconcile',
+        'Correction → Reconcile',
+        'KeyCo → Reconcile',
+      ])
     })
   })
 
