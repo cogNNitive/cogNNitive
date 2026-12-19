@@ -7,7 +7,7 @@ parent_spec:
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
 title: "DomaiNN Blueprint"
 blueprint_name: "domaiNN"
-blueprint_version: "V_0-4-3"
+blueprint_version: "V_0-5-0"
 relationship_types:
   hierarchy:
     enabled: true
