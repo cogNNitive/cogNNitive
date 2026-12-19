@@ -31,14 +31,40 @@ describe('TestLab admin procedures lint clean', () => {
 
 describe('the person choices are decisions with labelled edges', () => {
   const cases: Array<[string, string, string[]]> = [
-    ['TestLab_sub_approve_invoice_procedures_NN.md', 'record-payment-decision', ['ready', 'reject', 'return']],
-    ['TestLab_sub_reconcile_invoice_procedures_NN.md', 'confirm-adjustment', ['confirm', 'correction']],
+    [
+      'TestLab_sub_approve_invoice_procedures_NN.md',
+      'record-payment-decision',
+      ['ready', 'reject', 'return'],
+    ],
+    [
+      'TestLab_sub_reconcile_invoice_procedures_NN.md',
+      'confirm-adjustment',
+      ['confirm', 'correction'],
+    ],
     ['TestLab_admin_travel_procedures_NN.md', 'travel-approve', ['approve', 'reject', 'return']],
     ['TestLab_admin_handover_procedures_NN.md', 'invoice-approval', ['ready', 'reject', 'return']],
-    ['TestLab_admin_purchase_procedures_NN.md', 'purchase-authorize', ['approve', 'reject', 'correction']],
-    ['TestLab_sub_approve_purchase_procedures_NN.md', 'record-purchase-decision', ['approve', 'reject', 'correction']],
-    ['TestLab_sub_approve_travel_procedures_NN.md', 'record-travel-decision', ['approve', 'reject', 'return']],
+    [
+      'TestLab_admin_purchase_procedures_NN.md',
+      'purchase-authorize',
+      ['approve', 'reject', 'correction'],
+    ],
+    [
+      'TestLab_sub_approve_purchase_procedures_NN.md',
+      'record-purchase-decision',
+      ['approve', 'reject', 'correction'],
+    ],
+    [
+      'TestLab_sub_approve_travel_procedures_NN.md',
+      'record-travel-decision',
+      ['approve', 'reject', 'return'],
+    ],
   ]
+  it('purchase-select declares the supplier names with their own case', () => {
+    const step = graphOfFile('TestLab_admin_purchase_procedures_NN.md').steps['purchase-select']!
+    const tokens = step.edges.flatMap((e) => (e.guard.kind === 'outcome' ? [e.guard.token] : []))
+    expect(tokens).toEqual(['KeyCo', 'OfficeHub', 'TypingWorks'])
+  })
+
   it.each(cases)('%s: %s', (file, slug, outcomes) => {
     const step = graphOfFile(file).steps[slug]!
     expect(step.stepType).toBe('decision')
@@ -79,7 +105,9 @@ describe('the decisions run', () => {
     expect(state.step).toMatchObject({ slug: 'record-payment-decision' })
     expect(state.allowedNext).toHaveLength(3)
     ok(await procedureRecord(root, { run: 'pay', action: 'complete', outcome: 'return' }))
-    expect((await procedureState(root, { run: 'pay' })) as { state: { currentStep: string } }).toMatchObject({
+    expect(
+      (await procedureState(root, { run: 'pay' })) as { state: { currentStep: string } },
+    ).toMatchObject({
       state: { currentStep: 'close-payment-decision' },
     })
     ok(await procedureRecord(root, { run: 'pay', action: 'start' }))
