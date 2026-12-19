@@ -42,8 +42,16 @@ Check the selected resolution and return the reconciled amount to this parent.
 
 ### NN Step: Review payment recommendation
 slug:: invoice-approval
-step_type:: task
+step_type:: decision
+decision:: Is the payment recommendation ready, rejected, or returned for correction?
 executor:: human
 call:: admin-invoice-approval
-Decide ready, reject, or return for correction. This simulation never transfers funds.
+next:: [ready → @invoice-close, reject → @invoice-close, return → @invoice-close]
+Choose ready, reject, or return for correction. This simulation never transfers funds.
+
+### NN Step: Close invoice
+slug:: invoice-close
+step_type:: task
+executor:: agent
+Note the chosen outcome; no funds are transferred.
 

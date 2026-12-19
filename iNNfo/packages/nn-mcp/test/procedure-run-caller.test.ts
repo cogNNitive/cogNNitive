@@ -237,6 +237,8 @@ describe('procedure_start writes the caller', () => {
         params: { doc: 'spec' },
         run: 'r2',
         caller: CALLER,
+        // r1 is still open for the same step: the second call is deliberate here.
+        allow_duplicate_caller: true,
       }),
     )
     expect(await readFile(file, 'utf-8')).toBe(closed)

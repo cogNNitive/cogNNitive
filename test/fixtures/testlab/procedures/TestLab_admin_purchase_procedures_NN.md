@@ -29,7 +29,7 @@ Compare budget and delivery; recommend without selecting.
 slug:: purchase-select
 step_type:: decision
 executor:: human
-next:: [keyco → @purchase-draft, officehub → @purchase-draft, typingworks → @purchase-draft]
+next:: [KeyCo → @purchase-draft, OfficeHub → @purchase-draft, TypingWorks → @purchase-draft]
 output:: @supplier-decision
 fills:: @supplier-decision.summary
 Choose a vendor (the outcome) and write the reason in the summary. Simulation default: KeyCo meets deadline below the fastest quote.
@@ -44,10 +44,18 @@ Draft from selected quote and return amount and delivery to the parent.
 
 ### NN Step: Authorize draft
 slug:: purchase-authorize
-step_type:: task
+step_type:: decision
+decision:: Is the draft approved, rejected, or sent back for correction?
 executor:: human
 call:: admin-purchase-approval
-Approve, reject, or request correction. No real order is placed.
+next:: [approve → @purchase-close, reject → @purchase-close, correction → @purchase-close]
+Choose approve, reject, or correction. No real order is placed.
+
+### NN Step: Close purchase
+slug:: purchase-close
+step_type:: task
+executor:: agent
+Note the chosen outcome; no order is placed.
 
 # NN Artifact
 

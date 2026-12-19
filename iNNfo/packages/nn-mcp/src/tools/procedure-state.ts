@@ -276,15 +276,23 @@ export interface CalledRun {
   status: RunState['status']
 }
 
+/** A called run with what the handoff of its caller needs: its procedure and whose turn it is. */
+export interface CalledRunDetail extends CalledRun {
+  /** The procedure address the run was started from. */
+  procedure: string
+  /** Whose turn the open run waits on; absent once the run is paused or finished. */
+  turn?: 'person' | 'agent'
+}
+
 /**
- * The runs whose `caller` is this step of this run, so the caller can see a called run finished
- * without opening it. Scans `runs/`; a run that cannot be read is left out.
+ * The runs whose `caller` is this step of this run, with their procedure and, while open, whose
+ * turn it is. Scans `runs/`; a run that cannot be read is left out.
  */
-export async function calledRunsOf(
+export async function calledRunDetailsOf(
   root: string,
   runId: string,
   step: string,
-): Promise<CalledRun[]> {
+): Promise<CalledRunDetail[]> {
   const address = `${runId}@${step}`
   let names: string[]
   try {
@@ -295,14 +303,33 @@ export async function calledRunsOf(
   } catch {
     return []
   }
-  const out: CalledRun[] = []
+  const out: CalledRunDetail[] = []
   for (const name of names) {
     const read = await readRun(root, name)
     if (!read.ok || read.run.caller !== address) continue
     const folded = await foldStoredRun(root, read.run)
-    if (folded.ok) out.push({ run: name, status: folded.folded.state.status })
+    if (!folded.ok) continue
+    const { state, graph } = folded.folded
+    const executor = state.currentStep ? graph.steps[state.currentStep]?.executor : undefined
+    out.push({
+      run: name,
+      status: state.status,
+      procedure: read.run.procedure,
+      ...(state.status === 'open' && executor !== undefined
+        ? { turn: executor === 'human' ? ('person' as const) : ('agent' as const) }
+        : {}),
+    })
   }
   return out
+}
+
+/** The runs started from this step of this run, so the caller can see a called run finished without opening it. */
+export async function calledRunsOf(
+  root: string,
+  runId: string,
+  step: string,
+): Promise<CalledRun[]> {
+  return (await calledRunDetailsOf(root, runId, step)).map(({ run, status }) => ({ run, status }))
 }
 
 export interface RunRecord extends RunModel {
@@ -728,6 +755,8 @@ export interface ProcedureStateResult {
   handoff_message?: string
   /** The regeneration that covered this `seq` failed; the write itself stands. */
   console_warning?: string
+  /** Notes on a write that stood: today only CALL_NOT_RUN, a call step completed with no completed called run. */
+  warnings?: Array<{ code: string; message: string }>
 }
 
 export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
@@ -741,13 +770,15 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     closed: run.closed,
   }
   let call: CallView | undefined
+  let calledRuns: CalledRunDetail[] = []
   if (step && state.currentStep) {
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
     call = await resolveStepCall(folded, state.currentStep)
     if (call) {
       step['call'] = call
-      step['called_runs'] = await calledRunsOf(folded.root, run.id, state.currentStep)
+      calledRuns = await calledRunDetailsOf(folded.root, run.id, state.currentStep)
+      step['called_runs'] = calledRuns.map(({ run: id, status }) => ({ run: id, status }))
     }
   }
   const freshness = consoleFreshness(folded.root, run.id, run.seq)
@@ -799,7 +830,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
             root: folded.root,
             graph,
             artifacts: run.artifacts,
-            ...(call ? { call, stepAddress: `${run.id}@${state.currentStep}` } : {}),
+            ...(call ? { call, calledRuns } : {}),
           }),
         }
       : {}),

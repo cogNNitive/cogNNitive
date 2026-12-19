@@ -67,6 +67,13 @@ export interface RunStartDraft {
   caller?: string
 }
 
+/** A model change of a pasted changeset that import_console did not apply. */
+export interface SkippedModelChange {
+  id: string
+  op: string
+  target: string
+}
+
 export interface ConsumedRequest {
   run: string
   request: string
@@ -124,6 +131,11 @@ export interface ImportConsoleResult {
   applied_count?: number
   /** Step Requests consumed (apply + consume only). */
   requests: ConsumedRequest[]
+  /**
+   * Model changes a pasted changeset carried that were not applied (only with `changeset`):
+   * attach the saved console file or use apply_change. Absent when the paste held none.
+   */
+  skipped_model_changes?: SkippedModelChange[]
   /** Runs the file asks for; started only with apply. */
   would_start: Array<Pick<RunStartDraft, 'procedure' | 'params' | 'run' | 'path' | 'caller'>>
   runs_started: RunStartReport[]
@@ -343,12 +355,12 @@ const isStepRequest = (d: Json): boolean =>
 
 /**
  * The drafts a pasted `_changes_NN.md` stands for, the shapes the console slot holds: its NN Run
- * Request blocks, and its Step Request additions. Anything else is a model change, which goes
- * through apply_change, so the whole import is refused.
+ * Request blocks, and its Step Request additions. Anything else is a model change: it is listed
+ * in `skipped` and goes through apply_change or the saved console file.
  */
 function draftsOfPastedChangeset(
   markdown: string,
-): { drafts: Json[]; author?: string } | ToolError {
+): { drafts: Json[]; skipped: SkippedModelChange[]; author?: string } | ToolError {
   let doc: ReturnType<typeof parseChangeset>
   try {
     doc = parseChangeset(markdown)
@@ -357,7 +369,7 @@ function draftsOfPastedChangeset(
     if (msg.startsWith('Invalid changeset op'))
       return fail(
         'INVALID_DRAFT',
-        `${msg}: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change. Nothing was imported.`,
+        `${msg}: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change or the saved console file. Nothing was imported.`,
       )
     return fail(
       'INVALID_ARGUMENT',
@@ -365,14 +377,16 @@ function draftsOfPastedChangeset(
     )
   }
   const drafts: Json[] = [...runRequestsOfChangeset(markdown)]
+  const skipped: SkippedModelChange[] = []
   for (const c of doc.changes) {
     const run = c.target.split('@')[0]?.trim() ?? ''
-    if (c.op !== 'add_element' || c.concept !== 'Step Request')
-      return fail(
-        'INVALID_DRAFT',
-        `Change "${c.id}" is not a run request or a Step Request: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change. Nothing was imported.`,
-        { draft: c.id },
-      )
+    // A model change (a `fills::` update_field, an edited field) is not the procedure-run part
+    // of the paste: it is reported back, never applied from pasted text and never a reason to
+    // drop the Step Requests and run requests that travel with it.
+    if (c.op !== 'add_element' || c.concept !== 'Step Request') {
+      skipped.push({ id: c.id, op: c.op, target: c.target })
+      continue
+    }
     if (!run || !text(c.name) || !text(c.to))
       return fail(
         'INVALID_DRAFT',
@@ -390,7 +404,7 @@ function draftsOfPastedChangeset(
     })
   }
   const fmAuthor = (doc.frontmatter as unknown as Json)['author']
-  return { drafts, ...(typeof fmAuthor === 'string' ? { author: fmAuthor } : {}) }
+  return { drafts, skipped, ...(typeof fmAuthor === 'string' ? { author: fmAuthor } : {}) }
 }
 
 export async function importConsole(
@@ -405,7 +419,7 @@ export async function importConsole(
       'INVALID_ARGUMENT',
       'Pass path (a saved console) or changeset (pasted text), not both.',
     )
-  let pasted: { drafts: Json[]; author?: string } | undefined
+  let pasted: { drafts: Json[]; skipped: SkippedModelChange[]; author?: string } | undefined
   if (pastedText) {
     const parsed = draftsOfPastedChangeset(pastedText)
     if ('ok' in parsed) return parsed
@@ -673,6 +687,7 @@ export async function importConsole(
     changeset,
     provenance,
     would_start: wouldStart,
+    ...(pasted && pasted.skipped.length > 0 ? { skipped_model_changes: pasted.skipped } : {}),
   }
   const handoffNotes = (list: HandoffReport[]): string[] =>
     list.map((h) =>
@@ -684,12 +699,18 @@ export async function importConsole(
             ? `It chooses to hand run ${h.run} off as "${h.choice}".`
             : `Run ${h.run} was handed off as "${h.choice}" (recorded with the run; nothing was added to the models).`,
     )
-  const skipped =
-    reconciled.duplicates.length > 0
+  const skipped = [
+    ...(reconciled.duplicates.length > 0
       ? [
           `${reconciled.duplicates.length} Step Request(s) were already imported from an earlier save and are not written again.`,
         ]
-      : []
+      : []),
+    ...(pasted && pasted.skipped.length > 0
+      ? [
+          `${pasted.skipped.length} model change(s) in the pasted changeset were not applied (${pasted.skipped.map((c) => c.id).join(', ')}): a pasted changeset imports only run requests and Step Requests. Attach the saved console file (import_console with path) or use apply_change to apply them.`,
+        ]
+      : []),
+  ]
 
   if (!apply) {
     const lines = [
@@ -862,7 +883,7 @@ export async function importConsole(
       ? `The console changes were applied: ${changeset}.`
       : 'The console carried no new model change.',
     ...skipped,
-    ...requests.map((r) => `Step request ${r.request} of ${r.run}: ${r.status}.`),
+    ...requests.map(requestNotice),
     ...started.map((s) =>
       s.ok
         ? s.already_started
@@ -901,6 +922,18 @@ export async function importConsole(
       ...(outcome['console_regenerating'] ? { console_path: consolePath } : {}),
     },
   }
+}
+
+/**
+ * One import-notice line for a consumed request. A request that did not go through says why in
+ * the runner's own words (`detail`), so the notice is enough to act on without reading
+ * `requests[]`.
+ */
+function requestNotice(r: ConsumedRequest): string {
+  const base = `Step request ${r.request} of ${r.run}: ${r.status}`
+  return r.detail && r.status !== 'done' && r.status !== 'duplicate'
+    ? `${base}. ${r.detail}`
+    : `${base}.`
 }
 
 /**

@@ -24,7 +24,15 @@ Verify EUR 96.05 credit, or mark corrected invoice pending.
 
 ### NN Step: Confirm adjustment
 slug:: confirm-adjustment
-step_type:: task
+step_type:: decision
+decision:: Is the adjustment arithmetic correct?
 executor:: human
-Confirm arithmetic or request correction; return outcome to caller.
+next:: [confirm → @close-adjustment, correction → @close-adjustment]
+Choose confirm, or correction to request a corrected invoice.
+
+### NN Step: Close adjustment
+slug:: close-adjustment
+step_type:: task
+executor:: agent
+Note the chosen outcome for the caller.
 

@@ -24,7 +24,15 @@ Verify reconciled amount, due date, and bank suffix; no transfer.
 
 ### NN Step: Record payment decision
 slug:: record-payment-decision
-step_type:: task
+step_type:: decision
+decision:: Is the invoice ready for payment, rejected, or returned for correction?
 executor:: human
-Record ready, reject, or return for correction.
+next:: [ready → @close-payment-decision, reject → @close-payment-decision, return → @close-payment-decision]
+Choose ready, reject, or return for correction. No transfer is made.
+
+### NN Step: Close payment decision
+slug:: close-payment-decision
+step_type:: task
+executor:: agent
+Note the chosen outcome for the caller; no transfer.
 

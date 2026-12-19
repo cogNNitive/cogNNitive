@@ -24,6 +24,14 @@ Confirm amount is at most EUR 1,500; no order placed yet.
 
 ### NN Step: Record purchase decision
 slug:: record-purchase-decision
-step_type:: task
+step_type:: decision
+decision:: Is the simulated order approved, rejected, or sent back for correction?
 executor:: human
-Approve simulated order, reject, or request correction.
+next:: [approve → @close-purchase-decision, reject → @close-purchase-decision, correction → @close-purchase-decision]
+Choose approve, reject, or correction for the simulated order.
+
+### NN Step: Close purchase decision
+slug:: close-purchase-decision
+step_type:: task
+executor:: agent
+Note the chosen outcome for the caller; no order is placed.

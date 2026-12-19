@@ -476,15 +476,27 @@ const DATA_ENTRY_VERB =
   /\b(enter|fill in|fill out|type in|key in|upload|attach|provide|supply|choose|select|pick)\b/i
 
 /**
+ * Verbs a person's step uses to offer a choice between outcomes. Only counted together with an
+ * "or" (a choice has alternatives): "Confirm the extraction and return it" offers none. "record" and
+ * a bare "return" are left out on purpose: "record the approval" and "return to the caller" are
+ * work, not a choice, and shipped procedures say both.
+ */
+const CHOICE_WORDING =
+  /\b(approve|reject|decide|choose|select|pick|request (a )?(correction|changes?)|return\b[^.;]*\bfor (correction|rework|revision|changes?))\b/i
+
+/**
  * A person's step whose text asks for data entry or a choice but that declares nowhere to put it.
- * A decision whose choice is an outcome label, a step that calls a procedure (the called one
- * collects the data), an event and a step with an output or fills are not flagged.
+ * Data entry: a step that calls a procedure (the called one collects the data), an event and a
+ * step with an output or fills are not flagged. A choice ("approve, reject, or return") is lost
+ * unless a labelled edge carries it, so a call does not excuse it: the called run returns no
+ * outcome to this step.
  */
 function asksPersonForData(prose: string, step: ProcedureStep): boolean {
   if (step.executor !== 'human' || step.stepType === 'event') return false
-  if (step.outputs.length > 0 || step.fills.length > 0 || step.call) return false
+  if (step.outputs.length > 0 || step.fills.length > 0) return false
   if (step.edges.some((e) => e.guard.kind === 'outcome')) return false
-  return DATA_ENTRY_VERB.test(prose)
+  if (DATA_ENTRY_VERB.test(prose) && !step.call) return true
+  return CHOICE_WORDING.test(prose) && /\bor\b/i.test(prose)
 }
 
 function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
@@ -539,7 +551,7 @@ function designDiagnostics(ctx: DesignContext): GraphDiagnostic[] {
         code: 'HUMAN_STEP_WITHOUT_FORM',
         severity: 'warning',
         step: slug,
-        detail: `Step "${slug}" is done by a person and its text asks them to enter or choose something, but it declares no output:: or fills::, so the console has no form to collect it. Add output:: @<element artifact> and fills:: @<artifact>.<field> for each fact the person gives.`,
+        detail: `Step "${slug}" is done by a person and its text asks them to enter or choose something, but it declares no output:: or fills:: and no labelled next:: edge, so the console has nothing to collect it with. For data, add output:: @<element artifact> and fills:: @<artifact>.<field> for each fact the person gives. For a choice, make the step a decision and label one edge per outcome: next:: [approve -> @x, reject -> @y].`,
       })
     }
 
