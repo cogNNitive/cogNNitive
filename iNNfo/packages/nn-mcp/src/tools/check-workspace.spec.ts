@@ -619,16 +619,16 @@ describe('toIntegrityDiagnostics info demotion (robustness-coda 1.4)', () => {
     const out = toIntegrityDiagnostics([
       {
         path: 'parent_spec',
-        message: 'Local template cache differs from the canonical remote',
+        message: 'Local template differs from the installed one',
         severity: 'info',
-        code: 'TEMPLATE_CACHE_STALE',
+        code: 'MATRIX_LABEL_DRIFT',
       },
     ])
     expect(out).toHaveLength(1)
     expect(out[0].severity).toBe('warning')
     expect(out[0].path).toBe('parent_spec')
-    expect(out[0].message).toBe('Local template cache differs from the canonical remote')
-    expect(out[0].code).toBe('TEMPLATE_CACHE_STALE')
+    expect(out[0].message).toBe('Local template differs from the installed one')
+    expect(out[0].code).toBe('MATRIX_LABEL_DRIFT')
   })
 
   it('preserves the fix hint through the demotion (triangulation)', () => {

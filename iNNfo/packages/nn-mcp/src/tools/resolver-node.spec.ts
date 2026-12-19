@@ -134,9 +134,7 @@ describe('NodeSpecResolver', () => {
     )
 
     await expect(
-      resolveParentChainNode(rootDir, 'https://example.com/iNNfo_V_0-2-0_NN.md', 'iNNfo_V_0-2-0', {
-        cacheDir: specsDir,
-      }),
+      resolveParentChainNode(rootDir, 'https://example.com/iNNfo_V_0-2-0_NN.md', 'iNNfo_V_0-2-0'),
     ).rejects.toMatchObject({ code: 'BLUEPRINT_NOT_HYDRATED' })
 
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -512,31 +510,6 @@ describe('NodeSpecResolver', () => {
       // Must be retrievable by original name AND lowercase normalized key (Fix W-01)
       expect(map.get('Security_V_1-0-0')).toBeDefined()
       expect(map.get('security_v_1-0-0')).toBeDefined()
-    })
-  })
-
-  describe('Freshness check (D2, opt-in)', () => {
-    const remoteUrl = 'https://example.com/business_V_0-1-1_NN.md'
-    const localContent = [
-      '---',
-      'spec_version: "V_0-1-1"',
-      'level: 2',
-      'title: "Local Business Spec"',
-      '---',
-      'Local Content',
-    ].join('\n')
-
-    it('checkFreshness never fetches the parent_spec URL: freshness stays empty', async () => {
-      await writeFile(join(specsDir, 'business_V_0-1-1_NN.md'), localContent, 'utf-8')
-      const fetchSpy = vi.spyOn(global, 'fetch')
-
-      const result = await resolveParentChainNode(rootDir, remoteUrl, 'business_V_0-1-1', {
-        checkFreshness: true,
-      })
-
-      expect(fetchSpy).not.toHaveBeenCalled()
-      expect(result.freshness?.size ?? 0).toBe(0)
-      expect(result.specs.get('business_V_0-1-1')?.frontmatter.title).toBe('Local Business Spec')
     })
   })
 })

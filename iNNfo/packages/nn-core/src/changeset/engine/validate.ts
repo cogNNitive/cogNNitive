@@ -79,7 +79,6 @@ import {
   ModelIdError,
 } from './spec.js'
 import { buildIncludeContentMap } from './resolver-node.js'
-import type { FreshnessResult } from './resolver-node.js'
 import { loadKnowledge } from './knowledge-io.js'
 import { collectProvenanceModels } from './provenance-models.js'
 
@@ -764,9 +763,7 @@ export async function validateKnowledge(
   templateUrl?: string,
   workspace?: boolean,
   options: {
-    checkFreshness?: boolean
     baselinePath?: string
-    cacheDir?: string
     /**
      * A domain index the caller built for `rootDir` in the same tool call, after any
      * blueprint hydration (`check_domain` passes one for every model). Never a cross-call cache.
@@ -783,7 +780,6 @@ export async function validateKnowledge(
   summary: string | null
 }> {
   // ── Phase 1: Ingestion & Frontmatter Parse ──
-  const checkFreshness = options.checkFreshness ?? true
   let model: ParsedKnowledge
 
   // One domain index per call. The id lookups share one; the workspace pass builds its own
@@ -862,29 +858,22 @@ export async function validateKnowledge(
   let notHydrated: BlueprintNotHydratedError | null = null
   let ancestorNotCarried: AncestorSpecNotCarriedError | null = null
   let specCache: SpecCache | null = null
-  let freshness: FreshnessResult | null = null
   const parentRef = model.frontmatter.parent_spec
   try {
     if (parentRef?.url && parentRef?.name) {
-      const resolved = await resolveBlueprintWithCache(rootDir, parentRef.url, parentRef.name, {
-        checkFreshness,
-        cacheDir: options.cacheDir,
-      })
+      const resolved = await resolveBlueprintWithCache(rootDir, parentRef.url, parentRef.name)
       template = resolved.template
       resolveInclude = resolved.resolveInclude
       specCache = resolved.cache
-      freshness = resolved.freshness
     }
     if (!template && templateUrl) {
       const resolved = await resolveBlueprintWithCache(
         rootDir,
         templateUrl,
         deriveNameFromUrl(templateUrl),
-        { checkFreshness, cacheDir: options.cacheDir },
       )
       template = resolved.template
       resolveInclude = resolved.resolveInclude
-      freshness = resolved.freshness
     }
   } catch (err) {
     if (err instanceof BlueprintNotHydratedError) {
@@ -1060,21 +1049,6 @@ export async function validateKnowledge(
     warnings.push({
       path: 'parent_spec',
       message: 'No template resolved; structural validation only',
-      severity: 'warning',
-    })
-  }
-
-  // Staleness provenance
-  if (checkFreshness && freshness?.verdict === 'stale') {
-    warnings.push({
-      path: 'parent_spec',
-      code: 'TEMPLATE_CACHE_STALE',
-      message: `[TEMPLATE_CACHE_STALE] Local template cache for "${freshness.name}" differs from the canonical remote "${freshness.url}". Run check_domain or hydrate_blueprint to rehydrate the template cache and re-validate.`,
-      promptHint: `Run check_domain or hydrate_blueprint to update the template cache with the canonical remote version "${freshness.url}" and re-validate the model.`,
-      meta: {
-        canonicalUrl: freshness.url,
-        templateName: freshness.name,
-      },
       severity: 'warning',
     })
   }

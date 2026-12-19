@@ -23,36 +23,20 @@ export {
   findSpecInPackageDir,
 } from '../../index.js'
 
-export type FreshnessVerdict = 'fresh' | 'stale' | 'unknown'
-
-export interface FreshnessResult {
-  name: string
-  url: string
-  verdict: FreshnessVerdict
-}
-
-export type ResolverOptionsWithFreshness = ResolverOptions & {
+/**
+ * `globalDir` and `skillsDir` are accepted and ignored: a domaiNN resolves only what it
+ * carries. They go with the global-store resolver tier (#1708).
+ */
+export type ParentChainOptions = ResolverOptions & {
   globalDir?: string
   skillsDir?: string
-  checkFreshness?: boolean
-  /**
-   * Explicit cache directory for fetched specs/bluepriNNts. Defaults to
-   * {@link defaultCacheDir} (OS temp dir). Reads check it after the
-   * workspace tree; fetch-and-save paths write to it.
-   */
-  cacheDir?: string
 }
 
 /**
- * Default on-disk location for fetched specs/bluepriNNts (`os.tmpdir()/innfo-specs`,
- * `INNFO_CACHE_DIR` overrides it). Resolver *writes* go here by default so a default
- * run creates no cache artifacts inside the workspace or repository tree. The one
- * definition lives in nn-core, which also
- * keeps the changeset index under it.
+ * Default on-disk cache location (`os.tmpdir()/innfo-specs`, `INNFO_CACHE_DIR` overrides
+ * it). The one definition lives in nn-core, which keeps the changeset index under it.
  */
 export { defaultCacheDir }
-
-export type ResolvedCache = SpecCache & { freshness?: Map<string, FreshnessResult> }
 
 export function isLocalPath(url: string): boolean {
   if (!url) return false
@@ -173,13 +157,12 @@ export async function resolveParentChainNode(
   rootDir: string,
   parentUrl: string,
   parentName: string,
-  options: ResolverOptionsWithFreshness = {},
-): Promise<ResolvedCache> {
+  options: ParentChainOptions = {},
+): Promise<SpecCache> {
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT
   const specsDir = join(rootDir, 'specs')
   const specs = new Map<string, SpecDocument>()
   const chain: string[] = []
-  const freshness = new Map<string, FreshnessResult>()
 
   let currentUrl: string | undefined = parentUrl
   let currentName: string | undefined = parentName
@@ -247,9 +230,6 @@ export async function resolveParentChainNode(
     specs.set(currentName, doc)
     chain.push(currentName)
 
-    // No freshness probe here: a parent_spec URL only names the bluepriNNt and is never
-    // fetched. Whether a newer version is available is the global store's answer.
-
     currentName = doc.parentName
     currentUrl = doc.parentUrl
     depth++
@@ -265,9 +245,7 @@ export async function resolveParentChainNode(
   // unresolvable include is left out and surfaces later as a validation error.
   await resolveIncludesInto(specs, specsDir)
 
-  const result: ResolvedCache = { specs, chain }
-  if (options.checkFreshness === true) result.freshness = freshness
-  return result
+  return { specs, chain }
 }
 
 /**

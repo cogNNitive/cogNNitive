@@ -192,9 +192,7 @@ describe('a model created by add_model is immediately usable (changeset engine c
     expect(text).not.toContain('description:: <markdown_inline>')
     expect(text).not.toContain('script:: <file>')
 
-    const validated = await validateKnowledge(root, 'ciencia-60/e01', undefined, undefined, false, {
-      checkFreshness: false,
-    })
+    const validated = await validateKnowledge(root, 'ciencia-60/e01', undefined, undefined, false)
     expect(validated.errors).toEqual([])
   })
 

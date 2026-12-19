@@ -68,17 +68,14 @@ describe('info severity passthrough (validator-robustness Unit 1)', () => {
   })
 
   it('maps an info warning-bucket diagnostic to an info report check', () => {
-    const check = reportCheckFromWarning(
-      {
-        path: 'format.bom',
-        message: 'BOM stripped',
-        severity: 'info',
-        code: 'BOM_WARNING',
-        promptHint: 'Save as UTF-8 without BOM.',
-        meta: { stripped: true },
-      },
-      'tpl',
-    )
+    const check = reportCheckFromWarning({
+      path: 'format.bom',
+      message: 'BOM stripped',
+      severity: 'info',
+      code: 'BOM_WARNING',
+      promptHint: 'Save as UTF-8 without BOM.',
+      meta: { stripped: true },
+    })
     expect(check).toMatchObject({
       severity: 'info',
       passed: false,
@@ -88,10 +85,11 @@ describe('info severity passthrough (validator-robustness Unit 1)', () => {
   })
 
   it('keeps warning severity for warning-bucket diagnostics without info', () => {
-    const check = reportCheckFromWarning(
-      { path: 'parent.concepts.Task', message: 'lacks guidance', severity: 'warning' },
-      'tpl',
-    )
+    const check = reportCheckFromWarning({
+      path: 'parent.concepts.Task',
+      message: 'lacks guidance',
+      severity: 'warning',
+    })
     expect(check.severity).toBe('warning')
     expect(check.passed).toBe(false)
   })

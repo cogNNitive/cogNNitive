@@ -562,9 +562,6 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
       undefined,
       undefined,
       false,
-      {
-        checkFreshness: false,
-      },
     )
     expect(validated.errors).toEqual([])
     expect(validated.valid).toBe(true)
@@ -1418,14 +1415,10 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
       base_version: 'V_0-1-0',
       result_version: 'V_0-1-1',
     })
-    const oldId = await validateKnowledge(iRoot, 'fiction/intro', undefined, undefined, false, {
-      checkFreshness: false,
-    })
+    const oldId = await validateKnowledge(iRoot, 'fiction/intro', undefined, undefined, false)
     expect(oldId.valid).toBe(false)
     expect(oldId.errors[0]!.message).toContain('Model not found')
-    const newId = await validateKnowledge(iRoot, 'fiction/welcome', undefined, undefined, false, {
-      checkFreshness: false,
-    })
+    const newId = await validateKnowledge(iRoot, 'fiction/welcome', undefined, undefined, false)
     expect(newId.valid).toBe(true)
   })
 
@@ -1548,14 +1541,7 @@ describe('move_model of an instance (distributed-storage S6b)', () => {
     expect(referrer).not.toContain('related:: fiction/intro')
     expect(existsSync(paths.introA!)).toBe(false)
 
-    const workspace = await validateKnowledge(
-      iRoot,
-      'fiction/welcome',
-      undefined,
-      undefined,
-      true,
-      { checkFreshness: false },
-    )
+    const workspace = await validateKnowledge(iRoot, 'fiction/welcome', undefined, undefined, true)
     expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND|Dangling/.test(e.message))).toEqual(
       [],
     )
@@ -1762,9 +1748,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     expect(existsSync(paths.introA!)).toBe(false)
     expect(await readFile(referrerPath, 'utf-8')).toContain('related:: fiction/dune')
 
-    const workspace = await validateKnowledge(iRoot, 'fiction/dune', undefined, undefined, true, {
-      checkFreshness: false,
-    })
+    const workspace = await validateKnowledge(iRoot, 'fiction/dune', undefined, undefined, true)
     expect(workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND/.test(e.message))).toEqual([])
   })
 
@@ -1773,9 +1757,7 @@ describe('remove_model of an instance (recorded model removal)', () => {
     const res = await applyInstance([REMOVE_INTRO])
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
 
-    const workspace = await validateKnowledge(iRoot, undefined, undefined, undefined, true, {
-      checkFreshness: false,
-    })
+    const workspace = await validateKnowledge(iRoot, undefined, undefined, undefined, true)
     const dangling = workspace.errors.filter((e) => /REF_MODEL_NOT_FOUND/.test(e.message))
     expect(dangling).toEqual([])
   })
@@ -1964,9 +1946,7 @@ describe('extract_instance of a compact element (distributed-storage S6d)', () =
     const source = parseKnowledge(await readFile(join(xRoot, REGISTRY_REL), 'utf-8'))
     expect(source.elements.get('Book') ?? []).toEqual([])
 
-    const ws = await validateKnowledge(xRoot, 'poetry/intro', undefined, undefined, true, {
-      checkFreshness: false,
-    })
+    const ws = await validateKnowledge(xRoot, 'poetry/intro', undefined, undefined, true)
     expect(
       ws.errors.filter((e) =>
         /DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL|PLACEMENT_MISMATCH/.test(e.message),
