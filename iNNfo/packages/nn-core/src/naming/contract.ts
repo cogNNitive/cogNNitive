@@ -374,7 +374,6 @@ const ROOT_SOURCES_CONTENT_ROLES: ReadonlySet<string> = new Set([
 
 export function isConsoleModel(f: { path: string; frontmatter: Record<string, unknown> }): boolean {
   const parentSpecName = parentSpecNameOf(f.frontmatter)
-  // A sample is never a model of the domaiNN that carries it, whatever its role (issue #52).
   const role = roleOf({ path: f.path, parentSpecName })
   // `isExcludedPath` rejects a `specs` root so the engine never walks a published package. A
   // domain that keeps its own procedures under `specs/bluepriNNts/<bp>/procedures/` is not a

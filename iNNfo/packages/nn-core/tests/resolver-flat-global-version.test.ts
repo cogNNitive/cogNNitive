@@ -52,6 +52,22 @@ describe('resolveBlueprintPackage: flat global install version', () => {
     expect(pkg?.version).toBe('1.2.0')
   })
 
+  it('does not resolve a flat spec bundled only inside an installed skill', async () => {
+    await fs.mkdir(path.join(skillsDir, 'skillonly', 'bluepriNNts', 'skillonly'), {
+      recursive: true,
+    })
+    await fs.writeFile(
+      path.join(skillsDir, 'skillonly', 'bluepriNNts', 'skillonly', 'spec_NN.md'),
+      SPEC,
+    )
+    const pkg = await resolveBlueprintPackage(rootDir, 'skillonly', undefined, {
+      globalDir,
+      skillsDir,
+      workspace: false,
+    })
+    expect(pkg).toBeNull()
+  })
+
   it('still reports the requested version when a request names either axis', async () => {
     const byPackage = await resolveBlueprintPackage(rootDir, 'fixturebp', 'V_1-2-0', {
       globalDir,
