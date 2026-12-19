@@ -8716,8 +8716,14 @@ button.cite-icon,
 
 /* 9. Elementos estrictamente justificados con borde */
 [data-nn-component='element-card'].nn-card {
-  border: 1px solid #e2e8f0 !important;
-  border-left: 1px solid #e2e8f0 !important;
+  /* Content realm: solid subtle border + 11% tint of the concept colour (blue by default). */
+  border: var(--nn-realm-border, 1px) solid
+    color-mix(in srgb, var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 20%, #fff) !important;
+  background: color-mix(
+    in srgb,
+    var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 11%,
+    #fff
+  );
   border-radius: 10px !important;
   box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04) !important;
 }
@@ -13476,7 +13482,7 @@ button.proc-run.active {
 }
 .ptv-status-pill {
   font-size: var(--nn-text-micro);
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px 9px;
@@ -14778,16 +14784,16 @@ button.proc-artifact-link {
 }
 
 /* ---- Definition vs run (procedure runner) ---------------------------------------------------
-   Shape tells the scope, colour tells the status. A definition is a solid border in the console
-   primary with a document icon; a run is a dotted neutral border with a play icon and italic
-   titles. Only a run carries status marks: one icon and one semantic tone per status. */
+   Realms: a definition is structure (solid black border, black chip), a run is execution (dashed
+   orange border, play icon, italic titles). The card stays orange whatever the state: only a run
+   carries status marks, one icon and one semantic tone per status, never a tinted card. */
 .proc-main[data-proc-scope='definition'],
 .ptv-card[data-proc-scope='definition'] {
-  border-left: 4px solid var(--nn-accent, var(--primary));
+  border: var(--nn-realm-border, 1.5px) solid var(--nn-accent, #171717);
 }
 .proc-main[data-proc-scope='run'],
 .ptv-card[data-proc-scope='run'] {
-  border: 2px dotted var(--muted);
+  border: var(--nn-realm-border, 1.5px) dashed var(--nn-realm-execution, #ea580c);
 }
 .proc-scope-chip {
   display: inline-flex;
@@ -14797,16 +14803,17 @@ button.proc-artifact-link {
   border: 1px solid;
   border-radius: var(--radius-sm, 6px);
   font-size: var(--nn-text-micro);
-  font-weight: 700;
+  font-weight: 600;
 }
 .proc-scope-chip[data-proc-scope-chip='definition'] {
-  color: var(--nn-accent, var(--primary));
-  background: color-mix(in srgb, var(--nn-accent, var(--primary)) 8%, transparent);
+  color: #fff;
+  border-color: var(--nn-accent, #171717);
+  background: var(--nn-accent, #171717);
 }
 .proc-scope-chip[data-proc-scope-chip='run'] {
-  color: var(--muted);
-  border: 2px dotted var(--muted);
-  background: transparent;
+  color: color-mix(in srgb, var(--nn-realm-execution, #ea580c) 75%, #000);
+  border: var(--nn-realm-border, 1.5px) dashed var(--nn-realm-execution, #ea580c);
+  background: color-mix(in srgb, var(--nn-realm-execution, #ea580c) 10%, #fff);
   font-style: italic;
 }
 .proc-scope-icon,
@@ -14830,7 +14837,7 @@ button.proc-run.proc-run-definition {
   border-color: var(--nn-accent, var(--primary));
 }
 button.proc-run.proc-run-table-open {
-  border: 2px dotted var(--muted);
+  border: var(--nn-realm-border, 1.5px) dashed var(--nn-realm-execution, #ea580c);
   font-style: italic;
 }
 [data-proc-scope='run'] .proc-run-title,
@@ -14841,7 +14848,7 @@ button.proc-run.proc-run-table-open {
 }
 [data-proc-scope='run'] .dag-list .dag-node,
 [data-proc-scope='run'] .proc-artifact {
-  border-style: dotted;
+  border-style: dashed;
 }
 .dag-list .dag-node.has-status-mark .node-dot {
   display: none;

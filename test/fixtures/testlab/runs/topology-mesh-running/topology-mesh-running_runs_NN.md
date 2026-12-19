@@ -4,10 +4,10 @@ spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNf
 knowledge_slug: "topology-mesh-running"
 level: 3
 parent_spec:
-  name: "runs"
+  name: "runs_V_0-8-0"
   url: "specs/bluepriNNts/runs/spec_NN.md"
 knowledge_version: "V_0-3-0"
-blueprint_version: "V_0-7-0"
+blueprint_version: "V_0-8-0"
 title: "topology-mesh-running"
 ---
 
@@ -70,4 +70,3 @@ waiting_on:: both human tracks confirmed
 slug:: mesh-final
 status:: pending
 attempt:: 0
-
