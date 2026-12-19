@@ -158,7 +158,7 @@ describe('run-to-run links (runs V_0-11-0)', () => {
     mountRun(data.child1)
     const fact = container.querySelector('[data-run-caller]')
     assert.equal(fact.getAttribute('data-run-caller'), CALLER)
-    const link = fact.querySelector('button[data-run-link]')
+    const link = fact.querySelector('a[data-run-link]')
     assert.equal(link.getAttribute('data-run-link'), 'parent-1')
     assert.equal(link.getAttribute('data-run-link-step'), 'start-child')
     click(link)
@@ -183,7 +183,7 @@ describe('run-to-run links (runs V_0-11-0)', () => {
     mountRun(data.parent, { focusStep: 'start-child' })
     const fact = container.querySelector('[data-called-runs="parent-1@start-child"]')
     assert.ok(fact, 'the step that declares call lists its called runs')
-    const links = [...fact.querySelectorAll('button[data-run-link]')]
+    const links = [...fact.querySelectorAll('a[data-run-link]')]
     assert.deepEqual(
       links.map((l) => l.getAttribute('data-run-link')),
       ['child-1', 'child-2'],
@@ -229,7 +229,7 @@ describe('run-to-run links (runs V_0-11-0)', () => {
     const back = container.querySelector('[data-run-return]')
     assert.ok(back, 'the completed child points back at its caller')
     assert.equal(back.getAttribute('data-run-return'), CALLER)
-    click(back.querySelector('button[data-run-link]'))
+    click(back.querySelector('a[data-run-link]'))
     assert.equal(opened[0].element, 'parent-1@parent-1')
     assert.equal(opened[0].step, 'start-child')
   })

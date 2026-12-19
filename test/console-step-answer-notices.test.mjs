@@ -270,9 +270,27 @@ describe('the step panel of a Run sheet', () => {
         /paused/i.test(a.textContent),
       )
       assert.ok(alert, container.textContent)
-      assert.match(alert.textContent, /^Run is paused: /)
-      assert.match(alert.textContent, /q-001/)
-      assert.match(alert.textContent, /record resume first/)
+      assert.match(alert.textContent, /^Run is paused\./)
+      assert.match(alert.textContent, /q-001 was refused while the run was paused/)
+      assert.doesNotMatch(alert.textContent, /record resume first/)
+    })
+
+    it('says it for a person: who paused it, when, and no parentheses or runner jargon', () => {
+      const reason =
+        'RUN_PAUSED: The run is paused (paused by agent at 2026-12-19T04:28:23.195Z; no pause reason is recorded): record resume first.'
+      mountStep(
+        runAt('r1', 'resolve', { requests: rejected({ reason }) }, { paused: true }),
+        'resolve',
+      )
+      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) =>
+        /paused/i.test(a.textContent),
+      )
+      assert.equal(
+        alert.textContent,
+        'Run is paused by agent since 19 Dec 2026, 04:28 UTC. ' +
+          'Request q-001 was refused while the run was paused. No pause reason was recorded.',
+      )
+      assert.doesNotMatch(alert.textContent, /[()]|T04:|record resume|RUN_PAUSED/)
     })
 
     it('says only that the run is paused when nothing recorded why', () => {
