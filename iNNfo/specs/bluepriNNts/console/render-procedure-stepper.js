@@ -8032,7 +8032,7 @@
       // a draft the agent has not read: say so, and keep the answer off until the run exists.
       var call = completes ? callStateOf(step, slug) : null
       var callCta = call && call.phase === 'unrequested' ? calledRunButton(call, err) : null
-      var callAsked = call && call.phase === 'requested' ? requestedCallNote(call) : null
+      var callAsked = call && call.phase === 'requested' ? requestedCallNote(call, choices.length > 0) : null
       var callOpen = call && call.phase === 'open' ? openCallNote(call, choices.length > 0) : null
       if (callCta) primary.appendChild(callCta)
       if (callAsked) actionsBox.appendChild(callAsked.note)
@@ -8041,8 +8041,8 @@
         call && (call.phase === 'unrequested' || call.phase === 'requested')
           ? ' proc-action-secondary'
           : ''
-      // Mark as done waits only for a run that was asked for and does not exist yet; a decision
-      // repeats the called run's own choice, so it waits until that run exists (see callWaitOf).
+      // Mark as done and a decision both wait until a run of the called procedure exists
+      // (see callWaitOf): the step is answered from that run.
       function holdOnCall(btn, isDecision) {
         var reason = callWaitOf(call, isDecision)
         if (!reason) return
@@ -8200,29 +8200,40 @@
     }
 
     /**
-     * Why the person cannot answer a call step yet, or '' when they can. Mark as done waits
-     * while the run it asked for does not exist; a decision (labelled edges) repeats the choice
-     * the called run asks, so it waits until a called run exists, asked for or not. Once a run
+     * Why the person cannot answer a call step yet, or '' when they can. A call step is answered
+     * from the run it calls, so neither Mark as done nor a decision (labelled edges, which repeats
+     * the choice the called run asks) is available before a run of the called procedure exists:
+     * not while none was asked for, and not while the one asked for is still a draft. A call this
+     * console cannot resolve has no state at all (callStateOf), so it gates nothing. Once a run
      * exists, open or over, nothing waits.
      */
     function callWaitOf(call, isDecision) {
       if (!call) return ''
       if (call.phase === 'requested')
         return 'Waiting for the requested run of ' + call.name + ': send the request first.'
-      if (isDecision && call.phase === 'unrequested')
-        return 'Run ' + call.name + ' first: this decision can be made once that run exists.'
+      if (call.phase === 'unrequested')
+        return (
+          'Run ' +
+          call.name +
+          ' first: ' +
+          (isDecision
+            ? 'this decision can be made once that run exists.'
+            : 'this step can be marked as done once that run exists.')
+        )
       return ''
     }
 
     /** The note for a call whose run was asked for and has not been imported yet. */
-    function requestedCallNote(call) {
+    function requestedCallNote(call, isDecision) {
       var note = makeNode(
         doc,
         'div',
         'proc-action-waiting',
         'Run requested: ' +
           call.name +
-          '. Press Copy in the top bar to send it. Mark as done waits until that run exists.',
+          '. Press Copy in the top bar to send it. ' +
+          (isDecision ? 'The decision' : 'Mark as done') +
+          ' waits until that run exists.',
       )
       note.setAttribute('data-proc-call-requested', call.called.file)
       note.setAttribute('aria-live', 'polite')

@@ -18442,6 +18442,38 @@
     return composed
   }
 
+  var REVIEWER_REQUIRED_MESSAGE = 'Enter your name to send'
+
+  /** Says on the dialog's Reviewer field why Copy did not run, and puts the cursor there. */
+  function showReviewerRequired(modal, input) {
+    var slot = modal.querySelector('[data-nn="reviewer-slot"]')
+    var note = modal.querySelector('[data-nn="reviewer-required"]')
+    if (!note && slot) {
+      note = modal.ownerDocument.createElement('p')
+      note.className = 'nn-edit-error nn-export-reviewer-required'
+      note.setAttribute('data-nn', 'reviewer-required')
+      note.setAttribute('role', 'alert')
+      note.id = 'nn-export-reviewer-required'
+      note.textContent = REVIEWER_REQUIRED_MESSAGE
+      slot.appendChild(note)
+    }
+    if (note) note.hidden = false
+    if (input) {
+      input.setAttribute('aria-invalid', 'true')
+      input.setAttribute('aria-describedby', 'nn-export-reviewer-required')
+      if (typeof input.focus === 'function') input.focus()
+    }
+  }
+
+  function clearReviewerRequired(modal, input) {
+    var note = modal.querySelector('[data-nn="reviewer-required"]')
+    if (note) note.hidden = true
+    if (input) {
+      input.removeAttribute('aria-invalid')
+      input.removeAttribute('aria-describedby')
+    }
+  }
+
   function _readIdentifier(modal) {
     var input = modal && modal.querySelector('[data-nn="identifier"]')
     return input && input.value ? String(input.value) : ''
@@ -18472,6 +18504,7 @@
     var statusMessage = modal.querySelector('[data-nn="copy-success"]')
     if (statusMessage) statusMessage.hidden = true
     var identifierInput = modal.querySelector('[data-nn="identifier"]')
+    clearReviewerRequired(modal, identifierInput)
     var agentPrompt = modal.querySelector('[data-nn="agent-prompt"]')
     // One message: what brought the person here, then the one thing to do about it.
     var handoffContext = modal.querySelector('[data-nn="handoff-context"]')
@@ -18576,6 +18609,7 @@
     if (identifierInput && !identifierInput.getAttribute('data-nn-bound')) {
       identifierInput.setAttribute('data-nn-bound', '1')
       identifierInput.addEventListener('input', function () {
+        clearReviewerRequired(modal, identifierInput)
         updateExportPreview(doc, state)
       })
     }
@@ -18586,10 +18620,15 @@
       sendBtn.addEventListener('click', function () {
         var identifier =
           identifierInput && identifierInput.value ? String(identifierInput.value).trim() : ''
-        // The identifier is optional for the file itself; it only names the author of the
-        // change document, so a blank field never blocks the send.
-        if (identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME)
-          setReviewerName(identifier)
+        // A change must name who proposed it, so the copy waits for a name: the one typed here,
+        // else the one already known (the header user). With neither, the dialog stays open and
+        // says why on the field, instead of closing on a copy the agent would refuse.
+        var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
+        if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
+          showReviewerRequired(modal, identifierInput)
+          return
+        }
+        if (named) setReviewerName(identifier)
         closeModal()
         // The dialog closes with the press, so the result is said where the person still is:
         // the console's own toast.
