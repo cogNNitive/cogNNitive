@@ -29539,6 +29539,7 @@ __export(index_exports, {
   resolveRecordedSourceMove: () => resolveRecordedSourceMove,
   roleOf: () => roleOf,
   runModelOf: () => runModelOf,
+  runPauseOf: () => runPauseOf,
   serializeConsoleSlot: () => serializeConsoleSlot,
   sidecarPathFor: () => sidecarPathFor,
   sidecarSubjectPath: () => sidecarSubjectPath,
@@ -41294,6 +41295,24 @@ function runModelOf(model) {
   };
 }
 
+// iNNfo/packages/nn-core/src/procedure/pause.ts
+function runPauseOf(changes, runId) {
+  const unit = `${runId}@${runId}&status`;
+  let pause = null;
+  for (const change of changes) {
+    if (!change.applied || unitOf(change) !== unit) continue;
+    if (change.to === "paused") {
+      const reason = change.notes?.trim();
+      pause = {
+        by: change.author ?? "unknown",
+        at: change.appliedAt ?? "",
+        ...reason ? { reason } : {}
+      };
+    } else pause = null;
+  }
+  return pause;
+}
+
 // iNNfo/packages/nn-core/src/console/citations.ts
 var EXCERPT_CHAR_CAP = 500;
 var CHANGE_CONCEPT = "NN Change";
@@ -43454,6 +43473,7 @@ function auditModelRecords(log, models) {
   resolveRecordedSourceMove,
   roleOf,
   runModelOf,
+  runPauseOf,
   serializeConsoleSlot,
   sidecarPathFor,
   sidecarSubjectPath,

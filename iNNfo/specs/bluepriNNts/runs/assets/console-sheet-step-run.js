@@ -73,7 +73,7 @@ registerSheet({
     function actorNode(actor) {
       var wrap = el('div', 'nn-run-actor', null)
       wrap.setAttribute('data-nn-run-actor', '')
-      wrap.appendChild(el('span', 'nn-section-label nn-run-actor-label', 'Actor'))
+      wrap.appendChild(el('span', 'nn-section-label nn-run-actor-label', 'Recorded by'))
       var party = el('span', 'nn-change-party', null)
       var api = typeof nnConsole !== 'undefined' ? nnConsole : null
       var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null

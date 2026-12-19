@@ -86,7 +86,8 @@ describe('run sheets show the run actor (#1637)', () => {
       def.mount(ctx)
       const actor = host.querySelector('[data-nn-run-actor]')
       assert.ok(actor, `${concept} renders an actor row`)
-      assert.match(actor.textContent, /Actor/)
+      assert.match(actor.textContent, /Recorded by/)
+      assert.doesNotMatch(actor.textContent, /Actor/)
       assert.equal(actor.querySelector('.nn-avatar')?.textContent, 'LC')
       assert.match(actor.textContent, /Lucas Cervera/)
     }
