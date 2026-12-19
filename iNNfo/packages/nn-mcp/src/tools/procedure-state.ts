@@ -16,10 +16,12 @@ import {
   loadChangeLog,
   parseAddress,
   parseKnowledge,
+  previousStepOf,
   procedureGraph,
   procedureIdOf,
   resolveBlueprintPackage,
   runAttemptsOf,
+  runCompletionsOf,
   runModelOf,
 } from '@cognnitive/nn-core'
 import type {
@@ -732,6 +734,43 @@ export async function stepFills(f: FoldedRun, step: string): Promise<FillView[]>
   return out
 }
 
+/**
+ * What the step before the current one chose and filled (`step.previous`), so an agent step needs
+ * no run files to learn the decision a person made. `fills` holds the fields the previous step
+ * completes (`fills::`) that have a value now, keyed by field name (`artifact.field` when two
+ * fills share a field name). `summary` is the one line the agent can read without the structure.
+ */
+export interface PreviousStepView {
+  step: string
+  outcome?: string
+  fills?: Record<string, string>
+  completed_by: 'human' | 'agent' | 'engine'
+  completed_at?: string
+  summary: string
+}
+
+export async function previousStepView(f: FoldedRun): Promise<PreviousStepView | undefined> {
+  const previous = previousStepOf(f.graph, f.run, f.state)
+  if (!previous) return undefined
+  const filled = (await stepFills(f, previous.step)).filter((v) => v.value !== undefined)
+  const taken = new Map<string, number>()
+  for (const v of filled) taken.set(v.field, (taken.get(v.field) ?? 0) + 1)
+  const fills = Object.fromEntries(
+    filled.map((v) => [taken.get(v.field)! > 1 ? `${v.artifact}.${v.field}` : v.field, v.value!]),
+  )
+  const names = Object.keys(fills)
+  return {
+    step: previous.step,
+    ...(previous.outcome !== undefined ? { outcome: previous.outcome } : {}),
+    ...(names.length > 0 ? { fills } : {}),
+    completed_by: previous.completedBy,
+    ...(previous.completedAt !== undefined ? { completed_at: previous.completedAt } : {}),
+    summary:
+      `Previous step ${previous.step}: ${previous.outcome ?? 'done'}` +
+      (names.length > 0 ? `; filled ${names.join(', ')}` : ''),
+  }
+}
+
 export interface ProcedureStateResult {
   ok: true
   run: string
@@ -786,6 +825,8 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
   if (step && state.currentStep) {
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
+    const previous = await previousStepView(folded)
+    if (previous) step['previous'] = previous
     call = await resolveStepCall(folded, state.currentStep)
     if (call) {
       step['call'] = { slug: call.slug, ...(call.procedure ? { procedure: call.procedure } : {}) }
@@ -862,11 +903,9 @@ export async function procedureState(
 ): Promise<ProcedureStateResult | ToolError> {
   const read = await readRun(root, args['run'])
   if (!read.ok) return read
-  read.run.attempts = runAttemptsOf(
-    loadChangeLog(root).all,
-    read.run.id,
-    Object.keys(read.run.steps),
-  )
+  const changes = loadChangeLog(root).all
+  read.run.attempts = runAttemptsOf(changes, read.run.id, Object.keys(read.run.steps))
+  read.run.completedAt = runCompletionsOf(changes, read.run.id)
   const folded = await foldStoredRun(root, read.run)
   if (!folded.ok) return folded
   const handoff = await readHandoff(root, read.run.id)

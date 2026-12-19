@@ -241,6 +241,11 @@ export interface RunModel {
   requests: Record<string, StepRequestRow>
   /** Each step's attempts as the model's change log recorded them, oldest first. */
   attempts: Record<string, AttemptRecord[]>
+  /**
+   * Step slug -> `applied_at` of the change that last completed it, from the change log. Filled by
+   * a reader that has the log (`procedure_state`); absent elsewhere, and the fold never reads it.
+   */
+  completedAt?: Record<string, string>
 }
 
 /** The action a `Step Request` asks the runner to record. Closing a run is never one of them. */
