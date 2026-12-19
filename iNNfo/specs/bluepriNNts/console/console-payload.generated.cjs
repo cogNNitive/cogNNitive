@@ -41069,6 +41069,7 @@ function foldRun(graph, run, opts) {
     drift,
     crashed,
     paused,
+    pause: paused ? run.pause ?? null : null,
     blockedBy,
     canComplete: terminal === void 0 && current === null && path4.length > 0 && !blockedBy,
     inputs: run.inputs,
