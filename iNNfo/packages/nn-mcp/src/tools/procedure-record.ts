@@ -397,6 +397,21 @@ export async function procedureStart(
 }
 
 /**
+ * The RUN_PAUSED message: that the run is paused and, from the change log, who paused it and when.
+ * The runner stores no pause reason, so that is the whole "why" it can give.
+ */
+async function pausedDetail(root: string, runId: string): Promise<string> {
+  const unit = `${runId}@${runId}&status`
+  const pause = loadChangeLog(root)
+    .all.filter((c) => c.applied && c.to === 'paused' && (c.resolvedTarget ?? c.target) === unit)
+    .at(-1)
+  const by = pause
+    ? ` (paused${pause.author ? ` by ${pause.author}` : ''}${pause.appliedAt ? ` at ${pause.appliedAt}` : ''}; no pause reason is recorded)`
+    : ''
+  return `The run is paused${by}: record resume first.`
+}
+
+/**
  * A `call::` step completed with no completed called run: the call may have been skipped on
  * purpose, so this only warns (CALL_NOT_RUN) and the completion stands.
  */
@@ -931,8 +946,7 @@ async function plan(
       'The procedure changed since the run started; record rebase first.',
       { drift: state.drift },
     )
-  if (state.paused && stepAction)
-    return fail('RUN_PAUSED', 'The run is paused; record resume first.')
+  if (state.paused && stepAction) return fail('RUN_PAUSED', await pausedDetail(root, run.id))
 
   switch (action) {
     case 'input': {
