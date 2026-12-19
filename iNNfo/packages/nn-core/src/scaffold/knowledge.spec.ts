@@ -52,10 +52,12 @@ describe('scaffoldBodyFromSchema and write policies', () => {
     expect(body).not.toContain('body:: <string>')
   })
 
-  it('still seeds a placeholder of a mutable concept in an ordinary (non-instance) model', () => {
+  it('seeds the section of a mutable concept in an ordinary model, and no example element', () => {
     const ordinary = scaffoldBodyFromSchema(schema)
-    expect(ordinary).toContain('## NN Note: Example Note')
-    // The stub carries its identity and no invented value: no `<type>` placeholder.
+    expect(ordinary).toContain('# NN Note')
+    // An `Example` element would carry a slug no applied change recorded (UNIT_WITHOUT_RECORD).
+    expect(ordinary).not.toContain('## NN Note:')
+    expect(ordinary).not.toContain('Example')
     expect(ordinary).not.toContain('body::')
     expect(ordinary).not.toContain('<string>')
     expect(ordinary).not.toContain('## NN Execution Event:')

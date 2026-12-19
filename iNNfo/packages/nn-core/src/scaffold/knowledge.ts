@@ -56,17 +56,14 @@ function isDistributedConcept(concept: { storage?: { mode: string } }): boolean 
 
 /**
  * Build a starter level-3 body from a resolved template schema: one
- * `# NN <Concept>` section per concept (a prose stub for `text` concepts, one
- * identity-only placeholder Element for the rest — no invented field value; no
- * index block, since taxonomy is owned by the Level 2 bluepriNNt),
- * a seeded `# NN matrices:` block per declared Matrix (example row/column
- * from the source/target Concepts).
+ * `# NN <Concept>` section per concept (a prose stub for `text` concepts, an empty
+ * section for the rest; no index block, since taxonomy is owned by the Level 2
+ * bluepriNNt). No element is invented: every row of the document is one an applied
+ * change recorded, so a new model starts with no `UNIT_WITHOUT_RECORD`.
  *
  * With `root`, the document is an instance model: the distributed concept it
  * instantiates carries the root element (`## NN <Concept>: <name>` and
- * `slug:: <slug>`) instead of a placeholder, and no OTHER concept gets a
- * placeholder element — the rows an instance adds later are its own, never
- * seeded `Example <Concept>` facts (design A8, extended to compact rows).
+ * `slug:: <slug>`), which `add_model` records itself.
  */
 export function scaffoldBodyFromSchema(
   schema: ScaffoldSchema,
@@ -119,13 +116,6 @@ export function scaffoldBodyFromSchema(
       lines.push('')
       continue
     }
-    // A compact document named its concept: it is born empty, and its own `add_element`
-    // (or `set_fields` on a seeded element) writes the facts. An `Example <Concept>` row
-    // would be a fact nobody recorded, exactly like an instance model's root.
-    if (isCompactConcept(c.name)) {
-      lines.push('')
-      continue
-    }
     if (c.type === 'text') {
       // A document with no `## NN <Concept>: <Element>` marker at all fails the hygiene
       // check (`format.body-element-markers`, an error), so a blueprint made only of text
@@ -139,39 +129,15 @@ export function scaffoldBodyFromSchema(
       lines.push(conceptTextPlaceholder(c.name), '')
       continue
     }
-    // A placeholder in a write-once or frozen concept is a fact nobody recorded, and its
-    // policy forbids removing it: an append-only run log would fold it as a real event.
-    // An instance model (root given) likewise seeds no placeholder rows: only the root
-    // element exists until the runner adds rows, so compact concepts must not get one either.
-    if (root || (c.writePolicy && c.writePolicy.policy !== 'mutable')) {
-      lines.push('')
-      continue
-    }
-    const ex = exampleFor(c.name)
-    lines.push(`## NN ${c.name}: ${ex}`)
-    lines.push(`slug:: ${slugify(ex)}`)
-    // Same rule as the root: a stub element carries its identity and no value.
-    // `options[0]` or `<type>` would be an invented fact, not a default.
+    // A list concept is born empty. An `Example <Concept>` element carries an explicit
+    // `slug::` no applied change ever set, so lineage reports it as `UNIT_WITHOUT_RECORD`
+    // from the first minute, and the person has to delete it by hand. The rows are the
+    // ones `add_element` records later; the section header alone keeps the concept's
+    // place in the blueprint's order.
     lines.push('')
   }
-  for (const m of schema.matrices) {
-    // A compact document that named its concept holds that concept's rows only: a
-    // matrix example row would reference a concept the document does not carry.
-    if (root === undefined && compactConcept !== undefined) {
-      const axis = (name: string | undefined): boolean =>
-        name === undefined || name.toLowerCase() === compactConcept
-      if (!axis(m.source) || !axis(m.target)) continue
-    }
-    const row = exampleFor(m.source)
-    const col = exampleFor(m.target)
-    lines.push(
-      `# NN matrices: ${m.name}`,
-      `| ${m.source ?? 'Row'} \\ ${m.target ?? 'Col'} | ${col} |`,
-      '| :--- | :---: |',
-      `| ${row} | - |`,
-      '',
-    )
-  }
+  // The matrices a bluepriNNt declares are authored with `add_matrix` once there are
+  // elements to cross: a seeded example row and column would be elements that do not exist.
   return lines.join('\n').trimEnd() + '\n'
 }
 

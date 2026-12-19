@@ -12,5 +12,3 @@ title: "Acme"
 ---
 
 # NN Work
-## NN Work: Example Work
-slug:: example-work

@@ -2342,8 +2342,8 @@ export async function executeChangesetApply(
           })
           if (rejected) return rejected
         }
-        // A model no plan placed is a compact document: the scaffold emits one example
-        // element per concept. A concept stored as its own model may not appear there
+        // A model no plan placed is a compact document: the scaffold declares one
+        // section per concept. A concept stored as its own model may not appear there
         // (check_domain refuses it as DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL), so the
         // change is refused instead, before anything is written.
         // A compact concept named explicitly (`Video Defaults`) is the only concept the
