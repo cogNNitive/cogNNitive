@@ -174,7 +174,12 @@ describe('the return message of a finished called run', () => {
     for (;;) {
       const s = await stateOf(child)
       if (!s.step) break
-      await step(child)
+      // A decision step needs the person's outcome: take the first labelled edge.
+      const edges = (await procedureState(root, { run: child })) as unknown as {
+        allowedNext: Array<{ guard: { kind: string; token?: string } }>
+      }
+      const token = edges.allowedNext.length > 1 ? edges.allowedNext[0]!.guard.token : undefined
+      await step(child, token)
     }
     ok(await procedureRecord(root, { run: child, action: 'finish', outcome: 'completed' }))
     return stateOf(child)

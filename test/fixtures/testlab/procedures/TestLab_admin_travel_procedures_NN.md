@@ -43,8 +43,16 @@ Return eligible EUR 120.40 and pending EUR 142.00 separately.
 
 ### NN Step: Manager decision
 slug:: travel-approve
-step_type:: task
+step_type:: decision
+decision:: Is the eligible amount approved, rejected, or returned for correction?
 executor:: human
 call:: admin-travel-approval
-Approve, reject, or return the eligible amount for correction; never reimburse pending hotel cost.
+next:: [approve → @travel-close, reject → @travel-close, return → @travel-close]
+Choose approve, reject, or return for correction; never reimburse pending hotel cost.
+
+### NN Step: Close travel claim
+slug:: travel-close
+step_type:: task
+executor:: agent
+Note the chosen outcome; no reimbursement is made.
 

@@ -24,7 +24,15 @@ Ensure hotel remains excluded until evidence arrives.
 
 ### NN Step: Record travel decision
 slug:: record-travel-decision
-step_type:: task
+step_type:: decision
+decision:: Is the eligible EUR 120.40 approved, rejected, or returned for correction?
 executor:: human
-Approve eligible EUR 120.40, reject, or return for correction.
+next:: [approve → @close-travel-decision, reject → @close-travel-decision, return → @close-travel-decision]
+Choose approve, reject, or return for correction.
+
+### NN Step: Close travel decision
+slug:: close-travel-decision
+step_type:: task
+executor:: agent
+Note the chosen outcome for the caller; no reimbursement is made.
 
