@@ -11,7 +11,7 @@ title: "Using the domaiNN Core Blueprint"
 
 ## NN Procedure: Using the domaiNN Core Blueprint
 slug:: using-the-domain-core-blueprint
-short_name:: Set up or improve a domaiNN
+short_name:: Start or improve a domaiNN
 category:: transformation
 summary:: Entry point of the domaiNN blueprint: route a new domaiNN to its one-time bootstrap and an existing one to its recurring improvement pass.
 tags:: [procedure, domain, getting-started, routing]

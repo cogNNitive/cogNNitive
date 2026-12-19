@@ -78,7 +78,7 @@ test('all canonical procedures validate without errors or prose/folder warnings'
         )
         .map((diagnostic) => `${result.path}: ${diagnostic.code}: ${diagnostic.message}`),
     ])
-    assert.equal(paths.length, 17, `expected 17 Core procedure documents, found ${paths.length}`)
+    assert.equal(paths.length, 25, `expected 25 Core procedure documents, found ${paths.length}`)
     assert.equal(failures.length, 0, failures.join('\n'))
   } finally {
     server.stdin.end()
