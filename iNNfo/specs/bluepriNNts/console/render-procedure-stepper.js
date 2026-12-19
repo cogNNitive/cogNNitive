@@ -791,26 +791,40 @@
     }
   }
 
+  /** The slug of the Procedure Run `token` names (its id, `<model>@<id>` or slug), or ''. */
+  function runSlugNamedBy(model, token) {
+    token = String(token || '')
+    if (!token) return ''
+    var elements = (model && Array.isArray(model.elements) && model.elements) || []
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i]
+      if (!el || el.concept !== 'Procedure Run') continue
+      if (
+        String(el.id) === token ||
+        String(el.modelId || '') + '@' + String(el.id) === token ||
+        (el.slug && String(el.slug) === token)
+      )
+        return String(el.slug || '')
+    }
+    return ''
+  }
+
   /**
    * The `<run-id>@<step-slug>` a page address names when that step of that run, in this
    * payload, calls the procedure of `file`; otherwise undefined. A guess is never returned:
-   * the run, the step and the call must all be there.
+   * the run, the step and the call must all be there. The run is named by `run=`, by the
+   * address (`#<run>@<run>?step=`), or by the legacy runner link
+   * `#navigator&focus=<run>&element=<run>@<run>&step=` through `element=` or `focus=`.
    */
   function callerNamedByHash(doc, model, hash, file) {
     var at = splitNavigatorHash(hash, doc)
     var stepSlug = at.params.get('step')
     if (!stepSlug) return undefined
-    var runId = at.params.get('run') || ''
-    if (!runId) {
-      var elements = (model && Array.isArray(model.elements) && model.elements) || []
-      for (var i = 0; i < elements.length; i++) {
-        var el = elements[i]
-        if (!el || el.concept !== 'Procedure Run') continue
-        if (String(el.id) === at.address || String(el.modelId || '') + '@' + String(el.id) === at.address) {
-          runId = String(el.slug || '')
-          break
-        }
-      }
+    var runId = ''
+    var named = [at.params.get('run'), at.address, at.params.get('element'), at.params.get('focus')]
+    for (var i = 0; i < named.length && !runId; i++) {
+      var token = named[i]
+      runId = runSlugNamedBy(model, token) || (token && runInPayload(model, token) ? String(token) : '')
     }
     var found = runId ? runInPayload(model, runId) : null
     var step = found && found.entry.graph && found.entry.graph.steps && found.entry.graph.steps[stepSlug]
