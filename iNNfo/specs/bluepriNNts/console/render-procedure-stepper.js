@@ -7050,6 +7050,70 @@
       return last && (last.status === 'rejected' || last.status === 'stale') ? last : null
     }
 
+    /** A runner reason as plain words: the `CODE: ` prefix and the closing full stops gone. */
+    function plainReason(reason) {
+      return String(reason || '')
+        .replace(/^[A-Z][A-Z0-9_]+:\s*/, '')
+        .replace(/[.\s]+$/, '')
+    }
+
+    /**
+     * The request on `stepSlug` the runner refused because the run was paused, if one is on
+     * record since the step's last accepted answer: the cause a later request on the step
+     * (rejected as out of date once the run resumed) must not hide.
+     */
+    function pauseRefusalOn(stepSlug) {
+      var onStep = recordedRequestsOf(run)
+        .concat(draftRequestsFor(allDrafts(), run.id))
+        .filter(function (r) {
+          return r.step === stepSlug
+        })
+      var found = null
+      for (var i = onStep.length - 1; i >= 0; i--) {
+        if (onStep[i].status === 'done') break
+        if (onStep[i].status === 'rejected' && /^RUN_PAUSED\b/.test(String(onStep[i].reason || '')))
+          found = onStep[i]
+      }
+      return found
+    }
+
+    /** What the person reads when their answer on a step was refused: the real cause first. */
+    function refusalSentence(refused, stepSlug) {
+      var tail = '. Answer it again below.'
+      var outcome = refused.outcome ? ' (' + refused.outcome + ')' : ''
+      var paused = pauseRefusalOn(stepSlug)
+      if (paused) {
+        return (
+          'Your answer on this step' +
+          (paused.outcome ? ' (' + paused.outcome + ')' : outcome) +
+          ' was not applied because the run was paused' +
+          tail
+        )
+      }
+      return (
+        (refused.status === 'stale'
+          ? 'Your answer on this step was out of date and was not applied'
+          : 'Your answer on this step was not accepted') +
+        outcome +
+        ': ' +
+        (plainReason(refused.reason) || 'no reason was recorded') +
+        tail
+      )
+    }
+
+    /**
+     * Why the run is paused, as far as the run records it: the engine stores no pause note, so
+     * this is the latest request it refused because of the pause. Empty when none is on record.
+     */
+    function pauseReasonOfRun() {
+      var found = null
+      recordedRequestsOf(run).forEach(function (r) {
+        if (r.status === 'rejected' && /^RUN_PAUSED\b/.test(String(r.reason || ''))) found = r
+      })
+      if (!found) return ''
+      return found.id + ' was refused while the run was paused (' + plainReason(found.reason) + ')'
+    }
+
     function nextRequestIdForRun() {
       var max = 0
       recordedRequestsOf(run)
@@ -7644,18 +7708,7 @@
 
       var refused = waitingReq ? null : lastRefusedRequestOn(slug)
       if (refused) {
-        var refusal = makeNode(
-          doc,
-          'div',
-          'proc-action-error ptv-rejected',
-          (refused.status === 'stale'
-            ? 'Your answer on this step was out of date and was not applied'
-            : 'Your answer on this step was not accepted') +
-            (refused.outcome ? ' (' + refused.outcome + ')' : '') +
-            ': ' +
-            (refused.reason || 'no reason was recorded') +
-            '. Answer it again below.',
-        )
+        var refusal = makeNode(doc, 'div', 'proc-action-error ptv-rejected', refusalSentence(refused, slug))
         refusal.setAttribute('data-proc-rejected', refused.id)
         refusal.setAttribute('role', 'alert')
         box.appendChild(refusal)
@@ -7877,7 +7930,11 @@
       // A human step that hands its work to another procedure leads with running it: "Mark as
       // done" is the way out once that run exists, so it waits second until then.
       var callCta = completes && !choices.length ? calledRunButton(step, slug, err) : null
+      // Once the run is asked for, the request is a draft the agent has not read: say so, and
+      // keep "Mark as done" second until the run exists.
+      var callAsked = completes && !choices.length && !callCta ? requestedCallOn(step, slug) : null
       if (callCta) primary.appendChild(callCta)
+      if (callAsked) actionsBox.appendChild(callAsked.note)
       if (completes && choices.length > 0) {
         choices.forEach(function (c) {
           var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
@@ -7895,9 +7952,10 @@
         var doneBtn = makeNode(
           doc,
           'button',
-          'proc-action proc-branch-choice' + (callCta ? ' proc-action-secondary' : ''),
+          'proc-action proc-branch-choice' + (callCta || callAsked ? ' proc-action-secondary' : ''),
           SHEET_ACTION_LABELS.complete,
         )
+        if (callAsked) doneBtn.title = callAsked.reason
         doneBtn.type = 'button'
         doneBtn.setAttribute('data-proc-action', 'complete')
         doneBtn.addEventListener('click', function () {
@@ -7976,6 +8034,37 @@
       box.appendChild(actionsBox)
       panel.appendChild(box)
       return !!fillsCtl
+    }
+
+    /**
+     * The note for a human step whose called run was asked for and not yet imported: a
+     * `run_start` draft names this step as its caller and no run of it is in the payload.
+     * `{ note, reason }`, or null when nothing is waiting.
+     */
+    function requestedCallOn(step, slug) {
+      if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
+      var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
+      if (!called) return null
+      var address = String(run.id) + '@' + slug
+      if (runsCalledFrom(model, run.id, slug).length) return null
+      var asked = allDrafts().some(function (d) {
+        return d && d.kind === 'run_start' && d.caller === address
+      })
+      if (!asked) return null
+      var procEl = findElementForProcedure(model, called)
+      var name = (procEl && procEl.name) || called.title || step.call
+      var reason = 'Waiting for the requested run of ' + name + ': send the request first.'
+      var note = makeNode(
+        doc,
+        'div',
+        'proc-action-waiting',
+        'Run requested: ' +
+          name +
+          '. Press Copy in the top bar to send it. Mark as done waits until that run exists.',
+      )
+      note.setAttribute('data-proc-call-requested', called.file)
+      note.setAttribute('aria-live', 'polite')
+      return { note: note, reason: reason }
     }
 
     /**
@@ -8264,7 +8353,7 @@
         )
       }
       if (state && state.paused) {
-        target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Run is paused.'))
+        target.appendChild(makeNode(doc, 'div', 'ptv-alert', pausedSentence()))
       }
       if (state && state.blockedBy) {
         target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Blocked: ' + state.blockedBy))
@@ -8326,6 +8415,11 @@
           },
         }),
       )
+    }
+
+    function pausedSentence() {
+      var why = pauseReasonOfRun()
+      return why ? 'Run is paused: ' + why + '.' : 'Run is paused.'
     }
 
     function openParentProcedure() {

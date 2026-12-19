@@ -65,7 +65,7 @@ executor:: agent
 
 const graphOf = (text) => payloadCore.procedureGraph(payloadCore.parseKnowledge(text))
 
-function runAt(id, step, extra = {}) {
+function runAt(id, step, extra = {}, { paused = false } = {}) {
   const g = graphOf(MAIN)
   const path = ['resolve', 'confirm', 'check']
   const events = [{ kind: 'started', actor: 'agent' }]
@@ -82,6 +82,7 @@ function runAt(id, step, extra = {}) {
     )
   }
   events.push({ kind: 'step_started', step, attempt: 1 })
+  if (paused) events.push({ kind: 'interrupted' })
   const model = runModelOfEvents(events, { defRev: 'V_1-0-0', procedure: MAIN_FILE })
   model.seq = 4
   return {
@@ -221,6 +222,63 @@ describe('the step panel of a Run sheet', () => {
       assert.match(notice.textContent, /seq moved/)
     })
 
+    const PAUSED_REASON = 'RUN_PAUSED: The run is paused; record resume first.'
+    const STALE_REASON =
+      'Step "resolve" moved to status "pending" before the complete request was consumed.'
+
+    it('names the pause, not a later request\'s stale reason, as the cause', () => {
+      mountStep(
+        runAt('r1', 'resolve', {
+          requests: {
+            ...rejected({ reason: PAUSED_REASON }),
+            'q-002': {
+              action: 'complete',
+              status: 'stale',
+              step: 'resolve',
+              outcome: 'credit',
+              reason: STALE_REASON,
+            },
+          },
+        }),
+        'resolve',
+      )
+      const text = container.querySelector('[data-proc-rejected]').textContent
+      assert.match(text, /run was paused/i)
+      assert.doesNotMatch(text, /moved to status/)
+      assert.doesNotMatch(text, /RUN_PAUSED/)
+      assert.match(text, /Answer it again below\.$/)
+    })
+
+    it('never doubles the full stop when the runner reason already ends with one', () => {
+      mountStep(
+        runAt('r1', 'resolve', {
+          requests: rejected({ status: 'stale', reason: STALE_REASON }),
+        }),
+        'resolve',
+      )
+      const text = container.querySelector('[data-proc-rejected]').textContent
+      assert.doesNotMatch(text, /\.\./)
+      assert.match(text, /consumed\. Answer it again below\.$/)
+    })
+
+    it('shows why a paused run is paused, from the request it refused', () => {
+      mountStep(
+        runAt('r1', 'resolve', { requests: rejected({ reason: PAUSED_REASON }) }, { paused: true }),
+        'resolve',
+      )
+      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) => /paused/i.test(a.textContent))
+      assert.ok(alert, container.textContent)
+      assert.match(alert.textContent, /^Run is paused: /)
+      assert.match(alert.textContent, /q-001/)
+      assert.match(alert.textContent, /record resume first/)
+    })
+
+    it('says only that the run is paused when nothing recorded why', () => {
+      mountStep(runAt('r1', 'resolve', {}, { paused: true }), 'resolve')
+      const alert = [...container.querySelectorAll('.ptv-alert')].find((a) => /paused/i.test(a.textContent))
+      assert.equal(alert.textContent, 'Run is paused.')
+    })
+
     it('is not shown on a step the rejected request was not made on', () => {
       mountStep(runAt('r1', 'confirm', { requests: rejected() }), 'confirm')
       assert.equal(container.querySelector('[data-proc-rejected]'), null)
@@ -274,6 +332,28 @@ describe('the step panel of a Run sheet', () => {
       mountStep(runAt('r1', 'confirm'), 'confirm', payloadOf(runAt('r1', 'confirm'), [called]))
       assert.equal(container.querySelector('[data-proc-call-run]'), null)
       assert.equal(container.querySelector('.proc-branches button').textContent, 'Mark as done')
+    })
+
+    it('says the run was requested and waits for the copy, while the request is a draft (NEW-2)', () => {
+      mountStep(runAt('r1', 'confirm'), 'confirm')
+      click(container.querySelector('[data-proc-call-run]'))
+      const note = container.querySelector('[data-proc-call-requested]')
+      assert.ok(note, container.textContent)
+      assert.match(note.textContent, /Run requested/)
+      assert.match(note.textContent, /Sub/)
+      assert.match(note.textContent, /Press Copy in the top bar to send it/)
+      assert.equal(container.querySelector('[data-proc-call-run]'), null)
+      const done = container.querySelector('.proc-branches button[data-proc-action="complete"]')
+      assert.ok(done.classList.contains('proc-action-secondary'))
+      assert.match(done.title, /requested run/i)
+      assert.match(note.textContent, /Mark as done waits/)
+    })
+
+    it('shows the link to the new run once the agent imported it, and no request note', () => {
+      const called = runAt('child-1', 'work', { caller: 'r1@confirm' })
+      mountStep(runAt('r1', 'confirm'), 'confirm', payloadOf(runAt('r1', 'confirm'), [called]))
+      assert.equal(container.querySelector('[data-proc-call-requested]'), null)
+      assert.ok(container.querySelector('[data-called-runs] [data-run-link="child-1"]'))
     })
 
     it('leaves a human step that calls nothing with Mark as done alone', () => {
