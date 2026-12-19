@@ -74,7 +74,7 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
     expect(loc?.filePath).toBe(path.join(globalDir, `${tmplName}.md`))
   })
 
-  it('falls back to skill-bundled templates when missing in workspace and global (Precedence 3)', async () => {
+  it('does not resolve a template bundled inside an installed skill, even when it is the only copy', async () => {
     const tmplName = 'skill_only_spec'
     fs.writeFileSync(
       path.join(skillsDir, 'nn-innfo', 'bluepriNNts', `${tmplName}.md`),
@@ -86,10 +86,7 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
       globalBlueprintsDir: globalDir,
       skillsDir,
     })
-    expect(loc).not.toBeNull()
-    expect(loc?.source).toBe('skill')
-    expect(loc?.skillName).toBe('nn-innfo')
-    expect(loc?.filePath).toBe(path.join(skillsDir, 'nn-innfo', 'bluepriNNts', `${tmplName}.md`))
+    expect(loc).toBeNull()
   })
 
   it('returns null and reports every searched tier when the template is missing everywhere', async () => {
@@ -108,10 +105,8 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
     expect(checkedPaths).toContain(path.join(workspaceDir, `${missingName}.md`))
     expect(checkedPaths).toContain(path.join(workspaceDir, 'specs', `${missingName}.md`))
     expect(checkedPaths).toContain(path.join(globalDir, `${missingName}.md`))
-    expect(checkedPaths).toContain(
-      path.join(skillsDir, 'nn-innfo', 'bluepriNNts', `${missingName}.md`),
-    )
-    expect(checkedPaths).toContain(path.join(skillsDir, 'nn-innfo', `${missingName}.md`))
+    // Installed skill bundles are not a tier: no candidate may point into the skills dir.
+    expect(checkedPaths.some((p) => p.startsWith(skillsDir))).toBe(false)
 
     const err = new UnresolvedBlueprintError(missingName, checkedPaths)
     expect(err.name).toBe('UnresolvedBlueprintError')
