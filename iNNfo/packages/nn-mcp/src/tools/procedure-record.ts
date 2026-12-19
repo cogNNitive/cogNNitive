@@ -15,6 +15,7 @@ import {
   parseKnowledge,
   inputSlugOf,
   procedureIdOf,
+  runPauseOf,
   transitionsOf,
   unresolvedSlots,
 } from '@cognnitive/nn-core'
@@ -29,6 +30,7 @@ import { loadDeclarations } from './domain-index.js'
 import {
   calledRunDetailsOf,
   calledRunsOf,
+  decisionMismatchOfStep,
   describeRun,
   elementAddressOf,
   elementLiveRev,
@@ -397,18 +399,15 @@ export async function procedureStart(
 }
 
 /**
- * The RUN_PAUSED message: that the run is paused and, from the change log, who paused it and when.
- * The runner stores no pause reason, so that is the whole "why" it can give.
+ * The RUN_PAUSED message: that the run is paused and, from the change log, who paused it, when and
+ * why (the reason the pause carried, when it carried one).
  */
 async function pausedDetail(root: string, runId: string): Promise<string> {
-  const unit = `${runId}@${runId}&status`
-  const pause = loadChangeLog(root)
-    .all.filter((c) => c.applied && c.to === 'paused' && (c.resolvedTarget ?? c.target) === unit)
-    .at(-1)
-  const by = pause
-    ? ` (paused${pause.author ? ` by ${pause.author}` : ''}${pause.appliedAt ? ` at ${pause.appliedAt}` : ''}; no pause reason is recorded)`
-    : ''
-  return `The run is paused${by}: record resume first.`
+  const pause = runPauseOf(loadChangeLog(root).all, runId)
+  if (!pause) return 'The run is paused: record resume first.'
+  // One flat sentence: the console reads "paused by <who>" and "at <time>" off it.
+  const why = pause.reason ? ` because: ${pause.reason}` : ', and no pause reason is recorded'
+  return `The run was paused by ${pause.by} at ${pause.at}${why}. Record resume first.`
 }
 
 /**
@@ -432,6 +431,27 @@ async function callNotRunWarning(
   return {
     code: 'CALL_NOT_RUN',
     message: `Step "${step}" calls ${call.slug}, but ${seen}. The step is complete; if the call was needed, start ${call.procedure ?? call.slug} with caller ${run}@${step}.`,
+  }
+}
+
+/**
+ * A call step that decided and was completed with another outcome than its called run decided:
+ * warns (DECISION_MISMATCH) and the completion stands. Reads the run as it is after the write.
+ */
+async function decisionMismatchWarning(
+  root: string,
+  run: string,
+  step: string,
+): Promise<{ code: 'DECISION_MISMATCH'; message: string } | undefined> {
+  const read = await readRun(root, run)
+  if (!read.ok) return undefined
+  const folded = await foldStoredRun(root, read.run)
+  if (!folded.ok) return undefined
+  const mismatch = await decisionMismatchOfStep(folded.folded, step)
+  if (!mismatch) return undefined
+  return {
+    code: 'DECISION_MISMATCH',
+    message: `Step "${step}" was completed with outcome "${mismatch.stepOutcome}", but its called run ${mismatch.calledRun} decided "${mismatch.calledOutcome}". The step is complete; check which decision is right.`,
   }
 }
 
@@ -1144,6 +1164,10 @@ async function plan(
                 from: run.state,
                 to: 'paused',
                 evidence: 'decision',
+                // The change log keeps who and when; the reason travels as the change's notes.
+                ...(text(args['reason'] ?? args['value']) !== undefined
+                  ? { notes: text(args['reason'] ?? args['value'])! }
+                  : {}),
               },
             ],
           }
@@ -2186,13 +2210,16 @@ export async function procedureRecord(
   }
   const after = await reload(root, run)
   if (!after.ok) return after
-  const notRun =
-    resolvedAction === 'complete' && planned.step !== undefined
-      ? await callNotRunWarning(root, run, target, planned.step)
-      : undefined
+  const warnings: Array<{ code: string; message: string }> = []
+  if (resolvedAction === 'complete' && planned.step !== undefined) {
+    const notRun = await callNotRunWarning(root, run, target, planned.step)
+    if (notRun) warnings.push(notRun)
+    const mismatch = await decisionMismatchWarning(root, run, planned.step)
+    if (mismatch) warnings.push(mismatch)
+  }
   return {
     ...after,
-    ...(notRun ? { warnings: [notRun] } : {}),
+    ...(warnings.length > 0 ? { warnings } : {}),
     changeset: committed.changeset,
     ...(planned.kind === 'engine' ? { exitCode: planned.exitCode } : {}),
   }

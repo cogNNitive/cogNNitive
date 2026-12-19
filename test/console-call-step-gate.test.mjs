@@ -15,6 +15,7 @@ const consoleDir = join(resolve(here, '..'), 'iNNfo', 'specs', 'bluepriNNts', 'c
 const require = createRequire(import.meta.url)
 const runtime = require(join(consoleDir, 'nn-runtime.js'))
 const payloadCore = require(join(consoleDir, 'console-payload.generated.cjs'))
+const core = await import(new URL('../iNNfo/packages/nn-core/dist/index.js', import.meta.url).href)
 
 const HEADER = (title) => `---
 level: 3
@@ -323,6 +324,67 @@ describe('a human step that calls a procedure: the call gates the answer (#1737)
       mountStep(parentAt('confirm'), 'confirm', [childAt('child-1', 'review', 'r1@confirm')])
       assert.doesNotMatch(container.textContent, /called run decided/)
     })
+
+    // The console derives the mismatch from the runs it decodes; nn-core's own functions decide
+    // what is right, so every case is compared with them.
+    const parentDone = (outcome) =>
+      runOf(MAIN_FILE, graphOf(MAIN), 'r1', [
+        { kind: 'step_started', step: 'confirm', attempt: 1 },
+        {
+          kind: 'step_completed',
+          step: 'confirm',
+          next: 'approve',
+          ...(outcome ? { outcome } : {}),
+        },
+        { kind: 'step_started', step: 'approve', attempt: 1 },
+      ])
+    const childDecided = (outcome) => {
+      const child = runOf(
+        SUB_FILE,
+        graphOf(SUB),
+        'child-1',
+        [
+          { kind: 'step_started', step: 'review', attempt: 1 },
+          {
+            kind: 'step_completed',
+            step: 'review',
+            next: 'archive',
+            ...(outcome ? { outcome } : {}),
+          },
+          { kind: 'step_started', step: 'archive', attempt: 1 },
+        ],
+        { caller: 'r1@confirm' },
+      )
+      child.state = { ...child.state, status: 'completed' }
+      return child
+    }
+    for (const [stepOutcome, calledOutcome] of [
+      ['approve', 'reject'],
+      ['reject', 'reject'],
+      ['approve', undefined],
+      [undefined, 'reject'],
+    ]) {
+      it(`derives it like nn-core: step ${stepOutcome}, called run ${calledOutcome}`, () => {
+        const parent = parentDone(stepOutcome)
+        const child = childDecided(calledOutcome)
+        const decided = core.decidedOutcomeOf(graphOf(SUB), child.state)
+        assert.equal(decided, calledOutcome)
+        const expected = core.decisionMismatchOf(
+          parent.state.steps.confirm.outcome,
+          decided === undefined ? [] : [{ run: child.id, outcome: decided }],
+        )
+        mountStep(parent, 'confirm', [child])
+        const shown = /The called run decided (\S+), this step decided (\S+)\./.exec(
+          container.textContent,
+        )
+        if (expected) {
+          assert.ok(shown, container.textContent)
+          assert.deepEqual([shown[1], shown[2]], [expected.calledOutcome, expected.stepOutcome])
+        } else {
+          assert.equal(shown, null)
+        }
+      })
+    }
   })
 
   describe('a link to a step the run has left (round 7, item 15)', () => {

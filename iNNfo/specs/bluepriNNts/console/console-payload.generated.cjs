@@ -29539,6 +29539,7 @@ __export(index_exports, {
   resolveRecordedSourceMove: () => resolveRecordedSourceMove,
   roleOf: () => roleOf,
   runModelOf: () => runModelOf,
+  runPauseOf: () => runPauseOf,
   serializeConsoleSlot: () => serializeConsoleSlot,
   sidecarPathFor: () => sidecarPathFor,
   sidecarSubjectPath: () => sidecarSubjectPath,
@@ -41069,6 +41070,7 @@ function foldRun(graph, run, opts) {
     drift,
     crashed,
     paused,
+    pause: paused ? run.pause ?? null : null,
     blockedBy,
     canComplete: terminal === void 0 && current === null && path4.length > 0 && !blockedBy,
     inputs: run.inputs,
@@ -41291,6 +41293,24 @@ function runModelOf(model) {
     requests,
     attempts: {}
   };
+}
+
+// iNNfo/packages/nn-core/src/procedure/pause.ts
+function runPauseOf(changes, runId) {
+  const unit = `${runId}@${runId}&status`;
+  let pause = null;
+  for (const change of changes) {
+    if (!change.applied || unitOf(change) !== unit) continue;
+    if (change.to === "paused") {
+      const reason = change.notes?.trim();
+      pause = {
+        by: change.author ?? "unknown",
+        at: change.appliedAt ?? "",
+        ...reason ? { reason } : {}
+      };
+    } else pause = null;
+  }
+  return pause;
 }
 
 // iNNfo/packages/nn-core/src/console/citations.ts
@@ -43453,6 +43473,7 @@ function auditModelRecords(log, models) {
   resolveRecordedSourceMove,
   roleOf,
   runModelOf,
+  runPauseOf,
   serializeConsoleSlot,
   sidecarPathFor,
   sidecarSubjectPath,

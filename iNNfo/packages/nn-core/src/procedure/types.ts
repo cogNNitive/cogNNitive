@@ -196,6 +196,28 @@ export type StepStatus =
 export type ArtifactStatus =
   'expected' | 'produced' | 'validated' | 'rejected' | 'stale' | 'not_required'
 
+/** Who paused a run, when and why, read from the change log of the pause. */
+export interface RunPause {
+  by: string
+  /** `applied_at` of the pausing change, ISO 8601. */
+  at: string
+  /** Why the run was paused, when the pauser said. */
+  reason?: string
+}
+
+/**
+ * A call step that also decided, completed with an outcome different from the one its called run
+ * decided for itself. Derived from the two runs, never stored: a warning, never a block.
+ */
+export interface DecisionMismatch {
+  /** The outcome the calling step was completed with. */
+  stepOutcome: string
+  /** The outcome the called run recorded on its own decision step. */
+  calledOutcome: string
+  /** The called run's id. */
+  calledRun: string
+}
+
 /** One `Step Run` row as stored (design §3.1). Slug = step slug. */
 export interface StepRow {
   status: StepRowStatus
@@ -246,6 +268,11 @@ export interface RunModel {
    * a reader that has the log (`procedure_state`); absent elsewhere, and the fold never reads it.
    */
   completedAt?: Record<string, string>
+  /**
+   * Who paused the run, from the change log. Filled by a reader that has the log
+   * (`procedure_state`); absent elsewhere. The fold only passes it through.
+   */
+  pause?: RunPause
 }
 
 /** The action a `Step Request` asks the runner to record. Closing a run is never one of them. */
@@ -298,6 +325,11 @@ export interface StepState {
   waitingOn?: string
   /** Reason of the last failure. */
   failure?: string
+  /**
+   * Set by a reader that also reads the called runs: the step called a run and decided, and its
+   * outcome differs from the one the called run decided. The fold never sets it.
+   */
+  decisionMismatch?: DecisionMismatch | null
 }
 
 export interface ArtifactState {
@@ -337,6 +369,11 @@ export interface RunState {
   /** An engine step left `active` whose holder is gone (or whose attempt outlived its timeout). Derived, never written. */
   crashed: boolean
   paused: boolean
+  /**
+   * Who paused the run, when and why while it is paused; null when it is not paused or the reader
+   * had no change log (`RunModel.pause`).
+   */
+  pause: RunPause | null
   /** Why the run is blocked, when it is. */
   blockedBy?: string
   /** The walk reached a done terminal step and nothing is stale: the terminal `completed` may be recorded. */

@@ -16164,6 +16164,7 @@ var nnProcedureFold = (() => {
       drift,
       crashed,
       paused,
+      pause: paused ? (run.pause ?? null) : null,
       blockedBy,
       canComplete: terminal === void 0 && current === null && path.length > 0 && !blockedBy,
       inputs: run.inputs,
@@ -44945,6 +44946,38 @@ if (typeof window !== 'undefined') {
       target.appendChild(box)
     }
 
+    /**
+     * The mismatch between the outcome a call step was completed with and what its completed
+     * called runs decided, or null. The console's own derivation of nn-core's
+     * `decisionMismatchOf` and `decidedOutcomeOf` (procedure/decision-mismatch.ts), which the
+     * bundled fold does not export: test/console-decision-mismatch.test.mjs holds the two equal.
+     */
+    function decisionMismatchOnStep(step, slug, row) {
+      if (!run || !step || !step.call || !row || row.status !== 'done' || row.outcome === undefined)
+        return null
+      var decided = []
+      runsCalledFrom(model, run.id, slug).forEach(function (c) {
+        var st = c.run && c.run.state
+        if (!st || st.status !== 'completed' || !c.entry || !c.entry.graph) return
+        var path = Array.isArray(st.path) ? st.path : []
+        for (var i = path.length - 1; i >= 0; i--) {
+          var def = c.entry.graph.steps && c.entry.graph.steps[path[i]]
+          var done = st.steps && st.steps[path[i]]
+          if (def && done && done.status === 'done' && done.outcome !== undefined) {
+            decided.push({ run: c.run.id, outcome: done.outcome })
+            return
+          }
+        }
+      })
+      if (!decided.length) return null
+      var agrees = decided.some(function (d) {
+        return d.outcome === row.outcome
+      })
+      if (agrees) return null
+      var last = decided[decided.length - 1]
+      return { stepOutcome: row.outcome, calledOutcome: last.outcome, calledRun: last.run }
+    }
+
     function renderStepFacts(panel, step, slug, state) {
       var st8 = state && state.steps && state.steps[slug]
       var rows = []
@@ -44952,7 +44985,7 @@ if (typeof window !== 'undefined') {
       if (st8 && st8.outcome) rows.push(['Outcome', labelOfToken(st8.outcome)])
       if (st8 && st8.waitingOn) rows.push(['Waiting on', String(st8.waitingOn)])
       if (st8 && st8.failure) rows.push(['Failure', String(st8.failure)])
-      var mismatch = st8 && st8.decisionMismatch
+      var mismatch = (st8 && st8.decisionMismatch) || decisionMismatchOnStep(step, slug, st8)
       if (mismatch && (mismatch.calledOutcome || mismatch.stepOutcome)) {
         rows.push([
           'Decisions differ',

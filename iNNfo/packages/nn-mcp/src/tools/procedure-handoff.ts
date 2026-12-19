@@ -79,6 +79,9 @@ function callLine(
   }
   const done = calledRuns.find((r) => r.status === 'completed')
   if (done) return `${head}: called run **${done.run}** completed: finish this step.`
+  const cancelled = calledRuns.filter((r) => r.status === 'cancelled')
+  if (cancelled.length > 0)
+    return `${head}: called run **${cancelled.map((r) => r.run).join(', ')}** was cancelled. Run ${label}${ids ? ` (${ids})` : ''} again from this step in the console, or cancel this run.`
   return `${head}${ids ? ` (${ids})` : ''}: open it from this step in the console (Run ${label}).`
 }
 
