@@ -76,6 +76,10 @@
       '--nn-origin-reviewer': '#b45309',
       '--nn-origin-document': '#4b5563',
       '--nn-origin-error': '#dc2626',
+      // Realms: structure = black (--nn-accent), content = the concept colour (blue by
+      // default, --c), execution = orange. One border width for all three.
+      '--nn-realm-execution': '#ea580c',
+      '--nn-realm-border': '1.5px',
       '--nn-radius-sm': '6px',
       '--nn-radius': '8px',
       '--nn-radius-lg': '10px',
@@ -226,13 +230,7 @@
     '.nn-card-fields>.nn-ku-unit,.nn-card-fields>.nn-ku{flex:1 1 16rem;min-width:0}',
     '.nn-card-fields>.nn-ku[data-field-wide=true],.nn-card-fields>.nn-ku-unit:has([data-field-wide=true]){flex-basis:100%}',
     '.nn-ku{position:relative;display:inline-flex;align-items:center;gap:.35em;font:inherit;font-size:var(--nn-text-small,14px);line-height:1.2;border:0;border-radius:var(--nn-radius-sm);padding:.12em .5em;background:var(--nn-surface-2);color:var(--nn-text);max-width:100%;--c:var(--nn-concept-1);--cb:var(--nn-concept-1-bg)}',
-    // Nature grammar (approved 2026-10-18, borders thinned 2026-11-27): container =
-    // ONE 1px border (no double border); structure = SOLID 1px concept-coloured
-    // border + mono (no dashed); content = NO border, the concept colour rides on
-    // the label and the concept icon.
-    '.nn-ku[data-ku-nature=container]{border:1px solid var(--nn-accent);background:var(--nn-surface)}',
-    '.nn-ku[data-ku-nature=structure]{border:1px solid var(--c);font-family:ui-monospace,monospace;color:var(--nn-muted);background:var(--nn-surface)}',
-    '.nn-ku[data-ku-nature=content]{border:0;background:var(--nn-surface-2)}',
+    // Realm grammar (structure / content / execution) lives in `ensureKuCss`.
     '.nn-ku-wrap{display:inline-flex;align-items:center;gap:.2em;position:relative;vertical-align:middle;max-width:100%}',
     '.nn-ku[data-ku-kind=field],.nn-ku[data-ku-kind=cell]{background:var(--nn-surface-2)}',
     // Element badges read as card titles by size alone (never bold: a page of
@@ -243,16 +241,6 @@
     '.nn-ku .nn-ku-value{color:var(--nn-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.nn-field-citation{display:inline-flex;align-items:center;gap:.3em;min-width:0}',
     '.nn-ku .nn-ku-icon{display:inline-flex;color:var(--nn-muted);flex:0 0 auto}',
-    // Content badges: NO border; the concept colour rides on the label/value and on
-    // the concept icon (the icon of the concept the unit belongs to).
-    '.nn-ku[data-ku-nature=content]>.nn-ku-label{color:var(--nn-text)}',
-    '.nn-ku[data-ku-nature=content]>.nn-ku-value{color:var(--c)}',
-    '.nn-ku[data-ku-nature=content]>.nn-ku-icon{color:var(--c)}',
-    // A Source is cited evidence: paper fill and neutral ink. It is never tinted by
-    // the concept colour, even though it is a content unit.
-    '.nn-ku[data-ku-home=source]>.nn-ku-label{color:var(--nn-muted)}',
-    '.nn-ku[data-ku-home=source]>.nn-ku-value{color:var(--nn-text)}',
-    '.nn-ku[data-ku-home=source] .nn-ku-icon{color:var(--nn-muted)}',
     // Field badges carry free text: under card fields they grow to fill the row,
     // while in tables/grids they remain compact inline-flex elements.
     '.nn-card-fields>.nn-ku-unit>.nn-ku[data-ku-kind=field],.nn-card-fields>.nn-ku[data-ku-kind=field]{flex:1 1 16em;align-items:flex-start;font-size:var(--nn-text-small,14px);line-height:1.5;padding:.4em .6em;gap:.45em}',
@@ -280,7 +268,6 @@
     // Long values (markdown / long_description) wrap instead of truncating.
     '.nn-ku[data-ku-pair=field][data-ku-kind=value][data-field-wide=true]{align-items:flex-start}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value][data-field-wide=true]>.nn-ku-value{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word;text-align:left}',
-    '.nn-ku[data-ku-changes]{border-style:dashed}',
     '.nn-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:18px}',
     '.nn-kpi-card{background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--nn-shadow)}',
     '.nn-kpi-header{display:flex;align-items:center;justify-content:space-between;gap:8px}',
@@ -6021,17 +6008,26 @@
     var style = doc.createElement('style')
     style.setAttribute('data-nn-ku-css', '1')
     style.textContent = [
-      ':root{--nn-source-paper:#fff7e6}',
       '.nn-ku-wrap{display:inline-flex;align-items:center;gap:.2em;position:relative;vertical-align:middle}',
       '.nn-ku{display:inline-flex;align-items:center;gap:.3em;border-radius:.4em;padding:.12em .5em;font-size:var(--nn-text-small,14px);line-height:1.4;background:var(--nn-surface-2,#f1f5f9);--c:var(--nn-concept-1,#3b82f6);--cb:var(--nn-concept-1-bg,#eff6ff)}',
-      '.nn-ku[data-ku-nature=container]{border:2px solid var(--nn-accent,#0f172a);background:var(--nn-surface,#fff)}',
-      '.nn-ku[data-ku-nature=structure]{border:1.5px solid var(--c);font-family:ui-monospace,monospace;color:var(--nn-muted);background:var(--nn-surface,#fff)}',
-      '.nn-ku[data-ku-nature=content]{border:0;background:var(--nn-surface-2,#f1f5f9)}',
-      '.nn-ku[data-ku-nature=content]>.nn-ku-label{color:var(--nn-text)}',
-      '.nn-ku[data-ku-nature=content]>.nn-ku-value{color:var(--c)}',
+      // Realm grammar, derived from `data-ku-nature` / `data-ku-kind` (no realm
+      // attribute): one border width, three line styles and three colours.
+      //   structure (container + structure natures): solid, black fill, white ink.
+      //   content: solid subtle border and a 22% tint of the concept colour `--c`
+      //     (blue by default, overridden by the concept's own colour).
+      //   execution (change): dashed orange. A pending-change count is the pip, never
+      //     a border style.
+      // Field and cell badges hold free text inside a sheet, so they stay neutral.
+      '.nn-ku{--w:var(--nn-realm-border,1.5px);--x:var(--nn-realm-execution,#ea580c)}',
+      '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change]){border:var(--w) solid var(--nn-accent,#171717);background:var(--nn-accent,#171717);color:#fff;font-family:ui-monospace,monospace}',
+      '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change])>:is(.nn-ku-label,.nn-ku-value,.nn-ku-icon){color:#fff}',
+      '.nn-ku:is([data-ku-nature=container],[data-ku-nature=structure]):not([data-ku-kind=field],[data-ku-kind=cell],[data-ku-kind=change])>.nn-ku-label{opacity:.75}',
+      '.nn-ku[data-ku-kind=field],.nn-ku[data-ku-kind=cell]{border:var(--w) solid var(--nn-border,#e5e5e5)}',
+      '.nn-ku[data-ku-nature=content]{border:var(--w) solid color-mix(in srgb,var(--c) 35%,#fff);background:color-mix(in srgb,var(--c) 22%,#fff)}',
+      '.nn-ku[data-ku-nature=content]>:is(.nn-ku-label,.nn-ku-value){color:var(--nn-text,#0a0a0a)}',
       '.nn-ku[data-ku-nature=content]>.nn-ku-icon{color:var(--c)}',
-      '.nn-ku[data-ku-home=source]{background:var(--nn-source-paper,#fff7e6)}',
-      '.nn-ku[data-ku-home=source]>.nn-ku-label,.nn-ku[data-ku-home=source] .nn-ku-icon{color:var(--nn-muted)}',
+      '.nn-ku[data-ku-kind=change]{border:var(--w) dashed var(--x);background:color-mix(in srgb,var(--x) 10%,#fff);--c:var(--x)}',
+      '.nn-ku[data-ku-kind=change]>:is(.nn-ku-icon,.nn-ku-label,.nn-ku-value){color:color-mix(in srgb,var(--x) 75%,#000)}',
       '.nn-ku--block{display:flex;width:100%;padding:.5em .7em}',
       '.nn-ku-more{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--nn-muted);cursor:pointer}',
       '.nn-ku-more:hover,.nn-ku-more[aria-expanded=true]{color:var(--nn-text,#0a0a0a);background:var(--nn-surface-2,#f1f5f9)}',
@@ -6039,14 +6035,6 @@
       '.nn-ku-wrap[data-ku-open=true]>.nn-ku-actions{display:none !important}',
       '.nn-ku-action{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;border:0;background:transparent;cursor:pointer;color:var(--nn-muted)}',
       '.nn-ku-action:hover{color:var(--nn-text,#0a0a0a);background:var(--nn-surface-2,#f1f5f9)}',
-      '.nn-ku[data-ku-kind=change]{border:1.5px solid var(--nn-amber,#d97706);background:color-mix(in srgb,var(--nn-amber,#d97706) 12%,var(--nn-surface,#fff));--c:var(--nn-amber,#d97706)}',
-      '.nn-ku[data-ku-kind=change]>.nn-ku-icon,.nn-ku[data-ku-kind=change]>.nn-ku-label{color:var(--nn-amber-text,#b45309)}',
-      '.nn-ku[data-ku-kind=origin]{border:1.5px solid var(--nn-purple,#8b5cf6);background:color-mix(in srgb,var(--nn-purple,#8b5cf6) 12%,var(--nn-surface,#fff));--c:var(--nn-purple,#8b5cf6)}',
-      '.nn-ku[data-ku-kind=origin]>.nn-ku-icon,.nn-ku[data-ku-kind=origin]>.nn-ku-label{color:var(--nn-purple-text,#7c3aed)}',
-      '.nn-ku[data-ku-kind=artifact]{border:1px solid var(--nn-border,#cbd5e1);background:color-mix(in srgb,var(--muted) 10%,var(--nn-surface,#fff));--c:var(--muted)}',
-      '.nn-ku[data-ku-kind=artifact]>.nn-ku-icon,.nn-ku[data-ku-kind=artifact]>.nn-ku-label{color:var(--nn-slate-text,#475569)}',
-      '.nn-ku[data-ku-kind=source]{border:1px solid color-mix(in srgb,var(--nn-cyan,#0284c7) 35%,var(--nn-border,#cbd5e1));background:color-mix(in srgb,var(--nn-cyan,#0284c7) 10%,var(--nn-surface,#fff));--c:var(--nn-cyan,#0284c7)}',
-      '.nn-ku[data-ku-kind=source]>.nn-ku-icon,.nn-ku[data-ku-kind=source]>.nn-ku-label{color:var(--nn-cyan-text,#0369a1)}',
       // No mode gates: an edit only ever creates a draft, so the pencil is always
       // emitted and always live. Structure edits warn inside the modal instead.
       '.nn-ku-change-pip{min-width:1.35em;height:1.35em;border-radius:999px;border:0;background:#b45309;color:#fff;font-size:var(--nn-text-micro,12px);cursor:pointer}',
