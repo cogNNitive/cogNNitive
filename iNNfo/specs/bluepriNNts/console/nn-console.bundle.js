@@ -36581,6 +36581,17 @@ if (typeof window !== 'undefined') {
   var SYSTEM_STEP_NOTE =
     'No action for you on this step. The agent or Runner handles it outside this HTML.'
 
+  /**
+   * The summary of the instruction an agent step offers. The top bar's Copy is what sends a
+   * person's requests (a run request included); this instruction only resumes an agent that
+   * is already working on the step, so it is never what starts anything.
+   */
+  var AGENT_INSTRUCTION_SUMMARY = 'Agent instruction (only to resume this step)'
+
+  /** Said under SYSTEM_STEP_NOTE when the console can send: which Copy does the sending. */
+  var SYSTEM_STEP_SEND_NOTE =
+    ' Press Copy in the top bar to send your requests to the agent; the instruction below is only for resuming it.'
+
   // ---- Pure helpers (exported for tests) ----
 
   /** A `{name}` placeholder in prose, a command or a path. */
@@ -37226,26 +37237,40 @@ if (typeof window !== 'undefined') {
     }
   }
 
+  /** The slug of the Procedure Run `token` names (its id, `<model>@<id>` or slug), or ''. */
+  function runSlugNamedBy(model, token) {
+    token = String(token || '')
+    if (!token) return ''
+    var elements = (model && Array.isArray(model.elements) && model.elements) || []
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i]
+      if (!el || el.concept !== 'Procedure Run') continue
+      if (
+        String(el.id) === token ||
+        String(el.modelId || '') + '@' + String(el.id) === token ||
+        (el.slug && String(el.slug) === token)
+      )
+        return String(el.slug || '')
+    }
+    return ''
+  }
+
   /**
    * The `<run-id>@<step-slug>` a page address names when that step of that run, in this
    * payload, calls the procedure of `file`; otherwise undefined. A guess is never returned:
-   * the run, the step and the call must all be there.
+   * the run, the step and the call must all be there. The run is named by `run=`, by the
+   * address (`#<run>@<run>?step=`), or by the legacy runner link
+   * `#navigator&focus=<run>&element=<run>@<run>&step=` through `element=` or `focus=`.
    */
   function callerNamedByHash(doc, model, hash, file) {
     var at = splitNavigatorHash(hash, doc)
     var stepSlug = at.params.get('step')
     if (!stepSlug) return undefined
-    var runId = at.params.get('run') || ''
-    if (!runId) {
-      var elements = (model && Array.isArray(model.elements) && model.elements) || []
-      for (var i = 0; i < elements.length; i++) {
-        var el = elements[i]
-        if (!el || el.concept !== 'Procedure Run') continue
-        if (String(el.id) === at.address || String(el.modelId || '') + '@' + String(el.id) === at.address) {
-          runId = String(el.slug || '')
-          break
-        }
-      }
+    var runId = ''
+    var named = [at.params.get('run'), at.address, at.params.get('element'), at.params.get('focus')]
+    for (var i = 0; i < named.length && !runId; i++) {
+      var token = named[i]
+      runId = runSlugNamedBy(model, token) || (token && runInPayload(model, token) ? String(token) : '')
     }
     var found = runId ? runInPayload(model, runId) : null
     var step = found && found.entry.graph && found.entry.graph.steps && found.entry.graph.steps[stepSlug]
@@ -37365,17 +37390,25 @@ if (typeof window !== 'undefined') {
     if (facts.children.length) node.appendChild(facts)
 
     var next = Array.isArray(step.next) ? step.next : []
-    if (next.length === 1) {
+    // One line per declared edge: two labels may lead to the same step, so a line is an edge,
+    // never a target. A graph without edges (an older payload) falls back to its targets.
+    var declared = Array.isArray(step.edges) && step.edges.length ? step.edges : null
+    if (declared ? declared.length === 1 : next.length === 1) {
       var nextFact = makeNode(doc, 'div', 'exec-step-fact exec-step-next', 'Next: ')
-      nextFact.appendChild(stepTarget(doc, steps, next[0], o.onSelectStep))
+      nextFact.appendChild(stepTarget(doc, steps, declared ? declared[0].to : next[0], o.onSelectStep))
       node.appendChild(nextFact)
     }
-    if (next.length > 1) {
+    if (declared ? declared.length > 1 : next.length > 1) {
       var branches = makeNode(doc, 'div', 'branch-outcomes')
-      next.forEach(function (t) {
-        var target = steps[t]
-        var tok = outcomeTokenOn(steps, step.slug, t)
-        var art = artifactLabelOn(steps, step.slug, t)
+      ;(declared || next.map(function (t) { return { to: t, guard: null } })).forEach(function (edge) {
+        var guard = edge.guard || {}
+        var tok = guard.kind === 'outcome' ? guard.token : declared ? '' : outcomeTokenOn(steps, step.slug, edge.to)
+        var art =
+          guard.kind === 'artifact'
+            ? guard.artifact + ' validated'
+            : declared
+              ? ''
+              : artifactLabelOn(steps, step.slug, edge.to)
         var outcome = makeNode(
           doc,
           'div',
@@ -37383,7 +37416,7 @@ if (typeof window !== 'undefined') {
           (tok ? labelOfToken(tok) : (art && guardSentence('@' + art, o.artifacts)) || 'Otherwise') +
             ' → ',
         )
-        outcome.appendChild(stepTarget(doc, steps, t, o.onSelectStep))
+        outcome.appendChild(stepTarget(doc, steps, edge.to, o.onSelectStep))
         branches.appendChild(outcome)
       })
       node.appendChild(branches)
@@ -40092,7 +40125,7 @@ if (typeof window !== 'undefined') {
         status !== 'done' &&
         status !== 'off_path'
       ) {
-        var note = make('div', 'proc-system-note', SYSTEM_STEP_NOTE)
+        var note = make('div', 'proc-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : ''))
         note.setAttribute('data-proc-system-note', '')
         run.appendChild(note)
       }
@@ -41197,7 +41230,7 @@ if (typeof window !== 'undefined') {
       if (!askable.length || isSystemStep(stepDef)) {
         var hint = make('details', 'proc-agent-hint')
         hint.setAttribute('data-proc-agent-hint', '')
-        hint.appendChild(make('summary', null, 'Copy instruction for the agent'))
+        hint.appendChild(make('summary', null, AGENT_INSTRUCTION_SUMMARY))
         var instruction = agentInstruction(state)
         var pre = make('pre', 'proc-agent-hint-text', instruction)
         hint.appendChild(pre)
@@ -43471,6 +43504,70 @@ if (typeof window !== 'undefined') {
       return last && (last.status === 'rejected' || last.status === 'stale') ? last : null
     }
 
+    /** A runner reason as plain words: the `CODE: ` prefix and the closing full stops gone. */
+    function plainReason(reason) {
+      return String(reason || '')
+        .replace(/^[A-Z][A-Z0-9_]+:\s*/, '')
+        .replace(/[.\s]+$/, '')
+    }
+
+    /**
+     * The request on `stepSlug` the runner refused because the run was paused, if one is on
+     * record since the step's last accepted answer: the cause a later request on the step
+     * (rejected as out of date once the run resumed) must not hide.
+     */
+    function pauseRefusalOn(stepSlug) {
+      var onStep = recordedRequestsOf(run)
+        .concat(draftRequestsFor(allDrafts(), run.id))
+        .filter(function (r) {
+          return r.step === stepSlug
+        })
+      var found = null
+      for (var i = onStep.length - 1; i >= 0; i--) {
+        if (onStep[i].status === 'done') break
+        if (onStep[i].status === 'rejected' && /^RUN_PAUSED\b/.test(String(onStep[i].reason || '')))
+          found = onStep[i]
+      }
+      return found
+    }
+
+    /** What the person reads when their answer on a step was refused: the real cause first. */
+    function refusalSentence(refused, stepSlug) {
+      var tail = '. Answer it again below.'
+      var outcome = refused.outcome ? ' (' + refused.outcome + ')' : ''
+      var paused = pauseRefusalOn(stepSlug)
+      if (paused) {
+        return (
+          'Your answer on this step' +
+          (paused.outcome ? ' (' + paused.outcome + ')' : outcome) +
+          ' was not applied because the run was paused' +
+          tail
+        )
+      }
+      return (
+        (refused.status === 'stale'
+          ? 'Your answer on this step was out of date and was not applied'
+          : 'Your answer on this step was not accepted') +
+        outcome +
+        ': ' +
+        (plainReason(refused.reason) || 'no reason was recorded') +
+        tail
+      )
+    }
+
+    /**
+     * Why the run is paused, as far as the run records it: the engine stores no pause note, so
+     * this is the latest request it refused because of the pause. Empty when none is on record.
+     */
+    function pauseReasonOfRun() {
+      var found = null
+      recordedRequestsOf(run).forEach(function (r) {
+        if (r.status === 'rejected' && /^RUN_PAUSED\b/.test(String(r.reason || ''))) found = r
+      })
+      if (!found) return ''
+      return found.id + ' was refused while the run was paused (' + plainReason(found.reason) + ')'
+    }
+
     function nextRequestIdForRun() {
       var max = 0
       recordedRequestsOf(run)
@@ -44065,18 +44162,7 @@ if (typeof window !== 'undefined') {
 
       var refused = waitingReq ? null : lastRefusedRequestOn(slug)
       if (refused) {
-        var refusal = makeNode(
-          doc,
-          'div',
-          'proc-action-error ptv-rejected',
-          (refused.status === 'stale'
-            ? 'Your answer on this step was out of date and was not applied'
-            : 'Your answer on this step was not accepted') +
-            (refused.outcome ? ' (' + refused.outcome + ')' : '') +
-            ': ' +
-            (refused.reason || 'no reason was recorded') +
-            '. Answer it again below.',
-        )
+        var refusal = makeNode(doc, 'div', 'proc-action-error ptv-rejected', refusalSentence(refused, slug))
         refusal.setAttribute('data-proc-rejected', refused.id)
         refusal.setAttribute('role', 'alert')
         box.appendChild(refusal)
@@ -44107,10 +44193,12 @@ if (typeof window !== 'undefined') {
       }
 
       if (isSystemStep(step)) {
-        box.appendChild(makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE))
+        box.appendChild(
+          makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : '')),
+        )
         var hint = makeNode(doc, 'details', 'proc-agent-hint')
         hint.setAttribute('data-proc-agent-hint', '')
-        hint.appendChild(makeNode(doc, 'summary', null, 'Copy instruction for the agent'))
+        hint.appendChild(makeNode(doc, 'summary', null, AGENT_INSTRUCTION_SUMMARY))
         var ref = JSON.stringify({ run: run.id })
         var instruction =
           'Next action (agent): procedure_state ' +
@@ -44298,7 +44386,11 @@ if (typeof window !== 'undefined') {
       // A human step that hands its work to another procedure leads with running it: "Mark as
       // done" is the way out once that run exists, so it waits second until then.
       var callCta = completes && !choices.length ? calledRunButton(step, slug, err) : null
+      // Once the run is asked for, the request is a draft the agent has not read: say so, and
+      // keep "Mark as done" second until the run exists.
+      var callAsked = completes && !choices.length && !callCta ? requestedCallOn(step, slug) : null
       if (callCta) primary.appendChild(callCta)
+      if (callAsked) actionsBox.appendChild(callAsked.note)
       if (completes && choices.length > 0) {
         choices.forEach(function (c) {
           var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
@@ -44316,9 +44408,10 @@ if (typeof window !== 'undefined') {
         var doneBtn = makeNode(
           doc,
           'button',
-          'proc-action proc-branch-choice' + (callCta ? ' proc-action-secondary' : ''),
+          'proc-action proc-branch-choice' + (callCta || callAsked ? ' proc-action-secondary' : ''),
           SHEET_ACTION_LABELS.complete,
         )
+        if (callAsked) doneBtn.title = callAsked.reason
         doneBtn.type = 'button'
         doneBtn.setAttribute('data-proc-action', 'complete')
         doneBtn.addEventListener('click', function () {
@@ -44397,6 +44490,37 @@ if (typeof window !== 'undefined') {
       box.appendChild(actionsBox)
       panel.appendChild(box)
       return !!fillsCtl
+    }
+
+    /**
+     * The note for a human step whose called run was asked for and not yet imported: a
+     * `run_start` draft names this step as its caller and no run of it is in the payload.
+     * `{ note, reason }`, or null when nothing is waiting.
+     */
+    function requestedCallOn(step, slug) {
+      if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
+      var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
+      if (!called) return null
+      var address = String(run.id) + '@' + slug
+      if (runsCalledFrom(model, run.id, slug).length) return null
+      var asked = allDrafts().some(function (d) {
+        return d && d.kind === 'run_start' && d.caller === address
+      })
+      if (!asked) return null
+      var procEl = findElementForProcedure(model, called)
+      var name = (procEl && procEl.name) || called.title || step.call
+      var reason = 'Waiting for the requested run of ' + name + ': send the request first.'
+      var note = makeNode(
+        doc,
+        'div',
+        'proc-action-waiting',
+        'Run requested: ' +
+          name +
+          '. Press Copy in the top bar to send it. Mark as done waits until that run exists.',
+      )
+      note.setAttribute('data-proc-call-requested', called.file)
+      note.setAttribute('aria-live', 'polite')
+      return { note: note, reason: reason }
     }
 
     /**
@@ -44685,7 +44809,7 @@ if (typeof window !== 'undefined') {
         )
       }
       if (state && state.paused) {
-        target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Run is paused.'))
+        target.appendChild(makeNode(doc, 'div', 'ptv-alert', pausedSentence()))
       }
       if (state && state.blockedBy) {
         target.appendChild(makeNode(doc, 'div', 'ptv-alert', 'Blocked: ' + state.blockedBy))
@@ -44747,6 +44871,11 @@ if (typeof window !== 'undefined') {
           },
         }),
       )
+    }
+
+    function pausedSentence() {
+      var why = pauseReasonOfRun()
+      return why ? 'Run is paused: ' + why + '.' : 'Run is paused.'
     }
 
     function openParentProcedure() {
