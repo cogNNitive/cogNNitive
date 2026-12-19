@@ -1664,9 +1664,12 @@ function inlineListOf(value) {
  * an entry with a null graph and no state, so it is listed, never dropped. Runs are the
  * `runs` instance models of the domaiNN, ordered by id.
  *
+ * A paused run carries who paused it, when and why (`state.pause`), read from the change log
+ * the same way `procedure_state` reads it; without `changesets` the pause is null.
+ *
  * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
  *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
- *   helper: any, compare: (a: string, b: string) => number }} input
+ *   helper: any, compare: (a: string, b: string) => number, changesets?: any[] }} input
  */
 export function collectProcedureRuns({
   root,
@@ -1675,7 +1678,15 @@ export function collectProcedureRuns({
   wholeDomain,
   helper,
   compare,
+  changesets,
 }) {
+  const pauseLog =
+    Array.isArray(changesets) &&
+    changesets.length > 0 &&
+    typeof helper.buildChangeLogFromChangesets === 'function' &&
+    typeof helper.runPauseOf === 'function'
+      ? helper.buildChangeLogFromChangesets(changesets)
+      : null
   const relOf = (m) => relative(root, m.filePath).replace(/\\/g, '/')
   const blueprintOf = (m) => coreBlueprintOf(helper.parentSpecNameOf(m.fm))
   const entries = new Map()
@@ -1716,6 +1727,10 @@ export function collectProcedureRuns({
     .map((r) => ({ ...r, id: r.file.split('/').slice(-2, -1)[0] || r.file }))
     .sort((a, b) => compare(a.id, b.id))
   for (const { file, record, id } of runs) {
+    if (pauseLog && record.state === 'paused') {
+      const pause = helper.runPauseOf(pauseLog.all, id)
+      if (pause) record.pause = pause
+    }
     let entry = entries.get(record.procedure)
     if (!entry) {
       if (!wholeDomain) continue
@@ -3884,6 +3899,7 @@ export async function writeConsole(opts = {}) {
     wholeDomain,
     helper: payloadHelper,
     compare: viewsLib.compareCodeUnits,
+    changesets,
   })
   // The whole ledger, not `payloadChangesets`: a console that omits its Changes tab for size
   // still shows when a run started.
