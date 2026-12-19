@@ -193,6 +193,15 @@ describe('the return message of a finished called run', () => {
     expect(s.handoff_message).toContain('focus=inv&')
   })
 
+  it('names the calling procedure and step title before the raw id', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    const s = await finishedChild('invoice-intake', 'inv-intake', 'admin-invoice-intake')
+    const message = s.handoff_message ?? ''
+    expect(message).toContain('called by **Process Supplier Invoice › Intake invoice**')
+    // The address stays beside the names for whoever needs it, after them.
+    expect(message.indexOf('Intake invoice')).toBeLessThan(message.indexOf('inv@invoice-intake'))
+  })
+
   it('tells the agent to complete an agent step itself', SLOW, async () => {
     await toAgentCallStep()
     const s = await finishedChild('invoice-check', 'inv-recon', 'admin-invoice-reconcile')

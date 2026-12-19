@@ -48,7 +48,7 @@ output_status:: expected
 tool:: @nn-mcp
 executor:: agent
 
-Run render_template with this run and this step, and read the rendered file back.
+Run render_template with this run and this step, and read the rendered file back. The template comes from the run's `template` parameter, an external input the tool reads directly.
 Every placeholder resolves from the instance fields, so a missing name refuses the render before anything is written.
 
 # NN Tools
@@ -64,12 +64,6 @@ scope:: internal
 The cogNNitive MCP server: render_template renders the run instance with its template.
 
 # NN Artifact
-
-## NN Artifact: Template Element
-slug:: template-element
-kind:: element
-at:: {template}
-The Template element the run renders.
 
 ## NN Artifact: Instance Element
 slug:: instance-element

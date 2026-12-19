@@ -24,7 +24,7 @@ import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.
 import type { RegenerateOptions } from './console-regeneration.js'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
-import { fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'
+import { describeRun, fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { isHandoffChoice } from './run-handoff.js'
 import { checkHandoff, recordHandoff } from './run-handoff-record.js'
@@ -108,6 +108,12 @@ export interface RunStartReport {
   already_started?: true
   code?: string
   detail?: string
+  /** Whose turn it is once the import is done (a run just started and its requests consumed). */
+  turn?: 'person' | 'agent'
+  /** The step that turn is on, by its title. */
+  step?: string
+  /** The console link that opens that step. */
+  console_url?: string
 }
 
 /** A completed run's final handoff, as a saved console asks for it. */
@@ -783,6 +789,7 @@ export async function importConsole(
   const started: RunStartReport[] = []
   const handed: HandoffReport[] = []
   const readyToFinish: string[] = []
+  const openAfterFields: string[] = []
   const outcome = await applyWithConsole(
     root,
     async () => {
@@ -875,6 +882,7 @@ export async function importConsole(
         }
         readyToFinish.push(...(await runsReadyToFinish(root, requests)))
       }
+      openAfterFields.push(...(await stepsLeftOpenAfterFields(root, changeDrafts, requests)))
       for (const r of runStarts.filter((item) => !item.run || !provisionalRuns.has(item.run)))
         await startRequestedRun(r)
       for (const dup of duplicateStarts) {
@@ -909,6 +917,7 @@ export async function importConsole(
   const earlierFailure = refreshFailureWarning(root)
   const consoleWarning = scheduleWarning ?? earlierFailure
   const consolePath = join(root, consoleOutputPath('domain'))
+  await sayWhoseTurn(root, started)
   const lines = [
     changeset
       ? `The console changes were applied: ${changeset}.`
@@ -919,9 +928,10 @@ export async function importConsole(
       s.ok
         ? s.already_started
           ? `Run ${s.run} of "${s.procedure}" was already started by an earlier import.`
-          : `Run ${s.run} of "${s.procedure}" started.`
+          : `Run ${s.run} of "${s.procedure}" started.${turnSentence(s)}`
         : `Run of "${s.procedure}" not started: ${s.code}.`,
     ),
+    ...openAfterFields,
     ...readyToFinish.map(
       (r) =>
         `Run ${r} reached its end: record procedure_record action=finish outcome=completed, then its person can choose the handoff in the regenerated console.`,
@@ -1153,6 +1163,72 @@ async function runsReadyToFinish(root: string, requests: ConsumedRequest[]): Pro
     if (folded.ok && folded.folded.state.canComplete) ready.push(run)
   }
   return ready
+}
+
+/**
+ * Whose turn a run just started is on, once the import consumed its requests: the person's or the
+ * agent's, on which step, with the console link that opens it. Written onto the report, so the
+ * notice and `runs_started` say the same.
+ */
+async function sayWhoseTurn(root: string, started: RunStartReport[]): Promise<void> {
+  for (const s of started) {
+    if (!s.ok || s.already_started || !s.run) continue
+    const read = await readRun(root, s.run)
+    if (!read.ok || read.run.closed) continue
+    const folded = await foldStoredRun(root, read.run)
+    if (!folded.ok) continue
+    const view = await describeRun(folded.folded)
+    const step = view.step
+    if (!step) continue
+    s.turn = step['executor'] === 'human' ? 'person' : 'agent'
+    s.step = String(step['name'])
+    s.console_url = view.console_url
+  }
+}
+
+const turnSentence = (s: RunStartReport): string =>
+  s.turn === undefined
+    ? ''
+    : s.turn === 'person'
+      ? ` It is the person's turn: "${s.step}". Open it in the console: ${s.console_url}`
+      : ` It is the agent's turn: "${s.step}". Read it with procedure_state and record it with procedure_record; the person can follow it here: ${s.console_url}`
+
+/**
+ * A saved console that carried the fields a person's step fills but no request to complete the
+ * step leaves the step open: the fields are saved, the completion was never asked for (a request a
+ * paste held back is not remembered, so the saved file has to carry it). The notice says so, so the
+ * person is not left waiting on a step that is still theirs.
+ */
+async function stepsLeftOpenAfterFields(
+  root: string,
+  drafts: Json[],
+  consumed: ConsumedRequest[],
+): Promise<string[]> {
+  const runs = new Set<string>()
+  for (const d of drafts) {
+    if (isStepRequest(d)) continue
+    const id = text(d['knowledge_id']) ?? text(d['element_id'])?.split('@')[0]
+    if (id) runs.add(id)
+  }
+  const lines: string[] = []
+  for (const run of runs) {
+    if (consumed.some((r) => r.run === run)) continue
+    const read = await readRun(root, run)
+    if (!read.ok || read.run.closed) continue
+    const folded = await foldStoredRun(root, read.run)
+    if (!folded.ok) continue
+    const step = folded.folded.state.currentStep
+    const def = step ? folded.folded.graph.steps[step] : undefined
+    if (!step || !def || def.executor !== 'human') continue
+    const fills = await stepFills(folded.folded, step)
+    if (fills.length === 0 || fills.some((f) => !f.filled)) continue
+    const queue = await procedurePending(root, { run })
+    if (queue.ok && queue.requests.some((r) => r.status === 'pending' && r.step === step)) continue
+    lines.push(
+      `Run ${run}: step "${def.name}" now has all its fields, but it is not completed, because no request to complete it came with this import. The person presses Mark as done in the console and saves it again.`,
+    )
+  }
+  return lines
 }
 
 /** Consumes one request through procedure_record and reads back what became of it. */
