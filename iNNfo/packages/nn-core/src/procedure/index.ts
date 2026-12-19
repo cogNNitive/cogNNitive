@@ -9,6 +9,8 @@ export {
 } from './graph.js'
 export { procedureDocumentDiagnostics } from './document.js'
 export { foldRun } from './fold.js'
+export { currentInputRevsOf, elementLiveRev, externalInputRevOf } from './current-revs.js'
+export type { InputRevSources } from './current-revs.js'
 export { runModelOf, findRetiredRunFields, findRetiredModelFields } from './run.js'
 export type { LegacyFieldCode, LegacyFieldFinding } from './run.js'
 export { runAttemptsOf } from './attempts.js'
