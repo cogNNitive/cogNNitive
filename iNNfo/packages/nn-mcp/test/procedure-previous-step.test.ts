@@ -121,6 +121,27 @@ describe('step.previous over the TestLab invoice scenario', () => {
     expect(s.step).not.toHaveProperty('previous')
   })
 
+  it(
+    'names the outcome of a call step that also decided (invoice-approval -> invoice-close)',
+    SLOW,
+    async () => {
+      ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+      ok(await procedureRecord(root, { run: 'inv', action: 'complete' })) // invoice-intake
+      ok(await procedureRecord(root, { run: 'inv', action: 'complete', outcome: 'credit' }))
+      ok(await procedureRecord(root, { run: 'inv', action: 'complete' })) // invoice-check
+      ok(await procedureRecord(root, { run: 'inv', action: 'complete', outcome: 'reject' }))
+      const s = await stateOf('inv')
+      expect(s.step?.slug).toBe('invoice-close')
+      expect(s.step?.previous).toMatchObject({
+        step: 'invoice-approval',
+        outcome: 'reject',
+        completed_by: 'human',
+        summary: 'Previous step invoice-approval: reject',
+      })
+      expect(s.step?.previous?.completed_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    },
+  )
+
   it('still names the previous step of the step that calls', SLOW, async () => {
     ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
     ok(await procedureRecord(root, { run: 'inv', action: 'start' }))

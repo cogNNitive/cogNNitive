@@ -203,6 +203,30 @@ describe('a paste that skips the fields a step completes', SLOW, () => {
     expect(state.state.artifacts['profile']).toMatchObject({ status: 'validated', step: 'ask' })
   })
 
+  it('says the step stays open when the saved file carries the fields but not the request', async () => {
+    const seq = await startIntake()
+    await writeFile(join(root, 'domaiNN_console.html'), await exportConsole(root), 'utf-8')
+    const text = pastedChangeset([
+      fillChange,
+      pastedStepRequest('fb-002', 'q-001', { action: 'complete', step: 'ask', base_seq: seq }),
+    ])
+    const held = ok(await importConsole(root, { changeset: text, apply: true, consume: true }))
+    expect(held['held_requests']).toHaveLength(1)
+
+    // The runner kept nothing of the held request: a saved console without it applies the fields only.
+    const file = await savedConsole([fillDraft])
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res.requests).toEqual([])
+    const state = ok(await procedureState(root, { run: 'i1' }))
+    expect(state.state.currentStep).toBe('ask')
+    expect(state.state.steps['ask']).not.toMatchObject({ status: 'done' })
+    const notice = (res['next_steps'] as { notice: string }).notice
+    expect(notice).toContain('all its fields')
+    expect(notice).toContain('not completed')
+    expect(notice).toContain('Mark as done')
+    ok(await procedurePending(root, { run: 'i1' }))
+  })
+
   it('applies a paste whose requests need no fills exactly as before', async () => {
     ok(await procedureStart(root, { procedure: 'review', params: { doc: 'spec' }, run: 'r1' }))
     ok(await procedureRecord(root, { run: 'r1', action: 'start' }))

@@ -587,7 +587,10 @@ describe('import_console', SLOW, () => {
     const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
     expect(res.next_steps.notice).toContain('q-001')
     expect(res.next_steps.notice).toContain('stale')
-    expect(res.next_steps.notice).toContain('moved to status "done"')
+    expect(res.next_steps.notice).toContain(
+      'is done now, so this complete request no longer applies',
+    )
+    expect(res.next_steps.notice).not.toContain('moved to status')
   })
 
   it('says the run is paused, and who paused it, when that rejected a request', async () => {

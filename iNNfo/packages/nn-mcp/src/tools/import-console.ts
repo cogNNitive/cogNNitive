@@ -783,6 +783,7 @@ export async function importConsole(
   const started: RunStartReport[] = []
   const handed: HandoffReport[] = []
   const readyToFinish: string[] = []
+  const openAfterFields: string[] = []
   const outcome = await applyWithConsole(
     root,
     async () => {
@@ -875,6 +876,7 @@ export async function importConsole(
         }
         readyToFinish.push(...(await runsReadyToFinish(root, requests)))
       }
+      openAfterFields.push(...(await stepsLeftOpenAfterFields(root, changeDrafts, requests)))
       for (const r of runStarts.filter((item) => !item.run || !provisionalRuns.has(item.run)))
         await startRequestedRun(r)
       for (const dup of duplicateStarts) {
@@ -922,6 +924,7 @@ export async function importConsole(
           : `Run ${s.run} of "${s.procedure}" started.`
         : `Run of "${s.procedure}" not started: ${s.code}.`,
     ),
+    ...openAfterFields,
     ...readyToFinish.map(
       (r) =>
         `Run ${r} reached its end: record procedure_record action=finish outcome=completed, then its person can choose the handoff in the regenerated console.`,
@@ -1153,6 +1156,44 @@ async function runsReadyToFinish(root: string, requests: ConsumedRequest[]): Pro
     if (folded.ok && folded.folded.state.canComplete) ready.push(run)
   }
   return ready
+}
+
+/**
+ * A saved console that carried the fields a person's step fills but no request to complete the
+ * step leaves the step open: the fields are saved, the completion was never asked for (a request a
+ * paste held back is not remembered, so the saved file has to carry it). The notice says so, so the
+ * person is not left waiting on a step that is still theirs.
+ */
+async function stepsLeftOpenAfterFields(
+  root: string,
+  drafts: Json[],
+  consumed: ConsumedRequest[],
+): Promise<string[]> {
+  const runs = new Set<string>()
+  for (const d of drafts) {
+    if (isStepRequest(d)) continue
+    const id = text(d['knowledge_id']) ?? text(d['element_id'])?.split('@')[0]
+    if (id) runs.add(id)
+  }
+  const lines: string[] = []
+  for (const run of runs) {
+    if (consumed.some((r) => r.run === run)) continue
+    const read = await readRun(root, run)
+    if (!read.ok || read.run.closed) continue
+    const folded = await foldStoredRun(root, read.run)
+    if (!folded.ok) continue
+    const step = folded.folded.state.currentStep
+    const def = step ? folded.folded.graph.steps[step] : undefined
+    if (!step || !def || def.executor !== 'human') continue
+    const fills = await stepFills(folded.folded, step)
+    if (fills.length === 0 || fills.some((f) => !f.filled)) continue
+    const queue = await procedurePending(root, { run })
+    if (queue.ok && queue.requests.some((r) => r.status === 'pending' && r.step === step)) continue
+    lines.push(
+      `Run ${run}: step "${def.name}" now has all its fields, but it is not completed, because no request to complete it came with this import. The person presses Mark as done in the console and saves it again.`,
+    )
+  }
+  return lines
 }
 
 /** Consumes one request through procedure_record and reads back what became of it. */

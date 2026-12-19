@@ -25,6 +25,15 @@ export interface ReturnToCallerInput {
   callerUrl: string
   /** Who performs the calling step; it decides whom the message addresses. */
   callerExecutor?: string
+  /** The calling step's title and its procedure's name: what a person calls it. */
+  callerStepName?: string
+  callerProcedureName?: string
+}
+
+/** The caller as a person reads it: procedure and step title first, the raw address after. */
+function callerLabel(input: ReturnToCallerInput): string {
+  const named = [input.callerProcedureName, input.callerStepName].filter(Boolean).join(' › ')
+  return named ? `**${named}** (\`${input.caller}\`)` : `**${input.caller}**`
 }
 
 /**
@@ -38,13 +47,13 @@ export function returnToCallerMessage(input: ReturnToCallerInput): string {
     return [
       input.banner,
       '',
-      `This run was called by **${input.caller}** and is complete. That step is an agent's: complete it now with \`procedure_record\` (run \`${callerRun}\`, step \`${callerStep}\`, action \`complete\`); there is nothing for the person to do.`,
+      `This run was called by ${callerLabel(input)} and is complete. That step is an agent's: complete it now with \`procedure_record\` (run \`${callerRun}\`, step \`${callerStep}\`, action \`complete\`); there is nothing for the person to do.`,
     ].join('\n')
   }
   return [
     input.banner,
     '',
-    `This run was called by **${input.caller}** and is complete. Go back to that step:`,
+    `This run was called by ${callerLabel(input)} and is complete. Go back to that step:`,
     '',
     '```',
     input.callerUrl,

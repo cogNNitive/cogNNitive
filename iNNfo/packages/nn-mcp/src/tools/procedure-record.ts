@@ -455,6 +455,24 @@ async function decisionMismatchWarning(
   }
 }
 
+/**
+ * Why a request is stale, said to the person who made it: the step moved on after they asked, so
+ * the action no longer applies. The step is named by its title, never by a status code.
+ */
+function staleStepReason(step: string | null | undefined, status: string, action: string): string {
+  const now =
+    status === 'done'
+      ? 'done'
+      : status === 'active'
+        ? 'already started'
+        : status === 'waiting'
+          ? 'waiting'
+          : status === 'failed'
+            ? 'marked as failed'
+            : 'not started yet'
+  return `The step "${step ?? 'this step'}" is ${now} now, so this ${action} request no longer applies and nothing was recorded.`
+}
+
 async function reload(root: string, run: string): Promise<ProcedureStateResult | ToolError> {
   const read = await readRun(root, run)
   if (!read.ok) return read
@@ -1977,6 +1995,7 @@ export async function procedureRecord(
     const targetStep = request.step ?? folded.folded.state.currentStep
     const stepRow = targetStep ? read.run.steps[targetStep] : undefined
     const stepStatus = stepRow?.status ?? 'pending'
+    const stepName = (targetStep && folded.folded.graph.steps[targetStep]?.name) || targetStep
 
     let isStale = false
     let staleReason = ''
@@ -1995,7 +2014,7 @@ export async function procedureRecord(
         (stepStatus === 'active' || stepStatus === 'done')
       ) {
         isStale = true
-        staleReason = `Step "${targetStep}" moved to status "${stepStatus}" before the start request was consumed.`
+        staleReason = staleStepReason(stepName, stepStatus, 'start')
       } else if (
         targetStep &&
         (request.action === 'complete' || request.action === 'fail') &&
@@ -2003,10 +2022,10 @@ export async function procedureRecord(
         stepStatus !== 'waiting'
       ) {
         isStale = true
-        staleReason = `Step "${targetStep}" moved to status "${stepStatus}" before the ${request.action} request was consumed.`
+        staleReason = staleStepReason(stepName, stepStatus, request.action)
       } else if (targetStep && request.action === 'wait' && stepStatus !== 'active') {
         isStale = true
-        staleReason = `Step "${targetStep}" moved to status "${stepStatus}" before the wait request was consumed.`
+        staleReason = staleStepReason(stepName, stepStatus, 'wait')
       }
     }
 
