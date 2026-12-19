@@ -8,6 +8,7 @@ import {
 } from '@cognnitive/nn-core'
 import { isInsideRoot } from './path-guard.js'
 import { findKnowledgeFile } from './spec.js'
+import { resolveQualifiedCall, splitQualifiedCall } from './procedure-state.js'
 import { validateKnowledge } from './validate.js'
 
 export interface ValidateProcedureInput {
@@ -176,6 +177,21 @@ export async function validateProcedure(
     } else {
       warnings.push({ path: target, code: d.code, message: `${d.code}: ${d.detail}` })
     }
+  }
+
+  // A call into another package is checked against the packages this domaiNN installs.
+  for (const step of Object.values(graph.steps)) {
+    const q = step.call ? splitQualifiedCall(step.call) : null
+    if (!q || !step.call) continue
+    const resolved = await resolveQualifiedCall(rootDir, '.', q, step.call)
+    if (resolved.ok) continue
+    const code =
+      resolved.reason === 'package' ? 'CALL_PACKAGE_NOT_INSTALLED' : 'CALL_TARGET_NOT_FOUND'
+    errors.push({
+      path: `${relPath ?? 'procedure'}@${step.slug}`,
+      code,
+      message: `${code}: Step "${step.slug}" calls "${step.call}". ${resolved.detail}`,
+    })
   }
 
   const valid = errors.length === 0
