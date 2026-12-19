@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.125.1
+ * Version: 0.125.2
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -15696,6 +15696,7 @@ function validateFormatContent(content, fileName, expectedSpecVersion) {
       }
     }
   }
+  const onlySectionHeaders = totalMarkers === 0 && /^#\s+NN\s+\S/m.test(body);
   if (hasBody) {
     checks.push({
       id: "body-element-markers",
@@ -15703,7 +15704,7 @@ function validateFormatContent(content, fileName, expectedSpecVersion) {
       description: "Elements must use `## NN ConceptName: Element` headings",
       category: "body",
       severity: "error",
-      passed: suspectLines.length === 0 && totalMarkers > 0,
+      passed: suspectLines.length === 0 && (totalMarkers > 0 || onlySectionHeaders),
       message: suspectLines.length > 0 ? `${suspectLines.length} bullet(s) look like elements but must use ## NN headings:
 ${suspectLines.slice(0, 3).join("\n")}` : totalMarkers === 0 ? "No NN element markers found" : void 0
     });
@@ -47913,42 +47914,16 @@ function scaffoldBodyFromSchema(schema, root, concept) {
       lines.push("");
       continue;
     }
-    if (isCompactConcept(c.name)) {
-      lines.push("");
-      continue;
-    }
     if (c.type === "text") {
       if (listConcepts.length === 0) {
-        const ex2 = exampleFor(c.name);
-        lines.push(`## NN ${c.name}: ${ex2}`);
-        lines.push(`slug:: ${slugify(ex2)}`);
+        const ex = exampleFor(c.name);
+        lines.push(`## NN ${c.name}: ${ex}`);
+        lines.push(`slug:: ${slugify(ex)}`);
       }
       lines.push(conceptTextPlaceholder(c.name), "");
       continue;
     }
-    if (root || c.writePolicy && c.writePolicy.policy !== "mutable") {
-      lines.push("");
-      continue;
-    }
-    const ex = exampleFor(c.name);
-    lines.push(`## NN ${c.name}: ${ex}`);
-    lines.push(`slug:: ${slugify(ex)}`);
     lines.push("");
-  }
-  for (const m of schema.matrices) {
-    if (root === void 0 && compactConcept !== void 0) {
-      const axis = (name) => name === void 0 || name.toLowerCase() === compactConcept;
-      if (!axis(m.source) || !axis(m.target)) continue;
-    }
-    const row = exampleFor(m.source);
-    const col = exampleFor(m.target);
-    lines.push(
-      `# NN matrices: ${m.name}`,
-      `| ${m.source ?? "Row"} \\ ${m.target ?? "Col"} | ${col} |`,
-      "| :--- | :---: |",
-      `| ${row} | - |`,
-      ""
-    );
   }
   return lines.join("\n").trimEnd() + "\n";
 }
