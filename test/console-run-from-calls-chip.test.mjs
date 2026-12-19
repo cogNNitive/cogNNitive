@@ -397,6 +397,39 @@ describe('the caller is derived from the page address when the chip click is not
     assert.equal(start.caller, 'sim2-calls@ask-review')
   })
 
+  // The links the runner hands out: `#navigator&focus=<run>&concept=Procedure Run&element=<run>@<run>&step=<step>`.
+  const LEGACY = (step) =>
+    `#navigator&focus=sim2-calls&concept=Procedure%20Run&element=sim2-calls%40sim2-calls&step=${step}`
+
+  it('from the procedure modal opened over the calling step by a legacy runner link', () => {
+    const start = runCallee(LEGACY('ask-review'))
+    assert.ok(start, 'a run_start was proposed')
+    assert.equal(start.caller, 'sim2-calls@ask-review')
+  })
+
+  it('after a reload of the called page that carries a legacy from=', () => {
+    const start = runCallee(
+      `#callee@callee-procedure?from=${encodeURIComponent(LEGACY('ask-review'))}`,
+    )
+    assert.ok(start, 'a run_start was proposed')
+    assert.equal(start.caller, 'sim2-calls@ask-review')
+  })
+
+  it('a legacy link carrying only focus= still names the run', () => {
+    const start = runCallee('#navigator&focus=sim2-calls&step=ask-review')
+    assert.equal(start.caller, 'sim2-calls@ask-review')
+  })
+
+  it('a legacy link naming a step that does not call this procedure names no caller', () => {
+    assert.equal(runCallee(LEGACY('other-step')).caller, undefined)
+  })
+
+  it('a legacy link naming a run that is not in the payload names no caller', () => {
+    const ghost =
+      '#navigator&focus=ghost-9&concept=Procedure%20Run&element=ghost-9%40ghost-9&step=ask-review'
+    assert.equal(runCallee(ghost).caller, undefined)
+  })
+
   it('names no caller when the step in the address does not call this procedure', () => {
     const wrong = encodeURIComponent('#sim2-calls@sim2-calls?step=other-step')
     assert.equal(runCallee(`#callee@callee-procedure?from=${wrong}`).caller, undefined)
