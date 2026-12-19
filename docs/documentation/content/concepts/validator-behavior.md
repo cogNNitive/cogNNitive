@@ -36,7 +36,7 @@ Every diagnostic is routed to a bucket by its severity:
 | Severity | Effect | Examples |
 |---|---|---|
 | `error` | The document is invalid. | `MARKERS_REMOVED`, `DUPLICATE_SLUG`, `RESERVED_CONCEPT_NAME`, `L3_SCHEMA_COMPONENTS`, `INVALID_NESTED_CONCEPT`, `AMBIGUOUS_ELEMENT_NAME`, `QU_NOT_PROVENANCE`, `PLACEMENT_MISMATCH`, `DUPLICATE_MODEL_ID`, `BLUEPRINT_VERSION_SKEW` |
-| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `TEMPLATE_CACHE_STALE`, `NN_NAME_INVARIANT`, and undeclared properties on L2 metaschema checks or explicit `nn-update` checks (below) |
+| `warning` | Reported, but does not affect validity. | `UNFROZEN_MODEL`, `PARENT_CONCEPT_GUIDANCE_INCOMPLETE`, `NN_NAME_INVARIANT`, and undeclared properties on L2 metaschema checks or explicit `nn-update` checks (below) |
 | `info` | An informational notice, reported but never blocking. | `BOM_WARNING` (a byte-order mark was stripped before parsing), `EXTENSION_FIELD_REDUNDANT` (an upstream bluepriNNt now declares the same canonical field as a local Concept Extension) |
 
 A document is valid when it has **no errors**. Warnings and informational notices are
@@ -68,7 +68,7 @@ A diagnostic carries a stable `code`, a `path` into the document, a human-readab
 | References | `AMBIGUOUS_ELEMENT_NAME`, `SUBMODEL_NOT_FOUND`, `SUBMODEL_TEMPLATE_MISMATCH`, `ADDRESS_MALFORMED`, `ADDRESS_NOT_CANONICAL`, `REF_MODEL_NOT_FOUND`, `REF_ELEMENT_NOT_FOUND` |
 | Layout and identity | `PLACEMENT_MISMATCH`, `INSTANCE_NAME_MISMATCH`, `INSTANCE_SLUG_MISMATCH`, `CONTAINER_MISSING`, `DUPLICATE_MODEL_ID`, `DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL`, `MIXED_INSTANCE_MODEL`, `MODEL_UNADDRESSABLE`, `RESERVED_MODEL_ID`, `MODEL_ID_INVALID`, `INSTANCE_SHADOWS_ELEMENT_ASSETS`, `BLUEPRINT_VERSION_SKEW` |
 | Citations | `KU_DANGLING_FILE`, `KU_UNKNOWN_SLUG`, `KU_UNKNOWN_ROW`, `KU_UNKNOWN_POINTER`, `KU_BINARY_TARGET`, `KU_EXCLUDED_PATH`, `QU_NOT_PROVENANCE`, `MODEL_CITED_BY_PATH`, `NN_DOCUMENT_CITED_BY_HEADING` |
-| Freshness | `TEMPLATE_CACHE_STALE`, `BOM_WARNING` |
+| Encoding | `BOM_WARNING` |
 
 The full set is produced by the validator; treat this table as a map of the areas, not an
 exhaustive list. See [Validator behavior](../how-to/validate-domain.md) in practice, and

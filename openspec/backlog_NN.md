@@ -464,10 +464,10 @@ note:: The six docs items captured 2026-12-08 were the only open items with no b
 ## NN Batch: b11-openspec-hygiene
 order:: 70
 lane:: light
-items:: openspec-change-folder-retention
+items::
 risk:: L
-state:: planned
-note:: Three folders sit in openspec/changes/ with a delta spec and no code behind them. concept-extension (10 requirements) shipped in PR #1397 and its folder never moved to archive/; blueprint-publish (7) and package-generate-publish (5) describe behaviour that already ships -- cmdGenerate at scripts/lib/skills-commands.js:1882, cmdPublish at :1921 -- and were never archived either, so the folders read as work in progress when they are records. The change this batch makes is process, not product: archiving touches no runtime code. Verify each folder against main before moving it; a delta whose requirement the code does not meet stays where it is and is reported, never archived to make the directory look tidy. Decide in the same pass whether generate and publish are one archived change or two.
+state:: done
+note:: Closed 2026-12-19 (issue #1700). The 21 shipped change deltas were verified against origin/main (merged PR or the named code) and moved with git mv to openspec/changes/archive/2026-12-19-<slug>/, listed in archive/INDEX.md; none failed verification, so none stayed behind. generate and publish are archived as two changes: they are separate folders (package-generate-publish, blueprint-publish) with separate requirements, and each maps to its own code path (cmdGenerate and cmdPublish). The batch touched no runtime code.
 
 
 # NN Item

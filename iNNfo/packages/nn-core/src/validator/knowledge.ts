@@ -12,7 +12,6 @@ import { Diagnostics } from '../diagnostics.js'
 import { validateReferences, validateElementFieldReferences } from './references.js'
 import type { SubmodelResolver } from './references.js'
 import { validateTaxonomyHierarchy } from './hierarchy.js'
-import { computeSha256 } from './crypto.js'
 import {
   checkFrontmatterInvariants,
   checkBlueprintDocumentation,
@@ -36,17 +35,6 @@ export interface ValidateKnowledgeOptions {
    * would strand data (`nn-update`).
    */
   unknownProperty?: 'warning' | 'ignore'
-  checkFreshness?: boolean
-  remoteContent?: string | null
-  canonicalUrl?: string
-  fetchRemoteBlueprint?: (url: string) => Promise<string | null> | string | null
-  freshness?: {
-    verdict: 'fresh' | 'stale' | 'unknown'
-    url?: string
-    name?: string
-    localHash?: string
-    remoteHash?: string
-  } | null
 }
 
 /**
@@ -54,22 +42,12 @@ export interface ValidateKnowledgeOptions {
  * preserved so informational notices stay distinguishable downstream; they
  * never affect validity because they live outside the errors bucket.
  */
-export function reportCheckFromWarning(w: ValidationError, templateName?: string): ValidationCheck {
+export function reportCheckFromWarning(w: ValidationError): ValidationCheck {
   return {
-    id:
-      w.code === 'TEMPLATE_CACHE_STALE'
-        ? `template-freshness-${templateName ?? 'spec'}`
-        : w.code || w.path || 'warning',
-    label:
-      w.code === 'TEMPLATE_CACHE_STALE'
-        ? 'Template Cache Freshness'
-        : w.path || 'Validation warning',
-    description:
-      w.code === 'TEMPLATE_CACHE_STALE'
-        ? 'Verifies that local cached template in specs/ matches canonical remote upstream.'
-        : w.message,
-    category: (w.code === 'TEMPLATE_CACHE_STALE' ? 'governance' : 'convention') as
-      'governance' | 'convention',
+    id: w.code || w.path || 'warning',
+    label: w.path || 'Validation warning',
+    description: w.message,
+    category: 'convention',
     severity: w.severity === 'info' ? 'info' : 'warning',
     passed: false,
     message: w.message,
@@ -79,17 +57,16 @@ export function reportCheckFromWarning(w: ValidationError, templateName?: string
   }
 }
 
-function buildReportMetadata(
-  res: { valid: boolean; errors: any[]; warnings: any[] },
-  templateName?: string,
-): { checks: ValidationCheck[]; summary: ValidationSummary } {
+function buildReportMetadata(res: { valid: boolean; errors: any[]; warnings: any[] }): {
+  checks: ValidationCheck[]
+  summary: ValidationSummary
+} {
   const checks: ValidationCheck[] = [
     ...res.errors.map((e) => ({
       id: e.code || e.path || 'error',
       label: e.path || 'Validation error',
       description: e.message,
-      category: (e.code === 'TEMPLATE_CACHE_STALE' ? 'governance' : 'convention') as
-        'governance' | 'convention',
+      category: 'convention' as const,
       severity: 'error' as const,
       passed: false,
       message: e.message,
@@ -97,7 +74,7 @@ function buildReportMetadata(
       promptHint: e.promptHint,
       meta: e.meta,
     })),
-    ...res.warnings.map((w) => reportCheckFromWarning(w, templateName)),
+    ...res.warnings.map(reportCheckFromWarning),
   ]
   return {
     checks,
@@ -199,74 +176,7 @@ export function validateKnowledge(
     d.add(diag)
   }
 
-  // Template freshness diagnostic (governance)
-  if (opts.checkFreshness) {
-    const parentRef = model.frontmatter?.parent_spec
-    const canonicalUrl =
-      opts.canonicalUrl ||
-      (typeof parentRef === 'object' && parentRef ? parentRef.url : undefined) ||
-      ''
-    const templateName =
-      (typeof parentRef === 'object' && parentRef ? parentRef.name : undefined) ||
-      template.name ||
-      'template'
-
-    let isStale = false
-    let localHash = ''
-    let remoteHash = ''
-
-    if (opts.freshness) {
-      if (opts.freshness.verdict === 'stale') {
-        isStale = true
-        localHash = opts.freshness.localHash || ''
-        remoteHash = opts.freshness.remoteHash || ''
-      }
-    } else if (opts.remoteContent !== undefined) {
-      if (opts.remoteContent !== null) {
-        localHash = computeSha256(template.rawContent || '')
-        remoteHash = computeSha256(opts.remoteContent)
-        if (localHash !== remoteHash) {
-          isStale = true
-        }
-      }
-    } else if (opts.fetchRemoteBlueprint && canonicalUrl) {
-      try {
-        const fetched = opts.fetchRemoteBlueprint(canonicalUrl)
-        if (typeof fetched === 'string') {
-          localHash = computeSha256(template.rawContent || '')
-          remoteHash = computeSha256(fetched)
-          if (localHash !== remoteHash) {
-            isStale = true
-          }
-        }
-      } catch (err) {
-        /* v8 ignore start */
-        // swallow deliberately: offline / unreachable network falls back
-        // gracefully without failing validation (freshness is advisory).
-        console.warn(`[validator] Remote template freshness check skipped: ${err}`)
-        /* v8 ignore stop */
-      }
-    }
-
-    if (isStale) {
-      d.warn(
-        'parent_spec',
-        `Cached template specs/bluepriNNts/${templateName}_NN.md differs from canonical remote upstream.`,
-        {
-          code: 'TEMPLATE_CACHE_STALE',
-          promptHint: `Update the template under specs/ with the canonical remote version "${canonicalUrl}" and re-validate the model.`,
-          meta: {
-            canonicalUrl,
-            localHash,
-            remoteHash,
-            templateName,
-          },
-        },
-      )
-    }
-  }
-
   const res = d.result()
-  const { checks, summary } = buildReportMetadata(res, template.name)
+  const { checks, summary } = buildReportMetadata(res)
   return { ...res, checks, summary }
 }

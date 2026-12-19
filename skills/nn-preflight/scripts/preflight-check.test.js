@@ -1354,6 +1354,125 @@ agent-bootstrap:
     }
   }
 
+  // Test 22b: a missing include is reported as unresolved for every url form, never as cyclic (#1713)
+  {
+    const cases = [
+      {
+        label: 'url ending in child/spec_NN.md',
+        url: 'https://example.invalid/templates/child/spec_NN.md',
+      },
+      {
+        label: 'url ending in child_NN.md',
+        url: 'https://example.invalid/templates/child_NN.md',
+      },
+    ]
+    for (const c of cases) {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-tmpl-absent-url-'))
+      try {
+        const specsDir = path.join(tmpDir, 'specs')
+        fs.mkdirSync(specsDir, { recursive: true })
+        fs.writeFileSync(
+          path.join(specsDir, 'spec_NN.md'),
+          `---\nlevel: 2\nincludes:\n  - name: "child"\n    url: "${c.url}"\n---\n# NN index\n* [[MyConcept]]\n`,
+          'utf8',
+        )
+
+        const res = validateBlueprintCompositions({ workspaceDir: tmpDir })
+        const blocker = res.items.find((i) => i.status === 'blocker')
+        assert.strictEqual(res.blockerCount, 1, `${c.label}: expected one blocker`)
+        assert.ok(
+          blocker && blocker.detail.includes('Unresolved include'),
+          `${c.label}: missing include must be reported as unresolved, got: ${blocker && blocker.detail}`,
+        )
+        assert.ok(
+          !blocker.detail.includes('Cyclic include'),
+          `${c.label}: missing include must not be reported as cyclic`,
+        )
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true })
+      }
+    }
+    console.log(
+      '✔ validateBlueprintCompositions reports a missing url include as unresolved, not cyclic',
+    )
+  }
+
+  // Test 22c: a present child resolved through a url include passes; a real cycle is still cyclic
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-tmpl-present-cycle-'))
+    try {
+      const specsDir = path.join(tmpDir, 'specs')
+      const childDir = path.join(specsDir, 'child')
+      fs.mkdirSync(childDir, { recursive: true })
+      fs.writeFileSync(
+        path.join(specsDir, 'spec_NN.md'),
+        '---\nlevel: 2\nincludes:\n  - name: "child"\n    url: "https://example.invalid/templates/child/spec_NN.md"\n---\n# NN index\n* [[MyConcept]]\n',
+        'utf8',
+      )
+      fs.writeFileSync(
+        path.join(childDir, 'spec_NN.md'),
+        '---\nlevel: 2\n---\n# Child index\n* [[ChildConcept]]\n',
+        'utf8',
+      )
+
+      const okRes = validateBlueprintCompositions({ workspaceDir: tmpDir })
+      assert.strictEqual(okRes.blockerCount, 0, 'present child via url include must not block')
+
+      fs.writeFileSync(
+        path.join(specsDir, 'loop_a_NN.md'),
+        '---\nlevel: 2\nincludes:\n  - name: "loop_b_NN.md"\n---\n# A\n* [[AConcept]]\n',
+        'utf8',
+      )
+      fs.writeFileSync(
+        path.join(specsDir, 'loop_b_NN.md'),
+        '---\nlevel: 2\nincludes:\n  - name: "loop_a_NN.md"\n---\n# B\n* [[BConcept]]\n',
+        'utf8',
+      )
+      const cycRes = validateBlueprintCompositions({ workspaceDir: tmpDir })
+      const cycBlockers = cycRes.items.filter((i) => i.status === 'blocker')
+      assert.ok(
+        cycBlockers.some((i) => i.detail.includes('Cyclic include detected')),
+        'a genuine include cycle must still be reported as cyclic',
+      )
+      console.log(
+        '✔ validateBlueprintCompositions passes a present url-form child and still reports real cycles',
+      )
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
+  // Test 22d: matrix endpoints explained by an unresolved include are not reported again (#1713)
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-tmpl-cascade-'))
+    try {
+      const specsDir = path.join(tmpDir, 'specs')
+      fs.mkdirSync(specsDir, { recursive: true })
+      fs.writeFileSync(
+        path.join(specsDir, 'spec_NN.md'),
+        '---\nlevel: 2\nincludes:\n  - name: "child"\n    url: "https://example.invalid/templates/child/spec_NN.md"\n---\n# NN index\n* [[ExistingConcept]]\n\n## NN Matrix Definition: Cascade Matrix\nsource:: ChildConcept\ntarget:: ExistingConcept\n',
+        'utf8',
+      )
+
+      const res = validateBlueprintCompositions({ workspaceDir: tmpDir })
+      const blocker = res.items.find((i) => i.status === 'blocker')
+      assert.strictEqual(res.blockerCount, 1)
+      assert.ok(
+        blocker && blocker.detail.includes('Unresolved include "child"'),
+        `Blocker must name the unresolved include, got: ${blocker && blocker.detail}`,
+      )
+      assert.ok(
+        !blocker.detail.includes('Matrix'),
+        `Matrix cascade must not be reported when an unresolved include explains it, got: ${blocker.detail}`,
+      )
+      console.log(
+        '✔ validateBlueprintCompositions does not cascade matrix blockers from an unresolved include',
+      )
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
   // Test 23: CLI preflight exits 1 with ACTION_REQUIRED when composition blocker is present
   {
     const emptyManifest = `---

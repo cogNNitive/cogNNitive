@@ -365,9 +365,7 @@ describe('validate_knowledge and layout (distributed-storage S4a)', () => {
 
     // The misplaced model's own id: the file name is an instance name, so the
     // index addresses it by slug rather than by path.
-    const result = await validateKnowledge(rootDir, 'x/intro', undefined, undefined, false, {
-      checkFreshness: false,
-    })
+    const result = await validateKnowledge(rootDir, 'x/intro', undefined, undefined, false)
     const codes = [...result.errors, ...result.warnings].map((d) => d.code)
     expect(codes).toContain('PLACEMENT_MISMATCH')
     expect(codes).not.toContain('BLUEPRINT_VERSION_SKEW')
@@ -377,9 +375,7 @@ describe('validate_knowledge and layout (distributed-storage S4a)', () => {
     await write('shelves/x/assets/intro/intro_TestLab_NN.md', bookModel({ title: 'Intro' }))
     await write('shelves/x/assets/one/one_TestLab_NN.md', bookModelPinning('V_0-2-0', 'One'))
 
-    const result = await validateKnowledge(rootDir, 'x/intro', undefined, undefined, true, {
-      checkFreshness: false,
-    })
+    const result = await validateKnowledge(rootDir, 'x/intro', undefined, undefined, true)
     const skew = [...result.errors, ...result.warnings].filter(
       (d) => d.code === 'BLUEPRINT_VERSION_SKEW',
     )
@@ -397,9 +393,6 @@ describe('validate_knowledge and layout (distributed-storage S4a)', () => {
       undefined,
       undefined,
       false,
-      {
-        checkFreshness: false,
-      },
     )
     expect([...single.errors, ...single.warnings].map((d) => d.code)).not.toContain(
       'DUPLICATE_MODEL_ID',

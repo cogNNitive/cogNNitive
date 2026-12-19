@@ -151,7 +151,6 @@ export async function validateProcedure(
       rawContent,
       input.blueprint_url,
       false,
-      { checkFreshness: false },
     )
   } catch (err) {
     errors.push({

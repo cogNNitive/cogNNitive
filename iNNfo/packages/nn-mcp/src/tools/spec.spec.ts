@@ -774,8 +774,6 @@ describe('catalog-driven discovery and on-demand hydration', () => {
 
   afterEach(async () => {
     await rm(catRoot, { recursive: true, force: true })
-    delete process.env.COGNNITIVE_TOKEN
-    delete process.env.COGNNITIVE_CREDENTIALS
   })
 
   it('listBlueprints merges catalog availability, tier, access, when_to_use, and embedded_skills', async () => {

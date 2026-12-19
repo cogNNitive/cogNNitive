@@ -29,9 +29,18 @@ export {
 // as a raw file, so its elements carry no history. The exporter reports it.
 export { auditModelRecords, type RecordedModel } from '../changelog/audit.js'
 export { parseFrontmatter, parseKnowledge, parseYaml } from '../parser/index.js'
+export { isInsideRoot, isSafeRelativeId } from '../path-guard.js'
 // The procedure graph and run fold: the export folds each run of the domaiNN so the
 // console stepper shows real runs without a second implementation in the browser.
-export { foldRun, procedureGraph, runModelOf, runPauseOf } from '../procedure/index.js'
+export {
+  currentInputRevsOf,
+  elementLiveRev,
+  externalInputRevOf,
+  foldRun,
+  procedureGraph,
+  runModelOf,
+  runPauseOf,
+} from '../procedure/index.js'
 // The procedure scope chain: the exporter resolves each procedure's slot bindings
 // through the same core the runner reads, so the console never re-derives them.
 export {
