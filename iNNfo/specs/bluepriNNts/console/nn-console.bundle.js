@@ -37698,6 +37698,16 @@ if (typeof window !== 'undefined') {
     var openRef = function (target) {
       if (rt && typeof rt.renderRefDialog === 'function') rt.renderRefDialog(doc, target)
     }
+    // Inside a procedure view the step is selected in place; on the step's own page its
+    // transitions open the target step element instead of staying plain text.
+    var inProcedureView = !!(ctx.viewData && typeof ctx.viewData.onSelectStep === 'function')
+    var openStepElement = function (slug) {
+      var target = null
+      ;((model && model.elements) || []).forEach(function (cand) {
+        if (cand && cand.slug === slug && cand.modelFile === found.file && !target) target = cand
+      })
+      if (target) navigateToElementInConsole(doc, model, target)
+    }
     var drawn = renderStepDefinition({
       doc: doc,
       step: found.step,
@@ -37710,7 +37720,7 @@ if (typeof window !== 'undefined') {
       values: (ctx.viewData && ctx.viewData.values) || {},
       runState: ctx.viewData && ctx.viewData.runState,
       runId: ctx.viewData && ctx.viewData.runId,
-      onSelectStep: (ctx.viewData && ctx.viewData.onSelectStep) || null,
+      onSelectStep: inProcedureView ? ctx.viewData.onSelectStep : openStepElement,
       openArtifact: function (slug) {
         var artifact = artifactElementOf(model, found.file, slug)
         return artifact
@@ -37721,8 +37731,46 @@ if (typeof window !== 'undefined') {
       },
       prose: proseKit(doc, model, page.schema, openRef),
     })
+    if (!inProcedureView) {
+      var where = buildStepContext(doc, model, found, element)
+      if (where) ctx.container.appendChild(where)
+    }
     ctx.container.appendChild(drawn.node)
     return {}
+  }
+
+  /**
+   * "Step 2 of 14 in <Procedure>": where a step element sits in its procedure, with a link to
+   * the procedure. Null when the export holds no graph for the step's document.
+   */
+  function buildStepContext(doc, model, found, element) {
+    var entries = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    var entry = null
+    entries.forEach(function (cand) {
+      if (cand && cand.file === found.file && cand.graph && !entry) entry = cand
+    })
+    if (!entry) return null
+    var order = spineOrderOf(entry.graph)
+    var index = order.indexOf(element.slug)
+    if (index < 0) return null
+    var node = makeNode(doc, 'div', 'ptv-step-context')
+    node.appendChild(
+      makeNode(doc, 'span', 'ptv-step-context-pos', 'Step ' + (index + 1) + ' of ' + order.length + ' in '),
+    )
+    var procEl = findElementForProcedure(model, entry)
+    var label = procedureNameOf(model, entry)
+    if (procEl) {
+      var link = makeNode(doc, 'button', 'ptv-link-btn', label)
+      link.type = 'button'
+      link.setAttribute('data-step-context-procedure', '')
+      link.addEventListener('click', function () {
+        navigateToElementInConsole(doc, model, procEl)
+      })
+      node.appendChild(link)
+    } else {
+      node.appendChild(makeNode(doc, 'span', 'ptv-step-context-name', label))
+    }
+    return node
   }
 
   /**
@@ -42557,6 +42605,29 @@ if (typeof window !== 'undefined') {
     return null
   }
 
+  var SPINE_ACTOR_LABEL = { agent: 'Agent', human: 'Human', engine: 'System' }
+
+  /** The key to the diagram: who carries a step out, and the decision diamond. */
+  function buildSpineLegend(doc) {
+    var legend = makeNode(doc, 'div', 'ptv-legend')
+    legend.setAttribute('aria-label', 'Legend')
+    Object.keys(SPINE_ACTOR_LABEL).forEach(function (actor) {
+      var item = makeNode(doc, 'span', 'ptv-legend-item')
+      item.setAttribute('data-legend', actor)
+      var ico = makeNode(doc, 'span', 'ptv-ico ' + actor)
+      ico.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[actor], 14))
+      item.appendChild(ico)
+      item.appendChild(doc.createTextNode(SPINE_ACTOR_LABEL[actor]))
+      legend.appendChild(item)
+    })
+    var decision = makeNode(doc, 'span', 'ptv-legend-item')
+    decision.setAttribute('data-legend', 'decision')
+    decision.appendChild(makeNode(doc, 'span', 'ptv-legend-diamond', '\u25C7'))
+    decision.appendChild(doc.createTextNode('Decision'))
+    legend.appendChild(decision)
+    return legend
+  }
+
   function renderSpineWorkspace(opts) {
     var doc = opts.doc
     var host = (doc && doc.defaultView) || GLOBAL
@@ -42597,6 +42668,7 @@ if (typeof window !== 'undefined') {
       return card
     }
 
+    card.insertBefore(buildSpineLegend(doc), body)
     var lanes = spineLanesOf(graph, order)
     var walked = {}
     if (state && Array.isArray(state.path)) {
@@ -42921,7 +42993,7 @@ if (typeof window !== 'undefined') {
       return found
     }
 
-    function buildStepCard(el, badge) {
+    function buildStepCard(el) {
       var rt = (host && host.nnConsole) || GLOBAL.nnConsole
       var ui = (host && host.nnUI) || GLOBAL.nnUI
       if (!el || !rt || typeof rt.elementSheetMount !== 'function') return null
@@ -42948,7 +43020,7 @@ if (typeof window !== 'undefined') {
           relations: el.relations || [],
           citations: el.citations,
         },
-        { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, head: [badge], sheet: sheet },
+        { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, head: [], sheet: sheet },
       )
     }
 
@@ -42956,9 +43028,6 @@ if (typeof window !== 'undefined') {
     if (focusStep) {
       panel.setAttribute('data-step-panel', focus)
       var focusStatus = statusOf(focus)
-      if (typeof opts.renderBeforeStepCard === 'function') {
-        opts.renderBeforeStepCard(panel, focusStep, focus, state, focusStatus)
-      }
       var el = elementOfStep(focus)
       var badge = makeNode(
         doc,
@@ -42968,16 +43037,41 @@ if (typeof window !== 'undefined') {
       )
       var focusMark = run ? buildStatusMark(doc, focusStatus) : null
       if (focusMark) badge.insertBefore(focusMark, badge.firstChild)
-      var stepCardEl = buildStepCard(el, badge)
+
+      // The panel's own head: which step, who carries it out, where it stands, and the way to
+      // its element. The element card below it keeps only the step's content.
+      var head = makeNode(doc, 'div', 'ptv-panel-head ptv-step-head')
+      head.appendChild(makeNode(doc, 'h2', 'ptv-panel-title', spineHumanName(focus, focusStep.name)))
+      var focusActor = spineActorOf(focusStep)
+      var actorTag = makeNode(doc, 'span', 'ptv-step-actor')
+      actorTag.setAttribute('data-actor', focusActor)
+      actorTag.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[focusActor] || 'cpu', 14))
+      actorTag.appendChild(doc.createTextNode(SPINE_ACTOR_LABEL[focusActor]))
+      head.appendChild(actorTag)
+      head.appendChild(badge)
+      if (el) {
+        var openBtn = makeNode(doc, 'button', 'ptv-open-element', 'Open element \u2197')
+        openBtn.setAttribute('type', 'button')
+        openBtn.setAttribute('title', 'Open this step as an element')
+        openBtn.addEventListener('click', function () {
+          if (!navigateToElementInConsole(doc, model, el)) {
+            var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+            if (rt && typeof rt.focusElementCard === 'function') rt.focusElementCard(doc, el.id || el.slug)
+          }
+        })
+        head.appendChild(openBtn)
+      }
+      panel.appendChild(head)
+
+      if (typeof opts.renderBeforeStepCard === 'function') {
+        opts.renderBeforeStepCard(panel, focusStep, focus, state, focusStatus)
+      }
+      var stepCardEl = buildStepCard(el)
       if (stepCardEl) {
-        stepCardEl.classList.add('ptv-step-card')
+        stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
       } else {
-        var head = makeNode(doc, 'div', 'ptv-panel-head')
-        head.appendChild(makeNode(doc, 'h2', 'ptv-panel-title', spineHumanName(focus, focusStep.name)))
-        head.appendChild(badge)
-        panel.appendChild(head)
         panel.appendChild(
           makeNode(doc, 'p', 'ptv-muted ptv-panel-empty', 'This step has no Work element in this export.'),
         )
@@ -42985,18 +43079,6 @@ if (typeof window !== 'undefined') {
 
       if (typeof opts.renderAfterStepCard === 'function') {
         opts.renderAfterStepCard(panel, focusStep, focus, state, focusStatus)
-      }
-
-      if (el) {
-        var openBtn = makeNode(doc, 'button', 'ptv-open-element', 'Open step element')
-        openBtn.setAttribute('type', 'button')
-        openBtn.addEventListener('click', function () {
-          if (!navigateToElementInConsole(doc, model, el)) {
-            var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-            if (rt && typeof rt.focusElementCard === 'function') rt.focusElementCard(doc, el.id || el.slug)
-          }
-        })
-        panel.appendChild(openBtn)
       }
     }
 
@@ -43535,7 +43617,16 @@ if (typeof window !== 'undefined') {
       wrap.setAttribute('data-procedure-runs', '')
       if (!runs.length) {
         var emptyBox = makeNode(doc, 'div', 'empty-state ptv-empty-runs')
-        emptyBox.appendChild(makeNode(doc, 'p', null, 'No runs recorded for this procedure yet.'))
+        emptyBox.appendChild(
+          makeNode(
+            doc,
+            'p',
+            null,
+            unsentRuns
+              ? unsentRuns + (unsentRuns === 1 ? ' run is' : ' runs are') + ' prepared here and not sent yet.'
+              : 'No runs recorded for this procedure yet.',
+          ),
+        )
         emptyBox.appendChild(makeRunButton())
         wrap.appendChild(emptyBox)
         target.appendChild(wrap)
@@ -43566,10 +43657,23 @@ if (typeof window !== 'undefined') {
     }
 
     var runsCount = entry && Array.isArray(entry.runs) ? entry.runs.length : 0
+    // A run prepared in this console is a draft until it is sent, but it is already a run the
+    // person can open: the tab counts it.
+    function unsentRunStarts() {
+      if (!entry || !store || typeof store.drafts !== 'function') return []
+      var file = sheetProcedurePath(entry.file || unit.modelFile || '')
+      return (store.drafts() || []).filter(function (d) {
+        return (
+          d && d.kind === 'run_start' && d.run && d.procedure === file &&
+          !(entry.runs || []).some(function (r) { return r.id === d.run })
+        )
+      })
+    }
+    var unsentRuns = unsentRunStarts().length
     if (typeof ctx.addSection === 'function' && entry) {
       ctx.addSection({
         id: 'runs',
-        title: 'Runs (' + runsCount + ')',
+        title: 'Runs (' + (runsCount + unsentRuns) + ')',
         hint: 'Runs recorded for this procedure',
         mount: renderProcedureRuns,
         onShow: renderProcedureRuns,
@@ -43617,13 +43721,12 @@ if (typeof window !== 'undefined') {
           var firstHuman = isHumanStep(entry.graph.steps[entry.graph.start])
           var notice = makeNode(doc, 'div', 'ptv-notice', firstHuman
             ? 'Procedure Run prepared locally. You can complete your first task now. Your work will be sent when the next participant needs it.'
-            : 'Procedure Run prepared locally. The first task belongs to an agent. Copy the generated prompt and send it with the pending changeset.')
+            : 'Procedure Run prepared locally. The first task belongs to an agent: press Copy in the top bar to send it with your pending changes.')
           notice.setAttribute('role', 'status')
           root.appendChild(notice)
-          root.appendChild(makeNode(doc, 'h3', 'ptv-overview-heading', 'Procedure Run'))
           var runPanel = makeNode(doc, 'div', 'ptv-provisional-run')
           root.appendChild(runPanel)
-          mountRunSheet({ doc: doc, container: runPanel, payload: page, unitData: { name: localStart.run, fields: {} }, viewData: { entry: entry, run: provisional }, store: store })
+          mountRunSheet({ doc: doc, container: runPanel, payload: page, unitData: { name: localStart.run, fields: {} }, viewData: { entry: entry, run: provisional, embeddedInProcedure: true }, store: store })
           return
         }
         noticeText = 'This console cannot prepare the run locally. Send the start request to the domain administrator.'
@@ -43689,6 +43792,9 @@ if (typeof window !== 'undefined') {
     var schema = page.schema || {}
     var viewData = ctx.viewData || {}
     var surface = viewData.surface === 'view' ? 'view' : 'card'
+    // True when the procedure sheet draws this run in place: it already is the procedure, so
+    // the run neither links back to it nor repeats the agent note its own banner gives.
+    var embedded = !!viewData.embeddedInProcedure
     var store = sheetResolveStore(ctx)
     var found = findRunForUnit(model, unit, viewData)
     var entry = found ? found.entry : null
@@ -44487,9 +44593,11 @@ if (typeof window !== 'undefined') {
       }
 
       if (isSystemStep(step)) {
-        box.appendChild(
-          makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : '')),
-        )
+        if (!embedded) {
+          box.appendChild(
+            makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : '')),
+          )
+        }
         var hint = makeNode(doc, 'details', 'proc-agent-hint')
         hint.setAttribute('data-proc-agent-hint', '')
         hint.appendChild(makeNode(doc, 'summary', null, AGENT_INSTRUCTION_SUMMARY))
@@ -45504,7 +45612,7 @@ if (typeof window !== 'undefined') {
       var pillMark = buildStatusMark(doc, status, sheetRunStatusLabel(run))
       if (pillMark) statusPill.insertBefore(pillMark, statusPill.firstChild)
       heading.appendChild(statusPill)
-      if (procLabel) {
+      if (procLabel && !embedded) {
         var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
         procLink.type = 'button'
         procLink.setAttribute('data-exec-open-definition', '')
