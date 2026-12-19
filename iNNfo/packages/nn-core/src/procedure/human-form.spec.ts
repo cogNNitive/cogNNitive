@@ -96,3 +96,65 @@ describe('HUMAN_STEP_WITHOUT_FORM: a person is asked for data the step cannot co
     expect(lint(g)).toEqual([])
   })
 })
+
+describe('HUMAN_STEP_WITHOUT_FORM: a choice worded in the prose but not modelled as edges', () => {
+  it.each([
+    ['record', 'Record ready, reject, or return for correction.'],
+    ['confirm or request', 'Confirm arithmetic or request correction; return outcome to caller.'],
+    ['approve', 'Approve, reject, or return the eligible amount for correction.'],
+    ['decide', 'Decide ready, reject, or return for correction.'],
+  ])('warns on the %s wording when no edge carries the outcome', (_label, prose) => {
+    const g = graphOf(`## NN Step: A\nslug:: a\nexecutor:: human\n${prose}\n`)
+    expect(lint(g)).toEqual([expect.objectContaining({ severity: 'warning', step: 'a' })])
+  })
+
+  it('warns on a choice even when the step calls a procedure: the call returns no outcome', () => {
+    const g = graphOf(
+      '## NN Step: A\nslug:: a\nexecutor:: human\ncall:: other\nApprove, reject, or return the claim.\n',
+    )
+    expect(lint(g)).toHaveLength(1)
+  })
+
+  it('names the labelled-edge fix in the message', () => {
+    const g = graphOf('## NN Step: A\nslug:: a\nexecutor:: human\nApprove or reject the claim.\n')
+    expect(lint(g)[0]?.detail).toContain('next:: [')
+  })
+
+  it('is quiet once the choice is labelled edges', () => {
+    const g = graphOf(
+      '## NN Step: A\nslug:: a\nstep_type:: decision\nexecutor:: human\nnext:: [ready → @b, reject → @b, return → @b]\nRecord ready, reject, or return for correction.\n\n## NN Step: B\nslug:: b\n',
+    )
+    expect(lint(g)).toEqual([])
+  })
+
+  it.each([
+    ['record the approval', 'Record approval and finish the run, or record action: fail.'],
+    ['return to the caller', 'Confirm or correct the totals and return to the caller.'],
+    ['record a draft', 'Change a field value or leave a comment to record a draft.'],
+  ])('is quiet for %s: that is work, not a choice', (_label, prose) => {
+    const g = graphOf(`## NN Step: A\nslug:: a\nexecutor:: human\n${prose}\n`)
+    expect(lint(g)).toEqual([])
+  })
+
+  it('is quiet for a verb with no alternative: nothing is chosen', () => {
+    const g = graphOf(
+      '## NN Step: A\nslug:: a\nexecutor:: human\nConfirm the extraction and return it to the caller.\n',
+    )
+    expect(lint(g)).toEqual([])
+  })
+
+  it('is quiet for an agent step with the same wording', () => {
+    const g = graphOf(
+      '## NN Step: A\nslug:: a\nexecutor:: agent\nRecord ready, reject, or return for correction.\n',
+    )
+    expect(lint(g)).toEqual([])
+  })
+
+  it('is quiet when the step declares an output', () => {
+    const g = graphOf(
+      '## NN Step: A\nslug:: a\nexecutor:: human\noutput:: @facts\nApprove or reject the claim.\n',
+      ELEMENT,
+    )
+    expect(lint(g)).toEqual([])
+  })
+})
