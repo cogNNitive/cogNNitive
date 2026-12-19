@@ -229,6 +229,45 @@ describe('the parent handoff follows the called runs', () => {
     expect(message).not.toContain('procedure_start')
   })
 
+  it(
+    'names the procedure as the console button does, with the call slug beside it',
+    SLOW,
+    async () => {
+      ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+      const message = (await stateOf('inv')).handoff_message ?? ''
+      expect(message).toContain('(Run Intake Invoice)')
+      expect(message).toContain('**Intake Invoice**')
+      expect(message).toContain('`admin-invoice-intake`')
+      expect(message).not.toContain('(Run admin-invoice-intake)')
+      // The state's `step.call` keeps its two fields: the display name is for the text only.
+      expect((await stateOf('inv')).step?.call).toEqual({
+        slug: 'admin-invoice-intake',
+        procedure: 'testlab-sub-intake-invoice',
+      })
+    },
+  )
+
+  it(
+    "does not call it the person's turn while the called run waits on the agent",
+    SLOW,
+    async () => {
+      ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+      ok(await startChild())
+      const message = (await stateOf('inv')).handoff_message ?? ''
+      expect(message).not.toContain('It is your turn')
+      expect(message).toContain("the agent's turn")
+      expect(message).toContain('**inv-intake**')
+    },
+  )
+
+  it("says it is the person's turn in the called run when it waits on one", SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await startChild())
+    await step('inv-intake') // extract-invoice (agent) -> confirm-invoice (person)
+    const message = (await stateOf('inv')).handoff_message ?? ''
+    expect(message).toContain('It is your turn in the called run **inv-intake**')
+  })
+
   it('names the person when the called run waits on one', SLOW, async () => {
     ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
     ok(await startChild())
