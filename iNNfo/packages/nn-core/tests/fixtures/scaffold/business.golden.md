@@ -12,5 +12,3 @@ title: "New Model"
 ---
 
 # NN Work
-## NN Work: Example Work
-slug:: example-work

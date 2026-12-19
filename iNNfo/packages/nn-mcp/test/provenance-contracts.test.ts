@@ -196,6 +196,17 @@ describe('check_domain.provenance', () => {
     expect(drift[0]!.message).toContain('concept:vision')
   })
 
+  it('reports no lineage warning on a model add_model has just created (no seeded Example element)', async () => {
+    const applied = await applyChange(root, await writeCs([ADD_MODEL]))
+    expect(applied.success, JSON.stringify(applied.errors)).toBe(true)
+    expect(await readFile(await modelPath(), 'utf-8')).not.toContain('Example')
+
+    const fresh = await checkDomain(root, { offline: true })
+    const codes = fresh.provenance.diagnostics.map((d) => d.code)
+    expect(codes).not.toContain('UNIT_WITHOUT_RECORD')
+    expect(codes).not.toContain('EDITED_WITHOUT_RECORD')
+  })
+
   it('reads the placeholder add_model scaffolds into an untouched text concept as no drift', async () => {
     await writeFile(
       join(specsDir, 'strategy_V_0-2-0_NN.md'),

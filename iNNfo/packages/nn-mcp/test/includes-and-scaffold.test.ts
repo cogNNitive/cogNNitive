@@ -170,9 +170,9 @@ describe('MCP — includes composition + init_model scaffolding', () => {
     expect(content).toMatch(/knowledge_version: "V_0-1-0"/)
     expect(content).not.toContain('# NN index')
     expect(content).toContain('# NN Overview')
-    expect(content).toContain('# NN Item')
-    expect(content).toContain('## NN Item: Example Item')
-    expect(content).toContain('slug:: example-item')
+    // No invented element: a seeded `Example Item` would carry a slug no change recorded.
+    expect(content).not.toContain('## NN Item:')
+    expect(content).not.toContain('Example')
     // A select field with options is not seeded with `options[0]`: the scaffold
     // writes no value it was not given.
     expect(content).not.toContain('status::')

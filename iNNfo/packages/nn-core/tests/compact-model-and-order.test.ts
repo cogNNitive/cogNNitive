@@ -120,9 +120,10 @@ describe('UP-04: a compact model named after its concept seeds only that concept
     expect(text).toMatch(/^# NN Video Defaults$/m)
   })
 
-  it('seeds one example row per root concept and none for a child-only concept', () => {
+  it('seeds the section of each root concept, no example row, and none for a child-only concept', () => {
     const text = scaffold()
-    expect(text).toMatch(/## NN Preset: Example Preset/)
+    expect(text).toMatch(/^# NN Preset$/m)
+    expect(text).not.toMatch(/Example /)
     // Scene and Layer only ever nest under a parent: a top-level example would be an orphan.
     expect(text).not.toMatch(/^# NN Scene$/m)
     expect(text).not.toMatch(/^# NN Layer$/m)

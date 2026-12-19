@@ -729,7 +729,7 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
 
   it('a compact add_model of a bluepriNNt with no distributed concept is unchanged', async () => {
     // iNNtake's bluepriNNts are entirely compact: their models stay under kNNowledge/
-    // and keep the scaffold's one-example-element-per-concept body.
+    // and keep the scaffold's body: one empty section per concept.
     const res = await applyInstance([
       {
         id: 'c-01',
@@ -744,13 +744,15 @@ describe('add_model of a distributed instance (distributed-storage S6a)', () => 
     expect(res.success, JSON.stringify(res.errors)).toBe(true)
     expect(await readdir(iKnowledgeDir)).toEqual(['acme_plain_NN.md'])
     const text = await readFile(join(iKnowledgeDir, 'acme_plain_NN.md'), 'utf-8')
-    expect(text).toContain('## NN Note: Example Note')
-    expect(text).toContain('## NN Tag: Example Tag')
+    // Born with no element: nothing a change did not record (no UNIT_WITHOUT_RECORD).
+    expect(text).not.toContain('## NN Note:')
+    expect(text).not.toContain('## NN Tag:')
+    expect(text).not.toContain('Example')
     expect(existsSync(join(iRoot, 'shelves', 'acme'))).toBe(false)
   })
 
   it('a compact add_model that mixes two distributed concepts is refused, and writes nothing', async () => {
-    // Without `concept` the scaffold emits one example element per concept, so a
+    // Without `concept` the model is a compact document of every concept, so a
     // bluepriNNt with two distributed concepts would land a single document holding
     // both roots. The apply used to report success and check_domain then rejected the
     // file with MIXED_INSTANCE_MODEL: a model nobody can create validly.
@@ -927,7 +929,7 @@ describe('add_model of a distributed concept placed inside another (scope docume
     expect(text).not.toMatch(/^related::/m)
   })
 
-  it('a compact concept keeps its identity-only stub and no scope flag', async () => {
+  it('a compact concept is born with an empty section and no scope flag', async () => {
     const res = await applyInstance([
       {
         id: 'c-01',
@@ -943,8 +945,8 @@ describe('add_model of a distributed concept placed inside another (scope docume
     expect(existsSync(join(iKnowledgeDir, 'plain-model_plain_NN.md'))).toBe(true)
     const text = await readFile(join(iKnowledgeDir, 'plain-model_plain_NN.md'), 'utf-8')
     expect(parseKnowledge(text).frontmatter.scope).toBeUndefined()
-    expect(text).toContain('## NN Note: Example Note')
-    // The stub carries its identity, never a type placeholder as a value.
+    expect(text).not.toContain('## NN Note:')
+    // No stub element, so never a type placeholder as a value either.
     expect(text).not.toContain('body:: <string>')
     expect(text).not.toMatch(/^[a-z_]+:: </m)
   })

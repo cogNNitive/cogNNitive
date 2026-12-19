@@ -442,6 +442,11 @@ export function validateFormatContent(
     }
   }
 
+  // A model that was just created declares its concept sections and no element yet.
+  // That is a valid empty model, not a document that forgot its markers: what the check
+  // must still catch is a body with no NN structure at all, or bullets posing as elements.
+  const onlySectionHeaders = totalMarkers === 0 && /^#\s+NN\s+\S/m.test(body)
+
   if (hasBody) {
     checks.push({
       id: 'body-element-markers',
@@ -449,7 +454,7 @@ export function validateFormatContent(
       description: 'Elements must use `## NN ConceptName: Element` headings',
       category: 'body',
       severity: 'error',
-      passed: suspectLines.length === 0 && totalMarkers > 0,
+      passed: suspectLines.length === 0 && (totalMarkers > 0 || onlySectionHeaders),
       message:
         suspectLines.length > 0
           ? `${suspectLines.length} bullet(s) look like elements but must use ## NN headings:\n${suspectLines.slice(0, 3).join('\n')}`

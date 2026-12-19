@@ -187,7 +187,7 @@ describe('add_model: model creation', () => {
     const text = await readFile(join(knowledgeDir, 'acme_strategy_NN.md'), 'utf-8')
     expect(text).toContain('Pillar One')
     expect(text).toContain('Own the market')
-    expect(text).toContain('Example Work')
+    expect(text).not.toContain('Example Work')
     expect(text).toContain('knowledge_version: "V_0-2-0"')
     expect(res.models!.acme_strategy).toEqual({ result_version: 'V_0-2-0' })
   })

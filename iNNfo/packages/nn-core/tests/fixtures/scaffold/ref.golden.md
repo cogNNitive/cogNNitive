@@ -12,5 +12,3 @@ title: "RefModel"
 ---
 
 # NN Item
-## NN Item: Example Item
-slug:: example-item
