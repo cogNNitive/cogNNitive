@@ -40655,11 +40655,13 @@ function fillsOf2(value, toArtifact) {
   return { fills, malformed: malformed2 };
 }
 var DATA_ENTRY_VERB = /\b(enter|fill in|fill out|type in|key in|upload|attach|provide|supply|choose|select|pick)\b/i;
+var CHOICE_WORDING = /\b(approve|reject|decide|choose|select|pick|request (a )?(correction|changes?)|return\b[^.;]*\bfor (correction|rework|revision|changes?))\b/i;
 function asksPersonForData(prose, step) {
   if (step.executor !== "human" || step.stepType === "event") return false;
-  if (step.outputs.length > 0 || step.fills.length > 0 || step.call) return false;
+  if (step.outputs.length > 0 || step.fills.length > 0) return false;
   if (step.edges.some((e) => e.guard.kind === "outcome")) return false;
-  return DATA_ENTRY_VERB.test(prose);
+  if (DATA_ENTRY_VERB.test(prose) && !step.call) return true;
+  return CHOICE_WORDING.test(prose) && /\bor\b/i.test(prose);
 }
 function designDiagnostics(ctx) {
   const { stepNodes, steps, artifacts } = ctx;
@@ -40700,7 +40702,7 @@ function designDiagnostics(ctx) {
         code: "HUMAN_STEP_WITHOUT_FORM",
         severity: "warning",
         step: slug,
-        detail: `Step "${slug}" is done by a person and its text asks them to enter or choose something, but it declares no output:: or fills::, so the console has no form to collect it. Add output:: @<element artifact> and fills:: @<artifact>.<field> for each fact the person gives.`
+        detail: `Step "${slug}" is done by a person and its text asks them to enter or choose something, but it declares no output:: or fills:: and no labelled next:: edge, so the console has nothing to collect it with. For data, add output:: @<element artifact> and fills:: @<artifact>.<field> for each fact the person gives. For a choice, make the step a decision and label one edge per outcome: next:: [approve -> @x, reject -> @y].`
       });
     }
     if (step.stepType === "event") {
