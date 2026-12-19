@@ -29486,12 +29486,15 @@ __export(index_exports, {
   consoleSnapshotPayload: () => consoleSnapshotPayload,
   createFsSourceLocator: () => createFsSourceLocator,
   createFsSourceResolver: () => createFsSourceResolver,
+  currentInputRevsOf: () => currentInputRevsOf,
   deriveConsoleNonce: () => deriveConsoleNonce,
   deriveFieldOrigin: () => deriveFieldOrigin,
   deriveValueHistory: () => deriveValueHistory,
   devCheckoutRoot: () => devCheckoutRoot,
   discoverDomainModels: () => discoverDomainModels,
   displayStem: () => displayStem,
+  elementLiveRev: () => elementLiveRev,
+  externalInputRevOf: () => externalInputRevOf,
   extractExcerpt: () => extractExcerpt,
   findEnclosingChangeBlock: () => findEnclosingChangeBlock,
   findScopeChain: () => findScopeChain,
@@ -29501,8 +29504,10 @@ __export(index_exports, {
   isConsoleModel: () => isConsoleModel,
   isConsoleSecret: () => isConsoleSecret,
   isExcludedPath: () => isExcludedPath,
+  isInsideRoot: () => isInsideRoot,
   isMirrorFile: () => isMirrorFile,
   isNNName: () => isNNName,
+  isSafeRelativeId: () => isSafeRelativeId,
   isSidecarName: () => isSidecarName,
   isSidecarPath: () => isSidecarPath,
   isSourceLike: () => isSourceLike,
@@ -30070,6 +30075,16 @@ function isInsideRoot(rootDir, candidate) {
   const abs = (0, import_node_path.resolve)(rootDir, candidate);
   const rel = (0, import_node_path.relative)((0, import_node_path.resolve)(rootDir), abs);
   return rel !== "" && !rel.startsWith("..") && !(0, import_node_path.isAbsolute)(rel);
+}
+function isSafeRelativeId(id) {
+  if (!id) return false;
+  const normalized = id.replace(/\\/g, "/");
+  if (normalized.split("/").includes("..")) return false;
+  if (normalized.startsWith("/")) return false;
+  if ((0, import_node_path.isAbsolute)(id)) return false;
+  if (/^[a-zA-Z]:[/\\]/.test(id)) return false;
+  if (/^[/\\]{2}/.test(id)) return false;
+  return true;
 }
 
 // iNNfo/packages/nn-core/src/parser/slug.ts
@@ -40340,6 +40355,9 @@ function slotNames(...texts) {
   }
   return out;
 }
+function fillSlots(text2, values) {
+  return text2.replace(SLOT_RE, (whole, name) => values[name] ?? whole);
+}
 function referenceTokens(value) {
   if (value === void 0 || value === null || value === "") return [];
   if (Array.isArray(value)) return value.flatMap(referenceTokens);
@@ -41121,6 +41139,54 @@ function evaluateGuard(guard, artifacts) {
     artifact: guard.artifact,
     holds: artifacts[guard.artifact]?.status === "validated"
   };
+}
+
+// iNNfo/packages/nn-core/src/procedure/current-revs.ts
+function elementLiveRev(log, address) {
+  const elKey = elementKeyOf(address);
+  const elOrigin = log.elementOrigin(elKey);
+  if (elOrigin?.op === "remove_element") return void 0;
+  const at = elKey.indexOf("@");
+  if (at <= 0) return void 0;
+  const modelId = elKey.slice(0, at);
+  let latest = elOrigin;
+  let latestOrder = elOrigin ? log.all.indexOf(elOrigin) : -1;
+  for (const unit of log.units(modelId)) {
+    if (elementKeyOf(unit.key) !== elKey) continue;
+    const idx = log.all.indexOf(unit.origin);
+    if (latest === void 0 || idx > latestOrder) {
+      latestOrder = idx;
+      latest = unit.origin;
+    }
+  }
+  return latest ? `${latest.changeset}#${latest.id}` : void 0;
+}
+function externalInputRevOf(value, sources) {
+  const trimmed = value.trim();
+  if (trimmed === "") return void 0;
+  const parsed = parseAddress(trimmed);
+  if (!isAddressError(parsed) && parsed.kind === "unit" && parsed.model !== null) {
+    return sources.element(trimmed);
+  }
+  return sources.file(trimmed.replace(/\\/g, "/"));
+}
+function currentInputRevsOf(graph, run, revOf) {
+  const currentRevs = {};
+  const slots = Object.fromEntries(
+    Object.entries({ ...run.params, run: run.id }).map(([k, v]) => [k, String(v)])
+  );
+  for (const [slug, row] of Object.entries(run.inputs)) {
+    if (row.value === void 0) continue;
+    const rev = revOf(row.value);
+    if (rev !== void 0) currentRevs[slug] = rev;
+  }
+  for (const rawRef of graph.inputs.artifacts) {
+    const slug = inputSlugOf(rawRef);
+    if (currentRevs[slug] !== void 0) continue;
+    const rev = revOf(fillSlots(rawRef, slots));
+    if (rev !== void 0) currentRevs[slug] = rev;
+  }
+  return currentRevs;
 }
 
 // iNNfo/packages/nn-core/src/procedure/run.ts
@@ -43420,12 +43486,15 @@ function auditModelRecords(log, models) {
   consoleSnapshotPayload,
   createFsSourceLocator,
   createFsSourceResolver,
+  currentInputRevsOf,
   deriveConsoleNonce,
   deriveFieldOrigin,
   deriveValueHistory,
   devCheckoutRoot,
   discoverDomainModels,
   displayStem,
+  elementLiveRev,
+  externalInputRevOf,
   extractExcerpt,
   findEnclosingChangeBlock,
   findScopeChain,
@@ -43435,8 +43504,10 @@ function auditModelRecords(log, models) {
   isConsoleModel,
   isConsoleSecret,
   isExcludedPath,
+  isInsideRoot,
   isMirrorFile,
   isNNName,
+  isSafeRelativeId,
   isSidecarName,
   isSidecarPath,
   isSourceLike,
