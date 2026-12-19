@@ -144,7 +144,7 @@
 
   /** The sentence an engine or agent step shows: the browser never runs it (S2). */
   var SYSTEM_STEP_NOTE =
-    'No action for you on this step. The agent or Runner handles it outside this HTML.'
+    'Nothing to do here: your AI agent carries out this step.'
 
   /**
    * The summary of the instruction an agent step offers. The top bar's Copy is what sends a
@@ -190,6 +190,15 @@
   function shortHash(value) {
     var s = String(value == null ? '' : value)
     return /^[0-9a-f]{12,}$/i.test(s) ? s.slice(0, 8) : s
+  }
+
+  var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+  /** An ISO time as "19 Dec 2026, 04:28 UTC" (always UTC, so it reads the same everywhere). */
+  function plainTimestamp(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''))
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return String(iso || '')
+    return Number(m[3]) + ' ' + MONTH_NAMES[Number(m[2]) - 1] + ' ' + m[1] + ', ' + m[4] + ':' + m[5] + ' UTC'
   }
 
   /** "approve" -> "Approve", "needs-change" -> "Needs change". */
@@ -6398,12 +6407,8 @@
     }
   }
 
-  /** Resolves the model id of an element and navigates to it in the generic Navigator. */
-  function navigateToElementInConsole(doc, model, el, extra) {
-    if (!doc || !el) return false
-    var host = (doc && doc.defaultView) || GLOBAL
-    var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-    if (!rt || typeof rt.openInNavigator !== 'function') return false
+  /** The Navigator target that opens `el`: its model, concept and address, plus `extra`. */
+  function navigatorTargetFor(doc, model, el, extra) {
     var meta = (model && model.meta) || {}
     var focus = el.modelId || ''
     if (!focus && el.id && String(el.id).indexOf('@') > 0) {
@@ -6418,18 +6423,24 @@
       }
     }
     if (!focus) focus = meta.modelId || meta.model || 'model'
-    return rt.openInNavigator(
-      doc,
-      Object.assign(
-        {
-          focus: focus,
-          concept: el.concept,
-          element: el.id,
-          from: doc.location ? doc.location.hash : '',
-        },
-        extra || {},
-      ),
+    return Object.assign(
+      {
+        focus: focus,
+        concept: el.concept,
+        element: el.id,
+        from: doc.location ? doc.location.hash : '',
+      },
+      extra || {},
     )
+  }
+
+  /** Resolves the model id of an element and navigates to it in the generic Navigator. */
+  function navigateToElementInConsole(doc, model, el, extra) {
+    if (!doc || !el) return false
+    var host = (doc && doc.defaultView) || GLOBAL
+    var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    if (!rt || typeof rt.openInNavigator !== 'function') return false
+    return rt.openInNavigator(doc, navigatorTargetFor(doc, model, el, extra))
   }
 
   function findElementForProcedure(model, entry) {
@@ -6497,17 +6508,47 @@
     return out
   }
 
-  /** A button that opens a run in the Navigator, at a step when one is given. */
+  /**
+   * A link that opens a run in the Navigator, at a step when one is given. It is a real anchor
+   * on the console's own hash form (so it can be copied or opened in a new tab); a plain click
+   * navigates in place.
+   */
   function runLinkButton(doc, model, run, stepSlug, label) {
-    var btn = makeNode(doc, 'button', 'ptv-link-btn', label)
-    btn.type = 'button'
-    btn.setAttribute('data-run-link', run.id)
-    if (stepSlug) btn.setAttribute('data-run-link-step', stepSlug)
-    btn.addEventListener('click', function () {
-      var el = findElementForRun(model, run)
-      if (el) navigateToElementInConsole(doc, model, el, stepSlug ? { step: stepSlug } : null)
+    var link = makeNode(doc, 'a', 'ptv-link-btn', label)
+    link.setAttribute('data-run-link', run.id)
+    if (stepSlug) link.setAttribute('data-run-link-step', stepSlug)
+    var host = (doc && doc.defaultView) || GLOBAL
+    var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    var extra = stepSlug ? { step: stepSlug } : null
+    var el = findElementForRun(model, run)
+    var target = el ? navigatorTargetFor(doc, model, el, extra) : null
+    link.setAttribute(
+      'href',
+      target && rt && typeof rt.formatNavigatorHash === 'function' ? rt.formatNavigatorHash(target) : '#',
+    )
+    link.addEventListener('click', function (ev) {
+      var went = el ? navigateToElementInConsole(doc, model, el, extra) : false
+      if ((went || !target) && ev && typeof ev.preventDefault === 'function') ev.preventDefault()
     })
-    return btn
+    return link
+  }
+
+  /** Whether a run is still going: not completed, failed or cancelled. */
+  function runIsOpen(run) {
+    var st = run && run.state
+    return !!st && !run.closed && !TERMINAL_RUN[st.status]
+  }
+
+  /**
+   * Whose turn a called run is waiting on, as far as its data says: the person (a human step)
+   * or the agent. Empty for a run that is over, paused, out of date or without a current step.
+   */
+  function calledTurnLabel(entry, run) {
+    var st = run && run.state
+    if (!runIsOpen(run) || st.paused || st.drift || st.crashed) return ''
+    var step = entry && entry.graph && entry.graph.steps && entry.graph.steps[st.currentStep]
+    if (isHumanStep(step)) return 'Your turn'
+    return isSystemStep(step) ? "Agent's turn" : ''
   }
 
   /** "Called by <address>": a link when the calling run is in the payload, plain text otherwise. */
@@ -6541,9 +6582,27 @@
     fact.appendChild(makeNode(doc, 'div', 'ptv-fact-k', 'Called runs'))
     var value = makeNode(doc, 'div', 'ptv-fact-v')
     called.forEach(function (c) {
-      value.appendChild(runLinkButton(doc, model, c.run, '', c.run.id))
-      // The called run's status, so the calling step shows whether its call is done.
-      value.appendChild(makeNode(doc, 'span', 'ptv-called-status', ' · ' + sheetRunStatusLabel(c.run)))
+      var line = makeNode(doc, 'div', 'ptv-called-run')
+      line.appendChild(runLinkButton(doc, model, c.run, '', c.run.id))
+      // What the run is, its status and whose turn it is, so the calling step shows whether
+      // its call is done and who has to move.
+      var procEl = findElementForProcedure(model, c.entry)
+      var bits = [(procEl && procEl.name) || c.entry.title || '', sheetRunStatusLabel(c.run)]
+      bits.push(calledTurnLabel(c.entry, c.run))
+      line.appendChild(
+        makeNode(
+          doc,
+          'span',
+          'ptv-called-status',
+          bits
+            .filter(Boolean)
+            .map(function (b) {
+              return ' \u00b7 ' + b
+            })
+            .join(''),
+        ),
+      )
+      value.appendChild(line)
     })
     fact.appendChild(value)
     return fact
@@ -7006,6 +7065,8 @@
     var outputDrafts = {}
     // The fills editors of the step panel on screen, or null when it draws none.
     var fillsCtl = null
+    // True while a fill editor writes its draft: the store change that makes must not redraw.
+    var fillCommitting = false
 
     ctx.container.innerHTML = ''
     var root = makeNode(doc, 'div', 'nn-proc-sheet nn-exec-sheet nn-proc-sheet-' + surface)
@@ -7121,8 +7182,9 @@
     }
 
     /**
-     * Why the run is paused, as far as the run records it: the engine stores no pause note, so
-     * this is the latest request it refused because of the pause. Empty when none is on record.
+     * What the run records about its pause, said to a person: who paused it and when when the
+     * runner's refusal says so, and the latest request it refused because of the pause. The
+     * engine stores no pause note, so this is all there is. Empty when nothing is on record.
      */
     function pauseReasonOfRun() {
       var found = null
@@ -7130,7 +7192,14 @@
         if (r.status === 'rejected' && /^RUN_PAUSED\b/.test(String(r.reason || ''))) found = r
       })
       if (!found) return ''
-      return found.id + ' was refused while the run was paused (' + plainReason(found.reason) + ')'
+      var reason = String(found.reason || '')
+      var by = /\bpaused by ([^\s;,()]+)/.exec(reason)
+      var at = /\bat (\d{4}-\d{2}-\d{2}T[0-9:.]+Z?)/.exec(reason)
+      var when = at ? plainTimestamp(at[1]) : ''
+      var head = 'Run is paused' + (by ? ' by ' + by[1] : '') + (when ? ' since ' + when : '') + '.'
+      var tail = ' Request ' + found.id + ' was refused while the run was paused.'
+      if (/no pause reason is recorded/i.test(reason)) tail += ' No pause reason was recorded.'
+      return head + tail
     }
 
     function nextRequestIdForRun() {
@@ -7360,16 +7429,24 @@
       var editors = []
 
       function setValue(v, value) {
-        fieldDraftsOf(v.element, v.field).forEach(function (d) {
-          if (typeof store.remove === 'function') store.remove(d.id)
-        })
-        if (!fillSameValue(value, v.stored)) {
-          store.propose({
-            kind: 'correction',
-            elementId: v.element.id,
-            field: v.field,
-            proposed: value,
+        // The editors already hold what was typed and `onChange` refreshes the gating, so the
+        // store change this makes must not redraw the card: a redraw drops the focus from the
+        // field the person is moving to, and what they type next is lost (#1737 NEW-7).
+        fillCommitting = true
+        try {
+          fieldDraftsOf(v.element, v.field).forEach(function (d) {
+            if (typeof store.remove === 'function') store.remove(d.id)
           })
+          if (!fillSameValue(value, v.stored)) {
+            store.propose({
+              kind: 'correction',
+              elementId: v.element.id,
+              field: v.field,
+              proposed: value,
+            })
+          }
+        } finally {
+          fillCommitting = false
         }
         v.current = value
       }
@@ -7846,7 +7923,9 @@
         var missing = missingOutputsOf(state, slug)
         var unfilled = fillsCtl ? fillsCtl.missing() : []
         gated.forEach(function (b) {
-          b.disabled = missing.length > 0 || unfilled.length > 0
+          // A button that waits on a called run stays off whatever the form holds.
+          b.disabled =
+            missing.length > 0 || unfilled.length > 0 || b.hasAttribute('data-proc-call-wait')
         })
         outputHint.textContent = missing.length
           ? 'Write or load the required deliverable before completing: ' +
@@ -7948,22 +8027,45 @@
       }
 
       var primary = makeNode(doc, 'div', 'proc-branches')
-      // A human step that hands its work to another procedure leads with running it: "Mark as
-      // done" is the way out once that run exists, so it waits second until then.
-      var callCta = completes && !choices.length ? calledRunButton(step, slug, err) : null
-      // Once the run is asked for, the request is a draft the agent has not read: say so, and
-      // keep "Mark as done" second until the run exists.
-      var callAsked = completes && !choices.length && !callCta ? requestedCallOn(step, slug) : null
+      // A human step that hands its work to another procedure leads with running it, whether it
+      // then ends in "Mark as done" or in a decision. Once the run is asked for, the request is
+      // a draft the agent has not read: say so, and keep the answer off until the run exists.
+      var call = completes ? callStateOf(step, slug) : null
+      var callCta = call && call.phase === 'unrequested' ? calledRunButton(call, err) : null
+      var callAsked = call && call.phase === 'requested' ? requestedCallNote(call) : null
+      var callOpen = call && call.phase === 'open' ? openCallNote(call, choices.length > 0) : null
       if (callCta) primary.appendChild(callCta)
       if (callAsked) actionsBox.appendChild(callAsked.note)
+      if (callOpen) actionsBox.appendChild(callOpen)
+      var secondaryClass =
+        call && (call.phase === 'unrequested' || call.phase === 'requested')
+          ? ' proc-action-secondary'
+          : ''
+      // Mark as done waits only for a run that was asked for and does not exist yet; a decision
+      // repeats the called run's own choice, so it waits until that run exists (see callWaitOf).
+      function holdOnCall(btn, isDecision) {
+        var reason = callWaitOf(call, isDecision)
+        if (!reason) return
+        btn.setAttribute('data-proc-call-wait', '')
+        btn.title = reason
+      }
+      function answerWaits(isDecision) {
+        // Recomputed at the click: the drafts may have changed since the card was drawn.
+        var live = completes ? callStateOf(step, slug) : null
+        var reason = callWaitOf(live, isDecision)
+        if (reason) err.textContent = reason
+        return !!reason
+      }
       if (completes && choices.length > 0) {
         choices.forEach(function (c) {
-          var b = makeNode(doc, 'button', 'proc-action proc-branch-choice', c.label)
+          var b = makeNode(doc, 'button', 'proc-action proc-branch-choice' + secondaryClass, c.label)
           b.type = 'button'
           b.setAttribute('data-proc-action', 'complete')
           b.setAttribute('data-proc-outcome', c.outcome)
           b.title = c.label + ' → ' + stepNameOf(c.next)
+          holdOnCall(b, true)
           b.addEventListener('click', function () {
+            if (answerWaits(true)) return
             recordStepAction('complete', state, err, c.outcome, actionsBox, startFirst)
           })
           gated.push(b)
@@ -7973,13 +8075,14 @@
         var doneBtn = makeNode(
           doc,
           'button',
-          'proc-action proc-branch-choice' + (callCta || callAsked ? ' proc-action-secondary' : ''),
+          'proc-action proc-branch-choice' + secondaryClass,
           SHEET_ACTION_LABELS.complete,
         )
-        if (callAsked) doneBtn.title = callAsked.reason
         doneBtn.type = 'button'
         doneBtn.setAttribute('data-proc-action', 'complete')
+        holdOnCall(doneBtn, false)
         doneBtn.addEventListener('click', function () {
+          if (answerWaits(false)) return
           recordStepAction('complete', state, err, '', actionsBox, startFirst)
         })
         gated.push(doneBtn)
@@ -8058,34 +8161,94 @@
     }
 
     /**
-     * The note for a human step whose called run was asked for and not yet imported: a
-     * `run_start` draft names this step as its caller and no run of it is in the payload.
-     * `{ note, reason }`, or null when nothing is waiting.
+     * Where a human step that calls a procedure stands with that call, or null when it calls
+     * nothing this console can resolve. `phase` is:
+     *   - `unrequested`: no run of it exists and none was asked for;
+     *   - `requested`: a `run_start` draft names this step as its caller and no run of it is in
+     *     the payload yet (the agent has not read the request);
+     *   - `open`: a run called from this step exists and is still going;
+     *   - `done`: every run called from this step is over.
      */
-    function requestedCallOn(step, slug) {
+    function callStateOf(step, slug) {
       if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
       var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
       if (!called) return null
       var address = String(run.id) + '@' + slug
-      if (runsCalledFrom(model, run.id, slug).length) return null
+      var existing = runsCalledFrom(model, run.id, slug)
       var asked = allDrafts().some(function (d) {
         return d && d.kind === 'run_start' && d.caller === address
       })
-      if (!asked) return null
       var procEl = findElementForProcedure(model, called)
-      var name = (procEl && procEl.name) || called.title || step.call
-      var reason = 'Waiting for the requested run of ' + name + ': send the request first.'
+      var phase = existing.length
+        ? existing.some(function (c) {
+            return runIsOpen(c.run)
+          })
+          ? 'open'
+          : 'done'
+        : asked
+          ? 'requested'
+          : 'unrequested'
+      return {
+        called: called,
+        address: address,
+        slug: slug,
+        procEl: procEl,
+        name: (procEl && procEl.name) || called.title || step.call,
+        existing: existing,
+        phase: phase,
+      }
+    }
+
+    /**
+     * Why the person cannot answer a call step yet, or '' when they can. Mark as done waits
+     * while the run it asked for does not exist; a decision (labelled edges) repeats the choice
+     * the called run asks, so it waits until a called run exists, asked for or not. Once a run
+     * exists, open or over, nothing waits.
+     */
+    function callWaitOf(call, isDecision) {
+      if (!call) return ''
+      if (call.phase === 'requested')
+        return 'Waiting for the requested run of ' + call.name + ': send the request first.'
+      if (isDecision && call.phase === 'unrequested')
+        return 'Run ' + call.name + ' first: this decision can be made once that run exists.'
+      return ''
+    }
+
+    /** The note for a call whose run was asked for and has not been imported yet. */
+    function requestedCallNote(call) {
       var note = makeNode(
         doc,
         'div',
         'proc-action-waiting',
         'Run requested: ' +
-          name +
+          call.name +
           '. Press Copy in the top bar to send it. Mark as done waits until that run exists.',
       )
-      note.setAttribute('data-proc-call-requested', called.file)
+      note.setAttribute('data-proc-call-requested', call.called.file)
       note.setAttribute('aria-live', 'polite')
-      return { note: note, reason: reason }
+      return { note: note, reason: callWaitOf(call, false) }
+    }
+
+    /** The hint on a call step while a run called from it is still going. */
+    function openCallNote(call, isDecision) {
+      var open = call.existing.filter(function (c) {
+        return runIsOpen(c.run)
+      })[0]
+      var turn = open ? calledTurnLabel(open.entry, open.run) : ''
+      var note = makeNode(
+        doc,
+        'div',
+        'proc-hint proc-call-open',
+        'The run of ' +
+          call.name +
+          ' is open' +
+          (turn ? ' (' + turn.charAt(0).toLowerCase() + turn.slice(1) + ')' : '') +
+          '. Finish it, then come back to ' +
+          (isDecision ? 'answer this step.' : 'mark this step as done.'),
+      )
+      note.setAttribute('data-proc-call-open', open ? String(open.run.id) : '')
+      note.setAttribute('aria-live', 'polite')
+      return note
     }
 
     /**
@@ -8093,26 +8256,15 @@
      * null. It asks for the run with this run and step as its caller; a procedure that needs
      * values nobody gave is opened instead, on its own Run button, which carries the caller.
      */
-    function calledRunButton(step, slug, errorEl) {
-      if (!run || !entry || !store || !isHumanStep(step) || !step.call) return null
-      var called = procedureEntryForCall(model.procedureGraphs, step.call, entry.file)
-      if (!called) return null
-      var address = String(run.id) + '@' + slug
-      if (runsCalledFrom(model, run.id, slug).length) return null
-      var asked = allDrafts().some(function (d) {
-        return d && d.kind === 'run_start' && d.caller === address
-      })
-      if (asked) return null
-      var procEl = findElementForProcedure(model, called)
-      var btn = makeNode(
-        doc,
-        'button',
-        'proc-action proc-branch-choice proc-call-run',
-        'Run ' + ((procEl && procEl.name) || called.title || step.call),
-      )
+    function calledRunButton(call, errorEl) {
+      var called = call.called
+      var procEl = call.procEl
+      var address = call.address
+      var slug = call.slug
+      var btn = makeNode(doc, 'button', 'proc-action proc-branch-choice proc-call-run', 'Run ' + call.name)
       btn.type = 'button'
       btn.setAttribute('data-proc-call-run', called.file)
-      btn.title = 'Run the procedure this step calls, then come back to mark the step as done'
+      btn.title = 'Run the procedure this step calls, then come back to answer the step'
       btn.addEventListener('click', function () {
         var start = startValuesOf(called)
         if (start.missing.length) {
@@ -8439,8 +8591,7 @@
     }
 
     function pausedSentence() {
-      var why = pauseReasonOfRun()
-      return why ? 'Run is paused: ' + why + '.' : 'Run is paused.'
+      return pauseReasonOfRun() || 'Run is paused.'
     }
 
     function openParentProcedure() {
@@ -8482,7 +8633,77 @@
       })
     }
 
+    /**
+     * The control the person is in, as something that survives a redraw: which fill, deliverable
+     * or note it is, the text typed and the caret. A redraw builds new nodes, so the element
+     * itself is gone; this is what puts the person back where they were.
+     */
+    function focusSnapshot() {
+      var active = doc.activeElement
+      if (!active || active === root || !root.contains(active)) return null
+      var key = null
+      var row = active.closest ? active.closest('[data-proc-fill]') : null
+      if (row) {
+        var inRow = row.querySelectorAll('input, select, textarea')
+        key = { attr: 'data-proc-fill', value: row.getAttribute('data-proc-fill'), nth: Array.prototype.indexOf.call(inRow, active) }
+      } else {
+        ;['data-proc-output', 'data-proc-output-name', 'data-proc-request-value'].forEach(function (attr) {
+          if (!key && active.hasAttribute && active.hasAttribute(attr))
+            key = { attr: attr, value: active.getAttribute(attr), nth: -1 }
+        })
+      }
+      if (!key || (key.nth === -1 && key.attr === 'data-proc-fill')) return null
+      var snap = { key: key, text: undefined, start: null, end: null }
+      if (/^(textarea|input)$/i.test(active.tagName) && !/^(checkbox|radio)$/i.test(active.type || '')) {
+        snap.text = active.value
+        try {
+          snap.start = active.selectionStart
+          snap.end = active.selectionEnd
+        } catch {
+          /* a number field has no caret */
+        }
+      }
+      return snap
+    }
+
+    function restoreFocus(snap) {
+      if (!snap) return
+      var target = null
+      var wanted = snap.key
+      var candidates = root.querySelectorAll('[' + wanted.attr + ']')
+      for (var i = 0; i < candidates.length && !target; i++) {
+        if (candidates[i].getAttribute(wanted.attr) !== wanted.value) continue
+        target =
+          wanted.attr === 'data-proc-fill'
+            ? candidates[i].querySelectorAll('input, select, textarea')[wanted.nth] || null
+            : candidates[i]
+      }
+      if (!target || typeof target.focus !== 'function') return
+      // What was typed and not committed yet is still on the person's screen: keep it.
+      if (snap.text !== undefined && 'value' in target && target.value !== snap.text) {
+        target.value = snap.text
+      }
+      try {
+        target.focus({ preventScroll: true })
+      } catch {
+        target.focus()
+      }
+      if (snap.start !== null && typeof target.setSelectionRange === 'function') {
+        try {
+          target.setSelectionRange(snap.start, snap.end)
+        } catch {
+          /* not a text control */
+        }
+      }
+    }
+
     function render() {
+      var focused = focusSnapshot()
+      drawSheet()
+      restoreFocus(focused)
+    }
+
+    function drawSheet() {
       root.innerHTML = ''
       var state = liveState()
       var status = (state && state.status) || String(fields.status || 'open')
@@ -8553,6 +8774,7 @@
             if (typeof unsubscribe === 'function') unsubscribe()
             return
           }
+          if (fillCommitting) return
           render()
         })
       } catch {

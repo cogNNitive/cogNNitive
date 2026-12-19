@@ -19845,6 +19845,7 @@
     renderReviewTab: renderReviewTab,
     focusElementCard: focusElementCard,
     openInNavigator: openInNavigator,
+    formatNavigatorHash: formatNavigatorHash,
     ensureFeedbackUi: ensureFeedbackUi,
     composeExport: composeExport,
     composeSavedExport: composeSavedExport,
