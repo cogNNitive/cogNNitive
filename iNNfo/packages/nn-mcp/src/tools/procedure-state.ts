@@ -7,16 +7,16 @@ import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 import {
   crashProbe,
+  currentInputRevsOf,
+  elementLiveRev,
+  externalInputRevOf,
   decidedOutcomeOf,
   decisionMismatchOf,
   findRetiredRunFields,
-  elementKeyOf,
   fillSlots,
   foldRun,
   inputSlugOf,
-  isAddressError,
   loadChangeLog,
-  parseAddress,
   parseKnowledge,
   previousStepOf,
   procedureGraph,
@@ -517,31 +517,6 @@ export interface FoldedRun {
 }
 
 /**
- * Latest applied change revision for an element address (`model@element`), considering both
- * element creation and subsequent live field/body updates. Undefined when no applied change
- * records the element or when it was removed.
- */
-export function elementLiveRev(log: ChangeLog, address: string): string | undefined {
-  const elKey = elementKeyOf(address)
-  const elOrigin = log.elementOrigin(elKey)
-  if (elOrigin?.op === 'remove_element') return undefined
-  const at = elKey.indexOf('@')
-  if (at <= 0) return undefined
-  const modelId = elKey.slice(0, at)
-  let latest = elOrigin
-  let latestOrder = elOrigin ? log.all.indexOf(elOrigin) : -1
-  for (const unit of log.units(modelId)) {
-    if (elementKeyOf(unit.key) !== elKey) continue
-    const idx = log.all.indexOf(unit.origin)
-    if (latest === undefined || idx > latestOrder) {
-      latestOrder = idx
-      latest = unit.origin
-    }
-  }
-  return latest ? `${latest.changeset}#${latest.id}` : undefined
-}
-
-/**
  * Resolves the live revision of an external input (`model@element` -> latest applied change ref;
  * domain-relative file -> sha256). Returns undefined when the value is not an address or regular
  * file (e.g., an opaque scalar, a directory, or an unrecorded fixture element).
@@ -551,22 +526,16 @@ export function resolveExternalInputRev(
   value: string,
   cachedLog?: ChangeLog,
 ): string | undefined {
-  const trimmed = value.trim()
-  if (trimmed === '') return undefined
-  const parsed = parseAddress(trimmed)
-  if (!isAddressError(parsed) && parsed.kind === 'unit' && parsed.model !== null) {
-    const log = cachedLog ?? loadChangeLog(root)
-    return elementLiveRev(log, trimmed)
-  }
-  const normalized = trimmed.replace(/\\/g, '/')
-  if (isSafeRelativeId(normalized) && isInsideRoot(root, normalized)) {
-    const abs = join(root, ...normalized.split('/'))
-    const entry = statSync(abs, { throwIfNoEntry: false })
-    if (entry?.isFile()) {
+  return externalInputRevOf(value, {
+    element: (address) => elementLiveRev(cachedLog ?? loadChangeLog(root), address),
+    file: (normalized) => {
+      if (!isSafeRelativeId(normalized) || !isInsideRoot(root, normalized)) return undefined
+      const abs = join(root, ...normalized.split('/'))
+      const entry = statSync(abs, { throwIfNoEntry: false })
+      if (!entry?.isFile()) return undefined
       return createHash('sha256').update(readFileSync(abs)).digest('hex')
-    }
-  }
-  return undefined
+    },
+  })
 }
 
 /**
@@ -580,25 +549,11 @@ export async function foldStoredRun(
 ): Promise<{ ok: true; folded: FoldedRun } | ToolError> {
   const loaded = await loadProcedure(root, run.procedure)
   if (!loaded.ok) return loaded
-  const currentRevs: Record<string, string> = {}
-  const slots = slotValuesOf(run)
   let cachedLog: ChangeLog | undefined
   const log = () => (cachedLog ??= loadChangeLog(root))
-  const revFor = (val: string) =>
-    resolveExternalInputRev(root, val, val.includes('@') ? log() : undefined)
-  for (const [slug, row] of Object.entries(run.inputs)) {
-    if (row.value === undefined) continue
-    const rev = revFor(row.value)
-    if (rev !== undefined) currentRevs[slug] = rev
-  }
-  for (const rawRef of loaded.graph.inputs.artifacts) {
-    const slug = inputSlugOf(rawRef)
-    if (currentRevs[slug] !== undefined) continue
-    const resolved = substitute(rawRef, slots)
-    if (resolved === undefined) continue
-    const rev = revFor(resolved)
-    if (rev !== undefined) currentRevs[slug] = rev
-  }
+  const currentRevs = currentInputRevsOf(loaded.graph, run, (val) =>
+    resolveExternalInputRev(root, val, val.includes('@') ? log() : undefined),
+  )
   const state = foldRun(loaded.graph, run, {
     defRev: run.defRev,
     currentRevs,
