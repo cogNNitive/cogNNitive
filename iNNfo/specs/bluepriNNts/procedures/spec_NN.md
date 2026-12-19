@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
-blueprint_version: "V_0-13-0"
+blueprint_version: "V_0-14-0"
 title: "Procedures Blueprint"
 relationship_types:
   hierarchy:
@@ -128,7 +128,7 @@ description:: Shell command an engine step runs; {slot} placeholders take the ru
 ## NN Field Definition: call
 concept:: Step
 type:: string
-description:: The procedure this step runs as a sub-procedure: the slug of the called document's Procedure element, which a document of the same procedures folder declares, or {slot} naming a procedure slot that a scope fills. A file name is not a procedure identity: renaming or moving the document keeps the call. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.
+description:: The procedure this step runs as a sub-procedure: the slug of the called document's Procedure element, which a document of the same procedures folder declares; `<package>/<slug>`, the slug of a Procedure element a document of another installed bluepriNNt package declares; or {slot} naming a procedure slot that a scope fills. A file name is not a procedure identity: renaming or moving the document keeps the call. A run of the calling procedure does not walk the called one: the actor starts a run of it, and the console opens it.
 
 ## NN Field Definition: executor
 concept:: Step
@@ -268,7 +268,7 @@ A procedure is run by the procedure runner, which records each run as a `runs` i
 
 - **Parameters.** The procedure's frontmatter `slots` are the run's parameters: a required slot must be given when the run starts, and a slot's `default` applies otherwise.
 - **Steps.** A run walks every Step of one procedure document, starting at the one step with no incoming `next`; a run never addresses part of a document. Every Step carries a `slug::`: run events reference steps by slug. `next` names the following step; a decision step (`step_type:: decision`) asks its `decision` question and lists several `next` targets, each edge labelled with the outcome (or artifact guard) that takes it; a step whose `input` artifact is not yet validated cannot start, and a step with `fills` cannot complete while a listed field is empty.
-- **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
+- **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, `call:: sources/ingest-document-sources` names the Procedure slug of a document the installed package `sources` ships (the package and the slug are the identity, never the file, so the call survives renaming or moving the document inside that package), and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
 - **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). Every `Artifact` MUST be produced by at least one `Step` (`output::`); unproduced `Artifact` elements fail graph validation. A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
 - **Derived inputs and outputs.** A procedure declares no input and no output in its header. Its **inputs** are every external resource (`{slot}`, source path, or `model@element` address) its steps read as `input` (and any unproduced legacy `@artifact` names if present during validation), plus the parameter slots a run must supply; its **outputs** are every artifact its steps declare as `output`, split into **final outputs** (no step of the procedure consumes them) and **intermediate handoffs** (one step produces one and another reads it as `@artifact`). External inputs are frozen into `Run Input` rows (`value` + `rev`) rather than `Run Artifact` rows. The procedure graph derives both, so a step that gains or loses an artifact or external input moves the procedure's contract with it. A procedure with no steps has no inputs but its slots, and no outputs.

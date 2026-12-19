@@ -37319,12 +37319,21 @@ if (typeof window !== 'undefined') {
     if (!wanted || /^\{[^{}]+\}$/.test(wanted)) return null
     var dir = String(callerFile || '').replace(/[^/]*$/, '')
     var list = Array.isArray(entries) ? entries : []
+    // `<package>/<slug>` names a procedure another bluepriNNt package ships, whatever the
+    // caller's folder; a bare slug names a document of the caller's own folder.
+    var qualified = /\.md$/i.test(wanted) ? null : /^([^/{}\s]+)\/([^/{}\s]+)$/.exec(wanted)
     var found = null
     for (var i = 0; i < list.length; i++) {
       var entry = list[i]
       var proc = entry && entry.graph && entry.graph.procedure
-      if (!proc || proc.slug !== wanted) continue
-      if (String(entry.file || '').replace(/[^/]*$/, '') !== dir) continue
+      if (!proc) continue
+      if (qualified) {
+        var origin = entry.origin || {}
+        if (proc.slug !== qualified[2] || origin.kind !== 'blueprint' || origin.blueprint !== qualified[1]) continue
+      } else {
+        if (proc.slug !== wanted) continue
+        if (String(entry.file || '').replace(/[^/]*$/, '') !== dir) continue
+      }
       if (found) return null
       found = entry
     }

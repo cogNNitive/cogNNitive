@@ -188,6 +188,30 @@ test('a call to a Procedure slug of the same folder passes; a missing one or a f
   )
 })
 
+test('a call to <package>/<slug> passes when that package ships the slug; an unknown package or slug fails', async () => {
+  const root = fixtureRoot()
+  writeDoc(root, 'shipper/procedures/do_it_procedures_NN.md', RUNNABLE)
+  const use = (call) =>
+    `## NN Procedure: Use\nslug:: use\nsummary:: Uses it.\n\n### NN Step: Cross\nslug:: cross\ncall:: ${call}\n`
+  writeDoc(root, 'demo/procedures/usage_procedures_NN.md', use('shipper/do-it'))
+  const ok = await checkProceduresRunnable({ blueprintsRoot: root, core })
+  assert.deepEqual(ok.failures, [])
+
+  writeDoc(root, 'demo/procedures/usage_procedures_NN.md', use('ghost/do-it'))
+  const noPackage = await checkProceduresRunnable({ blueprintsRoot: root, core })
+  assert.deepEqual(
+    noPackage.failures.map((f) => [f.step, f.code]),
+    [['cross', 'CALL_PACKAGE_NOT_FOUND']],
+  )
+
+  writeDoc(root, 'demo/procedures/usage_procedures_NN.md', use('shipper/gone'))
+  const noSlug = await checkProceduresRunnable({ blueprintsRoot: root, core })
+  assert.deepEqual(
+    noSlug.failures.map((f) => [f.step, f.code]),
+    [['cross', 'CALL_TARGET_NOT_FOUND']],
+  )
+})
+
 test('two documents of one folder sharing a Procedure slug fail, and so does a call to it', async () => {
   const root = fixtureRoot()
   writeDoc(root, 'demo/procedures/do_it_procedures_NN.md', RUNNABLE)

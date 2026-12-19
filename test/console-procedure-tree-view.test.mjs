@@ -838,6 +838,61 @@ step_type:: task
     assert.equal(opened.length, 1)
     assert.equal(opened[0].element, 'review@review-procedure')
   })
+
+  it('resolves a call into another package written <package>/<slug>', () => {
+    const CALLER = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Caller"
+---
+
+# NN Procedure
+
+## NN Procedure: Caller
+slug:: caller-procedure
+summary:: Calls Review, which another package ships.
+
+# NN Step
+
+### NN Step: Start
+slug:: start
+step_type:: task
+executor:: agent
+call:: shipper/review-procedure
+`
+    const CALLER_FILE = 'kNNowledge/procedures/caller_procedures_NN.md'
+    const base = payload()
+    base.model.procedureGraphs[0].origin = { kind: 'blueprint', blueprint: 'shipper' }
+    const caller = elementsFrom(CALLER, CALLER_FILE, 'caller')
+    base.model.elements.push(...caller.elements)
+    base.model.procedureGraphs.push({
+      file: CALLER_FILE,
+      title: 'Caller',
+      graph: core.procedureGraph(caller.parsed),
+      runs: [],
+    })
+    const opened = []
+    const page = global.nnConsole
+    global.nnConsole = dom.window.nnConsole = Object.assign({}, page, {
+      openInNavigator: (d, target) => {
+        opened.push(target)
+        return true
+      },
+    })
+
+    mountView(base)
+    container.querySelector('[data-proc-tab="tree"]').click()
+    const callRow = container.querySelector(
+      '[data-proc-tree] [data-proc-call="shipper/review-procedure"]',
+    )
+    assert.ok(callRow, 'the qualified call appears nested in the tree')
+    callRow.querySelector('.ptv-tree-call').click()
+    assert.equal(opened.length, 1, 'the call resolves to the procedure the package ships')
+    assert.equal(opened[0].element, 'review@review-procedure')
+  })
 })
 
 describe('procedures view in the console shell bar', () => {
