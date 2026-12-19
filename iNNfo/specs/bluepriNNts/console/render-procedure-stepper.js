@@ -944,17 +944,25 @@
     if (facts.children.length) node.appendChild(facts)
 
     var next = Array.isArray(step.next) ? step.next : []
-    if (next.length === 1) {
+    // One line per declared edge: two labels may lead to the same step, so a line is an edge,
+    // never a target. A graph without edges (an older payload) falls back to its targets.
+    var declared = Array.isArray(step.edges) && step.edges.length ? step.edges : null
+    if (declared ? declared.length === 1 : next.length === 1) {
       var nextFact = makeNode(doc, 'div', 'exec-step-fact exec-step-next', 'Next: ')
-      nextFact.appendChild(stepTarget(doc, steps, next[0], o.onSelectStep))
+      nextFact.appendChild(stepTarget(doc, steps, declared ? declared[0].to : next[0], o.onSelectStep))
       node.appendChild(nextFact)
     }
-    if (next.length > 1) {
+    if (declared ? declared.length > 1 : next.length > 1) {
       var branches = makeNode(doc, 'div', 'branch-outcomes')
-      next.forEach(function (t) {
-        var target = steps[t]
-        var tok = outcomeTokenOn(steps, step.slug, t)
-        var art = artifactLabelOn(steps, step.slug, t)
+      ;(declared || next.map(function (t) { return { to: t, guard: null } })).forEach(function (edge) {
+        var guard = edge.guard || {}
+        var tok = guard.kind === 'outcome' ? guard.token : declared ? '' : outcomeTokenOn(steps, step.slug, edge.to)
+        var art =
+          guard.kind === 'artifact'
+            ? guard.artifact + ' validated'
+            : declared
+              ? ''
+              : artifactLabelOn(steps, step.slug, edge.to)
         var outcome = makeNode(
           doc,
           'div',
@@ -962,7 +970,7 @@
           (tok ? labelOfToken(tok) : (art && guardSentence('@' + art, o.artifacts)) || 'Otherwise') +
             ' → ',
         )
-        outcome.appendChild(stepTarget(doc, steps, t, o.onSelectStep))
+        outcome.appendChild(stepTarget(doc, steps, edge.to, o.onSelectStep))
         branches.appendChild(outcome)
       })
       node.appendChild(branches)
