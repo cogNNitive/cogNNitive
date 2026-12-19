@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.123.0
+ * Version: 0.124.0
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -47784,6 +47784,21 @@ var init_previous = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/procedure/pause.ts
+var init_pause = __esm({
+  "iNNfo/packages/nn-core/src/procedure/pause.ts"() {
+    "use strict";
+    init_changelog();
+  }
+});
+
+// iNNfo/packages/nn-core/src/procedure/decision-mismatch.ts
+var init_decision_mismatch = __esm({
+  "iNNfo/packages/nn-core/src/procedure/decision-mismatch.ts"() {
+    "use strict";
+  }
+});
+
 // iNNfo/packages/nn-core/src/procedure/transitions.ts
 var init_transitions3 = __esm({
   "iNNfo/packages/nn-core/src/procedure/transitions.ts"() {
@@ -47808,6 +47823,8 @@ var init_procedure = __esm({
     init_run();
     init_attempts();
     init_previous();
+    init_pause();
+    init_decision_mismatch();
     init_transitions3();
     init_fold2();
     init_crash();
