@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
-blueprint_version: "V_0-1-0"
+blueprint_version: "V_0-2-0"
 title: "Users Blueprint"
 description: "Level-2 blueprint declaring the people who curate and review a domaiNN's kNNowledge: one compact document, one User element per person, used by the console for identity, attribution, avatars and stewardship. Declarative only: it grants and enforces nothing."
 relationship_types:

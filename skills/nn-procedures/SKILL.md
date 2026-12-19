@@ -59,6 +59,16 @@ These ship in the core bluepriNNts and are visible in a domaiNN that hydrates th
 
 | Intent | Procedure id | Declared tools |
 |---|---|---|
+| Bootstrap a new domaiNN end to end (master) | `bootstrap-domain` | `@nn-mcp`, `@console`; `call::`s the procedures below |
+| Choose bluepriNNts and plan the models of a domaiNN | `design-domain-structure` | `@nn-mcp`, `@console` |
+| Audit and fix an existing domaiNN | `improve-domain` | `@nn-mcp`, `@console`; `call::` `changes/review-and-apply-changeset` |
+| Author a custom console view or sheet | `design-console-views` | `@nn-mcp`, `@console` |
+| Design a new procedure | `design-a-procedure` | `@nn-mcp`, `@console` |
+| Improve a procedure from its finished runs | `improve-procedure-from-runs` | `@nn-mcp`, `@console` |
+| Review and apply a proposed changeset | `review-and-apply-changeset` | `@nn-mcp`, `@console` |
+| Design an artifact template | `design-an-artifact-template` | `@nn-mcp`, `@console`; `call::` `generate-document-from-template` |
+| Audit source integrity and citations | `audit-source-integrity` | `@nn-mcp`, `@console` |
+| Register a person who curates the domaiNN | `register-curators` | `@nn-mcp`, `@console` |
 | Create a kNNowledge model from a bluepriNNt | `create-knowledge-model` | `@nn-mcp`, `@console` (the person reviews the changeset) |
 | Ingest PDF, DOCX or XLSX sources | `ingest-document-sources` | `@ai-agent`, `@nn-mcp` |
 | Ingest a mixed batch of media and tabular files | `import-media-and-tabular-sources` | entry procedure: `call::` the four below |

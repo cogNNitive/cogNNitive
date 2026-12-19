@@ -3,117 +3,55 @@ level: 3
 parent_spec:
   name: "procedures_V_0-14-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-2-0"
+knowledge_version: "V_0-3-0"
 title: "Using the domaiNN Core Blueprint"
-slots:
-  - name: blueprint
-    kind: value
-    required: false
-    default: ""
-    type: string
-    label: Additional bluepriNNt
-    description: Optional bluepriNNt name to hydrate before authoring the first kNNowledge model.
 ---
 
 # NN Procedure
 
 ## NN Procedure: Using the domaiNN Core Blueprint
 slug:: using-the-domain-core-blueprint
-short_name:: Set up a domaiNN
+short_name:: Start or improve a domaiNN
 category:: transformation
-summary:: Check a domaiNN root, optionally hydrate a domain bluepriNNt, author the first validated kNNowledge model, and open the console.
-tags:: [procedure, domain, getting-started, setup, onboarding]
+summary:: Entry point of the domaiNN blueprint: route a new domaiNN to its one-time bootstrap and an existing one to its recurring improvement pass.
+tags:: [procedure, domain, getting-started, routing]
 
-Covers onboarding a domaiNN from its root manifest to a validated first kNNowledge model and working console. It does not cover installing cogNNitive globally or packaging an owned bluepriNNt. A run starts when a new or unverified domaiNN is ready for initial setup.
+Covers choosing between setting up a new domaiNN and improving one that already holds knowledge. It does not cover the work itself: the bootstrap and the improvement pass are procedures of their own. A run starts when a person opens a domaiNN and does not know where to begin.
 
-### NN Step: Check the Domain Root
-slug:: check-the-domain-root
-step_type:: task
-next:: @choose-domain-blueprints
-input:: domaiNN_NN.md
-output:: @domain-check-report
-tool:: @nn-mcp
-executor:: agent
-
-Run `check_domain` on the domaiNN root. Confirm `domaiNN_NN.md`, the standard folders, and every Core bluepriNNt lock entry resolve cleanly. Record the check summary in the run outputs.
-
-### NN Step: Choose Domain BluepriNNts
-slug:: choose-domain-blueprints
+### NN Step: Choose the Path
+slug:: choose-the-path
 step_type:: decision
-decision:: Does this domaiNN need an additional bluepriNNt hydrated before authoring its first model?
-next:: [hydrate → @hydrate-domain-blueprint, core-only → @author-first-model]
-input:: @domain-check-report
+decision:: Is this a new domaiNN to set up, or an existing domaiNN to improve?
+next:: [new → @run-bootstrap, existing → @run-improvement]
 tool:: @console
 executor:: human
 
-Review the Core bluepriNNts already installed in `specs/bluepriNNts/`. Record `hydrate` when the domaiNN needs another bluepriNNt from the global store, or `core-only` when the installed Core bluepriNNts suffice. This decision is performed by the domaiNN owner.
+Record `new` for a domaiNN that holds no kNNowledge model yet. Record `existing` for a domaiNN that already holds models, sources or procedures.
 
-### NN Step: Hydrate Domain BluepriNNt
-slug:: hydrate-domain-blueprint
+### NN Step: Run the Bootstrap
+slug:: run-bootstrap
 step_type:: task
-next:: @author-first-model
-input:: @domain-check-report
-output:: @hydrated-blueprint-record
+call:: bootstrap-domain
 tool:: @nn-mcp
 executor:: agent
 
-Call `hydrate_blueprint` for `{blueprint}` (or the bluepriNNt chosen in the previous decision) so its spec and lock entry live locally under `specs/bluepriNNts/`. Record the hydrated bluepriNNt name and version in the run outputs.
+Ask the person for the purpose of the domaiNN, then start a run of `bootstrap-domain` with that purpose and this step as caller.
 
-### NN Step: Author the First Model
-slug:: author-first-model
+### NN Step: Run the Improvement Pass
+slug:: run-improvement
 step_type:: task
-next:: @verify-and-open-console
-call:: create-knowledge-model
-input:: @domain-check-report
-output:: @initial-model-record
+call:: improve-domain
 tool:: @nn-mcp
 executor:: agent
 
-Start a run of `create-knowledge-model` to author and validate the domaiNN's first Level 3 kNNowledge model through a changeset. Record the resulting model path and run id in the run outputs.
-
-### NN Step: Verify and Open the Console
-slug:: verify-and-open-console
-step_type:: task
-input:: @initial-model-record
-output:: @ready-domain-report
-tool:: @console
-executor:: human
-
-Run `check_domain` and `regenerate_console`, then open `domaiNN_console.html` to confirm the new model and Navigator render cleanly. Record the verification note and close the run.
+Start a run of `improve-domain` with this step as caller.
 
 # NN Tools
 
-## NN Tools: nn-mcp
-slug:: nn-mcp
-The cogNNitive MCP server providing `check_domain`, `hydrate_blueprint`, `regenerate_console`, and the procedure runner tools.
-
 ## NN Tools: Console
 slug:: console
-The domaiNN console (`domaiNN_console.html`) where a person inspects models, answers decisions, and reviews runs.
+The domaiNN console where a person chooses the path and follows the called run.
 
-# NN Artifact
-
-## NN Artifact: Domain Check Report
-slug:: domain-check-report
-kind:: file
-at:: runs/{run}/outputs/domain-check-report/report.md
-Summary of `check_domain` findings confirming the domaiNN root and Core bluepriNNts are healthy.
-
-## NN Artifact: Hydrated BluepriNNt Record
-slug:: hydrated-blueprint-record
-kind:: file
-required:: false
-at:: runs/{run}/outputs/hydrated-blueprint-record/record.md
-Name and version of the additional bluepriNNt hydrated into `specs/bluepriNNts/`.
-
-## NN Artifact: Initial Model Record
-slug:: initial-model-record
-kind:: file
-at:: runs/{run}/outputs/initial-model-record/record.md
-Path and run reference of the first validated kNNowledge model created for this domaiNN.
-
-## NN Artifact: Ready Domain Report
-slug:: ready-domain-report
-kind:: file
-at:: runs/{run}/outputs/ready-domain-report/report.md
-Final setup confirmation recording `check_domain` status and console verification.
+## NN Tools: nn-mcp
+slug:: nn-mcp
+The cogNNitive MCP server providing `procedure_start` and `procedure_record`.
