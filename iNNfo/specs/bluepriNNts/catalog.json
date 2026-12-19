@@ -3,7 +3,7 @@
   "blueprints": {
     "artifacts": {
       "name": "artifacts",
-      "adopted": "V_0-8-0",
+      "adopted": "V_0-9-0",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -11,7 +11,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-8-0",
+          "blueprint_version": "V_0-9-0",
           "spec_version": "V_0-5-0",
           "title": "Artifacts Catalog Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/artifacts/spec_NN.md"
@@ -37,7 +37,7 @@
     },
     "changes": {
       "name": "changes",
-      "adopted": "V_0-19-1",
+      "adopted": "V_0-20-0",
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint defining the normative document model for graph mutations, proposals, reviews, and version transitions in cogNNitive.",
@@ -45,7 +45,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-19-1",
+          "blueprint_version": "V_0-20-0",
           "spec_version": "V_0-5-0",
           "title": "Changeset Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md"
@@ -54,7 +54,7 @@
     },
     "domaiNN": {
       "name": "domaiNN",
-      "adopted": "V_0-4-3",
+      "adopted": "V_0-5-0",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -62,7 +62,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-4-3",
+          "blueprint_version": "V_0-5-0",
           "spec_version": "V_0-5-0",
           "title": "DomaiNN Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md"
@@ -71,7 +71,7 @@
     },
     "procedures": {
       "name": "procedures",
-      "adopted": "V_0-13-0",
+      "adopted": "V_0-14-0",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -79,7 +79,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-13-0",
+          "blueprint_version": "V_0-14-0",
           "spec_version": "V_0-5-0",
           "title": "Procedures Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
@@ -122,7 +122,7 @@
     },
     "sources": {
       "name": "sources",
-      "adopted": "V_0-6-0",
+      "adopted": "V_0-7-0",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -130,7 +130,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-6-0",
+          "blueprint_version": "V_0-7-0",
           "spec_version": "V_0-5-0",
           "title": "Sources Catalog Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md"
@@ -139,7 +139,7 @@
     },
     "users": {
       "name": "users",
-      "adopted": "V_0-1-0",
+      "adopted": "V_0-2-0",
       "tier": "core",
       "access": "public",
       "when_to_use": "Level-2 blueprint declaring the people who curate and review a domaiNN's kNNowledge: one compact document, one User element per person, used by the console for identity, attribution, avatars and stewardship. Declarative only: it grants and enforces nothing.",
@@ -147,7 +147,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-1-0",
+          "blueprint_version": "V_0-2-0",
           "spec_version": "V_0-5-0",
           "title": "Users Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/users/spec_NN.md"
