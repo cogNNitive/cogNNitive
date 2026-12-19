@@ -94,6 +94,17 @@ export async function checkProceduresRunnable({ blueprintsRoot = BLUEPRINTS_ROOT
     const owners = slugsByFolder.get(dir)
     owners.set(graph.procedure.slug, [...(owners.get(graph.procedure.slug) ?? []), file])
   }
+  // The same slugs per package (the first folder under the blueprints root): a call written
+  // `<package>/<slug>` names a Procedure that package ships.
+  const packageOf = (file) => path.relative(blueprintsRoot, file).split(path.sep)[0]
+  const slugsByPackage = new Map()
+  for (const [file, { graph }] of graphs) {
+    if (!graph.procedure || !graph.procedure.slug) continue
+    const pkg = packageOf(file)
+    if (!slugsByPackage.has(pkg)) slugsByPackage.set(pkg, new Map())
+    const owners = slugsByPackage.get(pkg)
+    owners.set(graph.procedure.slug, [...(owners.get(graph.procedure.slug) ?? []), file])
+  }
   for (const file of files) {
     const target = path.relative(blueprintsRoot, file).split(path.sep).join('/')
     const { model, graph } = graphs.get(file)
@@ -110,11 +121,38 @@ export async function checkProceduresRunnable({ blueprintsRoot = BLUEPRINTS_ROOT
         code: 'DUPLICATE_PROCEDURE_SLUG',
         detail: `Procedure slug "${ownSlug}" is declared by ${folderSlugs.get(ownSlug).length} documents of this folder; a call to it names none of them.`,
       })
-    // A call names the Procedure slug of a document of the same folder; a `{slot}` call is
-    // bound by a scope, and a file name is already reported by the graph.
+    // A call names the Procedure slug of a document of the same folder, or `<package>/<slug>`
+    // one that package ships; a `{slot}` call is bound by a scope, and a file name is already
+    // reported by the graph.
     for (const step of Object.values(graph.steps)) {
       const call = step.call
       if (!call || /^\{[^}]+\}$/.test(call) || /\.md$/i.test(call)) continue
+      const qualified = /^([^/{}\s]+)\/([^/{}\s]+)$/.exec(call)
+      if (qualified) {
+        const owners = slugsByPackage.get(qualified[1])
+        if (!owners)
+          failures.push({
+            target,
+            step: step.slug,
+            code: 'CALL_PACKAGE_NOT_FOUND',
+            detail: `Step "${step.slug}" calls "${call}", but there is no bluepriNNt package "${qualified[1]}".`,
+          })
+        else if (owners.get(qualified[2])?.length > 1)
+          failures.push({
+            target,
+            step: step.slug,
+            code: 'CALL_TARGET_AMBIGUOUS',
+            detail: `Step "${step.slug}" calls "${call}", a Procedure slug more than one document of "${qualified[1]}" declares.`,
+          })
+        else if (!owners.has(qualified[2]))
+          failures.push({
+            target,
+            step: step.slug,
+            code: 'CALL_TARGET_NOT_FOUND',
+            detail: `Step "${step.slug}" calls "${call}", but "${qualified[1]}" declares no Procedure "${qualified[2]}".`,
+          })
+        continue
+      }
       if (folderSlugs.get(call)?.length > 1)
         failures.push({
           target,

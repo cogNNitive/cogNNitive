@@ -260,6 +260,12 @@ registerView({
         var entry = entries.find(function (candidate) { return String(candidate.file || '') === file })
         var procedureSlug = entry && entry.graph && entry.graph.procedure && entry.graph.procedure.slug
         if (procedureSlug) byProcedureSlug[String(procedureSlug)] = (byProcedureSlug[String(procedureSlug)] || []).concat(row)
+        // A call into another package is written `<package>/<slug>`.
+        var shipper = entry && entry.origin && entry.origin.kind === 'blueprint' ? entry.origin.blueprint : ''
+        if (procedureSlug && shipper) {
+          var qualifiedKey = String(shipper) + '/' + String(procedureSlug)
+          byProcedureSlug[qualifiedKey] = (byProcedureSlug[qualifiedKey] || []).concat(row)
+        }
       })
       entries.forEach(function (entry) {
         var parent = byFile[String(entry.file || '')]
@@ -798,11 +804,17 @@ registerView({
       var wanted = String((step && step.call) || '')
       if (!wanted || /^\{[^{}]+\}$/.test(wanted)) return null
       var list = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+      // `<package>/<slug>` names a procedure that package ships.
+      var qualified = /\.md$/i.test(wanted) ? null : /^([^/{}\s]+)\/([^/{}\s]+)$/.exec(wanted)
       var found = null
       for (var i = 0; i < list.length; i++) {
         var candidate = list[i]
         var proc = candidate && candidate.graph && candidate.graph.procedure
-        if (!proc || proc.slug !== wanted) continue
+        if (!proc) continue
+        if (qualified) {
+          var origin = candidate.origin || {}
+          if (proc.slug !== qualified[2] || origin.kind !== 'blueprint' || origin.blueprint !== qualified[1]) continue
+        } else if (proc.slug !== wanted) continue
         if (found) return null
         found = candidate
       }

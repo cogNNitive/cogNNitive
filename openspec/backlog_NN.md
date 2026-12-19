@@ -15,6 +15,9 @@ listed in the comment block after the open ideas and are not waiting for anyone.
 
 <!-- Review: openspec/analysis/2026-12-13-backlog-review.md -->
 
+## NN Idea: Procedure and Artifact `caption` and `code` to make procedure and artifact runs readable - a Mustache `caption` (same engine as template rendering) over run context (run id, procedure short_name and code, caller procedure code and step, slots), default the short_name, open question whether to freeze it in the run header at start or derive it at read time; plus a mandatory 2-5 character uppercase `code` (unique per package, a cross-package clash is a warning, about 40 shipped procedures to migrate); touches the procedures and runs specs and the console
+captured:: 2026-12-19
+
 ## NN Idea: Shareable console deep links - extend the existing hash router, preserve old links and history, and restore catalog, procedure definition, run, step, native filters, view-specific filters and selections through the same behavior as manual navigation; use existing hierarchical knowledge IDs and fixed slugs, never new stable IDs; encode URL components safely and validate actual definition/run addressing; keep the design simple and separate from Procedure Runner redesign; retain offline file:// support while explaining that links do not transfer the console, data or local drafts and identical results require matching state; update domain skills to include valid deep links when referencing a console view or element, without inventing links; investigate consolidating existing console and knowledge query mechanisms only if all functionality and semantics remain compatible; verify special characters, missing targets, back/forward, no actions on navigation and existing routes; query documentation currently incorrectly says concept-scoped queries are unsupported
 captured:: 2026-12-06
 
