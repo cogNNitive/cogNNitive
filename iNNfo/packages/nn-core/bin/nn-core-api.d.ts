@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.125.0).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.125.1).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -860,17 +860,6 @@ interface ValidateKnowledgeOptions {
      * would strand data (`nn-update`).
      */
     unknownProperty?: 'warning' | 'ignore';
-    checkFreshness?: boolean;
-    remoteContent?: string | null;
-    canonicalUrl?: string;
-    fetchRemoteBlueprint?: (url: string) => Promise<string | null> | string | null;
-    freshness?: {
-        verdict: 'fresh' | 'stale' | 'unknown';
-        url?: string;
-        name?: string;
-        localHash?: string;
-        remoteHash?: string;
-    } | null;
 }
 /**
  * Validates model contents against its template specification (level 2/3).

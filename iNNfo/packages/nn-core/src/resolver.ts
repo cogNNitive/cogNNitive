@@ -92,6 +92,10 @@ export interface MultiStoreResolverOptions {
   workspaceDir?: string
   domainDir?: string
   globalBlueprintsDir?: string
+  /**
+   * shortcut: accepted but ignored; installed-skill bundles are no longer searched. Remove it
+   * with its ~130 callers after #1706 lands (resolver-node.ts) and #1726 lands (server.ts).
+   */
   skillsDir?: string
   timeout?: number
 }
@@ -136,8 +140,8 @@ interface TemplateCandidate {
 
 /**
  * Builds the ordered list of paths that blueprint resolution will check, in
- * precedence order: domain (specs/bluepriNNts/), then global user blueprints (~/.agents/bluepriNNts/),
- * then the blueprints bundled with each installed skill (~/.agents/skills/*\/bluepriNNts/).
+ * precedence order: domain (specs/bluepriNNts/), then global user blueprints (~/.agents/bluepriNNts/).
+ * Blueprints bundled inside installed skills are not searched.
  *
  * Resolution and the "searched:" diagnostics in `UnresolvedBlueprintError` both
  * read from this one list, so the precedence order cannot drift between where
@@ -147,14 +151,12 @@ async function buildBlueprintCandidates(
   templateName: string,
   options?: MultiStoreResolverOptions,
 ): Promise<TemplateCandidate[]> {
-  const fs = await import('node:fs/promises')
   const path = await import('node:path')
   const os = await import('node:os')
 
   const workspaceDir = options?.domainDir ?? options?.workspaceDir ?? process.cwd()
   const globalBlueprintsDir =
     options?.globalBlueprintsDir ?? path.join(os.homedir(), '.agents', 'bluepriNNts')
-  const skillsDir = options?.skillsDir ?? path.join(os.homedir(), '.agents', 'skills')
 
   const candidateNames = templateName.endsWith('.md')
     ? [templateName]
@@ -175,34 +177,6 @@ async function buildBlueprintCandidates(
   // Tier 2: Global user agents blueprints directory (~/.agents/bluepriNNts/)
   for (const candidate of candidateNames) {
     candidates.push({ filePath: path.join(globalBlueprintsDir, candidate), source: 'global' })
-  }
-
-  // Tier 3: Installed skill blueprints directories (~/.agents/skills/*/bluepriNNts/)
-  let skillNames: string[] = []
-  try {
-    const entries = await fs.readdir(skillsDir, { withFileTypes: true })
-    skillNames = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-  } catch (err) {
-    /* v8 ignore start */
-    // swallow deliberately: the skills directory may legitimately not exist.
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.warn(`[resolver] Failed to scan skills bluepriNNts dir ${skillsDir}: ${err}`)
-    }
-    /* v8 ignore stop */
-  }
-  for (const skillName of skillNames) {
-    for (const candidate of candidateNames) {
-      candidates.push({
-        filePath: path.join(skillsDir, skillName, 'bluepriNNts', candidate),
-        source: 'skill',
-        skillName,
-      })
-      candidates.push({
-        filePath: path.join(skillsDir, skillName, candidate),
-        source: 'skill',
-        skillName,
-      })
-    }
   }
 
   return candidates
@@ -521,12 +495,11 @@ async function packageDirOf(blueprintsDir: string, base: string): Promise<string
  *
  * With `workspace: false` (hydration only) it resolves the INSTALLED package instead:
  *   Tier 3: global store: ~/.agents/bluepriNNts/<name>/[<version>/]
- *   Tier 4: installed skills: ~/.agents/skills/<skill-name>/bluepriNNts/<name>/<version>/
+ * Installed skill bundles are not searched.
  *
  * The unversioned tier fires only when a direct spec file exists in the package
  * directory (never on directory existence alone) and returns `isPackageDir: true`
- * with `packagePath = <rootDir>/specs/bluepriNNts/<name>` so `procedures/` and
- * `samples/` discovery keeps working.
+ * with `packagePath = <rootDir>/specs/bluepriNNts/<name>`.
  */
 export async function resolveBlueprintPackage(
   rootDir: string,
@@ -534,9 +507,10 @@ export async function resolveBlueprintPackage(
   reqVersion?: string,
   options?: {
     globalDir?: string
+    /** Accepted for caller compatibility and ignored; see `MultiStoreResolverOptions.skillsDir`. */
     skillsDir?: string
     /**
-     * `false` resolves only what the skills-manager installed (Tiers 3–4), never the
+     * `false` resolves only what the skills-manager installed (Tier 3), never the
      * domain's own copy. Hydration is its one caller. Every other caller resolves the
      * domaiNN's own copy (Tiers 1–2) and nothing else.
      */
@@ -548,8 +522,6 @@ export async function resolveBlueprintPackage(
   const { homedir } = await import('node:os')
   const globalDir =
     options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
-  const skillsDir =
-    options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
 
   const parsed = parseSpecName(reqName)
   const base = parsed.base
@@ -680,80 +652,6 @@ export async function resolveBlueprintPackage(
         tier: 'global-cache',
       }
     }
-  }
-
-  // Tier 4: Installed Skills Directory (~/.agents/skills/*/bluepriNNts/<name>/<version>/)
-  try {
-    const skillEntries = await readdir(skillsDir, { withFileTypes: true })
-    const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name)
-
-    for (const skillName of skillDirs) {
-      const skillPkgBase = await packageDirOf(join(skillsDir, skillName, 'bluepriNNts'), base)
-
-      try {
-        const entries = await readdir(skillPkgBase, { withFileTypes: true })
-        const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name))
-        let matchDir: string | null = null
-        let matchVer: string | undefined
-
-        if (targetVersion) {
-          for (const d of verDirs) {
-            if (normalizeVersion(d.name) === targetVersion) {
-              matchDir = join(skillPkgBase, d.name)
-              matchVer = targetVersion
-              break
-            }
-          }
-        } else if (verDirs.length > 0) {
-          let bestVer = ''
-          for (const d of verDirs) {
-            const v = normalizeVersion(d.name)
-            if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-              bestVer = v
-              matchDir = join(skillPkgBase, d.name)
-              matchVer = v
-            }
-          }
-        }
-
-        if (matchDir) {
-          const specFile = await findSpecInPackageDir(matchDir, base)
-          if (specFile) {
-            return {
-              name: base,
-              version: matchVer || 'V_0-1-0',
-              packagePath: matchDir,
-              specFilePath: specFile,
-              isPackageDir: true,
-              tier: 'installed-skill',
-            }
-          }
-        }
-      } catch {
-        const matchFile =
-          (await findLocalSpec(join(skillsDir, skillName, 'bluepriNNts'), reqName)) ||
-          (await findLocalSpec(join(skillsDir, skillName), reqName))
-        if (matchFile) {
-          const content = await readFile(matchFile, 'utf-8').catch(() => '')
-          const v = targetVersion || versionFromFrontmatter(content) || '0.1.0'
-          return {
-            name: base,
-            version: v,
-            packagePath: matchFile,
-            specFilePath: matchFile,
-            isPackageDir: false,
-            tier: 'installed-skill',
-          }
-        }
-      }
-    }
-  } catch (err) {
-    /* v8 ignore start */
-    // swallow deliberately: the skills dir may legitimately not exist.
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.warn(`[resolver] Failed to scan skills dir: ${err}`)
-    }
-    /* v8 ignore stop */
   }
 
   return null

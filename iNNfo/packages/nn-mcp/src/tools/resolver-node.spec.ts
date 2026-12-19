@@ -392,7 +392,7 @@ describe('NodeSpecResolver', () => {
       expect(res?.isPackageDir).toBe(true)
     })
 
-    it('Tier 4 installed skill directory is read only by hydration (workspace: false)', async () => {
+    it('installed skill directory is never resolved, not even by hydration (workspace: false)', async () => {
       const { resolveBlueprintPackage } = await import('./resolver-node')
       const skillsDir = join(rootDir, 'skills')
       const skillPkgDir = join(skillsDir, 'nn-innfo', 'bluepriNNts', 'custom', 'V_0-1-0')
@@ -407,8 +407,7 @@ describe('NodeSpecResolver', () => {
         skillsDir,
         workspace: false,
       })
-      expect(res).not.toBeNull()
-      expect(res?.tier).toBe('installed-skill')
+      expect(res).toBeNull()
     })
 
     it('Tier 3 resolves a flat installed bluepriNNt (<name>/spec_NN.md) by name', async () => {
