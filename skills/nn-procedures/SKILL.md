@@ -143,6 +143,7 @@ run's recorded events.
    **Pause.** `procedure_record` `action: pause` takes an optional `reason`; `procedure_state.state.pause` (`{ by, at, reason? }`, null when not paused) says who paused the run, when and why, and the `RUN_PAUSED` refusal says it in one sentence.
    **Cancelled called run.** When every run a call step started was cancelled, `procedure_state.step.called_runs` shows `status: cancelled` and `step.call_hint` says what to do next: start a new called run for that step (`procedure_start` with the same `caller`) and wait for it, or cancel the calling run. A person's handoff says the same.
    **Held requests.** A step request a pasted changeset held back (`held_requests`) is not remembered by the runner: the saved console file must carry it. When a saved file brings the fields of a person's step but no request, the import notice says the step is not completed and the person presses Mark as done again.
+   **Started runs.** The import notice for a run it started (`runs_started[]`, with `turn`, `step` and `console_url`) says whose turn it is once the person's requests are consumed, the person's or the agent's, and links the step to open.
 
 3. **Record each step in one call** with `procedure_record`: do the work, then
    `complete` the step with its `outcome` (a decision step's answer) and its

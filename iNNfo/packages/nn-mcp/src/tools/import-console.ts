@@ -24,7 +24,7 @@ import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.
 import type { RegenerateOptions } from './console-regeneration.js'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
-import { fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'
+import { describeRun, fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { isHandoffChoice } from './run-handoff.js'
 import { checkHandoff, recordHandoff } from './run-handoff-record.js'
@@ -108,6 +108,12 @@ export interface RunStartReport {
   already_started?: true
   code?: string
   detail?: string
+  /** Whose turn it is once the import is done (a run just started and its requests consumed). */
+  turn?: 'person' | 'agent'
+  /** The step that turn is on, by its title. */
+  step?: string
+  /** The console link that opens that step. */
+  console_url?: string
 }
 
 /** A completed run's final handoff, as a saved console asks for it. */
@@ -911,6 +917,7 @@ export async function importConsole(
   const earlierFailure = refreshFailureWarning(root)
   const consoleWarning = scheduleWarning ?? earlierFailure
   const consolePath = join(root, consoleOutputPath('domain'))
+  await sayWhoseTurn(root, started)
   const lines = [
     changeset
       ? `The console changes were applied: ${changeset}.`
@@ -921,7 +928,7 @@ export async function importConsole(
       s.ok
         ? s.already_started
           ? `Run ${s.run} of "${s.procedure}" was already started by an earlier import.`
-          : `Run ${s.run} of "${s.procedure}" started.`
+          : `Run ${s.run} of "${s.procedure}" started.${turnSentence(s)}`
         : `Run of "${s.procedure}" not started: ${s.code}.`,
     ),
     ...openAfterFields,
@@ -1157,6 +1164,34 @@ async function runsReadyToFinish(root: string, requests: ConsumedRequest[]): Pro
   }
   return ready
 }
+
+/**
+ * Whose turn a run just started is on, once the import consumed its requests: the person's or the
+ * agent's, on which step, with the console link that opens it. Written onto the report, so the
+ * notice and `runs_started` say the same.
+ */
+async function sayWhoseTurn(root: string, started: RunStartReport[]): Promise<void> {
+  for (const s of started) {
+    if (!s.ok || s.already_started || !s.run) continue
+    const read = await readRun(root, s.run)
+    if (!read.ok || read.run.closed) continue
+    const folded = await foldStoredRun(root, read.run)
+    if (!folded.ok) continue
+    const view = await describeRun(folded.folded)
+    const step = view.step
+    if (!step) continue
+    s.turn = step['executor'] === 'human' ? 'person' : 'agent'
+    s.step = String(step['name'])
+    s.console_url = view.console_url
+  }
+}
+
+const turnSentence = (s: RunStartReport): string =>
+  s.turn === undefined
+    ? ''
+    : s.turn === 'person'
+      ? ` It is the person's turn: "${s.step}". Open it in the console: ${s.console_url}`
+      : ` It is the agent's turn: "${s.step}". Read it with procedure_state and record it with procedure_record; the person can follow it here: ${s.console_url}`
 
 /**
  * A saved console that carried the fields a person's step fills but no request to complete the

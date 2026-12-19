@@ -342,6 +342,48 @@ describe('import_console', SLOW, () => {
     })
   })
 
+  it('says whose turn a started run is on, with the link to the step', async () => {
+    // Started alone: the first step is the agent's.
+    const alone = await savedConsole([runStartDraft()])
+    const first = ok(await importConsole(root, { path: alone, apply: true, consume: true }))
+    expect(first.runs_started).toEqual([
+      expect.objectContaining({ run: 'r2', turn: 'agent', step: 'Draft' }),
+    ])
+    const agentLine = first.next_steps.notice.split('\n').find((l) => l.includes('Run r2'))!
+    expect(agentLine).toContain("agent's turn")
+    expect(agentLine).toContain('focus=r2&')
+    expect(agentLine).toContain('step=draft')
+    expect(agentLine).not.toContain("person's turn")
+
+    // Started with the person's answers: the turn is now the person's, on the decision step.
+    const withAnswers = join(inbox, 'domaiNN_console (2).html')
+    await writeFile(
+      withAnswers,
+      saveSnapshot(
+        await exportConsole(root),
+        [
+          runStartDraft({ run: 'r3' }),
+          requestDraft('fb-003', 'r3', 'q-001', { action: 'start', step: 'draft', base_seq: 1 }),
+          requestDraft('fb-004', 'r3', 'q-002', {
+            action: 'complete',
+            step: 'draft',
+            base_seq: 1,
+            requested_outputs: JSON.stringify({ 'draft-doc': { text: 'Brief from the person' } }),
+          }),
+        ],
+        'ana',
+      ),
+    )
+    const second = ok(await importConsole(root, { path: withAnswers, apply: true, consume: true }))
+    expect(second.runs_started).toEqual([
+      expect.objectContaining({ run: 'r3', turn: 'person', step: 'Review' }),
+    ])
+    const personLine = second.next_steps.notice.split('\n').find((l) => l.includes('Run r3'))!
+    expect(personLine).toContain("person's turn")
+    expect(personLine).toContain('step=review')
+    expect(personLine).toContain('focus=r3&')
+  })
+
   it('starts a provisional run before importing its first human request and replays safely', async () => {
     const file = await savedConsole([
       runStartDraft(),
@@ -945,7 +987,7 @@ describe('run requests carried by a changeset', () => {
     expect(first.runs_started).toHaveLength(2)
     expect(first.runs_started[0]).toMatchObject({ procedure: 'review', ok: true })
     expect(first.runs_started[0]!['already_started']).toBeUndefined()
-    expect(first.runs_started[1]).toEqual({ procedure: 'review', run: 'direct-r2', ok: true })
+    expect(first.runs_started[1]).toMatchObject({ procedure: 'review', run: 'direct-r2', ok: true })
     const derivedId = first.runs_started[0]!['run'] as string
     expect(existsSync(join(root, 'runs', derivedId))).toBe(true)
     expect(existsSync(join(root, 'runs', 'direct-r2'))).toBe(true)
@@ -1001,7 +1043,7 @@ describe('run requests carried by a changeset', () => {
     expect(res.changeset).toBeNull()
     const runId = res.runs_started[0]!['run'] as string
     expect(res.runs_started).toEqual([
-      { procedure: 'review', run: runId, ok: true },
+      expect.objectContaining({ procedure: 'review', run: runId, ok: true }),
       { procedure: 'review', run: runId, ok: true, already_started: true },
     ])
     const runs = (await readdir(join(root, 'runs'))).sort()
