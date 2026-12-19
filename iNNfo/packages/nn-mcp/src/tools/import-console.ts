@@ -96,6 +96,8 @@ export interface ConsumedRequest {
   row_status?: StepRequestRow['status']
   code?: string
   detail?: string
+  /** Notes on a request that went through (DECISION_MISMATCH, CALL_NOT_RUN): said in the notice. */
+  warnings?: Array<{ code: string; message: string }>
 }
 
 export interface RunStartReport {
@@ -960,9 +962,10 @@ export async function importConsole(
  */
 function requestNotice(r: ConsumedRequest): string {
   const base = `Step request ${r.request} of ${r.run}: ${r.status}`
+  const warned = (r.warnings ?? []).map((w) => ` ${w.message}`).join('')
   return r.detail && r.status !== 'done' && r.status !== 'duplicate'
     ? `${base}. ${r.detail}`
-    : `${base}.`
+    : `${base}.${warned}`
 }
 
 /**
@@ -1160,7 +1163,10 @@ async function consumeRequest(
   actor: string,
 ): Promise<ConsumedRequest> {
   const res = await procedureRecord(root, { run, request, actor })
-  if (res.ok) return { run, request, status: 'done' }
+  if (res.ok) {
+    const warnings = (res as { warnings?: Array<{ code: string; message: string }> }).warnings
+    return { run, request, status: 'done', ...(warnings?.length ? { warnings } : {}) }
+  }
   const queue = await procedurePending(root, { run })
   const row = queue.ok ? queue.requests.find((r) => r.id === request) : undefined
   const status = row?.status === 'stale' || row?.status === 'rejected' ? row.status : 'failed'
