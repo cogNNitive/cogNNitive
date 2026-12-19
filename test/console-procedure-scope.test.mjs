@@ -195,7 +195,7 @@ describe('procedure runner scope: definition vs run', () => {
     }
   })
 
-  it('marks the run scope: dotted panel, Run chip, and a status mark on the run, its steps and artifacts', () => {
+  it('marks the run scope: dashed panel, Run chip, and a status mark on the run, its steps and artifacts', () => {
     mount([runOf('r1', WAITING_REVIEW)])
     openRun()
     const main = container.querySelector('.proc-main')
@@ -255,7 +255,7 @@ describe('procedure runner scope: definition vs run', () => {
       assert.equal(container.querySelector('.ptv-sheet-head [data-status-mark]'), null)
     })
 
-    it('heads a run sheet with the Run chip, its status mark and a dotted card', () => {
+    it('heads a run sheet with the Run chip, its status mark and a dashed card', () => {
       const run = runOf('r1', WAITING_REVIEW)
       const data = payload([run])
       stepper.mountRunSheet({
