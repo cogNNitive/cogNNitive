@@ -5,7 +5,7 @@ import fs from 'node:fs/promises'
 import { getBlueprintSearchPaths, resolveBlueprintPath } from '../src/resolver.js'
 
 describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
-  it('searches specs/bluepriNNts, globalBlueprintsDir and skillsDir in precedence order and excludes templates/', async () => {
+  it('searches specs/bluepriNNts then globalBlueprintsDir in precedence order, never installed skills, and excludes templates/', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'resolver-tiers-test-'))
     try {
       const workspaceDir = path.join(tmpDir, 'workspace')
@@ -25,17 +25,16 @@ describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
       )
       await fs.writeFile(skillBpPath, '# NN Concept Definition\n', 'utf8')
 
-      // Resolve blueprint present in skill
+      // A blueprint bundled only inside an installed skill is not resolved
       const skillRes = await resolveBlueprintPath('projects_V_0-1-0_NN.md', {
         workspaceDir,
         globalBlueprintsDir,
         skillsDir,
       })
-      expect(skillRes).not.toBeNull()
-      expect(skillRes?.source).toBe('skill')
-      expect(skillRes?.filePath).toBe(skillBpPath)
+      expect(skillRes).toBeNull()
+      expect(await fs.readFile(skillBpPath, 'utf8')).toContain('NN Concept Definition')
 
-      // Add blueprint to global blueprints dir (Tier 2 should beat Tier 3)
+      // Add blueprint to global blueprints dir (the global store resolves it)
       const globalBpPath = path.join(globalBlueprintsDir, 'projects_V_0-1-0_NN.md')
       await fs.writeFile(globalBpPath, '# NN Concept Definition\n', 'utf8')
 

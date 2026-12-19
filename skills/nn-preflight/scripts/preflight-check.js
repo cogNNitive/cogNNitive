@@ -616,8 +616,14 @@ function validateBlueprintCompositions(options = {}) {
       .replace(/[\s_]+/g, '-')
     const baseNoVersion = cleanName.replace(/_V_[\d.-]+/i, '')
     const slugNoVersion = slug.replace(/-v-[\d-]+/i, '')
-    const urlStem =
+    const urlBase =
       typeof incName === 'object' && incName?.url ? path.basename(incName.url, '.md') : ''
+    // A url ending in the generic spec file names its directory, not the include. Using
+    // `spec_NN` as the stem resolves back to the including spec_NN.md and reports a cycle (#1713).
+    const urlStem =
+      urlBase.toLowerCase() === SPEC_FILENAME.replace(/\.md$/, '').toLowerCase()
+        ? path.basename(path.dirname(incName.url))
+        : urlBase
     const urlSlug = urlStem ? urlStem.toLowerCase().replace(/[\s_]+/g, '-') : ''
 
     const parentDir = path.dirname(parentFilePath)
@@ -748,6 +754,9 @@ function validateBlueprintCompositions(options = {}) {
     const allMatrices = [...rootData.matrices]
     let hasBlocker = false
     let hasWarning = false
+    // An include that never loads takes its concepts and matrices with it; those endpoint
+    // failures are a consequence of the include blocker, so they are not reported again (#1713).
+    let hasUnloadedInclude = false
     const blockerDetails = []
     const warningDetails = []
 
@@ -760,6 +769,7 @@ function validateBlueprintCompositions(options = {}) {
 
       if (!incPath) {
         hasBlocker = true
+        hasUnloadedInclude = true
         blockerDetails.push(`Unresolved include "${incLabel}"`)
         continue
       }
@@ -777,6 +787,7 @@ function validateBlueprintCompositions(options = {}) {
         subContent = fs.readFileSync(incPath, 'utf8')
       } catch {
         hasBlocker = true
+        hasUnloadedInclude = true
         blockerDetails.push(`Cannot read included template "${incLabel}" at "${incPath}"`)
         continue
       }
@@ -819,6 +830,7 @@ function validateBlueprintCompositions(options = {}) {
       const hasTgt = composedConcepts.has(tgtKey)
 
       if (!hasSrc || !hasTgt) {
+        if (hasUnloadedInclude) continue
         hasBlocker = true
         const missing = []
         if (!hasSrc) missing.push(`source "${mat.source}"`)

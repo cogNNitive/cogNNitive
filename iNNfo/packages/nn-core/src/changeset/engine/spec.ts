@@ -53,7 +53,7 @@ import {
   parseSpecName,
   findSpecInPackageDir,
 } from './resolver-node.js'
-import type { FreshnessResult, ResolvedCache } from './resolver-node.js'
+import type { ParentChainOptions } from './resolver-node.js'
 import {
   LOCK_FILE,
   digestTree,
@@ -269,15 +269,6 @@ export async function readParentSpecUrl(
 }
 
 /**
- * Cache options for template/spec resolution: fetched content lands in the OS
- * temp cache unless `cacheDir` names another directory.
- */
-export interface ResolveCacheOptions {
-  checkFreshness?: boolean
-  cacheDir?: string
-}
-
-/**
  * Get the iNNfo specification (level-1) for a spec/template URL or a model.
  *
  * @param opts.url     Explicit spec/template URL to resolve from.
@@ -288,7 +279,7 @@ export interface ResolveCacheOptions {
 export async function getSpec(
   rootDir: string,
   opts: { url?: string; modelId?: string },
-  cacheOpts?: ResolveCacheOptions,
+  cacheOpts?: ParentChainOptions,
 ): Promise<{ spec: SpecDocument | null; specCache: SpecCache | null }> {
   let url = opts.url
   let name: string | undefined
@@ -329,7 +320,7 @@ export async function getBlueprintFromUrl(
   rootDir: string,
   url: string,
   name: string,
-  cacheOpts?: ResolveCacheOptions,
+  cacheOpts?: ParentChainOptions,
 ): Promise<SpecDocument | null> {
   try {
     const cache = await resolveParentChainNode(rootDir, url, name, cacheOpts)
@@ -362,14 +353,13 @@ export async function resolveBlueprintWithCache(
   rootDir: string,
   url: string,
   name: string,
-  options?: ResolveCacheOptions,
+  options?: ParentChainOptions,
 ): Promise<{
   template: SpecDocument | null
   cache: SpecCache | null
   resolveInclude: (ref: { name: string; url: string }) => string | null
-  freshness: FreshnessResult | null
 }> {
-  let cache: ResolvedCache | null = null
+  let cache: SpecCache | null = null
   try {
     cache = await resolveParentChainNode(rootDir, url, name, options)
   } catch (err) {
@@ -391,8 +381,7 @@ export async function resolveBlueprintWithCache(
     }
     return null
   }
-  const freshness = cache?.freshness?.get(name) ?? null
-  return { template, cache, resolveInclude, freshness }
+  return { template, cache, resolveInclude }
 }
 
 /**
@@ -402,7 +391,7 @@ export async function resolveBlueprintWithCache(
 export async function getBlueprintFromModel(
   rootDir: string,
   modelId: string,
-  cacheOpts?: ResolveCacheOptions,
+  cacheOpts?: ParentChainOptions,
 ): Promise<SpecDocument | null> {
   const parent = await readParentSpecUrl(rootDir, modelId)
   if (!parent) return null

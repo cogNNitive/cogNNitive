@@ -46,14 +46,18 @@ It also exposes one maintenance option, `--freeze-slugs`, the remedy named by th
 
 - **Dry run:** a read-only execution that produces a plan report plus a deterministic
   `planHash` and writes nothing. Always run first; show the report before asking consent.
-- **planHash:** SHA over the normalized plan. The apply phase revalidates it: a mismatch
-  aborts that domain with no partial writes (something changed between planning and applying).
+- **planHash:** SHA over the normalized plan, printed as the `planHash` line of the plan
+  report. The CLI re-derives the plan inside the same run, so it does not detect a change made
+  between your review and the apply. Compare the `planHash` of the dry run and of the apply
+  run yourself; if they differ, stop.
 - **Backup:** a timestamped copy of the whole domaiNN written **outside** the workspace, with
   a SHA-256 manifest (`manifest.sha256`). Required before the first write.
 - **Rehydration (Blueprint Lineage Reconciliation):** materializing the adopted (current catalog) bluepriNNt locally so
-  `parent_spec` can be repointed, the version bumped, and the model re-validated. On
-  validation failure, restore from the backup.
-- **Never half-update:** any failure restores the pre-update state from the backup.
+  `parent_spec` can be repointed and the model re-validated. The CLI does not hydrate or
+  re-validate; both are manual steps in Phase B4.
+- **Never half-update:** a failure the CLI catches restores the pre-update state in memory.
+  Any other failure (a write error, an interrupted run) needs a manual restore from the
+  backup; see *What the CLI does not guarantee*.
 
 ---
 
@@ -71,7 +75,7 @@ The domain lock (`specs/bluepriNNts/.blueprint-lock.json`) is the adopted versio
 
 **The unit is the bluepriNNt group, never the model.** Every model pinning a bluepriNNt moves in the same unit; `count` is how many models the consent covers; a group that already holds two pins reports `SKEW:` first and moves whole to the adopted version. Repinning part of a group IS the skew `check_domain` reports as `BLUEPRINT_VERSION_SKEW`.
 
-The plan carries a `planHash` over every member path and its current pin. Re-derive it before the first write (`isPlanFresh`): a model added or repinned between consent and apply makes the plan stale, and the run aborts with no writes rather than upgrading half a group.
+The plan carries a `planHash` over every member path and its current pin. A model added or repinned between review and apply changes that hash, but the CLI re-derives the plan within the same run and cannot see that change. Compare the printed `planHash` yourself (see Glossary) before you pass `--consent`, so you never upgrade half a group against a plan you did not review.
 
 ### Phase B1 — Inform & Consent
 Present the update options. Consent is mandatory before any mutation, and it must state the number of models in each unit (`describePlan` prints it): consenting to "update the bluepriNNt" is consenting to touch every model that pins it.
@@ -89,7 +93,7 @@ Diff the pinned and adopted schemas. Ask mapping questions **once per concept**,
 
 ### Phase B3-bis - The undeclared-property signal decides the path
 
-Normal L3 validation ignores unknown properties silently so upstream validators stay unaware of Concept Extension fields. During update analysis, validate each document of the unit against the adopted version with `unknownProperty: 'warning'` explicitly enabled before writing anything:
+Normal L3 validation ignores unknown properties silently so upstream validators stay unaware of Concept Extension fields. During update analysis, validate each document of the unit against the adopted version with `unknownProperty: 'warning'` explicitly enabled before writing anything. The CLI does not run this check; you run it before `--consent`:
 
 - **No undeclared property, document valid** -> repin is safe. Continue to B4.
 - **Undeclared properties, document still valid** -> the model carries data the adopted
@@ -116,13 +120,19 @@ the adopted upstream schema before writing:
   2. drop the local extension field in favor of the upstream field.
 
 ### Phase B4 — Rehydrate & Validate
-Hydrate adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`), bump version, and re-validate through MCP. On validation failure, restore from the backup.
+Hydrate adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`), bump version, and re-validate through MCP. The CLI does not hydrate or validate models; it repins the pin through `repin_blueprint`. Do the hydration and validation yourself, validating each updated model with MCP `validate_knowledge`. If validation fails, restore from the backup as described under *What the CLI does not guarantee*.
 
 Repin **every member of the unit or none**:
 ```bash
 node ~/.agents/skills/nn-update/scripts/apply-update-plan.js --workspace-dir <dir> [--catalog-file <catalog.json>] [--consent] [--dry-run]
 ```
-The script takes the plan, refuses to write without `--consent`, re-checks `planHash` before the first write (`PLAN_STALE`), backs the workspace up, and restores every member if one fails re-validation (`UNIT_REVALIDATION_FAILED`, naming the failing model). If any member fails, restore the whole unit from the backup and report the failing model's id — never leave a partly repinned group.
+What the script enforces:
+- **Consent gate.** Without `--consent` it writes nothing (`CONSENT_REQUIRED`), and `--dry-run` needs the flag too. `--consent` is a bare flag: it is not bound to the plan you reviewed, because the script re-derives the plan in the same run.
+- **Backup.** It writes a backup of the workspace before the first write and returns its path as `backup`.
+- **Concept Extension check.** It refuses on `EXTENSION_FIELD_COLLISION` before any write (B3-ter).
+- **Repin and rollback of caught failures.** It repins every member of the unit. If a member fails to reconcile, it restores every member from memory and returns `UNIT_REVALIDATION_FAILED` with `rolledBack` and the failing model. Only failures the script catches are rolled back.
+
+What it does not do: re-validate models after the write, hydrate adopted bluepriNNts, run the B3-bis check, or apply the mapping answers from B3 (`main()` passes none). Those are the manual steps above.
 
 ---
 
@@ -174,11 +184,22 @@ This scaffolds a new domaiNN and copies the old tree byte-identically under the 
 
 ---
 
+## What the CLI does not guarantee
+
+`apply-update-plan.js` leaves these to you. Each one is a manual step, not a guarantee:
+- **Revalidation** after the write is not run by the CLI. Validate every updated model with MCP `validate_knowledge` before you report the update as done.
+- **Restore after a validation failure** is manual: restore the domaiNN from the `backup` path printed by the run.
+- **Interrupted or partial writes** (a filesystem error, a killed process) are not rolled back automatically. Restore the whole domaiNN from the `backup` path and check the restored files against its `manifest.sha256`.
+- **Stale reviewed plan:** compare the `planHash` lines of the dry run and the apply run (see Glossary).
+- **Consent binding:** `--consent` is not tied to the plan you displayed. Review the printed plan and its `planHash` before you pass it.
+
+Rule of thumb: a failure the script reports with a code (`CONSENT_REQUIRED`, `EXTENSION_FIELD_COLLISION`, `UNIT_REVALIDATION_FAILED`) is handled by the script; any other failure, or one after the run has started writing, is a restore from the backup.
+
 ## Core Rules
 
 1. **Consent first**: No mutation before explicit user confirmation.
 2. **Verified backup**: An out-of-tree backup with a SHA-256 manifest must exist before the first write of Blueprint Lineage Reconciliation.
-3. **Never half-update**: A failed update restores cleanly from the backup.
+3. **Never half-update**: a failure the script catches is rolled back in memory; every other failure is restored from the backup by hand (see *What the CLI does not guarantee*).
 4. **Zero workspace pollution**: All temporary checkouts and backups stay outside the working tree.
 5. **No in-place migration**: An old domain is imported as a Source into a new domain; nothing rewrites or deletes user data.
 6. **No retired paths here**: This skill never names retired layouts or keys. Legacy detail lives in the procedure `upgrade_and_migrate_legacy_workspace_procedures_NN.md`; keep it that way.

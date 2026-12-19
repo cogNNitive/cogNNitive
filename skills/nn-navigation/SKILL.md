@@ -116,7 +116,7 @@ navigator-change           #navigator&focus=changes&concept=Change&element={chan
 | Form | Opens | Use it for |
 |---|---|---|
 | `navigator-element` | the element's card in the Navigator | **any element: the default** |
-| `navigator-run-step` | a Procedure Run card with its named step focused | a pending human turn or a specific step in a run |
+| `navigator-run-step` | a Procedure Run card with its named step focused: that step is selected in the spine and its panel opens, while the `CURRENT` mark stays on the step the run is on (a step the run already left also shows a "run is now on" bar) | a pending human turn or a specific step in a run |
 | `navigator-concept` | the concept's sheet with its members table and matrices | "all the Notes" |
 | `navigator-model` | the document's sheet: contained documents, elements, concepts | a kNNowledge document |
 | `navigator-field` | the field definition of a concept | a field |
@@ -149,6 +149,7 @@ Verified facts that decide how you write the link:
 | Link opens the console but no card | the id is not in the payload: wrong id, or the unit is newer than the console (regenerate) | async decoding of the payload |
 | Link opens a different view than asked | a scoped export carries one view only; any other `#…` falls back to it | the browser |
 | The link opens the console's home page, not the unit | the client made the `file:` markdown link a file chip and dropped `#…` (verified in T3 Code); the same URL pasted from a fenced block works, and an `http://127.0.0.1:<port>/…` link (§7) is not intercepted | the console, the id, the `@` |
+| A `navigator-run-step` link opens the run on its current step, not the `step=` one | the slug is not a step of that run's procedure (it falls back to the current step), or the console was generated from an older copy of the run sheet: re-hydrate the blueprint and regenerate the console | the `&step=` form itself, which the console honours |
 
 Two hypotheses were tested and **refuted**, do not report them as causes: the `@` in an id breaking
 the fragment (a raw `@` and `%40` both open the card), and the compressed `nn-model` slot being

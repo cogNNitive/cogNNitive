@@ -29486,12 +29486,15 @@ __export(index_exports, {
   consoleSnapshotPayload: () => consoleSnapshotPayload,
   createFsSourceLocator: () => createFsSourceLocator,
   createFsSourceResolver: () => createFsSourceResolver,
+  currentInputRevsOf: () => currentInputRevsOf,
   deriveConsoleNonce: () => deriveConsoleNonce,
   deriveFieldOrigin: () => deriveFieldOrigin,
   deriveValueHistory: () => deriveValueHistory,
   devCheckoutRoot: () => devCheckoutRoot,
   discoverDomainModels: () => discoverDomainModels,
   displayStem: () => displayStem,
+  elementLiveRev: () => elementLiveRev,
+  externalInputRevOf: () => externalInputRevOf,
   extractExcerpt: () => extractExcerpt,
   findEnclosingChangeBlock: () => findEnclosingChangeBlock,
   findScopeChain: () => findScopeChain,
@@ -29501,8 +29504,10 @@ __export(index_exports, {
   isConsoleModel: () => isConsoleModel,
   isConsoleSecret: () => isConsoleSecret,
   isExcludedPath: () => isExcludedPath,
+  isInsideRoot: () => isInsideRoot,
   isMirrorFile: () => isMirrorFile,
   isNNName: () => isNNName,
+  isSafeRelativeId: () => isSafeRelativeId,
   isSidecarName: () => isSidecarName,
   isSidecarPath: () => isSidecarPath,
   isSourceLike: () => isSourceLike,
@@ -30070,6 +30075,16 @@ function isInsideRoot(rootDir, candidate) {
   const abs = (0, import_node_path.resolve)(rootDir, candidate);
   const rel = (0, import_node_path.relative)((0, import_node_path.resolve)(rootDir), abs);
   return rel !== "" && !rel.startsWith("..") && !(0, import_node_path.isAbsolute)(rel);
+}
+function isSafeRelativeId(id) {
+  if (!id) return false;
+  const normalized = id.replace(/\\/g, "/");
+  if (normalized.split("/").includes("..")) return false;
+  if (normalized.startsWith("/")) return false;
+  if ((0, import_node_path.isAbsolute)(id)) return false;
+  if (/^[a-zA-Z]:[/\\]/.test(id)) return false;
+  if (/^[/\\]{2}/.test(id)) return false;
+  return true;
 }
 
 // iNNfo/packages/nn-core/src/parser/slug.ts
@@ -34801,7 +34816,6 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   const { join: join14 } = await import("node:path");
   const { homedir: homedir2 } = await import("node:os");
   const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join14(homedir2(), ".agents", "bluepriNNts");
-  const skillsDir = options?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join14(homedir2(), ".agents", "skills");
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
@@ -34907,69 +34921,6 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         isPackageDir: false,
         tier: "global-cache"
       };
-    }
-  }
-  try {
-    const skillEntries = await readdir2(skillsDir, { withFileTypes: true });
-    const skillDirs = skillEntries.filter((e) => e.isDirectory()).map((e) => e.name);
-    for (const skillName of skillDirs) {
-      const skillPkgBase = await packageDirOf(join14(skillsDir, skillName, "bluepriNNts"), base);
-      try {
-        const entries = await readdir2(skillPkgBase, { withFileTypes: true });
-        const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
-        let matchDir = null;
-        let matchVer;
-        if (targetVersion) {
-          for (const d of verDirs) {
-            if (normalizeVersion(d.name) === targetVersion) {
-              matchDir = join14(skillPkgBase, d.name);
-              matchVer = targetVersion;
-              break;
-            }
-          }
-        } else if (verDirs.length > 0) {
-          let bestVer = "";
-          for (const d of verDirs) {
-            const v = normalizeVersion(d.name);
-            if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
-              bestVer = v;
-              matchDir = join14(skillPkgBase, d.name);
-              matchVer = v;
-            }
-          }
-        }
-        if (matchDir) {
-          const specFile = await findSpecInPackageDir(matchDir, base);
-          if (specFile) {
-            return {
-              name: base,
-              version: matchVer || "V_0-1-0",
-              packagePath: matchDir,
-              specFilePath: specFile,
-              isPackageDir: true,
-              tier: "installed-skill"
-            };
-          }
-        }
-      } catch {
-        const matchFile = await findLocalSpec(join14(skillsDir, skillName, "bluepriNNts"), reqName) || await findLocalSpec(join14(skillsDir, skillName), reqName);
-        if (matchFile) {
-          const content = await readFile3(matchFile, "utf-8").catch(() => "");
-          const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
-          return {
-            name: base,
-            version: v,
-            packagePath: matchFile,
-            specFilePath: matchFile,
-            isPackageDir: false,
-            tier: "installed-skill"
-          };
-        }
-      }
-    }
-  } catch (err) {
-    if (err?.code !== "ENOENT") {
-      console.warn(`[resolver] Failed to scan skills dir: ${err}`);
     }
   }
   return null;
@@ -35395,142 +35346,6 @@ function parseMirrorAddress(raw) {
   if ("code" in unit) return null;
   if (unit.kind !== "element" && unit.kind !== "body") return null;
   return { alias: segments[0], path: path4, unit };
-}
-
-// iNNfo/packages/nn-core/src/validator/crypto.ts
-function computeSha256(content) {
-  return sha256Hex(new TextEncoder().encode(content));
-}
-function computeSha256Bytes(bytes) {
-  return sha256Hex(bytes);
-}
-function sha256Hex(utf8) {
-  function rotr(n, x) {
-    return x >>> n | x << 32 - n;
-  }
-  const K = [
-    1116352408,
-    1899447441,
-    3049323471,
-    3921009573,
-    961987163,
-    1508970993,
-    2453635748,
-    2870763221,
-    3624381080,
-    310598401,
-    607225278,
-    1426881987,
-    1925078388,
-    2162078206,
-    2614888103,
-    3248222580,
-    3835390401,
-    4022224774,
-    264347078,
-    604807628,
-    770255983,
-    1249150122,
-    1555081692,
-    1996064986,
-    2554220882,
-    2821834349,
-    2952996808,
-    3210313671,
-    3336571891,
-    3584528711,
-    113926993,
-    338241895,
-    666307205,
-    773529912,
-    1294757372,
-    1396182291,
-    1695183700,
-    1986661051,
-    2177026350,
-    2456956037,
-    2730485921,
-    2820302411,
-    3259730800,
-    3345764771,
-    3516065817,
-    3600352804,
-    4094571909,
-    275423344,
-    430227734,
-    506948616,
-    659060556,
-    883997877,
-    958139571,
-    1322822218,
-    1537002063,
-    1747873779,
-    1955562222,
-    2024104815,
-    2227730452,
-    2361852424,
-    2428436474,
-    2756734187,
-    3204031479,
-    3329325298
-  ];
-  let H = [
-    1779033703,
-    3144134277,
-    1013904242,
-    2773480762,
-    1359893119,
-    2600822924,
-    528734635,
-    1541459225
-  ];
-  const len = utf8.length;
-  const bitLen = len * 8;
-  const padLen = (len + 8 >> 6 << 6) + 64;
-  const msg = new Uint8Array(padLen);
-  msg.set(utf8);
-  msg[len] = 128;
-  const view = new DataView(msg.buffer);
-  view.setUint32(padLen - 4, bitLen, false);
-  const W = new Int32Array(64);
-  for (let i = 0; i < padLen; i += 64) {
-    for (let t = 0; t < 16; t++) {
-      W[t] = view.getInt32(i + t * 4, false);
-    }
-    for (let t = 16; t < 64; t++) {
-      const s0 = rotr(7, W[t - 15]) ^ rotr(18, W[t - 15]) ^ W[t - 15] >>> 3;
-      const s1 = rotr(17, W[t - 2]) ^ rotr(19, W[t - 2]) ^ W[t - 2] >>> 10;
-      W[t] = W[t - 16] + s0 + W[t - 7] + s1 | 0;
-    }
-    let [a, b, c, d, e, f, g, h] = H;
-    for (let t = 0; t < 64; t++) {
-      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
-      const ch = e & f ^ ~e & g;
-      const temp1 = h + S1 + ch + K[t] + W[t] | 0;
-      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
-      const maj = a & b ^ a & c ^ b & c;
-      const temp2 = S0 + maj | 0;
-      h = g;
-      g = f;
-      f = e;
-      e = d + temp1 | 0;
-      d = c;
-      c = b;
-      b = a;
-      a = temp1 + temp2 | 0;
-    }
-    H = [
-      H[0] + a | 0,
-      H[1] + b | 0,
-      H[2] + c | 0,
-      H[3] + d | 0,
-      H[4] + e | 0,
-      H[5] + f | 0,
-      H[6] + g | 0,
-      H[7] + h | 0
-    ];
-  }
-  return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
 }
 
 // iNNfo/packages/nn-core/src/assertNever.ts
@@ -39228,7 +39043,7 @@ var WriteOnceError = class extends Error {
     this.path = offending;
   }
 };
-function sha256Hex2(bytes) {
+function sha256Hex(bytes) {
   return (0, import_node_crypto2.createHash)("sha256").update(bytes).digest("hex");
 }
 var toPosix = (p) => p.replace(/\\/g, "/");
@@ -39260,7 +39075,7 @@ async function guardInputs(root, inputs) {
     const recorded = await readSidecarSha256(root, input);
     if (recorded === null) continue;
     const raw = await readOrNull(resolveInside(root, input));
-    const actual = raw === null ? "(missing)" : sha256Hex2(raw);
+    const actual = raw === null ? "(missing)" : sha256Hex(raw);
     if (recorded !== actual) {
       throw new WriteOnceError(
         "HASH_MISMATCH",
@@ -39314,8 +39129,8 @@ async function writeOnce(root, t, bytes, o = {}) {
   const latest = latestOfFamily(await listFamily(root, t));
   if (latest) {
     const recorded = await readSidecarSha256(root, latest.path);
-    const stored = recorded ? recorded : sha256Hex2(await readOrNull(resolveInside(root, latest.path)) ?? Buffer.alloc(0));
-    if (stored === sha256Hex2(buffer)) return { status: "deduplicated", path: latest.path };
+    const stored = recorded ? recorded : sha256Hex(await readOrNull(resolveInside(root, latest.path)) ?? Buffer.alloc(0));
+    if (stored === sha256Hex(buffer)) return { status: "deduplicated", path: latest.path };
   }
   await import_node_fs.promises.mkdir(resolveInside(root, dirRel), { recursive: true });
   let stamp = nextStamp(now(), stampOf(latest));
@@ -39696,6 +39511,142 @@ var ANNOTATION_KEYS = [
   ...EXECUTION_FACT_KEYS
 ];
 var ANNOTATION_RE = new RegExp(`^(${ANNOTATION_KEYS.join("|")})::`);
+
+// iNNfo/packages/nn-core/src/validator/crypto.ts
+function computeSha256(content) {
+  return sha256Hex2(new TextEncoder().encode(content));
+}
+function computeSha256Bytes(bytes) {
+  return sha256Hex2(bytes);
+}
+function sha256Hex2(utf8) {
+  function rotr(n, x) {
+    return x >>> n | x << 32 - n;
+  }
+  const K = [
+    1116352408,
+    1899447441,
+    3049323471,
+    3921009573,
+    961987163,
+    1508970993,
+    2453635748,
+    2870763221,
+    3624381080,
+    310598401,
+    607225278,
+    1426881987,
+    1925078388,
+    2162078206,
+    2614888103,
+    3248222580,
+    3835390401,
+    4022224774,
+    264347078,
+    604807628,
+    770255983,
+    1249150122,
+    1555081692,
+    1996064986,
+    2554220882,
+    2821834349,
+    2952996808,
+    3210313671,
+    3336571891,
+    3584528711,
+    113926993,
+    338241895,
+    666307205,
+    773529912,
+    1294757372,
+    1396182291,
+    1695183700,
+    1986661051,
+    2177026350,
+    2456956037,
+    2730485921,
+    2820302411,
+    3259730800,
+    3345764771,
+    3516065817,
+    3600352804,
+    4094571909,
+    275423344,
+    430227734,
+    506948616,
+    659060556,
+    883997877,
+    958139571,
+    1322822218,
+    1537002063,
+    1747873779,
+    1955562222,
+    2024104815,
+    2227730452,
+    2361852424,
+    2428436474,
+    2756734187,
+    3204031479,
+    3329325298
+  ];
+  let H = [
+    1779033703,
+    3144134277,
+    1013904242,
+    2773480762,
+    1359893119,
+    2600822924,
+    528734635,
+    1541459225
+  ];
+  const len = utf8.length;
+  const bitLen = len * 8;
+  const padLen = (len + 8 >> 6 << 6) + 64;
+  const msg = new Uint8Array(padLen);
+  msg.set(utf8);
+  msg[len] = 128;
+  const view = new DataView(msg.buffer);
+  view.setUint32(padLen - 4, bitLen, false);
+  const W = new Int32Array(64);
+  for (let i = 0; i < padLen; i += 64) {
+    for (let t = 0; t < 16; t++) {
+      W[t] = view.getInt32(i + t * 4, false);
+    }
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(7, W[t - 15]) ^ rotr(18, W[t - 15]) ^ W[t - 15] >>> 3;
+      const s1 = rotr(17, W[t - 2]) ^ rotr(19, W[t - 2]) ^ W[t - 2] >>> 10;
+      W[t] = W[t - 16] + s0 + W[t - 7] + s1 | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+      const ch = e & f ^ ~e & g;
+      const temp1 = h + S1 + ch + K[t] + W[t] | 0;
+      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+      const maj = a & b ^ a & c ^ b & c;
+      const temp2 = S0 + maj | 0;
+      h = g;
+      g = f;
+      f = e;
+      e = d + temp1 | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = temp1 + temp2 | 0;
+    }
+    H = [
+      H[0] + a | 0,
+      H[1] + b | 0,
+      H[2] + c | 0,
+      H[3] + d | 0,
+      H[4] + e | 0,
+      H[5] + f | 0,
+      H[6] + g | 0,
+      H[7] + h | 0
+    ];
+  }
+  return H.map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
 
 // iNNfo/packages/nn-core/src/console/element-hash.ts
 function canonicalJsonStringify(value) {
@@ -40339,6 +40290,9 @@ function slotNames(...texts) {
     for (const m of text2.matchAll(SLOT_RE)) if (!out.includes(m[1])) out.push(m[1]);
   }
   return out;
+}
+function fillSlots(text2, values) {
+  return text2.replace(SLOT_RE, (whole, name) => values[name] ?? whole);
 }
 function referenceTokens(value) {
   if (value === void 0 || value === null || value === "") return [];
@@ -41121,6 +41075,54 @@ function evaluateGuard(guard, artifacts) {
     artifact: guard.artifact,
     holds: artifacts[guard.artifact]?.status === "validated"
   };
+}
+
+// iNNfo/packages/nn-core/src/procedure/current-revs.ts
+function elementLiveRev(log, address) {
+  const elKey = elementKeyOf(address);
+  const elOrigin = log.elementOrigin(elKey);
+  if (elOrigin?.op === "remove_element") return void 0;
+  const at = elKey.indexOf("@");
+  if (at <= 0) return void 0;
+  const modelId = elKey.slice(0, at);
+  let latest = elOrigin;
+  let latestOrder = elOrigin ? log.all.indexOf(elOrigin) : -1;
+  for (const unit of log.units(modelId)) {
+    if (elementKeyOf(unit.key) !== elKey) continue;
+    const idx = log.all.indexOf(unit.origin);
+    if (latest === void 0 || idx > latestOrder) {
+      latestOrder = idx;
+      latest = unit.origin;
+    }
+  }
+  return latest ? `${latest.changeset}#${latest.id}` : void 0;
+}
+function externalInputRevOf(value, sources) {
+  const trimmed = value.trim();
+  if (trimmed === "") return void 0;
+  const parsed = parseAddress(trimmed);
+  if (!isAddressError(parsed) && parsed.kind === "unit" && parsed.model !== null) {
+    return sources.element(trimmed);
+  }
+  return sources.file(trimmed.replace(/\\/g, "/"));
+}
+function currentInputRevsOf(graph, run, revOf) {
+  const currentRevs = {};
+  const slots = Object.fromEntries(
+    Object.entries({ ...run.params, run: run.id }).map(([k, v]) => [k, String(v)])
+  );
+  for (const [slug, row] of Object.entries(run.inputs)) {
+    if (row.value === void 0) continue;
+    const rev = revOf(row.value);
+    if (rev !== void 0) currentRevs[slug] = rev;
+  }
+  for (const rawRef of graph.inputs.artifacts) {
+    const slug = inputSlugOf(rawRef);
+    if (currentRevs[slug] !== void 0) continue;
+    const rev = revOf(fillSlots(rawRef, slots));
+    if (rev !== void 0) currentRevs[slug] = rev;
+  }
+  return currentRevs;
 }
 
 // iNNfo/packages/nn-core/src/procedure/run.ts
@@ -43420,12 +43422,15 @@ function auditModelRecords(log, models) {
   consoleSnapshotPayload,
   createFsSourceLocator,
   createFsSourceResolver,
+  currentInputRevsOf,
   deriveConsoleNonce,
   deriveFieldOrigin,
   deriveValueHistory,
   devCheckoutRoot,
   discoverDomainModels,
   displayStem,
+  elementLiveRev,
+  externalInputRevOf,
   extractExcerpt,
   findEnclosingChangeBlock,
   findScopeChain,
@@ -43435,8 +43440,10 @@ function auditModelRecords(log, models) {
   isConsoleModel,
   isConsoleSecret,
   isExcludedPath,
+  isInsideRoot,
   isMirrorFile,
   isNNName,
+  isSafeRelativeId,
   isSidecarName,
   isSidecarPath,
   isSourceLike,

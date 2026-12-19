@@ -295,9 +295,7 @@ describe('validate_knowledge drift', () => {
     const content = await readFile(path, 'utf-8')
     await writeFile(path, content.replace('Own the market', 'Edited by hand'), 'utf-8')
 
-    const result = await validateKnowledge(root, 'acme_strategy', undefined, undefined, true, {
-      checkFreshness: false,
-    })
+    const result = await validateKnowledge(root, 'acme_strategy', undefined, undefined, true)
     const drift = result.warnings.filter((w) => w.message.includes('[EDITED_WITHOUT_RECORD]'))
     expect(drift).toHaveLength(1)
   })
@@ -308,9 +306,7 @@ describe('validate_knowledge drift', () => {
     const content = await readFile(path, 'utf-8')
     await writeFile(path, content.replace('Own the market', 'Edited by hand'), 'utf-8')
 
-    const result = await validateKnowledge(root, 'acme_strategy', undefined, undefined, false, {
-      checkFreshness: false,
-    })
+    const result = await validateKnowledge(root, 'acme_strategy', undefined, undefined, false)
     expect(result.warnings.filter((w) => w.code === 'EDITED_WITHOUT_RECORD')).toEqual([])
   })
 })

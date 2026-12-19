@@ -1687,6 +1687,28 @@ export function collectProcedureRuns({
     typeof helper.runPauseOf === 'function'
       ? helper.buildChangeLogFromChangesets(changesets)
       : null
+  // The live revision of an external input a run froze (a file's sha256, an element's latest
+  // applied change), read by nn-core's own rule so `staleInputs` here matches `procedure_state`.
+  // The change log is built once, on the first element address a run names.
+  let revLog = null
+  const inputRevSources = {
+    element: (address) => {
+      revLog ??= helper.buildChangeLogFromChangesets(Array.isArray(changesets) ? changesets : [])
+      return helper.elementLiveRev(revLog, address)
+    },
+    file: (rel) => {
+      if (!helper.isSafeRelativeId(rel) || !helper.isInsideRoot(root, rel)) return undefined
+      const abs = join(root, ...rel.split('/'))
+      if (!statSync(abs, { throwIfNoEntry: false })?.isFile()) return undefined
+      return createHash('sha256').update(readFileSync(abs)).digest('hex')
+    },
+  }
+  const currentRevsOf = (graph, id, record) =>
+    helper.currentInputRevsOf(
+      graph,
+      { id, params: record.params, inputs: record.inputs },
+      (value) => helper.externalInputRevOf(value, inputRevSources),
+    )
   const relOf = (m) => relative(root, m.filePath).replace(/\\/g, '/')
   const blueprintOf = (m) => coreBlueprintOf(helper.parentSpecNameOf(m.fm))
   const entries = new Map()
@@ -1781,6 +1803,7 @@ export function collectProcedureRuns({
       state: entry.graph
         ? helper.foldRun(entry.graph, record, {
             defRev: record.defRev,
+            currentRevs: currentRevsOf(entry.graph, id, record),
             // The payload mirror is the console bundle's own exports, and it does not carry
             // crashProbe. A procedure whose run has an engine step still marked active was
             // never exercised before, so the call was never made; passing undefined keeps the
