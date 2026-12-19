@@ -24,7 +24,7 @@ import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.
 import type { RegenerateOptions } from './console-regeneration.js'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
-import { fail, foldStoredRun, readRun } from './procedure-state.js'
+import { fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { isHandoffChoice } from './run-handoff.js'
 import { checkHandoff, recordHandoff } from './run-handoff-record.js'
@@ -63,6 +63,24 @@ export interface RunStartDraft {
   run?: string
   /** Optional scope the procedure id is resolved from (default the domain root). */
   path?: string
+  /** Optional `<run-id>@<step-slug>`: the Step Run row of the run that called this one. */
+  caller?: string
+}
+
+/** A model change of a pasted changeset that import_console did not apply. */
+export interface SkippedModelChange {
+  id: string
+  op: string
+  target: string
+}
+
+/** A Step Request of a pasted changeset held back until its fields arrive (see `held_requests`). */
+export interface HeldStepRequest {
+  run: string
+  request: string
+  /** The step the request completes. */
+  step: string
+  reason: string
 }
 
 export interface ConsumedRequest {
@@ -78,6 +96,8 @@ export interface ConsumedRequest {
   row_status?: StepRequestRow['status']
   code?: string
   detail?: string
+  /** Notes on a request that went through (DECISION_MISMATCH, CALL_NOT_RUN): said in the notice. */
+  warnings?: Array<{ code: string; message: string }>
 }
 
 export interface RunStartReport {
@@ -122,8 +142,19 @@ export interface ImportConsoleResult {
   applied_count?: number
   /** Step Requests consumed (apply + consume only). */
   requests: ConsumedRequest[]
+  /**
+   * Model changes a pasted changeset carried that were not applied (only with `changeset`):
+   * attach the saved console file or use apply_change. Absent when the paste held none.
+   */
+  skipped_model_changes?: SkippedModelChange[]
+  /**
+   * Step Requests of a pasted changeset that were left out because the model changes the paste
+   * skipped would have filled the fields their step completes. They are not written, consumed or
+   * rejected: the saved console file imported afterwards applies them with those fields.
+   */
+  held_requests?: HeldStepRequest[]
   /** Runs the file asks for; started only with apply. */
-  would_start: Array<Pick<RunStartDraft, 'procedure' | 'params' | 'run' | 'path'>>
+  would_start: Array<Pick<RunStartDraft, 'procedure' | 'params' | 'run' | 'path' | 'caller'>>
   runs_started: RunStartReport[]
   /** The person's final choice per completed run; recorded only with apply. */
   handoffs: HandoffReport[]
@@ -151,6 +182,8 @@ export interface ImportConsoleOptions {
 
 const DRAFTS_SLOT = /<script type="application\/json" id="nn-drafts">([\s\S]*?)<\/script>/
 const RUN_SLUG = /^[a-z0-9][a-z0-9-]*$/
+/** `<run-id>@<step-slug>`: the address of the Step Run row that called a run. */
+const CALLER_ADDRESS = /^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9-]*$/
 /** The console `writeConsole` puts at the domain root; the default import source. */
 const DEFAULT_CONSOLE_FILE = 'domaiNN_console.html'
 /** The console's placeholder reviewer: the export treats it as "no identifier". */
@@ -162,7 +195,7 @@ const text = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined
 
 interface ExportConsoleModule {
-  readConsoleModel: (html: string) => { meta?: Json } | null
+  readConsoleModel: (html: string) => { meta?: Json; elements?: unknown } | null
   domainIdSourcePath: (root: string) => string
 }
 
@@ -202,7 +235,13 @@ async function loadExportModule(opts: ImportConsoleOptions): Promise<ExportConso
  */
 async function composeWithConsole(
   bundlePath: string,
-  input: { meta: Json; drafts: unknown[]; reviewer: string; exportedAt?: string },
+  input: {
+    meta: Json
+    drafts: unknown[]
+    reviewer: string
+    exportedAt?: string
+    elements?: unknown[]
+  },
 ): Promise<SavedExport> {
   const source = await readFile(bundlePath, 'utf-8')
   const quiet = { log() {}, info() {}, warn() {}, error() {}, debug() {} }
@@ -301,6 +340,7 @@ export function runRequestsOfChangeset(markdown: string): Json[] {
     }
     if (fields['run']) request['run'] = fields['run']
     if (fields['path']) request['path'] = fields['path']
+    if (fields['caller']) request['caller'] = fields['caller']
     if (fields['created_at']) request['created_at'] = fields['created_at']
     out.push(request)
   }
@@ -317,6 +357,13 @@ function validateRunStart(d: Json): string | null {
   }
   if (d['path'] !== undefined && d['path'] !== null && typeof d['path'] !== 'string')
     return 'run_start path must be a string'
+  if (
+    d['caller'] !== undefined &&
+    d['caller'] !== null &&
+    d['caller'] !== '' &&
+    (typeof d['caller'] !== 'string' || !CALLER_ADDRESS.test(d['caller']))
+  )
+    return 'run_start caller must be a <run-id>@<step-slug> address'
   return null
 }
 
@@ -325,12 +372,12 @@ const isStepRequest = (d: Json): boolean =>
 
 /**
  * The drafts a pasted `_changes_NN.md` stands for, the shapes the console slot holds: its NN Run
- * Request blocks, and its Step Request additions. Anything else is a model change, which goes
- * through apply_change, so the whole import is refused.
+ * Request blocks, and its Step Request additions. Anything else is a model change: it is listed
+ * in `skipped` and goes through apply_change or the saved console file.
  */
 function draftsOfPastedChangeset(
   markdown: string,
-): { drafts: Json[]; author?: string } | ToolError {
+): { drafts: Json[]; skipped: SkippedModelChange[]; author?: string } | ToolError {
   let doc: ReturnType<typeof parseChangeset>
   try {
     doc = parseChangeset(markdown)
@@ -339,7 +386,7 @@ function draftsOfPastedChangeset(
     if (msg.startsWith('Invalid changeset op'))
       return fail(
         'INVALID_DRAFT',
-        `${msg}: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change. Nothing was imported.`,
+        `${msg}: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change or the saved console file. Nothing was imported.`,
       )
     return fail(
       'INVALID_ARGUMENT',
@@ -347,14 +394,16 @@ function draftsOfPastedChangeset(
     )
   }
   const drafts: Json[] = [...runRequestsOfChangeset(markdown)]
+  const skipped: SkippedModelChange[] = []
   for (const c of doc.changes) {
     const run = c.target.split('@')[0]?.trim() ?? ''
-    if (c.op !== 'add_element' || c.concept !== 'Step Request')
-      return fail(
-        'INVALID_DRAFT',
-        `Change "${c.id}" is not a run request or a Step Request: only run requests and Step Requests can be imported from a pasted changeset; model changes go through apply_change. Nothing was imported.`,
-        { draft: c.id },
-      )
+    // A model change (a `fills::` update_field, an edited field) is not the procedure-run part
+    // of the paste: it is reported back, never applied from pasted text and never a reason to
+    // drop the Step Requests and run requests that travel with it.
+    if (c.op !== 'add_element' || c.concept !== 'Step Request') {
+      skipped.push({ id: c.id, op: c.op, target: c.target })
+      continue
+    }
     if (!run || !text(c.name) || !text(c.to))
       return fail(
         'INVALID_DRAFT',
@@ -372,7 +421,7 @@ function draftsOfPastedChangeset(
     })
   }
   const fmAuthor = (doc.frontmatter as unknown as Json)['author']
-  return { drafts, ...(typeof fmAuthor === 'string' ? { author: fmAuthor } : {}) }
+  return { drafts, skipped, ...(typeof fmAuthor === 'string' ? { author: fmAuthor } : {}) }
 }
 
 export async function importConsole(
@@ -387,7 +436,7 @@ export async function importConsole(
       'INVALID_ARGUMENT',
       'Pass path (a saved console) or changeset (pasted text), not both.',
     )
-  let pasted: { drafts: Json[]; author?: string } | undefined
+  let pasted: { drafts: Json[]; skipped: SkippedModelChange[]; author?: string } | undefined
   if (pastedText) {
     const parsed = draftsOfPastedChangeset(pastedText)
     if ('ok' in parsed) return parsed
@@ -519,6 +568,7 @@ export async function importConsole(
       ...(isObject(d['params']) ? { params: d['params'] } : {}),
       ...(text(d['run']) ? { run: text(d['run'])! } : {}),
       ...(text(d['path']) ? { path: text(d['path'])! } : {}),
+      ...(text(d['caller']) ? { caller: text(d['caller'])! } : {}),
     })
     // A request that names no run gets one derived from the draft itself, so importing the
     // same saved file again finds the run it already started instead of starting another.
@@ -543,17 +593,27 @@ export async function importConsole(
   }
   runStarts.length = 0
   runStarts.push(...uniqueStarts)
+  // A paste that skipped model changes cannot complete a step whose `fills::` those changes
+  // would have filled: such a request is held back, neither written nor consumed, so the saved
+  // console file imported next applies the fields and the completion together.
+  const heldRequests: HeldStepRequest[] = []
+  if (pasted && pasted.skipped.length > 0) {
+    const held = await holdFillRequests(root, changeDrafts)
+    heldRequests.push(...held.held)
+    changeDrafts.splice(0, changeDrafts.length, ...held.kept)
+  }
   const provisionalRuns = new Set(
     changeDrafts
       .filter(isStepRequest)
       .map((d) => text(d['knowledge_id']))
       .filter((id): id is string => !!id),
   )
-  const wouldStart = runStarts.map(({ procedure, params, run, path }) => ({
+  const wouldStart = runStarts.map(({ procedure, params, run, path, caller }) => ({
     procedure,
     ...(params ? { params } : {}),
     ...(run ? { run } : {}),
     ...(path ? { path } : {}),
+    ...(caller ? { caller } : {}),
   }))
 
   // 2b. Reconcile with what the runs already hold: a saved console keeps its drafts after they
@@ -598,6 +658,9 @@ export async function importConsole(
       meta,
       drafts: freshDrafts,
       reviewer: author,
+      // The saved console's own elements: element-scoped drafts resolve their targets against
+      // them exactly as in the live page, and are refused when none is passed.
+      ...(Array.isArray(model?.elements) ? { elements: model.elements } : {}),
       ...(savedAt ? { exportedAt: savedAt } : {}),
     })
     if (!composed.ok || !composed.changesetText || !composed.changesetFilename)
@@ -650,6 +713,8 @@ export async function importConsole(
     changeset,
     provenance,
     would_start: wouldStart,
+    ...(pasted && pasted.skipped.length > 0 ? { skipped_model_changes: pasted.skipped } : {}),
+    ...(heldRequests.length > 0 ? { held_requests: heldRequests } : {}),
   }
   const handoffNotes = (list: HandoffReport[]): string[] =>
     list.map((h) =>
@@ -661,12 +726,22 @@ export async function importConsole(
             ? `It chooses to hand run ${h.run} off as "${h.choice}".`
             : `Run ${h.run} was handed off as "${h.choice}" (recorded with the run; nothing was added to the models).`,
     )
-  const skipped =
-    reconciled.duplicates.length > 0
+  const skipped = [
+    ...(reconciled.duplicates.length > 0
       ? [
           `${reconciled.duplicates.length} Step Request(s) were already imported from an earlier save and are not written again.`,
         ]
-      : []
+      : []),
+    ...(pasted && pasted.skipped.length > 0
+      ? [
+          `${pasted.skipped.length} model change(s) in the pasted changeset were not applied (${pasted.skipped.map((c) => c.id).join(', ')}): a pasted changeset imports only run requests and Step Requests. Attach the saved console file (import_console with path) or use apply_change to apply them.`,
+        ]
+      : []),
+    ...heldRequests.map(
+      (h) =>
+        `Step request ${h.request} of ${h.run} was held, not applied and not rejected: ${h.reason} Import the saved console file (import_console with path) to apply the fields and complete the step together.`,
+    ),
+  ]
 
   if (!apply) {
     const lines = [
@@ -718,6 +793,7 @@ export async function importConsole(
           params: r.params ?? {},
           ...(r.run ? { run: r.run } : {}),
           ...(r.path ? { path: r.path } : {}),
+          ...(r.caller ? { caller: r.caller } : {}),
           actor: author,
         })
         if (
@@ -838,7 +914,7 @@ export async function importConsole(
       ? `The console changes were applied: ${changeset}.`
       : 'The console carried no new model change.',
     ...skipped,
-    ...requests.map((r) => `Step request ${r.request} of ${r.run}: ${r.status}.`),
+    ...requests.map(requestNotice),
     ...started.map((s) =>
       s.ok
         ? s.already_started
@@ -877,6 +953,19 @@ export async function importConsole(
       ...(outcome['console_regenerating'] ? { console_path: consolePath } : {}),
     },
   }
+}
+
+/**
+ * One import-notice line for a consumed request. A request that did not go through says why in
+ * the runner's own words (`detail`), so the notice is enough to act on without reading
+ * `requests[]`.
+ */
+function requestNotice(r: ConsumedRequest): string {
+  const base = `Step request ${r.request} of ${r.run}: ${r.status}`
+  const warned = (r.warnings ?? []).map((w) => ` ${w.message}`).join('')
+  return r.detail && r.status !== 'done' && r.status !== 'duplicate'
+    ? `${base}. ${r.detail}`
+    : `${base}.${warned}`
 }
 
 /**
@@ -927,6 +1016,89 @@ async function reconcileRequests(
     else conflicts.push({ run, request })
   }
   return { duplicates, conflicts }
+}
+
+/**
+ * Splits the Step Request drafts of a paste whose model changes were skipped: a `complete`
+ * request whose step `fills::` fields still hold no value would be rejected FILLS_INCOMPLETE
+ * (the fields travel in the changes the paste did not apply), so it is held. Every later
+ * request of the same run is held with it, because the requests of a run apply in order. A
+ * request of a run or step that cannot be read stays with the rest and gets its ordinary verdict.
+ */
+async function holdFillRequests(
+  root: string,
+  drafts: Json[],
+): Promise<{ kept: Json[]; held: HeldStepRequest[] }> {
+  const kept: Json[] = []
+  const held: HeldStepRequest[] = []
+  const blocked = new Set<string>()
+  for (const d of drafts) {
+    if (!isStepRequest(d)) {
+      kept.push(d)
+      continue
+    }
+    const run = text(d['knowledge_id'])!
+    const request = text(d['element_slug']) ?? text(d['element']) ?? ''
+    if (blocked.has(run)) {
+      held.push({
+        run,
+        request,
+        step: stepOfRequest(d) ?? '',
+        reason: `it follows a request of ${run} that waits for its fields.`,
+      })
+      continue
+    }
+    const empty = await emptyFillsOf(root, run, d)
+    if (!empty) {
+      kept.push(d)
+      continue
+    }
+    blocked.add(run)
+    held.push({
+      run,
+      request,
+      step: empty.step,
+      reason: `step "${empty.step}" fills ${empty.fields.join(', ')}, which hold no value yet and whose values are in the changes this pasted changeset does not apply.`,
+    })
+  }
+  return { kept, held }
+}
+
+const stepOfRequest = (draft: Json): string | undefined => {
+  try {
+    const parsed: unknown =
+      typeof draft['proposed'] === 'string' ? JSON.parse(draft['proposed']) : draft['proposed']
+    return isObject(parsed) ? text(parsed['step']) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The empty `fills::` fields of the step a `complete` request names; undefined when there are none. */
+async function emptyFillsOf(
+  root: string,
+  run: string,
+  draft: Json,
+): Promise<{ step: string; fields: string[] } | undefined> {
+  let fields: Json
+  try {
+    const parsed: unknown =
+      typeof draft['proposed'] === 'string' ? JSON.parse(draft['proposed']) : draft['proposed']
+    if (!isObject(parsed)) return undefined
+    fields = parsed
+  } catch {
+    return undefined
+  }
+  if (text(fields['action']) !== 'complete') return undefined
+  const read = await readRun(root, run)
+  if (!read.ok || read.run.closed) return undefined
+  const folded = await foldStoredRun(root, read.run)
+  if (!folded.ok) return undefined
+  const step = text(fields['step']) ?? folded.folded.state.currentStep ?? undefined
+  if (!step || !folded.folded.graph.steps[step]) return undefined
+  const empty = (await stepFills(folded.folded, step)).filter((f) => !f.filled)
+  if (empty.length === 0) return undefined
+  return { step, fields: empty.map((f) => `"${f.artifact}.${f.field}"`) }
 }
 
 function sameRequest(draft: Json, row: StepRequestRow): boolean {
@@ -991,7 +1163,10 @@ async function consumeRequest(
   actor: string,
 ): Promise<ConsumedRequest> {
   const res = await procedureRecord(root, { run, request, actor })
-  if (res.ok) return { run, request, status: 'done' }
+  if (res.ok) {
+    const warnings = (res as { warnings?: Array<{ code: string; message: string }> }).warnings
+    return { run, request, status: 'done', ...(warnings?.length ? { warnings } : {}) }
+  }
   const queue = await procedurePending(root, { run })
   const row = queue.ok ? queue.requests.find((r) => r.id === request) : undefined
   const status = row?.status === 'stale' || row?.status === 'rejected' ? row.status : 'failed'

@@ -424,6 +424,89 @@ executor:: human
     assert.equal(corrections(spy).length, 0, 'back to the stored value: nothing to send')
   })
 
+  describe('focus survives a redraw (#1737 NEW-7)', () => {
+    /** A store that tells its listeners about every change, as the console's does. */
+    function liveStore() {
+      const spy = storeSpy()
+      const listeners = []
+      const notify = () => listeners.forEach((fn) => fn())
+      const { propose, remove } = spy.store
+      spy.store.propose = (p) => {
+        const d = propose(p)
+        notify()
+        return d
+      }
+      spy.store.remove = (id) => {
+        remove(id)
+        notify()
+      }
+      spy.store.onChange = (fn) => {
+        listeners.push(fn)
+        return () => listeners.splice(listeners.indexOf(fn), 1)
+      }
+      spy.notify = notify
+      return spy
+    }
+    const typeInto = (el, text) => {
+      el.value = text
+      el.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    }
+
+    it('commits one field without redrawing, so the field the person moves to keeps focus', () => {
+      const spy = mount(CHANNEL, AT_DESCRIBE, { spy: liveStore() })
+      const a = input('profile.account')
+      const b = input('profile.subscribers')
+      a.focus()
+      a.value = 'acme-2'
+      // The person clicks field B: A commits on change, then focus moves.
+      change(a)
+      b.focus()
+      assert.equal(input('profile.account'), a, 'the card was not redrawn by the commit')
+      assert.equal(doc.activeElement, b, 'B keeps the focus it was given')
+      typeInto(b, '12')
+      change(b)
+      assert.equal(doc.activeElement, input('profile.subscribers'))
+      assert.equal(input('profile.subscribers').value, '12')
+      assert.deepEqual(
+        Object.fromEntries(corrections(spy).map((d) => [d.field, d.proposed])),
+        { account: 'acme-2', subscribers: 12 },
+        'both edits were recorded',
+      )
+    })
+
+    it('puts the person back in the field, with what they typed and the caret, after a redraw', () => {
+      const spy = mount(CHANNEL, AT_DESCRIBE, { spy: liveStore() })
+      change(input('profile.account'))
+      const b = input('profile.account')
+      b.focus()
+      typeInto(b, 'acme-draft')
+      b.setSelectionRange(2, 4)
+      // Something else changes the drafts (another panel, the top bar): the sheet redraws.
+      spy.store.propose({ kind: 'comment', elementId: 'channel@profile', text: 'unrelated' })
+      const again = input('profile.account')
+      assert.notEqual(again, b, 'the card really was redrawn')
+      assert.equal(doc.activeElement, again, 'the field is focused again')
+      assert.equal(again.value, 'acme-draft', 'the text typed and not yet committed is kept')
+      assert.deepEqual([again.selectionStart, again.selectionEnd], [2, 4], 'the caret is kept')
+      typeInto(again, 'acme-draft!')
+      change(again)
+      assert.equal(corrections(spy).at(-1).proposed, 'acme-draft!')
+    })
+
+    it('keeps the focus in a field that was not the one that changed, edit A then B', () => {
+      const spy = mount(CHANNEL, AT_DESCRIBE, { spy: liveStore() })
+      input('profile.account').value = 'acme-2'
+      change(input('profile.account'))
+      input('profile.subscribers').focus()
+      spy.notify()
+      assert.equal(doc.activeElement, input('profile.subscribers'))
+      typeInto(input('profile.subscribers'), '7')
+      change(input('profile.subscribers'))
+      assert.equal(input('profile.subscribers').value, '7')
+      assert.equal(doc.activeElement, input('profile.subscribers'))
+    })
+  })
+
   it('keeps completion off while a filled field is empty, and says which', () => {
     mount(CHANNEL, AT_DESCRIBE)
     assert.equal(complete().disabled, true)
@@ -517,7 +600,7 @@ executor:: human
     click(container.querySelector('.ptv-row[data-step="decide"]'))
     const note = container.querySelector('[data-proc-waiting]')
     assert.match(note.textContent, /Decision 'bind' recorded as a draft/)
-    assert.match(note.textContent, /Press Send/)
+    assert.match(note.textContent, /Press Copy in the top bar/)
     assert.doesNotMatch(container.textContent, /Your answer on this step/)
   })
 

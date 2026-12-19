@@ -251,12 +251,13 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     expect(modal.textContent).not.toContain('Sealed')
     expect(modal.textContent).not.toContain('proposal_sha')
     expect(modal.textContent).not.toContain('PROPOSAL_TAMPERED')
-    expect(modal.textContent).toContain('paste them into your AI agent')
+    expect(modal.textContent).toContain('Paste the changes into your AI agent')
     // The shared dialog explains copying changes and attaching the saved console.
     const exportFlow = (globalThis as any).nnUI.COPY.exportFlow as string
     expect(modal.textContent).toContain(exportFlow)
-    expect(exportFlow).toContain('Copy the changes to your clipboard')
-    expect(exportFlow).toContain('Save this console file and attach it')
+    expect(exportFlow).toContain('Press the Copy button')
+    expect(exportFlow).toContain('saves this console file')
+    expect(exportFlow).toContain('attach the saved file')
   })
 
   it('the agent prompt asks the agent to apply and report skipped changes with reasons', () => {

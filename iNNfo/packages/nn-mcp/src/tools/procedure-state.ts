@@ -7,6 +7,8 @@ import { dirname, join, posix, relative, resolve } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
 import {
   crashProbe,
+  decidedOutcomeOf,
+  decisionMismatchOf,
   findRetiredRunFields,
   elementKeyOf,
   fillSlots,
@@ -16,14 +18,18 @@ import {
   loadChangeLog,
   parseAddress,
   parseKnowledge,
+  previousStepOf,
   procedureGraph,
   procedureIdOf,
   resolveBlueprintPackage,
   runAttemptsOf,
+  runCompletionsOf,
   runModelOf,
+  runPauseOf,
 } from '@cognnitive/nn-core'
 import type {
   ChangeLog,
+  DecisionMismatch,
   GraphDiagnostic,
   ProcedureGraph,
   RunModel,
@@ -35,9 +41,9 @@ import type { NodeDomainIndex } from './domain-index.js'
 import { listScopedProcedures } from './scoped-procedures.js'
 import { listInstalledProcedures } from './floor-procedures.js'
 import { readHandoff } from './run-handoff.js'
-import { runBanner, runConsoleUrl } from './procedure-banner.js'
+import { runBanner, runConsoleUrl, runStepConsoleUrl } from './procedure-banner.js'
 import { consoleFreshness, refreshFailureWarning } from './console-refresh.js'
-import { personTurnMessage } from './procedure-handoff.js'
+import { personTurnMessage, returnToCallerMessage } from './procedure-handoff.js'
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 
@@ -69,6 +75,10 @@ export const fail = (
 const FLOOR_PREFIX = 'bluepriNNt:'
 
 export interface ResolvedProcedure {
+  /** The id the procedure is listed under. */
+  id: string
+  /** Set when the ref was a `call::` slug (a Procedure element slug) rather than the id. */
+  calledAs?: string
   /** What the run header records: a domain-relative document path, or `bluepriNNt:<package>/<doc>` for the floor. */
   address: string
   slots: readonly SlotDecl[]
@@ -130,6 +140,8 @@ export async function resolveProcedure(
   root: string,
   ref: string,
   scope = '.',
+  /** The document of the run that is calling: a `call::` slug is read in its folder first. */
+  callerDoc?: string,
 ): Promise<{ ok: true; procedure: ResolvedProcedure } | ToolError> {
   const target = ref
   const byPath = target.endsWith('.md')
@@ -155,6 +167,21 @@ export async function resolveProcedure(
       entry = scoped.procedures.find((p) => p.id === target && p.status === 'selected')
     }
   }
+  // A `call::` names the called Procedure by its element slug, not by the id its document is
+  // listed under: accept the slug when exactly one procedure of the scope carries it.
+  let calledAs: string | undefined
+  if (!entry && !byPath && declaredBy.length === 0) {
+    const called = await findCalledProcedure(root, listing.procedures, target, callerDoc)
+    if (called.kind === 'ambiguous')
+      return fail(
+        'PROCEDURE_NOT_FOUND',
+        `"${target}" is the slug of ${called.ids.length} procedures (${called.ids.join(', ')}); start one by its id.`,
+      )
+    if (called.kind === 'found') {
+      entry = called.entry
+      calledAs = target
+    }
+  }
   if (!entry) {
     if (declaredBy.length > 1)
       return fail(
@@ -166,7 +193,202 @@ export async function resolveProcedure(
   const document = entry.source_kind === 'blueprint' ? `${entry.source}/${entry.doc}` : entry.doc
   const loaded = await loadProcedure(root, document)
   if (!loaded.ok) return loaded
-  return { ok: true, procedure: { address: document, slots: entry.slots, graph: loaded.graph } }
+  return {
+    ok: true,
+    procedure: {
+      id: entry.id,
+      ...(calledAs !== undefined ? { calledAs } : {}),
+      address: document,
+      slots: entry.slots,
+      graph: loaded.graph,
+    },
+  }
+}
+
+type ScopedEntry = Extract<
+  Awaited<ReturnType<typeof listScopedProcedures>>,
+  { ok: true }
+>['procedures'][number]
+
+const documentOf = (e: ScopedEntry): string =>
+  e.source_kind === 'blueprint' ? `${e.source}/${e.doc}` : e.doc
+
+/**
+ * The selected procedure whose Procedure element slug is `slug` (what `call::` names). With a
+ * calling document, only procedures in its folder count, as in the console; without one, every
+ * procedure of the listing does. Two matches are never guessed between.
+ */
+async function findCalledProcedure(
+  root: string,
+  procedures: readonly ScopedEntry[],
+  slug: string,
+  callerDoc?: string,
+): Promise<
+  | { kind: 'found'; entry: ScopedEntry; name?: string }
+  | { kind: 'ambiguous'; ids: string[] }
+  | { kind: 'none' }
+> {
+  const dir = callerDoc ? posix.dirname(callerDoc) : undefined
+  const matches: Array<{ entry: ScopedEntry; name?: string }> = []
+  for (const e of procedures) {
+    if (e.status !== 'selected') continue
+    if (dir !== undefined && posix.dirname(documentOf(e)) !== dir) continue
+    const loaded = await loadProcedure(root, documentOf(e))
+    if (loaded.ok && loaded.graph.procedure?.slug === slug) {
+      const name = loaded.graph.procedure.name
+      matches.push({ entry: e, ...(name ? { name } : {}) })
+    }
+  }
+  if (matches.length === 1) return { kind: 'found', ...matches[0]! }
+  if (matches.length > 1) return { kind: 'ambiguous', ids: matches.map((m) => m.entry.id) }
+  return { kind: 'none' }
+}
+
+/** What a step's `call::` resolves to: the slug as written (slots filled) and the id to start. */
+export interface CallView {
+  slug: string
+  /** The id `procedure_start` takes for the called procedure; absent when it cannot be resolved. */
+  procedure?: string
+  /**
+   * The called procedure's display name, the label of the console's "Run <name>" button. Only the
+   * handoff text reads it: `step.call` in the state carries `slug` and `procedure`.
+   */
+  name?: string
+}
+
+/**
+ * Resolves the `call::` of a step against the procedures visible from the run's own document.
+ * A slot form (`{name}`) is filled from the run's parameters first.
+ */
+export async function resolveStepCall(
+  f: Pick<FoldedRun, 'run' | 'graph' | 'root'>,
+  step: string,
+): Promise<CallView | undefined> {
+  const raw = f.graph.steps[step]?.call
+  if (raw === undefined) return undefined
+  const slug = substitute(raw, slotValuesOf(f.run)) ?? raw
+  if (/^\{[^{}]+\}$/.test(slug)) return { slug }
+  const listing = await listScopedProcedures(f.root, '.')
+  if (!listing.ok) return { slug }
+  const found = await findCalledProcedure(f.root, listing.procedures, slug, f.run.procedure)
+  return found.kind === 'found'
+    ? { slug, procedure: found.entry.id, ...(found.name ? { name: found.name } : {}) }
+    : { slug }
+}
+
+/** Who performs the step of the calling run that started this one; undefined when it cannot be read. */
+async function executorOfCallerStep(
+  root: string,
+  callerRun: string,
+  callerStep: string,
+): Promise<string | undefined> {
+  const read = await readRun(root, callerRun)
+  if (!read.ok) return undefined
+  const loaded = await loadProcedure(root, read.run.procedure)
+  return loaded.ok ? loaded.graph.steps[callerStep]?.executor : undefined
+}
+
+/** A run started from a `call::` step of another run, with how it stands. */
+export interface CalledRun {
+  run: string
+  status: RunState['status']
+}
+
+/** A called run with what the handoff of its caller needs: its procedure and whose turn it is. */
+export interface CalledRunDetail extends CalledRun {
+  /** The procedure address the run was started from. */
+  procedure: string
+  /** Whose turn the open run waits on; absent once the run is paused or finished. */
+  turn?: 'person' | 'agent'
+  /** What a completed run decided for itself (its last recorded outcome); absent otherwise. */
+  outcome?: string
+}
+
+/**
+ * The runs whose `caller` is this step of this run, with their procedure and, while open, whose
+ * turn it is. Scans `runs/`; a run that cannot be read is left out.
+ */
+export async function calledRunDetailsOf(
+  root: string,
+  runId: string,
+  step: string,
+): Promise<CalledRunDetail[]> {
+  const address = `${runId}@${step}`
+  let names: string[]
+  try {
+    names = readdirSync(join(root, 'runs'), { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name !== runId)
+      .map((e) => e.name)
+      .sort()
+  } catch {
+    return []
+  }
+  const out: CalledRunDetail[] = []
+  for (const name of names) {
+    const read = await readRun(root, name)
+    if (!read.ok || read.run.caller !== address) continue
+    const folded = await foldStoredRun(root, read.run)
+    if (!folded.ok) continue
+    const { state, graph } = folded.folded
+    const executor = state.currentStep ? graph.steps[state.currentStep]?.executor : undefined
+    const outcome = state.status === 'completed' ? decidedOutcomeOf(graph, state) : undefined
+    out.push({
+      run: name,
+      status: state.status,
+      procedure: read.run.procedure,
+      ...(state.status === 'open' && executor !== undefined
+        ? { turn: executor === 'human' ? ('person' as const) : ('agent' as const) }
+        : {}),
+      ...(outcome !== undefined ? { outcome } : {}),
+    })
+  }
+  return out
+}
+
+/** The runs started from this step of this run, so the caller can see a called run finished without opening it. */
+export async function calledRunsOf(
+  root: string,
+  runId: string,
+  step: string,
+): Promise<CalledRun[]> {
+  return (await calledRunDetailsOf(root, runId, step)).map(({ run, status }) => ({ run, status }))
+}
+
+/**
+ * The mismatch between the outcome a call step was completed with and what its called run
+ * decided for itself (`state.steps[step].decisionMismatch`), or null. Warn-only: nothing here
+ * ever blocks a completion. Needs the called runs, so only a reader of the domaiNN can derive it.
+ */
+export async function decisionMismatchOfStep(
+  f: Pick<FoldedRun, 'run' | 'graph' | 'state' | 'root'>,
+  step: string,
+): Promise<DecisionMismatch | null> {
+  if (f.graph.steps[step]?.call === undefined) return null
+  const row = f.state.steps[step]
+  if (row?.status !== 'done' || row.outcome === undefined) return null
+  const called = (await calledRunDetailsOf(f.root, f.run.id, step)).filter(
+    (r) => r.status === 'completed',
+  )
+  return decisionMismatchOf(row.outcome, called)
+}
+
+/**
+ * What a call step whose called run was cancelled needs next: the called run is no call at all,
+ * so the step either calls again or the run ends. Undefined while a called run is live or
+ * completed, or when nothing was cancelled.
+ */
+export function cancelledCallHint(
+  run: string,
+  step: string,
+  calledRuns: ReadonlyArray<{ run: string; status: string }>,
+): string | undefined {
+  if (calledRuns.some((r) => r.status !== 'cancelled' && r.status !== 'failed')) return undefined
+  const cancelled = calledRuns.filter((r) => r.status === 'cancelled')
+  if (cancelled.length === 0) return undefined
+  return (
+    `Called run ${cancelled.map((r) => r.run).join(', ')} was cancelled. ` +
+    `Start a new called run from this step (procedure_start with caller ${run}@${step}) and wait for it, or cancel this run.`
+  )
 }
 
 export interface RunRecord extends RunModel {
@@ -557,6 +779,43 @@ export async function stepFills(f: FoldedRun, step: string): Promise<FillView[]>
   return out
 }
 
+/**
+ * What the step before the current one chose and filled (`step.previous`), so an agent step needs
+ * no run files to learn the decision a person made. `fills` holds the fields the previous step
+ * completes (`fills::`) that have a value now, keyed by field name (`artifact.field` when two
+ * fills share a field name). `summary` is the one line the agent can read without the structure.
+ */
+export interface PreviousStepView {
+  step: string
+  outcome?: string
+  fills?: Record<string, string>
+  completed_by: 'human' | 'agent' | 'engine'
+  completed_at?: string
+  summary: string
+}
+
+export async function previousStepView(f: FoldedRun): Promise<PreviousStepView | undefined> {
+  const previous = previousStepOf(f.graph, f.run, f.state)
+  if (!previous) return undefined
+  const filled = (await stepFills(f, previous.step)).filter((v) => v.value !== undefined)
+  const taken = new Map<string, number>()
+  for (const v of filled) taken.set(v.field, (taken.get(v.field) ?? 0) + 1)
+  const fills = Object.fromEntries(
+    filled.map((v) => [taken.get(v.field)! > 1 ? `${v.artifact}.${v.field}` : v.field, v.value!]),
+  )
+  const names = Object.keys(fills)
+  return {
+    step: previous.step,
+    ...(previous.outcome !== undefined ? { outcome: previous.outcome } : {}),
+    ...(names.length > 0 ? { fills } : {}),
+    completed_by: previous.completedBy,
+    ...(previous.completedAt !== undefined ? { completed_at: previous.completedAt } : {}),
+    summary:
+      `Previous step ${previous.step}: ${previous.outcome ?? 'done'}` +
+      (names.length > 0 ? `; filled ${names.join(', ')}` : ''),
+  }
+}
+
 export interface ProcedureStateResult {
   ok: true
   run: string
@@ -592,6 +851,8 @@ export interface ProcedureStateResult {
   handoff_message?: string
   /** The regeneration that covered this `seq` failed; the write itself stands. */
   console_warning?: string
+  /** Notes on a write that stood: today only CALL_NOT_RUN, a call step completed with no completed called run. */
+  warnings?: Array<{ code: string; message: string }>
 }
 
 export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
@@ -604,9 +865,31 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     state,
     closed: run.closed,
   }
+  let call: CallView | undefined
+  let calledRuns: CalledRunDetail[] = []
+  // A paused run says who paused it, when and why: the change log has all three.
+  if (state.paused && state.pause === null) {
+    const pause = runPauseOf(loadChangeLog(folded.root).all, run.id)
+    if (pause) state.pause = pause
+  }
+  // A call step that also decided and disagrees with its called run carries the marker.
+  for (const slug of state.path) {
+    const mismatch = await decisionMismatchOfStep(folded, slug)
+    if (mismatch) state.steps[slug]!.decisionMismatch = mismatch
+  }
   if (step && state.currentStep) {
     const fills = await stepFills(folded, state.currentStep)
     if (fills.length > 0) step['fills'] = fills
+    const previous = await previousStepView(folded)
+    if (previous) step['previous'] = previous
+    call = await resolveStepCall(folded, state.currentStep)
+    if (call) {
+      step['call'] = { slug: call.slug, ...(call.procedure ? { procedure: call.procedure } : {}) }
+      calledRuns = await calledRunDetailsOf(folded.root, run.id, state.currentStep)
+      step['called_runs'] = calledRuns.map(({ run: id, status }) => ({ run: id, status }))
+      const hint = cancelledCallHint(run.id, state.currentStep, calledRuns)
+      if (hint) step['call_hint'] = hint
+    }
   }
   const freshness = consoleFreshness(folded.root, run.id, run.seq)
   // A failure recorded by a request that covers no run (an apply) still means the console on
@@ -616,6 +899,18 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
   const bannerText = runBanner(banner)
   const consoleUrl = runConsoleUrl(folded.root, banner)
   const personTurn = !run.closed && step !== null && step['executor'] === 'human'
+  // A called run that completed points back at the step that called it. Not a person's turn
+  // (no `person_turn`): the message only says where the work goes next.
+  const [callerRun, callerStep] = (run.caller ?? '').split('@')
+  const returnMessage =
+    run.closed && state.status === 'completed' && callerRun && callerStep
+      ? returnToCallerMessage({
+          banner: bannerText,
+          caller: run.caller!,
+          callerUrl: runStepConsoleUrl(folded.root, callerRun, callerStep),
+          callerExecutor: await executorOfCallerStep(folded.root, callerRun, callerStep),
+        })
+      : undefined
   return {
     ok: true,
     run: run.id,
@@ -645,9 +940,11 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
             root: folded.root,
             graph,
             artifacts: run.artifacts,
+            ...(call ? { call, calledRuns } : {}),
           }),
         }
       : {}),
+    ...(returnMessage !== undefined ? { handoff_message: returnMessage } : {}),
     ...(consoleWarning ? { console_warning: consoleWarning } : {}),
   }
 }
@@ -663,11 +960,9 @@ export async function procedureState(
 ): Promise<ProcedureStateResult | ToolError> {
   const read = await readRun(root, args['run'])
   if (!read.ok) return read
-  read.run.attempts = runAttemptsOf(
-    loadChangeLog(root).all,
-    read.run.id,
-    Object.keys(read.run.steps),
-  )
+  const changes = loadChangeLog(root).all
+  read.run.attempts = runAttemptsOf(changes, read.run.id, Object.keys(read.run.steps))
+  read.run.completedAt = runCompletionsOf(changes, read.run.id)
   const folded = await foldStoredRun(root, read.run)
   if (!folded.ok) return folded
   const handoff = await readHandoff(root, read.run.id)

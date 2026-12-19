@@ -12,8 +12,12 @@ export { foldRun } from './fold.js'
 export { runModelOf, findRetiredRunFields, findRetiredModelFields } from './run.js'
 export type { LegacyFieldCode, LegacyFieldFinding } from './run.js'
 export { runAttemptsOf } from './attempts.js'
+export { previousStepOf, runCompletionsOf } from './previous.js'
+export type { PreviousStep } from './previous.js'
+export { runPauseOf } from './pause.js'
+export { decidedOutcomeOf, decisionMismatchOf } from './decision-mismatch.js'
 export { chooseNext, holds, UNSTARTED_STEP_STATUSES } from './transitions.js'
-export { guardOf } from './fold.js'
+export { transitionsOf } from './fold.js'
 export type { TargetChoice } from './transitions.js'
 export {
   crashProbe,
@@ -29,6 +33,7 @@ export type {
   ArtifactState,
   ArtifactStatus,
   AttemptRecord,
+  DecisionMismatch,
   Executor,
   FoldOptions,
   GraphDiagnostic,
@@ -38,6 +43,7 @@ export type {
   ProcedureGraph,
   ProcedureStep,
   RunModel,
+  RunPause,
   RunState,
   RunStateValue,
   RunStatus,

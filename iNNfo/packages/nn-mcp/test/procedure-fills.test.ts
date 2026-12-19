@@ -208,6 +208,10 @@ describe('fills: the fields of an element artifact the step completes', () => {
         { artifact: 'profile', field: 'rev', target: 'i1@channel-profile&rev' },
       ])
       expect(await changesets()).toEqual(before)
+      // The refusal is readable by the person it reaches: what is missing and what to do.
+      const message = String(refused.detail)
+      expect(message).toContain('"profile.rev" still holds no value')
+      expect(message).toContain('attach or import the saved console file')
     },
     SLOW.timeout,
   )

@@ -39,6 +39,7 @@ const EDITOR_ALLOWLIST = [
   'iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs', // embeds write-once specs
   'skills/nn-update/scripts/lib/nn-core.generated.cjs', // embeds write-once specs (planDomainScaffold)
   'test/fixtures/testlab/artifacts/', // stamped console exports of earlier runtimes
+  'test/fixtures/testlab/specs/iNNfo_V_0-5-0_NN.md', // carried copy of a write-once spec (TestLab's parent)
 ]
 // Published write-once specs: root-level `<name>_V_x-y-z_NN.md`. Versioned samples under
 // bluepriNNts/ are mutable and are NOT exempt.

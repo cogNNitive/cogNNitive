@@ -59,6 +59,13 @@ export function runBanner(input: BannerInput): string {
  * The `navigator-run-step` deep link of `skills/nn-navigation`: the run model is the run id, and
  * the Procedure Run element is `<run>@<run>`. A closed run links to the run alone.
  */
+/** The same deep link, pointed at one named step of a run (the step a called run returns to). */
+export function runStepConsoleUrl(root: string, run: string, step: string): string {
+  const url = pathToFileURL(join(root, 'domaiNN_console.html')).href
+  const id = encodeURIComponent(run)
+  return `${url}#navigator&focus=${id}&concept=Procedure%20Run&element=${id}%40${id}&step=${encodeURIComponent(step)}`
+}
+
 export function runConsoleUrl(root: string, input: BannerInput): string {
   const url = pathToFileURL(join(root, 'domaiNN_console.html')).href
   const run = encodeURIComponent(input.run)

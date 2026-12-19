@@ -5,7 +5,7 @@ level: 2
 parent_spec:
   name: "iNNfo_V_0-9-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
-blueprint_version: "V_0-10-0"
+blueprint_version: "V_0-11-0"
 title: "Runs Blueprint"
 description: "Level-2 blueprint recording runs of procedures as models with state: one instance model per run, holding its header, one row per step and one row per artifact; the history of the run is the change log of that model."
 relationship_types:
@@ -87,6 +87,11 @@ concept:: Procedure Run
 type:: string
 description:: Opaque parameters the run was started with (a JSON object of slot values).
 
+## NN Field Definition: caller
+concept:: Procedure Run
+type:: address
+description:: Optional. Address of the Step Run row of the run that called this one, as <run-id>@<step-slug>. Written once by procedure_start and never changed; absent on a run started on its own.
+
 ## NN Field Definition: seq
 concept:: Procedure Run
 type:: number
@@ -121,7 +126,7 @@ description:: The attempt number of the current claim, 1 for the first try.
 ## NN Field Definition: outcome
 concept:: Step Run
 type:: string
-description:: The answer the step recorded; for a decision step, the token its next conditions test.
+description:: The answer the step recorded; for a decision step, the token its `next` edge labels name.
 
 ## NN Field Definition: next
 concept:: Step Run
@@ -238,7 +243,7 @@ A run stores state, not a second ledger. Its history is the change log of its ow
 
 | Concept | Type | Purpose |
 |---|---|---|
-| **Procedure Run** | `list`, distributed | One run of a procedure, stored as its own instance model under `runs/{slug}/`. Its header: `procedure`, `def_rev`, `params`, `seq`, `status` |
+| **Procedure Run** | `list`, distributed | One run of a procedure, stored as its own instance model under `runs/{slug}/`. Its header: `procedure`, `def_rev`, `params`, `caller` (optional), `seq`, `status` |
 | **Step Run** | `list` | One row per step, slug = step slug. Mutable |
 | **Run Artifact** | `list` | One row per artifact, slug = artifact slug. Mutable |
 | **Run Input** | `list` | One row per recorded input, with its value and revision |
@@ -246,7 +251,7 @@ A run stores state, not a second ledger. Its history is the change log of its ow
 
 ### Run Header
 
-The root element of a run carries `procedure` (the address of what runs), `def_rev` (the procedure model's `knowledge_version` the run follows to the end), `params`, a `seq` counter and its `status`. The header is mutable while the run is open.
+The root element of a run carries `procedure` (the address of what runs), `def_rev` (the procedure model's `knowledge_version` the run follows to the end), `params`, an optional `caller`, a `seq` counter and its `status`. The header is mutable while the run is open, except `caller`: it is the address (`<run-id>@<step-slug>`) of the `Step Run` row of the run that called this one, written once when the run starts and never changed afterwards. A run started on its own has no `caller`.
 
 ### State, not events
 
@@ -274,7 +279,7 @@ Every runner changeset holds the header's `seq: n -> n+1` with `from: {seq: n}`,
 
 ### Loops
 
-A procedure may loop back to an earlier step when the loop is guarded: a decision step chooses the branch into it (its target carries a `condition`), and its other branches leave it. Completing the step whose `next` is a step the run already walked takes the loop's back-edge: one changeset puts that step and every step walked from it up to the completing one back to `pending`, keeping each row's `attempt`, so the next start counts on from it, and puts every output of those steps that was `validated` back to `produced`; the fold reports those outputs stale until their producer runs again. The loop is bounded: when the step it returns to already took its `max_attempts` (3 when the procedure declares none), the back-edge is refused with `LOOP_LIMIT` and nothing is written, so the actor fails the step or takes another branch. The same limit is checked where the choice is made: a decision whose chosen branch can only lead back to a loop target that already took its `max_attempts` is refused with `LOOP_LIMIT` at the decision itself, so the run is never sent into a branch it cannot leave. A step that declares a required output completes only when it recorded that output itself; an artifact another producer validated earlier (the first draft, before a loop's revise step) does not satisfy it, so every pass of a loop records its own output.
+A procedure may loop back to an earlier step when the loop is guarded: a decision step chooses the branch into it (an edge label on its `next`), and its other branches leave it. Completing the step whose `next` is a step the run already walked takes the loop's back-edge: one changeset puts that step and every step walked from it up to the completing one back to `pending`, keeping each row's `attempt`, so the next start counts on from it, and puts every output of those steps that was `validated` back to `produced`; the fold reports those outputs stale until their producer runs again. The loop is bounded: when the step it returns to already took its `max_attempts` (3 when the procedure declares none), the back-edge is refused with `LOOP_LIMIT` and nothing is written, so the actor fails the step or takes another branch. The same limit is checked where the choice is made: a decision whose chosen branch can only lead back to a loop target that already took its `max_attempts` is refused with `LOOP_LIMIT` at the decision itself, so the run is never sent into a branch it cannot leave. A step that declares a required output completes only when it recorded that output itself; an artifact another producer validated earlier (the first draft, before a loop's revise step) does not satisfy it, so every pass of a loop records its own output.
 
 ### Artifacts
 
@@ -292,10 +297,10 @@ A closed run is a record, so it can be cited as evidence (`<run id>@<step-slug>`
 ## Procedure Run
 
 ### Summary
-The header of one run of a procedure: what runs, the definition revision it follows, its parameters, its write counter and its status.
+The header of one run of a procedure: what runs, the definition revision it follows, its parameters, the step that called it when there is one, its write counter and its status.
 
 ### Description
-A Procedure Run is the root element of a run's instance model, stored under `runs/{slug}/`. It carries `procedure`, `def_rev`, `params`, `seq` and `status`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `status`.
+A Procedure Run is the root element of a run's instance model, stored under `runs/{slug}/`. It carries `procedure`, `def_rev`, `params`, an optional `caller`, `seq` and `status`. Only the runner writes it: `procedure_start` creates it, every runner changeset moves `seq` by one, and `close_model` closes it after a terminal `status`.
 
 ### Methodologies
 **State Machine Execution**
@@ -396,7 +401,7 @@ level: 3
 parent_spec:
   name: runs
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
-blueprint_version: "V_0-10-0"
+blueprint_version: "V_0-11-0"
 status: active
 ---
 

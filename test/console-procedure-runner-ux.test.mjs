@@ -996,6 +996,10 @@ describe('procedure runner UX (standalone console)', () => {
     assert.equal(hint.hasAttribute('open'), false, 'collapsed')
     assert.match(hint.textContent, /procedure_record \{"run":"r-c"/)
     assert.equal(card.querySelector('[data-proc-action]'), null, 'nothing to click for a person')
+    // NEW-5: the top bar sends the request; the step's instruction only resumes an agent.
+    assert.match(card.textContent, /Press Copy in the top bar to send your requests/)
+    assert.match(hint.querySelector('summary').textContent, /only to resume this step/i)
+    assert.doesNotMatch(hint.querySelector('summary').textContent, /^Copy/)
   })
 
   it('shows a closed run as its summary, with short hashes', () => {
@@ -1075,7 +1079,7 @@ describe('procedure runner UX (standalone console)', () => {
       assert.ok(isOpen(modal), 'the guidance is open')
       assert.equal(modal.getAttribute('aria-modal'), 'true')
       assert.ok(modal.getAttribute('aria-labelledby'), 'it is labelled by its title')
-      assert.match(modal.textContent, /Use "Send" in the header/)
+      assert.match(modal.textContent, /Press Copy in the top bar/)
       assert.match(modal.textContent, /administrator/i)
       assert.match(modal.textContent, /send or share the saved HTML file/i)
       assert.equal(modal.querySelector('[data-proc-handoff-copy]'), null, 'no prompt to copy here')

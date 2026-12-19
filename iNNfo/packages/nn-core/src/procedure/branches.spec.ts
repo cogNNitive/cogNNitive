@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guardOf, procedureGraph } from './index.js'
+import { procedureGraph, transitionsOf } from './index.js'
 import { parse } from './fixtures.js'
 
 const model = (body: string) =>
@@ -58,8 +58,10 @@ slug:: export-it
 
   it('offers each branch with its own guard from the source step', () => {
     const g = graphOf(BRANCH)
-    expect(guardOf(g, 'pick', 'bind-it', {})).toEqual({ kind: 'outcome', token: 'bind' })
-    expect(guardOf(g, 'pick', 'export-it', {})).toEqual({ kind: 'outcome', token: 'export' })
+    expect(transitionsOf(g, 'pick', {})).toEqual([
+      { to: 'bind-it', guard: { kind: 'outcome', token: 'bind' } },
+      { to: 'export-it', guard: { kind: 'outcome', token: 'export' } },
+    ])
   })
 
   it('treats a loop as guarded when its back-edge carries a label', () => {

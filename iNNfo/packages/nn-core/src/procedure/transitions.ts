@@ -25,9 +25,12 @@ export type TargetChoice =
  * One rule for both paths that complete a step (a human/agent `complete` and an engine
  * `action=run`), so branches behave the same whichever executor finished the work:
  *
- * - a named `next` must be one of the targets and its guard must not contradict the outcome;
- * - otherwise a single target is taken as it stands;
- * - otherwise exactly one target whose guard holds is taken, and zero or several is refused.
+ * - a named `next` must be a target, reached by at least one edge whose guard does not
+ *   contradict the outcome;
+ * - otherwise a single edge is taken as it stands;
+ * - otherwise the edges whose guard holds must lead to exactly one step; zero or several steps is
+ *   refused. Several edges to the SAME step (`[credit → @check, correction → @check]`) are one
+ *   choice, not an ambiguity.
  */
 export function chooseNext(
   targets: ReadonlyArray<Pick<Transition, 'to'> & { guard: Guard }>,
@@ -35,15 +38,16 @@ export function chooseNext(
   named?: string,
 ): TargetChoice {
   if (named !== undefined) {
-    const t = targets.find((x) => x.to === named)
-    if (!t || holds(t as Transition, outcome) === false)
+    const edges = targets.filter((x) => x.to === named)
+    if (edges.length === 0 || edges.every((t) => holds(t as Transition, outcome) === false))
       return { ok: false, reason: 'invalid', next: named }
     return { ok: true, next: named }
   }
   if (targets.length === 1) return { ok: true, next: targets[0]!.to }
   if (targets.length === 0) return { ok: true }
   const holding = targets.filter((t) => holds(t as Transition, outcome) === true)
-  if (holding.length !== 1) return { ok: false, reason: 'ambiguous', holding }
+  const steps = new Set(holding.map((t) => t.to))
+  if (steps.size !== 1) return { ok: false, reason: 'ambiguous', holding }
   return { ok: true, next: holding[0]!.to }
 }
 

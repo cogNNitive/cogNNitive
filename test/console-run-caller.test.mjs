@@ -158,7 +158,7 @@ describe('run-to-run links (runs V_0-11-0)', () => {
     mountRun(data.child1)
     const fact = container.querySelector('[data-run-caller]')
     assert.equal(fact.getAttribute('data-run-caller'), CALLER)
-    const link = fact.querySelector('button[data-run-link]')
+    const link = fact.querySelector('a[data-run-link]')
     assert.equal(link.getAttribute('data-run-link'), 'parent-1')
     assert.equal(link.getAttribute('data-run-link-step'), 'start-child')
     click(link)
@@ -183,13 +183,60 @@ describe('run-to-run links (runs V_0-11-0)', () => {
     mountRun(data.parent, { focusStep: 'start-child' })
     const fact = container.querySelector('[data-called-runs="parent-1@start-child"]')
     assert.ok(fact, 'the step that declares call lists its called runs')
-    const links = [...fact.querySelectorAll('button[data-run-link]')]
+    const links = [...fact.querySelectorAll('a[data-run-link]')]
     assert.deepEqual(
       links.map((l) => l.getAttribute('data-run-link')),
       ['child-1', 'child-2'],
     )
     click(links[1])
     assert.equal(opened[0].element, 'child-2@child-2')
+  })
+
+  it('shows the status of each called run beside its link', () => {
+    mountRun(data.parent, { focusStep: 'start-child' })
+    const fact = container.querySelector('[data-called-runs="parent-1@start-child"]')
+    assert.match(fact.textContent, /child-1[\s\S]*Open/)
+  })
+
+  it('a completed called run offers the way back to the step that called it', () => {
+    const cg = graphOf(CHILD)
+    const model = runModelOfEvents(
+      [
+        { kind: 'started', actor: 'agent' },
+        { kind: 'step_started', step: 'work', attempt: 1 },
+        { kind: 'step_completed', step: 'work' },
+      ],
+      { defRev: 'V_1-0-0', procedure: CHILD_FILE, state: 'completed' },
+    )
+    const done = runOf('child-3', CHILD_FILE, cg, {
+      caller: CALLER,
+      closed: true,
+      model,
+      state: payloadCore.foldRun(cg, model, { defRev: 'V_1-0-0' }),
+    })
+    assert.equal(done.state.status, 'completed')
+    data.payload.model.procedureGraphs[1].runs.push(done)
+    data.payload.model.elements.push({
+      id: 'child-3@child-3',
+      slug: 'child-3',
+      name: 'child-3',
+      concept: 'Procedure Run',
+      modelFile: done.file,
+      modelId: 'child-3',
+      fields: {},
+    })
+    mountRun(done)
+    const back = container.querySelector('[data-run-return]')
+    assert.ok(back, 'the completed child points back at its caller')
+    assert.equal(back.getAttribute('data-run-return'), CALLER)
+    click(back.querySelector('a[data-run-link]'))
+    assert.equal(opened[0].element, 'parent-1@parent-1')
+    assert.equal(opened[0].step, 'start-child')
+  })
+
+  it('an open called run does not offer a way back yet', () => {
+    mountRun(data.child1)
+    assert.equal(container.querySelector('[data-run-return]'), null)
   })
 
   it('lists nothing on a step that does not declare call', () => {

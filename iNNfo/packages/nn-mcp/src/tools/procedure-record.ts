@@ -10,12 +10,13 @@ import {
   chooseNext,
   fillSlots,
   formatUtcStamp,
-  guardOf,
   holderOf,
   loadChangeLog,
   parseKnowledge,
   inputSlugOf,
   procedureIdOf,
+  runPauseOf,
+  transitionsOf,
   unresolvedSlots,
 } from '@cognnitive/nn-core'
 import type { ChangeItem, RunState, StepRow } from '@cognnitive/nn-core'
@@ -27,6 +28,9 @@ import { artifactRowChange, stageOutputs, writeOutputs } from './run-outputs.js'
 import { artifactFileRev, artifactPathCandidate, resolveArtifactPath } from './artifact-path.js'
 import { loadDeclarations } from './domain-index.js'
 import {
+  calledRunDetailsOf,
+  calledRunsOf,
+  decisionMismatchOfStep,
   describeRun,
   elementAddressOf,
   elementLiveRev,
@@ -38,6 +42,7 @@ import {
   readRun,
   resolveExternalInputRev,
   resolveProcedure,
+  resolveStepCall,
   slotValuesOf,
   stepFills,
   substitute,
@@ -179,7 +184,17 @@ export async function procedureStart(
     return fail('INVALID_ARGUMENT', 'params must be an object of slot values.')
   if (hasLegacyExecutionsDomain(root))
     return fail('LEGACY_EXECUTIONS_DOMAIN', legacyExecutionsDetail(root))
-  const resolved = await resolveProcedure(root, ref, text(args['path']) ?? '.')
+  const callerArg = args['caller']
+  const callingRun =
+    typeof callerArg === 'string' && callerArg.includes('@')
+      ? await readRun(root, callerArg.split('@')[0])
+      : undefined
+  const resolved = await resolveProcedure(
+    root,
+    ref,
+    text(args['path']) ?? '.',
+    callingRun?.ok ? callingRun.run.procedure : undefined,
+  )
   if (!resolved.ok) return resolved
   const { address, slots, graph } = resolved.procedure
 
@@ -228,7 +243,7 @@ export async function procedureStart(
       { missing: unfilled },
     )
 
-  const procId = procedureIdOf(ref)
+  const procId = resolved.procedure.calledAs ? resolved.procedure.id : procedureIdOf(ref)
   // A run id is a lowercase slug: `Run-Upper` is normalized rather than refused (UP-19).
   const run =
     text(args['run'])?.trim().toLowerCase() ??
@@ -256,6 +271,20 @@ export async function procedureStart(
         'CALLER_NOT_FOUND',
         `Run "${callerRun}" has no Step Run row "${callerStep}" in this domaiNN.`,
       )
+    // One call, one open run: a second run of the same procedure for a step that already has a
+    // live one is the duplicate a handoff written before this check used to cause. Terminal
+    // runs (completed, cancelled, failed) never block a new call.
+    if (args['allow_duplicate_caller'] !== true) {
+      const open = (await calledRunDetailsOf(root, callerRun!, callerStep!)).filter(
+        (r) => r.procedure === address && (r.status === 'open' || r.status === 'paused'),
+      )
+      if (open.length > 0)
+        return fail(
+          'DUPLICATE_CALLER',
+          `Step "${callerStep}" of run "${callerRun}" already has an open called run of this procedure: ${open.map((r) => r.run).join(', ')}. Continue it with procedure_state / procedure_record, cancel it first, or pass allow_duplicate_caller: true to start another on purpose. Nothing was written.`,
+          { open_runs: open.map((r) => r.run), caller: caller },
+        )
+    }
   }
 
   // add_model places a run from the declarations it resolves; without them the run would not
@@ -366,6 +395,63 @@ export async function procedureStart(
     ...(after.handoff_message !== undefined
       ? { person_turn: true as const, handoff_message: after.handoff_message }
       : {}),
+  }
+}
+
+/**
+ * The RUN_PAUSED message: that the run is paused and, from the change log, who paused it, when and
+ * why (the reason the pause carried, when it carried one).
+ */
+async function pausedDetail(root: string, runId: string): Promise<string> {
+  const pause = runPauseOf(loadChangeLog(root).all, runId)
+  if (!pause) return 'The run is paused: record resume first.'
+  // One flat sentence: the console reads "paused by <who>" and "at <time>" off it.
+  const why = pause.reason ? ` because: ${pause.reason}` : ', and no pause reason is recorded'
+  return `The run was paused by ${pause.by} at ${pause.at}${why}. Record resume first.`
+}
+
+/**
+ * A `call::` step completed with no completed called run: the call may have been skipped on
+ * purpose, so this only warns (CALL_NOT_RUN) and the completion stands.
+ */
+async function callNotRunWarning(
+  root: string,
+  run: string,
+  folded: FoldedRun,
+  step: string,
+): Promise<{ code: 'CALL_NOT_RUN'; message: string } | undefined> {
+  const call = await resolveStepCall(folded, step)
+  if (!call) return undefined
+  const called = await calledRunsOf(root, run, step)
+  if (called.some((r) => r.status === 'completed')) return undefined
+  const seen =
+    called.length === 0
+      ? 'no called run was started'
+      : `no called run completed (${called.map((r) => `${r.run}: ${r.status}`).join(', ')})`
+  return {
+    code: 'CALL_NOT_RUN',
+    message: `Step "${step}" calls ${call.slug}, but ${seen}. The step is complete; if the call was needed, start ${call.procedure ?? call.slug} with caller ${run}@${step}.`,
+  }
+}
+
+/**
+ * A call step that decided and was completed with another outcome than its called run decided:
+ * warns (DECISION_MISMATCH) and the completion stands. Reads the run as it is after the write.
+ */
+async function decisionMismatchWarning(
+  root: string,
+  run: string,
+  step: string,
+): Promise<{ code: 'DECISION_MISMATCH'; message: string } | undefined> {
+  const read = await readRun(root, run)
+  if (!read.ok) return undefined
+  const folded = await foldStoredRun(root, read.run)
+  if (!folded.ok) return undefined
+  const mismatch = await decisionMismatchOfStep(folded.folded, step)
+  if (!mismatch) return undefined
+  return {
+    code: 'DECISION_MISMATCH',
+    message: `Step "${step}" was completed with outcome "${mismatch.stepOutcome}", but its called run ${mismatch.calledRun} decided "${mismatch.calledOutcome}". The step is complete; check which decision is right.`,
   }
 }
 
@@ -708,7 +794,7 @@ async function planFills(
   if (missing.length > 0)
     return fail(
       'FILLS_INCOMPLETE',
-      `Step "${step}" fills ${missing.map((m) => `"${m.artifact}.${m.field}"`).join(', ')}, which hold no value yet; write them with update_field (a console sends them in the same changeset as the request) and complete again.`,
+      `Step "${step}" cannot be completed yet: ${missing.map((m) => `"${m.artifact}.${m.field}"`).join(', ')} still ${missing.length === 1 ? 'holds' : 'hold'} no value. Fill ${missing.length === 1 ? 'it' : 'them'} in the console, then attach or import the saved console file so the values arrive together with the completion. (Agents: write the fields with update_field and complete again.)`,
       { step, missing },
     )
   const changes: Change[] = []
@@ -880,8 +966,7 @@ async function plan(
       'The procedure changed since the run started; record rebase first.',
       { drift: state.drift },
     )
-  if (state.paused && stepAction)
-    return fail('RUN_PAUSED', 'The run is paused; record resume first.')
+  if (state.paused && stepAction) return fail('RUN_PAUSED', await pausedDetail(root, run.id))
 
   switch (action) {
     case 'input': {
@@ -1079,6 +1164,10 @@ async function plan(
                 from: run.state,
                 to: 'paused',
                 evidence: 'decision',
+                // The change log keeps who and when; the reason travels as the change's notes.
+                ...(text(args['reason'] ?? args['value']) !== undefined
+                  ? { notes: text(args['reason'] ?? args['value'])! }
+                  : {}),
               },
             ],
           }
@@ -1563,10 +1652,7 @@ function planEngineRun(
         }
       if (mapped && mapped !== 'failed') {
         // A named outcome branches exactly like a human one: it is what the guards test.
-        const targets = def.next.map((to) => ({
-          to,
-          guard: guardOf(f.graph, step, to, f.state.artifacts),
-        }))
+        const targets = transitionsOf(f.graph, step, f.state.artifacts)
         const chosen = chooseNext(targets, mapped, text(args['next']))
         if (!chosen.ok && chosen.reason === 'ambiguous')
           return fail(
@@ -1641,10 +1727,7 @@ function planEngineRun(
       }
     }
     // A step with no declared target never asks for one, so nothing can be ambiguous.
-    const targets = def.next.map((to) => ({
-      to,
-      guard: guardOf(f.graph, step, to, f.state.artifacts),
-    }))
+    const targets = transitionsOf(f.graph, step, f.state.artifacts)
     const chosen = chooseNext(targets, text(args['outcome']), text(args['next']))
     if (!chosen.ok && targets.length > 0)
       return fail(
@@ -2127,8 +2210,16 @@ export async function procedureRecord(
   }
   const after = await reload(root, run)
   if (!after.ok) return after
+  const warnings: Array<{ code: string; message: string }> = []
+  if (resolvedAction === 'complete' && planned.step !== undefined) {
+    const notRun = await callNotRunWarning(root, run, target, planned.step)
+    if (notRun) warnings.push(notRun)
+    const mismatch = await decisionMismatchWarning(root, run, planned.step)
+    if (mismatch) warnings.push(mismatch)
+  }
   return {
     ...after,
+    ...(warnings.length > 0 ? { warnings } : {}),
     changeset: committed.changeset,
     ...(planned.kind === 'engine' ? { exitCode: planned.exitCode } : {}),
   }

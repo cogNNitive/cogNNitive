@@ -35,6 +35,7 @@ const REPO = join(import.meta.dirname!, '..', '..', '..', '..')
 const FIXTURE = join(import.meta.dirname!, 'fixtures', 'procedure-runner')
 const CONSOLE_DIR = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'console')
 const RUNS_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'runs', 'spec_NN.md')
+const PROCEDURES_SPEC = join(REPO, 'iNNfo', 'specs', 'bluepriNNts', 'procedures', 'spec_NN.md')
 const req = createRequire(import.meta.url)
 
 const scratch: string[] = []
@@ -279,12 +280,56 @@ describe('import_console', SLOW, () => {
       ])
     })
 
-    it('refuses a model change with INVALID_DRAFT and writes nothing', async () => {
+    const modelChange =
+      '## NN Change: fb-005\nop:: update_field\ntarget:: m@Concept@el@field\nfrom:: a\nto:: b\n'
+
+    it('applies its run part and reports the model changes it did not apply', async () => {
+      await withConsole()
+      const text = pastedChangeset([
+        pastedRunRequest('local-abc'),
+        pastedStepRequest('fb-003', 'local-abc', 'q-001', {
+          action: 'start',
+          step: 'draft',
+          base_seq: 1,
+        }),
+        modelChange,
+      ])
+      const res = ok(await importConsole(root, { changeset: text, apply: true, consume: true }))
+      expect(res.runs_started).toEqual([expect.objectContaining({ run: 'local-abc', ok: true })])
+      expect(res.requests).toEqual([expect.objectContaining({ run: 'local-abc', status: 'done' })])
+      expect(await readFile(join(root, String(res.changeset)), 'utf-8')).not.toContain('m@Concept')
+      expect(res['skipped_model_changes']).toEqual([
+        { id: 'fb-005', op: 'update_field', target: 'm@Concept@el@field' },
+      ])
+      const notice = res.next_steps.notice
+      expect(notice).toContain('1 model change')
+      expect(notice).toContain('not applied')
+      expect(notice).toContain('apply_change')
+      expect(notice).toContain('saved console')
+    })
+
+    it('reports the skipped model changes without apply too, and imports nothing', async () => {
+      await withConsole()
+      const text = pastedChangeset([pastedRunRequest('local-abc'), modelChange])
+      const before = await snapshot(root)
+      const res = ok(await importConsole(root, { changeset: text }))
+      expect(res['skipped_model_changes']).toHaveLength(1)
+      expect(res.next_steps.notice).toContain('apply_change')
+      expect(await snapshot(root)).toEqual(before)
+    })
+
+    it('has no skipped_model_changes key when the paste holds none', async () => {
+      await withConsole()
+      const res = ok(await importConsole(root, { changeset: pasted(), apply: true, consume: true }))
+      expect(Object.hasOwn(res, 'skipped_model_changes')).toBe(false)
+    })
+
+    it('still refuses a changeset whose op is not a changeset op, writing nothing', async () => {
       await withConsole()
       const before = await snapshot(root)
       const text = pastedChangeset([
         pastedRunRequest('local-abc'),
-        '## NN Change: fb-005\nop:: update_field\ntarget:: m@Concept@el@field\nfrom:: a\nto:: b\n',
+        '## NN Change: fb-006\nop:: frobnicate\ntarget:: m@x\n',
       ])
       const res = await importConsole(root, { changeset: text, apply: true, consume: true })
       expect(res).toMatchObject({ ok: false, code: 'INVALID_DRAFT' })
@@ -453,6 +498,47 @@ describe('import_console', SLOW, () => {
     expect(csText).toMatch(/^status: applied$/m)
   })
 
+  it('imports an element-scoped field edit: the saved console holds the element it targets', async () => {
+    const edit = {
+      id: 'fb-010',
+      kind: 'edit',
+      concept: 'Step',
+      element_id: 'review_procedures@publish',
+      element_slug: 'publish',
+      element: 'Publish',
+      field: 'executor',
+      proposed: 'human',
+      base_hash: '',
+      created_at: '2026-11-23T09:59:00.000Z',
+    }
+    // Applying a field edit needs the bluepriNNt that owns the model's write policy.
+    mkdirSync(join(root, 'specs', 'bluepriNNts', 'procedures'), { recursive: true })
+    cpSync(PROCEDURES_SPEC, join(root, 'specs', 'bluepriNNts', 'procedures', 'spec_NN.md'))
+    carryMetaSpecs(root, PROCEDURES_SPEC)
+    const file = await savedConsole([edit])
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res).toMatchObject({ applied: true, applied_count: 1 })
+    const doc = await readFile(join(root, 'procedures', 'review_procedures_NN.md'), 'utf-8')
+    expect(doc).toMatch(
+      /### NN Step: Publish\r?\nslug:: publish\r?\nstep_type:: task\r?\nexecutor:: human/,
+    )
+  })
+
+  it('starts a requested run under the run and step that called it', async () => {
+    const file = await savedConsole([runStartDraft({ caller: 'r1@draft' })])
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res.runs_started).toEqual([expect.objectContaining({ run: 'r2', ok: true })])
+    expect(ok(await procedureState(root, { run: 'r2' })).caller).toBe('r1@draft')
+  })
+
+  it('refuses a run request whose caller is not a run@step address, writing nothing', async () => {
+    const file = await savedConsole([runStartDraft({ caller: 'r1' })])
+    const before = await snapshot(root)
+    const res = await importConsole(root, { path: file, apply: true, consume: true })
+    expect(res).toMatchObject({ ok: false, code: 'INVALID_DRAFT' })
+    expect(await snapshot(root)).toEqual(before)
+  })
+
   it('reports a request whose step moved since it was made as stale', async () => {
     const file = await savedConsole([])
     const seq = await runSeq('r1')
@@ -478,6 +564,65 @@ describe('import_console', SLOW, () => {
       expect.objectContaining({ run: 'r1', request: 'q-001', status: 'stale' }),
     ])
     expect((await procedurePending(root, { run: 'r1' })) as Result).toMatchObject({ pending: 0 })
+  })
+
+  it('puts the runner reason of a stale request in the import notice', async () => {
+    const file = await savedConsole([])
+    const seq = await runSeq('r1')
+    await writeFile(
+      file,
+      saveSnapshot(
+        await readFile(file, 'utf-8'),
+        [
+          requestDraft('fb-001', 'r1', 'q-001', {
+            action: 'complete',
+            step: 'draft',
+            base_seq: seq,
+          }),
+        ],
+        'ana',
+      ),
+    )
+    ok(await procedureRecord(root, { run: 'r1', action: 'complete' }))
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res.next_steps.notice).toContain('q-001')
+    expect(res.next_steps.notice).toContain('stale')
+    expect(res.next_steps.notice).toContain('moved to status "done"')
+  })
+
+  it('says the run is paused, and who paused it, when that rejected a request', async () => {
+    const file = await savedConsole([])
+    const seq = await runSeq('r1')
+    await writeFile(
+      file,
+      saveSnapshot(
+        await readFile(file, 'utf-8'),
+        [
+          requestDraft('fb-001', 'r1', 'q-001', {
+            action: 'complete',
+            step: 'draft',
+            base_seq: seq,
+          }),
+        ],
+        'ana',
+      ),
+    )
+    ok(await procedureRecord(root, { run: 'r1', action: 'pause', actor: 'bruno' }))
+    const res = ok(await importConsole(root, { path: file, apply: true, consume: true }))
+    expect(res.requests).toEqual([
+      expect.objectContaining({
+        run: 'r1',
+        request: 'q-001',
+        status: 'rejected',
+        code: 'RUN_PAUSED',
+      }),
+    ])
+    const notice = res.next_steps.notice
+    expect(notice).toContain('q-001')
+    expect(notice).toContain('rejected')
+    expect(notice).toContain('paused')
+    expect(notice).toContain('bruno')
+    expect(notice).toContain('resume')
   })
 
   it('applies without consuming when consume is false: the request stays pending', async () => {
@@ -701,6 +846,17 @@ describe('run requests carried by a changeset', () => {
     })
     expect(out[0]!['params']).toEqual({ folder: 'sources' })
     expect(out[1]).toMatchObject({ kind: 'run_handoff', run: 'intake-0', choice: 'agent' })
+  })
+
+  it('reads the caller of a run start from its block', () => {
+    const md = [
+      '## NN Run Request: fb-001',
+      'kind:: run_start',
+      'procedure:: review',
+      'run:: child-1',
+      'caller:: parent-1@call-step',
+    ].join(String.fromCharCode(10))
+    expect(runRequestsOfChangeset(md)[0]).toMatchObject({ caller: 'parent-1@call-step' })
   })
 
   it('ignores a changeset with no run request block', () => {
