@@ -218,18 +218,23 @@ async function findCalledProcedure(
   slug: string,
   callerDoc?: string,
 ): Promise<
-  { kind: 'found'; entry: ScopedEntry } | { kind: 'ambiguous'; ids: string[] } | { kind: 'none' }
+  | { kind: 'found'; entry: ScopedEntry; name?: string }
+  | { kind: 'ambiguous'; ids: string[] }
+  | { kind: 'none' }
 > {
   const dir = callerDoc ? posix.dirname(callerDoc) : undefined
-  const matches: ScopedEntry[] = []
+  const matches: Array<{ entry: ScopedEntry; name?: string }> = []
   for (const e of procedures) {
     if (e.status !== 'selected') continue
     if (dir !== undefined && posix.dirname(documentOf(e)) !== dir) continue
     const loaded = await loadProcedure(root, documentOf(e))
-    if (loaded.ok && loaded.graph.procedure?.slug === slug) matches.push(e)
+    if (loaded.ok && loaded.graph.procedure?.slug === slug) {
+      const name = loaded.graph.procedure.name
+      matches.push({ entry: e, ...(name ? { name } : {}) })
+    }
   }
-  if (matches.length === 1) return { kind: 'found', entry: matches[0]! }
-  if (matches.length > 1) return { kind: 'ambiguous', ids: matches.map((m) => m.id) }
+  if (matches.length === 1) return { kind: 'found', ...matches[0]! }
+  if (matches.length > 1) return { kind: 'ambiguous', ids: matches.map((m) => m.entry.id) }
   return { kind: 'none' }
 }
 
@@ -238,6 +243,11 @@ export interface CallView {
   slug: string
   /** The id `procedure_start` takes for the called procedure; absent when it cannot be resolved. */
   procedure?: string
+  /**
+   * The called procedure's display name, the label of the console's "Run <name>" button. Only the
+   * handoff text reads it: `step.call` in the state carries `slug` and `procedure`.
+   */
+  name?: string
 }
 
 /**
@@ -255,7 +265,9 @@ export async function resolveStepCall(
   const listing = await listScopedProcedures(f.root, '.')
   if (!listing.ok) return { slug }
   const found = await findCalledProcedure(f.root, listing.procedures, slug, f.run.procedure)
-  return found.kind === 'found' ? { slug, procedure: found.entry.id } : { slug }
+  return found.kind === 'found'
+    ? { slug, procedure: found.entry.id, ...(found.name ? { name: found.name } : {}) }
+    : { slug }
 }
 
 /** Who performs the step of the calling run that started this one; undefined when it cannot be read. */
@@ -776,7 +788,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     if (fills.length > 0) step['fills'] = fills
     call = await resolveStepCall(folded, state.currentStep)
     if (call) {
-      step['call'] = call
+      step['call'] = { slug: call.slug, ...(call.procedure ? { procedure: call.procedure } : {}) }
       calledRuns = await calledRunDetailsOf(folded.root, run.id, state.currentStep)
       step['called_runs'] = calledRuns.map(({ run: id, status }) => ({ run: id, status }))
     }

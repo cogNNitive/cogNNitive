@@ -24,7 +24,7 @@ import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.
 import type { RegenerateOptions } from './console-regeneration.js'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
-import { fail, foldStoredRun, readRun } from './procedure-state.js'
+import { fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { isHandoffChoice } from './run-handoff.js'
 import { checkHandoff, recordHandoff } from './run-handoff-record.js'
@@ -72,6 +72,15 @@ export interface SkippedModelChange {
   id: string
   op: string
   target: string
+}
+
+/** A Step Request of a pasted changeset held back until its fields arrive (see `held_requests`). */
+export interface HeldStepRequest {
+  run: string
+  request: string
+  /** The step the request completes. */
+  step: string
+  reason: string
 }
 
 export interface ConsumedRequest {
@@ -136,6 +145,12 @@ export interface ImportConsoleResult {
    * attach the saved console file or use apply_change. Absent when the paste held none.
    */
   skipped_model_changes?: SkippedModelChange[]
+  /**
+   * Step Requests of a pasted changeset that were left out because the model changes the paste
+   * skipped would have filled the fields their step completes. They are not written, consumed or
+   * rejected: the saved console file imported afterwards applies them with those fields.
+   */
+  held_requests?: HeldStepRequest[]
   /** Runs the file asks for; started only with apply. */
   would_start: Array<Pick<RunStartDraft, 'procedure' | 'params' | 'run' | 'path' | 'caller'>>
   runs_started: RunStartReport[]
@@ -576,6 +591,15 @@ export async function importConsole(
   }
   runStarts.length = 0
   runStarts.push(...uniqueStarts)
+  // A paste that skipped model changes cannot complete a step whose `fills::` those changes
+  // would have filled: such a request is held back, neither written nor consumed, so the saved
+  // console file imported next applies the fields and the completion together.
+  const heldRequests: HeldStepRequest[] = []
+  if (pasted && pasted.skipped.length > 0) {
+    const held = await holdFillRequests(root, changeDrafts)
+    heldRequests.push(...held.held)
+    changeDrafts.splice(0, changeDrafts.length, ...held.kept)
+  }
   const provisionalRuns = new Set(
     changeDrafts
       .filter(isStepRequest)
@@ -688,6 +712,7 @@ export async function importConsole(
     provenance,
     would_start: wouldStart,
     ...(pasted && pasted.skipped.length > 0 ? { skipped_model_changes: pasted.skipped } : {}),
+    ...(heldRequests.length > 0 ? { held_requests: heldRequests } : {}),
   }
   const handoffNotes = (list: HandoffReport[]): string[] =>
     list.map((h) =>
@@ -710,6 +735,10 @@ export async function importConsole(
           `${pasted.skipped.length} model change(s) in the pasted changeset were not applied (${pasted.skipped.map((c) => c.id).join(', ')}): a pasted changeset imports only run requests and Step Requests. Attach the saved console file (import_console with path) or use apply_change to apply them.`,
         ]
       : []),
+    ...heldRequests.map(
+      (h) =>
+        `Step request ${h.request} of ${h.run} was held, not applied and not rejected: ${h.reason} Import the saved console file (import_console with path) to apply the fields and complete the step together.`,
+    ),
   ]
 
   if (!apply) {
@@ -984,6 +1013,89 @@ async function reconcileRequests(
     else conflicts.push({ run, request })
   }
   return { duplicates, conflicts }
+}
+
+/**
+ * Splits the Step Request drafts of a paste whose model changes were skipped: a `complete`
+ * request whose step `fills::` fields still hold no value would be rejected FILLS_INCOMPLETE
+ * (the fields travel in the changes the paste did not apply), so it is held. Every later
+ * request of the same run is held with it, because the requests of a run apply in order. A
+ * request of a run or step that cannot be read stays with the rest and gets its ordinary verdict.
+ */
+async function holdFillRequests(
+  root: string,
+  drafts: Json[],
+): Promise<{ kept: Json[]; held: HeldStepRequest[] }> {
+  const kept: Json[] = []
+  const held: HeldStepRequest[] = []
+  const blocked = new Set<string>()
+  for (const d of drafts) {
+    if (!isStepRequest(d)) {
+      kept.push(d)
+      continue
+    }
+    const run = text(d['knowledge_id'])!
+    const request = text(d['element_slug']) ?? text(d['element']) ?? ''
+    if (blocked.has(run)) {
+      held.push({
+        run,
+        request,
+        step: stepOfRequest(d) ?? '',
+        reason: `it follows a request of ${run} that waits for its fields.`,
+      })
+      continue
+    }
+    const empty = await emptyFillsOf(root, run, d)
+    if (!empty) {
+      kept.push(d)
+      continue
+    }
+    blocked.add(run)
+    held.push({
+      run,
+      request,
+      step: empty.step,
+      reason: `step "${empty.step}" fills ${empty.fields.join(', ')}, which hold no value yet and whose values are in the changes this pasted changeset does not apply.`,
+    })
+  }
+  return { kept, held }
+}
+
+const stepOfRequest = (draft: Json): string | undefined => {
+  try {
+    const parsed: unknown =
+      typeof draft['proposed'] === 'string' ? JSON.parse(draft['proposed']) : draft['proposed']
+    return isObject(parsed) ? text(parsed['step']) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The empty `fills::` fields of the step a `complete` request names; undefined when there are none. */
+async function emptyFillsOf(
+  root: string,
+  run: string,
+  draft: Json,
+): Promise<{ step: string; fields: string[] } | undefined> {
+  let fields: Json
+  try {
+    const parsed: unknown =
+      typeof draft['proposed'] === 'string' ? JSON.parse(draft['proposed']) : draft['proposed']
+    if (!isObject(parsed)) return undefined
+    fields = parsed
+  } catch {
+    return undefined
+  }
+  if (text(fields['action']) !== 'complete') return undefined
+  const read = await readRun(root, run)
+  if (!read.ok || read.run.closed) return undefined
+  const folded = await foldStoredRun(root, read.run)
+  if (!folded.ok) return undefined
+  const step = text(fields['step']) ?? folded.folded.state.currentStep ?? undefined
+  if (!step || !folded.folded.graph.steps[step]) return undefined
+  const empty = (await stepFills(folded.folded, step)).filter((f) => !f.filled)
+  if (empty.length === 0) return undefined
+  return { step, fields: empty.map((f) => `"${f.artifact}.${f.field}"`) }
 }
 
 function sameRequest(draft: Json, row: StepRequestRow): boolean {

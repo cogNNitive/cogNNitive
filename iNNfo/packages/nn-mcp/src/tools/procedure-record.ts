@@ -774,7 +774,7 @@ async function planFills(
   if (missing.length > 0)
     return fail(
       'FILLS_INCOMPLETE',
-      `Step "${step}" fills ${missing.map((m) => `"${m.artifact}.${m.field}"`).join(', ')}, which hold no value yet; write them with update_field (a console sends them in the same changeset as the request) and complete again.`,
+      `Step "${step}" cannot be completed yet: ${missing.map((m) => `"${m.artifact}.${m.field}"`).join(', ')} still ${missing.length === 1 ? 'holds' : 'hold'} no value. Fill ${missing.length === 1 ? 'it' : 'them'} in the console, then attach or import the saved console file so the values arrive together with the completion. (Agents: write the fields with update_field and complete again.)`,
       { step, missing },
     )
   const changes: Change[] = []
