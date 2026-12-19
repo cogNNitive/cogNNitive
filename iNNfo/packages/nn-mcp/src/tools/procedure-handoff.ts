@@ -13,8 +13,8 @@ export interface PersonTurnInput {
   artifacts: Record<string, { value?: string; status?: string }>
   /** The procedure this step calls, when it is a call step. */
   call?: { slug: string; procedure?: string }
-  /** `<run-id>@<step-slug>`: what a called run is started with as its `caller`. */
-  stepAddress?: string
+  /** The runs started from this step (`step.called_runs`, with whose turn each one waits on). */
+  calledRuns?: ReadonlyArray<{ run: string; status: string; turn?: 'person' | 'agent' }>
 }
 
 export interface ReturnToCallerInput {
@@ -52,6 +52,28 @@ export function returnToCallerMessage(input: ReturnToCallerInput): string {
   ].join('\n')
 }
 
+/**
+ * What a person's call step says about the call. The person is the only addressee: they start the
+ * called procedure from the step in the console, so the line never carries an agent instruction.
+ * A live called run (open or paused) is waited on; a completed one means the step can finish; a
+ * cancelled or failed one is no call at all and the line offers it again.
+ */
+function callLine(
+  call: NonNullable<PersonTurnInput['call']>,
+  calledRuns: NonNullable<PersonTurnInput['calledRuns']>,
+): string {
+  const head = `This step calls **${call.slug}**`
+  const live = calledRuns.find((r) => r.status === 'open' || r.status === 'paused')
+  if (live) {
+    const turn = live.turn ? `, its turn: ${live.turn}` : ''
+    return `${head}: waiting on **${live.run}** (${live.status}${turn}). Do not start it again.`
+  }
+  const done = calledRuns.find((r) => r.status === 'completed')
+  if (done) return `${head}: called run **${done.run}** completed: finish this step.`
+  const id = call.procedure ? ` (\`${call.procedure}\`)` : ''
+  return `${head}${id}: open it from this step in the console (Run ${call.slug}).`
+}
+
 const SHOWN: ReadonlySet<string> = new Set(['produced', 'validated'])
 
 /**
@@ -69,12 +91,7 @@ export function personTurnMessage(input: PersonTurnInput): string {
     input.consoleUrl,
     '```',
   ]
-  if (input.call) {
-    const start = input.call.procedure
-      ? `start it with \`procedure_start\` (procedure \`${input.call.procedure}\`${input.stepAddress ? `, caller \`${input.stepAddress}\`` : ''})`
-      : 'open it from the step in the console'
-    lines.push('', `This step calls **${input.call.slug}**: ${start}.`)
-  }
+  if (input.call) lines.push('', callLine(input.call, input.calledRuns ?? []))
   if (!input.consoleFresh)
     lines.push(
       '',

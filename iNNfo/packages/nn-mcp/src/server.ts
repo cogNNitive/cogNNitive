@@ -876,7 +876,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
       description:
         'Start a run of a procedure. Resolves the procedure with the list_blueprint_procedures precedence (an id visible from path, a domain-relative *_procedures_NN.md path, or, when no id matches, the slug a call:: step names, read in the folder of the calling run document when caller is given and refused when several procedures carry it), applies slot defaults to params and refuses a missing required slot (MISSING_REQUIRED_SLOT) or an unknown procedure (PROCEDURE_NOT_FOUND), and refuses a procedure that declares no steps (PROCEDURE_NOT_IMPLEMENTED). A run always walks a whole procedure document. ' +
         'Creates the run as a runs instance model (runs/<run>/) with its header (procedure, def_rev pinned to the procedure knowledge_version, params) and its started event, in ONE changeset applied through apply_change. ' +
-        'Other codes: INVALID_ARGUMENT for a malformed caller, CALLER_NOT_FOUND (the calling run or its Step Run row does not exist; nothing is written), RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. ' +
+        'Other codes: INVALID_ARGUMENT for a malformed caller, CALLER_NOT_FOUND (the calling run or its Step Run row does not exist; nothing is written), DUPLICATE_CALLER (the caller step already has an open called run of this procedure; pass allow_duplicate_caller to override), RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. ' +
         RUN_BANNER_RULE,
       inputSchema: {
         type: 'object',
@@ -894,7 +894,12 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           caller: {
             type: 'string',
             description:
-              'Optional <run-id>@<step-slug>: the Step Run row of the run whose step called this procedure. Written to the new run header only; the calling run is never written.',
+              'Optional <run-id>@<step-slug>: the Step Run row of the run whose step called this procedure. Written to the new run header only; the calling run is never written. Refused with DUPLICATE_CALLER while that step already has an open called run of the same procedure.',
+          },
+          allow_duplicate_caller: {
+            type: 'boolean',
+            description:
+              'Start the run even though the caller step already has an open called run of this procedure (default false: DUPLICATE_CALLER).',
           },
           path: {
             type: 'string',

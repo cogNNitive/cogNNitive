@@ -27,6 +27,8 @@ import { artifactRowChange, stageOutputs, writeOutputs } from './run-outputs.js'
 import { artifactFileRev, artifactPathCandidate, resolveArtifactPath } from './artifact-path.js'
 import { loadDeclarations } from './domain-index.js'
 import {
+  calledRunDetailsOf,
+  calledRunsOf,
   describeRun,
   elementAddressOf,
   elementLiveRev,
@@ -38,6 +40,7 @@ import {
   readRun,
   resolveExternalInputRev,
   resolveProcedure,
+  resolveStepCall,
   slotValuesOf,
   stepFills,
   substitute,
@@ -266,6 +269,20 @@ export async function procedureStart(
         'CALLER_NOT_FOUND',
         `Run "${callerRun}" has no Step Run row "${callerStep}" in this domaiNN.`,
       )
+    // One call, one open run: a second run of the same procedure for a step that already has a
+    // live one is the duplicate a handoff written before this check used to cause. Terminal
+    // runs (completed, cancelled, failed) never block a new call.
+    if (args['allow_duplicate_caller'] !== true) {
+      const open = (await calledRunDetailsOf(root, callerRun!, callerStep!)).filter(
+        (r) => r.procedure === address && (r.status === 'open' || r.status === 'paused'),
+      )
+      if (open.length > 0)
+        return fail(
+          'DUPLICATE_CALLER',
+          `Step "${callerStep}" of run "${callerRun}" already has an open called run of this procedure: ${open.map((r) => r.run).join(', ')}. Continue it with procedure_state / procedure_record, cancel it first, or pass allow_duplicate_caller: true to start another on purpose. Nothing was written.`,
+          { open_runs: open.map((r) => r.run), caller: caller },
+        )
+    }
   }
 
   // add_model places a run from the declarations it resolves; without them the run would not
@@ -376,6 +393,30 @@ export async function procedureStart(
     ...(after.handoff_message !== undefined
       ? { person_turn: true as const, handoff_message: after.handoff_message }
       : {}),
+  }
+}
+
+/**
+ * A `call::` step completed with no completed called run: the call may have been skipped on
+ * purpose, so this only warns (CALL_NOT_RUN) and the completion stands.
+ */
+async function callNotRunWarning(
+  root: string,
+  run: string,
+  folded: FoldedRun,
+  step: string,
+): Promise<{ code: 'CALL_NOT_RUN'; message: string } | undefined> {
+  const call = await resolveStepCall(folded, step)
+  if (!call) return undefined
+  const called = await calledRunsOf(root, run, step)
+  if (called.some((r) => r.status === 'completed')) return undefined
+  const seen =
+    called.length === 0
+      ? 'no called run was started'
+      : `no called run completed (${called.map((r) => `${r.run}: ${r.status}`).join(', ')})`
+  return {
+    code: 'CALL_NOT_RUN',
+    message: `Step "${step}" calls ${call.slug}, but ${seen}. The step is complete; if the call was needed, start ${call.procedure ?? call.slug} with caller ${run}@${step}.`,
   }
 }
 
@@ -2131,8 +2172,13 @@ export async function procedureRecord(
   }
   const after = await reload(root, run)
   if (!after.ok) return after
+  const notRun =
+    resolvedAction === 'complete' && planned.step !== undefined
+      ? await callNotRunWarning(root, run, target, planned.step)
+      : undefined
   return {
     ...after,
+    ...(notRun ? { warnings: [notRun] } : {}),
     changeset: committed.changeset,
     ...(planned.kind === 'engine' ? { exitCode: planned.exitCode } : {}),
   }

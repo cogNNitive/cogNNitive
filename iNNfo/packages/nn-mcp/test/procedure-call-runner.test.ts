@@ -197,3 +197,156 @@ describe('the return message of a finished called run', () => {
     expect(s.handoff_message).not.toContain('Go back to that step')
   })
 })
+
+describe('the parent handoff follows the called runs', () => {
+  const startChild = (run = 'inv-intake', extra: Record<string, unknown> = {}) =>
+    procedureStart(root, {
+      procedure: 'admin-invoice-intake',
+      run,
+      caller: 'inv@invoice-intake',
+      ...extra,
+    })
+
+  it('addresses the person only when a human call step has no called run yet', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    const message = (await stateOf('inv')).handoff_message ?? ''
+    expect(message).toContain('admin-invoice-intake')
+    expect(message).toContain('console')
+    expect(message).not.toContain('procedure_start')
+    expect(message).not.toContain('caller `')
+  })
+
+  it('says it is waiting on an open called run and whose turn it is', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await startChild())
+    const message = (await stateOf('inv')).handoff_message ?? ''
+    expect(message).toContain('waiting on **inv-intake** (open, its turn: agent)')
+    expect(message).not.toContain('procedure_start')
+  })
+
+  it('names the person when the called run waits on one', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await startChild())
+    await step('inv-intake') // extract-invoice (agent) -> confirm-invoice (person)
+    expect((await stateOf('inv')).handoff_message).toContain('(open, its turn: person)')
+  })
+
+  it('tells the person to finish the step once the called run completed', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await startChild())
+    await step('inv-intake')
+    await step('inv-intake')
+    ok(await procedureRecord(root, { run: 'inv-intake', action: 'finish', outcome: 'completed' }))
+    const message = (await stateOf('inv')).handoff_message ?? ''
+    expect(message).toContain('called run **inv-intake** completed: finish this step')
+    expect(message).not.toContain('procedure_start')
+  })
+
+  it('offers the call again once the only called run was cancelled', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await startChild())
+    ok(await procedureRecord(root, { run: 'inv-intake', action: 'cancel' }))
+    const message = (await stateOf('inv')).handoff_message ?? ''
+    expect(message).not.toContain('waiting on')
+    expect(message).toContain('admin-invoice-intake')
+  })
+})
+
+describe('procedure_start refuses a second open caller for the same step', () => {
+  const start = (run: string, extra: Record<string, unknown> = {}) =>
+    procedureStart(root, {
+      procedure: 'admin-invoice-intake',
+      run,
+      caller: 'inv@invoice-intake',
+      ...extra,
+    })
+
+  it('returns DUPLICATE_CALLER naming the open run', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await start('first'))
+    const second = (await start('second')) as Result
+    expect(second).toMatchObject({ ok: false, code: 'DUPLICATE_CALLER' })
+    expect(JSON.stringify(second)).toContain('first')
+    expect(JSON.stringify(second)).toContain('allow_duplicate_caller')
+    expect(await procedureState(root, { run: 'second' })).toMatchObject({
+      ok: false,
+      code: 'RUN_NOT_FOUND',
+    })
+  })
+
+  it('starts the second run when allow_duplicate_caller is true', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await start('first'))
+    ok(await start('second', { allow_duplicate_caller: true }))
+    expect((await stateOf('inv')).step?.called_runs).toHaveLength(2)
+  })
+
+  it('does not count a cancelled or completed called run as open', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await start('first'))
+    ok(await procedureRecord(root, { run: 'first', action: 'cancel' }))
+    ok(await start('second'))
+    await step('second')
+    await step('second')
+    ok(await procedureRecord(root, { run: 'second', action: 'finish', outcome: 'completed' }))
+    ok(await start('third'))
+  })
+
+  it('does not refuse a different procedure called by the same step', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(await start('first'))
+    ok(
+      await procedureStart(root, {
+        procedure: 'testlab-sub-approve-invoice',
+        run: 'other',
+        caller: 'inv@invoice-intake',
+      }),
+    )
+  })
+})
+
+describe('CALL_NOT_RUN: completing a call step that never ran its call', () => {
+  const recordOf = async (run: string, action: string, extra: Record<string, unknown> = {}) =>
+    ok(await procedureRecord(root, { run, action, ...extra })) as Result & {
+      warnings?: Array<{ code: string; message: string }>
+    }
+
+  it('warns, and the completion still succeeds, with zero called runs', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    await recordOf('inv', 'start')
+    await fillCurrentStep('inv')
+    const done = await recordOf('inv', 'complete')
+    expect(done.warnings).toEqual([
+      expect.objectContaining({
+        code: 'CALL_NOT_RUN',
+        message: expect.stringContaining('admin-invoice-intake'),
+      }),
+    ])
+    expect((await stateOf('inv')).step?.slug).toBe('invoice-resolve')
+  })
+
+  it('stays silent when a called run completed', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    ok(
+      await procedureStart(root, {
+        procedure: 'admin-invoice-intake',
+        run: 'inv-intake',
+        caller: 'inv@invoice-intake',
+      }),
+    )
+    await step('inv-intake')
+    await step('inv-intake')
+    ok(await procedureRecord(root, { run: 'inv-intake', action: 'finish', outcome: 'completed' }))
+    await recordOf('inv', 'start')
+    await fillCurrentStep('inv')
+    expect((await recordOf('inv', 'complete')).warnings).toBeUndefined()
+  })
+
+  it('stays silent for a step without call::', SLOW, async () => {
+    ok(await procedureStart(root, { procedure: 'testlab-admin-handover', run: 'inv' }))
+    await step('inv')
+    await recordOf('inv', 'start')
+    await fillCurrentStep('inv')
+    expect((await recordOf('inv', 'complete', { outcome: 'credit' })).warnings).toBeUndefined()
+  })
+})
