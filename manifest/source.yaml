@@ -58,6 +58,12 @@ skills:
     ref_key: skills
     requires: [nn-preflight]
     description: Audit, update, and maintain cogNNitive skills.
+  - name: nn-usability-audit
+    repo: cogNNitive/cogNNitive-web
+    path: skills/nn-usability-audit
+    ref_key: skills
+    requires: [nn-preflight, nn-navigation, nn-procedures]
+    description: Repeatable usability audit of procedure runs. Lists the procedures, simulates the chosen ones on a throwaway copy (the agent through nn-mcp, the person in the real console with Playwright), reports friction with evidence and asks what to improve. Triggers: usability audit, usability test, simulate procedure, simulacro, auditoría de usabilidad, handoff test, user-flow simulation.
   - name: nn-blueprint-package
     repo: cogNNitive/cogNNitive-web
     path: skills/nn-blueprint-package
