@@ -38,8 +38,6 @@ export interface ResolveConsoleSchemaOptions {
   parentUrl?: string
   /** Defaults to `INNFO_GLOBAL_DIR` ?? `~/.agents/bluepriNNts`. */
   globalDir?: string
-  /** Defaults to `INNFO_SKILLS_DIR` ?? `~/.agents/skills`. */
-  skillsDir?: string
 }
 
 /** One entry of a blueprint's console procedure catalog. */
@@ -113,7 +111,6 @@ async function resolveBlueprintContent(
   name: string,
   url: string | undefined,
   globalDir: string | undefined,
-  skillsDir: string | undefined,
   warnings: string[],
 ): Promise<ResolvedBlueprint | null> {
   const local = await resolveLocalSpecPath(rootDir, url)
@@ -129,11 +126,10 @@ async function resolveBlueprintContent(
     // (an export from a repo checkout passes the repository's packages). Model resolution
     // itself never takes this second step.
     const pkg =
-      (await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir })) ??
-      (globalDir || skillsDir
+      (await resolveBlueprintPackage(rootDir, refName, version, { globalDir })) ??
+      (globalDir
         ? await resolveBlueprintPackage(rootDir, refName, version, {
             globalDir,
-            skillsDir,
             workspace: false,
           })
         : null)
@@ -298,7 +294,6 @@ async function collectIncludes(
   parent: ResolvedBlueprint,
   rootDir: string,
   globalDir: string | undefined,
-  skillsDir: string | undefined,
   warnings: string[],
 ): Promise<{ byRef: Map<string, ResolvedBlueprint>; all: ResolvedBlueprint[] }> {
   const byRef = new Map<string, ResolvedBlueprint>()
@@ -321,7 +316,6 @@ async function collectIncludes(
       ref.name,
       ref.url,
       globalDir,
-      skillsDir,
       warnings,
     )
     if (resolved === null) {
@@ -409,7 +403,6 @@ export async function resolveConsoleSchema(
       opts.parentName,
       opts.parentUrl,
       opts.globalDir,
-      opts.skillsDir,
       warnings,
     )
     if (parent === null) {
@@ -423,7 +416,6 @@ export async function resolveConsoleSchema(
       parent,
       opts.rootDir,
       opts.globalDir,
-      opts.skillsDir,
       warnings,
     )
 

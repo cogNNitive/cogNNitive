@@ -92,19 +92,13 @@ export interface MultiStoreResolverOptions {
   workspaceDir?: string
   domainDir?: string
   globalBlueprintsDir?: string
-  /**
-   * shortcut: accepted but ignored; installed-skill bundles are no longer searched. Remove it
-   * with its ~130 callers after #1706 lands (resolver-node.ts) and #1726 lands (server.ts).
-   */
-  skillsDir?: string
   timeout?: number
 }
 
 export interface SpecBlueprintLocation {
   name: string
   filePath: string
-  source: 'workspace' | 'global' | 'skill'
-  skillName?: string
+  source: 'workspace' | 'global'
 }
 
 export class UnresolvedBlueprintError extends Error {
@@ -134,8 +128,7 @@ export function getFormatSpec(cache: SpecCache): SpecDocument | undefined {
 
 interface TemplateCandidate {
   filePath: string
-  source: 'workspace' | 'global' | 'skill'
-  skillName?: string
+  source: 'workspace' | 'global'
 }
 
 /**
@@ -209,7 +202,6 @@ export async function resolveBlueprintPath(
           name: templateName,
           filePath: candidate.filePath,
           source: candidate.source,
-          ...(candidate.skillName ? { skillName: candidate.skillName } : {}),
         }
       }
     } catch (err) {
@@ -507,8 +499,6 @@ export async function resolveBlueprintPackage(
   reqVersion?: string,
   options?: {
     globalDir?: string
-    /** Accepted for caller compatibility and ignored; see `MultiStoreResolverOptions.skillsDir`. */
-    skillsDir?: string
     /**
      * `false` resolves only what the skills-manager installed (Tier 3), never the
      * domain's own copy. Hydration is its one caller. Every other caller resolves the

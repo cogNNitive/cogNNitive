@@ -9,7 +9,7 @@ import { join } from 'node:path'
  * fetched specs/bluepriNNts (nn-mcp resolver) and the derived changeset index
  * (`changeset-index/`), so a default run creates no cache artifacts inside the
  * workspace or repository tree. `INNFO_CACHE_DIR` overrides the location (test seam,
- * mirroring `INNFO_GLOBAL_DIR` / `INNFO_SKILLS_DIR`).
+ * mirroring `INNFO_GLOBAL_DIR`).
  */
 export function defaultCacheDir(): string {
   return process.env.INNFO_CACHE_DIR ?? join(tmpdir(), 'innfo-specs')

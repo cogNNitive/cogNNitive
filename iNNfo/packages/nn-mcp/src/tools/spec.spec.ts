@@ -190,7 +190,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     expect(result.warnings.some((w) => /no template resolved/i.test(w.message))).toBe(true)
   })
 
-  it('listBlueprints discovers templates across workspace, global, and skill stores', async () => {
+  it('listBlueprints discovers workspace and global stores and never blueprints bundled in a skills directory', async () => {
     const globalDir = join(rootDir, 'global_templates')
     const skillsDir = join(rootDir, 'skills')
     await mkdir(join(rootDir, 'specs', 'bluepriNNts'), { recursive: true })
@@ -207,13 +207,12 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       '---\nversion: V_1-0-0\n---',
     )
 
-    const discovered = await listBlueprints(rootDir, { globalDir, skillsDir })
+    // `skillsDir` no longer exists as an option: a stale caller passing it is ignored at runtime.
+    const discovered = await listBlueprints(rootDir, { globalDir, skillsDir } as never)
 
     expect(discovered.some((t) => t.name === 'ws_tmpl' && t.source === 'workspace')).toBe(true)
     expect(discovered.some((t) => t.name === 'global_tmpl' && t.source === 'global')).toBe(true)
-    expect(discovered.some((t) => t.name === 'skill_tmpl' && t.source === 'skill:nn-innfo')).toBe(
-      true,
-    )
+    expect(discovered.some((t) => t.name === 'skill_tmpl')).toBe(false)
   })
 
   it('listBlueprints falls back to spec_version and scans package directories', async () => {

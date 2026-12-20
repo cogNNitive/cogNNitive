@@ -25,7 +25,6 @@ export interface InitDomainResult {
 export interface InitDomainOptions {
   /** The global bluepriNNt store; defaults to `INNFO_GLOBAL_DIR` or `~/.agents/bluepriNNts`. */
   globalDir?: string
-  skillsDir?: string
 }
 
 const WORKSPACE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/

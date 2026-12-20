@@ -24,12 +24,11 @@ export {
 } from '../../index.js'
 
 /**
- * `globalDir` and `skillsDir` are accepted and ignored: a domaiNN resolves only what it
- * carries. They go with the global-store resolver tier (#1708).
+ * `globalDir` is accepted and ignored: a domaiNN resolves only what it carries. It goes with
+ * the global-store resolver tier (#1708).
  */
 export type ParentChainOptions = ResolverOptions & {
   globalDir?: string
-  skillsDir?: string
 }
 
 /**
