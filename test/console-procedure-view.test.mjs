@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -823,6 +823,55 @@ attempt:: 1
       ['started', 'step_started'],
     )
     assert.equal(r1.state.currentStep, 'draft')
+  })
+
+  it('folds runs against procedures in installed bluepriNNt packages', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'nn-proc-export-'))
+    context.after(() => rmSync(root, { recursive: true, force: true }))
+    const pkg = join(root, 'specs', 'bluepriNNts', 'domaiNN')
+    mkdirSync(join(pkg, 'procedures'), { recursive: true })
+    writeFileSync(join(pkg, 'spec_NN.md'), 'installed')
+    writeFileSync(join(pkg, 'procedures', 'review_procedures_NN.md'), REVIEW)
+    const content = runText('bluepriNNt:domainn/procedures/review_procedures_NN.md')
+    const run = {
+      filePath: join(root, 'runs/r1/r1_runs_NN.md'),
+      content,
+      fm: core.parseFrontmatter(content),
+    }
+    const [entry] = collectProcedureRuns({
+      root,
+      models: [run],
+      payloadModels: [run],
+      wholeDomain: true,
+      helper: core,
+      compare: (a, b) => a.localeCompare(b),
+    })
+    assert.deepEqual(entry.graph, graphOf(REVIEW))
+    assert.equal(entry.runs[0].state.currentStep, 'draft')
+  })
+
+  it('does not resolve package paths that escape the procedures folder', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'nn-proc-export-'))
+    context.after(() => rmSync(root, { recursive: true, force: true }))
+    const pkg = join(root, 'specs', 'bluepriNNts', 'domaiNN')
+    mkdirSync(join(pkg, 'procedures'), { recursive: true })
+    writeFileSync(join(pkg, 'spec_NN.md'), 'installed')
+    writeFileSync(join(pkg, 'secret_procedures_NN.md'), REVIEW)
+    const content = runText('bluepriNNt:domainn/procedures/../secret_procedures_NN.md')
+    const run = {
+      filePath: join(root, 'runs/r1/r1_runs_NN.md'),
+      content,
+      fm: core.parseFrontmatter(content),
+    }
+    const [entry] = collectProcedureRuns({
+      root,
+      models: [run],
+      payloadModels: [run],
+      wholeDomain: true,
+      helper: core,
+      compare: (a, b) => a.localeCompare(b),
+    })
+    assert.equal(entry.graph, null)
   })
 
   it('keeps a run whose procedure is a bluepriNNt package document, with no graph and no state', (context) => {

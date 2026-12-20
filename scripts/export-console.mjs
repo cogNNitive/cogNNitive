@@ -1498,8 +1498,8 @@ function slugifyWorkspaceId(text) {
  *
  * One entry per procedure document: every exported `procedures` model, plus, in a whole-domaiNN
  * export, every other procedure a run names (read from its domain-relative path). A run whose
- * procedure lives in a bluepriNNt package (`bluepriNNt:<pkg>/<doc>`) or cannot be read keeps
- * an entry with a null graph and no state, so it is listed, never dropped. Runs are the
+ * procedure cannot be read keeps an entry with a null graph and no state, so it is listed,
+ * never dropped. Installed package references resolve within their bluepriNNt folder. Runs are the
  * `runs` instance models of the domaiNN, ordered by id.
  *
  * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
@@ -1714,6 +1714,32 @@ export function collectProcedureRuns({
   const entries = new Map()
   const embedBudget = { left: EMBED_TOTAL_CAP }
   const packages = packageBlueprintsOf(root)
+  const packageProcedurePath = (reference) => {
+    const match = /^bluepriNNt:([^/]+)\/(procedures\/[A-Za-z0-9_.-]+_procedures_NN\.md)$/.exec(
+      reference,
+    )
+    if (!match) return null
+    const name = [...packages.keys()].find((key) => key.toLowerCase() === match[1].toLowerCase())
+    if (!name) return null
+    try {
+      const base = realpathSync(join(root, 'specs', 'bluepriNNts'))
+      const pkg = realpathSync(join(base, name))
+      const file = realpathSync(join(pkg, match[2]))
+      const packageRel = relative(base, pkg)
+      const fileRel = relative(pkg, file)
+      return packageRel &&
+        !packageRel.startsWith('..') &&
+        !isAbsolute(packageRel) &&
+        fileRel &&
+        !fileRel.startsWith('..') &&
+        !isAbsolute(fileRel) &&
+        statSync(file).isFile()
+        ? file
+        : null
+    } catch {
+      return null
+    }
+  }
   const addEntry = (file, content) => {
     let graph = null
     let title = file
@@ -1756,11 +1782,13 @@ export function collectProcedureRuns({
     let entry = entries.get(record.procedure)
     if (!entry) {
       if (!wholeDomain) continue
-      const abs = resolve(root, record.procedure)
+      const abs = record.procedure.startsWith('bluepriNNt:')
+        ? packageProcedurePath(record.procedure)
+        : resolve(root, record.procedure)
       const inside =
+        abs !== null &&
         record.procedure !== '' &&
-        !record.procedure.startsWith('bluepriNNt:') &&
-        !relative(root, abs).startsWith('..')
+        (record.procedure.startsWith('bluepriNNt:') || !relative(root, abs).startsWith('..'))
       entry = addEntry(
         record.procedure,
         inside && existsSync(abs) ? readFileSync(abs, 'utf-8') : null,
