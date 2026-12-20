@@ -7437,6 +7437,7 @@ __export(trannsformPrimitives_exports, {
   parseName: () => parseName,
   parseSidecarFrontmatter: () => parseSidecarFrontmatter,
   planGc: () => planGc,
+  procedureIdInScope: () => procedureIdInScope,
   procedureIdOf: () => procedureIdOf,
   projectLineage: () => projectLineage,
   rawPathOfSidecar: () => rawPathOfSidecar,
@@ -7584,8 +7585,13 @@ function displayStem(basename6) {
   if (NN_SUFFIX_RE.test(basename6)) return basename6.replace(NN_SUFFIX_RE, "");
   return basename6.replace(/\.md$/i, "");
 }
+var BLUEPRINT_SCOPE_PREFIX = "bluepriNNt:";
 function procedureIdOf(basename6) {
   return displayStem(baseOf(basename6)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+}
+function procedureIdInScope(basename6, scope) {
+  const id = procedureIdOf(basename6);
+  return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
 }
 var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
 function coreBlueprintKey(parentSpecName) {
@@ -15397,6 +15403,7 @@ function osShellFileNames() {
   parseName,
   parseSidecarFrontmatter,
   planGc,
+  procedureIdInScope,
   procedureIdOf,
   projectLineage,
   rawPathOfSidecar,

@@ -21,7 +21,7 @@ import {
   parseName,
   SpecResolutionError,
   isProcedureDocument,
-  procedureIdOf,
+  procedureIdInScope,
   resolveProcedures,
   isDomainRoot,
   isDomainChangesDir,
@@ -1323,7 +1323,8 @@ export async function discoverTransitiveAssets(
         for (const pe of procEntries) {
           if (pe.isFile() && isProcedureDocument(pe.name)) {
             const procStem = pe.name.replace(/\.md$/i, '')
-            const procId = procedureIdOf(pe.name)
+            const owner = blueprintOwnerName(templateDir, item.docName)
+            const procId = procedureIdInScope(pe.name, `bluepriNNt:${owner}`)
             if (!packageDocs.has(docKey(procId, `procedures/${pe.name}`))) {
               let procName = procStem
                 .replace(/_NN$/i, '')
@@ -1341,7 +1342,7 @@ export async function discoverTransitiveAssets(
                 id: procId,
                 name: procName,
                 path: `procedures/${pe.name}`,
-                source_template: blueprintOwnerName(templateDir, item.docName),
+                source_template: owner,
               })
             }
           }

@@ -117,7 +117,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
       .filter((p) => p.status === 'selected')
       .map((p) => p.id)
       .sort()
-    expect(ids).toEqual(['create-thing', 'usage'])
+    expect(ids).toEqual(['create-thing', 'fixturebp-usage'])
   })
 
   it('copies binary assets byte for byte and leaves node_modules behind', async () => {

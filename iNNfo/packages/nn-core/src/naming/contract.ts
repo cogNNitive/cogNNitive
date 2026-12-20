@@ -116,12 +116,27 @@ export function displayStem(basename: string): string {
   return basename.replace(/\.md$/i, '')
 }
 
+const BLUEPRINT_SCOPE_PREFIX = 'bluepriNNt:'
+
 /** Procedure id: the stem minus a trailing `_procedures`, lower-cased, underscores to hyphens. */
 export function procedureIdOf(basename: string): string {
   return displayStem(baseOf(basename))
     .replace(/_procedures$/i, '')
     .toLowerCase()
     .replace(/_/g, '-')
+}
+
+/**
+ * Procedure id of a document read in a scope. The blueprint guide, `usage_procedures_NN.md`, is the
+ * one file name every package ships, so inside a `bluepriNNt:<package>` scope its id carries the
+ * package (`<package>-usage`). The bare `usage` would be one id for every package, and the nearest
+ * package would shadow all the others.
+ */
+export function procedureIdInScope(basename: string, scope: string): string {
+  const id = procedureIdOf(basename)
+  return id === 'usage' && scope.startsWith(BLUEPRINT_SCOPE_PREFIX)
+    ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage`
+    : id
 }
 
 export type Role =

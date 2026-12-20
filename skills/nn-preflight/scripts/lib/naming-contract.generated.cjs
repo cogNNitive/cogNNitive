@@ -57,6 +57,7 @@ __export(index_exports, {
   nextStamp: () => nextStamp,
   parentSpecNameOf: () => parentSpecNameOf,
   parseName: () => parseName,
+  procedureIdInScope: () => procedureIdInScope,
   procedureIdOf: () => procedureIdOf,
   rawPathOfSidecar: () => rawPathOfSidecar,
   roleOf: () => roleOf,
@@ -142,8 +143,13 @@ function displayStem(basename) {
   if (NN_SUFFIX_RE.test(basename)) return basename.replace(NN_SUFFIX_RE, "");
   return basename.replace(/\.md$/i, "");
 }
+var BLUEPRINT_SCOPE_PREFIX = "bluepriNNt:";
 function procedureIdOf(basename) {
   return displayStem(baseOf(basename)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+}
+function procedureIdInScope(basename, scope) {
+  const id = procedureIdOf(basename);
+  return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
 }
 var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
 function coreBlueprintKey(parentSpecName) {
