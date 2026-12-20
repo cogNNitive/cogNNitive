@@ -17,17 +17,14 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
   let tmpDir: string
   let workspaceDir: string
   let globalDir: string
-  let skillsDir: string
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'innfo-resolver-test-'))
     workspaceDir = path.join(tmpDir, 'workspace')
     globalDir = path.join(tmpDir, 'global_templates')
-    skillsDir = path.join(tmpDir, 'skills')
 
     fs.mkdirSync(path.join(workspaceDir, 'specs', 'bluepriNNts'), { recursive: true })
     fs.mkdirSync(globalDir, { recursive: true })
-    fs.mkdirSync(path.join(skillsDir, 'nn-innfo', 'bluepriNNts'), { recursive: true })
   })
 
   afterEach(() => {
@@ -41,15 +38,10 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
       '# NN concept: Local',
     )
     fs.writeFileSync(path.join(globalDir, `${tmplName}.md`), '# NN concept: Global')
-    fs.writeFileSync(
-      path.join(skillsDir, 'nn-innfo', 'bluepriNNts', `${tmplName}.md`),
-      '# NN concept: Skill',
-    )
 
     const loc = await resolveBlueprintPath(tmplName, {
       workspaceDir,
       globalBlueprintsDir: globalDir,
-      skillsDir,
     })
     expect(loc).not.toBeNull()
     expect(loc?.source).toBe('workspace')
@@ -59,39 +51,19 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
   it('falls back to global templates when missing in workspace (Precedence 2)', async () => {
     const tmplName = 'global_only_spec'
     fs.writeFileSync(path.join(globalDir, `${tmplName}.md`), '# NN concept: Global')
-    fs.writeFileSync(
-      path.join(skillsDir, 'nn-innfo', 'bluepriNNts', `${tmplName}.md`),
-      '# NN concept: Skill',
-    )
 
     const loc = await resolveBlueprintPath(tmplName, {
       workspaceDir,
       globalBlueprintsDir: globalDir,
-      skillsDir,
     })
     expect(loc).not.toBeNull()
     expect(loc?.source).toBe('global')
     expect(loc?.filePath).toBe(path.join(globalDir, `${tmplName}.md`))
   })
 
-  it('does not resolve a template bundled inside an installed skill, even when it is the only copy', async () => {
-    const tmplName = 'skill_only_spec'
-    fs.writeFileSync(
-      path.join(skillsDir, 'nn-innfo', 'bluepriNNts', `${tmplName}.md`),
-      '# NN concept: Skill',
-    )
-
-    const loc = await resolveBlueprintPath(tmplName, {
-      workspaceDir,
-      globalBlueprintsDir: globalDir,
-      skillsDir,
-    })
-    expect(loc).toBeNull()
-  })
-
   it('returns null and reports every searched tier when the template is missing everywhere', async () => {
     const missingName = 'non_existent_spec'
-    const opts = { workspaceDir, globalBlueprintsDir: globalDir, skillsDir }
+    const opts = { workspaceDir, globalBlueprintsDir: globalDir }
 
     const loc = await resolveBlueprintPath(missingName, opts)
     expect(loc).toBeNull()
@@ -105,8 +77,6 @@ describe('Multi-Store Template Resolver (nn-core)', () => {
     expect(checkedPaths).toContain(path.join(workspaceDir, `${missingName}.md`))
     expect(checkedPaths).toContain(path.join(workspaceDir, 'specs', `${missingName}.md`))
     expect(checkedPaths).toContain(path.join(globalDir, `${missingName}.md`))
-    // Installed skill bundles are not a tier: no candidate may point into the skills dir.
-    expect(checkedPaths.some((p) => p.startsWith(skillsDir))).toBe(false)
 
     const err = new UnresolvedBlueprintError(missingName, checkedPaths)
     expect(err.name).toBe('UnresolvedBlueprintError')
@@ -372,22 +342,19 @@ type:: text
 describe('resolveBlueprintPackage — unversioned workspace package (Tier 1)', () => {
   let rootDir: string
   let emptyGlobal: string
-  let emptySkills: string
 
   beforeEach(() => {
     rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'innfo-pkg-resolver-'))
     emptyGlobal = fs.mkdtempSync(path.join(os.tmpdir(), 'innfo-pkg-global-'))
-    emptySkills = fs.mkdtempSync(path.join(os.tmpdir(), 'innfo-pkg-skills-'))
   })
 
   afterEach(() => {
     fs.rmSync(rootDir, { recursive: true, force: true })
     fs.rmSync(emptyGlobal, { recursive: true, force: true })
-    fs.rmSync(emptySkills, { recursive: true, force: true })
   })
 
   function options() {
-    return { globalDir: emptyGlobal, skillsDir: emptySkills }
+    return { globalDir: emptyGlobal }
   }
 
   it('matches an unversioned package dir and returns package-dir shape', async () => {
@@ -466,7 +433,6 @@ describe('resolveBlueprintPackage — unversioned workspace package (Tier 1)', (
 
       const pkg = await resolveBlueprintPackage(rootDir, 'ShelfNN', undefined, {
         globalDir: csGlobal,
-        skillsDir: emptySkills,
         workspace: false,
       })
 

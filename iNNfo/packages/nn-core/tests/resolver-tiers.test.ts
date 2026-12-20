@@ -5,34 +5,14 @@ import fs from 'node:fs/promises'
 import { getBlueprintSearchPaths, resolveBlueprintPath } from '../src/resolver.js'
 
 describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
-  it('searches specs/bluepriNNts then globalBlueprintsDir in precedence order, never installed skills, and excludes templates/', async () => {
+  it('searches specs/bluepriNNts then globalBlueprintsDir in precedence order and excludes templates/', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'resolver-tiers-test-'))
     try {
       const workspaceDir = path.join(tmpDir, 'workspace')
       const globalBlueprintsDir = path.join(tmpDir, 'global-blueprints')
-      const skillsDir = path.join(tmpDir, 'skills')
 
       await fs.mkdir(workspaceDir, { recursive: true })
       await fs.mkdir(globalBlueprintsDir, { recursive: true })
-      await fs.mkdir(path.join(skillsDir, 'test-skill', 'bluepriNNts'), { recursive: true })
-
-      // Create dummy blueprint in skill
-      const skillBpPath = path.join(
-        skillsDir,
-        'test-skill',
-        'bluepriNNts',
-        'projects_V_0-1-0_NN.md',
-      )
-      await fs.writeFile(skillBpPath, '# NN Concept Definition\n', 'utf8')
-
-      // A blueprint bundled only inside an installed skill is not resolved
-      const skillRes = await resolveBlueprintPath('projects_V_0-1-0_NN.md', {
-        workspaceDir,
-        globalBlueprintsDir,
-        skillsDir,
-      })
-      expect(skillRes).toBeNull()
-      expect(await fs.readFile(skillBpPath, 'utf8')).toContain('NN Concept Definition')
 
       // Add blueprint to global blueprints dir (the global store resolves it)
       const globalBpPath = path.join(globalBlueprintsDir, 'projects_V_0-1-0_NN.md')
@@ -41,7 +21,6 @@ describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
       const globalRes = await resolveBlueprintPath('projects_V_0-1-0_NN.md', {
         workspaceDir,
         globalBlueprintsDir,
-        skillsDir,
       })
       expect(globalRes).not.toBeNull()
       expect(globalRes?.source).toBe('global')
@@ -56,7 +35,6 @@ describe('Task 7.4: Resolver Tiers and Canonical BluepriNNt Resolution', () => {
       const localRes = await resolveBlueprintPath('projects_V_0-1-0_NN.md', {
         workspaceDir,
         globalBlueprintsDir,
-        skillsDir,
       })
       expect(localRes).not.toBeNull()
       expect(localRes?.source).toBe('workspace')

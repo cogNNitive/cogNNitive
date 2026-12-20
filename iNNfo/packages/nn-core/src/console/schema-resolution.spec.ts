@@ -49,18 +49,15 @@ type:: list
 describe('resolveConsoleSchema', () => {
   let rootDir: string
   let globalDir: string
-  let skillsDir: string
 
   beforeEach(() => {
     rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'console-schema-root-'))
     globalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'console-schema-global-'))
-    skillsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'console-schema-skills-'))
   })
 
   afterEach(() => {
     fs.rmSync(rootDir, { recursive: true, force: true })
     fs.rmSync(globalDir, { recursive: true, force: true })
-    fs.rmSync(skillsDir, { recursive: true, force: true })
   })
 
   function writePackage(base: string, content: string): string {
@@ -80,7 +77,6 @@ describe('resolveConsoleSchema', () => {
       rootDir,
       parentName: 'business',
       globalDir,
-      skillsDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -97,7 +93,6 @@ describe('resolveConsoleSchema', () => {
       parentName: 'resources',
       parentUrl: 'specs/resources_iNNfo_NN.md',
       globalDir,
-      skillsDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -114,7 +109,6 @@ describe('resolveConsoleSchema', () => {
         parentName: 'resources',
         parentUrl: `../${path.basename(outside)}`,
         globalDir,
-        skillsDir,
       })
 
       expect(result.schemaSource).toBe('derived')
@@ -128,7 +122,6 @@ describe('resolveConsoleSchema', () => {
       rootDir,
       parentName: 'blank',
       globalDir,
-      skillsDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -170,7 +163,6 @@ type:: list
       rootDir,
       parentName: 'host-pkg',
       globalDir,
-      skillsDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -183,7 +175,6 @@ type:: list
       rootDir,
       parentName: 'totally-unresolvable-xyz',
       globalDir,
-      skillsDir,
     })
 
     expect(result.schemaSource).toBe('derived')
@@ -196,7 +187,6 @@ type:: list
       rootDir,
       parentName: 'blank_V_0-1-0',
       globalDir,
-      skillsDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -224,7 +214,6 @@ type:: list
       rootDir,
       parentName: 'procedures_V_0-3-2',
       globalDir,
-      skillsDir,
     })
     expect(stale.schemaSource).toBe('blueprint')
     expect(
@@ -241,7 +230,6 @@ type:: list
       rootDir,
       parentName: 'procedures_V_0-3-3',
       globalDir,
-      skillsDir,
     })
     expect(current.schemaSource).toBe('blueprint')
     expect(current.warnings).toEqual([])
@@ -293,7 +281,6 @@ type:: text
         rootDir,
         parentName: 'host',
         globalDir,
-        skillsDir,
       })
 
       const byId = new Map(result.procedures.map((p) => [p.id, p]))
@@ -321,7 +308,6 @@ type:: text
         rootDir,
         parentName: 'host',
         globalDir,
-        skillsDir,
       })
 
       // No `title` in the document: the entry carries the stem, not `undefined` and not `_NN`.
@@ -347,7 +333,6 @@ type:: text
         rootDir,
         parentName: 'host',
         globalDir,
-        skillsDir,
       })
 
       expect(result.procedures[0]).toMatchObject({
@@ -371,7 +356,6 @@ type:: text
         rootDir,
         parentName: 'host',
         globalDir,
-        skillsDir,
       })
 
       expect(result.procedures.map((p) => [p.id, p.path])).toEqual([
@@ -400,7 +384,6 @@ procedures:
         rootDir,
         parentName: 'host',
         globalDir,
-        skillsDir,
       })
 
       expect(result.procedures.filter((p) => p.id === 'document-sop')).toEqual([
@@ -438,7 +421,6 @@ type:: text
         rootDir,
         parentName: 'host',
         globalDir,
-        skillsDir,
       })
 
       expect(result.procedures.find((p) => p.id === 'host-helper')).toMatchObject({
