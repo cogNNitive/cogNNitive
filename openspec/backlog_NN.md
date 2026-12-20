@@ -18,6 +18,12 @@ listed in the comment block after the open ideas and are not waiting for anyone.
 ## NN Idea: Procedure and Artifact `caption` and `code` to make procedure and artifact runs readable - a Mustache `caption` (same engine as template rendering) over run context (run id, procedure short_name and code, caller procedure code and step, slots), default the short_name, open question whether to freeze it in the run header at start or derive it at read time; plus a mandatory 2-5 character uppercase `code` (unique per package, a cross-package clash is a warning, about 40 shipped procedures to migrate); touches the procedures and runs specs and the console
 captured:: 2026-12-19
 
+## NN Idea: Fresh-worktree toolchain shim - new T3 worktrees repeatedly lacked tsc/tsup (and jsdom/css installs), blocking regen, typecheck and local suites and forcing npm ci retries; give each new worktree a working typescript (and tsup where nn-mcp tests need it) at creation/hydrate time through nn-session.mjs hydrate, never npm ci through junctions (hit in the #1769, #1791 and #1793 sessions)
+captured:: 2026-12-20
+
+## NN Idea: Verify #1726 (get_blueprint domain param, PR #1791) against the installed profile bundle after the next cogNNitive profile update - a server built from main was verified against coNNtent_NN, but the installed nn-mcp still exposes a get_blueprint schema without domain, so the active installation is unverified (related: _bluepriNNts#28 tool upgrade, _bluepriNNts#43 rehydrate)
+captured:: 2026-12-20
+
 ## NN Idea: Shareable console deep links - extend the existing hash router, preserve old links and history, and restore catalog, procedure definition, run, step, native filters, view-specific filters and selections through the same behavior as manual navigation; use existing hierarchical knowledge IDs and fixed slugs, never new stable IDs; encode URL components safely and validate actual definition/run addressing; keep the design simple and separate from Procedure Runner redesign; retain offline file:// support while explaining that links do not transfer the console, data or local drafts and identical results require matching state; update domain skills to include valid deep links when referencing a console view or element, without inventing links; investigate consolidating existing console and knowledge query mechanisms only if all functionality and semantics remain compatible; verify special characters, missing targets, back/forward, no actions on navigation and existing routes; query documentation currently incorrectly says concept-scoped queries are unsupported
 captured:: 2026-12-06
 
@@ -487,7 +493,7 @@ lane:: light
 items::
 risk:: L
 state:: done
-note:: Closed 2026-12-19. #1638 and #1639 via PR #1769 (a test that proves the navigator-run-step link on the real run sheet, plus the contract docs); #1689 via PR #1770 (the console export folds each run with the live revisions of its inputs, so a stale external input shows). Issue #1639 was still open when this was written; closing it is a tracker action outside this document.
+note:: Closed 2026-12-19. #1638 and #1639 via PR #1769 (a test that proves the navigator-run-step link on the real run sheet, plus the contract docs); #1689 via PR #1770 (the console export folds each run with the live revisions of its inputs, so a stale external input shows). Issue #1639 was closed 2026-12-20 by maintainer decision. Registration 2026-12-20: PR #1770 added three public exports to nn-core (procedure/current-revs) without a delta spec, and the light/heavy ruling for that public-API change was never recorded; this note registers the fact — no code action is pending because the exports ship in main, a maintainer ruling would only classify future public-API additions.
 
 ## NN Batch: b14-engine-debt
 order:: 73
