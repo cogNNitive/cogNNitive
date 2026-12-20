@@ -630,6 +630,7 @@ export async function foldStoredRun(
   )
   const state = foldRun(loaded.graph, run, {
     defRev: run.defRev,
+    runId: run.id,
     currentRevs,
     activeStepIsStale: (_slug, row) => crashProbe(row, { now: Date.now() }),
   })

@@ -220,6 +220,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       verify: verifyOf(str(n.fields['verify']), kind, at),
       required: !(required === false || required === 'false'),
       producers,
+      ...(str(n.fields['caption']) !== undefined ? { caption: str(n.fields['caption']) } : {}),
     }
   }
 
@@ -315,7 +316,18 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
   const procedureNode = (model.elements.get('Procedure') ?? [])[0]
   const graphSteps = Object.values(steps)
   return {
-    procedure: procedureNode ? { slug: procedureNode.slug ?? '', name: procedureNode.name } : null,
+    procedure: procedureNode
+      ? {
+          slug: procedureNode.slug ?? '',
+          name: procedureNode.name,
+          ...(str(procedureNode.fields['short_name']) !== undefined
+            ? { shortName: str(procedureNode.fields['short_name']) }
+            : {}),
+          ...(str(procedureNode.fields['caption']) !== undefined
+            ? { caption: str(procedureNode.fields['caption']) }
+            : {}),
+        }
+      : null,
     defRev: str(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,
