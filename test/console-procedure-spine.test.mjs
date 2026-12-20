@@ -525,4 +525,66 @@ describe('procedure spine view', () => {
       assert.doesNotMatch(sheet.textContent, /\[\[/)
     })
   })
+  describe('compact step panel (procedure UX)', () => {
+    it('heads the panel with the step, its actor and the open-element link, and marks the card compact', () => {
+      mountDefinition(TRIAGE)
+      const panel = container.querySelector('.ptv-panel')
+      const head = panel.querySelector('.ptv-step-head')
+      assert.ok(head, 'the panel has its own head')
+      assert.match(head.textContent, /Triage/)
+      assert.ok(head.querySelector('[data-actor]'), 'the head says who carries the step out')
+      assert.equal(panel.querySelectorAll('.ptv-open-element').length, 1)
+      assert.ok(
+        head.querySelector('.ptv-open-element'),
+        'the link sits in the head, not under the card',
+      )
+      assert.ok(stepCard().classList.contains('ptv-step-card--compact'))
+      head.querySelector('.ptv-open-element').click()
+      assert.equal(opened.at(-1).element, 'triage@triage')
+    })
+  })
+
+  describe('legend (procedure UX)', () => {
+    it('explains the actor icons and the decision diamond once, above the diagram', () => {
+      mountDefinition(TRIAGE)
+      const legend = container.querySelector('.ptv-card > .ptv-legend')
+      assert.ok(legend)
+      for (const key of ['agent', 'human', 'engine', 'decision'])
+        assert.ok(legend.querySelector(`[data-legend="${key}"]`), key)
+    })
+  })
+
+  describe('the Step element page (procedure UX)', () => {
+    const mountStep = (slug, viewData = {}) => {
+      const { payload } = payloadOf(TRIAGE)
+      const element = payload.model.elements.find((e) => e.slug === slug)
+      stepper.mountStepSheet({ doc, container, unitData: element, payload, viewData })
+    }
+
+    it('makes the transitions links to the target step elements', () => {
+      mountStep('triage')
+      const targets = [...container.querySelectorAll('.branch-outcome [data-step-target]')]
+      assert.deepEqual(
+        targets.map((t) => t.getAttribute('data-step-target')),
+        ['fast', 'slow'],
+      )
+      targets[0].click()
+      assert.equal(opened.at(-1).element, 'triage@fast')
+    })
+
+    it('says where the step sits in its procedure, with a link to it', () => {
+      mountStep('fast')
+      const ctx = container.querySelector('.ptv-step-context')
+      assert.ok(ctx)
+      assert.match(ctx.textContent, /Step 2 of 5/)
+      assert.match(ctx.textContent, /Triage/)
+      ctx.querySelector('[data-step-context-procedure]').click()
+      assert.equal(opened.at(-1).concept, 'Procedure')
+    })
+
+    it('draws no context inside a procedure view, which already shows it', () => {
+      mountStep('fast', { onSelectStep: () => {} })
+      assert.equal(container.querySelector('.ptv-step-context'), null)
+    })
+  })
 })
