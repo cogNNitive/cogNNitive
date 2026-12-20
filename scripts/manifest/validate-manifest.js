@@ -7,7 +7,7 @@
  * over the GitHub API. Delegates parsing, networking, and validation rules to modular libraries.
  *
  * Usage:
- *   node scripts/manifest/validate-manifest.js [repo-root] [--channel <stable|preview>] [--manifest <path|url>]
+ *   node scripts/manifest/validate-manifest.js [repo-root] [--channel <stable>] [--manifest <path|url>]
  *
  * Zero dependencies. Requires Node >= 18.
  */
@@ -140,7 +140,7 @@ async function main() {
   }
   const repoRoot = repoRootArg ? path.resolve(repoRootArg) : process.cwd();
   if (channelArg && !CHANNELS[channelArg]) {
-    console.error(`FAIL: unknown channel '${channelArg}' (expected 'stable' or 'preview')`);
+    console.error(`FAIL: unknown channel '${channelArg}' (expected 'stable')`);
     process.exit(1);
   }
   const channelsToRun = channelArg

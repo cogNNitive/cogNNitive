@@ -74,14 +74,4 @@ console.log('✅ Staged docs/innfo/blueprints/catalog.json')
 // fact never staleness-races a hand-typed one (design D5).
 run('node scripts/generate-docs-facts.mjs', 'Generate docs-derived facts (MCP tool facts)')
 
-// 3e. Stage distribution preview manifest into docs/update/
-console.log('\n▶ Staging distribution preview manifest into docs/update/...')
-const manifestNextSrc = path.join(docsRoot, 'use', 'manifest-next.md')
-const updateDir = path.join(docsRoot, 'update')
-fs.mkdirSync(updateDir, { recursive: true })
-if (fs.existsSync(manifestNextSrc)) {
-  fs.copyFileSync(manifestNextSrc, path.join(updateDir, 'manifest-next.md'))
-  console.log('✅ Staged docs/update/manifest-next.md')
-}
-
 console.log('\n🎉 [cogNNitive Build Docs] All artifacts built and staged successfully.')

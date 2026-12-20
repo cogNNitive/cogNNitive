@@ -107,9 +107,8 @@ function renderWorkflowEntry(wf) {
 }
 
 function renderFrontmatter(model, channel = 'stable') {
-  const titleSuffix = channel === 'preview' ? ' (preview)' : ''
   let out = '---\n'
-  out += `title: "cogNNitive — Bootstrap manifest${titleSuffix}"\n`
+  out += 'title: "cogNNitive — Bootstrap manifest"\n'
   out +=
     'description: "Canonical agent-bootstrap manifest served raw (Jekyll-safe) for https://cognnitive.com/use."\n'
   out += `channel: "${channel}"\n`

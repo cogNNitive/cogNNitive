@@ -8,7 +8,7 @@
  *
  * Order: build nn-core and the nn-mcp dist (generators read them), then run each
  * freshness-guard generator (scripts/lib/freshness-guards.js), the docs facts, and
- * the staged copies (catalog, manifest-next, the testlab console fixture). The docs
+ * the staged copies (catalog, the testlab console fixture). The docs
  * master document runs last, because it concatenates the pages the docs generators
  * just rewrote. The generators are repeated until the `--check` guards pass (max 3
  * passes), because some generated files feed others.
@@ -149,12 +149,6 @@ function syncCopies() {
     fs.mkdirSync(path.dirname(catalogDst), { recursive: true })
     fs.copyFileSync(catalogSrc, catalogDst)
   }
-  const manifestNextSrc = path.join(repoRoot, 'docs', 'use', 'manifest-next.md')
-  const manifestNextDst = path.join(repoRoot, 'docs', 'update', 'manifest-next.md')
-  if (fs.existsSync(manifestNextSrc)) {
-    fs.mkdirSync(path.dirname(manifestNextDst), { recursive: true })
-    fs.copyFileSync(manifestNextSrc, manifestNextDst)
-  }
 }
 
 // A missing generator would silently drop the artifact it rebuilds: refuse before any build.
@@ -204,7 +198,7 @@ const PASS_GENERATOR_IDS = [
  * not on the surface, so a dirty catalog is never read as this pass's drift.
  */
 const DOCS_CATALOG_MIRROR = 'docs/innfo/blueprints/catalog.json'
-const PASS_COPY_PATHS = [DOCS_CATALOG_MIRROR, 'docs/update/manifest-next.md']
+const PASS_COPY_PATHS = [DOCS_CATALOG_MIRROR]
 
 /** The committed console fixture: judged with its wall-clock fields masked. */
 const FIXTURE_PATH = `${FIXTURE_DOMAIN}/${CONSOLE_FILE}`

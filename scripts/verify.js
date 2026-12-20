@@ -166,7 +166,7 @@ function checkBlueprintInventory(blueprintsDir, sourceYamlPath, repoRoot = null)
  *   never see drift that write mode already rewrote).
  * @param {{ execFileSync?: Function, scriptsDir?: string }} [deps] - injectable
  *   for tests. `scriptsDir` is where `lib/docs-facts.mjs` and
- *   `manifest/generate-manifest.js` are loaded from — defaults to this file's
+ *   `lib/yaml-parser.js` are loaded from — defaults to this file's
  *   own directory, deliberately independent of `repoRoot` so a test fixture
  *   repo can be scanned using the real, unduplicated generator code.
  * @returns {{ ok: boolean, output: string }}
@@ -175,7 +175,7 @@ function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
   const exec = deps.execFileSync || execFileSync
   const scriptsDir = deps.scriptsDir || __dirname
   const libHref = pathToFileURL(path.join(scriptsDir, 'lib', 'docs-facts.mjs')).href
-  const generateManifestPath = path.join(scriptsDir, 'manifest', 'generate-manifest.js')
+  const yamlParserPath = path.join(scriptsDir, 'lib', 'yaml-parser.js')
 
   const bridgeSource = [
     `import { findHandTypedFacts } from ${JSON.stringify(libHref)};`,
@@ -221,12 +221,12 @@ function checkHandTypedFactsAtRef(repoRoot, ref, deps = {}) {
     'const contents = parseBatch(batch);',
     "const files = docPaths.map((p, i) => ({ path: p, content: contents[i] ?? '' }));",
     '',
-    `const { parseSourceYaml } = require(${JSON.stringify(generateManifestPath)});`,
+    `const { parseFocusedYaml } = require(${JSON.stringify(yamlParserPath)});`,
     'let skillNames = [];',
     'const manifestContent = contents[docPaths.length];',
     'if (typeof manifestContent === "string") {',
     '  try {',
-    '    skillNames = parseSourceYaml(manifestContent).skills.map((s) => s.name);',
+    '    skillNames = (parseFocusedYaml(manifestContent).skills || []).map((s) => s.name);',
     '  } catch (err) {',
     '    // manifest present but unparsable at ref: the tool-count rule still runs',
     '  }',

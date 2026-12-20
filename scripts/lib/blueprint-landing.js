@@ -217,8 +217,8 @@ function buildLandings(repoDir, { base, consoleUrl }) {
 
 /**
  * The agent manifest `<name>/use.md`: the steps an agent follows when the user says
- * `I want to use <base>/<name>`. Modeled on docs/use/manifest-next.md, it never asks the agent
- * to do more than the six steps of plan F4, and it carries only the public copy.
+ * `I want to use <base>/<name>`. It never asks the agent to do more than the six steps of
+ * plan F4, and it carries only the public copy.
  *
  * @param {{ manifest: object, versions: { versions?: object[] }, base: string, consoleUrl?: string, tier?: string }} input
  * @returns {string}

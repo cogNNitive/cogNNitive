@@ -171,27 +171,6 @@ agent-bootstrap:
     'the first declaration must win the name de-duplication',
   )
 
-  // The real committed preview manifest declares nn-mcp nested under nn-innfo
-  const realManifestPath = path.join(__dirname, '..', '..', 'docs', 'use', 'manifest-next.md')
-  if (fs.existsSync(realManifestPath)) {
-    const realManifest = yamlParser.parseManifest(fs.readFileSync(realManifestPath, 'utf-8'))
-    const innfo = realManifest.mcp.find((m) => m.name === 'nn-mcp')
-    assert.ok(innfo, 'the real manifest must surface nn-mcp in manifest.mcp')
-    const nestedInnfo = realManifest.skills
-      .find((s) => s.name === 'nn-innfo')
-      .mcp.find((m) => m.name === 'nn-mcp')
-    assert.strictEqual(
-      innfo.commit,
-      nestedInnfo.commit,
-      'the hoisted MCP commit must match its nested declaration',
-    )
-    assert.strictEqual(
-      innfo.version,
-      nestedInnfo.version,
-      'the hoisted MCP version must match its nested declaration',
-    )
-  }
-
   console.log('✔ yaml-parser.js tests passed')
 }
 

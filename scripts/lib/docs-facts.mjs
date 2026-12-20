@@ -228,8 +228,7 @@ export function findHandTypedFacts(files, options = {}) {
 /**
  * Deterministic output normalization shared by every docs-facts generator:
  * LF line endings, no trailing whitespace per line, exactly one trailing
- * newline. Matches `normalizeOutput` in scripts/manifest/generate-manifest.js
- * so all generated docs artifacts share one determinism contract.
+ * newline. The one determinism contract all generated docs artifacts share.
  * @param {string} text
  * @returns {string}
  */

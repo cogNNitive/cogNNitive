@@ -289,17 +289,14 @@ agent-bootstrap:
     console.log('✔ Repo-scoped commit existence (422 vs 200) test passed')
   }
 
-  // 6. CHANNELS table: stable requires tag, preview requires branch; each has its own file
+  // 6. CHANNELS table: stable is the only channel, it requires a tag and has its own file
   {
     const mod = freshValidatorModule()
     assert.strictEqual(mod.CHANNELS.stable.file, 'docs/use/manifest.md')
     assert.strictEqual(mod.CHANNELS.stable.requiredRefKind, 'tag')
     assert.strictEqual(mod.CHANNELS.stable.requireTagShape, true)
     assert.strictEqual(mod.CHANNELS.stable.requireProvenance, true)
-    assert.strictEqual(mod.CHANNELS.preview.file, 'docs/use/manifest-next.md')
-    assert.strictEqual(mod.CHANNELS.preview.requiredRefKind, 'branch')
-    assert.strictEqual(mod.CHANNELS.preview.requireTagShape, false)
-    assert.strictEqual(mod.CHANNELS.preview.requireProvenance, false)
+    assert.deepStrictEqual(Object.keys(mod.CHANNELS), ['stable'])
     console.log('✔ CHANNELS policy table test passed')
   }
 
@@ -415,10 +412,6 @@ agent-bootstrap:
     )
     assert.notStrictEqual(
       mod.refKindViolation({ name: 'x', ref: 'feat/branch' }, 'branch', mod.CHANNELS.stable),
-      null,
-    )
-    assert.strictEqual(
-      mod.refKindViolation({ name: 'x', ref: 'feat/branch' }, 'branch', mod.CHANNELS.preview),
       null,
     )
     console.log('✔ refKindViolation test passed')
