@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.126.0
+ * Version: 0.126.1
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -13471,6 +13471,10 @@ function displayStem(basename11) {
 function procedureIdOf(basename11) {
   return displayStem(baseOf(basename11)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
+function procedureIdInScope(basename11, scope) {
+  const id = procedureIdOf(basename11);
+  return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
+}
 function coreBlueprintKey(parentSpecName2) {
   return (parentSpecName2 ?? "").trim().toLowerCase().split("_")[0];
 }
@@ -13573,7 +13577,7 @@ function isNNName(nameOrPath) {
 function isSidecarName(nameOrPath) {
   return SIDECAR_PATH_RE.test(nameOrPath);
 }
-var ENTRYPOINT_FILENAME, SPEC_FILENAME, SIDECAR_BLUEPRINT, NN_SUFFIX_RE, SIDECAR_PATH_RE, STAMP_SUFFIX_RE, CHANGESET_STEM_SUFFIX_RE, CHANGESET_STAMP_RE, CHANGESET_SEQ_RE, IGNORED_DIRECTORIES, pad, VERSION_TOKEN_RE, STRUCTURAL_STEM_RE;
+var ENTRYPOINT_FILENAME, SPEC_FILENAME, SIDECAR_BLUEPRINT, NN_SUFFIX_RE, SIDECAR_PATH_RE, STAMP_SUFFIX_RE, CHANGESET_STEM_SUFFIX_RE, CHANGESET_STAMP_RE, CHANGESET_SEQ_RE, BLUEPRINT_SCOPE_PREFIX, IGNORED_DIRECTORIES, pad, VERSION_TOKEN_RE, STRUCTURAL_STEM_RE;
 var init_contract = __esm({
   "iNNfo/packages/nn-core/src/naming/contract.ts"() {
     "use strict";
@@ -13587,6 +13591,7 @@ var init_contract = __esm({
     CHANGESET_STEM_SUFFIX_RE = /^(.+)_(\d{8}T\d{6}Z(?:[0-9a-f]{8})?(?:-\d+)?)$/;
     CHANGESET_STAMP_RE = /^(\d{8}T\d{6}Z)/;
     CHANGESET_SEQ_RE = /-(\d+)$/;
+    BLUEPRINT_SCOPE_PREFIX = "bluepriNNt:";
     IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
     pad = (n, width = 2) => String(n).padStart(width, "0");
     VERSION_TOKEN_RE = /_V_\d+-\d+-\d+/i;
@@ -19537,7 +19542,7 @@ function checkSlotSteps(slots, text2, id, scope, docPath, diagnostics) {
   }
 }
 function readProcedureDoc(path4, name, scope, docPath, diagnostics) {
-  const id = procedureIdOf(name);
+  const id = procedureIdInScope(name, scope);
   let frontmatter;
   let text2;
   try {
