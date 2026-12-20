@@ -42858,7 +42858,7 @@ async function resolveLocalSpecPath(rootDir, url) {
   if (!isInsideRoot(rootDir, absolute)) return null;
   return (0, import_node_fs8.existsSync)(absolute) ? absolute : null;
 }
-async function resolveBlueprintContent(rootDir, name, url, globalDir, skillsDir, warnings) {
+async function resolveBlueprintContent(rootDir, name, url, globalDir, warnings) {
   const local = await resolveLocalSpecPath(rootDir, url);
   if (local !== null) {
     const content = await (0, import_promises2.readFile)(local, "utf-8").catch(() => null);
@@ -42866,9 +42866,8 @@ async function resolveBlueprintContent(rootDir, name, url, globalDir, skillsDir,
   }
   const version = url ? parseSpecName((0, import_node_path11.basename)(url)).version : void 0;
   const resolveOnce = async (refName) => {
-    const pkg = await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir }) ?? (globalDir || skillsDir ? await resolveBlueprintPackage(rootDir, refName, version, {
+    const pkg = await resolveBlueprintPackage(rootDir, refName, version, { globalDir }) ?? (globalDir ? await resolveBlueprintPackage(rootDir, refName, version, {
       globalDir,
-      skillsDir,
       workspace: false
     }) : null);
     if (pkg) {
@@ -42967,7 +42966,7 @@ function proceduresOf(res) {
   }
   return list;
 }
-async function collectIncludes(parent, rootDir, globalDir, skillsDir, warnings) {
+async function collectIncludes(parent, rootDir, globalDir, warnings) {
   const byRef = /* @__PURE__ */ new Map();
   const all = [];
   const seen = /* @__PURE__ */ new Set();
@@ -42981,14 +42980,7 @@ async function collectIncludes(parent, rootDir, globalDir, skillsDir, warnings) 
     const key = ref.name.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const resolved = await resolveBlueprintContent(
-      rootDir,
-      ref.name,
-      ref.url,
-      globalDir,
-      skillsDir,
-      warnings
-    );
+    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, globalDir, warnings);
     if (resolved === null) {
       warnings.push(`Included template '${ref.name}' could not be resolved.`);
       continue;
@@ -43061,7 +43053,6 @@ async function resolveConsoleSchema(opts) {
       opts.parentName,
       opts.parentUrl,
       opts.globalDir,
-      opts.skillsDir,
       warnings
     );
     if (parent === null) {
@@ -43070,13 +43061,7 @@ async function resolveConsoleSchema(opts) {
       );
       return { schema: void 0, procedures: [], schemaSource: "derived", warnings, catalog: null };
     }
-    const includes = await collectIncludes(
-      parent,
-      opts.rootDir,
-      opts.globalDir,
-      opts.skillsDir,
-      warnings
-    );
+    const includes = await collectIncludes(parent, opts.rootDir, opts.globalDir, warnings);
     const { schema, errors } = resolveBlueprintSchema(parent.content, (ref) => {
       const hit = includes.byRef.get(ref.name) ?? includes.byRef.get(ref.name.toLowerCase());
       return hit ? hit.content : null;
