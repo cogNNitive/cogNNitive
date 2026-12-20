@@ -303,6 +303,22 @@ describe('loadDirProcedures (a caller-located directory, e.g. a bluepriNNt packa
     ])
   })
 
+  it('keeps the guide of each package apart: every package ships a usage document', () => {
+    const body = '---\nknowledge_version: "V_0-1-0"\n---\n'
+    for (const pkg of ['artifacts', 'sources']) {
+      mkdirSync(join(dir, pkg))
+      writeFileSync(join(dir, pkg, 'usage_procedures_NN.md'), body)
+    }
+    const floors = ['artifacts', 'sources'].flatMap(
+      (pkg) => loadDirProcedures(join(dir, pkg), `bluepriNNt:${pkg}`, 'procedures').procedures,
+    )
+    expect(floors.map((def) => def.id)).toEqual(['artifacts-usage', 'sources-usage'])
+    const resolution = resolveProcedures({
+      nodes: floors.map((def) => ({ id: def.scope, procedures: [def] })),
+    } as unknown as Parameters<typeof resolveProcedures>[0])
+    expect(resolution.procedures.flatMap((p) => p.shadowed)).toEqual([])
+  })
+
   it('returns nothing for a directory that does not exist', () => {
     expect(loadDirProcedures(join(dir, 'missing'), 'x', 'procedures')).toEqual({
       procedures: [],

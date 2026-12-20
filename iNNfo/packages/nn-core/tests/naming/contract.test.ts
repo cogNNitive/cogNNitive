@@ -10,6 +10,7 @@ import {
   rawPathOfSidecar,
   displayStem,
   procedureIdOf,
+  procedureIdInScope,
   isProcedureDocument,
   isExcludedPath,
   roleOf,
@@ -182,6 +183,23 @@ describe('displayStem', () => {
 
   it('leaves other names untouched', () => {
     expect(displayStem('data.csv')).toBe('data.csv')
+  })
+})
+
+describe('procedureIdInScope', () => {
+  it('names a package guide after its package so no guide shadows another', () => {
+    expect(procedureIdInScope('usage_procedures_NN.md', 'bluepriNNt:artifacts')).toBe(
+      'artifacts-usage',
+    )
+    expect(procedureIdInScope('usage_procedures_NN.md', 'bluepriNNt:domaiNN')).toBe('domaiNN-usage')
+  })
+
+  it('leaves a domaiNN or model guide and every other procedure on its stem id', () => {
+    expect(procedureIdInScope('usage_procedures_NN.md', '')).toBe('usage')
+    expect(procedureIdInScope('usage_procedures_NN.md', 'models/sales')).toBe('usage')
+    expect(procedureIdInScope('review_a_draft_procedures_NN.md', 'bluepriNNt:artifacts')).toBe(
+      'review-a-draft',
+    )
   })
 })
 
