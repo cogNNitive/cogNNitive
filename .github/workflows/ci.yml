@@ -305,15 +305,6 @@ jobs:
       - name: Check spec URLs resolve
         run: npm run check:spec-urls
 
-      # BLOCKING, on purpose: a released artifact whose `main` moved ahead of the pin in the
-      # committed manifest, or a release tag that no longer resolves to the commit the manifest
-      # records, fails this required job. CI never passes `--advisory`; that flag exists only
-      # for a local run during a known lag (scripts/release/channel-drift.js documents it).
-      # The committed snapshot is the preview channel today, so it carries no released pin and
-      # this passes trivially until a stable snapshot is committed or `--manifest` points at one.
-      - name: Check release pins against main
-        run: node scripts/release/channel-drift.js
-
   # One-way publish of the built site to the public distribution repo
   # (`cogNNitive-web`), which owns the GitHub Pages deployment for
   # `cognnitive.com`. The monorepo no longer serves Pages from itself: this job

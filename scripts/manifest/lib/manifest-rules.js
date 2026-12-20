@@ -39,13 +39,6 @@ const CHANNELS = {
     requireTagShape: true,
     requireProvenance: true,
   },
-  preview: {
-    name: 'preview',
-    file: 'docs/use/manifest-next.md',
-    requiredRefKind: 'branch',
-    requireTagShape: false,
-    requireProvenance: false,
-  },
 }
 
 /**

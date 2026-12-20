@@ -94,7 +94,7 @@ function testPreservesReleaseOwnedPaths() {
 }
 
 function testAssertNoReleaseOwnedInArtifact() {
-  const cleanSrc = mkTree({ 'index.html': '<h1>Clean</h1>', 'use/manifest-next.md': '# Preview' })
+  const cleanSrc = mkTree({ 'index.html': '<h1>Clean</h1>', 'use/index.html': '<h1>Use</h1>' })
   assert.doesNotThrow(() => assertNoReleaseOwnedInArtifact(cleanSrc))
 
   const dirtySrc1 = mkTree({ 'innfo/cdn/manifest.json': '{"latest":"0.12.0"}' })

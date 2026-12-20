@@ -70,12 +70,11 @@ not be performed.
 
 ## Release Channels
 
-The ecosystem distributes manifests across two live channels:
+The ecosystem distributes one manifest channel:
 
 | Channel | URL Endpoint | Description |
 |---|---|---|
 | **Stable** | [`https://cognnitive.com/use/manifest.md`](https://cognnitive.com/use/manifest.md) | Tagged, fully tested release pins for production workspaces. |
-| **Preview** | [`https://cognnitive.com/use/manifest-next.md`](https://cognnitive.com/use/manifest-next.md) | Branch-tip builds for early validation and development. |
 
 ---
 

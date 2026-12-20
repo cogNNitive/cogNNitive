@@ -333,7 +333,7 @@ test('stampMasked: content drift in the fixture fails, even when it was already 
 
 test('the check surface resolves every guard the pass runs and leaves the stamped catalog out', () => {
   // Mirrors the pass's own list in `scripts/regen.js`: every freshness guard the pass does not
-  // skip, the four docs generators, the console fixture and the two copies `syncCopies` makes.
+  // skip, the four docs generators, the console fixture and the copy `syncCopies` makes.
   const generatorIds = [
     ...FRESHNESS_GUARDS.map((g) => g.id).filter((id) => id !== 'blueprint-catalog'),
     'docs-facts',
@@ -343,7 +343,7 @@ test('the check surface resolves every guard the pass runs and leaves the stampe
   ]
   const { globs, missing } = passOutputGlobs({
     generatorIds,
-    extraPaths: ['docs/innfo/blueprints/catalog.json', 'docs/update/manifest-next.md'],
+    extraPaths: ['docs/innfo/blueprints/catalog.json'],
   })
   assert.deepEqual(missing, [], 'every generator the pass runs declares the paths it writes')
 
@@ -354,7 +354,7 @@ test('the check surface resolves every guard the pass runs and leaves the stampe
     'skills/nn-preflight/SKILL.md',
     'iNNfo/packages/nn-core/src/schema/canonical-registry.ts',
     'docs/documentation/master.md',
-    'docs/update/manifest-next.md',
+    'docs/innfo/blueprints/catalog.json',
     'package-lock.json',
     FIXTURE,
   ]) {

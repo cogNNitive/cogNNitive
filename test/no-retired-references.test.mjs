@@ -159,7 +159,6 @@ const DISTRIBUTION_ALLOWLIST = [
   'scripts/manifest/lib/manifest-rules.js', // legacy-entry rejection (D12)
   'scripts/manifest/lib/entry-version.js', // reader alias for a legacy section id
   'scripts/manifest/lib/entry-version.test.js',
-  'scripts/manifest/generate-manifest.test.js',
   'scripts/manifest/validate-manifest.test.js',
   'scripts/release/release-keys.js', // legacy CDN glob preserved as read-only history
   'scripts/export-console.mjs', // reader accepts the legacy console pin/file for stamped exports

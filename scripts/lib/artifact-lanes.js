@@ -132,11 +132,6 @@ const MUST_COMMIT_ARTIFACTS = [
     reason: 'rendered from iNNfo/specs/vocabulary.json (generate-vocabulary-doc)',
   },
   {
-    glob: 'docs/use/manifest-next.md',
-    reason:
-      'rendered skill manifest for the preview channel (scripts/manifest/generate-manifest.js)',
-  },
-  {
     glob: 'docs/llms.txt',
     reason: 'agent-facing docs index rendered from the docs models (generate-docsify-suite)',
   },
@@ -298,11 +293,6 @@ const GENERATORS = [
     id: 'docsify-suite',
     script: 'scripts/generate-docsify-suite.mjs',
     outputs: ['docs/llms.txt', 'docs/ai-index.yaml', 'docs/documentation/**/*.md'],
-  },
-  {
-    id: 'manifest',
-    script: 'scripts/manifest/generate-manifest.js',
-    outputs: ['docs/use/manifest-next.md'],
   },
   {
     id: 'package-verifier-mirror',
