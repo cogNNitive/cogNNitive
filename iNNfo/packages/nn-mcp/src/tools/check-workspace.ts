@@ -176,14 +176,12 @@ async function hydrationDiagnostics(ctx: CheckContext): Promise<HydrationDiagnos
   const lock = readLock(join(ctx.rootDir, 'specs', 'bluepriNNts'))
   if (!lock.ok) return out
   const globalDir = process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
-  const skillsDir = process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
   for (const [blueprint, locked] of Object.entries(lock.blueprints).sort(([a], [b]) =>
     a < b ? -1 : 1,
   )) {
     if (!locked.version) continue
     const installed = await resolveBlueprintPackage(globalDir, blueprint, undefined, {
       globalDir,
-      skillsDir,
       workspace: false,
     }).catch(() => null)
     const available = installed?.version

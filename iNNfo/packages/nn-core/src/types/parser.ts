@@ -101,7 +101,7 @@ export interface ResolvedBlueprintPackage {
   packagePath: string
   specFilePath: string
   isPackageDir: boolean
-  tier: 'workspace-package' | 'workspace-flat' | 'global-cache' | 'installed-skill'
+  tier: 'workspace-package' | 'workspace-flat' | 'global-cache'
 }
 
 export interface ReachabilityGraph {

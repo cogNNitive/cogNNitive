@@ -38,8 +38,6 @@ export interface ResolveConsoleSchemaOptions {
   parentUrl?: string
   /** Defaults to `INNFO_GLOBAL_DIR` ?? `~/.agents/bluepriNNts`. */
   globalDir?: string
-  /** Defaults to `INNFO_SKILLS_DIR` ?? `~/.agents/skills`. */
-  skillsDir?: string
 }
 
 /** One entry of a blueprint's console procedure catalog. */
@@ -113,7 +111,6 @@ async function resolveBlueprintContent(
   name: string,
   url: string | undefined,
   globalDir: string | undefined,
-  skillsDir: string | undefined,
   warnings: string[],
 ): Promise<ResolvedBlueprint | null> {
   const local = await resolveLocalSpecPath(rootDir, url)
@@ -129,11 +126,10 @@ async function resolveBlueprintContent(
     // (an export from a repo checkout passes the repository's packages). Model resolution
     // itself never takes this second step.
     const pkg =
-      (await resolveBlueprintPackage(rootDir, refName, version, { globalDir, skillsDir })) ??
-      (globalDir || skillsDir
+      (await resolveBlueprintPackage(rootDir, refName, version, { globalDir })) ??
+      (globalDir
         ? await resolveBlueprintPackage(rootDir, refName, version, {
             globalDir,
-            skillsDir,
             workspace: false,
           })
         : null)
@@ -298,7 +294,6 @@ async function collectIncludes(
   parent: ResolvedBlueprint,
   rootDir: string,
   globalDir: string | undefined,
-  skillsDir: string | undefined,
   warnings: string[],
 ): Promise<{ byRef: Map<string, ResolvedBlueprint>; all: ResolvedBlueprint[] }> {
   const byRef = new Map<string, ResolvedBlueprint>()
@@ -316,14 +311,7 @@ async function collectIncludes(
     if (seen.has(key)) continue
     seen.add(key)
 
-    const resolved = await resolveBlueprintContent(
-      rootDir,
-      ref.name,
-      ref.url,
-      globalDir,
-      skillsDir,
-      warnings,
-    )
+    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, globalDir, warnings)
     if (resolved === null) {
       warnings.push(`Included template '${ref.name}' could not be resolved.`)
       continue
@@ -409,7 +397,6 @@ export async function resolveConsoleSchema(
       opts.parentName,
       opts.parentUrl,
       opts.globalDir,
-      opts.skillsDir,
       warnings,
     )
     if (parent === null) {
@@ -419,13 +406,7 @@ export async function resolveConsoleSchema(
       return { schema: undefined, procedures: [], schemaSource: 'derived', warnings, catalog: null }
     }
 
-    const includes = await collectIncludes(
-      parent,
-      opts.rootDir,
-      opts.globalDir,
-      opts.skillsDir,
-      warnings,
-    )
+    const includes = await collectIncludes(parent, opts.rootDir, opts.globalDir, warnings)
 
     const { schema, errors } = resolveBlueprintSchema(parent.content, (ref) => {
       const hit = includes.byRef.get(ref.name) ?? includes.byRef.get(ref.name.toLowerCase())

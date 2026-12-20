@@ -38,7 +38,6 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
   let scratch: string
   let domain: string
   let globalDir: string
-  let skillsDir: string
   let previousGlobal: string | undefined
   const blueprintsDir = () => join(domain, 'specs', 'bluepriNNts')
   const hydrated = () => join(blueprintsDir(), 'fixturebp')
@@ -74,16 +73,14 @@ describe('hydrate_blueprint writes the flat layout and a domaiNN lock entry', ()
     }
   }
 
-  const hydrate = () => hydrateBlueprint(domain, 'fixturebp', { globalDir, skillsDir })
+  const hydrate = () => hydrateBlueprint(domain, 'fixturebp', { globalDir })
 
   beforeEach(async () => {
     scratch = await mkdtemp(join(tmpdir(), 'nn-hydrate-lock-'))
     domain = join(scratch, 'domain')
     globalDir = join(scratch, 'global')
-    skillsDir = join(scratch, 'skills')
     await mkdir(blueprintsDir(), { recursive: true })
     await writeFile(join(domain, 'domaiNN_NN.md'), '---\nlevel: 3\n---\n')
-    await mkdir(skillsDir, { recursive: true })
     previousGlobal = process.env.INNFO_GLOBAL_DIR
     process.env.INNFO_GLOBAL_DIR = globalDir
   })

@@ -65,7 +65,6 @@ describe('check_domain reports hydration state', () => {
     domain = join(scratch, 'domain')
     globalDir = join(scratch, 'global')
     vi.stubEnv('INNFO_GLOBAL_DIR', globalDir)
-    vi.stubEnv('INNFO_SKILLS_DIR', join(scratch, 'skills'))
     fetchSpy = vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled'))
     await installCoreBlueprints(globalDir)
     expect((await initDomain(domain, 'Library')).success).toBe(true)

@@ -19,7 +19,6 @@ import type { ScopeChain } from '../../index.js'
 
 export interface PackageOptions {
   globalDir?: string
-  skillsDir?: string
 }
 
 export type FloorLocation =

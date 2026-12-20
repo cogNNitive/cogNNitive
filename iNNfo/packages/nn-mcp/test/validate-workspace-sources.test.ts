@@ -55,13 +55,11 @@ Some normalised text.
 describe('validate_model workspace mode — sources:: Citations', () => {
   const origCache = process.env.INNFO_CACHE_DIR
   const origGlobal = process.env.INNFO_GLOBAL_DIR
-  const origSkills = process.env.INNFO_SKILLS_DIR
 
   beforeEach(async () => {
     rootDir = await mkdtemp(join(tmpdir(), 'nn-workspace-sources-'))
     process.env.INNFO_CACHE_DIR = join(rootDir, '.isolated-cache')
     process.env.INNFO_GLOBAL_DIR = join(rootDir, '.isolated-global')
-    process.env.INNFO_SKILLS_DIR = join(rootDir, '.isolated-skills')
     await mkdir(join(rootDir, 'kNNowledge'), { recursive: true })
     await mkdir(join(rootDir, 'sources', 'import'), { recursive: true })
     await installCoreBlueprints(join(rootDir, 'specs', 'bluepriNNts'), ['blank'])
@@ -76,8 +74,6 @@ describe('validate_model workspace mode — sources:: Citations', () => {
     else delete process.env.INNFO_CACHE_DIR
     if (origGlobal !== undefined) process.env.INNFO_GLOBAL_DIR = origGlobal
     else delete process.env.INNFO_GLOBAL_DIR
-    if (origSkills !== undefined) process.env.INNFO_SKILLS_DIR = origSkills
-    else delete process.env.INNFO_SKILLS_DIR
     if (rootDir) await rm(rootDir, { recursive: true, force: true })
   })
 

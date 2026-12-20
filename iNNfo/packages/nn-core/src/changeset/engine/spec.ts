@@ -476,29 +476,22 @@ export interface DiscoveredBlueprint {
   when_to_use?: string | null
   embedded_skills?: string[]
   filePath?: string
-  skillName?: string
 }
 
 export async function listBlueprints(
   rootDir: string,
   opts?: {
     globalDir?: string
-    skillsDir?: string
     catalog?: BlueprintCatalog
     catalogPath?: string
   },
 ): Promise<DiscoveredBlueprint[]> {
   const globalDir = opts?.globalDir ?? join(homedir(), '.agents', 'bluepriNNts')
-  const skillsDir = opts?.skillsDir ?? join(homedir(), '.agents', 'skills')
 
   const discovered: DiscoveredBlueprint[] = []
   const seenNames = new Set<string>()
 
-  const scanDir = async (
-    dir: string,
-    source: 'workspace' | 'global' | 'skill',
-    skillName?: string,
-  ) => {
+  const scanDir = async (dir: string, source: 'workspace' | 'global') => {
     try {
       const files = await readdir(dir, { withFileTypes: true })
       for (const file of files) {
@@ -524,12 +517,11 @@ export async function listBlueprints(
           discovered.push({
             name: stem,
             version,
-            source: source === 'skill' ? `skill:${skillName}` : source,
+            source,
             installed: true,
             tier: 'free',
             access: 'public',
             filePath,
-            ...(skillName ? { skillName } : {}),
           })
         } else if (file.isDirectory()) {
           const skip = [
@@ -571,12 +563,11 @@ export async function listBlueprints(
               discovered.push({
                 name: file.name,
                 version,
-                source: source === 'skill' ? `skill:${skillName}` : source,
+                source,
                 installed: true,
                 tier: 'free',
                 access: 'public',
                 filePath: specFile,
-                ...(skillName ? { skillName } : {}),
               })
             }
           }
@@ -593,21 +584,6 @@ export async function listBlueprints(
   await scanDir(join(rootDir, 'specs', 'bluepriNNts'), 'workspace')
   await scanDir(join(rootDir, 'specs'), 'workspace')
   await scanDir(globalDir, 'global')
-
-  try {
-    const skillEntries = await readdir(skillsDir, { withFileTypes: true })
-    for (const entry of skillEntries) {
-      if (entry.isDirectory()) {
-        await scanDir(join(skillsDir, entry.name, 'bluepriNNts'), 'skill', entry.name)
-        await scanDir(join(skillsDir, entry.name), 'skill', entry.name)
-      }
-    }
-  } catch (err) {
-    // swallow deliberately: no skills directory installed — skip the skill tier.
-    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.warn(`[spec] Failed to scan skills dir ${skillsDir}: ${err}`)
-    }
-  }
 
   // Merge catalog state: enrich every discovered local blueprint with its
   // catalog metadata, then add every catalog blueprint that is not on disk as
@@ -1021,22 +997,19 @@ async function copyPackageIntoDomain(args: {
 
 /**
  * The names among `names` that the global store does not hold as an installed package, each
- * with the `skills-manager.js install` command that fixes it. Reads only the global store and
- * the skills store, never a domaiNN, so a caller can refuse before it writes anything.
+ * with the `skills-manager.js install` command that fixes it. Reads only the global store,
+ * never a domaiNN, so a caller can refuse before it writes anything.
  */
 export async function findUninstalledBlueprints(
   names: readonly string[],
-  opts?: { globalDir?: string; skillsDir?: string },
+  opts?: { globalDir?: string },
 ): Promise<Array<{ name: string; installCommand: string }>> {
   const globalDir =
     opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
-  const skillsDir =
-    opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
   const missing: Array<{ name: string; installCommand: string }> = []
   for (const name of names) {
     const pkg = await resolveBlueprintPackage(globalDir, name, undefined, {
       globalDir,
-      skillsDir,
       workspace: false,
     })
     if (!pkg?.isPackageDir) missing.push({ name, installCommand: installCommandFor(name) })
@@ -1050,7 +1023,6 @@ export async function hydrateBlueprint(
   opts?: {
     targetDir?: string
     globalDir?: string
-    skillsDir?: string
     catalog?: BlueprintCatalog
     catalogPath?: string
   },
@@ -1067,14 +1039,11 @@ export async function hydrateBlueprint(
 
   const globalBlueprintsDir =
     opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join(homedir(), '.agents', 'bluepriNNts')
-  const skillsDir =
-    opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? join(homedir(), '.agents', 'skills')
 
   // Hydration sources only the INSTALLED package (`workspace: false`): the domaiNN's own
   // copy is never a source, and nothing is ever downloaded.
   const pkg = await resolveBlueprintPackage(rootDir, templateName, undefined, {
     globalDir: globalBlueprintsDir,
-    skillsDir,
     workspace: false,
   })
   if (!pkg) {
@@ -1083,8 +1052,7 @@ export async function hydrateBlueprint(
     throw new UninstalledBlueprintError(name, installCommandFor(name))
   }
 
-  const sourceName =
-    pkg.tier === 'global-cache' ? 'global' : pkg.tier === 'installed-skill' ? 'skill' : pkg.tier
+  const sourceName = pkg.tier === 'global-cache' ? 'global' : pkg.tier
 
   if (!opts?.targetDir && pkg.isPackageDir) {
     return hydratePackage(rootDir, pkg, sourceName, templateName)

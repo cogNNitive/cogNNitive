@@ -56,11 +56,9 @@ describe('listBlueprintProcedures({ path }): diagnostics carry no absolute path'
     mkdirSync(join(pkg, 'procedures'), { recursive: true })
     writeFileSync(join(pkg, 'spec_NN.md'), '---\nlevel: 2\nspec_version: "V_0-1-0"\n---\n')
     writeFileSync(join(pkg, 'procedures', 'unreadable_procedures_NN.md'), '---\nlevel: 3\n---\n')
-    const skillsDir = join(scratch, 'skills')
     mkdirSync(globalDir)
-    mkdirSync(skillsDir)
 
-    const r = await listBlueprintProcedures(dir, { path: P1 }, { globalDir, skillsDir })
+    const r = await listBlueprintProcedures(dir, { path: P1 }, { globalDir })
     expect(r).toMatchObject({ ok: true })
     if (!r.ok) throw new Error('unreachable')
 

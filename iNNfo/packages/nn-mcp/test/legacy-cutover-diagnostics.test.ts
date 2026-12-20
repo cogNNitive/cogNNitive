@@ -20,14 +20,12 @@ beforeEach(async () => {
   await installCoreBlueprints(globalDir)
   process.env.INNFO_GLOBAL_DIR = globalDir
   process.env.INNFO_CACHE_DIR = join(baseDir, '.cache')
-  process.env.INNFO_SKILLS_DIR = join(baseDir, '.skills')
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
 })
 
 afterEach(async () => {
   delete process.env.INNFO_GLOBAL_DIR
   delete process.env.INNFO_CACHE_DIR
-  delete process.env.INNFO_SKILLS_DIR
   vi.restoreAllMocks()
   await rm(baseDir, { recursive: true, force: true })
 })

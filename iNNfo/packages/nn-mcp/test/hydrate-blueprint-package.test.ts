@@ -67,20 +67,17 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
   let scratch: string
   let rootDir: string
   let globalDir: string
-  let skillsDir: string
 
   beforeEach(async () => {
     scratch = await mkdtemp(join(tmpdir(), 'nn-hydrate-pkg-'))
     rootDir = join(scratch, 'domain')
     globalDir = join(scratch, 'global')
-    skillsDir = join(scratch, 'skills')
     const pkg = join(globalDir, 'fixturebp')
     await mkdir(join(pkg, 'procedures'), { recursive: true })
     await mkdir(join(pkg, 'skills', 'nn-fixture', 'scripts'), { recursive: true })
     await mkdir(join(pkg, 'skills', 'nn-fixture', 'node_modules', 'dep'), { recursive: true })
     await mkdir(join(pkg, 'assets'), { recursive: true })
     await mkdir(join(rootDir, 'specs'), { recursive: true })
-    await mkdir(skillsDir, { recursive: true })
     await writeFile(join(pkg, 'spec_NN.md'), SPEC)
     await writeFile(join(pkg, 'procedures', 'create_thing_procedures_NN.md'), PROCEDURE)
     await writeFile(join(pkg, 'procedures', 'usage_procedures_NN.md'), '# Usage\n')
@@ -95,7 +92,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
   })
 
   it('a hydrated package lists the skills it ships under skills/<name>/SKILL.md', async () => {
-    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
     expect(res.success).toBe(true)
 
     const { skills } = await listBlueprintSkills(rootDir, { blueprint_name: 'fixturebp' })
@@ -110,7 +107,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
   })
 
   it('a hydrated package lists its frontmatter procedures and its procedures/ documents', async () => {
-    await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
 
     const { procedures } = await listBlueprintProcedures(rootDir, { blueprint_name: 'fixturebp' })
     const ids = procedures
@@ -121,7 +118,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
   })
 
   it('copies binary assets byte for byte and leaves node_modules behind', async () => {
-    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
     const pkgDir = res.targetPath
 
     expect(await readFile(join(pkgDir, 'assets', 'clip.mp4'))).toEqual(BINARY)
@@ -136,7 +133,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     await mkdir(join(pkg, 'samples'), { recursive: true })
     await writeFile(join(pkg, 'samples', 'Ghostbusters_fixturebp_NN.md'), SAMPLE)
 
-    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
     expect(res.targetPath).toBe(join(rootDir, 'specs', 'bluepriNNts', 'fixturebp'))
     expect(existsSync(join(res.targetPath, 'samples'))).toBe(false)
     // The rest of the package contract still travels.
@@ -157,7 +154,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
   // Issue #1490: same version is not the same package. A republished package must reach the
   // domaiNN; an identical one must still not be rewritten.
   it('refreshes the same version when the installed package changed, and only then', async () => {
-    const first = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    const first = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
     // One flat folder per bluepriNNt, versioned by blueprint_version in the lock.
     expect(first.targetPath).toBe(join(rootDir, 'specs', 'bluepriNNts', 'fixturebp'))
     expect(first.version).toBe('V_1-2-0')
@@ -165,7 +162,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
     expect(existsSync(join(first.targetPath, 'fixturebp_V_1-2-0_NN.md'))).toBe(false)
 
     // Byte-identical package: nothing is rewritten.
-    const unchanged = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    const unchanged = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
     expect(unchanged.targetPath).toBe(first.targetPath)
     expect(unchanged.message).toMatch(/nothing changed/)
     expect(
@@ -174,7 +171,7 @@ describe('hydrateBlueprint copies the whole bluepriNNt package (#611)', () => {
 
     // The package is republished under the SAME version with a newer asset.
     await writeFile(join(globalDir, 'fixturebp', 'skills', 'nn-fixture', 'SKILL.md'), 'changed')
-    const second = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir, skillsDir })
+    const second = await hydrateBlueprint(rootDir, 'fixturebp', { globalDir })
     expect(second.targetPath).toBe(first.targetPath)
     expect(second.version).toBe('V_1-2-0')
     expect(

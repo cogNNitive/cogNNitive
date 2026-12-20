@@ -24,7 +24,6 @@ beforeEach(() => {
   cpSync(LAB, root, { recursive: true })
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
-  process.env.INNFO_SKILLS_DIR = join(root, '.skills')
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   // The invoice-intake step of the handover calls a document of its own folder; point it at the
   // installed package instead.
@@ -37,7 +36,6 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.INNFO_CACHE_DIR
   delete process.env.INNFO_GLOBAL_DIR
-  delete process.env.INNFO_SKILLS_DIR
   vi.restoreAllMocks()
   rmSync(root, { recursive: true, force: true })
 })

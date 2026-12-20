@@ -59,7 +59,6 @@ beforeEach(() => {
   scratch.push(inbox)
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
-  process.env.INNFO_SKILLS_DIR = join(root, '.skills')
   process.env.INNFO_CONSOLE_NO_OPEN = '1'
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
 })
@@ -67,7 +66,6 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.INNFO_CACHE_DIR
   delete process.env.INNFO_GLOBAL_DIR
-  delete process.env.INNFO_SKILLS_DIR
   delete process.env.INNFO_CONSOLE_NO_OPEN
   vi.restoreAllMocks()
   for (const d of scratch.splice(0)) rmSync(d, { recursive: true, force: true })

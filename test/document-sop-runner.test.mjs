@@ -82,7 +82,6 @@ test(
           ...process.env,
           INNFO_CACHE_DIR: join(domain, '.cache'),
           INNFO_GLOBAL_DIR: join(domain, '.global'),
-          INNFO_SKILLS_DIR: join(domain, '.skills'),
         },
         stdio: ['pipe', 'pipe', 'pipe'],
       })

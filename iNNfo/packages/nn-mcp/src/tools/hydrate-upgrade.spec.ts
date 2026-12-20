@@ -29,7 +29,6 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
   let scratch: string
   let domain: string
   let globalDir: string
-  let skillsDir: string
 
   const blueprintsDir = () => join(domain, 'specs', 'bluepriNNts')
   const flat = () => join(blueprintsDir(), 'testlab')
@@ -45,9 +44,7 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
     scratch = await mkdtemp(join(tmpdir(), 'nn-hydrate-upgrade-'))
     domain = join(scratch, 'domain')
     globalDir = join(scratch, 'global')
-    skillsDir = join(scratch, 'skills')
     await mkdir(blueprintsDir(), { recursive: true })
-    await mkdir(skillsDir, { recursive: true })
   })
 
   afterEach(async () => {
@@ -56,7 +53,7 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
 
   it('hydrates a versioned store folder into the flat domaiNN folder', async () => {
     await install('V_0-35-1')
-    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir })
 
     expect(res.source).toBe('global')
     expect(res.targetPath).toBe(flat())
@@ -68,10 +65,10 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
 
   it('upgrades a hydrated copy to the newer installed version', async () => {
     await install('V_0-35-0')
-    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    await hydrateBlueprint(domain, 'testlab', { globalDir })
     await install('V_0-35-1')
 
-    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir })
     expect(res.targetPath).toBe(flat())
     expect(await readFile(join(flat(), 'spec_NN.md'), 'utf-8')).toBe(specOf('V_0-35-1'))
     expect(readLock(blueprintsDir()).blueprints.testlab?.version).toBe('V_0-35-1')
@@ -82,13 +79,13 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
   it('refreshes a same-version package whose assets changed', async () => {
     await install('V_0-35-1')
     await writeFile(join(installedPkg('V_0-35-1'), 'console-view-procedures.js'), 'v1\n')
-    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    await hydrateBlueprint(domain, 'testlab', { globalDir })
     expect(await readFile(join(flat(), 'console-view-procedures.js'), 'utf-8')).toBe('v1\n')
 
     // Same version, newer asset: the stale domaiNN copy must be replaced.
     await writeFile(join(installedPkg('V_0-35-1'), 'console-view-procedures.js'), 'v2\n')
 
-    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir })
     expect(res.targetPath).toBe(flat())
     expect(res.version).toBe('V_0-35-1')
     expect(await readFile(join(flat(), 'console-view-procedures.js'), 'utf-8')).toBe('v2\n')
@@ -98,9 +95,9 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
   it('still reports nothing changed when a same-version package is byte-identical', async () => {
     await install('V_0-35-1')
     await writeFile(join(installedPkg('V_0-35-1'), 'console-view-procedures.js'), 'v1\n')
-    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    await hydrateBlueprint(domain, 'testlab', { globalDir })
 
-    const res = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    const res = await hydrateBlueprint(domain, 'testlab', { globalDir })
     expect(res.message).toMatch(/nothing changed/)
     expect(await readFile(join(flat(), 'console-view-procedures.js'), 'utf-8')).toBe('v1\n')
   })
@@ -111,9 +108,7 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
     await mkdir(flat(), { recursive: true })
     await writeFile(join(flat(), 'spec_NN.md'), specOf('V_0-35-0'))
 
-    const err = await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir }).catch(
-      (e: unknown) => e,
-    )
+    const err = await hydrateBlueprint(domain, 'testlab', { globalDir }).catch((e: unknown) => e)
 
     expect(err).toBeInstanceOf(BlueprintHydrationRefusedError)
     const refused = err as BlueprintHydrationRefusedError
@@ -140,7 +135,7 @@ describe('hydrate_blueprint upgrades a domain from the installed package', () =>
     await put('node_modules/dep/index.js', 'vendored\n')
     await put('samples/Demo_NN.md', 'a sample\n')
 
-    await hydrateBlueprint(domain, 'testlab', { globalDir, skillsDir })
+    await hydrateBlueprint(domain, 'testlab', { globalDir })
 
     expect(await readFile(join(flat(), 'assets', 'view.js'), 'utf-8')).toBe('kept\n')
     expect(await readFile(join(flat(), 'skills', 'nn-x', 'SKILL.md'), 'utf-8')).toBe('kept\n')

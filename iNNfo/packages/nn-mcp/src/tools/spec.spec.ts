@@ -190,7 +190,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     expect(result.warnings.some((w) => /no template resolved/i.test(w.message))).toBe(true)
   })
 
-  it('listBlueprints discovers templates across workspace, global, and skill stores', async () => {
+  it('listBlueprints discovers workspace and global stores and never blueprints bundled in a skills directory', async () => {
     const globalDir = join(rootDir, 'global_templates')
     const skillsDir = join(rootDir, 'skills')
     await mkdir(join(rootDir, 'specs', 'bluepriNNts'), { recursive: true })
@@ -207,21 +207,18 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       '---\nversion: V_1-0-0\n---',
     )
 
-    const discovered = await listBlueprints(rootDir, { globalDir, skillsDir })
+    // `skillsDir` no longer exists as an option: a stale caller passing it is ignored at runtime.
+    const discovered = await listBlueprints(rootDir, { globalDir, skillsDir } as never)
 
     expect(discovered.some((t) => t.name === 'ws_tmpl' && t.source === 'workspace')).toBe(true)
     expect(discovered.some((t) => t.name === 'global_tmpl' && t.source === 'global')).toBe(true)
-    expect(discovered.some((t) => t.name === 'skill_tmpl' && t.source === 'skill:nn-innfo')).toBe(
-      true,
-    )
+    expect(discovered.some((t) => t.name === 'skill_tmpl')).toBe(false)
   })
 
   it('listBlueprints falls back to spec_version and scans package directories', async () => {
     const globalDir = join(rootDir, 'global_templates')
-    const skillsDir = join(rootDir, 'skills')
     await mkdir(join(rootDir, 'specs', 'bluepriNNts'), { recursive: true })
     await mkdir(globalDir, { recursive: true })
-    await mkdir(skillsDir, { recursive: true })
 
     // flat file declaring only spec_version (blueprint_version/version absent)
     await writeFile(
@@ -250,7 +247,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       '---\nlevel: 2\nspec_version: "V_0-1-0"\nblueprint_version: "V_0-12-0"\ntitle: "Procedures"\n---\n',
     )
 
-    const discovered = await listBlueprints(rootDir, { globalDir, skillsDir })
+    const discovered = await listBlueprints(rootDir, { globalDir })
 
     expect(discovered.find((t) => t.name === 'flat_spec')?.version).toBe('V_2-0-0')
     expect(discovered.find((t) => t.name === 'bare')?.version).toBe('V_0-1-0')
@@ -262,9 +259,8 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
     })
   })
 
-  it('hydrateBlueprint copies template from global or skill store into workspace ./specs/bluepriNNts/', async () => {
+  it('hydrateBlueprint copies template from the global store into workspace ./specs/bluepriNNts/', async () => {
     const globalDir = join(rootDir, 'global_templates')
-    const skillsDir = join(rootDir, 'skills')
     await mkdir(globalDir, { recursive: true })
 
     await writeFile(
@@ -272,10 +268,7 @@ describe('Spec Tools Integration (URL- and model-derived, no hardcoding)', () =>
       '# NN concept: Workspace\n* type:: text',
     )
 
-    const res = await hydrateBlueprint(rootDir, 'workspace_V_0-3-0_spec_NN', {
-      globalDir,
-      skillsDir,
-    })
+    const res = await hydrateBlueprint(rootDir, 'workspace_V_0-3-0_spec_NN', { globalDir })
 
     expect(res.success).toBe(true)
     expect(res.templateName).toBe('workspace_V_0-3-0_spec_NN')
@@ -740,7 +733,6 @@ describe('blueprint name derivation for spec_NN.md packages', () => {
 describe('catalog-driven discovery and on-demand hydration', () => {
   const catRoot = join(import.meta.dirname!, '..', '..', 'temp-test-spec-catalog')
   const globalDir = join(catRoot, 'global_templates')
-  const skillsDir = join(catRoot, 'skills')
   const catalog = {
     blueprints: {
       domaiNN: {
@@ -768,7 +760,6 @@ describe('catalog-driven discovery and on-demand hydration', () => {
     await rm(catRoot, { recursive: true, force: true })
     await mkdir(join(catRoot, 'specs', 'bluepriNNts'), { recursive: true })
     await mkdir(globalDir, { recursive: true })
-    await mkdir(skillsDir, { recursive: true })
     vi.restoreAllMocks()
   })
 
@@ -777,7 +768,7 @@ describe('catalog-driven discovery and on-demand hydration', () => {
   })
 
   it('listBlueprints merges catalog availability, tier, access, when_to_use, and embedded_skills', async () => {
-    const discovered = await listBlueprints(catRoot, { globalDir, skillsDir, catalog })
+    const discovered = await listBlueprints(catRoot, { globalDir, catalog })
 
     const core = discovered.find((b) => b.name === 'domaiNN')
     expect(core).toBeDefined()
@@ -801,7 +792,7 @@ describe('catalog-driven discovery and on-demand hydration', () => {
       'utf-8',
     )
 
-    const discovered = await listBlueprints(catRoot, { globalDir, skillsDir, catalog })
+    const discovered = await listBlueprints(catRoot, { globalDir, catalog })
     const core = discovered.find((b) => b.name === 'domaiNN')
     expect(core?.installed).toBe(true)
     expect(core?.source).toBe('workspace')
@@ -811,7 +802,6 @@ describe('catalog-driven discovery and on-demand hydration', () => {
   it('hydrateBlueprint fails with a typed error naming the install command for an uninstalled catalog blueprint, and writes nothing', async () => {
     const err = await hydrateBlueprint(catRoot, 'organization', {
       globalDir,
-      skillsDir,
       catalog,
     }).catch((e: unknown) => e)
 
@@ -825,7 +815,6 @@ describe('catalog-driven discovery and on-demand hydration', () => {
 
     const { stat: statFs } = await import('node:fs/promises')
     await expect(statFs(join(globalDir, 'organization', 'V_0-4-0', 'spec_NN.md'))).rejects.toThrow()
-    await expect(statFs(join(skillsDir, 'nn-org', 'SKILL.md'))).rejects.toThrow()
   })
 
   it('hydrateBlueprint never fetches: the typed error is raised even without network', async () => {
@@ -833,7 +822,6 @@ describe('catalog-driven discovery and on-demand hydration', () => {
 
     const err = await hydrateBlueprint(catRoot, 'organization', {
       globalDir,
-      skillsDir,
       catalog,
     }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(UninstalledBlueprintError)
