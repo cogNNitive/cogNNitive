@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.126.1
+ * Version: 0.126.2
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -49228,12 +49228,10 @@ async function copyPackageIntoDomain(args) {
 }
 async function findUninstalledBlueprints(names, opts) {
   const globalDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
-  const skillsDir = opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "skills");
   const missing = [];
   for (const name of names) {
     const pkg = await resolveBlueprintPackage(globalDir, name, void 0, {
       globalDir,
-      skillsDir,
       workspace: false
     });
     if (!pkg?.isPackageDir) missing.push({ name, installCommand: installCommandFor(name) });
@@ -49249,10 +49247,8 @@ async function hydrateBlueprint(rootDir, templateName, opts) {
   }
   const parsed = parseSpecName(templateName);
   const globalBlueprintsDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
-  const skillsDir = opts?.skillsDir ?? process.env.INNFO_SKILLS_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "skills");
   const pkg = await resolveBlueprintPackage(rootDir, templateName, void 0, {
     globalDir: globalBlueprintsDir,
-    skillsDir,
     workspace: false
   });
   if (!pkg) {
@@ -49260,7 +49256,7 @@ async function hydrateBlueprint(rootDir, templateName, opts) {
     const name = catalogEntryFor(catalog, parsed.base)?.name ?? templateName.replace(/\.md$/i, "");
     throw new UninstalledBlueprintError(name, installCommandFor(name));
   }
-  const sourceName = pkg.tier === "global-cache" ? "global" : pkg.tier === "installed-skill" ? "skill" : pkg.tier;
+  const sourceName = pkg.tier === "global-cache" ? "global" : pkg.tier;
   if (!opts?.targetDir && pkg.isPackageDir) {
     return hydratePackage(rootDir, pkg, sourceName, templateName);
   }
