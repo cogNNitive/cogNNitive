@@ -1715,16 +1715,17 @@ export function collectProcedureRuns({
   const embedBudget = { left: EMBED_TOTAL_CAP }
   const packages = packageBlueprintsOf(root)
   const packageProcedurePath = (reference) => {
-    const match = /^bluepriNNt:([^/]+)\/(procedures\/[A-Za-z0-9_.-]+_procedures_NN\.md)$/.exec(
-      reference,
-    )
-    if (!match) return null
-    const name = [...packages.keys()].find((key) => key.toLowerCase() === match[1].toLowerCase())
+    if (!reference.startsWith('bluepriNNt:') || reference.includes('\\')) return null
+    const parts = reference.slice('bluepriNNt:'.length).split('/')
+    if (parts.length !== 3 || parts[1] !== 'procedures') return null
+    const parsed = helper.parseName(parts[2])
+    if (parsed.kind !== 'nn' || !parsed.stem.endsWith('_procedures')) return null
+    const name = [...packages.keys()].find((key) => key.toLowerCase() === parts[0].toLowerCase())
     if (!name) return null
     try {
       const base = realpathSync(join(root, 'specs', 'bluepriNNts'))
       const pkg = realpathSync(join(base, name))
-      const file = realpathSync(join(pkg, match[2]))
+      const file = realpathSync(join(pkg, parts[1], parts[2]))
       const packageRel = relative(base, pkg)
       const fileRel = relative(pkg, file)
       return packageRel &&
