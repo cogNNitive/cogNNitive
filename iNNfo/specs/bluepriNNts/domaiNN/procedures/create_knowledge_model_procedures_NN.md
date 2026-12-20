@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-14-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-1-1"
 title: "Create a kNNowledge Model Procedure"
 slots:
   - name: blueprint
@@ -48,19 +48,19 @@ slug:: propose-model-changeset
 step_type:: task
 next:: @review-model-changeset
 input:: @schema-brief
-output:: @model-changeset
+output:: @model-proposal
 tool:: @nn-mcp
 executor:: agent
 max_attempts:: 3
 
-Call `propose_changeset` with `add_model` for `{model}` and its initial elements, citing every factual claim in `sources::` when backed by imported sources. Record the proposed changeset path on `@model-changeset`.
+Call `propose_changeset` with `add_model` for `{model}` and its initial elements, citing every factual claim in `sources::` when backed by imported sources. Record the proposed changeset file at its actual path as `@model-proposal`.
 
 ### NN Step: Review Model Changeset
 slug:: review-model-changeset
 step_type:: decision
 decision:: Approve the proposed model changeset for application, or return to drafting for revisions?
 next:: [approve → @apply-and-validate-model, revise → @propose-model-changeset]
-input:: @model-changeset
+input:: @model-proposal
 tool:: @console
 executor:: human
 
@@ -71,11 +71,12 @@ slug:: apply-and-validate-model
 step_type:: decision
 decision:: Did validate_knowledge pass with zero errors after applying the changeset?
 next:: [valid → @confirm-validated-model, invalid → @propose-model-changeset]
-input:: @model-changeset
+input:: @model-proposal
+output:: @model-changeset
 tool:: @nn-mcp
 executor:: agent
 
-Apply the approved changeset with `apply_change`, then run `validate_knowledge` on `{model}`. Record `valid` when validation reports zero errors, or `invalid` to propose a corrective changeset.
+Apply the approved changeset with `apply_change`, then run `validate_knowledge` on the created model. Record the applied changeset as `@model-changeset` and record `valid` when validation reports zero errors, or `invalid` to propose a corrective changeset.
 
 ### NN Step: Confirm Validated Model
 slug:: confirm-validated-model
@@ -85,7 +86,7 @@ output:: @validated-model
 tool:: @nn-mcp
 executor:: agent
 
-Run `check_domain` to verify `domaiNN_NN.md` indexes `{model}` cleanly. Record the validated model at `{model}` and close the run.
+Run `check_domain` to verify `domaiNN_NN.md` indexes the model cleanly. Record the validated model using its actual domain-relative file path and close the run.
 
 # NN Tools
 
@@ -105,14 +106,17 @@ kind:: file
 at:: runs/{run}/outputs/schema-brief/brief.md
 Summary of concepts, required fields, and placement rules extracted from `{blueprint}`.
 
+## NN Artifact: Model Proposal
+slug:: model-proposal
+kind:: file
+The proposed changeset file for review, before it is applied.
+
 ## NN Artifact: Model Changeset
 slug:: model-changeset
 kind:: changeset
-Proposed and applied changeset creating `{model}` and its initial elements.
+The applied changeset creating `{model}` and its initial elements.
 
 ## NN Artifact: Validated Model
 slug:: validated-model
 kind:: file
-at:: {model}
-verify:: file:{model}
 Validated Level 3 kNNowledge document conforming to `{blueprint}` and indexed by the domaiNN.
