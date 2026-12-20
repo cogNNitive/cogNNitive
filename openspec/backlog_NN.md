@@ -301,11 +301,11 @@ batch:: b6-on-hold-blueprints
 value:: M
 effort:: S
 risk:: M
-status:: open
+status:: retired
 lane:: heavy
-verdict:: unverifiable
-evidence:: Decision 2B on #1705 (2026-12-19): stop publishing the preview manifest. Re-checked at origin/main 491e23d57: docs/use/manifest-next.md has not changed since f2e8ad01d (2026-12-10) and every entry in it carries ref "main", so scripts/release/channel-drift.js (run by the spec-integrity job, ci.yml:315, on DEFAULT_MANIFEST = docs/use/manifest-next.md, channel-drift.js:29) passes vacuously: there is no released pin for it to compare. Once #1705 removes the preview manifest, the gate's target disappears. Whether a per-entry pin gate is still wanted for the stable manifest was not decided; that follows the outcome of blueprints-per-unit-pins. The 2026-12-04 observation that channel-drift.js hardcodes the five key names was not re-read on 2026-12-19.
-done_when:: Superseded by #1705 unless the decision changes. If a per-entry pin gate is still wanted after blueprints-per-unit-pins, it fails on a deliberately moved pin in a fixture, one per failure kind (an entry pinned to a tag that is not the release that last changed that unit, a tag whose tree does not carry the entry bytes, a released entry with no commit), and CI runs it blocking.
+verdict:: obsolete
+evidence:: Decision 2B on #1705 retired the preview manifest. PR #1795 removed that manifest and its vacuous channel-drift gate; origin/main 813ea0e2b has neither under scripts, .github, docs/use or docs/update. A possible stable-manifest per-entry pin gate remains an undecided follow-up to blueprints-per-unit-pins, not a completed capability.
+done_when:: The preview manifest and its channel-drift gate are removed (#1705, PR #1795). Any stable-manifest gate is a separate decision alongside blueprints-per-unit-pins.
 ref:: #1705
 batch:: b6-on-hold-blueprints
 
@@ -420,10 +420,10 @@ note:: Unblocked and independent of the blueprint work. Was order 55 before the 
 ## NN Batch: b6-on-hold-blueprints
 order:: 53
 lane:: heavy
-items:: blueprints-per-unit-pins, channel-drift-gate-shape
+items:: blueprints-per-unit-pins
 risk:: H
 state:: planned
-note:: Trimmed 2026-12-05 again: blueprint-status-repair left for its own batch b6a, because it was diagnostic output with no release-shape risk and nothing here justified making it wait behind two high-risk items. What remains is one atomic release-shape change plus the gate that enforces it. Still one isolated batch, still run in series. Updated 2026-12-19: channel-drift-gate-shape is superseded by decision 2B on #1705 (stop publishing the preview manifest), so its scope here is #1705 only and the gate is no longer part of this release-shape work; blueprints-per-unit-pins is partly shipped (see its evidence) and its remaining scope is the publish-time catalog stamp and the manifest pin.
+note:: blueprint-status-repair was extracted to b6a and completed. PR #1795 completed #1705 and retired channel-drift-gate-shape with the preview manifest. This batch stays planned: blueprints-per-unit-pins remains partly shipped (see its evidence), with the publish-time catalog stamp and manifest pin still open. Whether a stable-manifest gate is needed remains undecided.
 
 ## NN Batch: b7-package-dependencies
 order:: 65
@@ -494,8 +494,8 @@ order:: 73
 lane:: light
 items::
 risk:: M
-state:: planned
-note:: Stage 1 done, stage 2 pending. #1706 is done in PR #1768 (dead remote hydration and auth code) and PR #1771 (dead template freshness plumbing). #1708 stage 1 is done in PR #1767 (nn-core stops resolving bluepriNNts bundled inside installed skills). Stage 2 of #1708 is pending: remove skillsDir and INNFO_SKILLS_DIR together with their roughly 130 callers, to start after #1726 lands. The caller count is an estimate carried from the issue discussion and was not re-counted here.
+state:: done
+note:: Closed 2026-12-20. #1706 is done in PR #1768 (dead remote hydration and auth code) and PR #1771 (dead template freshness plumbing). #1708 is done in PR #1767 (stop resolving bluepriNNts bundled inside installed skills) and PR #1793 (remove the obsolete resolver configuration and callers).
 
 ## NN Batch: b15-tooling-cleanup
 order:: 74
