@@ -727,6 +727,71 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       expect(parsed.version).toBe('innfo-get-blueprint@1')
       expect(parsed.frontmatter.title).toBe('Local Business Blueprint')
     })
+
+    it('declares an explicit domain and resolves the blueprint the domaiNN carries', async () => {
+      const domain = join(rootDir, 'explicit-domain')
+      const specs = join(domain, 'specs')
+      await mkdir(join(specs, 'bluepriNNts', 'users'), { recursive: true })
+      await writeFile(
+        join(specs, 'bluepriNNts', 'users', 'spec_NN.md'),
+        [
+          '---',
+          'spec_version: "V_0-1-0"',
+          'level: 2',
+          'title: "Domain Users"',
+          'parent_spec:',
+          '  name: "iNNfo_V_0-9-0"',
+          '  url: "https://example.com/iNNfo_V_0-9-0_NN.md"',
+          '---',
+          '',
+        ].join('\n'),
+      )
+      await writeFile(
+        join(specs, 'iNNfo_V_0-9-0_NN.md'),
+        ['---', 'spec_version: "V_0-9-0"', 'level: 1', 'title: "Carried iNNfo"', '---', ''].join(
+          '\n',
+        ),
+      )
+
+      const definition = toolDefinitions.find((tool) => tool.name === 'get_blueprint')
+      expect(definition?.inputSchema.properties).toHaveProperty('domain')
+      const result = await client.callTool({
+        name: 'get_blueprint',
+        arguments: { url: 'https://example.com/users_NN.md', domain },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(JSON.parse(textOf(result as CallToolResult)).frontmatter.title).toBe('Domain Users')
+    })
+
+    it('names the missing ancestor when a carried blueprint lacks its parent spec', async () => {
+      const domain = join(rootDir, 'ancestor-domain')
+      const specs = join(domain, 'specs')
+      await mkdir(join(specs, 'bluepriNNts', 'users'), { recursive: true })
+      await writeFile(
+        join(specs, 'bluepriNNts', 'users', 'spec_NN.md'),
+        [
+          '---',
+          'spec_version: "V_0-1-0"',
+          'level: 2',
+          'title: "Domain Users"',
+          'parent_spec:',
+          '  name: "iNNfo_V_0-7-0"',
+          '  url: "https://example.com/iNNfo_V_0-7-0_NN.md"',
+          '---',
+          '',
+        ].join('\n'),
+      )
+
+      const result = await client.callTool({
+        name: 'get_blueprint',
+        arguments: { url: 'https://example.com/users_NN.md', domain },
+      })
+      expect(result.isError).toBe(true)
+      const text = textOf(result as CallToolResult)
+      expect(text).toContain('ANCESTOR_SPEC_NOT_CARRIED')
+      expect(text).toContain('iNNfo_V_0-7-0')
+      expect(text).not.toContain('BLUEPRINT_NOT_HYDRATED')
+    })
   })
 
   describe('validate_knowledge', () => {

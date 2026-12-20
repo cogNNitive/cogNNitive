@@ -273,6 +273,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
         type: 'object',
         properties: {
           url: { type: 'string', description: 'Explicit blueprint URL to resolve from' },
+          domain: { type: 'string', description: 'Optional domain root directory override' },
           knowledge_id: {
             type: 'string',
             description: 'Knowledge id whose parent_spec.url points to its blueprint',
