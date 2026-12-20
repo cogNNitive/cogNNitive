@@ -34988,8 +34988,13 @@ function displayStem(basename7) {
   if (NN_SUFFIX_RE.test(basename7)) return basename7.replace(NN_SUFFIX_RE, "");
   return basename7.replace(/\.md$/i, "");
 }
+var BLUEPRINT_SCOPE_PREFIX = "bluepriNNt:";
 function procedureIdOf(basename7) {
   return displayStem(baseOf(basename7)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+}
+function procedureIdInScope(basename7, scope) {
+  const id = procedureIdOf(basename7);
+  return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
 }
 var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
 function coreBlueprintKey(parentSpecName) {
@@ -40006,7 +40011,7 @@ function checkSlotSteps(slots, text2, id, scope, docPath, diagnostics) {
   }
 }
 function readProcedureDoc(path4, name, scope, docPath, diagnostics) {
-  const id = procedureIdOf(name);
+  const id = procedureIdInScope(name, scope);
   let frontmatter;
   let text2;
   try {
@@ -42932,7 +42937,7 @@ function proceduresOf(res) {
         const undeclared = [];
         for (const fileName of onDisk) {
           const doc = `procedures/${fileName}`;
-          const id = procedureIdOf(fileName);
+          const id = procedureIdInScope(fileName, `bluepriNNt:${blueprintKey}`);
           const declared = list.some((p) => p.id === id || p.path.replace(/^\.\//, "") === doc);
           if (declared) continue;
           const entry = {
