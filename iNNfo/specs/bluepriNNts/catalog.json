@@ -54,7 +54,7 @@
     },
     "domaiNN": {
       "name": "domaiNN",
-      "adopted": "V_0-5-0",
+      "adopted": "V_0-5-1",
       "tier": "core",
       "access": "public",
       "when_to_use": null,
@@ -62,7 +62,7 @@
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-5-0",
+          "blueprint_version": "V_0-5-1",
           "spec_version": "V_0-5-0",
           "title": "DomaiNN Blueprint",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md"
