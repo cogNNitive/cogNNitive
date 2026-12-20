@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isProcedureDocument, procedureIdOf } from '../naming/contract.js'
+import { isProcedureDocument, procedureIdInScope } from '../naming/contract.js'
 import { parseFrontmatter, parseKnowledge } from '../parser/index.js'
 import type { ProcedureDiagnostic } from './procedures.js'
 import type { LoadedChain } from './resolve.js'
@@ -99,7 +99,7 @@ function readProcedureDoc(
   docPath: string,
   diagnostics: ProcedureDiagnostic[],
 ): ProcedureDef | null {
-  const id = procedureIdOf(name)
+  const id = procedureIdInScope(name, scope)
   let frontmatter: Record<string, unknown>
   let text: string
   try {

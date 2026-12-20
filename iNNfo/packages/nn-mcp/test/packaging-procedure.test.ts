@@ -80,7 +80,7 @@ describe('the packaging procedure ships in the domaiNN core bluepriNNt', () => {
     const packaging = procedures.find((p) => p.id === PROCEDURE)
     expect(packaging, JSON.stringify(procedures.map((p) => p.id))).toBeDefined()
     expect(packaging?.status).toBe('selected')
-    expect(procedures.map((p) => p.id)).toContain('usage')
+    expect(procedures.map((p) => p.id)).toContain('domaiNN-usage')
     expect(procedures.map((p) => p.id)).toContain('create-knowledge-model')
     expect(procedures.map((p) => p.id)).toContain('upgrade-and-migrate-legacy-workspace')
     // Publishing is its own procedure: its gate is a completed packaging run (#1365 §1).

@@ -24,7 +24,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { isInsideRoot } from '../path-guard.js'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { isProcedureDocument, procedureIdOf } from '../naming/contract.js'
+import { isProcedureDocument, procedureIdInScope } from '../naming/contract.js'
 import { parseFrontmatter, parseKnowledge } from '../parser/index.js'
 import { resolveBlueprintPackage, parseSpecName, normalizeVersion } from '../resolver.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
@@ -246,7 +246,7 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
         const undeclared: ConsoleProcedure[] = []
         for (const fileName of onDisk) {
           const doc = `procedures/${fileName}`
-          const id = procedureIdOf(fileName)
+          const id = procedureIdInScope(fileName, `bluepriNNt:${blueprintKey}`)
           const declared = list.some((p) => p.id === id || p.path.replace(/^\.\//, '') === doc)
           if (declared) continue
           const entry: ConsoleProcedure = {

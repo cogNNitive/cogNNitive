@@ -501,9 +501,9 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
             source: 'bluepriNNt:procedures',
             status: 'selected',
           }),
-          // `procedureIdOf` strips the `_procedures` suffix of the guide's file too.
+          // The guide's id carries its package, so no other package's guide shadows it.
           expect.objectContaining({
-            id: 'usage',
+            id: 'procedures-usage',
             source_kind: 'blueprint',
             source: 'bluepriNNt:procedures',
             status: 'selected',
