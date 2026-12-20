@@ -276,6 +276,62 @@ describe('procedure runner UX (standalone console)', () => {
     assert.match(text(), /Publish/)
   })
 
+  describe('a locally prepared run opened inside its procedure (procedure UX)', () => {
+    const prepare = () => {
+      const spy = storeSpy()
+      const data = payload([])
+      const entry = data.model.procedureGraphs[0]
+      entry.slots = []
+      entry.graph.slots = []
+      const sections = []
+      const mount = () =>
+        stepper.mountProcedureSheet({
+          doc,
+          container,
+          payload: data,
+          unitData: { name: 'Ingest', modelFile: FILE },
+          viewData: { entry },
+          addSection: (s) => sections.push(s),
+          ...spy.ctx,
+        })
+      mount()
+      return { spy, sections, mount }
+    }
+
+    it('says once that the agent has the first task, without a second note or a self link', () => {
+      const { mount } = prepare()
+      click(container.querySelector('[data-ptv-run]'))
+      assert.equal(container.querySelectorAll('.ptv-notice').length, 1)
+      assert.match(container.querySelector('.ptv-notice').textContent, /prepared locally/i)
+      assert.match(container.querySelector('.ptv-notice').textContent, /Copy/)
+      assert.equal(
+        container.querySelector('.ptv-system-note'),
+        null,
+        'no second "nothing to do" note',
+      )
+      assert.ok(container.querySelector('[data-proc-agent-hint]'), 'the resume instruction stays')
+      assert.equal(
+        container.querySelector('[data-exec-open-definition]'),
+        null,
+        'it is already the procedure',
+      )
+      assert.doesNotMatch(
+        [...container.querySelectorAll('h3')].map((h) => h.textContent).join('|'),
+        /Procedure Run/,
+      )
+      mount()
+    })
+
+    it('counts the open local run in the Runs tab', () => {
+      const { sections, mount } = prepare()
+      assert.equal(sections.find((s) => s.id === 'runs').title, 'Runs (0)')
+      click(container.querySelector('[data-ptv-run]'))
+      sections.length = 0
+      mount()
+      assert.equal(sections.find((s) => s.id === 'runs').title, 'Runs (1)')
+    })
+  })
+
   it('resolves {slot} placeholders from the run params: question, command and file', () => {
     mountOnRun(container, payload([runOf('r1', WAITING_REVIEW)]), storeSpy().ctx)
     assert.match(container.querySelector('.exec-step-question').textContent, /batch b1 good/)

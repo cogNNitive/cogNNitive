@@ -6246,8 +6246,9 @@ svg.dag-canvas {
   color: var(--warning);
 }
 .pill-event {
-  background: var(--accent);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface, #fff));
+  color: var(--nn-text, #0a0a0a);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--surface, #fff));
 }
 
 .step-state-badge {
@@ -11697,8 +11698,9 @@ button.proc-run.proc-run-unsent {
   color: var(--muted);
 }
 .step-system-pill {
-  background: var(--accent);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface, #fff));
+  color: var(--nn-text, #0a0a0a);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--surface, #fff));
 }
 .nn-procedure-view .exec-step-head {
   flex-wrap: wrap;
@@ -13742,6 +13744,50 @@ button.proc-artifact-link {
 .ptv-undo-btn { margin-top: 8px; }
 .ptv-handoff-box { margin: 0; }
 .ptv-step-card { margin: 12px 18px; }
+/* In the procedure panel the step shows its content only: the panel head above it names the step,
+   its actor and its status, so the element card's own head, tab strip, tag button and path stay out. */
+.ptv-panel .ptv-step-card--compact {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ptv-panel .ptv-step-card--compact > .nn-card-head,
+.ptv-panel .ptv-step-card--compact > .nn-card-footer,
+.ptv-panel .ptv-step-card--compact .nn-sheet-tabs,
+.ptv-panel .ptv-step-card--compact .nn-tag-add { display: none; }
+.ptv-step-actor {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--nn-text-micro);
+  color: var(--nn-muted, #71717a);
+}
+.ptv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 8px 18px;
+  font-size: var(--nn-text-micro);
+  color: var(--nn-muted, #71717a);
+  border-bottom: 1px solid var(--nn-border, #e5e5e5);
+}
+.ptv-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.ptv-legend-diamond {
+  font-size: var(--nn-text-body);
+  line-height: 1;
+  color: var(--nn-concept-7, #f97316);
+}
+.ptv-step-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 8px;
+  font-size: var(--nn-text-small);
+  color: var(--nn-muted, #71717a);
+}
 .ptv-facts {
   display: flex;
   flex-direction: column;
@@ -13759,13 +13805,12 @@ button.proc-artifact-link {
 .ptv-fact-v { font-size: var(--nn-text-small); word-break: break-word; }
 .ptv-muted { color: var(--nn-muted, #a1a1aa); font-style: italic; }
 .ptv-open-element {
-  display: block;
-  width: calc(100% - 36px);
-  margin: 10px 18px 18px;
+  display: inline-block;
+  margin: 0 0 0 auto;
   font: inherit;
   font-size: var(--nn-text-small);
   font-weight: 600;
-  padding: 8px 12px;
+  padding: 4px 10px;
   border-radius: 7px;
   border: 1px solid var(--nn-border, #e5e5e5);
   background: var(--nn-surface-2, #f4f4f5);
