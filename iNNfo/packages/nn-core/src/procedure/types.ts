@@ -69,6 +69,12 @@ export interface ProcedureArtifact {
   required: boolean
   /** Slugs of the steps that list this artifact as an output. */
   producers: string[]
+  /**
+   * Optional Mustache template declared by an Artifact element's `caption::` field, rendered
+   * over the run context at read time (see `deriveArtifactCaption`). Absent on artifacts that
+   * declare none, whose caption falls back to their name.
+   */
+  caption?: string
 }
 
 export type GraphDiagnosticCode =
@@ -144,7 +150,18 @@ export interface ProcedureOutputs {
 
 export interface ProcedureGraph {
   /** The document's Procedure element, the identity a `call` names; null when it has none. */
-  procedure: { slug: string; name: string } | null
+  procedure: {
+    slug: string
+    name: string
+    /** The element's `short_name::` field, when it declares one. */
+    shortName?: string
+    /**
+     * Optional Mustache template declared by the Procedure element's `caption::` field,
+     * rendered over the run context at read time (see `deriveRunCaption`). Absent when the
+     * procedure declares none, whose caption falls back to `shortName`.
+     */
+    caption?: string
+  } | null
   /** The definition's revision (`knowledge_version`), compared with a run's pinned `def_rev` (R5). */
   defRev: string | null
   steps: Record<string, ProcedureStep>
@@ -337,6 +354,11 @@ export interface ArtifactState {
   rev?: string
   value?: string
   step?: string
+  /**
+   * The artifact's readable label, derived at read time by the fold: its `caption::` template
+   * rendered over the run context, else its name. Never stored on the artifact row.
+   */
+  caption?: string
 }
 
 /** How a target of the current step may be entered: the label on its edge, evaluated against the run. */
@@ -352,6 +374,12 @@ export interface Transition {
 
 export interface RunState {
   status: RunStatus
+  /**
+   * The run's readable label, derived at read time by the fold: the procedure's `caption::`
+   * template rendered over the run context, else its `short_name`. Never stored in the run
+   * header, so stored run data is unchanged by deriving it.
+   */
+  caption?: string
   /** The step to act on, or null when the walk reached a done terminal step. */
   currentStep: string | null
   /** Steps walked from the start, current included. */
@@ -389,6 +417,8 @@ export interface RunState {
 export interface FoldOptions {
   /** The run's pinned `def_rev` from its header. */
   defRev: string | null
+  /** The run's id, when the reader knows it, exposed to caption templates as `{{run}}`. */
+  runId?: string
   /**
    * Crash derivation input (design §3.3): whether the holder of an `active` step is gone.
    * The I/O layer probes the pid for this host and falls back to `claimed_at + timeout_ms +

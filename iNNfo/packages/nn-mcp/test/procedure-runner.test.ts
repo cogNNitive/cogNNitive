@@ -1442,6 +1442,7 @@ describe('private run outputs', SLOW, () => {
       value: rel,
       rev: sha256(bytes),
       step: 'write',
+      caption: 'SOP',
     })
     // The output and the completion are one changeset.
     expect(await changesets()).toHaveLength(before.length + 1)

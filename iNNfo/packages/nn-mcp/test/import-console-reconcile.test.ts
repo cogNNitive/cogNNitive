@@ -641,6 +641,7 @@ describe('a private run output written in the console', SLOW, () => {
       value: rel,
       rev: createHash('sha256').update(bytes).digest('hex'),
       step: 'write',
+      caption: 'SOP',
     })
     expect(state.steps.write.status).toBe('done')
     expect(state.currentStep).toBe('publish')

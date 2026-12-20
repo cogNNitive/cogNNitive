@@ -13,6 +13,7 @@ import type {
   Transition,
 } from './types.js'
 import { inputSlugOf } from './graph.js'
+import { deriveArtifactCaption, deriveRunCaption } from './caption.js'
 
 const TERMINAL: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
 
@@ -195,8 +196,22 @@ export function foldRun(graph: ProcedureGraph, run: RunModel, opts: FoldOptions)
     terminal ??
     (drift ? 'drifted' : blockedBy ? 'blocked' : paused ? 'paused' : waiting ? 'waiting' : 'open')
 
+  // Captions are derived here, at read time, from the finished state: templates see the final
+  // artifact statuses and the step the walk stopped on, and no stored row is touched.
+  for (const [slug, artifact] of Object.entries(artifacts)) {
+    artifacts[slug] = {
+      ...artifact,
+      caption: deriveArtifactCaption(graph, run, slug, artifact, {
+        runId: opts.runId,
+        step: current,
+        status,
+      }),
+    }
+  }
+
   return {
     status,
+    caption: deriveRunCaption(graph, run, { runId: opts.runId, step: current, status }),
     currentStep: current,
     path,
     steps,

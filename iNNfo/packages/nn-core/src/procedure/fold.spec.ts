@@ -522,7 +522,7 @@ slug:: prod-out
     )
     const s = foldRun(legacy, run(), { defRev: 'V_1-0-0' })
     expect(s.artifacts['ext-input']).toBeUndefined()
-    expect(s.artifacts['prod-out']).toEqual({ status: 'expected' })
+    expect(s.artifacts['prod-out']).toEqual({ status: 'expected', caption: 'Prod Out' })
   })
 
   it('pause, cancel and terminal states', () => {

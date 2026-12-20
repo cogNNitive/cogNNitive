@@ -340,6 +340,7 @@ describe('a console exported, run elsewhere and imported by the agent (S11)', ()
             value: rel,
             rev: createHash('sha256').update(bytes).digest('hex'),
             step: 'write',
+            caption: 'SOP',
           })
           assert.equal(state.steps.write.status, 'done')
           assert.equal(state.currentStep, 'publish')

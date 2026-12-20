@@ -1832,6 +1832,7 @@ export function collectProcedureRuns({
       state: entry.graph
         ? helper.foldRun(entry.graph, record, {
             defRev: record.defRev,
+            runId: id,
             currentRevs: currentRevsOf(entry.graph, id, record),
             // The payload mirror is the console bundle's own exports, and it does not carry
             // crashProbe. A procedure whose run has an engine step still marked active was
