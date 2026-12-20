@@ -30062,6 +30062,7 @@ mustache.escape = escapeHtml;
 mustache.Scanner = Scanner;
 mustache.Context = Context;
 mustache.Writer = Writer;
+var mustache_default = mustache;
 
 // iNNfo/packages/nn-core/src/template/render.ts
 var import_docxtemplater = __toESM(require_docxtemplater(), 1);
@@ -40434,7 +40435,8 @@ function procedureGraph(model) {
       ...at !== void 0 ? { at } : {},
       verify: verifyOf(str2(n.fields["verify"]), kind, at),
       required: !(required === false || required === "false"),
-      producers
+      producers,
+      ...str2(n.fields["caption"]) !== void 0 ? { caption: str2(n.fields["caption"]) } : {}
     };
   }
   const cycles = findCycles(steps);
@@ -40518,7 +40520,12 @@ function procedureGraph(model) {
   const procedureNode = (model.elements.get("Procedure") ?? [])[0];
   const graphSteps = Object.values(steps);
   return {
-    procedure: procedureNode ? { slug: procedureNode.slug ?? "", name: procedureNode.name } : null,
+    procedure: procedureNode ? {
+      slug: procedureNode.slug ?? "",
+      name: procedureNode.name,
+      ...str2(procedureNode.fields["short_name"]) !== void 0 ? { shortName: str2(procedureNode.fields["short_name"]) } : {},
+      ...str2(procedureNode.fields["caption"]) !== void 0 ? { caption: str2(procedureNode.fields["caption"]) } : {}
+    } : null,
     defRev: str2(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,
@@ -40884,6 +40891,58 @@ function findCycles(steps) {
   return { diagnostics, backEdges };
 }
 
+// iNNfo/packages/nn-core/src/procedure/caption.ts
+var oneLine = (value) => value.replace(/\s+/g, " ").trim();
+function deriveCaption(template, fallback, context) {
+  const safeFallback = oneLine(fallback);
+  if (template === void 0 || template.trim() === "") return safeFallback;
+  try {
+    const rendered = oneLine(
+      mustache_default.render(template, context, void 0, {
+        escape: (value) => value
+      })
+    );
+    return rendered === "" ? safeFallback : rendered;
+  } catch {
+    return safeFallback;
+  }
+}
+function runCaptionContext(graph, run, opts = {}) {
+  const at = run.caller?.lastIndexOf("@") ?? -1;
+  return {
+    ...run.params,
+    run: opts.runId ?? "",
+    run_id: opts.runId ?? "",
+    procedure: graph.procedure?.slug ?? run.procedure,
+    short_name: graph.procedure?.shortName ?? "",
+    name: graph.procedure?.name ?? "",
+    caller: run.caller ?? "",
+    caller_run: at > 0 ? run.caller.slice(0, at) : run.caller ?? "",
+    caller_step: at >= 0 ? run.caller.slice(at + 1) : "",
+    step: opts.step ?? "",
+    status: opts.status ?? run.state,
+    def_rev: run.defRev ?? "",
+    params: run.params,
+    slots: run.params
+  };
+}
+function deriveRunCaption(graph, run, opts = {}) {
+  const fallback = graph.procedure?.shortName ?? graph.procedure?.name ?? run.procedure;
+  return deriveCaption(graph.procedure?.caption, fallback, runCaptionContext(graph, run, opts));
+}
+function deriveArtifactCaption(graph, run, slug, state, opts = {}) {
+  const def = graph.artifacts[slug];
+  return deriveCaption(def?.caption, def?.name ?? slug, {
+    ...runCaptionContext(graph, run, opts),
+    artifact: slug,
+    artifact_name: def?.name ?? slug,
+    kind: def?.kind ?? state.status,
+    value: state.value ?? "",
+    rev: state.rev ?? "",
+    step: state.step ?? ""
+  });
+}
+
 // iNNfo/packages/nn-core/src/procedure/fold.ts
 var TERMINAL = /* @__PURE__ */ new Set(["completed", "failed", "cancelled"]);
 function foldRun(graph, run, opts) {
@@ -41017,8 +41076,19 @@ function foldRun(graph, run, opts) {
   const drift = pinned !== graph.defRev ? { pinned, current: graph.defRev } : null;
   const waiting = paused || current !== null && steps[current].status === "waiting";
   const status = terminal ?? (drift ? "drifted" : blockedBy ? "blocked" : paused ? "paused" : waiting ? "waiting" : "open");
+  for (const [slug, artifact] of Object.entries(artifacts)) {
+    artifacts[slug] = {
+      ...artifact,
+      caption: deriveArtifactCaption(graph, run, slug, artifact, {
+        runId: opts.runId,
+        step: current,
+        status
+      })
+    };
+  }
   return {
     status,
+    caption: deriveRunCaption(graph, run, { runId: opts.runId, step: current, status }),
     currentStep: current,
     path: path4,
     steps,
