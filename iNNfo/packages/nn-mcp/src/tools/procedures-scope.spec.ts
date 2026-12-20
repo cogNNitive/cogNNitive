@@ -49,14 +49,13 @@ type Scoped =
   | { ok: false; code: string; detail: string; searched?: string[] }
 
 let scratch: string
-let isolated: { globalDir: string; skillsDir: string }
+let isolated: { globalDir: string }
 
 beforeAll(() => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), 'nn-procedures-scope-')))
-  // The package resolver falls back to the user's home: point both tiers at empty folders.
-  isolated = { globalDir: join(scratch, 'global'), skillsDir: join(scratch, 'skills') }
+  // The package resolver falls back to the user's home: point it at an empty folder.
+  isolated = { globalDir: join(scratch, 'global') }
   mkdirSync(isolated.globalDir)
-  mkdirSync(isolated.skillsDir)
 })
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))

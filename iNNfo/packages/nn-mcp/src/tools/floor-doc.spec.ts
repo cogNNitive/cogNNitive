@@ -43,9 +43,8 @@ describe('locateFloor I/O failures', () => {
     const pkg = join(dir, 'specs', 'bluepriNNts', 'settings')
     mkdirSync(join(pkg, 'defaults'), { recursive: true })
     writeFileSync(join(pkg, 'spec_NN.md'), '---\nlevel: 2\nspec_version: "V_0-1-0"\n---\n')
-    const isolated = { globalDir: join(scratch, 'global'), skillsDir: join(scratch, 'skills') }
+    const isolated = { globalDir: join(scratch, 'global') }
     mkdirSync(isolated.globalDir)
-    mkdirSync(isolated.skillsDir)
     const r = await resolveEffective(
       dir,
       { path: 'programs/alpha/projects/p1/p1_NN.md', key: 'health', strategy: 'override' },

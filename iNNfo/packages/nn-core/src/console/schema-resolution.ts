@@ -311,13 +311,7 @@ async function collectIncludes(
     if (seen.has(key)) continue
     seen.add(key)
 
-    const resolved = await resolveBlueprintContent(
-      rootDir,
-      ref.name,
-      ref.url,
-      globalDir,
-      warnings,
-    )
+    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, globalDir, warnings)
     if (resolved === null) {
       warnings.push(`Included template '${ref.name}' could not be resolved.`)
       continue
@@ -412,12 +406,7 @@ export async function resolveConsoleSchema(
       return { schema: undefined, procedures: [], schemaSource: 'derived', warnings, catalog: null }
     }
 
-    const includes = await collectIncludes(
-      parent,
-      opts.rootDir,
-      opts.globalDir,
-      warnings,
-    )
+    const includes = await collectIncludes(parent, opts.rootDir, opts.globalDir, warnings)
 
     const { schema, errors } = resolveBlueprintSchema(parent.content, (ref) => {
       const hit = includes.byRef.get(ref.name) ?? includes.byRef.get(ref.name.toLowerCase())

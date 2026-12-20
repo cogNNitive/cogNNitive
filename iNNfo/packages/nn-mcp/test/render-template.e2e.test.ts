@@ -134,7 +134,6 @@ describe('render_template', () => {
     scratch = await mkdtemp(join(tmpdir(), 'nn-render-e2e-'))
     domain = join(scratch, 'shelf_NN')
     vi.stubEnv('INNFO_GLOBAL_DIR', join(scratch, 'global'))
-    vi.stubEnv('INNFO_SKILLS_DIR', join(scratch, 'skills'))
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled'))
     await installCoreBlueprints(join(scratch, 'global'))
     expect((await initDomain(domain, 'Shelf')).success).toBe(true)

@@ -72,7 +72,7 @@ test('the procedures package survives installation, hydration and discovery', as
     )
     const { hydrateBlueprint, listBlueprintProcedures } =
       await import('@cognnitive/nn-core/engine/spec')
-    await hydrateBlueprint(domain, 'procedures', { globalDir, skillsDir })
+    await hydrateBlueprint(domain, 'procedures', { globalDir })
     const installed = path.join(
       domain,
       'specs/bluepriNNts/procedures/procedures/document_sop_procedures_NN.md',
@@ -81,7 +81,7 @@ test('the procedures package survives installation, hydration and discovery', as
     const result = await listBlueprintProcedures(
       domain,
       { blueprint_name: 'procedures' },
-      { globalDir, skillsDir },
+      { globalDir },
     )
     assert.ok(
       result.procedures.some((proc) => proc.path === 'procedures/document_sop_procedures_NN.md'),

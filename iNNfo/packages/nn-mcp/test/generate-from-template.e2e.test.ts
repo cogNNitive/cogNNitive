@@ -176,7 +176,6 @@ describe('the generic procedure, end to end', () => {
     scratch = await mkdtemp(join(tmpdir(), 'nn-generate-from-template-'))
     domain = join(scratch, 'shelf_NN')
     vi.stubEnv('INNFO_GLOBAL_DIR', join(scratch, 'global'))
-    vi.stubEnv('INNFO_SKILLS_DIR', join(scratch, 'skills'))
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled'))
     await installCoreBlueprints(join(scratch, 'global'))
     expect((await initDomain(domain, 'Shelf')).success).toBe(true)

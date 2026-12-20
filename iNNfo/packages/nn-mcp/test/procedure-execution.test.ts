@@ -72,7 +72,6 @@ beforeEach(async () => {
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   // Resolve the canonical bluepriNNt, never a copy installed for the user.
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
-  process.env.INNFO_SKILLS_DIR = join(root, '.skills')
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
   await rm(root, { recursive: true, force: true })
   for (const dir of ['kNNowledge', 'changes', 'specs'])
@@ -86,7 +85,6 @@ beforeEach(async () => {
 afterEach(async () => {
   delete process.env.INNFO_CACHE_DIR
   delete process.env.INNFO_GLOBAL_DIR
-  delete process.env.INNFO_SKILLS_DIR
   vi.restoreAllMocks()
   await rm(root, { recursive: true, force: true })
 })

@@ -36,13 +36,11 @@ beforeEach(() => {
   writeFileSync(join(root, 'spec.md'), '# Spec\n', 'utf-8')
   process.env.INNFO_CACHE_DIR = join(root, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(root, '.global')
-  process.env.INNFO_SKILLS_DIR = join(root, '.skills')
   vi.spyOn(global, 'fetch').mockRejectedValue(new Error('network disabled in tests'))
 })
 afterEach(() => {
   delete process.env.INNFO_CACHE_DIR
   delete process.env.INNFO_GLOBAL_DIR
-  delete process.env.INNFO_SKILLS_DIR
   vi.restoreAllMocks()
   rmSync(root, { recursive: true, force: true })
 })

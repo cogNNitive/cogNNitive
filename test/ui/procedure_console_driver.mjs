@@ -30,7 +30,6 @@ async function tools(domain) {
   process.env.INNFO_DOMAIN_DIR = domain
   process.env.INNFO_CACHE_DIR = join(domain, '.cache')
   process.env.INNFO_GLOBAL_DIR = join(domain, '.global')
-  process.env.INNFO_SKILLS_DIR = join(domain, '.skills')
   process.env.INNFO_CONSOLE_NO_OPEN = '1'
   const bundle = join(BUILD_DIR, 'nn-mcp.bundle.js')
   if (!existsSync(bundle) || process.env.NN_E2E_REBUILD !== '0') {

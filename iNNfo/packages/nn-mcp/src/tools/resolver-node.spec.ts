@@ -16,12 +16,10 @@ const specsDir = join(rootDir, 'specs')
 
 describe('NodeSpecResolver', () => {
   const origGlobal = process.env.INNFO_GLOBAL_DIR
-  const origSkills = process.env.INNFO_SKILLS_DIR
   const origCache = process.env.INNFO_CACHE_DIR
 
   beforeEach(async () => {
     process.env.INNFO_GLOBAL_DIR = join(rootDir, 'isolated-global')
-    process.env.INNFO_SKILLS_DIR = join(rootDir, 'isolated-skills')
     // Hermetic temp cache: the OS temp dir is shared across test files, so
     // every fetch-and-save in this file lands in an isolated dir instead.
     process.env.INNFO_CACHE_DIR = join(rootDir, 'isolated-cache')
@@ -34,8 +32,6 @@ describe('NodeSpecResolver', () => {
   afterEach(async () => {
     if (origGlobal !== undefined) process.env.INNFO_GLOBAL_DIR = origGlobal
     else delete process.env.INNFO_GLOBAL_DIR
-    if (origSkills !== undefined) process.env.INNFO_SKILLS_DIR = origSkills
-    else delete process.env.INNFO_SKILLS_DIR
     if (origCache !== undefined) process.env.INNFO_CACHE_DIR = origCache
     else delete process.env.INNFO_CACHE_DIR
     await rmWithRetry(rootDir)
@@ -392,24 +388,6 @@ describe('NodeSpecResolver', () => {
       expect(res?.isPackageDir).toBe(true)
     })
 
-    it('installed skill directory is never resolved, not even by hydration (workspace: false)', async () => {
-      const { resolveBlueprintPackage } = await import('./resolver-node')
-      const skillsDir = join(rootDir, 'skills')
-      const skillPkgDir = join(skillsDir, 'nn-innfo', 'bluepriNNts', 'custom', 'V_0-1-0')
-      await mkdir(skillPkgDir, { recursive: true })
-      await writeFile(join(skillPkgDir, 'spec_NN.md'), '---\nspec_version: "V_0-1-0"\n---')
-
-      expect(
-        await resolveBlueprintPackage(rootDir, 'custom_V_0-1-0', undefined, { skillsDir }),
-      ).toBeNull()
-
-      const res = await resolveBlueprintPackage(rootDir, 'custom_V_0-1-0', undefined, {
-        skillsDir,
-        workspace: false,
-      })
-      expect(res).toBeNull()
-    })
-
     it('Tier 3 resolves a flat installed bluepriNNt (<name>/spec_NN.md) by name', async () => {
       const { resolveBlueprintPackage } = await import('./resolver-node')
       const globalDir = join(rootDir, 'global_agents')
@@ -535,7 +513,7 @@ describe('a missing relative ancestor', () => {
         domain,
         'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md',
         'iNNfo_V_0-7-0',
-        { globalDir: join(base, 'global'), skillsDir: join(base, 'skills') },
+        { globalDir: join(base, 'global') },
       ).then(
         () => null,
         (e) => e,

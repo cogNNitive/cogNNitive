@@ -29,14 +29,13 @@ const TUTORIAS = 'kNNowledge/tutorias_NN.md'
 const PRESTACION = 'Prestación de Servicios'
 
 let scratch: string
-let isolated: { globalDir: string; skillsDir: string }
+let isolated: { globalDir: string }
 
 beforeAll(() => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), 'nn-resolve-effective-')))
-  // The package resolver falls back to the user's home: point both tiers at empty folders.
-  isolated = { globalDir: join(scratch, 'global'), skillsDir: join(scratch, 'skills') }
+  // The package resolver falls back to the user's home: point it at an empty folder.
+  isolated = { globalDir: join(scratch, 'global') }
   mkdirSync(isolated.globalDir)
-  mkdirSync(isolated.skillsDir)
 })
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
