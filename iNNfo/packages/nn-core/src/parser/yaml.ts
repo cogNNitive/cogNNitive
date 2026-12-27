@@ -69,7 +69,7 @@ function normalizeAliasMap(raw: unknown): Record<string, unknown> {
   return aliasMap
 }
 
-/* ── normalizers (each owns one field / legacy-name group) ─────── */
+/* ── normalizers (each owns one field) ─────── */
 
 /** `parent:` (string URL or legacy object) → `parent_spec: { url, name }`. */
 function normalizeParentSpec(fm: MutableFrontmatter): void {
@@ -87,12 +87,6 @@ function normalizeParentSpec(fm: MutableFrontmatter): void {
     fm.parent_spec = fm.parent
   }
   delete fm.parent
-}
-
-/** Legacy FORMAT-era names: `specification_version|url` → `spec_version|url`. */
-function normalizeLegacyFieldNames(fm: MutableFrontmatter): void {
-  if (fm.specification_version && !fm.spec_version) fm.spec_version = fm.specification_version
-  if (fm.specification_url && !fm.spec_url) fm.spec_url = fm.specification_url
 }
 
 /**
@@ -164,25 +158,6 @@ function normalizeTopLevelAlias(fm: MutableFrontmatter): void {
 }
 
 /**
- * Legacy matrix reader tolerance (R-MM-08 / 4.5): `params: "a;b;c"` → `values`,
- * and `widget` → `widgetType`. Mutates the matrix entries in place.
- */
-function normalizeMatrices(fm: MutableFrontmatter): void {
-  if (!Array.isArray(fm.matrices)) return
-  for (const raw of fm.matrices) {
-    const m = asRecord(raw)
-    if (!m) continue
-    if (m.params && typeof m.params === 'string' && !m.values) {
-      m.values = m.params.split(';').map((s) => s.trim())
-    }
-    if (m.widget && !m.widgetType) {
-      m.widgetType = m.widget
-      delete m.widget
-    }
-  }
-}
-
-/**
  * `level:` — tolerate a quoted integer (`level: "2"`); anything else passes
  * through unmodified. Coerce-only, never throws, never deletes the key,
  * never substitutes a default (design ADR-005).
@@ -196,12 +171,10 @@ function normalizeLevel(fm: MutableFrontmatter): void {
 
 const NORMALIZERS: Array<(fm: MutableFrontmatter) => void> = [
   normalizeParentSpec,
-  normalizeLegacyFieldNames,
   normalizeIncludes,
   normalizeProcedures,
   normalizeSkills,
   normalizeTopLevelAlias,
-  normalizeMatrices,
   normalizeLevel,
 ]
 

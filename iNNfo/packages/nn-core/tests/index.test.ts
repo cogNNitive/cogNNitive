@@ -1305,59 +1305,6 @@ target_concepts:: [${targetConcepts.join(', ')}]`
   })
 })
 
-describe('legacy params → values reader tolerance (4.5)', () => {
-  it('converts semicolon-delimited params to values array', () => {
-    const content = [
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 2',
-      'blueprint_version: "V_0-1-0"',
-      'title: "Legacy Test"',
-      'matrices:',
-      '  - name: "test matrix"',
-      '    source: "A"',
-      '    target: "B"',
-      '    params: "Red;Green;Blue"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Test]]',
-      '',
-    ].join('\n')
-
-    const parsed = parseKnowledge(content)
-    const matrix = parsed.frontmatter.matrices?.find((m) => m.name === 'test matrix')
-    expect(matrix).toBeDefined()
-    expect((matrix as any).values).toEqual(['Red', 'Green', 'Blue'])
-  })
-
-  it('keeps native values when both params and values present', () => {
-    const content = [
-      '---',
-      'spec_version: "V_0-2-0"',
-      'level: 2',
-      'blueprint_version: "V_0-1-0"',
-      'title: "Native Test"',
-      'matrices:',
-      '  - name: "test matrix"',
-      '    source: "A"',
-      '    target: "B"',
-      '    values: [Responsible, Accountable]',
-      '    params: "Red;Green;Blue"',
-      '---',
-      '',
-      '# NN index',
-      '* [[Test]]',
-      '',
-    ].join('\n')
-
-    const parsed = parseKnowledge(content)
-    const matrix = parsed.frontmatter.matrices?.find((m) => m.name === 'test matrix')
-    expect(matrix).toBeDefined()
-    expect((matrix as any).values).toEqual(['Responsible', 'Accountable'])
-  })
-})
-
 describe('element slug derivation (FR-002)', () => {
   it('derives slug from element name when slug field is absent', () => {
     const content = [
@@ -1860,7 +1807,7 @@ describe('FOLDER mode rejection (FR-007)', () => {
 // The frozen `specs/v0.2.1/**` snapshot this used to read from disk is deleted
 // by `spec-versioning` (R-SV-06) — old-grammar frontmatter-array snapshots don't
 // coexist with the new immutable `specs/` tree. This inline fixture preserves
-// the exact per-matrix `description`/`widget`/`values` declarations the
+// the exact per-matrix `description`/`widgetType`/`values` declarations the
 // business_V_0-2-1 patch introduced (see root CHANGELOG.md, "Business template
 // patch — business_V_0-2-1"), so the parser's handling of rich
 // matrix declarations keeps its regression coverage without depending on a
@@ -1868,7 +1815,7 @@ describe('FOLDER mode rejection (FR-007)', () => {
 describe('business template V_0-2-1 (patch)', () => {
   const content = [
     '---',
-    'specification_version: "V_0-2-1"',
+    'spec_version: "V_0-2-1"',
     'level: 2',
     'blueprint_version: "V_0-2-0"',
     'parent_spec:',
@@ -1879,13 +1826,13 @@ describe('business template V_0-2-1 (patch)', () => {
     '  - name: "Journey map"',
     '    source: "Journey"',
     '    target: "Emotions"',
-    '    widget: "set"',
+    '    widgetType: "set"',
     '    values: [Max, Very High, High, Slightly High, Neutral, Slightly Low, Low, Very Low, Min]',
     '    description: "Cross-tabulates Journey steps (rows) against Emotions (columns) to score the emotional intensity of each touchpoint."',
     '  - name: "Functions-Positions Matrix"',
     '    source: "Functions"',
     '    target: "Positions"',
-    '    widget: "boolean"',
+    '    widgetType: "boolean"',
     '    values: [Assumes]',
     '    description: "Boolean assignment of which Position assumes responsibility for each Function."',
     '---',
@@ -1896,11 +1843,11 @@ describe('business template V_0-2-1 (patch)', () => {
   const fm = parseFrontmatter(content)!
 
   it('declares V_0-2-1 with parent iNNfo_V_0-2-0', () => {
-    expect(fm.specification_version).toBe('V_0-2-1')
+    expect(fm.spec_version).toBe('V_0-2-1')
     expect(fm.parent_spec!.name).toBe('iNNfo_V_0-2-0')
   })
 
-  it('declares per-matrix description, widget and values', () => {
+  it('declares per-matrix description, widgetType and values', () => {
     const journey = fm.matrices!.find((m) => m.name === 'Journey map')
     expect(journey).toBeDefined()
     expect(journey!.description).toBeTruthy()
@@ -2021,7 +1968,7 @@ describe('matrix value-set validation (R-MM-08)', () => {
 })
 
 describe('matrix metadata serializer round-trip', () => {
-  it('preserves values, widget and description', () => {
+  it('preserves values, widgetType and description', () => {
     const content = [
       '---',
       'spec_version: "V_0-2-0"',
@@ -2032,7 +1979,7 @@ describe('matrix metadata serializer round-trip', () => {
       '  - name: "test matrix"',
       '    source: "A"',
       '    target: "B"',
-      '    widget: "set"',
+      '    widgetType: "set"',
       '    values: [Red, Green, Blue]',
       '    description: "A test matrix."',
       '---',
@@ -2050,18 +1997,18 @@ describe('matrix metadata serializer round-trip', () => {
     expect(m.widgetType).toBe('set')
     expect(m.values).toEqual(['Red', 'Green', 'Blue'])
     expect(m.description).toBe('A test matrix.')
-    expect(serialized).toContain('widget: "set"')
+    expect(serialized).toContain('widgetType: "set"')
     expect(serialized).toContain('values: [Red, Green, Blue]')
     expect(serialized).toContain('description: "A test matrix."')
   })
 
-  it('keeps legacy params when no values are declared', () => {
+  it('keeps params when no values are declared', () => {
     const content = [
       '---',
       'spec_version: "V_0-2-0"',
       'level: 2',
       'blueprint_version: "V_0-1-0"',
-      'title: "Round Trip Legacy"',
+      'title: "Round Trip Params"',
       'matrices:',
       '  - name: "test matrix"',
       '    source: "A"',
@@ -2077,7 +2024,8 @@ describe('matrix metadata serializer round-trip', () => {
     const parsed = parseKnowledge(content)
     const reparsed = parseKnowledge(serializeKnowledge(parsed))
     const m = reparsed.frontmatter.matrices!.find((x) => x.name === 'test matrix')!
-    expect(m.values).toEqual(['Low', 'Medium', 'High'])
+    expect(m.params).toBe('Low;Medium;High')
+    expect(m.values).toBeUndefined()
   })
 })
 

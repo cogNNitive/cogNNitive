@@ -96,7 +96,7 @@ describe('updateReferenceString unit tests', () => {
 
 describe('rename_element propagation in applyMutation', () => {
   const sampleModelMarkdown = `---
-specification_version: "V_0-3-0"
+spec_version: "V_0-3-0"
 level: 3
 knowledge_version: "V_1-0-0"
 title: "Test Model"
@@ -193,7 +193,7 @@ description:: Second task
     // display name. By the time the value is an address, that rewrite is the
     // defect: post-apply validation rejects it with ADDRESS_MALFORMED.
     const modelMarkdown = `---
-specification_version: "V_0-3-0"
+spec_version: "V_0-3-0"
 level: 3
 knowledge_version: "V_1-0-0"
 title: "Address Model"
@@ -303,7 +303,7 @@ description:: Unrelated task
 
   it('a relationship target that is an address survives the rename unchanged', () => {
     const modelMarkdown = `---
-specification_version: "V_0-3-0"
+spec_version: "V_0-3-0"
 level: 3
 knowledge_version: "V_1-0-0"
 title: "Relationship Model"
@@ -359,7 +359,7 @@ description:: Second task
 
   it('schema-aware rename: a plain slug-matching string field is NOT rewritten', () => {
     const modelMarkdown = `---
-specification_version: "V_0-3-0"
+spec_version: "V_0-3-0"
 level: 3
 knowledge_version: "V_1-0-0"
 title: "Cost Model"
@@ -409,7 +409,7 @@ parent_cost:: [[Cost]]
 
   it('rename targeted by SLUG rewrites references via the display name (D1 slug-targeting)', () => {
     const modelMarkdown = `---
-specification_version: "V_0-3-0"
+spec_version: "V_0-3-0"
 level: 3
 knowledge_version: "V_1-0-0"
 title: "Slug Rename Model"

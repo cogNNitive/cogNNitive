@@ -205,7 +205,7 @@ export function serializeKnowledge(model: ParsedKnowledge): string {
         } else if (m.params) {
           lines.push(`    params: ${q(m.params)}`)
         }
-        if (m.widgetType) lines.push(`    widget: ${q(m.widgetType)}`)
+        if (m.widgetType) lines.push(`    widgetType: ${q(m.widgetType)}`)
         if (m.description) lines.push(`    description: ${q(m.description)}`)
         if (m.label) lines.push(`    label: ${q(m.label)}`)
         if (m.min_color) lines.push(`    min_color: ${q(m.min_color)}`)

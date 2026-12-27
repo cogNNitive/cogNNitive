@@ -46,7 +46,7 @@ title: "Workspace Index"
 * [Main](./kNNowledge/Main_V_1-0-0_NN.md)
 `
     const MODEL = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: Template
@@ -65,7 +65,7 @@ title: "Main"
 sources:: [present.md#h]
 `
     const NODE_MODULE_MODEL = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: Template
