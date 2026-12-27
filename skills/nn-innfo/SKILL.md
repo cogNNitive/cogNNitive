@@ -145,11 +145,10 @@ This skill guides LLMs and agents in authoring, creating from scratch (wizard), 
 
 **Resolution, validation, and mutation are delegated to the `nn-mcp` server** — a deterministic engine wrapping `@cognnitive/nn-core`. The agent does NOT hand-resolve spec chains, hand-validate models, or guess syntax when the MCP is available. See §1 (MCP Operating Model) and §7 (Delegation Contract).
 
-> 🛡️ **Single Source of Truth & Zero Workspace Pollution**:
+> 🛡️ **Single Source of Truth**:
 > 1. The `iNNfo` repository is the **Single Source of Truth** for all apps and specs. Do NOT duplicate app files across repositories.
-> 2. When resolving apps/specs without MCP: if a git fallback clone is required, the agent MUST clone into the system temporary directory (`$env:TEMP/innfo_tmp` or `~/.agents/tmp/`), read the required file, and **immediately delete the temporary folder**. The agent MUST NEVER clone git repositories or leave checkouts inside the user's workspace directory.
-> 3. **Windows Network Resilience**: In Windows environments, do NOT execute bare `curl` in PowerShell (which aliases to `Invoke-WebRequest` and fails SSL handshakes). Use `curl.exe` explicitly, Node.js native fetch (`node -e "fetch(...)"`), or git archive.
-> 4. **Web GUI & Preview Integration**: When asked to preview a model or element in Web GUI environments, prefer generating structured Markdown cards that point to the domaiNN console (see section 12) or inline SVG diagrams instead of un-sanitizable `<iframe>` tags.
+> 2. **Windows Network Resilience**: In Windows environments, do NOT execute bare `curl` in PowerShell (which aliases to `Invoke-WebRequest` and fails SSL handshakes). Use `curl.exe` explicitly, Node.js native fetch (`node -e "fetch(...)"`), or git archive.
+> 3. **Web GUI & Preview Integration**: When asked to preview a model or element in Web GUI environments, prefer generating structured Markdown cards that point to the domaiNN console (see section 12) or inline SVG diagrams instead of un-sanitizable `<iframe>` tags.
 
 ---
 
@@ -964,26 +963,7 @@ Surgical work (few elements of one concept) MUST read bounded slices through exi
 12. **Dynamic Quick Actions:** Only list procedure shortcuts in next steps if the model contains declared procedures.
 13. **Free-form Tags (`tags::`)**: When the Level 2 app declares a Field named `tags`, any Element or Concept may carry `tags:: [tag1, tag2]` for free-form categorization without a Marker Definition. Multi-value syntax requires brackets `[...]`. Agents use this Field to filter and scope actions (console token `tags:<x>`).
 14. **Step 0 Schema Integrity Gate (MANDATORY)**: Always verify that `parent_spec` resolves cleanly before diagnosing or repairing child element fields, matrices, or references. If unresolved, halt and resolve schema reachability first.
-15. **Mechanical Linting & BOM Encoding Sanitization**: Always enforce UTF-8 without BOM (`\uFEFF`), detect and disambiguate heading/slug collisions, and enforce clean frontmatter.
-
----
-
-## Mechanical Linting & Upgrade Playbook
-
-Deterministic instructions for identifying and mechanically repairing legacy syntax, corrupted encodings, and obsolete structural patterns:
-
-1. **BOM Encoding Sanitization**:
-   - Detect files containing UTF-8 Byte Order Marks (`\uFEFF` / `0xFEFF`).
-   - Strip leading BOM characters upon reading and saving, strictly enforcing UTF-8 without BOM.
-2. **Obsolete Level 3 `# NN index` Removal**:
-   - The `# NN index` heading is reserved exclusively for workspace manifest documents (`domaiNN_NN.md` / `index.md`) and Level 2 templates, NOT Level 3 domain data models (`kNNowledge/*_NN.md`).
-   - When linting or refactoring Level 3 models, remove any root `# NN index` navigation blocks. Navigation in Level 3 models is derived dynamically from Concept headings (`# NN <Concept>`) and Element headings (`## NN <Concept>: <Element>`).
-3. **Heading and Slug Collision Detection**:
-   - Detect duplicate `## NN <Concept>: <Element>` headings within a model file that yield identical slugs (e.g. `## NN Person: Alice` and another `## NN Person: Alice`).
-   - Prompt the user for disambiguation or rename duplicate elements deterministically using `nn-mcp_apply_change` (`rename_element`).
-4. **Frontmatter Standardization**:
-   - Ensure Level 3 frontmatter contains only valid metadata: `knowledge_version`, `parent_spec: { name, url }`, `title`, and optional workspace/lineage tags.
-   - Remove forbidden legacy frontmatter structures such as `concepts: []` or `fields: []` embedded in YAML frontmatter.
+15. **Mechanical Linting & BOM Encoding Sanitization**: Always enforce UTF-8 without BOM (`\uFEFF`), detect and disambiguate heading/slug collisions, and act on validator diagnostics for frontmatter and index problems.
 
 ---
 

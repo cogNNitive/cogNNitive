@@ -201,6 +201,6 @@ Rule of thumb: a failure the script reports with a code (`CONSENT_REQUIRED`, `EX
 2. **Verified backup**: An out-of-tree backup with a SHA-256 manifest must exist before the first write of Blueprint Lineage Reconciliation.
 3. **Never half-update**: a failure the script catches is rolled back in memory; every other failure is restored from the backup by hand (see *What the CLI does not guarantee*).
 4. **Zero workspace pollution**: All temporary checkouts and backups stay outside the working tree.
-5. **No in-place migration**: An old domain is imported as a Source into a new domain; nothing rewrites or deletes user data.
+5. **No in-place domain migration**: An old or broken domain is imported as a Source into a new domain, and its directory is never modified. The only in-place rewrites are the consent-gated ones above (slug freezing, procedure calls, procedure branches, step headings) and Blueprint Lineage Reconciliation.
 6. **No retired paths here**: This skill never names retired layouts or keys. Legacy detail lives in the procedure `upgrade_and_migrate_legacy_workspace_procedures_NN.md`; keep it that way.
 7. **Never strip unrecognised data**: an undeclared property is reported, never removed; it is the signal that routes the unit to repin or re-derive.
