@@ -69,9 +69,6 @@ export {
   getBlueprint,
   getFormatSpec,
   SpecResolutionError,
-  resolveBlueprintPath,
-  getBlueprintSearchPaths,
-  UnresolvedBlueprintError,
   BlueprintNotHydratedError,
   AncestorSpecNotCarriedError,
   resolveBlueprintPackage,
@@ -79,10 +76,8 @@ export {
   isVersionDirName,
   parseSpecName,
   findSpecInPackageDir,
-  findLocalSpec,
-  versionFromFrontmatter,
 } from './resolver.js'
-export type { SpecResolver, MultiStoreResolverOptions, SpecBlueprintLocation } from './resolver.js'
+export type { SpecResolver } from './resolver.js'
 
 export {
   validateKnowledge,

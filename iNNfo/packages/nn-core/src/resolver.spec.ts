@@ -3,9 +3,6 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
 import {
-  resolveBlueprintPath,
-  getBlueprintSearchPaths,
-  UnresolvedBlueprintError,
   validateKnowledge,
   parseKnowledge,
   resolveBlueprintSchema,
@@ -13,79 +10,8 @@ import {
 } from './index.js'
 import type { SpecDocument } from './types/index.js'
 
-describe('Multi-Store Template Resolver (nn-core)', () => {
-  let tmpDir: string
-  let workspaceDir: string
-  let globalDir: string
-
-  beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'innfo-resolver-test-'))
-    workspaceDir = path.join(tmpDir, 'workspace')
-    globalDir = path.join(tmpDir, 'global_templates')
-
-    fs.mkdirSync(path.join(workspaceDir, 'specs', 'bluepriNNts'), { recursive: true })
-    fs.mkdirSync(globalDir, { recursive: true })
-  })
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true })
-  })
-
-  it('resolves workspace-local template first (Precedence 1)', async () => {
-    const tmplName = 'test_spec_NN'
-    fs.writeFileSync(
-      path.join(workspaceDir, 'specs', 'bluepriNNts', `${tmplName}.md`),
-      '# NN concept: Local',
-    )
-    fs.writeFileSync(path.join(globalDir, `${tmplName}.md`), '# NN concept: Global')
-
-    const loc = await resolveBlueprintPath(tmplName, {
-      workspaceDir,
-      globalBlueprintsDir: globalDir,
-    })
-    expect(loc).not.toBeNull()
-    expect(loc?.source).toBe('workspace')
-    expect(loc?.filePath).toBe(path.join(workspaceDir, 'specs', 'bluepriNNts', `${tmplName}.md`))
-  })
-
-  it('falls back to global templates when missing in workspace (Precedence 2)', async () => {
-    const tmplName = 'global_only_spec'
-    fs.writeFileSync(path.join(globalDir, `${tmplName}.md`), '# NN concept: Global')
-
-    const loc = await resolveBlueprintPath(tmplName, {
-      workspaceDir,
-      globalBlueprintsDir: globalDir,
-    })
-    expect(loc).not.toBeNull()
-    expect(loc?.source).toBe('global')
-    expect(loc?.filePath).toBe(path.join(globalDir, `${tmplName}.md`))
-  })
-
-  it('returns null and reports every searched tier when the template is missing everywhere', async () => {
-    const missingName = 'non_existent_spec'
-    const opts = { workspaceDir, globalBlueprintsDir: globalDir }
-
-    const loc = await resolveBlueprintPath(missingName, opts)
-    expect(loc).toBeNull()
-
-    // The diagnostics must list the real precedence list, not an approximation:
-    // every tier resolveBlueprintPath walks has to appear in the searched paths.
-    const checkedPaths = await getBlueprintSearchPaths(missingName, opts)
-    expect(checkedPaths).toContain(
-      path.join(workspaceDir, 'specs', 'bluepriNNts', `${missingName}.md`),
-    )
-    expect(checkedPaths).toContain(path.join(workspaceDir, `${missingName}.md`))
-    expect(checkedPaths).toContain(path.join(workspaceDir, 'specs', `${missingName}.md`))
-    expect(checkedPaths).toContain(path.join(globalDir, `${missingName}.md`))
-
-    const err = new UnresolvedBlueprintError(missingName, checkedPaths)
-    expect(err.name).toBe('UnresolvedBlueprintError')
-    expect(err.message).toContain('Unresolved template "non_existent_spec"')
-    expect(err.message).toContain('searched:')
-    expect(err.checkedPaths).toEqual(checkedPaths)
-  })
-
-  it('validates model concepts against resolved Level 2 spec template from skill store', () => {
+describe('Level 2 spec validation (nn-core)', () => {
+  it('validates model concepts against resolved Level 2 spec template', () => {
     const tmplContent = `---
 spec_version: V_1-0-0
 spec_level: 2
