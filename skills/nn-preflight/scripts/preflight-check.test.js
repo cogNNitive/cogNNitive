@@ -3163,6 +3163,17 @@ agent-bootstrap:
       assert.ok(workBlocker && workBlocker.status === 'blocker')
       assert.ok(workBlocker.detail.includes('--procedure-steps'))
       assert.strictEqual(res.summary.legacyBlockers, 2)
+      const installed = 'node ~/.agents/skills/nn-update/scripts/migrate-domain.js'
+      assert.ok(execBlocker.detail.includes(installed) && workBlocker.detail.includes(installed))
+
+      // A leftover specs/bluepriNNts/executions/ folder alone needs no migration.
+      fs.rmSync(path.join(tmpDir, 'executions'), { recursive: true })
+      fs.mkdirSync(path.join(tmpDir, 'specs', 'bluepriNNts', 'executions'), { recursive: true })
+      const specOnly = auditDomain(tmpDir, { blueprintsDir }).items.find(
+        (i) => i.code === 'LEGACY_EXECUTIONS_DOMAIN',
+      )
+      assert.ok(specOnly.detail.includes('hydrate_blueprint blueprint_name=runs'), specOnly.detail)
+      assert.ok(!specOnly.detail.includes('migrate-domain.js'), specOnly.detail)
       console.log('✔ auditDomain flags legacy executions/ and NN Work: procedures as blockers')
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })

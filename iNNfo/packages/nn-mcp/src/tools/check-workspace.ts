@@ -43,6 +43,10 @@ import {
   findRetiredModelFields,
   type ProvenanceReport,
   type ReferenceDiagnostic,
+  IMPORT_AS_SOURCE_COMMAND,
+  legacyExecutionsDetail,
+  legacyExecutionsPaths,
+  migrateDomainCommand,
 } from '@cognnitive/nn-core'
 import type { SpecCache } from '@cognnitive/nn-core'
 import { checkDomainProvenance } from './provenance-strict.js'
@@ -53,7 +57,6 @@ import {
   domainLayoutDiagnostics,
   type NodeDomainIndex,
 } from './domain-index.js'
-import { hasLegacyExecutionsDomain, legacyExecutionsDetail } from './procedure-state.js'
 import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
 import { deriveNameFromUrl } from './spec.js'
 import {
@@ -695,12 +698,8 @@ async function legacyDomainDiagnostics(
   models: ReadonlyArray<{ path: string }>,
 ): Promise<LayoutDiagnostic[]> {
   const diagnostics: LayoutDiagnostic[] = []
-  const legacyPaths: string[] = []
-  if (existsSync(join(rootDir, 'executions'))) legacyPaths.push('executions')
-  if (existsSync(join(rootDir, 'specs', 'bluepriNNts', 'executions'))) {
-    legacyPaths.push('specs/bluepriNNts/executions')
-  }
-  if (hasLegacyExecutionsDomain(rootDir) && legacyPaths.length > 0) {
+  const legacyPaths = legacyExecutionsPaths(rootDir)
+  if (legacyPaths.length > 0) {
     diagnostics.push({
       code: 'LEGACY_EXECUTIONS_DOMAIN',
       severity: 'error',
@@ -783,8 +782,7 @@ async function legacyDomainDiagnostics(
     diagnostics.push({
       code: 'LEGACY_WORK_STEP',
       severity: 'error',
-      message:
-        'LEGACY_WORK_STEP: Procedure document(s) use retired "NN Work:" steps instead of "NN Step:". For standalone procedures with no run history, run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps --apply`. For domains with run history, run `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>`.',
+      message: `LEGACY_WORK_STEP: Procedure document(s) use retired "NN Work:" steps instead of "NN Step:". For standalone procedures with no run history, run \`${migrateDomainCommand('--procedure-steps --apply')}\`. For domains with run history, run \`${IMPORT_AS_SOURCE_COMMAND}\`.`,
       paths: workProcedurePaths,
     })
   }

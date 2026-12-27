@@ -1,3 +1,4 @@
+import { IMPORT_AS_SOURCE_COMMAND, migrateDomainCommand } from '../legacy/migrate-command.js'
 import type { ElementNode, ParsedKnowledge } from '../types/index.js'
 import type {
   ArtifactKind,
@@ -94,8 +95,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     diagnostics.push({
       code: 'LEGACY_WORK_STEP',
       severity: 'error',
-      detail:
-        'Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run `migrate-domain.js --procedure-steps` for standalone procedures with no run history, or `migrate-domain.js --import-as-source` for domains with run history).',
+      detail: `Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run \`${migrateDomainCommand('--procedure-steps --apply')}\` for standalone procedures with no run history, or \`${IMPORT_AS_SOURCE_COMMAND}\` for domains with run history).`,
     })
   }
 
@@ -760,7 +760,7 @@ function conditionRemoved(
     code: 'CONDITION_REMOVED',
     severity: 'error',
     step: slug,
-    detail: `Step "${slug}" has "condition:: ${text}", and procedures no longer have a condition field. ${hint} \`migrate-domain.js --procedure-branches --apply\` (nn-update) rewrites outcome guards for a whole domaiNN.`,
+    detail: `Step "${slug}" has "condition:: ${text}", and procedures no longer have a condition field. ${hint} \`${migrateDomainCommand('--procedure-branches --apply')}\` (nn-update) rewrites outcome guards for a whole domaiNN.`,
   }
 }
 

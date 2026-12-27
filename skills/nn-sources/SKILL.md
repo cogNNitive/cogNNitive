@@ -534,7 +534,7 @@ When a user requests to remove, delete, or unlink a source completely from the w
 Domains created before cognitivize-in-place used a mirrored normalized tree and a snapshot archive under `sources/`, plus separate `original` and `export` folders (and a root `export/` folder for deliverables). The runtime of this skill never reads or writes those folders. Such a domain is not migrated in place. Create a new domain and import the old one as a Source with `nn-update`:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir "<old-domain>" --import-as-source --new-domain-dir "<new-domain>"
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir "<old-domain>" --import-as-source --new-domain-dir "<new-domain>"
 ```
 
 - The old tree is copied byte-identically under the new domain's `sources/`; the old directory is never modified, and nothing the user wrote is deleted.
