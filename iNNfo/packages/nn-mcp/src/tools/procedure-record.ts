@@ -23,13 +23,13 @@ import {
   legacyExecutionsDetail,
 } from '@cognnitive/nn-core'
 import type { ChangeItem, RunState, StepRow } from '@cognnitive/nn-core'
-import { applyChange } from './apply-change.js'
-import { writeProposedChangeset } from './propose-changeset.js'
-import { findKnowledgeFile } from './spec.js'
-import { isInsideRoot } from './path-guard.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
+import { writeProposedChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
+import { findKnowledgeFile } from '@cognnitive/nn-core/engine/spec'
+import { isInsideRoot } from '@cognnitive/nn-core/engine/path-guard'
 import { artifactRowChange, stageOutputs, writeOutputs } from './run-outputs.js'
 import { artifactFileRev, artifactPathCandidate, resolveArtifactPath } from './artifact-path.js'
-import { loadDeclarations } from './domain-index.js'
+import { loadDeclarations } from '@cognnitive/nn-core/engine/domain-index'
 import {
   calledRunDetailsOf,
   calledRunsOf,

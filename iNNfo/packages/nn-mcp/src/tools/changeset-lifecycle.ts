@@ -9,18 +9,21 @@ import {
   isNNName,
   type ChangesetDocument,
 } from '@cognnitive/nn-core'
-import { isInsideRoot } from './path-guard.js'
+import { isInsideRoot } from '@cognnitive/nn-core/engine/path-guard'
 import {
   proposeChangeset,
   type ProposeChangesetArgs,
   type ProposalError,
-} from './propose-changeset.js'
+} from '@cognnitive/nn-core/engine/propose-changeset'
 import {
   noteSynchronousRegeneration,
   settleRecordedFailure,
   workerIsLive,
 } from './console-refresh.js'
-import { regenerateConsole, type RegenerateOptions } from './console-regeneration.js'
+import {
+  regenerateConsole,
+  type RegenerateOptions,
+} from '@cognnitive/nn-core/engine/console-regeneration'
 
 const RETRACTABLE_STATUSES = new Set(['proposed', 'conflict'])
 

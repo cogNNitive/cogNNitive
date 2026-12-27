@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
-import { isInsideRoot } from './path-guard.js'
+import { isInsideRoot } from '@cognnitive/nn-core/engine/path-guard'
 import {
   parseKnowledgeQuery,
   runQuery,
   type FileSnapshot,
   type QueryResult,
 } from '@cognnitive/nn-core'
-import { buildNodeDomainIndex } from './domain-index.js'
+import { buildNodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
 
 /** Hard cap on returned URIs; beyond it the tool reports `truncated: true`. */
 export const QUERY_RESULT_CAP = 100

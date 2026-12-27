@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
-import { applyChange } from '../src/tools/apply-change.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 import { checkDomain } from '../src/tools/check-workspace.js'
 
 const root = join(import.meta.dirname!, '..', 'temp-test-provenance-procedures')

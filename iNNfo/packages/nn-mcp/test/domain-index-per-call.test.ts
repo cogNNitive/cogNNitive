@@ -43,8 +43,8 @@ vi.mock('@cognnitive/nn-core', async (importOriginal) => {
   }
 })
 
-const { findKnowledgeFile } = await import('../src/tools/spec.js')
-const { syncWorkspaceManifest } = await import('../src/tools/workspace-sync.js')
+const { findKnowledgeFile } = await import('@cognnitive/nn-core/engine/spec')
+const { syncWorkspaceManifest } = await import('@cognnitive/nn-core/engine/workspace-sync')
 const { procedureStart } = await import('../src/tools/procedure-record.js')
 const { procedurePending } = await import('../src/tools/procedure-pending.js')
 const { checkWorkspace } = await import('../src/tools/check-workspace.js')

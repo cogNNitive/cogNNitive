@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { initDomain } from '../src/tools/init-domain.js'
 import { checkDomain } from '../src/tools/check-workspace.js'
-import { validateKnowledge } from '../src/tools/validate.js'
+import { validateKnowledge } from '@cognnitive/nn-core/engine/validate'
 import { installCoreBlueprints } from './helpers/core-blueprints'
 
 // Contract: openspec/changes/self-contained-domain/specs/blueprint-resolution/spec.md,

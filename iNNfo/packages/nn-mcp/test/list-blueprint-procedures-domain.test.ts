@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { listBlueprintProcedures } from '../src/tools/spec.js'
+import { listBlueprintProcedures } from '@cognnitive/nn-core/engine/spec'
 
 /**
  * `list_blueprint_procedures` lists the procedures of a bluepriNNt; the procedures a domaiNN

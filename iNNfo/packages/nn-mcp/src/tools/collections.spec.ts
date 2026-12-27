@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { queryUnits } from './query-units'
-import { listKnowledge } from './list-read'
+import { listKnowledge } from '@cognnitive/nn-core/engine/list-read'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
 
 /**

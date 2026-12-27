@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { defaultCacheDir } from '../src/tools/resolver-node'
+import { defaultCacheDir } from '@cognnitive/nn-core/engine/resolver-node'
 
 // Measured 2026-12-01: suites that wrote ancestor stubs as local files (and set no
 // INNFO_CACHE_DIR) had the resolver copy them into the machine's shared

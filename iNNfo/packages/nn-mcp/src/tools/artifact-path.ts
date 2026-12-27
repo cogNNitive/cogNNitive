@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
+import { isInsideRoot, isSafeRelativeId } from '@cognnitive/nn-core/engine/path-guard'
 import { fail, slotValuesOf, substitute } from './procedure-state.js'
 import type { FoldedRun, ToolError } from './procedure-state.js'
 

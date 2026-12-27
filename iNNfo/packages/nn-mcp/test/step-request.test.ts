@@ -65,8 +65,8 @@ const startReview = () =>
  * run model. It uses `apply_change` through a proposal, so nothing here is the runner.
  */
 async function requestRow(id: string, fields: Record<string, string | number>): Promise<void> {
-  const { writeProposedChangeset } = await import('../src/tools/propose-changeset.js')
-  const { applyChange } = await import('../src/tools/apply-change.js')
+  const { writeProposedChangeset } = await import('@cognnitive/nn-core/engine/propose-changeset')
+  const { applyChange } = await import('@cognnitive/nn-core/engine/apply-change')
   // The test speaks the runner's vocabulary (`value`, `outcome`); the concept stores them as
   // `requested_value` and `requested_outcome` so an action's own field names stay free.
   const { value, outcome, ...rest } = fields

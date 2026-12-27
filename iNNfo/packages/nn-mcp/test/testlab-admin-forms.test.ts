@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { procedureStart, procedureRecord } from '../src/tools/procedure-record.js'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { validateProcedure } from '../src/tools/validate-procedure.js'
-import { applyChange } from '../src/tools/apply-change.js'
-import { writeProposedChangeset } from '../src/tools/propose-changeset.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
+import { writeProposedChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
 
 /**
  * The TestLab administrative scenarios ask a person for facts, so their steps declare the form

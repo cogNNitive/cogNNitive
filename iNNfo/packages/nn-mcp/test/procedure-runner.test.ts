@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { loadProcedure, procedureState } from '../src/tools/procedure-state.js'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
 import { procedurePending } from '../src/tools/procedure-pending.js'
-import { validateProposal } from '../src/tools/propose-changeset.js'
+import { validateProposal } from '@cognnitive/nn-core/engine/propose-changeset'
 import { crashProbe } from '@cognnitive/nn-core'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
@@ -1382,8 +1382,8 @@ describe('private run outputs', SLOW, () => {
 
   /** A Step Request row written the way the console's draft lands: one add_element, no runner write. */
   async function requestRow(id: string, fields: Record<string, string | number>): Promise<void> {
-    const { applyChange } = await import('../src/tools/apply-change.js')
-    const { writeProposedChangeset } = await import('../src/tools/propose-changeset.js')
+    const { applyChange } = await import('@cognnitive/nn-core/engine/apply-change')
+    const { writeProposedChangeset } = await import('@cognnitive/nn-core/engine/propose-changeset')
     const written = await writeProposedChangeset(root, {
       changes: [
         {

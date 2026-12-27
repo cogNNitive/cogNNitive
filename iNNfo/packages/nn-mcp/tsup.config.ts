@@ -26,7 +26,7 @@ const inlineCoreFromSource: Plugin = {
   name: 'nn-core-from-source',
   setup(build) {
     build.onResolve({ filter: /^@cognnitive\/nn-core$/ }, () => ({ path: NN_CORE_SOURCE_ENTRY }))
-    // The engine modules that moved here from nn-mcp are reached through thin wrappers.
+    // The changeset engine modules are reached through the `engine/*` subpath.
     build.onResolve({ filter: /^@cognnitive\/nn-core\/engine\/.+$/ }, (args) => ({
       path: resolve(
         NN_CORE_SOURCE_DIR,

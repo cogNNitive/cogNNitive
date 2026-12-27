@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { procedureStart } from '../src/tools/procedure-record.js'
-import { applyChange } from '../src/tools/apply-change.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 
 /**
  * The TestLab administrative scenarios must be runnable as shipped: runnable procedures live in

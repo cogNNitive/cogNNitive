@@ -3,8 +3,8 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
-import { writeProposedChangeset } from '../src/tools/propose-changeset.js'
-import { applyChange } from '../src/tools/apply-change.js'
+import { writeProposedChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**

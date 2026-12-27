@@ -1,7 +1,7 @@
 import { hasLegacyExecutionsDomain, legacyExecutionsDetail } from '@cognnitive/nn-core'
 import { fail, foldStoredRun, readRun } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
-import { buildNodeDomainIndex } from './domain-index.js'
+import { buildNodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
 import type { StepRequestRow } from '@cognnitive/nn-core'
 
 /**

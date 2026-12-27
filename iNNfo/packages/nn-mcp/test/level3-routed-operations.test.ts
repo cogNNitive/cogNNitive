@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { parseKnowledge, parseChangeset } from '@cognnitive/nn-core'
-import { applyChange } from '../src/tools/apply-change.js'
-import { proposeChangeset } from '../src/tools/propose-changeset.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
+import { proposeChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
 import { resolvedFacts } from './helpers/resolved-facts'
 
 const root = join(import.meta.dirname!, '..', 'temp-test-l3-routed')

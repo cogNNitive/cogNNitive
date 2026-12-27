@@ -6,10 +6,10 @@ import {
   procedureGraph,
   type GraphDiagnostic,
 } from '@cognnitive/nn-core'
-import { isInsideRoot } from './path-guard.js'
-import { findKnowledgeFile } from './spec.js'
+import { isInsideRoot } from '@cognnitive/nn-core/engine/path-guard'
+import { findKnowledgeFile } from '@cognnitive/nn-core/engine/spec'
 import { resolveQualifiedCall, splitQualifiedCall } from './procedure-state.js'
-import { validateKnowledge } from './validate.js'
+import { validateKnowledge } from '@cognnitive/nn-core/engine/validate'
 
 export interface ValidateProcedureInput {
   id?: string

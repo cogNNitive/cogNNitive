@@ -8,7 +8,7 @@ import {
   type RejectReason,
   type NormalizerAdapter,
 } from '@cognnitive/nn-core'
-import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
+import { isInsideRoot, isSafeRelativeId } from '@cognnitive/nn-core/engine/path-guard'
 
 export type CognitivizeToolResult =
   | { status: 'written' | 'refreshed' | 'unchanged'; sidecar: string; sha256: string }
