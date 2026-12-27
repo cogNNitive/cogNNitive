@@ -17,6 +17,8 @@ export interface ProcedureStep {
   fills: StepFill[]
   /** The question a decision step asks; its answer is the `outcome`. */
   decision?: string
+  /** The step's own prose: what a person or agent does here and what each answer means. */
+  instructions?: string
   command?: string
   /**
    * The procedure this step runs as a sub-procedure: the slug of the called document's

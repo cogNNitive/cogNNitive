@@ -40351,6 +40351,7 @@ function procedureGraph(model) {
       edges: [],
       fills: fillsOf2(n.fields["fills"], toArtifact).fills,
       decision: str2(n.fields["decision"]),
+      ...n.description?.trim() ? { instructions: n.description.trim() } : {},
       command: str2(n.fields["command"]),
       call: str2(n.fields["call"]),
       ...exitCodesOf(n.fields["exit_codes"]) ? { exitCodes: exitCodesOf(n.fields["exit_codes"]) } : {},

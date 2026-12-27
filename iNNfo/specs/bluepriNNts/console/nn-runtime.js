@@ -16680,7 +16680,9 @@
     if (clip && typeof clip.writeText === 'function') {
       return clip.writeText(text).then(
         function () {
-          announce('Copied the changeset to the clipboard.')
+          announce(
+            'Copied. Now paste it into your AI agent chat; reload this console after the agent confirms.',
+          )
           return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
         },
         function () {
@@ -18769,6 +18771,8 @@
         // says why on the field, instead of closing on a copy the agent would refuse.
         var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
         if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
+          // The name field lives on the Copy tab: show it, or the press looks ignored.
+          selectExportTab('send')
           showReviewerRequired(modal, identifierInput)
           return
         }
