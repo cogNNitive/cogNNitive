@@ -188,7 +188,7 @@ The most common wrong claim is "nothing uses this". Prove it three ways before w
 3. no **published** artifact and no **recorded citation** depends on the form (this is the
    hard case; citations inside variations are evidence, not content).
 
-Keep-list is a valid outcome. `code-audit-2026-11-28.md` L7 kept five items because live
+Keep-list is a valid outcome. A past code audit kept five items because live
 consumers existed. A report that deletes nothing but proves five things must stay is a
 success, not a failure.
 

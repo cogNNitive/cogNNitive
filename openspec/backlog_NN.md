@@ -13,8 +13,6 @@ Open ideas: one line, no scoring, no analysis. Triage turns an idea into an Item
 An idea whose reopening condition is already written down is a decision, not an idea; those are
 listed in the comment block after the open ideas and are not waiting for anyone.
 
-<!-- Review: openspec/analysis/2026-12-13-backlog-review.md -->
-
 ## NN Idea: Procedure and Artifact `caption` and `code` to make procedure and artifact runs readable - a Mustache `caption` (same engine as template rendering) over run context (run id, procedure short_name and code, caller procedure code and step, slots), default the short_name, open question whether to freeze it in the run header at start or derive it at read time; plus a mandatory 2-5 character uppercase `code` (unique per package, a cross-package clash is a warning, about 40 shipped procedures to migrate); touches the procedures and runs specs and the console
 captured:: 2026-12-19
 
@@ -99,7 +97,7 @@ reopens_when:: a consumer exists.
 
 ## NN Idea: Console builder d22 - avoid repeated full HTML renders in the export size degradation
 captured:: 2026-11-14
-reopens_when:: heap and time are measured on a near-100 MB domain. See decision D22 in openspec/analysis/2026-11-14-console-builder-review.
+reopens_when:: heap and time are measured on a near-100 MB domain. See decision D22 of the 2026-11-14 console builder review (git history).
 
 ## NN Idea: Console builder d23 - bounded retry on EPERM, EBUSY and EACCES for the atomic rename in writeConsole
 captured:: 2026-11-14
@@ -115,7 +113,7 @@ reopens_when:: a host that renders A2UI natively exists, the descriptor round-tr
 
 ## NN Idea: Wrap the console single-view export as an MCP App
 captured:: 2026-11-27
-reopens_when:: openspec/changes/console-save-in-place and the import_console requirement in procedure-runner-ux have landed AND the round trip still costs the person work. export-console.mjs --view <id> already emits a self-contained HTML of one custom view, close to what MCP Apps want (ui:// resource, sandboxed iframe, JSON-RPC over postMessage), and it would remove the copy-paste of drafts to the agent. Blocked also by host support (Claude Code, Codex CLI and Gemini CLI do not render MCP Apps) and by reconciling the console embedded CSP hashes with _meta.ui.csp.
+reopens_when:: the console-save-in-place change and the import_console requirement in procedure-runner-ux have landed AND the round trip still costs the person work. export-console.mjs --view <id> already emits a self-contained HTML of one custom view, close to what MCP Apps want (ui:// resource, sandboxed iframe, JSON-RPC over postMessage), and it would remove the copy-paste of drafts to the agent. Blocked also by host support (Claude Code, Codex CLI and Gemini CLI do not render MCP Apps) and by reconciling the console embedded CSP hashes with _meta.ui.csp.
 
 ## NN Idea: Draft intake validation and an actor stamp
 captured:: 2026-11-27

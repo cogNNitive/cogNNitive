@@ -41,7 +41,7 @@ When loaded, print as the very first line, once per conversation:
 
 | Register | Where | Holds |
 |----------|-------|-------|
-| **Changes** | `openspec/changes/` (excluding `archive/`) | Heavy-lane work with a proposal |
+| **Changes** | `openspec/changes/` | Heavy-lane work with a proposal |
 | **Issues** | The owning repo's GitHub tracker | Defects and work scoped to core, a package, or a domaiNN |
 | **Backlog** | `openspec/backlog_NN.md` | Ideas and triaged items not yet started |
 

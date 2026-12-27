@@ -131,11 +131,10 @@ Before calling anything idle, inventory the pending queue in the same batch as t
 
 ```powershell
 gh issue list --state open --limit 50 --json number,title,labels
-git ls-tree --name-only origin/main -- openspec/changes/   # unarchived delta specs
+git ls-tree --name-only origin/main -- openspec/changes/   # delta specs not yet landed
 ```
 
-GitHub Issues is the primary pending queue (legacy `odd/tasks/*.md` rows were migrated
-there; check `odd/tasks/` only when verifying an old reference). Verify each open item
+GitHub Issues is the primary pending queue. Verify each open item
 against `origin/main` before dispatching, because blockers and trackers rot fast.
 
 Order follows the queue, not the mess. Cleanup, branch deletion, a release with nothing
@@ -486,7 +485,7 @@ record, do not settle the thread. Queue it an instruction to commit exactly thos
 push and open a PR, which the orchestrator then merges. Settle it after the merge.
 
 **A merged PR is not evidence that the work is there.** Measured 2026-11-29:
-`odd/tasks/code-audit-2026-11-28.md` still read `- [ ] T3 ... PR #1040, open, head
+a task tracker file still read `- [ ] T3 ... PR #1040, open, head
 65a2ea96` after #1040 had merged as `bfbc4b19`. The line was written before the merge and
 nothing rewrote it. A settle that trusted that tracker would have kept a finished thread
 open; the mirror case — a tracker claiming done over work that never landed — closes a

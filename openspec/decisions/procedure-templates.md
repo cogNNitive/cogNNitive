@@ -2,7 +2,7 @@
 
 Date: 2026-12-12
 Status: accepted (validated by Claude and GPT-6.1 Terra, review round 4 «Sin bloqueantes»)
-Spec: `openspec/changes/procedure-templates/specs/procedure-templates/spec.md`
+Spec: the `procedure-templates` delta spec (git history)
 
 Nothing is implemented yet. Four review rounds (R1–R9, S1–S11, T1–T2) and fourteen maintainer
 decisions (M1–M14, grill-me) are recorded here; §11 and §12 supersede the body where they differ.

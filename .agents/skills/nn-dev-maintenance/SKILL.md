@@ -25,7 +25,7 @@ It owns only what no other skill does:
 - the **session plan**: which analysis sessions, which model, how many at once (§6);
 - the **trash protocol**: deletions the hooks block (§5);
 - the **decision walk**: open decisions, in blocking order (§9);
-- the **pass report**: `odd/reports/<date>-maintenance.md` (§10).
+- the **pass report**: a GitHub issue titled `Maintenance <date>: pass report` (§10).
 
 ## 2. Two modes
 
@@ -43,7 +43,8 @@ last pass.
 
 ## 3. Phase 0: plan and anchor
 
-1. Read the newest `odd/reports/*-maintenance.md` on `origin/main`. Its date is the
+1. Read the newest pass report issue
+   (`gh issue list --state all --search "\"pass report\" in:title"`). Its date is the
    **anchor**: the AgentView window, the refactor window and "what changed" all start
    there. With no previous report, use 10 days for AgentView and 15 for the refactor
    review.
@@ -51,7 +52,7 @@ last pass.
    the model per session and what needs the maintainer. Ask the questions that change the
    plan **before** starting, all at once:
    - repo paths that are not obvious;
-   - where reports go (default: in the repo, through a PR);
+   - where reports go (default: GitHub issues, §7);
    - whether the maintainer will be away (then deletions go to trash, §5);
    - **whether historical runs and test data in the domaiNNs matter**. Asking late cost a
      whole session in the 2026-12-18 pass.
@@ -119,16 +120,17 @@ the briefs in `references/briefs.md`. At most **3 at once**: the 2026-12-18 pass
 
 | Session | Owner skill | Model | Output |
 |---|---|---|---|
-| AgentView sweep since the anchor: approved but unbuilt work, live issues nobody reported | `nn-dev-integration` (AgentView contract) | Sonnet | `odd/reports/<date>-agentview-pending.md` |
-| Coherence and refactor review since the anchor | `nn-dev-reduce-technical-debt` | Opus, high effort | `odd/reports/<date>-refactor-opportunities.md` |
+| AgentView sweep since the anchor: approved but unbuilt work, live issues nobody reported | `nn-dev-integration` (AgentView contract) | Sonnet | issue `Maintenance <date>: AgentView pending` |
+| Coherence and refactor review since the anchor | `nn-dev-reduce-technical-debt` | Opus, high effort | issue `Maintenance <date>: refactor opportunities` |
 | Real-user update and `nn update` of the N most recently changed domaiNNs | `nn`, `nn-update`, `nn-dev-domain-verify` | Sonnet | PR in the domaiNN repo plus an installation verdict |
-| Backlog state (after the two reports merge) | `nn-dev-backlog`, `nn-dev-issue-tracking` | Sonnet | issues plus `odd/reports/<date>-backlog-state.md` |
+| Backlog state (after the two reports are posted) | `nn-dev-backlog`, `nn-dev-issue-tracking` | Sonnet | issues plus issue `Maintenance <date>: backlog state` |
 
 Rules for every session:
 
 - **Do not merge.** The brief says so; this thread merges.
 - **Tracking.** `notifyOnCompletion` wakes you only after the first run. Follow a session
-  by watching its PR (`watch_pull_request`), not by waiting for more wakes.
+  by watching its PR (`watch_pull_request`) or its report issue, not by waiting for more
+  wakes.
 - **Usage limits.** A session stopped by a usage limit is not finished: send it "continue"
   once the limit resets (`nn-dev-orchestrator` §9).
 - **Verify its claims.** Check every claim that drives a decision against the code before
@@ -139,10 +141,10 @@ Rules for every session:
   must not be committed by hand, and a suite the session calls green must be rerun if its
   files were touched.
 
-## 7. Phase 7: reports land in the repo
+## 7. Phase 7: reports land in GitHub Issues
 
-Each report is one file under `odd/reports/` and goes through its own PR. Merge it once
-`pr-ready` passes, then settle the session.
+Each report is one issue, not a file in the repo. Read it, close it once its findings are
+filed or decided, then settle the session.
 
 ## 8. Phase 8: domaiNN propagation
 
@@ -179,7 +181,8 @@ Then:
 
 ## 10. Phase 10: the pass report
 
-Write `odd/reports/<date>-maintenance.md` and land it through a PR. It holds:
+Open the issue `Maintenance <date>: pass report` and close it (it is a record, not a
+work item). It holds:
 
 1. a state table per repo: sync, CI, releases, open PRs, alerts;
 2. what was merged and released;

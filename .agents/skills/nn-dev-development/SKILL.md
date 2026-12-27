@@ -137,7 +137,7 @@ Everything else â€” including multi-package edits and `.agents/skills/` edits â€
 `openspec/changes/<slug>/specs/<capability>/spec.md` (`## ADDED|MODIFIED|REMOVED
 Requirements`, each normative sentence on one physical line, checked by
 `npm run check:openspec`). No `proposal.md`, `design.md`, `tasks.md`, or handoff files
-under `openspec/`. Archive finished changes under `openspec/changes/archive/`;
+under `openspec/`. Delete the change directory when the change lands (git keeps the history);
 `openspec/specs/` does not exist. Split any change needing >5 capability deltas or >1
 session.
 
@@ -151,7 +151,7 @@ session.
   and, after merge, post `node scripts/domain-rehydrate-notice.mjs --pr <n> --create`.
   Bump the bluepriNNt version when its content changes; the notice warns when it did not.
 
-- **GitHub Issues is the single pending queue.** Do not create new queues in `odd/tasks/`
+- **GitHub Issues is the single pending queue.** Do not create new queues in tracked files
   or leave handoffs in `temp/HANDOFF.md` / session memory. File genuine out-of-scope
   deferrals as a grouped GitHub issue when closing a PR.
 - **No RDD / no independent verifier.** Verification is the focused test plus CI.
