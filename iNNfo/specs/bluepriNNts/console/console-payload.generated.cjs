@@ -42956,13 +42956,17 @@ function verifyConsoleSnapshotProvenance(input) {
 var import_node_path11 = require("node:path");
 var import_node_fs8 = require("node:fs");
 var import_promises2 = require("node:fs/promises");
+function notCarried(name) {
+  const { base } = parseSpecName(name);
+  return `this domaiNN does not carry it (hydrate it into specs/bluepriNNts/${base}/)`;
+}
 async function resolveLocalSpecPath(rootDir, url) {
   if (!url || /^(?:https?|data|file):/i.test(url)) return null;
   const absolute = (0, import_node_path11.isAbsolute)(url) ? url : (0, import_node_path11.resolve)(rootDir, url);
   if (!isInsideRoot(rootDir, absolute)) return null;
   return (0, import_node_fs8.existsSync)(absolute) ? absolute : null;
 }
-async function resolveBlueprintContent(rootDir, name, url, globalDir, warnings) {
+async function resolveBlueprintContent(rootDir, name, url, warnings) {
   const local = await resolveLocalSpecPath(rootDir, url);
   if (local !== null) {
     const content = await (0, import_promises2.readFile)(local, "utf-8").catch(() => null);
@@ -42970,16 +42974,10 @@ async function resolveBlueprintContent(rootDir, name, url, globalDir, warnings) 
   }
   const version = url ? parseSpecName((0, import_node_path11.basename)(url)).version : void 0;
   const resolveOnce = async (refName) => {
-    const pkg = await resolveBlueprintPackage(rootDir, refName, version, { globalDir }) ?? (globalDir ? await resolveBlueprintPackage(rootDir, refName, version, {
-      globalDir,
-      workspace: false
-    }) : null);
-    if (pkg) {
-      const content = await (0, import_promises2.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
-      if (content !== null) return { content, dir: (0, import_node_path11.dirname)(pkg.specFilePath) };
-    }
-    const canonical = findCanonicalBlueprint(refName) || (url ? findCanonicalBlueprint(url) : null);
-    return canonical ? { content: canonical.specContent, dir: null } : null;
+    const pkg = await resolveBlueprintPackage(rootDir, refName, version);
+    if (!pkg) return null;
+    const content = await (0, import_promises2.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
+    return content === null ? null : { content, dir: (0, import_node_path11.dirname)(pkg.specFilePath) };
   };
   const parsed = parseSpecName(name);
   let resolved = await resolveOnce(name);
@@ -43070,7 +43068,7 @@ function proceduresOf(res) {
   }
   return list;
 }
-async function collectIncludes(parent, rootDir, globalDir, warnings) {
+async function collectIncludes(parent, rootDir, warnings) {
   const byRef = /* @__PURE__ */ new Map();
   const all = [];
   const seen = /* @__PURE__ */ new Set();
@@ -43084,9 +43082,11 @@ async function collectIncludes(parent, rootDir, globalDir, warnings) {
     const key = ref.name.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, globalDir, warnings);
+    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, warnings);
     if (resolved === null) {
-      warnings.push(`Included template '${ref.name}' could not be resolved.`);
+      warnings.push(
+        `Included template '${ref.name}' could not be resolved: ${notCarried(ref.name)}.`
+      );
       continue;
     }
     byRef.set(ref.name, resolved);
@@ -43156,16 +43156,15 @@ async function resolveConsoleSchema(opts) {
       opts.rootDir,
       opts.parentName,
       opts.parentUrl,
-      opts.globalDir,
       warnings
     );
     if (parent === null) {
       warnings.push(
-        `Schema resolution for parent_spec '${opts.parentName}' not found; derived schema used.`
+        `Schema resolution for parent_spec '${opts.parentName}' not found: ${notCarried(opts.parentName)}; derived schema used.`
       );
       return { schema: void 0, procedures: [], schemaSource: "derived", warnings, catalog: null };
     }
-    const includes = await collectIncludes(parent, opts.rootDir, opts.globalDir, warnings);
+    const includes = await collectIncludes(parent, opts.rootDir, warnings);
     const { schema, errors } = resolveBlueprintSchema(parent.content, (ref) => {
       const hit = includes.byRef.get(ref.name) ?? includes.byRef.get(ref.name.toLowerCase());
       return hit ? hit.content : null;

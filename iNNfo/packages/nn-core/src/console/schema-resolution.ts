@@ -5,12 +5,12 @@
  * MCP console payload mirror — MUST obtain the `nn-schema` slot from
  * this single function so their schema slots are byte-identical by construction.
  *
- * Resolution owns both steps: (1) resolve the model's Level-2 blueprint through
- * the relocated package tier chain (`resolveBlueprintPackage`) plus the canonical
- * registry fallback, then (2) derive the effective schema via
- * `resolveBlueprintSchema`, pre-collecting every transitive `include` through the
- * same chain. A blueprint that resolves nowhere degrades to the derived slot —
- * it never aborts the export or the build.
+ * Resolution owns both steps: (1) resolve the model's Level-2 blueprint from the
+ * domaiNN's own copies (`resolveBlueprintPackage`), never an installed store or a
+ * bundled spec, like every other resolution, then (2) derive the effective schema via
+ * `resolveBlueprintSchema`, pre-collecting every transitive `include` the same way.
+ * A blueprint the domaiNN does not carry degrades to the derived slot with a
+ * warning; it never aborts the export or the build.
  *
  * It also collects the blueprint's `procedures` catalog: the parent's frontmatter
  * `procedures` array, every procedure document in the package's own `procedures/` folder
@@ -27,7 +27,6 @@ import { readFile } from 'node:fs/promises'
 import { isProcedureDocument, procedureIdInScope } from '../naming/contract.js'
 import { parseFrontmatter, parseKnowledge } from '../parser/index.js'
 import { resolveBlueprintPackage, parseSpecName, normalizeVersion } from '../resolver.js'
-import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
 import { resolveBlueprintSchema } from '../schema/compose.js'
 import { loadDirProcedures } from '../scope/fs-procedures.js'
 import type { BlueprintSchema } from '../schema/extract.js'
@@ -36,8 +35,6 @@ export interface ResolveConsoleSchemaOptions {
   rootDir: string
   parentName: string
   parentUrl?: string
-  /** Defaults to `INNFO_GLOBAL_DIR` ?? `~/.agents/bluepriNNts`. */
-  globalDir?: string
 }
 
 /** One entry of a blueprint's console procedure catalog. */
@@ -77,8 +74,14 @@ interface ResolvedBlueprint {
   dir: string | null
 }
 
+/** The remedy named by every unresolved-bluepriNNt warning. */
+function notCarried(name: string): string {
+  const { base } = parseSpecName(name)
+  return `this domaiNN does not carry it (hydrate it into specs/bluepriNNts/${base}/)`
+}
+
 /**
- * Resolve one blueprint (or include) to raw content through the shared chain.
+ * Resolve one blueprint (or include) to raw content from the domaiNN's own copies.
  *
  * `parent_spec.name` may carry a version suffix (e.g. `procedures_V_0-3-2`). The
  * exact reference is tried first; if it resolves nowhere we retry by blueprint
@@ -110,7 +113,6 @@ async function resolveBlueprintContent(
   rootDir: string,
   name: string,
   url: string | undefined,
-  globalDir: string | undefined,
   warnings: string[],
 ): Promise<ResolvedBlueprint | null> {
   const local = await resolveLocalSpecPath(rootDir, url)
@@ -122,23 +124,10 @@ async function resolveBlueprintContent(
   const version = url ? parseSpecName(basename(url)).version : undefined
 
   const resolveOnce = async (refName: string): Promise<ResolvedBlueprint | null> => {
-    // The domaiNN first; then, for the console only, the installed store the caller names
-    // (an export from a repo checkout passes the repository's packages). Model resolution
-    // itself never takes this second step.
-    const pkg =
-      (await resolveBlueprintPackage(rootDir, refName, version, { globalDir })) ??
-      (globalDir
-        ? await resolveBlueprintPackage(rootDir, refName, version, {
-            globalDir,
-            workspace: false,
-          })
-        : null)
-    if (pkg) {
-      const content = await readFile(pkg.specFilePath, 'utf-8').catch(() => null)
-      if (content !== null) return { content, dir: dirname(pkg.specFilePath) }
-    }
-    const canonical = findCanonicalBlueprint(refName) || (url ? findCanonicalBlueprint(url) : null)
-    return canonical ? { content: canonical.specContent, dir: null } : null
+    const pkg = await resolveBlueprintPackage(rootDir, refName, version)
+    if (!pkg) return null
+    const content = await readFile(pkg.specFilePath, 'utf-8').catch(() => null)
+    return content === null ? null : { content, dir: dirname(pkg.specFilePath) }
   }
 
   const parsed = parseSpecName(name)
@@ -293,7 +282,6 @@ function proceduresOf(res: ResolvedBlueprint): ConsoleProcedure[] {
 async function collectIncludes(
   parent: ResolvedBlueprint,
   rootDir: string,
-  globalDir: string | undefined,
   warnings: string[],
 ): Promise<{ byRef: Map<string, ResolvedBlueprint>; all: ResolvedBlueprint[] }> {
   const byRef = new Map<string, ResolvedBlueprint>()
@@ -311,9 +299,11 @@ async function collectIncludes(
     if (seen.has(key)) continue
     seen.add(key)
 
-    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, globalDir, warnings)
+    const resolved = await resolveBlueprintContent(rootDir, ref.name, ref.url, warnings)
     if (resolved === null) {
-      warnings.push(`Included template '${ref.name}' could not be resolved.`)
+      warnings.push(
+        `Included template '${ref.name}' could not be resolved: ${notCarried(ref.name)}.`,
+      )
       continue
     }
     byRef.set(ref.name, resolved)
@@ -396,17 +386,17 @@ export async function resolveConsoleSchema(
       opts.rootDir,
       opts.parentName,
       opts.parentUrl,
-      opts.globalDir,
       warnings,
     )
     if (parent === null) {
       warnings.push(
-        `Schema resolution for parent_spec '${opts.parentName}' not found; derived schema used.`,
+        `Schema resolution for parent_spec '${opts.parentName}' not found: ` +
+          `${notCarried(opts.parentName)}; derived schema used.`,
       )
       return { schema: undefined, procedures: [], schemaSource: 'derived', warnings, catalog: null }
     }
 
-    const includes = await collectIncludes(parent, opts.rootDir, opts.globalDir, warnings)
+    const includes = await collectIncludes(parent, opts.rootDir, warnings)
 
     const { schema, errors } = resolveBlueprintSchema(parent.content, (ref) => {
       const hit = includes.byRef.get(ref.name) ?? includes.byRef.get(ref.name.toLowerCase())
