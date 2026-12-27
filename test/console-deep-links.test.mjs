@@ -272,7 +272,7 @@ describe('view hashes', () => {
     const query = open('#explorer&q=' + encodeURIComponent('Call 60'))
     assert.equal(query.document.__nnConsoleState.tabs.current(), 'navigator')
     assert.equal(query.document.getElementById('nn-search').value, 'Call 60')
-    for (const legacy of ['explorer', 'structure', 'files', 'matrices']) {
+    for (const legacy of ['explorer', 'files', 'matrices']) {
       const ctx = open('#' + legacy)
       assert.equal(ctx.document.__nnConsoleState.tabs.current(), 'navigator', '#' + legacy)
       ctx.dom.window.close()

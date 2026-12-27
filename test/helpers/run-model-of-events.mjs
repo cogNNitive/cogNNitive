@@ -1,7 +1,6 @@
 /**
  * The run model a list of events describes (design §3.1), for the tests that stage a run as
- * a list of events. The fold reads state; this is the inverse of the exporter's
- * `eventsOfRunModel`, kept in one place so every console suite reads a run the same way.
+ * a list of events. The fold reads state, so this turns the list into rows, kept in one place so every console suite reads a run the same way.
  */
 export function runModelOfEvents(events, opts = {}) {
   const steps = {}

@@ -231,7 +231,7 @@ inside a unit.
   sub-tabs (Browse, Files, Matrices), a Content / Structure / All scope, and four presentations
   of the same units (sheets, cards, badges, table). Files and Matrices are its sub-tabs
   (`#navigator&sub=files`, `#navigator&sub=matrices`), not top-level tabs. The old ids
-  `#explorer`, `#structure`, `#files` and `#matrices` still open the Navigator.
+  `#explorer`, `#files` and `#matrices` still open the Navigator.
 - **Drafts and the round trip.** A person's edits in the console are drafts. They leave as a saved
   console or a changeset and come back through `import_console` into `changes/`. The console never
   writes your files.

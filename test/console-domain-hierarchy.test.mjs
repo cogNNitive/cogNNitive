@@ -147,16 +147,6 @@ describe('Domain Console Hierarchy & Faceted Omnibar Contract', () => {
     assert.ok(emittedQuery.includes('analysis'))
   })
 
-  test('renderRail is a graceful no-op after retiring #nn-rail', () => {
-    const dom = new JSDOM('<!doctype html><html><body><nav id="nn-rail"></nav></body></html>')
-    const { document } = dom.window
-    global.window = dom.window
-    global.document = document
-
-    assert.doesNotThrow(() => nnConsole.renderRail(document, [], {}, {}, () => {}, {}))
-    assert.equal(document.getElementById('nn-rail').innerHTML, '', 'rail remains untouched/empty')
-  })
-
   test('ScopeFilterBar groups blueprints and lists models across blueprints', () => {
     const dom = new JSDOM(
       `<!doctype html>

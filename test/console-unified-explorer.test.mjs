@@ -187,7 +187,6 @@ describe('Unified Explorer view', () => {
   for (const [hash, subtab] of [
     ['#files', 'files'],
     ['#matrices', 'matrices'],
-    ['#structure', 'browse'],
   ]) {
     it(`opens the retired ${hash} link in Navigator`, () => {
       const { dom, document } = bootConsole({
@@ -266,7 +265,7 @@ describe('Unified Explorer view', () => {
     const withAll = bootConsole({
       model: samplePayload({ withMatrices: true, withFiles: true }),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer',
+      url: 'http://localhost/#navigator',
     })
     const panel = withAll.document.querySelector('#nn-tab-navigator')
     const subtabs = [...panel.querySelectorAll('[data-explorer-subtab]')].map((b) =>
@@ -278,7 +277,7 @@ describe('Unified Explorer view', () => {
     const noMatrices = bootConsole({
       model: samplePayload({ withMatrices: false, withFiles: true }),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer',
+      url: 'http://localhost/#navigator',
     })
     const panel2 = noMatrices.document.querySelector('#nn-tab-navigator')
     const subtabs2 = [...panel2.querySelectorAll('[data-explorer-subtab]')].map((b) =>
@@ -292,7 +291,7 @@ describe('Unified Explorer view', () => {
     const { dom, document } = bootConsole({
       model: samplePayload(),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer',
+      url: 'http://localhost/#navigator',
     })
     const panel = document.querySelector('#nn-tab-navigator')
     assert.ok(panel.querySelector('[data-explorer-model="series-a"]'), 'shows Collections')
@@ -322,7 +321,7 @@ describe('Unified Explorer view', () => {
     const { dom, document } = bootConsole({
       model: samplePayload(),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer&q=wavespeed',
+      url: 'http://localhost/#navigator&q=wavespeed',
     })
     const panel = document.querySelector('#nn-tab-navigator')
     assert.ok(panel.querySelector('[data-explorer-mode="sheets"]'))
@@ -350,7 +349,7 @@ describe('Unified Explorer view', () => {
     const { dom, document } = bootConsole({
       model: samplePayload(),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer',
+      url: 'http://localhost/#navigator',
     })
     const panel = document.querySelector('#nn-tab-navigator')
     panel.querySelector('[data-explorer-model="series-a"]').click()
@@ -380,7 +379,7 @@ describe('Unified Explorer view', () => {
     const { dom, document } = bootConsole({
       model: samplePayload(),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer',
+      url: 'http://localhost/#navigator',
     })
     const panel = document.querySelector('#nn-tab-navigator')
     const onboard = panel.querySelector('[data-explorer-onboarding]')
@@ -404,7 +403,7 @@ describe('Unified Explorer view', () => {
     const { dom, document } = bootConsole({
       model: samplePayload({ withMatrices: true, withFiles: true }),
       schema: SCHEMA,
-      url: 'http://localhost/#unified-explorer',
+      url: 'http://localhost/#navigator',
     })
     const panel = document.querySelector('#nn-tab-navigator')
     panel.querySelector('[data-explorer-subtab="matrices"]').click()

@@ -102,7 +102,7 @@ function elementsOf(text, file) {
 
 /**
  * The run model a list of events describes (design §3.1): the test fixtures state a run as
- * events, and the fold now reads state. This is the inverse of `eventsOfRunModel`.
+ * events, and the fold now reads state. The events are only a compact way to stage rows.
  */
 function runModelOfEvents(events, state = 'open') {
   const steps = {}
@@ -817,11 +817,9 @@ attempt:: 1
     assert.equal(out[0].runs.length, 1)
     const [r1] = out[0].runs
     assert.equal(r1.id, 'r1')
-    // The export derives the stepper's event view from the run's rows.
-    assert.deepEqual(
-      r1.events.map((e) => e.kind),
-      ['started', 'step_started'],
-    )
+    // The payload carries the run's rows, never a derived event list.
+    assert.equal(r1.events, undefined)
+    assert.equal(r1.model.steps.draft.status, 'active')
     assert.equal(r1.state.currentStep, 'draft')
   })
 
