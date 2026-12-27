@@ -23,5 +23,7 @@ Moving them breaks published refs for users on older versions, with no migration
 
 - `packages-to-root` only moves `iNNfo/packages/nn-core` and `nn-mcp`, plus every
   reference to them. Re-measure with `git grep -lF iNNfo/packages` first.
+- A published file under a frozen path may be removed when nothing pins it and a delta spec
+  names the removed path; the directory itself stays where it is.
 - Any proposal to relocate a frozen path needs its own heavy-lane change and a
   documented migration for published refs.
