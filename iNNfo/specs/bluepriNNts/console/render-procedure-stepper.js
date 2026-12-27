@@ -275,55 +275,9 @@
       })
   }
 
-  /** The step a completed request moves to: the branch its outcome selects, or the only one. */
-  function nextOf(graph, state, step, outcome) {
-    var targets =
-      state && state.currentStep === step && Array.isArray(state.allowedNext)
-        ? state.allowedNext
-        : []
-    if (outcome) {
-      for (var i = 0; i < targets.length; i++) {
-        var g = targets[i].guard
-        if (g && g.kind === 'outcome' && g.token === outcome) return targets[i].to
-      }
-    }
-    if (targets.length === 1) return targets[0].to
-    var def = graph && graph.steps ? graph.steps[step] : null
-    if (def && Array.isArray(def.next) && def.next.length === 1) return def.next[0]
-    return undefined
-  }
-
-  /** The fold events an unsent request would cause once the runner records it. */
-  function eventsOfRequests(graph, run, requests) {
-    var events = []
-    var rows = (run && run.model && run.model.steps) || {}
-    ;(requests || []).forEach(function (r) {
-      if (!r || !r.step) return
-      if (r.action === 'complete') {
-        var ev = { kind: 'step_completed', step: r.step }
-        if (r.outcome) ev.outcome = r.outcome
-        var next = nextOf(graph, run && run.state, r.step, r.outcome)
-        if (next) ev.next = next
-        events.push(ev)
-      } else if (r.action === 'fail') {
-        events.push({ kind: 'step_failed', step: r.step, value: r.value || '' })
-      } else if (r.action === 'wait') {
-        events.push({ kind: 'step_waiting', step: r.step, value: r.value || '' })
-      } else if (r.action === 'start') {
-        var row = rows[r.step]
-        events.push({
-          kind: 'step_started',
-          step: r.step,
-          attempt: ((row && row.attempt) || 0) + 1,
-        })
-      }
-    })
-    return events
-  }
-
   /**
    * The run as it would be with these unsent requests applied: the same nn-core fold the
-   * exporter ran, over the recorded rows plus the request events. Null when no fold is wired
+   * exporter ran, over the recorded rows plus the unsent requests. Null when no fold is wired
    * (a console exported without the slot), so a caller can tell "no projection" apart.
    */
   function projectRun(core, graph, run, requests) {
@@ -332,7 +286,7 @@
     if (!Array.isArray(requests) || !requests.length) return null
     try {
       return core.project(
-        { graph: graph, model: run.model, events: run.events },
+        { graph: graph, model: run.model },
         requests,
         run.defRev ? { defRev: run.defRev } : {},
       )
@@ -9267,7 +9221,6 @@
     slotValuesOf: slotValuesOf,
     shortHash: shortHash,
     inboxOf: inboxOf,
-    eventsOfRequests: eventsOfRequests,
     projectRun: projectRun,
     openSendHandoff: openSendHandoff,
   }

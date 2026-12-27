@@ -118,11 +118,5 @@ describe('Navigator Content shows content, Structure shows the declared collecti
       null,
       'no tab of its own',
     )
-
-    const legacy = bootOnFixture('#structure')
-    assert.ok(
-      legacy.document.getElementById('nn-tab-navigator').classList.contains('active'),
-      'the legacy #structure link lands in Navigator',
-    )
   })
 })

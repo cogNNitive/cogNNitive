@@ -16,8 +16,7 @@
    * so a view can answer "what would this run look like if the drafts I am holding were
    * applied?", which is a projection over the state it already has, not new truth.
    *
-   * Projections apply directly over the RunModel (Step Run rows, Run Artifact rows and Step Requests)
-   * without synthesizing or replaying deprecated historical events.
+   * Projections apply directly over the RunModel (Step Run rows, Run Artifact rows and Step Requests).
    *
    * The implementation is provided canonically by `nn-procedure-fold.generated.js` inside
    * `nn-console.bundle.js` (`globalThis.nnProcedureFold`).
@@ -205,85 +204,13 @@
   }
 
   /**
-   * The run model a list of legacy events describes, applied on top of a base model's rows.
-   * Kept for backwards compatibility with tests and older fixtures.
-   */
-  function modelOf(events, base) {
-    var model = cloneRunModel(base)
-    ;(Array.isArray(events) ? events : []).forEach(function (e) {
-      if (e.kind === 'step_started') {
-        model.steps[e.step] = { status: 'active', attempt: e.attempt || 1, inputs: e.inputs || {} }
-      } else if (e.kind === 'step_waiting' && model.steps[e.step]) {
-        model.steps[e.step] = Object.assign({}, model.steps[e.step], {
-          status: 'waiting',
-          waitingOn: e.value,
-        })
-      } else if (e.kind === 'step_completed' && model.steps[e.step]) {
-        var done = Object.assign({}, model.steps[e.step], { status: 'done' })
-        if (e.outcome !== undefined) done.outcome = e.outcome
-        if (e.next !== undefined) done.next = e.next
-        model.steps[e.step] = done
-      } else if (e.kind === 'step_failed' && model.steps[e.step]) {
-        model.steps[e.step] = Object.assign({}, model.steps[e.step], {
-          status: 'failed',
-          failure: e.value,
-        })
-      } else if (
-        (e.kind === 'artifact_validated' ||
-          e.kind === 'artifact_rejected' ||
-          e.kind === 'artifact_produced') &&
-        e.field
-      ) {
-        var prior = model.artifacts[e.field] || {}
-        var art = { kind: prior.kind || 'file', status: e.kind.slice('artifact_'.length) }
-        if (e.value !== undefined) art.value = e.value
-        if (e.rev !== undefined) art.rev = e.rev
-        if (e.step !== undefined) art.step = e.step
-        model.artifacts[e.field] = art
-      } else if (e.kind === 'input_recorded' && e.field) {
-        var input = {}
-        if (e.value !== undefined) input.value = e.value
-        if (e.rev !== undefined) input.rev = e.rev
-        model.inputs[e.field] = input
-      } else if (e.kind === 'interrupted') {
-        model.state = 'paused'
-      } else if (e.kind === 'resumed') {
-        model.state = 'open'
-      } else if (e.kind === 'rebased') {
-        model.defRev = e.value || model.defRev
-      } else if (e.kind === 'completed' || e.kind === 'failed' || e.kind === 'cancelled') {
-        model.state = e.kind
-      }
-    })
-    return model
-  }
-
-  /**
-   * The run state these events would produce. `null` when no fold is wired, so a caller
-   * can tell "no projection" from "projected the same state".
-   */
-  function stateOf(graph, events, opts) {
-    if (!available() || !graph) return null
-    return fold(graph, modelOf(events, null), opts || {})
-  }
-
-  /**
-   * The state a run would have if its pending requests or events were applied on top of what it
-   * already recorded. Direct RunModel projection when requests are given; event translation if legacy events.
+   * The state a run would have if its pending Step Requests were applied on top of what it
+   * already recorded. `null` when no fold is wired, so a caller can tell "no projection" from
+   * "projected the same state".
    */
   function project(run, pending, opts) {
     if (!run || !run.graph || !available()) return null
-    var extra = Array.isArray(pending) ? pending : []
-    var isLegacyEventList = extra.length > 0 && typeof extra[0].kind === 'string'
-    var targetModel
-    if (isLegacyEventList) {
-      var base = run.model || modelOf(Array.isArray(run.events) ? run.events : [], null)
-      targetModel = modelOf(extra, base)
-    } else {
-      var baseModel = run.model || (run.events ? modelOf(run.events, null) : null)
-      targetModel = projectModel(baseModel, extra, run.graph)
-    }
-    return fold(run.graph, targetModel, opts || {})
+    return fold(run.graph, projectModel(run.model, pending, run.graph), opts || {})
   }
 
   if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
@@ -298,8 +225,6 @@
     available: available,
     cloneRunModel: cloneRunModel,
     projectModel: projectModel,
-    modelOf: modelOf,
-    stateOf: stateOf,
     project: project,
   }
 })

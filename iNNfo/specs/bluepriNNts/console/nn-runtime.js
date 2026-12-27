@@ -106,9 +106,7 @@
     if (Array.isArray(tabsList) && tabsList.some(function (t) { return t && t.id === id })) return true
     return (
       id === 'navigator' ||
-      id === 'unified-explorer' ||
       id === 'explorer' ||
-      id === 'structure' ||
       id === 'domain' ||
       id === 'alerts' ||
       id === 'users' ||
@@ -2328,7 +2326,7 @@
     return Studio.monthAxis(meta, count)
   }
 
-  /* Browser console: banner, rail, search, cards, matrices, drafts, export modal.
+  /* Browser console: banner, search, cards, matrices, drafts, export modal.
      Runs only where document/localStorage exist; pure helpers above stay DOM-free. */
 
   // Escape untrusted text before it is concatenated into an innerHTML string.
@@ -5402,15 +5400,9 @@
     return blueprint + '\u0000' + String(storage.concept || '')
   }
 
-
-  // Retired in favor of ScopeFilterBar: retained as a graceful no-op so legacy shells
-  // or external callers invoking `nnConsole.renderRail` or declaring `concept-rail` never fail.
-  function renderRail() {}
-
   // ---- Concept guidance panel ----------------------------------------------
   // Parity with the editor's RightGuidanceSidebar: when a single concept is in
-  // focus (selected through the rail, i.e. a `concept:` filter), show its
-  // description, field schema, markers and matrices in a right sidebar.
+  // focus (a `concept:` filter), show its description, field schema, markers and matrices in a right sidebar.
 
   function conceptByName(concepts, name) {
     var target = String(name || '').toLowerCase()
@@ -7641,18 +7633,11 @@
   var VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
   var RESERVED_VIEW_IDS = [
     'explorer',
-    'unified-explorer',
-    'structure',
     'matrices',
     'review',
     'navigator',
     'alerts',
   ]
-  // The Structure tab renders the Knowledge explorer over the other half of the
-  // domaiNN: the models whose blueprint declares a `nature` collection. It shares the
-  // explorer panel, the rail and every filter; only the model slice differs.
-  var STRUCTURE_VIEW_ID = 'structure'
-
   /* Sheet registry. A sheet is the body an opened knowledge unit shows: a classic
      script that calls the registerSheet bound by sheetRegistrar(id, source), exactly
      like a view. Three points differ from views, and all are deliberate:
@@ -7789,7 +7774,7 @@
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'structure', 'map', 'users', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'map', 'users', 'versions']
 
   // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
@@ -8602,11 +8587,10 @@
         if (VALID_MODES.indexOf(addressRoute.params.get('mode')) >= 0) next.mode = addressRoute.params.get('mode')
         if (VALID_SCOPES.indexOf(addressRoute.params.get('scope')) >= 0) next.scope = addressRoute.params.get('scope')
       }
-      var prefix = ['#unified-explorer', '#navigator', '#explorer', '#structure', '#files', '#matrices'].find(function (p) {
+      var prefix = ['#navigator', '#explorer', '#files', '#matrices'].find(function (p) {
         return hashStr === p || hashStr.indexOf(p + '&') === 0 || hashStr.indexOf(p + '?') === 0
       })
       if (prefix) {
-        if (prefix === '#structure') next.scope = 'structure'
         if (prefix === '#files') next.sub = 'files'
         if (prefix === '#matrices') next.sub = 'matrices'
         var raw = hashStr.slice(prefix.length)
@@ -10039,7 +10023,7 @@
     function onHash() {
       var hashStr = String((doc.location && doc.location.hash) || '')
       var tab = parseViewHash(hashStr).tab
-      if (['navigator', 'unified-explorer', 'explorer', 'structure', 'files', 'matrices'].indexOf(tab) >= 0 ||
+      if (['navigator', 'explorer', 'files', 'matrices'].indexOf(tab) >= 0 ||
           parseAddressHash(hashStr, { models: models, elements: elements })) {
         current = parseState()
         render()
@@ -11209,8 +11193,6 @@
       if (!toolbar) return
       toolbar.style.display =
         current === 'explorer' ||
-        current === STRUCTURE_VIEW_ID ||
-        current === 'unified-explorer' ||
         usesFilter(current)
           ? ''
           : 'none'
@@ -11343,15 +11325,6 @@
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
       if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
       if (prev) hook(prev, 'onHide')
-      // Knowledge and Structure are the same explorer over two model slices: the
-      // rendered cards belong to the tab that was showing, so switching re-renders.
-      if (
-        opts.onRefresh &&
-        (tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID) &&
-        (prev === 'explorer' || prev === STRUCTURE_VIEW_ID)
-      ) {
-        opts.onRefresh()
-      }
       if (tabId === 'review' && opts.state)
         renderReviewTab(doc, opts.state, opts.config, opts.onRefresh)
       if (next.external) {
@@ -11373,7 +11346,7 @@
     function tabFromHash() {
       var hashStr = doc.location ? doc.location.hash : ''
       var id = parseViewHash(hashStr).tab
-      if (['unified-explorer', 'explorer', 'structure', 'files', 'matrices'].indexOf(id) >= 0 &&
+      if (['explorer', 'files', 'matrices'].indexOf(id) >= 0 &&
           tabs.some(function (t) { return t.id === 'navigator' })) return 'navigator'
       if (tabs.some(function (t) { return t.id === id })) return id
       if (
@@ -18984,12 +18957,8 @@
         })[0]
       : null
     if (scopedView) {
-      // The search toolbar and concept rail only serve the explorer, which a
-      // scoped console does not show. Removed, not hidden: their CSS would override [hidden].
-      ;['nn-rail'].forEach(function (id) {
-        var node = active.getElementById(id)
-        if (node && node.parentNode) node.parentNode.removeChild(node)
-      })
+      // The search toolbar only serves the explorer, which a scoped console does not show.
+      // Removed, not hidden: its CSS would override [hidden].
       var scopedToolbar = active.querySelector('.nn-toolbar')
       if (scopedToolbar && scopedToolbar.parentNode)
         scopedToolbar.parentNode.removeChild(scopedToolbar)
@@ -19155,13 +19124,6 @@
       draftListeners = []
     })
 
-    // Knowledge shows content; Structure shows the models whose blueprint declares a
-    // `nature` collection. Both halves are slices of `meta.models[]`, so a blueprint is
-    // classified once, in its frontmatter, and the console keeps no list of its own.
-    function structureTabActive() {
-      return !!(tabs && typeof tabs.current === 'function' && tabs.current() === STRUCTURE_VIEW_ID)
-    }
-
     function scopedModelsOf(structural) {
       var list = Array.isArray(meta.models) ? meta.models : []
       if (!list.length) return null
@@ -19289,15 +19251,13 @@
       // artifacts and procedures are `catalog`; changes, runs and sidecar are
       // `members`). The issue's 36 header-only shells were the Procedure Run and
       // Step Run elements of `runs` and the change-sheet elements of `changes`:
-      // a card with no body, because the view that owns them is Structure.
-      var structuralTab = structureTabActive()
-      var railModels = scopedModelsOf(structuralTab)
+      // a card with no body, because another view owns them.
+      var railModels = scopedModelsOf(false)
       var excludedIds = null
       if (Array.isArray(meta.models) && meta.models.length) {
-        excludedIds = modelIdSetOf(scopedModelsOf(!structuralTab))
+        excludedIds = modelIdSetOf(scopedModelsOf(true))
       }
-      // Structure owns the execution concepts, so only Knowledge cedes them.
-      var executionTypes = scopedView || structuralTab ? null : executionTypeSet()
+      var executionTypes = scopedView ? null : executionTypeSet()
       var visibleElements = elements
       if (executionTypes || excludedIds) {
         visibleElements = elements.filter(function (e) {
@@ -19445,7 +19405,6 @@
           var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
           var isSortableTab =
             shownTab === 'explorer' ||
-            shownTab === STRUCTURE_VIEW_ID ||
             Boolean(activeCfg && activeCfg.sortable !== false)
           var sortUpdates = isSortableTab ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
           var nextHash = buildViewHash(shownTab, activeSearchQuery, active.location.hash, sortUpdates)
@@ -19860,8 +19819,6 @@
       var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
       var isSortableHash =
         parsed.tab === 'explorer' ||
-        parsed.tab === STRUCTURE_VIEW_ID ||
-        parsed.tab === 'unified-explorer' ||
         parsed.tab === 'navigator' ||
         Boolean(activeCfg && activeCfg.sortable !== false)
       var sortChanged = isSortableHash && (parsed.sort !== sortState.key || parsed.dir !== sortState.dir)
@@ -19991,7 +19948,6 @@
     draftStoreKey: draftStoreKey,
     openedElsewhere: openedElsewhere,
     renderFilterBar: renderFilterBar,
-    renderRail: renderRail,
     renderErrors: renderErrors,
     mountElementTable: mountElementTable,
     parseViewHash: parseViewHash,

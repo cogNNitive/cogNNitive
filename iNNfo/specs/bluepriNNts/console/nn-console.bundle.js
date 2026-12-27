@@ -12225,7 +12225,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var global = progressByConcept(elements, drafts)
       var byModel = {}
       Array.prototype.forEach.call(
-        doc.querySelectorAll('.nn-rail-item, [data-scope-facet="concept"] .nn-facet-item[data-concept], [data-key]'),
+        doc.querySelectorAll('[data-scope-facet="concept"] .nn-facet-item[data-concept], [data-key]'),
         function (btn) {
           var key = btn.getAttribute('data-concept') || btn.getAttribute('data-key')
           if (!key || key === '__all') return
@@ -16806,8 +16806,7 @@ if (typeof window !== 'undefined') {
    * so a view can answer "what would this run look like if the drafts I am holding were
    * applied?", which is a projection over the state it already has, not new truth.
    *
-   * Projections apply directly over the RunModel (Step Run rows, Run Artifact rows and Step Requests)
-   * without synthesizing or replaying deprecated historical events.
+   * Projections apply directly over the RunModel (Step Run rows, Run Artifact rows and Step Requests).
    *
    * The implementation is provided canonically by `nn-procedure-fold.generated.js` inside
    * `nn-console.bundle.js` (`globalThis.nnProcedureFold`).
@@ -16995,85 +16994,13 @@ if (typeof window !== 'undefined') {
   }
 
   /**
-   * The run model a list of legacy events describes, applied on top of a base model's rows.
-   * Kept for backwards compatibility with tests and older fixtures.
-   */
-  function modelOf(events, base) {
-    var model = cloneRunModel(base)
-    ;(Array.isArray(events) ? events : []).forEach(function (e) {
-      if (e.kind === 'step_started') {
-        model.steps[e.step] = { status: 'active', attempt: e.attempt || 1, inputs: e.inputs || {} }
-      } else if (e.kind === 'step_waiting' && model.steps[e.step]) {
-        model.steps[e.step] = Object.assign({}, model.steps[e.step], {
-          status: 'waiting',
-          waitingOn: e.value,
-        })
-      } else if (e.kind === 'step_completed' && model.steps[e.step]) {
-        var done = Object.assign({}, model.steps[e.step], { status: 'done' })
-        if (e.outcome !== undefined) done.outcome = e.outcome
-        if (e.next !== undefined) done.next = e.next
-        model.steps[e.step] = done
-      } else if (e.kind === 'step_failed' && model.steps[e.step]) {
-        model.steps[e.step] = Object.assign({}, model.steps[e.step], {
-          status: 'failed',
-          failure: e.value,
-        })
-      } else if (
-        (e.kind === 'artifact_validated' ||
-          e.kind === 'artifact_rejected' ||
-          e.kind === 'artifact_produced') &&
-        e.field
-      ) {
-        var prior = model.artifacts[e.field] || {}
-        var art = { kind: prior.kind || 'file', status: e.kind.slice('artifact_'.length) }
-        if (e.value !== undefined) art.value = e.value
-        if (e.rev !== undefined) art.rev = e.rev
-        if (e.step !== undefined) art.step = e.step
-        model.artifacts[e.field] = art
-      } else if (e.kind === 'input_recorded' && e.field) {
-        var input = {}
-        if (e.value !== undefined) input.value = e.value
-        if (e.rev !== undefined) input.rev = e.rev
-        model.inputs[e.field] = input
-      } else if (e.kind === 'interrupted') {
-        model.state = 'paused'
-      } else if (e.kind === 'resumed') {
-        model.state = 'open'
-      } else if (e.kind === 'rebased') {
-        model.defRev = e.value || model.defRev
-      } else if (e.kind === 'completed' || e.kind === 'failed' || e.kind === 'cancelled') {
-        model.state = e.kind
-      }
-    })
-    return model
-  }
-
-  /**
-   * The run state these events would produce. `null` when no fold is wired, so a caller
-   * can tell "no projection" from "projected the same state".
-   */
-  function stateOf(graph, events, opts) {
-    if (!available() || !graph) return null
-    return fold(graph, modelOf(events, null), opts || {})
-  }
-
-  /**
-   * The state a run would have if its pending requests or events were applied on top of what it
-   * already recorded. Direct RunModel projection when requests are given; event translation if legacy events.
+   * The state a run would have if its pending Step Requests were applied on top of what it
+   * already recorded. `null` when no fold is wired, so a caller can tell "no projection" from
+   * "projected the same state".
    */
   function project(run, pending, opts) {
     if (!run || !run.graph || !available()) return null
-    var extra = Array.isArray(pending) ? pending : []
-    var isLegacyEventList = extra.length > 0 && typeof extra[0].kind === 'string'
-    var targetModel
-    if (isLegacyEventList) {
-      var base = run.model || modelOf(Array.isArray(run.events) ? run.events : [], null)
-      targetModel = modelOf(extra, base)
-    } else {
-      var baseModel = run.model || (run.events ? modelOf(run.events, null) : null)
-      targetModel = projectModel(baseModel, extra, run.graph)
-    }
-    return fold(run.graph, targetModel, opts || {})
+    return fold(run.graph, projectModel(run.model, pending, run.graph), opts || {})
   }
 
   if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
@@ -17088,8 +17015,6 @@ if (typeof window !== 'undefined') {
     available: available,
     cloneRunModel: cloneRunModel,
     projectModel: projectModel,
-    modelOf: modelOf,
-    stateOf: stateOf,
     project: project,
   }
 })
@@ -17203,9 +17128,7 @@ if (typeof window !== 'undefined') {
     if (Array.isArray(tabsList) && tabsList.some(function (t) { return t && t.id === id })) return true
     return (
       id === 'navigator' ||
-      id === 'unified-explorer' ||
       id === 'explorer' ||
-      id === 'structure' ||
       id === 'domain' ||
       id === 'alerts' ||
       id === 'users' ||
@@ -19425,7 +19348,7 @@ if (typeof window !== 'undefined') {
     return Studio.monthAxis(meta, count)
   }
 
-  /* Browser console: banner, rail, search, cards, matrices, drafts, export modal.
+  /* Browser console: banner, search, cards, matrices, drafts, export modal.
      Runs only where document/localStorage exist; pure helpers above stay DOM-free. */
 
   // Escape untrusted text before it is concatenated into an innerHTML string.
@@ -22499,15 +22422,9 @@ if (typeof window !== 'undefined') {
     return blueprint + '\u0000' + String(storage.concept || '')
   }
 
-
-  // Retired in favor of ScopeFilterBar: retained as a graceful no-op so legacy shells
-  // or external callers invoking `nnConsole.renderRail` or declaring `concept-rail` never fail.
-  function renderRail() {}
-
   // ---- Concept guidance panel ----------------------------------------------
   // Parity with the editor's RightGuidanceSidebar: when a single concept is in
-  // focus (selected through the rail, i.e. a `concept:` filter), show its
-  // description, field schema, markers and matrices in a right sidebar.
+  // focus (a `concept:` filter), show its description, field schema, markers and matrices in a right sidebar.
 
   function conceptByName(concepts, name) {
     var target = String(name || '').toLowerCase()
@@ -24738,18 +24655,11 @@ if (typeof window !== 'undefined') {
   var VIEW_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
   var RESERVED_VIEW_IDS = [
     'explorer',
-    'unified-explorer',
-    'structure',
     'matrices',
     'review',
     'navigator',
     'alerts',
   ]
-  // The Structure tab renders the Knowledge explorer over the other half of the
-  // domaiNN: the models whose blueprint declares a `nature` collection. It shares the
-  // explorer panel, the rail and every filter; only the model slice differs.
-  var STRUCTURE_VIEW_ID = 'structure'
-
   /* Sheet registry. A sheet is the body an opened knowledge unit shows: a classic
      script that calls the registerSheet bound by sheetRegistrar(id, source), exactly
      like a view. Three points differ from views, and all are deliberate:
@@ -24886,7 +24796,7 @@ if (typeof window !== 'undefined') {
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'structure', 'map', 'users', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'map', 'users', 'versions']
 
   // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
@@ -25699,11 +25609,10 @@ if (typeof window !== 'undefined') {
         if (VALID_MODES.indexOf(addressRoute.params.get('mode')) >= 0) next.mode = addressRoute.params.get('mode')
         if (VALID_SCOPES.indexOf(addressRoute.params.get('scope')) >= 0) next.scope = addressRoute.params.get('scope')
       }
-      var prefix = ['#unified-explorer', '#navigator', '#explorer', '#structure', '#files', '#matrices'].find(function (p) {
+      var prefix = ['#navigator', '#explorer', '#files', '#matrices'].find(function (p) {
         return hashStr === p || hashStr.indexOf(p + '&') === 0 || hashStr.indexOf(p + '?') === 0
       })
       if (prefix) {
-        if (prefix === '#structure') next.scope = 'structure'
         if (prefix === '#files') next.sub = 'files'
         if (prefix === '#matrices') next.sub = 'matrices'
         var raw = hashStr.slice(prefix.length)
@@ -27136,7 +27045,7 @@ if (typeof window !== 'undefined') {
     function onHash() {
       var hashStr = String((doc.location && doc.location.hash) || '')
       var tab = parseViewHash(hashStr).tab
-      if (['navigator', 'unified-explorer', 'explorer', 'structure', 'files', 'matrices'].indexOf(tab) >= 0 ||
+      if (['navigator', 'explorer', 'files', 'matrices'].indexOf(tab) >= 0 ||
           parseAddressHash(hashStr, { models: models, elements: elements })) {
         current = parseState()
         render()
@@ -28306,8 +28215,6 @@ if (typeof window !== 'undefined') {
       if (!toolbar) return
       toolbar.style.display =
         current === 'explorer' ||
-        current === STRUCTURE_VIEW_ID ||
-        current === 'unified-explorer' ||
         usesFilter(current)
           ? ''
           : 'none'
@@ -28440,15 +28347,6 @@ if (typeof window !== 'undefined') {
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
       if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
       if (prev) hook(prev, 'onHide')
-      // Knowledge and Structure are the same explorer over two model slices: the
-      // rendered cards belong to the tab that was showing, so switching re-renders.
-      if (
-        opts.onRefresh &&
-        (tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID) &&
-        (prev === 'explorer' || prev === STRUCTURE_VIEW_ID)
-      ) {
-        opts.onRefresh()
-      }
       if (tabId === 'review' && opts.state)
         renderReviewTab(doc, opts.state, opts.config, opts.onRefresh)
       if (next.external) {
@@ -28470,7 +28368,7 @@ if (typeof window !== 'undefined') {
     function tabFromHash() {
       var hashStr = doc.location ? doc.location.hash : ''
       var id = parseViewHash(hashStr).tab
-      if (['unified-explorer', 'explorer', 'structure', 'files', 'matrices'].indexOf(id) >= 0 &&
+      if (['explorer', 'files', 'matrices'].indexOf(id) >= 0 &&
           tabs.some(function (t) { return t.id === 'navigator' })) return 'navigator'
       if (tabs.some(function (t) { return t.id === id })) return id
       if (
@@ -36081,12 +35979,8 @@ if (typeof window !== 'undefined') {
         })[0]
       : null
     if (scopedView) {
-      // The search toolbar and concept rail only serve the explorer, which a
-      // scoped console does not show. Removed, not hidden: their CSS would override [hidden].
-      ;['nn-rail'].forEach(function (id) {
-        var node = active.getElementById(id)
-        if (node && node.parentNode) node.parentNode.removeChild(node)
-      })
+      // The search toolbar only serves the explorer, which a scoped console does not show.
+      // Removed, not hidden: its CSS would override [hidden].
       var scopedToolbar = active.querySelector('.nn-toolbar')
       if (scopedToolbar && scopedToolbar.parentNode)
         scopedToolbar.parentNode.removeChild(scopedToolbar)
@@ -36252,13 +36146,6 @@ if (typeof window !== 'undefined') {
       draftListeners = []
     })
 
-    // Knowledge shows content; Structure shows the models whose blueprint declares a
-    // `nature` collection. Both halves are slices of `meta.models[]`, so a blueprint is
-    // classified once, in its frontmatter, and the console keeps no list of its own.
-    function structureTabActive() {
-      return !!(tabs && typeof tabs.current === 'function' && tabs.current() === STRUCTURE_VIEW_ID)
-    }
-
     function scopedModelsOf(structural) {
       var list = Array.isArray(meta.models) ? meta.models : []
       if (!list.length) return null
@@ -36386,15 +36273,13 @@ if (typeof window !== 'undefined') {
       // artifacts and procedures are `catalog`; changes, runs and sidecar are
       // `members`). The issue's 36 header-only shells were the Procedure Run and
       // Step Run elements of `runs` and the change-sheet elements of `changes`:
-      // a card with no body, because the view that owns them is Structure.
-      var structuralTab = structureTabActive()
-      var railModels = scopedModelsOf(structuralTab)
+      // a card with no body, because another view owns them.
+      var railModels = scopedModelsOf(false)
       var excludedIds = null
       if (Array.isArray(meta.models) && meta.models.length) {
-        excludedIds = modelIdSetOf(scopedModelsOf(!structuralTab))
+        excludedIds = modelIdSetOf(scopedModelsOf(true))
       }
-      // Structure owns the execution concepts, so only Knowledge cedes them.
-      var executionTypes = scopedView || structuralTab ? null : executionTypeSet()
+      var executionTypes = scopedView ? null : executionTypeSet()
       var visibleElements = elements
       if (executionTypes || excludedIds) {
         visibleElements = elements.filter(function (e) {
@@ -36542,7 +36427,6 @@ if (typeof window !== 'undefined') {
           var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
           var isSortableTab =
             shownTab === 'explorer' ||
-            shownTab === STRUCTURE_VIEW_ID ||
             Boolean(activeCfg && activeCfg.sortable !== false)
           var sortUpdates = isSortableTab ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
           var nextHash = buildViewHash(shownTab, activeSearchQuery, active.location.hash, sortUpdates)
@@ -36957,8 +36841,6 @@ if (typeof window !== 'undefined') {
       var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
       var isSortableHash =
         parsed.tab === 'explorer' ||
-        parsed.tab === STRUCTURE_VIEW_ID ||
-        parsed.tab === 'unified-explorer' ||
         parsed.tab === 'navigator' ||
         Boolean(activeCfg && activeCfg.sortable !== false)
       var sortChanged = isSortableHash && (parsed.sort !== sortState.key || parsed.dir !== sortState.dir)
@@ -37088,7 +36970,6 @@ if (typeof window !== 'undefined') {
     draftStoreKey: draftStoreKey,
     openedElsewhere: openedElsewhere,
     renderFilterBar: renderFilterBar,
-    renderRail: renderRail,
     renderErrors: renderErrors,
     mountElementTable: mountElementTable,
     parseViewHash: parseViewHash,
@@ -37458,55 +37339,9 @@ if (typeof window !== 'undefined') {
       })
   }
 
-  /** The step a completed request moves to: the branch its outcome selects, or the only one. */
-  function nextOf(graph, state, step, outcome) {
-    var targets =
-      state && state.currentStep === step && Array.isArray(state.allowedNext)
-        ? state.allowedNext
-        : []
-    if (outcome) {
-      for (var i = 0; i < targets.length; i++) {
-        var g = targets[i].guard
-        if (g && g.kind === 'outcome' && g.token === outcome) return targets[i].to
-      }
-    }
-    if (targets.length === 1) return targets[0].to
-    var def = graph && graph.steps ? graph.steps[step] : null
-    if (def && Array.isArray(def.next) && def.next.length === 1) return def.next[0]
-    return undefined
-  }
-
-  /** The fold events an unsent request would cause once the runner records it. */
-  function eventsOfRequests(graph, run, requests) {
-    var events = []
-    var rows = (run && run.model && run.model.steps) || {}
-    ;(requests || []).forEach(function (r) {
-      if (!r || !r.step) return
-      if (r.action === 'complete') {
-        var ev = { kind: 'step_completed', step: r.step }
-        if (r.outcome) ev.outcome = r.outcome
-        var next = nextOf(graph, run && run.state, r.step, r.outcome)
-        if (next) ev.next = next
-        events.push(ev)
-      } else if (r.action === 'fail') {
-        events.push({ kind: 'step_failed', step: r.step, value: r.value || '' })
-      } else if (r.action === 'wait') {
-        events.push({ kind: 'step_waiting', step: r.step, value: r.value || '' })
-      } else if (r.action === 'start') {
-        var row = rows[r.step]
-        events.push({
-          kind: 'step_started',
-          step: r.step,
-          attempt: ((row && row.attempt) || 0) + 1,
-        })
-      }
-    })
-    return events
-  }
-
   /**
    * The run as it would be with these unsent requests applied: the same nn-core fold the
-   * exporter ran, over the recorded rows plus the request events. Null when no fold is wired
+   * exporter ran, over the recorded rows plus the unsent requests. Null when no fold is wired
    * (a console exported without the slot), so a caller can tell "no projection" apart.
    */
   function projectRun(core, graph, run, requests) {
@@ -37515,7 +37350,7 @@ if (typeof window !== 'undefined') {
     if (!Array.isArray(requests) || !requests.length) return null
     try {
       return core.project(
-        { graph: graph, model: run.model, events: run.events },
+        { graph: graph, model: run.model },
         requests,
         run.defRev ? { defRev: run.defRev } : {},
       )
@@ -46450,7 +46285,6 @@ if (typeof window !== 'undefined') {
     slotValuesOf: slotValuesOf,
     shortHash: shortHash,
     inboxOf: inboxOf,
-    eventsOfRequests: eventsOfRequests,
     projectRun: projectRun,
     openSendHandoff: openSendHandoff,
   }

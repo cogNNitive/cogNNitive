@@ -21,15 +21,14 @@ const MODEL = {
 }
 
 describe('retired #nn-rail and ScopeFilterBar multi-select concept filter (OR)', () => {
-  it('retires #nn-rail from Knowledge while preserving concept-rail as a graceful no-op', () => {
+  it('retires #nn-rail from Knowledge in favour of the ScopeFilterBar', () => {
     const { document } = bootConsole({
       model: MODEL,
       schema: { concepts: [{ name: 'Alpha' }, { name: 'Beta' }, { name: 'Gamma' }] },
-      config: { needs: ['concept-rail', 'fulltext-search', 'feedback-export'] },
+      config: { needs: ['fulltext-search', 'feedback-export'] },
     })
     assert.equal(document.getElementById('nn-rail'), null, '#nn-rail is retired')
     assert.equal(document.querySelector('aside.nn-rail'), null, 'no rail sidebar rendered')
-    assert.doesNotThrow(() => nnConsole.renderRail(document, [], {}, {}, () => {}, {}))
   })
 
   it('accumulates concepts on check and toggles one off on uncheck via ScopeFilterBar', () => {

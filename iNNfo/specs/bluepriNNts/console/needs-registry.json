@@ -8,10 +8,6 @@
     "description": "Reviewer suggest/edit drafts in localStorage and the Export modal with identifier gate, instructions and agent-prompt tabs, timestamped JSON download.",
     "anchors": []
   },
-  "concept-rail": {
-    "description": "Deprecated no-op: concept and model filtering now lives in the unified ScopeFilterBar.",
-    "anchors": []
-  },
   "fulltext-search": {
     "description": "Search box filtering element names and field values.",
     "anchors": [["nn-search"], ["search"]]
