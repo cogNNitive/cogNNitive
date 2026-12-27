@@ -632,7 +632,7 @@ function sourceMovesReport(ctx: CheckContext): SourceMoveReport[] {
 /**
  * Run the workspace integrity check. Returns the builder's consolidated
  * report. With `summaryOnly`, `models` carries only rows with validation
- * errors or `upgrade-available` (capped at 25) and `layout.diagnostics` is capped
+ * errors or `update-available` (capped at 25) and `layout.diagnostics` is capped
  * at 25 too; `truncated: true` says either cap was hit and `layoutTruncated: true`
  * that the layout list was; `aggregate` always reflects the full set.
  */
@@ -879,7 +879,7 @@ export async function checkWorkspace(
   if (!options.summaryOnly) return report
 
   const included = report.models.filter(
-    (m) => m.errors.length > 0 || m.versionStatus === 'upgrade-available',
+    (m) => m.errors.length > 0 || m.versionStatus === 'update-available',
   )
   const modelsCut = included.length > 25
   const layoutCut = report.layout.diagnostics.length > 25

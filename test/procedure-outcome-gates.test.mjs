@@ -130,7 +130,7 @@ test(
       const route = (run, outcome) => complete(run, 'route-by-the-preflight-verdict', { outcome })
       // Nothing is written before the backup exists: its step cannot close without it.
       await start(upgrade, 'rejected-upgrade')
-      await route('rejected-upgrade', 'upgrade-available')
+      await route('rejected-upgrade', 'update-available')
       await record('rejected-upgrade', 'start', { step: 'back-up-before-upgrade' })
       const noBackup = await refused('rejected-upgrade', 'complete', {
         step: 'back-up-before-upgrade',
@@ -164,7 +164,7 @@ test(
 
       // A valid result must record the workspace it validated before the run closes.
       await start(upgrade, 'upgrade')
-      await route('upgrade', 'upgrade-available')
+      await route('upgrade', 'update-available')
       await complete('upgrade', 'back-up-before-upgrade', { deliver: ['verified-backup'] })
       await complete('upgrade', 'analyze-upgrade-impact')
       await complete('upgrade', 'rehydrate-and-validate', { outcome: 'valid' })

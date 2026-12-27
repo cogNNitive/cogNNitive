@@ -1513,7 +1513,7 @@ responsable:: sources/sync/org/organization_NN.md@gerente
 An element slug is derived from its title until it is frozen. If the origin owner edits a title, every reference to the old slug breaks. Run the freeze at the origin so the slugs stay stable:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <origin-dir> --freeze-slugs --apply
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <origin-dir> --freeze-slugs --apply
 ```
 
 ## See also
@@ -3970,7 +3970,7 @@ stateDiagram-v2
     [*] --> Activation: /nn · /start · mention
     Activation --> Preflight: domain probe
     Preflight --> Menu: report + domain counts
-    Preflight --> Upgrade: upgrade-available (Tier 3)
+    Preflight --> Upgrade: update-available (Tier 3)
     Menu --> Sources: [s]
     Menu --> Model: [m]
     Menu --> Review: [r]
@@ -3997,7 +3997,7 @@ stateDiagram-v2
     nn --> nn_sources: [s] Sources
     nn --> nn_innfo: [m] Model · [p] Procedures
     nn --> nn_site_generator: [r] site/deliverable · visual artifact
-    nn_preflight --> nn_update: upgrade-available
+    nn_preflight --> nn_update: update-available
     nn_update --> nn_innfo: MARKERS_REMOVED recipe
     nn_innfo --> nn_sources: ingestion step
     nn_innfo --> nn_site_generator: styled console
@@ -4012,7 +4012,7 @@ stateDiagram-v2
 | [nn](content/skills/nn.md) | `[s] Sources` selected | [nn-sources](content/skills/nn-sources.md) |
 | [nn](content/skills/nn.md) | `[m] Model` selected | [nn-innfo](content/skills/nn-innfo.md) |
 | [nn](content/skills/nn.md) | `[p] Procedures` → procedure selected | [nn-innfo](content/skills/nn-innfo.md) (Procedure Run Protocol) |
-| [nn-preflight](content/skills/nn-preflight.md) | Tier-3 scan reports `upgrade-available` | [nn-update](content/skills/nn-update.md) |
+| [nn-preflight](content/skills/nn-preflight.md) | Tier-3 scan reports `update-available` | [nn-update](content/skills/nn-update.md) |
 | [nn-update](content/skills/nn-update.md) | Impact analysis finds a marker-bearing document | [nn-innfo](content/skills/nn-innfo.md) (`MARKERS_REMOVED` recipe) |
 | [nn-innfo](content/skills/nn-innfo.md) | A procedure step declares CLI ingestion | [nn-sources](content/skills/nn-sources.md) |
 | [nn-skills-lifecycle](content/skills/nn-skills-lifecycle.md) | Activation gate / path lookup | [nn-preflight](content/skills/nn-preflight.md) |
@@ -5070,7 +5070,7 @@ When `--workspace-dir` is provided and the workspace contains Level-3 documents,
 (`scripts/lineage-audit.js`) fetches the committed Level-2 catalog
 (`iNNfo/specs/bluepriNNts/catalog.json`, overridable with `--template-catalog-url`) and classifies
 each document's pinned `parent_spec` against the catalog's adopted version: `current`,
-`upgrade-available` (with major/minor/patch gap), `ahead`, or `unlisted`.
+`update-available` (with major/minor/patch gap), `ahead`, or `unlisted`.
 
 Available upgrades are **informational** — they never flip the exit code to a blocker. If the
 catalog is unreachable, the scan degrades to a non-blocking `offline` notice. Migration is handled
@@ -5105,7 +5105,7 @@ instead — see [nn-skills-lifecycle](content/skills/nn-skills-lifecycle.md).
 that [nn-preflight](content/skills/nn-preflight.md) detects: consent, backup, plan validation, and recovery. It
 ships two capabilities and one maintenance option:
 
-1. **Flow B — bluepriNNt version upgrade** (an `upgrade-available` classification): upgrades
+1. **Flow B — bluepriNNt version upgrade** (an `update-available` classification): upgrades
    bluepriNNt versions for adopted documents within a current domaiNN.
 2. **The new-domain pointer** (an old or broken domain): a recipe, not an in-place migration.
 3. **`--freeze-slugs`** — the remedy named by the console's `UNFROZEN_MODEL` error.
@@ -5131,7 +5131,7 @@ ships two capabilities and one maintenance option:
 | **B4 — Rehydrate & validate** | Hydrate the adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`), bump the version, and re-validate through `nn-mcp`, for every document of the unit. On failure, restore from the backup. |
 
 ```bash
-node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>
+node ~/.agents/skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>
 ```
 
 ### The upgrade unit is a bluepriNNt
@@ -5186,8 +5186,8 @@ When the console reports `UNFROZEN_MODEL`, freeze the element slugs of the domai
 documents:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs          # dry run
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs --apply  # write
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs          # dry run
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs --apply  # write
 ```
 
 The dry run lists the documents and slugs it would freeze; `--apply` writes them in place. Present
@@ -5199,7 +5199,7 @@ There is **no in-place migration**. When a domain is on the retired layout or ca
 create a new domain and import the old one as a **source**:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
 ```
 
 This scaffolds a new domaiNN and copies the old tree byte-identically under the new domain's

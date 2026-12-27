@@ -4,7 +4,7 @@
 that [nn-preflight](nn-preflight.md) detects: consent, backup, plan validation, and recovery. It
 ships two capabilities and one maintenance option:
 
-1. **Flow B — bluepriNNt version upgrade** (an `upgrade-available` classification): upgrades
+1. **Flow B — bluepriNNt version upgrade** (an `update-available` classification): upgrades
    bluepriNNt versions for adopted documents within a current domaiNN.
 2. **The new-domain pointer** (an old or broken domain): a recipe, not an in-place migration.
 3. **`--freeze-slugs`** — the remedy named by the console's `UNFROZEN_MODEL` error.
@@ -30,7 +30,7 @@ ships two capabilities and one maintenance option:
 | **B4 — Rehydrate & validate** | Hydrate the adopted bluepriNNts, update frontmatter (`parent_spec`, `blueprint_name`), bump the version, and re-validate through `nn-mcp`, for every document of the unit. On failure, restore from the backup. |
 
 ```bash
-node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>
+node ~/.agents/skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>
 ```
 
 ### The upgrade unit is a bluepriNNt
@@ -85,8 +85,8 @@ When the console reports `UNFROZEN_MODEL`, freeze the element slugs of the domai
 documents:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs          # dry run
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs --apply  # write
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs          # dry run
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs --apply  # write
 ```
 
 The dry run lists the documents and slugs it would freeze; `--apply` writes them in place. Present
@@ -98,7 +98,7 @@ There is **no in-place migration**. When a domain is on the retired layout or ca
 create a new domain and import the old one as a **source**:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>
 ```
 
 This scaffolds a new domaiNN and copies the old tree byte-identically under the new domain's

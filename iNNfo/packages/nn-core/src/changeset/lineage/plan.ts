@@ -16,11 +16,6 @@ import type {
   ReconciliationUnit,
 } from './types.js'
 
-/** Map the legacy `VersionStatus` value onto the canonical lineage vocabulary. */
-function toLineageStatus(status: string): LineageStatus {
-  return status === 'upgrade-available' ? 'update-available' : (status as LineageStatus)
-}
-
 /**
  * The `{ blueprint, version }` a model pins, from its URL alone. An unversioned
  * canonical URL pins a blueprint without a version (`version: null`); anything
@@ -50,7 +45,7 @@ export function lineageAudit(
       blueprint: c.template,
       pinned: c.pinned,
       adopted: c.adopted,
-      status: toLineageStatus(c.status),
+      status: c.status,
       gap: c.gap,
     }
   })

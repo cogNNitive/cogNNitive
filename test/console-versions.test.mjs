@@ -191,7 +191,7 @@ const VERSIONS = {
       models: ['crm'],
       pinned: 'V_0-4-1',
       adopted: 'V_0-6-0',
-      status: 'upgrade-available',
+      status: 'update-available',
       gap: 'minor',
     },
     {

@@ -23,7 +23,7 @@ export interface SemVerTriple {
  * when the catalog is unreachable, so the CLI can never emit `unknown`.
  */
 export type VersionStatus =
-  'current' | 'upgrade-available' | 'ahead' | 'unlisted' | 'unpinned' | 'unknown'
+  'current' | 'update-available' | 'ahead' | 'unlisted' | 'unpinned' | 'unknown'
 
 /**
  * SemVer bump of the catalog `adopted` version over the model's pinned version.
@@ -216,7 +216,7 @@ function classifyRecorded(
   }
   if (cmp < 0) {
     return {
-      status: 'upgrade-available',
+      status: 'update-available',
       template,
       pinned: installed,
       adopted: published,
@@ -384,7 +384,7 @@ export function classifyAgainstCatalog(
   const cmp = compareVersions(pinned.version, entry.adopted)
   let status: VersionStatus
   if (kind === 'same') status = 'current'
-  else if (cmp < 0) status = 'upgrade-available'
+  else if (cmp < 0) status = 'update-available'
   else if (cmp > 0) status = 'ahead'
   else status = 'unlisted'
 
@@ -393,7 +393,7 @@ export function classifyAgainstCatalog(
     template: pinned.name,
     pinned: pinned.version,
     adopted: entry.adopted,
-    gap: status === 'upgrade-available' ? kind : status === 'current' ? 'same' : 'none',
+    gap: status === 'update-available' ? kind : status === 'current' ? 'same' : 'none',
     detail: status === 'ahead' ? 'Model is ahead of the catalog adopted version' : undefined,
   }
 }

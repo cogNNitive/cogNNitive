@@ -98,7 +98,7 @@ describe('buildWorkspaceIntegrityReport', () => {
     const report = await buildWorkspaceIntegrityReport(fakePorts())
     const byPath = Object.fromEntries(report.models.map((m) => [m.path, m]))
     expect(byPath['models/A_V_0-2-0_business_NN.md'].versionStatus).toBe('current')
-    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('upgrade-available')
+    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('update-available')
     expect(byPath['models/B_V_0-1-0_business_NN.md'].gap).toBe('minor')
   })
 
@@ -124,7 +124,7 @@ describe('buildWorkspaceIntegrityReport', () => {
     expect(report.aggregate.invalid).toBe(1)
     expect(report.aggregate.withWarnings).toBe(1)
     expect(report.aggregate.versionStatus.current).toBe(1)
-    expect(report.aggregate.versionStatus['upgrade-available']).toBe(1)
+    expect(report.aggregate.versionStatus['update-available']).toBe(1)
   })
 
   it('carries validation diagnostics unfiltered onto each per-model row', async () => {
@@ -213,7 +213,7 @@ describe('buildWorkspaceIntegrityReport', () => {
     // Same answer as the classifier without provenance: the port is additive only.
     const byPath = Object.fromEntries(withoutPort.models.map((m) => [m.path, m]))
     expect(byPath['models/A_V_0-2-0_business_NN.md'].versionStatus).toBe('current')
-    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('upgrade-available')
+    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('update-available')
   })
 
   it('a model with no provenance record classifies exactly as the catalog says', async () => {
@@ -243,7 +243,7 @@ describe('buildWorkspaceIntegrityReport', () => {
     ])
     const report = await buildWorkspaceIntegrityReport(fakePorts({ models, provenance }))
     const row = report.models[0]
-    expect(row.versionStatus).toBe('upgrade-available')
+    expect(row.versionStatus).toBe('update-available')
     expect(row.pinnedVersion).toBe('V_0-1-0')
     expect(row.adoptedVersion).toBe('V_0-2-0')
   })
@@ -255,7 +255,7 @@ describe('buildWorkspaceIntegrityReport', () => {
     }
     const report = await buildWorkspaceIntegrityReport(ports)
     const byPath = Object.fromEntries(report.models.map((m) => [m.path, m]))
-    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('upgrade-available')
+    expect(byPath['models/B_V_0-1-0_business_NN.md'].versionStatus).toBe('update-available')
   })
 
   it('never rejects when checkFreshness throws — that URL is unknown', async () => {
@@ -397,7 +397,7 @@ describe('summarizeWorkspaceIntegrity', () => {
         template: 'business',
         pinnedVersion: 'V_0-1-0',
         adoptedVersion: 'V_0-2-0',
-        versionStatus: 'upgrade-available',
+        versionStatus: 'update-available',
         gap: 'minor',
         templateResolved: 'resolved',
         freshness: 'fresh',
@@ -421,7 +421,7 @@ describe('summarizeWorkspaceIntegrity', () => {
     expect(agg.modelsScanned).toBe(2)
     expect(agg.invalid).toBe(1)
     expect(agg.withWarnings).toBe(1)
-    expect(agg.versionStatus['upgrade-available']).toBe(1)
+    expect(agg.versionStatus['update-available']).toBe(1)
     expect(agg.versionStatus.current).toBe(1)
     expect(agg.templateResolution.resolved).toBe(1)
     expect(agg.templateResolution['not-checked']).toBe(1)

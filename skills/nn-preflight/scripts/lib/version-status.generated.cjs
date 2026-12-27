@@ -107,7 +107,7 @@ function classifyRecorded(parentUrl, recorded) {
   }
   if (cmp < 0) {
     return {
-      status: "upgrade-available",
+      status: "update-available",
       template,
       pinned: installed,
       adopted: published,
@@ -241,7 +241,7 @@ function classifyAgainstCatalog(parentUrl, catalog, provenance) {
   const cmp = compareVersions(pinned.version, entry.adopted);
   let status;
   if (kind === "same") status = "current";
-  else if (cmp < 0) status = "upgrade-available";
+  else if (cmp < 0) status = "update-available";
   else if (cmp > 0) status = "ahead";
   else status = "unlisted";
   return {
@@ -249,7 +249,7 @@ function classifyAgainstCatalog(parentUrl, catalog, provenance) {
     template: pinned.name,
     pinned: pinned.version,
     adopted: entry.adopted,
-    gap: status === "upgrade-available" ? kind : status === "current" ? "same" : "none",
+    gap: status === "update-available" ? kind : status === "current" ? "same" : "none",
     detail: status === "ahead" ? "Model is ahead of the catalog adopted version" : void 0
   };
 }

@@ -11,7 +11,7 @@
  * version (highest published blueprint_version for that blueprint name):
  *
  *   current            — pinned == adopted
- *   upgrade-available  — pinned < adopted (gap reported as major/minor/patch)
+ *   update-available  — pinned < adopted (gap reported as major/minor/patch)
  *   ahead              — pinned > adopted
  *   unlisted           — template name or version not in the catalog
  *   unpinned           — model has no resolvable parent_spec.url
@@ -292,7 +292,7 @@ function contentStaleBlueprints(workspaceDir) {
  * Classification delegates to the shared `classifyAgainstCatalog` primitive
  * (bundled from nn-core) so the CLI, `nn-mcp` check_workspace, and the
  * editor all agree on one model's status. The `kind` field (bump gap) is
- * surfaced only for `upgrade-available` items, matching the pre-delegation
+ * surfaced only for `update-available` items, matching the pre-delegation
  * item shape.
  */
 function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
@@ -302,7 +302,7 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
   const summary = {
     modelsScanned: models.length,
     current: 0,
-    upgradeAvailable: 0,
+    updateAvailable: 0,
     ahead: 0,
     unlisted: 0,
     unpinned: 0,
@@ -322,7 +322,7 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
     )
 
     if (cls.status === 'current') summary.current++
-    else if (cls.status === 'upgrade-available') summary.upgradeAvailable++
+    else if (cls.status === 'update-available') summary.updateAvailable++
     else if (cls.status === 'ahead') summary.ahead++
     else if (cls.status === 'unlisted') summary.unlisted++
     else if (cls.status === 'unpinned') summary.unpinned++
@@ -331,19 +331,12 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
       type: 'template-upgrade',
       name: model.rel,
       status: cls.status,
-      // DELIBERATE, not debt: `updateStatus` still maps the legacy
-      // `upgrade-available` to `update-available`. This alias predates the
-      // canonical rename in the 2026-11-05 domain-lineage-update change and was
-      // kept, by maintainer decision, for consumers that parse the old value.
-      // Do not "clean it up" — the test at lineage-audit.test.js:382 pins it.
-      // Filed as audit residue in #1044 and resolved as kept-with-comment.
-      updateStatus: cls.status === 'upgrade-available' ? 'update-available' : cls.status,
       template: cls.template,
       pinned: cls.pinned,
       adopted: cls.adopted,
       url: model.parentUrl,
     }
-    if (cls.status === 'upgrade-available') item.kind = cls.gap
+    if (cls.status === 'update-available') item.kind = cls.gap
     if (cls.detail) item.detail = cls.detail
     // A version-only audit calls a same-version republication current; the installed package
     // moved under the locked version, so the domaiNN copy is stale without a version signal.
@@ -365,7 +358,7 @@ function scanWorkspaceUpgrades(workspaceDir, catalog, provenance) {
  * A domaiNN upgrades ONE bluepriNNt version at a time, and every model pinning
  * that bluepriNNt moves in the same unit: repinning half of a bluepriNNt's
  * models is exactly the skew `check_domain` reports. The plan groups the
- * `upgrade-available` models by bluepriNNt, so an interactive upgrade asks one
+ * `update-available` models by bluepriNNt, so an interactive upgrade asks one
  * question per group instead of one per model.
  *
  * The plan is pure and read-only. `planHash` covers every member path and its
@@ -386,7 +379,7 @@ function hashPlan(units) {
 }
 
 /**
- * One unit per bluepriNNt with at least one `upgrade-available` model.
+ * One unit per bluepriNNt with at least one `update-available` model.
  *
  * `pinned` lists every distinct pin inside the unit: more than one means the
  * domaiNN ALREADY carried a skew, which the plan reports first and resolves by
@@ -404,7 +397,7 @@ function planUpgrade(workspaceDir, catalog) {
     const staleHere = cls.template ? contentStale.has(String(cls.template).toLowerCase()) : false
     // A same-version republication leaves the version `current`; it is still work to do,
     // so the plan keeps the unit instead of reporting "nothing to upgrade" (issue #1490).
-    if (cls.status !== 'upgrade-available' && cls.status !== 'current' && !staleHere) continue
+    if (cls.status !== 'update-available' && cls.status !== 'current' && !staleHere) continue
     const key = String(cls.template ?? '').toLowerCase()
     const group = groups.get(key) ?? {
       blueprint: cls.template,
@@ -417,17 +410,17 @@ function planUpgrade(workspaceDir, catalog) {
     group.members.push({
       path: model.rel,
       pinned: cls.pinned,
-      moves: cls.status === 'upgrade-available',
+      moves: cls.status === 'update-available',
     })
     group.pins.add(cls.pinned)
-    if (cls.status === 'upgrade-available') group.upgradable++
+    if (cls.status === 'update-available') group.upgradable++
     // A same-version republication is work even though no pin moves.
     if (staleHere) {
       group.contentStale = true
       group.upgradable++
     }
     // The widest gap in the unit drives how loud the plan is.
-    if (cls.status === 'upgrade-available' && cls.gap === 'major') group.gap = cls.gap
+    if (cls.status === 'update-available' && cls.gap === 'major') group.gap = cls.gap
     groups.set(key, group)
   }
 
@@ -582,7 +575,7 @@ function main() {
     console.log(`Templates scanned: ${result.summary.modelsScanned} model(s)`)
     for (const item of result.items) {
       const arrow =
-        item.status === 'upgrade-available'
+        item.status === 'update-available'
           ? `${item.pinned} -> ${item.adopted} (${item.kind})`
           : item.status === 'current'
             ? item.pinned

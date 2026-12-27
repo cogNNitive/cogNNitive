@@ -600,7 +600,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
           summary_only: {
             type: 'boolean',
             description:
-              'Omit clean knowledge documents; return the aggregate plus failing/upgrade-available documents only (capped at 25). Default false.',
+              'Omit clean knowledge documents; return the aggregate plus failing/update-available documents only (capped at 25). Default false.',
           },
           offline: {
             type: 'boolean',

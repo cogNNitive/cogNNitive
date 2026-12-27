@@ -65,7 +65,7 @@ test('without a provenance source the scan is the catalog-only scan it always wa
   const root = workspace({ 'A_V_0-1-0_business': `${CANON}/business/business_V_0-1-0_NN.md` })
   try {
     const scan = scanWorkspaceLineage(root, CATALOG)
-    assert.strictEqual(scan.items[0].status, 'upgrade-available')
+    assert.strictEqual(scan.items[0].status, 'update-available')
     // Explicitly passing nothing is the same answer, byte for byte.
     assert.deepStrictEqual(scanWorkspaceLineage(root, CATALOG, undefined), scan)
   } finally {
@@ -77,7 +77,7 @@ test('a provenance source that returns nothing keeps the catalog answer', () => 
   const root = workspace({ 'A_V_0-1-0_business': `${CANON}/business/business_V_0-1-0_NN.md` })
   try {
     const scan = scanWorkspaceLineage(root, CATALOG, () => undefined)
-    assert.strictEqual(scan.items[0].status, 'upgrade-available')
+    assert.strictEqual(scan.items[0].status, 'update-available')
     assert.strictEqual(scan.items[0].pinned, 'V_0-1-0')
   } finally {
     cleanup(root)
@@ -96,7 +96,7 @@ test('a recorded unit is classified from its own origin, not as unlisted', () =>
       installed: 'V_0-1-0',
       published: 'V_0-2-0',
     }))
-    assert.strictEqual(recorded.items[0].status, 'upgrade-available')
+    assert.strictEqual(recorded.items[0].status, 'update-available')
     assert.strictEqual(recorded.items[0].pinned, 'V_0-1-0')
     assert.strictEqual(recorded.items[0].adopted, 'V_0-2-0')
   } finally {

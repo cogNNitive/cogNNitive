@@ -367,7 +367,7 @@ describe('checkWorkspace (AD-5)', () => {
     expect(report.aggregate.modelsScanned).toBe(41)
     expect(report.models.length).toBeGreaterThan(0)
     expect(
-      report.models.every((m) => m.errors.length > 0 || m.versionStatus === 'upgrade-available'),
+      report.models.every((m) => m.errors.length > 0 || m.versionStatus === 'update-available'),
     ).toBe(true)
   }, 30000)
 
@@ -504,7 +504,7 @@ describe('checkWorkspace (AD-5)', () => {
       expect(report.models[0]?.versionStatus).toBe('unlisted')
     }, 30000)
 
-    it('with fetch_published: reports the newer published version as upgrade-available', async () => {
+    it('with fetch_published: reports the newer published version as update-available', async () => {
       const spy = stubNetworkWithVersions('V_0-2-0')
       await writeRecordedUnit('https://packages.example.com/reporting')
 
@@ -513,7 +513,7 @@ describe('checkWorkspace (AD-5)', () => {
       const row = report.models[0]
       // The unit's own origin decided, so a unit the catalog does not carry is no
       // longer misread as `unlisted`: installed V_0-1-0 < published V_0-2-0.
-      expect(row?.versionStatus).toBe('upgrade-available')
+      expect(row?.versionStatus).toBe('update-available')
       expect(row?.pinnedVersion).toBe('V_0-1-0')
       expect(row?.adoptedVersion).toBe('V_0-2-0')
       expect(row?.gap).toBe('minor')
