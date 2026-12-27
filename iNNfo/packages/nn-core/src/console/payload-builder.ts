@@ -3,6 +3,7 @@
  * THE single payload builder shared by the CLI exporter and compile procedures.
  */
 import { parseFrontmatter, parseKnowledge, slugify, splitSourceFieldValue } from '../index.js'
+import { migrateDomainCommand } from '../legacy/migrate-command.js'
 import { computeSha256 } from '../validator/crypto.js'
 import { findCanonicalBlueprint } from '../schema/canonical-registry.js'
 import { natureOfBlueprint } from '../schema/nature.js'
@@ -432,7 +433,7 @@ export function buildConsolePayload(options: BuildConsolePayloadOptions): Consol
       `UNFROZEN_MODEL: model "${modelId}" has ${unfrozen.length} element(s) without a frozen slug ` +
         `(${shown}${unfrozen.length > 3 ? '; …' : ''}). ` +
         `Freeze the model's slugs first (freeze_slugs, or ` +
-        `node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs).`,
+        `${migrateDomainCommand('--freeze-slugs')}).`,
     )
   }
 

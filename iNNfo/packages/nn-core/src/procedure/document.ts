@@ -1,3 +1,4 @@
+import { IMPORT_AS_SOURCE_COMMAND, migrateDomainCommand } from '../legacy/migrate-command.js'
 import type { ParsedKnowledge } from '../types/index.js'
 import type { GraphDiagnostic } from './types.js'
 
@@ -14,8 +15,7 @@ export function procedureDocumentDiagnostics(model: ParsedKnowledge): GraphDiagn
     diagnostics.push({
       code: 'LEGACY_WORK_STEP',
       severity: 'error',
-      detail:
-        'Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run `migrate-domain.js --procedure-steps` for standalone procedures with no run history, or `migrate-domain.js --import-as-source` for domains with run history).',
+      detail: `Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run \`${migrateDomainCommand('--procedure-steps --apply')}\` for standalone procedures with no run history, or \`${IMPORT_AS_SOURCE_COMMAND}\` for domains with run history).`,
     })
   }
   if (headers.length !== 1) {

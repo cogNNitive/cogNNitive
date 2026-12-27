@@ -19,6 +19,8 @@ import {
   runPauseOf,
   transitionsOf,
   unresolvedSlots,
+  hasLegacyExecutionsDomain,
+  legacyExecutionsDetail,
 } from '@cognnitive/nn-core'
 import type { ChangeItem, RunState, StepRow } from '@cognnitive/nn-core'
 import { applyChange } from './apply-change.js'
@@ -37,8 +39,6 @@ import {
   ARTIFACT_REPORTING,
   fail,
   foldStoredRun,
-  hasLegacyExecutionsDomain,
-  legacyExecutionsDetail,
   readRun,
   resolveExternalInputRev,
   resolveProcedure,

@@ -1,3 +1,4 @@
+import { retiredFieldDetail } from '../legacy/migrate-command.js'
 import type { ParsedKnowledge } from '../types/index.js'
 import type {
   ArtifactRow,
@@ -58,9 +59,6 @@ const ARTIFACT_STATES: ReadonlySet<string> = new Set([
 const REQUEST_STATES: ReadonlySet<string> = new Set(['pending', 'done', 'stale', 'rejected'])
 const REQUEST_ACTIONS: ReadonlySet<string> = new Set(['start', 'wait', 'complete', 'fail'])
 
-const MIGRATE_HINT =
-  'node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>'
-
 export type LegacyFieldCode =
   | 'LEGACY_RUN_STATE'
   | 'LEGACY_STEP_REQUEST_STATUS'
@@ -81,28 +79,10 @@ export interface LegacyFieldFinding {
  * without dual-reading or silently falling back. Returns the first finding or null.
  */
 export function findRetiredRunFields(model: ParsedKnowledge): LegacyFieldFinding | null {
-  const header = model.elements.get('Procedure Run')?.[0]
-  if (header && header.fields['state'] !== undefined) {
-    return {
-      code: 'LEGACY_RUN_STATE',
-      concept: 'Procedure Run',
-      field: 'state',
-      element: header.name,
-      detail: `Procedure Run "${header.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
-    }
-  }
-  for (const el of model.elements.get('Step Request') ?? []) {
-    if (el.fields['request_status'] !== undefined) {
-      return {
-        code: 'LEGACY_STEP_REQUEST_STATUS',
-        concept: 'Step Request',
-        field: 'request_status',
-        element: el.name,
-        detail: `Step Request "${el.name}" uses retired field "request_status::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
-      }
-    }
-  }
-  return null
+  const finding = findRetiredModelFields(model).find(
+    (f) => f.code === 'LEGACY_RUN_STATE' || f.code === 'LEGACY_STEP_REQUEST_STATUS',
+  )
+  return finding ?? null
 }
 
 /**
@@ -119,7 +99,7 @@ export function findRetiredModelFields(model: ParsedKnowledge): LegacyFieldFindi
       concept: 'Procedure Run',
       field: 'state',
       element: header.name,
-      detail: `Procedure Run "${header.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+      detail: retiredFieldDetail('Procedure Run', header.name, 'state', 'status'),
     })
   }
   for (const el of model.elements.get('Step Request') ?? []) {
@@ -129,7 +109,7 @@ export function findRetiredModelFields(model: ParsedKnowledge): LegacyFieldFindi
         concept: 'Step Request',
         field: 'request_status',
         element: el.name,
-        detail: `Step Request "${el.name}" uses retired field "request_status::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        detail: retiredFieldDetail('Step Request', el.name, 'request_status', 'status'),
       })
     }
   }
@@ -140,7 +120,7 @@ export function findRetiredModelFields(model: ParsedKnowledge): LegacyFieldFindi
         concept: 'Synchronization',
         field: 'state',
         element: el.name,
-        detail: `Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        detail: retiredFieldDetail('Synchronization', el.name, 'state', 'status'),
       })
     }
   }
@@ -151,7 +131,7 @@ export function findRetiredModelFields(model: ParsedKnowledge): LegacyFieldFindi
         concept: 'Source',
         field: 'source_model',
         element: el.name,
-        detail: `Source "${el.name}" uses retired field "source_model::" instead of "source_knowledge::". Run \`${MIGRATE_HINT}\`.`,
+        detail: retiredFieldDetail('Source', el.name, 'source_model', 'source_knowledge'),
       })
     }
   }
@@ -162,7 +142,7 @@ export function findRetiredModelFields(model: ParsedKnowledge): LegacyFieldFindi
         concept: 'Artifact',
         field: 'artifact_model',
         element: el.name,
-        detail: `Artifact "${el.name}" uses retired field "artifact_model::" instead of "artifact_knowledge::". Run \`${MIGRATE_HINT}\`.`,
+        detail: retiredFieldDetail('Artifact', el.name, 'artifact_model', 'artifact_knowledge'),
       })
     }
   }

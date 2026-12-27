@@ -7411,6 +7411,15 @@ var BODY_MARKER = "#body";
 var CONCEPT_PREFIX = "concept:";
 var MATRIX_PREFIX = "matrix:";
 
+// iNNfo/packages/nn-core/src/legacy/migrate-command.ts
+var MIGRATE_DOMAIN_COMMAND = "node ~/.agents/skills/nn-update/scripts/migrate-domain.js";
+function migrateDomainCommand(mode) {
+  return `${MIGRATE_DOMAIN_COMMAND} --domain-dir <dir> ${mode}`;
+}
+var IMPORT_AS_SOURCE_COMMAND = migrateDomainCommand(
+  "--import-as-source --new-domain-dir <new-dir>"
+);
+
 // iNNfo/packages/nn-core/src/parser/yaml.ts
 var import_yaml = __toESM(require_dist(), 1);
 
