@@ -8,7 +8,8 @@ import { applyChange } from '../src/tools/apply-change.js'
 import { computeProposalSha, serializeChangeset } from '@cognnitive/nn-core'
 import { readFileSync } from 'node:fs'
 
-const SHIPPED_SPECS = join(import.meta.dirname!, '..', '..', '..', 'specs')
+// Retired published specs (removed from iNNfo/specs); kept as fixtures for this suite.
+const SHIPPED_SPECS = join(import.meta.dirname!, 'fixtures', 'legacy-specs')
 const L1 = readFileSync(join(SHIPPED_SPECS, 'iNNfo_V_0-1-0_NN.md'), 'utf-8')
 // The Level-0 parent L1 pins: a domaiNN resolves the whole chain from its own specs/.
 const L0 = readFileSync(join(SHIPPED_SPECS, 'defiNNe_V_0-1-0_NN.md'), 'utf-8')
