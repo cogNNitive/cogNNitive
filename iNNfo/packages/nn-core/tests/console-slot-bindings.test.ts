@@ -6,14 +6,9 @@ import type { ConsoleSlotBinding } from '../src/index.js'
 
 /**
  * A checkout-local domaiNN whose `specs/bluepriNNts/TestLab/` package ships a `procedures/`
- * floor, so a blueprint resolves from the fixture and never from the machine's install: a CI
- * runner has no `~/.agents/bluepriNNts`, and the canonical registry does not carry `TestLab`,
- * so relying on either would pass on a developer machine and fail there.
+ * floor, so the blueprint resolves from the domaiNN's own copy.
  */
 const blueprintsRoot = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'package-floor')
-
-/** A `globalDir` with no packages, so the install tier cannot stand in for the checkout. */
-const emptyInstall = resolve(blueprintsRoot, '..', 'no-installed-bluepriNNts')
 
 /**
  * `procedure-slot-navigation` — console-payload-builder.
@@ -128,7 +123,6 @@ describe('a blueprint procedure binds against its package floor', () => {
       rootDir: blueprintsRoot,
       parentName: 'TestLab',
       parentUrl: undefined,
-      globalDir: emptyInstall,
     })
 
     // The package's own folder supplies the definition a run would resolve.
@@ -145,7 +139,6 @@ describe('a blueprint procedure binds against its package floor', () => {
       rootDir: blueprintsRoot,
       parentName: 'TestLab',
       parentUrl: undefined,
-      globalDir: emptyInstall,
     })
 
     const outline = res.procedures.find((p) => p.id === 'draft-chapter-outline')

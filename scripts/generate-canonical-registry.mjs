@@ -8,8 +8,8 @@
  * on-disk spec files, so the offline fallback mirrors the canonical specs
  * byte-for-byte.
  *
- * The registry's structural metadata (names, versions, aliases) is preserved;
- * only the spec text literals are rewritten.
+ * Each entry's `version` follows its spec, and its `aliases` are reduced to its own name (a
+ * bluepriNNt) or spec file stem (a meta-spec) plus its current URL. Entry names are preserved.
  *
  * Usage:
  *   node scripts/generate-canonical-registry.mjs [--check]
@@ -33,6 +33,8 @@ const REGISTRY = path.join(
 )
 
 const SPEC_ROOT = path.join(REPO_ROOT, 'iNNfo', 'specs')
+const SPEC_BASE_URL =
+  'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/'
 
 /** const name -> on-disk spec path (relative to iNNfo/specs). */
 const MAP = {
@@ -105,6 +107,21 @@ function main() {
     if (updated.slice(litStart, litEnd) !== replacement) {
       changed.push(name)
       updated = updated.slice(0, litStart) + replacement + updated.slice(litEnd)
+    }
+
+    const usedAt = updated.indexOf(`specContent: ${name},`)
+    if (usedAt !== -1) {
+      const aliasesAt = updated.lastIndexOf('aliases: [', usedAt)
+      const nameAt = updated.lastIndexOf("name: '", aliasesAt) + "name: '".length
+      const own = rel.startsWith('bluepriNNts/')
+        ? updated.slice(nameAt, updated.indexOf("'", nameAt))
+        : rel.replace(/\.md$/, '')
+      const aliases = `aliases: [\n      '${own}',\n      '${SPEC_BASE_URL}${rel}',\n    ]`
+      const aliasesEnd = updated.indexOf(']', aliasesAt) + 1
+      if (updated.slice(aliasesAt, aliasesEnd) !== aliases) {
+        changed.push(`${name} (aliases)`)
+        updated = updated.slice(0, aliasesAt) + aliases + updated.slice(aliasesEnd)
+      }
     }
 
     // The entry's `version` is the embedded blueprint's own `blueprint_version` (level-2 specs only).

@@ -1963,6 +1963,13 @@ status:: active
     await mkdir(join(root, 'procedures'), { recursive: true })
     await writeFile(join(root, 'kNNowledge', 'notes_notes_NN.md'), MODEL, 'utf-8')
     await writeFile(join(root, 'domaiNN_NN.md'), MANIFEST, 'utf-8')
+    await cp(
+      resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'procedures'),
+      join(root, 'specs', 'bluepriNNts', 'procedures'),
+      {
+        recursive: true,
+      },
+    )
     // The names the bug report measured: the deliverable's stem plus \`_procedures\`.
     for (const title of ['Capture Messages', 'Ingest Resources']) {
       await writeFile(

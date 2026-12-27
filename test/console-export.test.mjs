@@ -2194,17 +2194,21 @@ slug:: enterprise
     assert.equal(withoutWallClock(a), withoutWallClock(b), 'and the artifact reproduces')
   })
 
-  it("resolves blueprints from the repository, not from the machine's install", async () => {
-    // `parent_spec: procedures_V_0-4-0` is a library blueprint: it is in this repository, and
-    // it also happens to be installed under `~/.agents/bluepriNNts` on a developer machine.
-    // The library tier defaults to that home install, so the same commit exported a full
-    // Procedure/Work schema where the package was installed and a derived one on CI, ~11 KB
-    // apart in the schema slot (the b18 CI failure).
+  it("resolves blueprints from the domaiNN's own copy, not from the machine's install", async () => {
+    // A blueprint installed under `~/.agents/bluepriNNts` on one machine and not on another must
+    // not change the export: only what the domaiNN carries is read.
     const domain = join(root, 'project', 'domains', 'library')
     const emptyLibrary = join(root, 'no-library')
     await mkdir(join(root, 'project', '.git'), { recursive: true })
     await mkdir(domain, { recursive: true })
     await mkdir(emptyLibrary, { recursive: true })
+    await cp(
+      resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'procedures'),
+      join(domain, 'specs', 'bluepriNNts', 'procedures'),
+      {
+        recursive: true,
+      },
+    )
     await writeFile(
       join(domain, 'procedure_runner_V_0-1-0_NN.md'),
       `---
@@ -2227,7 +2231,7 @@ slug:: intake
 
     const schema = schemaOf(await readFile(join(domain, 'domaiNN_console.html'), 'utf-8'))
     const work = schema.concepts.find((c) => c.name === 'Step')
-    assert.ok(work, 'the repository blueprint supplied the Step concept')
+    assert.ok(work, 'the domaiNN blueprint supplied the Step concept')
     assert.ok(
       Array.isArray(work.fields) &&
         work.fields.some((f) => f.declaredBy?.family === 'procedures-blueprint'),
@@ -2512,6 +2516,13 @@ rev:: 00
     const procedures = join(root, 'specs', 'bluepriNNts', 'bands', 'procedures')
     await mkdir(procedures, { recursive: true })
     await writeFile(join(procedures, 'add_music_group_procedures_NN.md'), PROCEDURE_DOC, 'utf-8')
+    await cp(
+      resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'runs'),
+      join(root, 'specs', 'bluepriNNts', 'runs'),
+      {
+        recursive: true,
+      },
+    )
     const runDir = join(root, 'runs', RUN_ID)
     await mkdir(runDir, { recursive: true })
     await writeFile(join(runDir, `${RUN_ID}_runs_NN.md`), RUN_WITH_ARTIFACT, 'utf-8')

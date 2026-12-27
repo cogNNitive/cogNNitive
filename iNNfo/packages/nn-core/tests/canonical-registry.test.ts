@@ -93,13 +93,19 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     expect(sc?.name).toBe('sidecar')
   })
 
-  it('resolves templates by shorthand spec name aliases', () => {
-    expect(findCanonicalBlueprint('domaiNN_spec_NN')?.name).toBe('domaiNN')
-    expect(findCanonicalBlueprint('domaiNN_V_0-4-0_NN.md')?.name).toBe('domaiNN')
-    expect(findCanonicalBlueprint('blank_spec_NN')?.name).toBe('blank')
-    expect(findCanonicalBlueprint('procedures_spec_NN')?.name).toBe('procedures')
-    expect(findCanonicalBlueprint('sidecar_spec_NN')?.name).toBe('sidecar')
-    expect(findCanonicalBlueprint('changes_spec_NN')?.name).toBe('changes')
+  it('resolves no version, shorthand or legacy path other than the one it carries', () => {
+    for (const id of [
+      'procedures_V_0-2-0',
+      'blank_V_0-4-1_NN.md',
+      'domaiNN_V_0-4-0_NN.md',
+      'changes_spec_NN',
+      'iNNfo_V_0-2-2_NN',
+      'specs/iNNfo_V_0-3-0_NN.md',
+      'specs/templates/procedures/procedures_v_0-7-0_nn.md',
+      'defiNNe_V_0-1-0_NN.md',
+    ]) {
+      expect(findCanonicalBlueprint(id), id).toBeNull()
+    }
   })
 
   it('resolves templates by remote raw GitHub URLs', () => {
@@ -139,17 +145,7 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     expect(getCanonicalSpecContent('')).toBeNull()
   })
 
-  it('resolves the new V_0-2-2 core-language aliases', () => {
-    const url =
-      'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-2-2_NN.md'
-
-    expect(findCanonicalBlueprint('iNNfo_V_0-2-2_NN')?.name).toBe('innfo')
-    expect(findCanonicalBlueprint('innfo_v_0-2-2')?.name).toBe('innfo')
-    expect(findCanonicalBlueprint('specs/iNNfo_V_0-2-2_NN.md')?.name).toBe('innfo')
-    expect(findCanonicalBlueprint(url)?.name).toBe('innfo')
-  })
-
-  it('resolves defiNNition (Level 0) and iNNfo V_0-3-0 (Level 1) canonical identities', () => {
+  it('resolves defiNNition (Level 0) and iNNfo V_0-5-0 (Level 1) canonical identities', () => {
     const defUrl =
       'https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md'
     const def = findCanonicalBlueprint('defiNNition')
@@ -235,9 +231,6 @@ describe('Canonical Template Registry & Offline Fallback', () => {
     expect(changesBp).not.toBeNull()
     expect(changesBp?.name).toBe('changes')
 
-    expect(findCanonicalBlueprint('changes_V_0-1-0_NN.md')?.name).toBe('changes')
-    expect(findCanonicalBlueprint('changes_spec_NN')?.name).toBe('changes')
-    expect(findCanonicalBlueprint('changes_v_0-1-0')?.name).toBe('changes')
     expect(findCanonicalBlueprint('specs/bluepriNNts/changes/spec_NN.md')?.name).toBe('changes')
 
     const content = getCanonicalSpecContent('changes')

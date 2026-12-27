@@ -731,11 +731,7 @@ function missingAncestorChain(
     if (existsSync(carried)) {
       content = readFileSync(carried, 'utf-8')
     } else {
-      // The registry lookup is lenient (aliases, latest version): accept only the exact version.
       content = getCanonicalSpecContent(file)
-      if (content && parseFrontmatter(content)?.spec_version !== metaSpecVersionOf(file)) {
-        content = null
-      }
       if (!content) {
         throw new BlueprintHydrationRefusedError(
           'ANCESTOR_NOT_AVAILABLE',
