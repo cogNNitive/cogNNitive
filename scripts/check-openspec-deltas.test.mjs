@@ -209,14 +209,8 @@ function main() {
     assert.deepStrictEqual(messages(content), [])
   })
 
-  test('archive is ignored and active changes are scanned', () => {
+  test('active changes are scanned', () => {
     const root = fixtureRoot()
-    writeDelta(
-      root,
-      'archive/2026-01-01-old',
-      'thing',
-      '## ADDED Requirements\n\n### Requirement: Old\nThe old text.\n\n#### Scenario: x\n- WHEN y\n',
-    )
     writeDelta(
       root,
       '2026-10-27-active',
@@ -302,13 +296,6 @@ function main() {
     const result = checkOpenSpecDeltas({ changesRoot: root })
     assert.deepStrictEqual(result.issues, [])
     assert.strictEqual(result.ok, true)
-  })
-
-  test('archived changes keep their historical files', () => {
-    const root = fixtureRoot()
-    fs.mkdirSync(path.join(root, 'archive', 'old-change'), { recursive: true })
-    fs.writeFileSync(path.join(root, 'archive', 'old-change', 'tasks.md'), 'x', 'utf8')
-    assert.strictEqual(checkOpenSpecDeltas({ changesRoot: root }).ok, true)
   })
 
   const failed = results.filter((r) => !r.ok)

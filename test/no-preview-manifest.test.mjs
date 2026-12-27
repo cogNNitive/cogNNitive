@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url'
 // The preview manifest (`manifest-next.md`) is not published any more (#1705): the only
 // manifest an agent is pointed at is the stable one, assembled by the release workflow.
 // Neither the file, its staged copy under docs/update/, a link to it, nor a script that
-// renders or copies it may come back. The permanent record (openspec/, odd/) keeps its bytes.
+// renders or copies it may come back. The permanent record (openspec/) keeps its bytes.
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
 const SELF = 'test/no-preview-manifest.test.mjs'
 const NAME = 'manifest-next'
-const HISTORY = ['openspec/', 'odd/']
+const HISTORY = ['openspec/']
 
 const git = (args) =>
   execFileSync('git', args, { cwd: repoRoot, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })

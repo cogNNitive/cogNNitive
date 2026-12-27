@@ -16,7 +16,7 @@
 //   default         — Print all files referencing the given version
 //   --by-type       — Group results by category
 //   --check         — Exit code 1 if any references found (for CI/git hooks)
-//   --include-archives — Include archive/ and openspec/changes/archive/ in scan
+//   --include-archives — Also scan the normally skipped directories (archive/, openspec/, ...)
 //   --inventory     — Print ALL spec versions found in the repo
 //   --check-urls    — Verify canonical raw.githubusercontent.com URLs point to existing files and fail on any legacy cogNNitive/iNNfo reference
 
@@ -136,7 +136,6 @@ function classifyFile(relPath) {
   if (isFormatFile) {
     if (relPath.includes('/fixtures/')) return 'fixture'
     if (relPath.startsWith('specs')) return 'model'
-    if (relPath.startsWith('archive')) return 'model'
     return 'model'
   }
   if (relPath.includes('/fixtures/') && relPath.endsWith('.md')) return 'fixture'
@@ -163,7 +162,6 @@ function classifyFile(relPath) {
   )
     return 'doc'
   if (relPath.startsWith('openspec')) return 'other'
-  if (relPath.startsWith('archive')) return 'model'
   return 'other'
 }
 
