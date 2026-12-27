@@ -10,24 +10,24 @@ title: "Ghostbusters Inc. Operations Workspace"
 
 # NN index
 
-* [[Workspace]]
-* [[Models]]
+* [[domaiNN]]
+* [[kNNowledge]]
 * [[Sources]]
 * [[Procedures]]
 * [[Artifacts]]
 
-# NN Workspace
+# NN domaiNN
 
-## NN Workspace: Ghostbusters Headquarters Workspace
+## NN domaiNN: Ghostbusters Headquarters Workspace
 knowledge_dir:: kNNowledge/
-sources_dir:: sources/
+blueprints_dir:: specs/bluepriNNts/
 Primary operational workspace for Ghostbusters Inc. paranormal investigation, containment engineering, and elimination services across the New York metropolitan area.
 
-# NN Models
+# NN kNNowledge
 
-## NN Models: Ghostbusters Standard Operating Procedures
+## NN kNNowledge: Ghostbusters Standard Operating Procedures
 path:: kNNowledge/Ghostbusters_procedures_NN.md
-template:: procedures
+blueprint:: procedures
 status:: active
 author:: Egon Spengler
 Step-by-step containment procedures, proton pack charging cycles, and trap transfer workflows.
@@ -36,7 +36,7 @@ Step-by-step containment procedures, proton pack charging cycles, and trap trans
 
 ## NN Sources: Sources Catalog
 path:: sources_NN.md
-template:: sources
+blueprint:: sources
 status:: active
 author:: Egon Spengler
 Canonical catalog of primary sources, ingestion feeds, and normalized knowledge models.
@@ -45,31 +45,31 @@ Canonical catalog of primary sources, ingestion feeds, and normalized knowledge 
 
 ## NN Procedures: Import and analyze visual source
 path:: procedures/import_and_analyze_visual_source_procedures_NN.md
-template:: procedures
+blueprint:: procedures
 status:: active
 author:: Egon Spengler
 
 ## NN Procedures: Import and process multimodal video
 path:: procedures/import_and_process_multimodal_video_procedures_NN.md
-template:: procedures
+blueprint:: procedures
 status:: active
 author:: Egon Spengler
 
 ## NN Procedures: Import and structure tabular data
 path:: procedures/import_and_structure_tabular_data_procedures_NN.md
-template:: procedures
+blueprint:: procedures
 status:: active
 author:: Egon Spengler
 
 ## NN Procedures: Import and transcribe audio
 path:: procedures/import_and_transcribe_audio_procedures_NN.md
-template:: procedures
+blueprint:: procedures
 status:: active
 author:: Egon Spengler
 
 ## NN Procedures: Reconcile artifact feedback
 path:: procedures/reconcile_artifact_feedback_procedures_NN.md
-template:: procedures
+blueprint:: procedures
 status:: active
 author:: Egon Spengler
 
@@ -77,7 +77,7 @@ author:: Egon Spengler
 
 ## NN Artifacts: Artifacts Catalog
 path:: artifacts_NN.md
-template:: artifacts
+blueprint:: artifacts
 status:: active
 author:: Ray Stantz
 Canonical catalog of deliverables, generated reports, structured models, and export artifacts.

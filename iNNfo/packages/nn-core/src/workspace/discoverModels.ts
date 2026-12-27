@@ -20,7 +20,7 @@ export interface CandidateFile {
 
 /**
  * Discovery predicate for candidate Level-3 model files eligible to become
- * (or remain) `## NN Models` entries in the workspace manifest.
+ * (or remain) `## NN kNNowledge` entries in the workspace manifest.
  *
  * Model identity belongs to the naming contract (`isModelCandidate`), which
  * `list_models` / `collectModels()` call as well, so both always agree. The

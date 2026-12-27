@@ -373,4 +373,16 @@ describe('hard cutover legacy detection and fresh runs/ scaffolding (#1535)', ()
       expect(diag?.message).toContain('--import-as-source')
     }
   })
+
+  it('reports a retired NN Models manifest section as LEGACY_MANIFEST_SECTION', async () => {
+    const domain = join(baseDir, 'legacy-manifest-domain')
+    await initDomain(domain, 'Legacy Manifest')
+    await writeFile(join(domain, 'domaiNN_NN.md'), '# NN Models\n', 'utf-8')
+
+    const report = await checkDomain(domain, { offline: true })
+
+    const diag = report.layout.diagnostics.find((d) => d.code === 'LEGACY_MANIFEST_SECTION')
+    expect(diag?.severity).toBe('error')
+    expect(diag?.message).toContain('NN kNNowledge')
+  })
 })

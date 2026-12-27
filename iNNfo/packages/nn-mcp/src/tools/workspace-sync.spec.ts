@@ -38,7 +38,7 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('dry-run reports discovered model as an "added" change without writing the manifest', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
 
     const before = await readFile(join(rootDir, 'domaiNN_NN.md'), 'utf-8')
@@ -57,19 +57,19 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('dry_run: false writes the reconciled content to disk', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: false })
 
     expect(result.written).toBe(true)
     const after = await readFile(join(rootDir, 'domaiNN_NN.md'), 'utf-8')
-    expect(after).toContain('## NN Models: Acme Business Model')
+    expect(after).toContain('## NN kNNowledge: Acme Business Model')
     expect(after).toContain('<!-- nn:auto -->')
   })
 
   it('defaults dry_run to true when omitted', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
 
     const before = await readFile(join(rootDir, 'domaiNN_NN.md'), 'utf-8')
@@ -83,9 +83,9 @@ describe('syncWorkspaceManifest', () => {
 
   it('does not write when the only changes are skipped-not-owned', async () => {
     const manifestBody = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
-      '## NN Models: Manual Entry',
+      '## NN kNNowledge: Manual Entry',
       'path:: gone_NN.md',
       'status:: active',
       '',
@@ -108,7 +108,7 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('keeps cogNNitive-templated models in discovery (record role retired) and excludes the manifest', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(
       join(rootDir, 'acme_cogNNitive_NN.md'),
       ['---', 'level: 3', 'parent_spec:', '  name: "cogNNitive_V_0-2-0"', '---'].join('\n'),
@@ -124,7 +124,7 @@ describe('syncWorkspaceManifest', () => {
     // `workspace` is a retired word with no bluepriNNt behind it, exactly like the retired
     // `cognnitive` record above: a document naming it as its parent is an ordinary knowledge
     // model now, so discovery keeps it instead of silently dropping it.
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(
       join(rootDir, 'acme_V_0-2-0_domaiNN_NN.md'),
       ['---', 'level: 3', 'parent_spec:', '  name: "workspace_V_0-3-0_spec_NN"', '---'].join('\n'),
@@ -137,9 +137,9 @@ describe('syncWorkspaceManifest', () => {
     ])
   })
 
-  it('regression: procedure/sources/artifacts catalogs never become ## NN Models entries', async () => {
+  it('regression: procedure/sources/artifacts catalogs never become ## NN kNNowledge entries', async () => {
     const manifestBody = [
-      '# NN Models',
+      '# NN kNNowledge',
       '',
       '# NN Procedures',
       '',
@@ -195,7 +195,7 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('reports a repeated model id as a diagnostic naming the id and both paths, never dropping either model', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), '# NN Models\n', 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), '# NN kNNowledge\n', 'utf-8')
     await mkdir(join(rootDir, 'alpha'), { recursive: true })
     await mkdir(join(rootDir, 'beta'), { recursive: true })
     await writeFile(join(rootDir, 'alpha', 'status_NN.md'), modelFrontmatter(), 'utf-8')
@@ -219,14 +219,14 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('reports no collisions when every model id is unique', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), '# NN Models\n', 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), '# NN kNNowledge\n', 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })
     expect(result.collisions).toEqual([])
   })
 
   it('never lists a raw import under sources/ as a model', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), '# NN Models\n', 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), '# NN kNNowledge\n', 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
     await mkdir(join(rootDir, 'sources', 'import', 'old-domain'), { recursive: true })
     await writeFile(join(rootDir, 'sources', 'import', 'foo_NN.md'), modelFrontmatter(), 'utf-8')
@@ -244,12 +244,12 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('does not absorb a nested domaiNN into the outer manifest', async () => {
-    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'domaiNN_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
     await mkdir(join(rootDir, 'vendor', 'inner'), { recursive: true })
     await writeFile(
       join(rootDir, 'vendor', 'inner', 'domaiNN_NN.md'),
-      ['# NN Models', ''].join('\n'),
+      ['# NN kNNowledge', ''].join('\n'),
       'utf-8',
     )
     await writeFile(
@@ -266,7 +266,7 @@ describe('syncWorkspaceManifest', () => {
   })
 
   it('takes only domaiNN_NN.md as the manifest, never a workspace*/domain* prefix match', async () => {
-    await writeFile(join(rootDir, 'workspace_NN.md'), ['# NN Models', ''].join('\n'), 'utf-8')
+    await writeFile(join(rootDir, 'workspace_NN.md'), ['# NN kNNowledge', ''].join('\n'), 'utf-8')
     await writeFile(join(rootDir, 'acme_business_NN.md'), modelFrontmatter(), 'utf-8')
 
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })

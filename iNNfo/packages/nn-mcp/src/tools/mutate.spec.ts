@@ -668,8 +668,8 @@ describe('mutate tools', () => {
         '  url: "https://example.com/business_V_0-2-0_NN.md"',
         '---',
         '',
-        '# NN Models',
-        '## NN Models: AuthSubsystem',
+        '# NN kNNowledge',
+        '## NN kNNowledge: AuthSubsystem',
         'path:: kNNowledge/auth_01.md',
         '',
       ].join('\n')
@@ -685,19 +685,19 @@ describe('mutate tools', () => {
         '  url: "https://example.com/iNNfo_V_0-3-0_NN.md"',
         '---',
         '# NN Concept Definition',
-        '## NN Concept Definition: Models',
+        '## NN Concept Definition: kNNowledge',
         'type:: list',
       ].join('\n')
       await writeFile(join(specsDir, 'business_V_0-2-0_NN.md'), templateContent, 'utf-8')
 
       const updateRes = await applyChange(rootDir, 'workspace_01', 'update_field', {
-        conceptName: 'Models',
+        conceptName: 'kNNowledge',
         elementName: 'AuthSubsystem',
         fieldName: 'path',
         value: 'kNNowledge/auth_v2.md',
       })
       expect(updateRes.success).toBe(true)
-      expect(updateRes.model?.elements.get('Models')?.[0].fields['path']).toBe(
+      expect(updateRes.model?.elements.get('kNNowledge')?.[0].fields['path']).toBe(
         'kNNowledge/auth_v2.md',
       )
     })

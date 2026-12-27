@@ -31,7 +31,7 @@ describe('sidecars are never models in MCP discovery', () => {
     await rm(rootDir, { recursive: true, force: true })
     await mkdir(rootDir, { recursive: true })
     await seed({
-      'domaiNN_NN.md': '# NN Models\n',
+      'domaiNN_NN.md': '# NN kNNowledge\n',
       'kNNowledge/Acme_business_NN.md': doc('business_V_0-2-0', 'Acme Business Model'),
       'sources/import/report.pdf_sidecar_NN.md': doc('sidecar', 'Report Sidecar'),
       'sources/import/prices.csv_sidecar_NN.md': doc('business_V_0-2-0', 'Prices Sidecar'),
@@ -48,7 +48,7 @@ describe('sidecars are never models in MCP discovery', () => {
     expect(ids).toEqual(['Acme_business'])
   })
 
-  it('workspace sync proposes only the real model for ## NN Models', async () => {
+  it('workspace sync proposes only the real model for ## NN kNNowledge', async () => {
     const result = await syncWorkspaceManifest(rootDir, { dry_run: true })
     expect(result.changes).toEqual([
       { kind: 'added', path: 'kNNowledge/Acme_business_NN.md', name: 'Acme Business Model' },
