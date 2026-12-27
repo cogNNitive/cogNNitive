@@ -77,8 +77,7 @@ Two T3 Code behaviours to keep out of this path:
   run the disjoint-file guarantee above because there is then no single folder to own. Launch
   analysts through `delegate_task`, never by fanning the prompt out from the picker.
 - **A subagent that creates its own worktree is a defect, not a workaround.** It happened on
-  2026-11-14, recorded in the process deviations of
-  `openspec/analysis/2026-11-14-console-builder-review/README.md`: the analyst's report landed
+  2026-11-14: the analyst's report landed
   in a different checkout and had to be copied. Every analyst prompt carries the "no worktree"
   rule in §4.
 
@@ -251,11 +250,11 @@ a separate decision; register items through `nn-dev-backlog`. Delete
 `temp/analysis/<slug>/` is scratch. Before it is deleted, and before anything becomes
 backlog work:
 
-1. **Preserve.** In a session worktree, commit the raw reports, the filled brief, the format
-   contract and a provenance `README.md` (date, analyzed SHA, models and settings,
-   deviations, how to read the ids) to `openspec/analysis/<date>-<slug>/`. Keep the reports
-   verbatim and label them as model output. Worked example:
-   `openspec/analysis/2026-11-14-console-builder-review/`.
+1. **Preserve.** Keep the raw reports, the filled brief, the format contract and a
+   provenance `README.md` (date, analyzed SHA, models and settings, deviations, how to read
+   the ids) in `temp/analysis/<slug>/`. Keep the reports verbatim and label them as model
+   output. Nothing from the run is committed; decisions that must last go to the issues or
+   backlog items below.
 2. **Audit before registering.** Run `nn-dev-backlog` Phase 1 over the decisions: verify each
    against the current code with a cited verdict, find overlaps with existing entries,
    apply the lane rule of `nn-dev-development` §2 literally, and score value, effort and

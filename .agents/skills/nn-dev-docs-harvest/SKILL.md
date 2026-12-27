@@ -66,7 +66,7 @@ State the resolved values in one line before harvesting.
 ## 1. Harvest (read-only)
 
 1. Scan merged PRs and recent commits over `window_days` (`git log --since="<window_days> days ago" --oneline`, `gh pr list --state merged --limit 50 --json number,title,body,mergedAt`).
-2. Inspect relevant GitHub Issues / decision records (`openspec/decisions/`, `openspec/changes/archive/`) and any local session transcript or session-viewer exports supplied by the maintainer, focusing on `focus` and product surfaces (validator, MCP tools, offline consoles, blueprints).
+2. Inspect relevant GitHub Issues / decision records (`openspec/decisions/`, `git log -- openspec/changes/`) and any local session transcript or session-viewer exports supplied by the maintainer, focusing on `focus` and product surfaces (validator, MCP tools, offline consoles, blueprints).
 3. Read the full source (PR body/comments, commit message, issue thread, or transcript excerpt) before extracting a claim — never rely on titles alone.
 4. Record a raw candidate list: `{ claim, source_ref }` (PR `#n`, commit SHA, issue `#n`, or transcript path). Do not filter yet.
 

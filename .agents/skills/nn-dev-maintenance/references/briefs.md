@@ -1,8 +1,8 @@
 # nn-dev-maintenance: session briefs
 
 Fill in `<anchor>`, `<date>`, the repo paths and `<orchestrator-thread>`. Every brief keeps
-the common block, so a session never merges, never writes to a primary checkout and always
-lands its output through a PR.
+the common block, so a session never merges and never writes to a primary checkout. Reports
+are posted as GitHub issues; repository changes land through a PR.
 
 ## Common block (paste at the end of every brief)
 
@@ -13,8 +13,10 @@ Load `nn-dev-development` and `nn-dev-integration` first. Work in your own workt
 never write to a primary checkout. Commit with no AI attribution. Run
 `node scripts/nn-session.mjs hydrate --build` before pushing so the pre-push gate passes.
 Commit only what `node scripts/regen.js --must-commit` lists for derived files.
-Open a PR to main with `owner-thread` in the body.
-Report back: PR URL, head SHA, check state, and a short summary. DO NOT MERGE.
+If the brief names an output issue, post the report there and commit nothing. Otherwise
+open a PR to main with `owner-thread` in the body.
+Report back: issue or PR URL (with head SHA and check state for a PR) and a short summary.
+DO NOT MERGE.
 ```
 
 ## AgentView sweep (Sonnet)
@@ -29,7 +31,7 @@ how many sessions you listed, screened and read turn by turn, and what your sear
 miss. Exclude the YAGNI-rejected ideas (the `latestAppliedAt` shortcut,
 no console regeneration per apply, graded console history). Each finding cites the session and the
 commit or issue that proves it is or is not done.
-Output: odd/reports/<date>-agentview-pending.md.
+Output: GitHub issue "Maintenance <date>: AgentView pending".
 ```
 
 ## Coherence and refactor review (Opus, high effort)
@@ -41,7 +43,7 @@ behaviour and distribution, and find refactoring opportunities. Follow
 to code left behind by features that were cut, and to backwards-compatibility code that no
 current user needs. Rate each opportunity by ease, value and effort, and add a "Keep, and
 why" table for what looks removable but is not.
-Output: odd/reports/<date>-refactor-opportunities.md.
+Output: GitHub issue "Maintenance <date>: refactor opportunities".
 ```
 
 ## Real-user update and nn update (Sonnet, in the domaiNN repo)
@@ -61,7 +63,7 @@ Output: one PR in the domaiNN repo with a per-domaiNN table (before → after, r
 Never touch the primary checkout: it holds the maintainer's uncommitted work.
 ```
 
-## Backlog state (Sonnet, after both reports merge)
+## Backlog state (Sonnet, after both reports are posted)
 
 ```
 Load `nn-dev-backlog` and `nn-dev-issue-tracking`. Inputs: the AgentView and refactor
@@ -73,5 +75,5 @@ decision", with options. Do not file the YAGNI-rejected ideas (the `latestApplie
 no console regeneration per apply, graded console history). Propose batches of
 independently reviewable units, ordered by value and effort, with dependencies and file
 ownership so parallel sessions do not collide.
-Output: odd/reports/<date>-backlog-state.md.
+Output: GitHub issue "Maintenance <date>: backlog state".
 ```

@@ -38,7 +38,7 @@ cogNNitive/
 │   ├── _samples_nn/      # Sample domaiNN used as a test corpus
 │   ├── ecosystem_NN/     # Dogfooding domaiNN for the ecosystem itself
 │   └── simulation/       # Executable user-journey simulations (diagnostic, not a CI gate)
-├── openspec/             # Active delta specs, archived changes and `backlog_NN.md` (planned work)
+├── openspec/             # Active delta specs, decisions, plans and `backlog_NN.md` (planned work)
 ├── .agents/ · .claude/   # Maintainer-only skills and git/worktree guard hooks (not distributed)
 └── .github/ · .githooks/ # CI, release workflows and the pre-push hook
 ```
