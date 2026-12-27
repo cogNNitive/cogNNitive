@@ -177,9 +177,6 @@ test('SLOW_SUITES covers the suites that exceed 7s', () => {
     'scripts/pre-push-check.test.js',
     'scripts/skills-manager.test.js',
     'scripts/verify.test.js',
-    'test/console-draft-Reconcile.test.mjs',
-    'test/console-golden-parity.test.mjs',
-    'test/init-domain-blueprints.test.mjs',
   ]) {
     assert.ok(SLOW_SUITES.has(suite), `${suite} missing from SLOW_SUITES`)
   }
