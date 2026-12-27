@@ -52,7 +52,7 @@ function normalizeRel(p) {
 }
 
 /**
- * `path::` values of the active `## NN kNNowledge:` (or legacy `## NN Models:`)
+ * `path::` values of the active `## NN kNNowledge:`
  * entries of the manifest's `# NN kNNowledge` section. Same section grammar as
  * nn-core `reconcileManifest`.
  * @param {string} text
@@ -60,7 +60,7 @@ function normalizeRel(p) {
  */
 function registeredPaths(text) {
   const lines = text.split(/\r?\n/)
-  const start = lines.findIndex((l) => /^#\s+NN\s+(?:kNNowledge|Models)\s*$/.test(l))
+  const start = lines.findIndex((l) => /^#\s+NN\s+kNNowledge\s*$/.test(l))
   if (start === -1) return []
   const paths = []
   let current = null
@@ -71,7 +71,7 @@ function registeredPaths(text) {
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i]
     if (/^#(?!#)\s/.test(line)) break
-    if (/^##\s+NN\s+(?:kNNowledge|Models):/.test(line)) {
+    if (/^##\s+NN\s+kNNowledge:/.test(line)) {
       flush()
       current = {}
       continue
@@ -329,6 +329,17 @@ function auditDomain(workspaceDir, options) {
           'Sync it (nn-mcp `sync_domain_manifest`).',
       })
     }
+  }
+
+  if (manifestText !== null && /^(?:#\s+NN\s+Models\s*$|##\s+NN\s+Models:)/m.test(manifestText)) {
+    summary.legacyBlockers++
+    items.push({
+      type: 'legacy-layout',
+      name: ENTRYPOINT_FILENAME,
+      status: 'blocker',
+      code: 'LEGACY_MANIFEST_SECTION',
+      detail: `${ENTRYPOINT_FILENAME} uses the retired "NN Models" section, which is not read. Rename "# NN Models" to "# NN kNNowledge", "## NN Models:" to "## NN kNNowledge:" and "template::" to "blueprint::".`,
+    })
   }
 
   const workFiles = docs

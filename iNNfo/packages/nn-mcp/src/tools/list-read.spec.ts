@@ -127,7 +127,7 @@ describe('readKnowledge', () => {
   it('discovers domaiNN_NN.md entrypoints and parses type:: knowledge submodels', async () => {
     // The entrypoint is still a readable document, but it is not a model:
     // the naming contract gives `domaiNN_NN.md` the `entrypoint` role, and
-    // `list_knowledge` and `## NN Models` share the one `isModelCandidate`
+    // `list_knowledge` and `## NN kNNowledge` share the one `isModelCandidate`
     // predicate, which requires role `knowledge`.
     const wsContent = [
       '---',
@@ -139,8 +139,8 @@ describe('readKnowledge', () => {
       '  url: https://example.com/workspace_V_0-2-0_NN.md',
       '---',
       '',
-      '# NN Models',
-      '## NN Models: Auth Subsystem',
+      '# NN kNNowledge',
+      '## NN kNNowledge: Auth Subsystem',
       'path:: kNNowledge/auth_01.md',
       'type:: knowledge',
       '',
@@ -152,7 +152,7 @@ describe('readKnowledge', () => {
 
     const model = await readKnowledge(rootDir, 'domaiNN')
     expect(model?.frontmatter.title).toBe('Root Workspace')
-    const modelRefs = model?.elements.get('Models')
+    const modelRefs = model?.elements.get('kNNowledge')
     expect(modelRefs).toHaveLength(1)
     expect(modelRefs?.[0].fields['path']).toBe('kNNowledge/auth_01.md')
   })

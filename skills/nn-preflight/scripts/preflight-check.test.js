@@ -3180,6 +3180,25 @@ agent-bootstrap:
     }
   }
 
+  // Test 46b: a retired "NN Models" manifest section is a blocker, not read
+  {
+    const { auditDomain } = require('./domain-audit.js')
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-legacy-manifest-'))
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, 'domaiNN_NN.md'),
+        '# NN Models\n\n## NN Models: Gone\npath:: gone_NN.md\n',
+      )
+      const res = auditDomain(tmpDir, { blueprintsDir: path.join(tmpDir, 'specs', 'bluepriNNts') })
+      const blocker = res.items.find((i) => i.code === 'LEGACY_MANIFEST_SECTION')
+      assert.ok(blocker && blocker.status === 'blocker')
+      assert.strictEqual(res.summary.invalid, 0, 'a legacy section is not read')
+      console.log('✔ auditDomain flags a legacy NN Models manifest section as a blocker')
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  }
+
   console.log('All preflight-check unit tests passed successfully!\n')
 }
 

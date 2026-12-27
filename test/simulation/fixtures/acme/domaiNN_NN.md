@@ -8,18 +8,18 @@ knowledge_version: "V_0-1-0"
 title: "Acme Simulation Workspace"
 ---
 
-# NN Workspace
+# NN domaiNN
 
-## NN Workspace: Acme Simulation Workspace
+## NN domaiNN: Acme Simulation Workspace
 knowledge_dir:: kNNowledge/
-sources_dir:: sources/
+blueprints_dir:: specs/bluepriNNts/
 Synthetic workspace used by the simulation to exercise source ingestion, citation traceability and model mutation end to end.
 
-# NN Models
+# NN kNNowledge
 
-## NN Models: Acme Operational Analysis
+## NN kNNowledge: Acme Operational Analysis
 path:: kNNowledge/Acme_analysis_NN.md
-template:: acme-ops
+blueprint:: acme-ops
 status:: active
 author:: Simulation Harness
 Analysis model whose assumptions and risks are cited back to imported primary sources.

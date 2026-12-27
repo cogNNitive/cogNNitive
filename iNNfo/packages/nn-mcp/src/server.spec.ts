@@ -1199,7 +1199,7 @@ describe('resolveRootDir', () => {
 
   function marker(dir: string): void {
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'domaiNN_NN.md'), '# NN Models\n', 'utf-8')
+    writeFileSync(join(dir, 'domaiNN_NN.md'), '# NN kNNowledge\n', 'utf-8')
   }
 
   it('resolves the root from a subdirectory of a domaiNN', () => {

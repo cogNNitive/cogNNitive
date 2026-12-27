@@ -707,6 +707,15 @@ async function legacyDomainDiagnostics(
       paths: legacyPaths,
     })
   }
+  const manifest = await readFile(join(rootDir, DOMAIN_MANIFEST_FILE), 'utf-8').catch(() => '')
+  if (/^(?:#\s+NN\s+Models\s*$|##\s+NN\s+Models:)/m.test(manifest)) {
+    diagnostics.push({
+      code: 'LEGACY_MANIFEST_SECTION',
+      severity: 'error',
+      message: `LEGACY_MANIFEST_SECTION: ${DOMAIN_MANIFEST_FILE} uses the retired "NN Models" section, which is not read. Rename "# NN Models" to "# NN kNNowledge", "## NN Models:" to "## NN kNNowledge:" and "template::" to "blueprint::".`,
+      paths: [DOMAIN_MANIFEST_FILE],
+    })
+  }
   const candidatePaths = new Set<string>(models.map((m) => m.path.replace(/\\/g, '/')))
   const procFiles: string[] = []
   await walkProcedureFiles(rootDir, rootDir, procFiles)

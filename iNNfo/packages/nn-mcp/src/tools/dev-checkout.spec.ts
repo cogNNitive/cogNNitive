@@ -52,7 +52,7 @@ describe('devCheckoutRoot', () => {
 
 describe('resolveNormalizer trust boundary', () => {
   it('never require()s a normalizer planted in the domain root, even with .git and a marker there', () => {
-    write(join(base, 'domaiNN_NN.md'), '# NN Models\n')
+    write(join(base, 'domaiNN_NN.md'), '# NN kNNowledge\n')
     mkdirSync(join(base, '.git'), { recursive: true })
     write(
       join(base, 'skills', 'nn-sources', 'scripts', 'lib', 'normalizer.js'),
