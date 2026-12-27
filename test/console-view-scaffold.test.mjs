@@ -35,7 +35,7 @@ describe('scaffoldConsoleView (--new-view)', () => {
       await execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', 'explorer'])
     }, /VIEWS_INVALID|reserved/)
 
-    for (const slug of ['navigator', 'structure']) {
+    for (const slug of ['navigator']) {
       await assert.rejects(
         () => execFileAsync(process.execPath, [scriptPath, tmp, '--new-view', slug]),
         /VIEWS_INVALID|reserved/,

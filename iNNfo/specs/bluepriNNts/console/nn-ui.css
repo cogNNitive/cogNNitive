@@ -2678,36 +2678,6 @@ details.collapse summary {
   box-shadow: 2px 2px;
   pointer-events: none;
 }
-#nn-rail .collapse-arrow > .collapse-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.45rem 2.1rem 0.45rem 0.65rem;
-  min-height: 0;
-  border-radius: var(--nn-radius-sm, 6px);
-  cursor: pointer;
-}
-#nn-rail .collapse-arrow > .collapse-title:after {
-  top: 50%;
-  inset-inline-end: 0.8rem;
-  --tw-translate-y: -50%;
-}
-#nn-rail .menu a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: var(--nn-radius-sm, 6px);
-}
-#nn-rail .menu a.active,
-#nn-rail .collapse-title.active,
-#nn-rail .nn-rail-item.active {
-  background-color: color-mix(in srgb, var(--nn-link, #171717) 12%, var(--nn-surface, #ffffff));
-  color: var(--nn-link, #171717);
-  font-weight: 600;
-}
 .collapse-plus > .collapse-title:after {
   position: absolute;
   display: block;
@@ -5645,79 +5615,6 @@ details.collapse summary {
   }
 }
 
-nav.rail {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  max-height: 100vh;
-  overflow-y: auto;
-  padding: 20px 10px;
-  border-right: 1px solid var(--border);
-  background: var(--surface);
-}
-@media (max-width: 820px) {
-  nav.rail {
-    position: static;
-    max-height: none;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-nav.rail .rail-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-  padding: 0 10px 8px;
-}
-nav.rail button.rail-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-small);
-  text-align: left;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  border-left: 3px solid transparent;
-  transition: background 0.12s ease;
-}
-nav.rail button.rail-item:hover {
-  background: var(--surface-2);
-}
-nav.rail button.rail-item.active {
-  background: var(--surface-2);
-  border-left-color: var(--primary);
-  font-weight: 700;
-}
-nav.rail button.rail-item .count {
-  color: var(--muted);
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-}
-nav.rail button.rail-item .rail-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  flex: none;
-  margin-right: 6px;
-}
-nav.rail button.rail-item .rail-label-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-nav.rail button.rail-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--text);
-}
-
 .nn-procedure-view main,
 .nn-proc-host main {
   max-width: 1320px;
@@ -7355,43 +7252,6 @@ button.btn-primary:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-/* P0.3: Left rail focus/active contrast & accordion chevron alignment */
-#nn-rail .menu li > *:not(ul):not(.menu-title):not(details):active,
-#nn-rail .menu li > *:not(ul):not(.menu-title):not(details):focus,
-#nn-rail .menu li > *:not(ul):not(.menu-title):not(details).active,
-#nn-rail summary.collapse-title:focus,
-#nn-rail summary.collapse-title:active {
-  background-color: rgba(23, 23, 23, 0.06) !important;
-  color: var(--nn-text, #0a0a0a) !important;
-  outline: none;
-}
-#nn-rail .menu li > a.active {
-  border-left: none !important;
-  font-weight: 600;
-  color: var(--nn-accent, #171717) !important;
-}
-#nn-rail details.collapse > summary.collapse-title {
-  padding: 8px 10px 8px 30px !important;
-  min-height: 2.25rem !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  border-radius: 6px;
-}
-/* The toggle sits before the name, the way a tree draws it: a chevron pointing
-   right when closed and down when open. */
-#nn-rail .collapse-arrow > .collapse-title:after {
-  top: 50% !important;
-  left: 12px !important;
-  right: auto !important;
-  inset-inline-end: auto !important;
-  transform: translateY(-50%) rotate(-45deg) !important;
-  box-shadow: 1.5px 1.5px 0 0 var(--nn-muted, #666666) !important;
-}
-#nn-rail details.collapse[open] > .collapse-title:after {
-  transform: translateY(-65%) rotate(45deg) !important;
-}
-
 /* P1.5: Document view heading brand color */
 #nn-doc h2,
 #nn-doc h3 {
@@ -7960,7 +7820,6 @@ button.btn-primary:hover:not(:disabled) {
 
 .nn-concept-pill-icon,
 .nn-element-concept-icon,
-.nn-rail-concept-icon,
 .nn-filter-pill-icon,
 .nn-facet-item-icon,
 .nn-strip-rel-icon {
@@ -8001,95 +7860,22 @@ button.btn-primary:hover:not(:disabled) {
 .nn-element-pill .nn-element-concept-icon {
   color: var(--pill-concept-color, var(--concept-slot-fg, #52525b));
 }
-
-/* G1: Left Rail Model & Concept KU Pills */
-#nn-rail details.collapse > summary.collapse-title {
-  background: #f4f4f5;
-  border: 1px solid #e5e5e5;
-  margin-bottom: 4px;
-}
-#nn-rail details.collapse > summary.collapse-title.active {
-  background: #171717 !important;
-  color: #ffffff !important;
-  border-color: #171717 !important;
-}
-#nn-rail details.collapse > summary.collapse-title.active .nn-rail-count {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
-}
-/* Blueprint accordion sections (the rail's top level): a quiet section header,
-   not a bar. The black fill is reserved for the one selected model, so a group
-   no longer outweighs the rows it contains. The chevron is drawn with
-   box-shadow in a fixed colour, so it needs its own override. */
-#nn-rail details.collapse.nn-rail-blueprint > summary.collapse-title {
-  background: transparent;
-  color: var(--muted, #52525b);
-  border-color: transparent;
-  border-bottom-color: #e5e5e5;
-  border-radius: 0;
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-#nn-rail details.collapse.nn-rail-blueprint > summary.collapse-title:hover {
-  color: var(--text, #0a0a0a);
-}
-#nn-rail details.collapse.nn-rail-blueprint > summary.collapse-title:after {
-  box-shadow: 1.5px 1.5px 0 0 currentColor !important;
-}
-
-#nn-rail .menu ul {
-  padding-left: 10px;
-  margin-left: 8px;
-  border-left: 1.5px solid #e5e5e5;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-#nn-rail .menu li > a[data-concept] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 5px 8px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  transition:
-    background 0.12s ease,
-    border-color 0.12s ease;
-}
-/* The concept badge, one look everywhere: the tinted pill the rail always had.
+/* The concept badge, one look everywhere: a tinted pill.
    The card header and the "What to look at" list used a black outlined box
-   for the same thing. The rail sets --rail-concept-color; elsewhere the badge
-   carries data-concept-slot, which sets --concept-slot-fg. */
+   for the same thing. The badge carries data-concept-slot, which sets --concept-slot-fg. */
 .nn-ku[data-ku-kind='section'][data-ku-nature='container'] {
-  color: var(--rail-concept-color, var(--concept-slot-fg, #0a0a0a));
+  color: var(--concept-slot-fg, #0a0a0a);
   font-weight: 700;
   font-size: var(--nn-text-micro);
   background: color-mix(
     in srgb,
-    var(--rail-concept-color, var(--concept-slot-fg, #3b82f6)) 10%,
+    var(--concept-slot-fg, #3b82f6) 10%,
     #ffffff
   );
   border: 1px solid
-    color-mix(in srgb, var(--rail-concept-color, var(--concept-slot-fg, #3b82f6)) 36%, #e5e5e5);
+    color-mix(in srgb, var(--concept-slot-fg, #3b82f6) 36%, #e5e5e5);
   padding: 2px 9px;
   border-radius: 999px;
-}
-#nn-rail .menu li > a[data-concept] .nn-ku > .nn-ku-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--rail-concept-color, var(--concept-slot-fg, #3b82f6));
-}
-#nn-rail .menu li > a[data-concept].active,
-#nn-rail .menu li > a.active {
-  background: #f1f5f9 !important;
-  border: none !important;
-  border-width: 0 !important;
-  border-left: none !important;
-  color: #0f172a !important;
 }
 
 /* G2: Active Filter Chips & Facet Dropdowns */
@@ -8512,20 +8298,6 @@ button.cite-icon,
   color: var(--pill-concept-color, var(--concept-slot-fg, #64748b)) !important;
 }
 
-/* 5. Separación y margen en el árbol lateral */
-#nn-rail {
-  padding: 12px 14px !important;
-}
-#nn-rail details.collapse,
-#nn-rail .nn-bp-card {
-  margin-bottom: 14px !important;
-}
-#nn-rail details.collapse > summary.collapse-title {
-  padding: 8px 12px 8px 30px !important;
-  border-radius: 8px !important;
-  margin-bottom: 6px !important;
-}
-
 /* 6. Card Head */
 /* Sheets view: ElementCard header badges scaled 1.8x */
 [data-nn-component='element-card'] .nn-card-badges,
@@ -8611,12 +8383,8 @@ button.cite-icon,
 .nn-card-status-pill,
 .nn-marker-chip,
 .nn-active-filter-pill,
-.nn-rail-count,
 .nn-card-count,
 .nn-edit-toggle,
-#nn-rail details.collapse > summary.collapse-title,
-#nn-rail .menu li > a[data-concept],
-#nn-rail .menu ul,
 .nn-card-desc,
 .nn-card-thumb,
 .nn-field-image,
@@ -8641,9 +8409,7 @@ button.cite-icon,
 /* Keyboard focus must stay visible on the interactive controls reset above. */
 .nn-card-count:focus-visible,
 .nn-card-toggle:focus-visible,
-.nn-edit-toggle:focus-visible,
-#nn-rail details.collapse > summary.collapse-title:focus-visible,
-#nn-rail .menu li > a[data-concept]:focus-visible {
+.nn-edit-toggle:focus-visible {
   outline: 2px solid var(--nn-focus, #52525b) !important;
   outline-offset: 2px !important;
 }
@@ -8726,9 +8492,6 @@ button.cite-icon,
   );
   border-radius: 10px !important;
   box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04) !important;
-}
-.nn-rail {
-  border-right: none !important;
 }
 .nn-navbar {
   border-bottom: 1px solid #e2e8f0 !important;
@@ -8988,13 +8751,6 @@ select {
 .nn-ku-badge[data-ku-kind='element']:hover,
 [data-nn-component='ku-badge'][data-ku-kind='element']:hover {
   background: #e2e8f0 !important;
-}
-
-/* 15. Rail concept badge: spacing between icon and name */
-#nn-rail .menu li > a[data-concept] .nn-ku {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 5px !important;
 }
 
 /* 16. Eliminate action bar wrapper container & add top padding to view tabs */
