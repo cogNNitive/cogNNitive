@@ -7496,10 +7496,6 @@ function normalizeParentSpec(fm) {
   }
   delete fm.parent;
 }
-function normalizeLegacyFieldNames(fm) {
-  if (fm.specification_version && !fm.spec_version) fm.spec_version = fm.specification_version;
-  if (fm.specification_url && !fm.spec_url) fm.spec_url = fm.specification_url;
-}
 function normalizeIncludes(fm) {
   const out = coerceList(fm.includes, (entry) => {
     if (typeof entry === "string") {
@@ -7552,20 +7548,6 @@ function normalizeSkills(fm) {
 function normalizeTopLevelAlias(fm) {
   if (fm.alias && typeof fm.alias === "object") fm.alias = normalizeAliasMap(fm.alias);
 }
-function normalizeMatrices(fm) {
-  if (!Array.isArray(fm.matrices)) return;
-  for (const raw of fm.matrices) {
-    const m = asRecord(raw);
-    if (!m) continue;
-    if (m.params && typeof m.params === "string" && !m.values) {
-      m.values = m.params.split(";").map((s) => s.trim());
-    }
-    if (m.widget && !m.widgetType) {
-      m.widgetType = m.widget;
-      delete m.widget;
-    }
-  }
-}
 function normalizeLevel(fm) {
   if (typeof fm.level !== "string") return;
   const trimmed = fm.level.trim();
@@ -7574,12 +7556,10 @@ function normalizeLevel(fm) {
 }
 var NORMALIZERS = [
   normalizeParentSpec,
-  normalizeLegacyFieldNames,
   normalizeIncludes,
   normalizeProcedures,
   normalizeSkills,
   normalizeTopLevelAlias,
-  normalizeMatrices,
   normalizeLevel
 ];
 function parseFrontmatter(content, onError) {
@@ -8048,7 +8028,7 @@ function serializeKnowledge(model) {
         } else if (m.params) {
           lines.push(`    params: ${q(m.params)}`);
         }
-        if (m.widgetType) lines.push(`    widget: ${q(m.widgetType)}`);
+        if (m.widgetType) lines.push(`    widgetType: ${q(m.widgetType)}`);
         if (m.description) lines.push(`    description: ${q(m.description)}`);
         if (m.label) lines.push(`    label: ${q(m.label)}`);
         if (m.min_color) lines.push(`    min_color: ${q(m.min_color)}`);

@@ -466,7 +466,7 @@ agent-bootstrap:
       fs.mkdirSync(path.join(workspaceDir, 'specs'), { recursive: true })
       fs.writeFileSync(
         path.join(workspaceDir, 'specs', 'arenzano_business_V_0-3-0_NN.md'),
-        `---\nspecification_version: "V_0-1-0"\nlevel: 2\nparent_spec:\n  name: "business_V_0-1-0"\n  url: "${server.url}/templates/business/business_V_0-1-0_NN.md"\n---\n# ARENZANO SPECIALIZATION\n`,
+        `---\nspec_version: "V_0-1-0"\nlevel: 2\nparent_spec:\n  name: "business_V_0-1-0"\n  url: "${server.url}/templates/business/business_V_0-1-0_NN.md"\n---\n# ARENZANO SPECIALIZATION\n`,
         'utf-8',
       )
 

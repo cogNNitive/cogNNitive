@@ -18,7 +18,7 @@ describe('Defects D1–D9 Regression Test Suite', () => {
 
   it('D1: validateKnowledge auto-detects level-2 template content and delegates to validateBlueprint', async () => {
     const templateContent = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 2
 parent_spec:
   name: iNNfo_NN
@@ -48,7 +48,7 @@ Sources concept
 
   it('D3: Concept documentation warning provides actionable message', async () => {
     const parsedModel = parseKnowledge(`---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: TestTemplate
@@ -68,7 +68,7 @@ title: "Test Model"
 ## NN Concept Definition: Sources
 `,
       frontmatter: {
-        specification_version: 'V_0-1-0',
+        spec_version: 'V_0-1-0',
         level: 2,
         title: 'Template',
       },
@@ -85,7 +85,7 @@ title: "Test Model"
 
   it('D4: Slug/name collisions are reported as validation ERRORs', async () => {
     const modelWithDuplicateNames = parseKnowledge(`---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: TestTemplate
@@ -106,7 +106,7 @@ title: "Test Model"
 ## NN Concept Definition: Sources
 `,
       frontmatter: {
-        specification_version: 'V_0-1-0',
+        spec_version: 'V_0-1-0',
         level: 2,
         title: 'Template',
       },
@@ -120,7 +120,7 @@ title: "Test Model"
 
   it('D6: Prose section bullets are not flagged as misplaced element errors', () => {
     const docWithProseBullets = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 2
 parent_spec:
   name: iNNfo_NN
@@ -142,7 +142,7 @@ title: "Prose Test"
 
   it('D7: Level 3 models do not trigger false positive OKF type warning', () => {
     const level3Model = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: Template
@@ -158,7 +158,7 @@ title: "Canonical Model"
 
   it('D8: Diagnostic errors and warnings contain filePath property', async () => {
     const level3Model = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: MissingTemplate
@@ -176,7 +176,7 @@ title: "Model"
 
   it('D9: NN index section with wikilinks is correctly parsed', () => {
     const docWithIndex = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 2
 parent_spec:
   name: Template

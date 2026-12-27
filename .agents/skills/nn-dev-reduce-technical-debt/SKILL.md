@@ -143,7 +143,6 @@ Check before flagging anything that looks like "we still support the old locatio
 
 - `iNNfo/specs`, `skills`, `manifest`, `docs` are **frozen paths**; see
   `keep-published-paths-frozen.md`. Appearance of old support there is the contract.
-- Retired templates resolve through the catalog frozen set, not by deletion.
 - Published specs are write-once. A document published before a rename can never be
   migrated, which is precisely why its Tolerance exists.
 

@@ -14,7 +14,6 @@ import type { SpecDocument } from '../src/types'
 
 const miniTemplate = `---
 spec_version: "V_0-3-0"
-specification_version: "V_0-3-0"
 level: 2
 parent_spec:
   name: "iNNfo_V_0-3-0"

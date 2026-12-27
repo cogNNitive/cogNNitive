@@ -85,7 +85,7 @@ describe('Phase 2 Hard-Gate & Concept Drift Diagnostics (innfo-validation-resili
       vi.spyOn(global, 'fetch').mockRejectedValue(new Error('offline network'))
 
       const unresolvableModel = `---
-specification_version: "V_0-1-0"
+spec_version: "V_0-1-0"
 level: 3
 parent_spec:
   name: "unknown_custom_spec_xyz"
