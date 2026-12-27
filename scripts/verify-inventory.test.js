@@ -377,7 +377,6 @@ blueprints:
     }
     for (const constName of [
       'DEFINNITION_SPEC_CONTENT',
-      'INNFO_SPEC_CONTENT',
       'INNFO_V_0_5_0_SPEC_CONTENT',
       'INNFO_V_0_7_0_SPEC_CONTENT',
       'INNFO_V_0_8_0_SPEC_CONTENT',
