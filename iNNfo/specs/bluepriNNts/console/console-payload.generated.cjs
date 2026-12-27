@@ -30175,10 +30175,6 @@ function normalizeParentSpec(fm) {
   }
   delete fm.parent;
 }
-function normalizeLegacyFieldNames(fm) {
-  if (fm.specification_version && !fm.spec_version) fm.spec_version = fm.specification_version;
-  if (fm.specification_url && !fm.spec_url) fm.spec_url = fm.specification_url;
-}
 function normalizeIncludes(fm) {
   const out = coerceList(fm.includes, (entry) => {
     if (typeof entry === "string") {
@@ -30231,20 +30227,6 @@ function normalizeSkills(fm) {
 function normalizeTopLevelAlias(fm) {
   if (fm.alias && typeof fm.alias === "object") fm.alias = normalizeAliasMap(fm.alias);
 }
-function normalizeMatrices(fm) {
-  if (!Array.isArray(fm.matrices)) return;
-  for (const raw of fm.matrices) {
-    const m = asRecord(raw);
-    if (!m) continue;
-    if (m.params && typeof m.params === "string" && !m.values) {
-      m.values = m.params.split(";").map((s) => s.trim());
-    }
-    if (m.widget && !m.widgetType) {
-      m.widgetType = m.widget;
-      delete m.widget;
-    }
-  }
-}
 function normalizeLevel(fm) {
   if (typeof fm.level !== "string") return;
   const trimmed = fm.level.trim();
@@ -30253,12 +30235,10 @@ function normalizeLevel(fm) {
 }
 var NORMALIZERS = [
   normalizeParentSpec,
-  normalizeLegacyFieldNames,
   normalizeIncludes,
   normalizeProcedures,
   normalizeSkills,
   normalizeTopLevelAlias,
-  normalizeMatrices,
   normalizeLevel
 ];
 function parseFrontmatter(content, onError) {
@@ -39695,9 +39675,20 @@ function hashParsedElement(concept, node) {
   });
 }
 
+// iNNfo/packages/nn-core/src/legacy/migrate-command.ts
+var MIGRATE_DOMAIN_COMMAND = "node ~/.agents/skills/nn-update/scripts/migrate-domain.js";
+function migrateDomainCommand(mode) {
+  return `${MIGRATE_DOMAIN_COMMAND} --domain-dir <dir> ${mode}`;
+}
+var IMPORT_AS_SOURCE_COMMAND = migrateDomainCommand(
+  "--import-as-source --new-domain-dir <new-dir>"
+);
+function retiredFieldDetail(concept, element, field, replacement) {
+  return `${concept} "${element}" uses retired field "${field}::" instead of "${replacement}::". Run \`${IMPORT_AS_SOURCE_COMMAND}\`.`;
+}
+
 // iNNfo/packages/nn-core/src/sync/declarations.ts
 var CONCEPT2 = "Synchronization";
-var MIGRATE_HINT = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function readSynchronizations(catalog) {
   const synchronizations = [];
@@ -39707,7 +39698,7 @@ function readSynchronizations(catalog) {
     if (el.fields["state"] !== void 0) {
       diagnostics.push({
         path: `elements.${CONCEPT2}.${el.name}.fields.state`,
-        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: ${retiredFieldDetail(CONCEPT2, el.name, "state", "status")}`,
         severity: "error",
         code: "LEGACY_SYNCHRONIZATION_STATE",
         meta: { field: "state" }
@@ -40325,7 +40316,7 @@ function procedureGraph(model) {
     diagnostics.push({
       code: "LEGACY_WORK_STEP",
       severity: "error",
-      detail: 'Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run `migrate-domain.js --procedure-steps` for standalone procedures with no run history, or `migrate-domain.js --import-as-source` for domains with run history).'
+      detail: `Legacy "## NN Work:" / "### NN Work:" steps are no longer supported; rename them to "### NN Step:" (run \`${migrateDomainCommand("--procedure-steps --apply")}\` for standalone procedures with no run history, or \`${IMPORT_AS_SOURCE_COMMAND}\` for domains with run history).`
     });
   }
   const artifactRefs = (v) => referenceTokens(v).map((t) => toArtifact(t) ?? t);
@@ -40827,7 +40818,7 @@ function conditionRemoved(slug, condition, steps) {
     code: "CONDITION_REMOVED",
     severity: "error",
     step: slug,
-    detail: `Step "${slug}" has "condition:: ${text2}", and procedures no longer have a condition field. ${hint} \`migrate-domain.js --procedure-branches --apply\` (nn-update) rewrites outcome guards for a whole domaiNN.`
+    detail: `Step "${slug}" has "condition:: ${text2}", and procedures no longer have a condition field. ${hint} \`${migrateDomainCommand("--procedure-branches --apply")}\` (nn-update) rewrites outcome guards for a whole domaiNN.`
   };
 }
 function exitCodesOf(v) {
@@ -41241,30 +41232,69 @@ var ARTIFACT_STATES = /* @__PURE__ */ new Set([
 ]);
 var REQUEST_STATES = /* @__PURE__ */ new Set(["pending", "done", "stale", "rejected"]);
 var REQUEST_ACTIONS = /* @__PURE__ */ new Set(["start", "wait", "complete", "fail"]);
-var MIGRATE_HINT2 = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
 function findRetiredRunFields(model) {
+  const finding = findRetiredModelFields(model).find(
+    (f) => f.code === "LEGACY_RUN_STATE" || f.code === "LEGACY_STEP_REQUEST_STATUS"
+  );
+  return finding ?? null;
+}
+function findRetiredModelFields(model) {
+  const findings = [];
   const header = model.elements.get("Procedure Run")?.[0];
   if (header && header.fields["state"] !== void 0) {
-    return {
+    findings.push({
       code: "LEGACY_RUN_STATE",
       concept: "Procedure Run",
       field: "state",
       element: header.name,
-      detail: `Procedure Run "${header.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT2}\`.`
-    };
+      detail: retiredFieldDetail("Procedure Run", header.name, "state", "status")
+    });
   }
   for (const el of model.elements.get("Step Request") ?? []) {
     if (el.fields["request_status"] !== void 0) {
-      return {
+      findings.push({
         code: "LEGACY_STEP_REQUEST_STATUS",
         concept: "Step Request",
         field: "request_status",
         element: el.name,
-        detail: `Step Request "${el.name}" uses retired field "request_status::" instead of "status::". Run \`${MIGRATE_HINT2}\`.`
-      };
+        detail: retiredFieldDetail("Step Request", el.name, "request_status", "status")
+      });
     }
   }
-  return null;
+  for (const el of model.elements.get("Synchronization") ?? []) {
+    if (el.fields["state"] !== void 0) {
+      findings.push({
+        code: "LEGACY_SYNCHRONIZATION_STATE",
+        concept: "Synchronization",
+        field: "state",
+        element: el.name,
+        detail: retiredFieldDetail("Synchronization", el.name, "state", "status")
+      });
+    }
+  }
+  for (const el of model.elements.get("Source") ?? []) {
+    if (el.fields["source_model"] !== void 0) {
+      findings.push({
+        code: "LEGACY_SOURCE_MODEL",
+        concept: "Source",
+        field: "source_model",
+        element: el.name,
+        detail: retiredFieldDetail("Source", el.name, "source_model", "source_knowledge")
+      });
+    }
+  }
+  for (const el of model.elements.get("Artifact") ?? []) {
+    if (el.fields["artifact_model"] !== void 0) {
+      findings.push({
+        code: "LEGACY_ARTIFACT_MODEL",
+        concept: "Artifact",
+        field: "artifact_model",
+        element: el.name,
+        detail: retiredFieldDetail("Artifact", el.name, "artifact_model", "artifact_knowledge")
+      });
+    }
+  }
+  return findings;
 }
 function isTemplatePlaceholder(v) {
   const text2 = str3(v);
@@ -41390,6 +41420,9 @@ function runPauseOf(changes, runId) {
   }
   return pause;
 }
+
+// iNNfo/packages/nn-core/src/legacy/executions-layout.ts
+var MIGRATION_DETAIL = `This domaiNN uses the retired executions/ layout (or Procedure Execution documents). Hard cutover replaced executions/ with runs/. Run \`${IMPORT_AS_SOURCE_COMMAND}\` to import sealed history into a fresh domaiNN.`;
 
 // iNNfo/packages/nn-core/src/console/citations.ts
 var EXCERPT_CHAR_CAP = 500;
@@ -42545,7 +42578,7 @@ function buildConsolePayload(options) {
   if (unfrozen.length > 0) {
     const shown = unfrozen.slice(0, 3).join("; ");
     throw new Error(
-      `UNFROZEN_MODEL: model "${modelId}" has ${unfrozen.length} element(s) without a frozen slug (${shown}${unfrozen.length > 3 ? "; \u2026" : ""}). Freeze the model's slugs first (freeze_slugs, or node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --freeze-slugs).`
+      `UNFROZEN_MODEL: model "${modelId}" has ${unfrozen.length} element(s) without a frozen slug (${shown}${unfrozen.length > 3 ? "; \u2026" : ""}). Freeze the model's slugs first (freeze_slugs, or ${migrateDomainCommand("--freeze-slugs")}).`
     );
   }
   let citationsResolved = false;
