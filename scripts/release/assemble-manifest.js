@@ -217,7 +217,7 @@ function assembleManifest(params) {
     const c = prev.consoleAssets[0]
     if (c && c.ref) {
       prevRef = c.ref
-      const match = c.ref.match(/(?:nn|innfo)-console-v(\d+\.\d+\.\d+)/)
+      const match = c.ref.match(/nn-console-v(\d+\.\d+\.\d+)/)
       if (match) prevVersion = match[1]
     }
   }
