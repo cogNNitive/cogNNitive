@@ -15273,10 +15273,21 @@ async function removeOrphanMirrors(root, aliases) {
   return results;
 }
 
+// iNNfo/packages/nn-core/src/legacy/migrate-command.ts
+var MIGRATE_DOMAIN_COMMAND = "node ~/.agents/skills/nn-update/scripts/migrate-domain.js";
+function migrateDomainCommand(mode) {
+  return `${MIGRATE_DOMAIN_COMMAND} --domain-dir <dir> ${mode}`;
+}
+var IMPORT_AS_SOURCE_COMMAND = migrateDomainCommand(
+  "--import-as-source --new-domain-dir <new-dir>"
+);
+function retiredFieldDetail(concept, element, field, replacement) {
+  return `${concept} "${element}" uses retired field "${field}::" instead of "${replacement}::". Run \`${IMPORT_AS_SOURCE_COMMAND}\`.`;
+}
+
 // iNNfo/packages/nn-core/src/sync/declarations.ts
 var SOURCES_CATALOG_FILE = "sources/sources_NN.md";
 var CONCEPT2 = "Synchronization";
-var MIGRATE_HINT = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function readSynchronizations(catalog) {
   const synchronizations = [];
@@ -15286,7 +15297,7 @@ function readSynchronizations(catalog) {
     if (el.fields["state"] !== void 0) {
       diagnostics.push({
         path: `elements.${CONCEPT2}.${el.name}.fields.state`,
-        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: ${retiredFieldDetail(CONCEPT2, el.name, "state", "status")}`,
         severity: "error",
         code: "LEGACY_SYNCHRONIZATION_STATE",
         meta: { field: "state" }
