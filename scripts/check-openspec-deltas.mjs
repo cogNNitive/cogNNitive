@@ -50,7 +50,6 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
 const CHANGES_ROOT = path.join(REPO_ROOT, 'openspec', 'changes')
-const ARCHIVE_DIR = 'archive'
 const DELTA_SECTIONS = new Set(['ADDED', 'MODIFIED'])
 const NORMATIVE_RE = /\b(SHALL|MUST)\b/
 
@@ -196,7 +195,7 @@ export function checkDeltaSpecContent(content, relPath = 'spec.md') {
 }
 
 /**
- * Lists every active (non-archived) delta spec under openspec/changes.
+ * Lists every delta spec under openspec/changes.
  * @param {string} [changesRoot]
  * @returns {string[]} absolute paths
  */
@@ -204,7 +203,7 @@ export function findDeltaSpecFiles(changesRoot = CHANGES_ROOT) {
   if (!fs.existsSync(changesRoot)) return []
   const files = []
   for (const change of fs.readdirSync(changesRoot, { withFileTypes: true })) {
-    if (!change.isDirectory() || change.name === ARCHIVE_DIR) continue
+    if (!change.isDirectory()) continue
     const specsDir = path.join(changesRoot, change.name, 'specs')
     if (!fs.existsSync(specsDir)) continue
     for (const spec of fs.readdirSync(specsDir, { withFileTypes: true })) {
@@ -231,7 +230,7 @@ export function findExtraChangeEntries(changesRoot) {
   if (!fs.existsSync(changesRoot)) return []
   const issues = []
   for (const change of fs.readdirSync(changesRoot, { withFileTypes: true })) {
-    if (!change.isDirectory() || change.name === ARCHIVE_DIR) continue
+    if (!change.isDirectory()) continue
     for (const entry of fs.readdirSync(path.join(changesRoot, change.name))) {
       if (ALLOWED_CHANGE_ENTRIES.has(entry)) continue
       issues.push({
