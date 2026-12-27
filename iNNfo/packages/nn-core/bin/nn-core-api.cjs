@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.127.2
+ * Version: 0.127.3
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -7498,10 +7498,6 @@ function normalizeParentSpec(fm) {
   }
   delete fm.parent;
 }
-function normalizeLegacyFieldNames(fm) {
-  if (fm.specification_version && !fm.spec_version) fm.spec_version = fm.specification_version;
-  if (fm.specification_url && !fm.spec_url) fm.spec_url = fm.specification_url;
-}
 function normalizeIncludes(fm) {
   const out = coerceList(fm.includes, (entry) => {
     if (typeof entry === "string") {
@@ -7554,20 +7550,6 @@ function normalizeSkills(fm) {
 function normalizeTopLevelAlias(fm) {
   if (fm.alias && typeof fm.alias === "object") fm.alias = normalizeAliasMap(fm.alias);
 }
-function normalizeMatrices(fm) {
-  if (!Array.isArray(fm.matrices)) return;
-  for (const raw of fm.matrices) {
-    const m = asRecord(raw);
-    if (!m) continue;
-    if (m.params && typeof m.params === "string" && !m.values) {
-      m.values = m.params.split(";").map((s) => s.trim());
-    }
-    if (m.widget && !m.widgetType) {
-      m.widgetType = m.widget;
-      delete m.widget;
-    }
-  }
-}
 function normalizeLevel(fm) {
   if (typeof fm.level !== "string") return;
   const trimmed = fm.level.trim();
@@ -7589,12 +7571,10 @@ var init_yaml = __esm({
     init_markdown();
     NORMALIZERS = [
       normalizeParentSpec,
-      normalizeLegacyFieldNames,
       normalizeIncludes,
       normalizeProcedures,
       normalizeSkills,
       normalizeTopLevelAlias,
-      normalizeMatrices,
       normalizeLevel
     ];
   }
@@ -8070,7 +8050,7 @@ function serializeKnowledge(model) {
         } else if (m.params) {
           lines.push(`    params: ${q(m.params)}`);
         }
-        if (m.widgetType) lines.push(`    widget: ${q(m.widgetType)}`);
+        if (m.widgetType) lines.push(`    widgetType: ${q(m.widgetType)}`);
         if (m.description) lines.push(`    description: ${q(m.description)}`);
         if (m.label) lines.push(`    label: ${q(m.label)}`);
         if (m.min_color) lines.push(`    min_color: ${q(m.min_color)}`);
@@ -47420,6 +47400,21 @@ var init_output_path = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/legacy/migrate-command.ts
+function migrateDomainCommand(mode) {
+  return `${MIGRATE_DOMAIN_COMMAND} --domain-dir <dir> ${mode}`;
+}
+var MIGRATE_DOMAIN_COMMAND, IMPORT_AS_SOURCE_COMMAND;
+var init_migrate_command = __esm({
+  "iNNfo/packages/nn-core/src/legacy/migrate-command.ts"() {
+    "use strict";
+    MIGRATE_DOMAIN_COMMAND = "node ~/.agents/skills/nn-update/scripts/migrate-domain.js";
+    IMPORT_AS_SOURCE_COMMAND = migrateDomainCommand(
+      "--import-as-source --new-domain-dir <new-dir>"
+    );
+  }
+});
+
 // iNNfo/packages/nn-core/src/console/slot.ts
 var init_slot = __esm({
   "iNNfo/packages/nn-core/src/console/slot.ts"() {
@@ -47432,6 +47427,7 @@ var init_payload_builder = __esm({
   "iNNfo/packages/nn-core/src/console/payload-builder.ts"() {
     "use strict";
     init_index();
+    init_migrate_command();
     init_crypto();
     init_canonical_registry();
     init_nature();
@@ -47632,6 +47628,7 @@ var init_audit = __esm({
 var init_graph2 = __esm({
   "iNNfo/packages/nn-core/src/procedure/graph.ts"() {
     "use strict";
+    init_migrate_command();
   }
 });
 
@@ -47639,6 +47636,7 @@ var init_graph2 = __esm({
 var init_document2 = __esm({
   "iNNfo/packages/nn-core/src/procedure/document.ts"() {
     "use strict";
+    init_migrate_command();
   }
 });
 
@@ -47673,6 +47671,7 @@ var init_current_revs = __esm({
 var init_run = __esm({
   "iNNfo/packages/nn-core/src/procedure/run.ts"() {
     "use strict";
+    init_migrate_command();
   }
 });
 
@@ -47746,6 +47745,7 @@ var init_declarations = __esm({
   "iNNfo/packages/nn-core/src/sync/declarations.ts"() {
     "use strict";
     init_grammar();
+    init_migrate_command();
     init_parser2();
   }
 });
@@ -48086,6 +48086,16 @@ var init_sync = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/legacy/executions-layout.ts
+var MIGRATION_DETAIL;
+var init_executions_layout = __esm({
+  "iNNfo/packages/nn-core/src/legacy/executions-layout.ts"() {
+    "use strict";
+    init_migrate_command();
+    MIGRATION_DETAIL = `This domaiNN uses the retired executions/ layout (or Procedure Execution documents). Hard cutover replaced executions/ with runs/. Run \`${IMPORT_AS_SOURCE_COMMAND}\` to import sealed history into a fresh domaiNN.`;
+  }
+});
+
 // iNNfo/packages/nn-core/src/index.ts
 var init_index = __esm({
   "iNNfo/packages/nn-core/src/index.ts"() {
@@ -48142,6 +48152,8 @@ var init_index = __esm({
     init_scope();
     init_procedure();
     init_sync();
+    init_migrate_command();
+    init_executions_layout();
     init_sync();
   }
 });
