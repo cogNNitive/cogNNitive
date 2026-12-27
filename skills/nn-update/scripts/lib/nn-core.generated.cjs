@@ -8639,22 +8639,7 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-14-0",
     aliases: [
       "procedures",
-      "procedures_spec_nn",
-      "procedures_spec",
-      "procedures_v_0-7-0_nn",
-      "procedures_v_0-7-0",
-      "procedures_v_0-6-1",
-      "procedures_v_0-2-0_nn",
-      "procedures_v_0-2-0",
-      "procedures_v_0-2-1",
-      "procedures_v_0-1-0",
-      "specs/templates/procedures/spec_nn.md",
-      "specs/templates/procedures/procedures_v_0-7-0_nn.md",
-      "specs/templates/procedures/procedures_v_0-2-0_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/procedures/spec_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/procedures/procedures_v_0-7-0_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/procedures/procedures_v_0-2-0_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/procedures/procedures_v_0-2-1_nn.md"
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
     ],
     specContent: PROCEDURES_SPEC_CONTENT
   },
@@ -8663,10 +8648,6 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-12-0",
     aliases: [
       "runs",
-      "runs_spec_nn",
-      "runs_spec",
-      "specs/bluepriNNts/runs/spec_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/runs/spec_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/runs/spec_NN.md"
     ],
     specContent: RUNS_SPEC_CONTENT
@@ -8676,9 +8657,6 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-2-0",
     aliases: [
       "users",
-      "users_spec_nn",
-      "users_spec",
-      "specs/bluepriNNts/users/spec_NN.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/users/spec_NN.md"
     ],
     specContent: USERS_SPEC_CONTENT
@@ -8688,12 +8666,7 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-7-0",
     aliases: [
       "sources",
-      "sources_spec_nn",
-      "sources_spec",
-      "sources_v_0-1-0_nn",
-      "sources_v_0-1-0",
-      "specs/templates/sources/spec_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/sources/spec_nn.md"
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md"
     ],
     specContent: SOURCES_SPEC_CONTENT
   },
@@ -8702,13 +8675,7 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-9-0",
     aliases: [
       "artifacts",
-      "artifacts_spec_nn",
-      "artifacts_spec",
-      "artifacts_v_0-1-0_nn",
-      "artifacts_v_0-1-0",
-      "artifacts_v_0-2-0",
-      "specs/templates/artifacts/spec_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/artifacts/spec_nn.md"
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/artifacts/spec_NN.md"
     ],
     specContent: ARTIFACTS_SPEC_CONTENT
   },
@@ -8717,12 +8684,7 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-3-1",
     aliases: [
       "sidecar",
-      "sidecar_spec_nn",
-      "sidecar_spec",
-      "sidecar_v_0-1-0_nn",
-      "sidecar_v_0-1-0",
-      "specs/templates/sidecar/spec_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/iNNfo/specs/bluepriNNts/sidecar/spec_nn.md"
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sidecar/spec_NN.md"
     ],
     specContent: SIDECAR_SPEC_CONTENT
   },
@@ -8730,24 +8692,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "defiNNition",
     version: "V_0-1-0",
     aliases: [
-      "definition",
-      "defiNNition",
-      "definne",
-      "defiNNe",
-      "defiNNe_V_0-1-0",
-      "definne_v_0-1-0",
-      "defiNNe_V_0-1-0_NN",
-      "defiNNe_V_0-1-0_NN.md",
-      "specs/defiNNe_V_0-1-0_NN.md",
-      "specs/definne_v_0-1-0_nn.md",
-      "defiNNition_spec_NN",
-      "defiNNition_V_0-1-0",
       "defiNNition_V_0-1-0_NN",
-      "defiNNition_V_0-1-0_NN.md",
-      "specs/defiNNition_V_0-1-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/definnition_v_0-1-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/definnition_v_0-1-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/defiNNition_V_0-1-0_NN.md"
     ],
     specContent: DEFINNITION_SPEC_CONTENT
@@ -8756,44 +8701,8 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-5-0",
     aliases: [
-      "innfo",
-      "iNNfo",
-      "innfo_spec_NN",
-      "iNNfo_spec_NN",
-      "innfo_V_0-2-0",
-      "iNNfo_V_0-2-0",
-      "innfo_V_0-2-0_NN",
-      "iNNfo_V_0-2-0_NN",
-      "innfo_V_0-2-1",
-      "iNNfo_V_0-2-1",
-      "innfo_V_0-2-1_NN",
-      "iNNfo_V_0-2-1_NN",
-      "innfo_V_0-2-2",
-      "iNNfo_V_0-2-2",
-      "innfo_V_0-2-2_NN",
-      "iNNfo_V_0-2-2_NN",
-      "specs/iNNfo_V_0-2-0_NN.md",
-      "specs/iNNfo_V_0-2-1_NN.md",
-      "specs/iNNfo_V_0-2-2_NN.md",
-      "specs/iNNfo_V_0-3-0_NN.md",
-      "innfo_V_0-3-0",
-      "iNNfo_V_0-3-0",
-      "innfo_V_0-3-0_NN",
-      "iNNfo_V_0-3-0_NN",
-      "specs/iNNfo_V_0-5-0_NN.md",
-      "innfo_V_0-5-0",
-      "iNNfo_V_0-5-0",
-      "innfo_V_0-5-0_NN",
       "iNNfo_V_0-5-0_NN",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-5-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-5-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-5-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-5-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-3-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-3-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-2-0_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-2-1_nn.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-2-2_nn.md"
+      "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-5-0_NN.md"
     ],
     specContent: INNFO_V_0_5_0_SPEC_CONTENT
   },
@@ -8801,14 +8710,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-6-0",
     aliases: [
-      "innfo_v_0-6-0",
-      "iNNfo_V_0-6-0",
-      "innfo_V_0-6-0_NN",
       "iNNfo_V_0-6-0_NN",
-      "specs/iNNfo_V_0-6-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-6-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-6-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
     ],
     specContent: INNFO_V_0_6_0_SPEC_CONTENT
@@ -8817,14 +8719,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-7-0",
     aliases: [
-      "innfo_v_0-7-0",
-      "iNNfo_V_0-7-0",
-      "innfo_V_0-7-0_NN",
       "iNNfo_V_0-7-0_NN",
-      "specs/iNNfo_V_0-7-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-7-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-7-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-7-0_NN.md"
     ],
     specContent: INNFO_V_0_7_0_SPEC_CONTENT
@@ -8833,14 +8728,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-8-0",
     aliases: [
-      "innfo_v_0-8-0",
-      "iNNfo_V_0-8-0",
-      "innfo_V_0-8-0_NN",
       "iNNfo_V_0-8-0_NN",
-      "specs/iNNfo_V_0-8-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-8-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-8-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-8-0_NN.md"
     ],
     specContent: INNFO_V_0_8_0_SPEC_CONTENT
@@ -8849,14 +8737,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-9-0",
     aliases: [
-      "innfo_v_0-9-0",
-      "iNNfo_V_0-9-0",
-      "innfo_V_0-9-0_NN",
       "iNNfo_V_0-9-0_NN",
-      "specs/iNNfo_V_0-9-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-9-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-9-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-9-0_NN.md"
     ],
     specContent: INNFO_V_0_9_0_SPEC_CONTENT
@@ -8865,14 +8746,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-10-0",
     aliases: [
-      "innfo_v_0-10-0",
-      "iNNfo_V_0-10-0",
-      "innfo_V_0-10-0_NN",
       "iNNfo_V_0-10-0_NN",
-      "specs/iNNfo_V_0-10-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-10-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-10-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-10-0_NN.md"
     ],
     specContent: INNFO_V_0_10_0_SPEC_CONTENT
@@ -8881,14 +8755,7 @@ var CANONICAL_BLUEPRINTS = {
     name: "innfo",
     version: "V_0-11-0",
     aliases: [
-      "innfo_v_0-11-0",
-      "iNNfo_V_0-11-0",
-      "innfo_V_0-11-0_NN",
       "iNNfo_V_0-11-0_NN",
-      "specs/iNNfo_V_0-11-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive/main/innfo/specs/innfo_v_0-11-0_nn.md",
-      "https://raw.githubusercontent.com/cogNNitive/cogNNitive/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md",
-      "https://raw.githubusercontent.com/cognnitive/cognnitive-web/main/innfo/specs/innfo_v_0-11-0_nn.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-11-0_NN.md"
     ],
     specContent: INNFO_V_0_11_0_SPEC_CONTENT
@@ -8898,11 +8765,6 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-20-0",
     aliases: [
       "changes",
-      "changes_spec_nn",
-      "changes_spec",
-      "changes_v_0-1-0_nn",
-      "changes_v_0-1-0",
-      "specs/bluepriNNts/changes/spec_NN.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md"
     ],
     specContent: CHANGES_SPEC_CONTENT
@@ -8912,10 +8774,6 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-5-2",
     aliases: [
       "domaiNN",
-      "domaiNN_spec_NN",
-      "domaiNN_V_0-4-0",
-      "domaiNN_V_0-4-0_NN",
-      "specs/bluepriNNts/domaiNN/spec_NN.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md"
     ],
     specContent: DOMAINN_SPEC_CONTENT
@@ -8925,72 +8783,22 @@ var CANONICAL_BLUEPRINTS = {
     version: "V_0-4-4",
     aliases: [
       "blank",
-      "blank_spec_NN",
-      "blank_V_0-4-0",
-      "blank_V_0-4-0_NN",
-      "blank_V_0-4-1",
-      "blank_V_0-4-1_NN",
-      "blank_V_0-4-2",
-      "blank_V_0-4-2_NN",
-      "specs/bluepriNNts/blank/spec_NN.md",
       "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/blank/spec_NN.md"
     ],
     specContent: BLANK_SPEC_CONTENT
   }
 };
 function normalizeKey(str2) {
-  return str2.trim().toLowerCase().replace(/\.(md|markdown)$/i, "").replace(/_(nn|format|f)$/i, "");
+  return str2.trim().toLowerCase().replace(/\.(md|markdown)$/i, "").replace(/_nn$/i, "");
 }
 function findCanonicalBlueprint(identifier) {
   if (!identifier) return null;
-  const rawClean = identifier.trim();
-  const lower = rawClean.toLowerCase();
-  if (CANONICAL_BLUEPRINTS[lower]) {
-    return CANONICAL_BLUEPRINTS[lower];
-  }
-  const normalized = normalizeKey(rawClean);
-  if (CANONICAL_BLUEPRINTS[normalized]) {
-    return CANONICAL_BLUEPRINTS[normalized];
-  }
-  for (const tmpl of Object.values(CANONICAL_BLUEPRINTS)) {
-    if (tmpl.name.toLowerCase() === lower || normalizeKey(tmpl.name) === normalized) {
-      return tmpl;
-    }
-    for (const alias of tmpl.aliases) {
-      const aliasLower = alias.toLowerCase();
-      if (aliasLower === lower || normalizeKey(alias) === normalized) {
-        return tmpl;
-      }
-    }
-  }
-  const urlParts = rawClean.split(/[/\\]/);
-  const lastPart = urlParts[urlParts.length - 1];
-  const parentPart = urlParts.length > 1 ? urlParts[urlParts.length - 2] : "";
-  if (lastPart) {
-    const lastNorm = normalizeKey(lastPart);
-    if (CANONICAL_BLUEPRINTS[lastNorm]) {
-      return CANONICAL_BLUEPRINTS[lastNorm];
-    }
-    if (parentPart) {
-      const parentNorm = normalizeKey(parentPart);
-      if (CANONICAL_BLUEPRINTS[parentNorm]) {
-        return CANONICAL_BLUEPRINTS[parentNorm];
-      }
-    }
-  }
-  const stemMatch = lastPart.match(/^([A-Za-z][A-Za-z0-9_-]*?)_V_\d+-\d+-\d+_NN\.md$/i);
-  if (stemMatch) {
-    const stemNorm = normalizeKey(stemMatch[1]);
-    if (CANONICAL_BLUEPRINTS[stemNorm]) {
-      return CANONICAL_BLUEPRINTS[stemNorm];
-    }
-    for (const tmpl of Object.values(CANONICAL_BLUEPRINTS)) {
-      if (tmpl.aliases.some((a) => normalizeKey(a) === stemNorm)) {
-        return tmpl;
-      }
-    }
-  }
-  return null;
+  const segments = identifier.trim().split(/[/\\]/);
+  let key = normalizeKey(segments.pop());
+  if (key === "spec") key = normalizeKey(segments.pop() ?? "");
+  return Object.values(CANONICAL_BLUEPRINTS).find(
+    (entry) => [entry.name, ...entry.aliases].some((alias) => normalizeKey(alias) === key)
+  ) ?? null;
 }
 function getCanonicalSpecContent(identifier) {
   return findCanonicalBlueprint(identifier)?.specContent ?? null;
