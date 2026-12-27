@@ -25,7 +25,6 @@ const VALUE_FLAGS = {
   '--scope': 'scope',
   '--skills-dir': 'skillsDir',
   '--blueprints-dir': 'blueprintsDir',
-  '--templates-dir': 'blueprintsDir',
   '--mcp-dir': 'mcpDir',
   '--console-dir': 'consoleDir',
   '--state': 'state',

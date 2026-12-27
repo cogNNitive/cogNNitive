@@ -206,7 +206,7 @@ function assembleManifest(params) {
     for (const s of prev.skills) {
       if (s.mcp && s.mcp[0] && s.mcp[0].ref) {
         prevRef = s.mcp[0].ref
-        const match = s.mcp[0].ref.match(/(?:nn|innfo)-mcp-v(\d+\.\d+\.\d+)/)
+        const match = s.mcp[0].ref.match(/nn-mcp-v(\d+\.\d+\.\d+)/)
         if (match) {
           prevVersion = match[1]
           break

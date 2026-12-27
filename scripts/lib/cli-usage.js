@@ -57,7 +57,7 @@ Flags:
   --scope <scope>         Installation scope: global (default, ~/.agents/) or workspace (./.agents/)
   --agent <agent>         Target agent for MCP/Skills: auto (default), all, opencode, claude, antigravity, hermes
   --skills-dir <dir>      Skills directory (default: ~/.agents/skills)
-  --blueprints-dir <dir>  Blueprints directory (default: ~/.agents/bluepriNNts; --templates-dir accepted as legacy alias)
+  --blueprints-dir <dir>  Blueprints directory (default: ~/.agents/bluepriNNts)
   --mcp-dir <dir>         MCP bundle directory (default: ~/.agents/mcp)
   --console-dir <dir>     Console bundle directory (default: ~/.agents/console)
   --state <file>          State file (default: ~/.agents/bootstrap-state.json)

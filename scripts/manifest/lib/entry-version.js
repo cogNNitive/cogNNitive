@@ -107,7 +107,7 @@ function readConsoleVersion(input) {
 /**
  * Dispatches version extraction by section / key.
  * @param {object} params
- * @param {string} params.section - 'skills' | 'blueprints' | 'mcp' | 'console' | 'templates'
+ * @param {string} params.section - 'skills' | 'blueprints' | 'mcp' | 'console'
  * @param {string | object} params.content
  * @returns {string | null}
  */
@@ -116,18 +116,13 @@ function readEntryVersion(params) {
   if (section === 'skills') {
     return readSkillVersion(content)
   }
-  if (section === 'blueprints' || section === 'templates') {
+  if (section === 'blueprints') {
     return readBlueprintVersion(content)
   }
-  if (section === 'mcp' || section === 'nn-mcp' || section === 'innfo-mcp') {
+  if (section === 'mcp') {
     return readMcpVersion(content)
   }
-  if (
-    section === 'console' ||
-    section === 'nn-console' ||
-    section === 'innfo-console' ||
-    section === 'console_assets'
-  ) {
+  if (section === 'console') {
     return readConsoleVersion(content)
   }
   return null

@@ -112,10 +112,9 @@ function undeclaredPaths(owned, ship) {
  *
  * @param {string} versionsFile
  * @param {string} expectedName
- * @param {{ tolerateLegacySlug?: boolean }} [opts]
  * @returns {{ ok: true, prior: Array<object> } | { ok: false, detail: string }}
  */
-function priorIndex(versionsFile, expectedName, opts = {}) {
+function priorIndex(versionsFile, expectedName) {
   if (!existsSync(versionsFile)) return { ok: true, prior: [] }
   let index
   try {
@@ -125,12 +124,8 @@ function priorIndex(versionsFile, expectedName, opts = {}) {
   }
   const prior = Array.isArray(index && index.versions) ? index.versions : []
   const slug = packageSlug(expectedName)
-  if (index && typeof index.name === 'string') {
-    const matches =
-      index.name === expectedName || (opts.tolerateLegacySlug === true && index.name === slug)
-    if (!matches) {
-      return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
-    }
+  if (index && typeof index.name === 'string' && index.name !== expectedName) {
+    return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` }
   }
   const foreign = prior
     .map((entry) => (entry && typeof entry.file === 'string' ? entry.file : ''))
@@ -609,7 +604,7 @@ async function generateBlueprint(options) {
 
   const outDir = resolve(options.out || defaultOutDir(domain, slug))
   const versionsFile = join(outDir, VERSIONS)
-  const index = priorIndex(versionsFile, declaredName, { tolerateLegacySlug: true })
+  const index = priorIndex(versionsFile, declaredName)
   if (index.ok === false) return fail('PACKAGE_MISMATCH', index.detail)
 
   let call

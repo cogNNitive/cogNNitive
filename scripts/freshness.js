@@ -30,8 +30,8 @@ const SUBSYSTEM_PATHS = {
 }
 
 function findNewestTag(key, runGit) {
-  const patterns =
-    key === 'blueprints' || key === 'templates' ? ['blueprints-v*', 'templates-v*'] : [`${key}-v*`]
+  // The `templates` subsystem key (read by preflight) is released by the blueprints-v* tags.
+  const patterns = key === 'blueprints' || key === 'templates' ? ['blueprints-v*'] : [`${key}-v*`]
 
   const allTags = []
   for (const pat of patterns) {
@@ -51,7 +51,7 @@ function findNewestTag(key, runGit) {
 
   const valid = []
   for (const tag of allTags) {
-    const m = tag.match(/^(?:skills|blueprints|templates|nn-mcp|nn-console)-v(\d+\.\d+\.\d+)$/)
+    const m = tag.match(/^(?:skills|blueprints|nn-mcp|nn-console)-v(\d+\.\d+\.\d+)$/)
     if (m) {
       valid.push({ tag, version: m[1] })
     }

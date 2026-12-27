@@ -352,7 +352,7 @@ agent-bootstrap:
           'bootstrap',
           '--skills-dir',
           targetSkillsDir,
-          '--templates-dir',
+          '--blueprints-dir',
           targetTemplatesDir,
           '--mcp-dir',
           targetMcpDir,
@@ -422,7 +422,7 @@ agent-bootstrap:
           'bootstrap',
           '--skills-dir',
           targetSkillsDir,
-          '--templates-dir',
+          '--blueprints-dir',
           targetTemplatesDir,
           '--mcp-dir',
           targetMcpDir,
@@ -450,7 +450,7 @@ agent-bootstrap:
           'update',
           '--skills-dir',
           targetSkillsDir,
-          '--templates-dir',
+          '--blueprints-dir',
           targetTemplatesDir,
           '--mcp-dir',
           targetMcpDir,
@@ -765,7 +765,7 @@ agent-bootstrap:
             'update',
             '--skills-dir',
             path.join(tmpDir, 'skills'),
-            '--templates-dir',
+            '--blueprints-dir',
             path.join(tmpDir, 'bp'),
             '--console-dir',
             consoleDir,
@@ -870,7 +870,7 @@ agent-bootstrap:
     const commonFlags = [
       '--skills-dir',
       skillsDir,
-      '--templates-dir',
+      '--blueprints-dir',
       blueprintsDir,
       '--mcp-dir',
       mcpDir,
@@ -2074,7 +2074,7 @@ agent-bootstrap:
       '---\nagent-bootstrap:\n  version: "2.0"\n  skills: []\n---\n# Manifest\n',
     )
     const flags = [
-      '--templates-dir',
+      '--blueprints-dir',
       blueprintsDir,
       '--skills-dir',
       path.join(tmpDir, 'skills'),
@@ -2253,7 +2253,7 @@ agent-bootstrap:
       '---\nagent-bootstrap:\n  version: "2.0"\n  skills: []\n---\n# Manifest\n',
     )
     const flags = [
-      '--templates-dir',
+      '--blueprints-dir',
       blueprintsDir,
       '--skills-dir',
       path.join(tmpDir, 'skills'),
@@ -2352,7 +2352,7 @@ agent-bootstrap:
         [
           managerScript,
           'status',
-          '--templates-dir',
+          '--blueprints-dir',
           blueprintsDir,
           '--skills-dir',
           path.join(tmpDir, 'skills'),
@@ -2730,13 +2730,6 @@ ${st.stdout}`,
       )
     }
 
-    // The template key stays a destination, so --templates-dir keeps working.
-    assert.strictEqual(
-      parseArgs(['sync', '--templates-dir', '/x']).blueprintsDir,
-      '/x',
-      '--templates-dir must remain an accepted alias for --blueprints-dir',
-    )
-
     // Unknown options and valueless options are still rejected with the same text.
     assert.throws(() => parseArgs(['--nope']), /Unknown option: --nope/)
     assert.throws(() => parseArgs(['status', '--state']), /Option --state requires a value/)
@@ -2771,7 +2764,7 @@ ${st.stdout}`,
           'update',
           '--skills-dir',
           path.join(tmpDir, 'skills'),
-          '--templates-dir',
+          '--blueprints-dir',
           blueprintsDir,
           '--state',
           stateFile,

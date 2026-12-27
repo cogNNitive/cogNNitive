@@ -18,10 +18,7 @@
  *   - status A (added): the new file MUST declare a valid semver
  *     `blueprint_version` in frontmatter (no filename token required).
  *   - status R (rename): validated as M against the OLD path's base content;
- *     a pure rename with no content change passes. A rename from a *versioned*
- *     legacy filename (`<name>_V_x-y-z_...`) to the canonical filename is the
- *     one-time path migration — it only has to carry a valid `blueprint_version`,
- *     not increment one.
+ *     a pure rename with no content change passes.
  *   - status D (deleted): always passes (history lives in git tags).
  *   - embedded skills and package defaults: any A/M/D/R under
  *     `<bluepriNNt>/skills/**` or `<bluepriNNt>/defaults/**` requires the
@@ -56,12 +53,6 @@ const {
   parseFocusedYaml,
   parseFrontmatter,
 } = require('../skills/nn-preflight/scripts/lib/yaml-lite')
-// The generated .cjs ships no type declaration, so the one function this guard reads is
-// typed here, as scripts/check-procedures-runnable.mjs does for the same module.
-const { parseName } = /** @type {{ parseName: (name: string) => { stem: string } | null }} */ (
-  require('../skills/nn-preflight/scripts/lib/naming-contract.generated.cjs')
-)
-
 const DEFAULT_ROOT = path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts')
 
 function getArg(flag) {
@@ -259,24 +250,6 @@ function readBaseContent(relPath, base, baseRoot) {
   }
 }
 
-/**
- * A rename from a legacy versioned template location — either a
- * `<name>_V_x-y-z_...md` filename or a `<name>/V_x-y-z/spec_NN.md` package
- * directory — to the canonical filename. This is the one-time path migration.
- */
-function isCanonicalMigrationRename(status, oldPath, target) {
-  if (status !== 'R' || !oldPath) return false
-  const old = oldPath.replace(/\\/g, '/')
-  const oldIsVersioned =
-    /_V_[0-9]+(?:[-_.][0-9]+){2}/i.test(path.basename(old)) ||
-    /\/V_[0-9]+(?:[-_.][0-9]+){2}\//i.test(old)
-  // Canonical means the naming contract parses it as a bare `spec_NN`, never an ad-hoc
-  // pattern: a second definition of NN names here is what the name-regex guard forbids.
-  const parsed = parseName(target.split('\\').join('/').split('/').pop())
-  const newIsCanonical = parsed?.stem === 'spec'
-  return oldIsVersioned && newIsCanonical
-}
-
 function normalizeBadgeForComparison(content) {
   if (!content) return content
   return (
@@ -317,7 +290,7 @@ function normalizeBadgeForComparison(content) {
   )
 }
 
-function checkModified(relPath, baseContent, workingContent, errors, migrationRename) {
+function checkModified(relPath, baseContent, workingContent, errors) {
   if (workingContent == null) return
 
   const workV = templateVersionOf(workingContent)
@@ -327,9 +300,6 @@ function checkModified(relPath, baseContent, workingContent, errors, migrationRe
     )
     return
   }
-
-  // The canonical path migration only has to carry a valid version.
-  if (migrationRename) return
 
   if (baseContent == null) return // no base to compare against -> don't block
   if (normalizeBadgeForComparison(baseContent) === normalizeBadgeForComparison(workingContent))
@@ -428,13 +398,7 @@ function main() {
     const basePath = status === 'R' && oldPath ? oldPath : target
     const baseContent = readBaseContent(basePath, base, baseRoot)
     const workingContent = readWorkingContent(target)
-    checkModified(
-      target,
-      baseContent,
-      workingContent,
-      errors,
-      isCanonicalMigrationRename(status, oldPath, target),
-    )
+    checkModified(target, baseContent, workingContent, errors)
   }
 
   for (const [owner, changed] of skillOwners) {

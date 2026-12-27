@@ -372,13 +372,7 @@ const USAGE =
   'Usage: node migrate-domain.js --domain-dir <dir> (--freeze-slugs [--apply] [--json] | --procedure-calls [--apply] [--json] | --procedure-steps [--apply] [--json] | --procedure-branches [--apply] [--json] | --import-as-source --new-domain-dir <dir> [--name <title>] [--workspace-id <id>])'
 
 /** Every option the CLI accepts; anything else starting with "--" is rejected. */
-const OPTIONS_WITH_VALUE = new Set([
-  '--domain-dir',
-  '--workspace-dir',
-  '--new-domain-dir',
-  '--name',
-  '--workspace-id',
-])
+const OPTIONS_WITH_VALUE = new Set(['--domain-dir', '--new-domain-dir', '--name', '--workspace-id'])
 const OPTIONS_FLAG = new Set([
   '--freeze-slugs',
   '--procedure-calls',
@@ -425,7 +419,7 @@ async function main() {
 
   const isJson = process.argv.includes('--json')
   const isApply = process.argv.includes('--apply')
-  const domainDirArg = getArg('--domain-dir') || getArg('--workspace-dir')
+  const domainDirArg = getArg('--domain-dir')
   const importAsSourceArg = process.argv.includes('--import-as-source')
   const newDomainDirArg = getArg('--new-domain-dir')
 
