@@ -16,6 +16,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const evictSkillsCommands = require('./test-fixtures/evict-skills-commands.js')
 
 const githubClientPath = require.resolve('./github-client.js')
 const atomicFsPath = require.resolve('./atomic-fs.js')
@@ -100,7 +101,7 @@ function sandbox(units) {
     if (!fs.existsSync(src)) throw new Error(`no fixture archive for ${tag}`)
     fs.cpSync(src, destDir, { recursive: true })
   }
-  delete require.cache[commandsPath]
+  evictSkillsCommands()
   const { cmdInstallBlueprint } = require(commandsPath)
 
   const savedEnv = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
@@ -144,7 +145,7 @@ function sandbox(units) {
       github.downloadFile = real.downloadFile
       github.resolveRef = real.resolveRef
       atomic.extractTarball = real.extractTarball
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       for (const [k, v] of Object.entries(savedEnv)) {
         if (v === undefined) delete process.env[k]
         else process.env[k] = v
