@@ -9,7 +9,7 @@
  * Checks:
  *   1. Node.js runtime (>= 18 required)
  *   2. Installed skills vs manifest pinned commits (~/.agents/skills/ and bootstrap-state.json)
- *   3. MCP server bundle and version vs manifest pins (~/.agents/mcp/ or .cogNNitive/)
+ *   3. MCP server bundle and version vs manifest pins (~/.agents/mcp/)
  *   4. Level 2 templates vs manifest pins (~/.agents/templates/)
  *
  * Exit Codes:
@@ -541,18 +541,6 @@ function validateBlueprintCompositions(options = {}) {
     if (fs.existsSync(wsSpecs)) searchDirs.push(wsSpecs)
   } else if (blueprintsDir && fs.existsSync(blueprintsDir)) {
     searchDirs.push(blueprintsDir)
-  } else {
-    const repoRoot = path.resolve(__dirname, '../../../..')
-    const repoSpecs = path.join(repoRoot, 'specs')
-    if (fs.existsSync(repoSpecs)) searchDirs.push(repoSpecs)
-  }
-
-  // Also include resolver fallback search dirs
-  const resolverDirs = [...searchDirs]
-  const repoRoot = path.resolve(__dirname, '../../../..')
-  const repoSpecs = path.join(repoRoot, 'specs')
-  if (fs.existsSync(repoSpecs) && !resolverDirs.includes(repoSpecs)) {
-    resolverDirs.push(repoSpecs)
   }
 
   const templateFiles = new Map()
@@ -644,7 +632,7 @@ function validateBlueprintCompositions(options = {}) {
         path.resolve(parentDir, '..', ensureNNFilename(n)),
         path.resolve(parentDir, '..', n, SPEC_FILENAME),
       )
-      for (const searchDir of resolverDirs) {
+      for (const searchDir of searchDirs) {
         candidates.push(
           path.join(searchDir, n),
           path.join(searchDir, `${n}.md`),

@@ -88,29 +88,6 @@ export class AncestorSpecNotCarriedError extends SpecResolutionError {
   }
 }
 
-export interface MultiStoreResolverOptions {
-  workspaceDir?: string
-  domainDir?: string
-  globalBlueprintsDir?: string
-  timeout?: number
-}
-
-export interface SpecBlueprintLocation {
-  name: string
-  filePath: string
-  source: 'workspace' | 'global'
-}
-
-export class UnresolvedBlueprintError extends Error {
-  public readonly checkedPaths: string[]
-  constructor(templateName: string, checkedPaths: string[]) {
-    const formatted = checkedPaths.map((p) => `  - ${p}`).join('\n')
-    super(`Unresolved template "${templateName}". (searched:\n${formatted})`)
-    this.name = 'UnresolvedBlueprintError'
-    this.checkedPaths = checkedPaths
-  }
-}
-
 export function getSpecForLevel(cache: SpecCache, level: number): SpecDocument | undefined {
   for (const doc of cache.specs.values()) {
     if (doc.level === level) return doc
@@ -124,97 +101,6 @@ export function getBlueprint(cache: SpecCache): SpecDocument | undefined {
 
 export function getFormatSpec(cache: SpecCache): SpecDocument | undefined {
   return getSpecForLevel(cache, 1)
-}
-
-interface TemplateCandidate {
-  filePath: string
-  source: 'workspace' | 'global'
-}
-
-/**
- * Builds the ordered list of paths that blueprint resolution will check, in
- * precedence order: domain (specs/bluepriNNts/), then global user blueprints (~/.agents/bluepriNNts/).
- * Blueprints bundled inside installed skills are not searched.
- *
- * Resolution and the "searched:" diagnostics in `UnresolvedBlueprintError` both
- * read from this one list, so the precedence order cannot drift between where
- * a blueprint is actually found and where we claim to have looked.
- */
-async function buildBlueprintCandidates(
-  templateName: string,
-  options?: MultiStoreResolverOptions,
-): Promise<TemplateCandidate[]> {
-  const path = await import('node:path')
-  const os = await import('node:os')
-
-  const workspaceDir = options?.domainDir ?? options?.workspaceDir ?? process.cwd()
-  const globalBlueprintsDir =
-    options?.globalBlueprintsDir ?? path.join(os.homedir(), '.agents', 'bluepriNNts')
-
-  const candidateNames = templateName.endsWith('.md')
-    ? [templateName]
-    : [`${templateName}.md`, templateName]
-
-  const candidates: TemplateCandidate[] = []
-
-  // Tier 1: Domain/Workspace-local directories (specs/bluepriNNts/, specs/, root)
-  for (const candidate of candidateNames) {
-    candidates.push({
-      filePath: path.join(workspaceDir, 'specs', 'bluepriNNts', candidate),
-      source: 'workspace',
-    })
-    candidates.push({ filePath: path.join(workspaceDir, 'specs', candidate), source: 'workspace' })
-    candidates.push({ filePath: path.join(workspaceDir, candidate), source: 'workspace' })
-  }
-
-  // Tier 2: Global user agents blueprints directory (~/.agents/bluepriNNts/)
-  for (const candidate of candidateNames) {
-    candidates.push({ filePath: path.join(globalBlueprintsDir, candidate), source: 'global' })
-  }
-
-  return candidates
-}
-
-/**
- * Returns every path template resolution would check, in precedence order.
- * Intended for diagnostics after `resolveBlueprintPath` returns null.
- */
-export async function getBlueprintSearchPaths(
-  templateName: string,
-  options?: MultiStoreResolverOptions,
-): Promise<string[]> {
-  const candidates = await buildBlueprintCandidates(templateName, options)
-  return candidates.map((candidate) => candidate.filePath)
-}
-
-export async function resolveBlueprintPath(
-  templateName: string,
-  options?: MultiStoreResolverOptions,
-): Promise<SpecBlueprintLocation | null> {
-  const fs = await import('node:fs/promises')
-  const candidates = await buildBlueprintCandidates(templateName, options)
-
-  for (const candidate of candidates) {
-    try {
-      const stat = await fs.stat(candidate.filePath)
-      if (stat.isFile()) {
-        return {
-          name: templateName,
-          filePath: candidate.filePath,
-          source: candidate.source,
-        }
-      }
-    } catch (err) {
-      /* v8 ignore start */
-      // swallow deliberately: a precedence candidate may legitimately not exist.
-      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-        console.warn(`[resolver] Failed to stat template candidate ${candidate.filePath}: ${err}`)
-      }
-      /* v8 ignore stop */
-    }
-  }
-
-  return null
 }
 
 /* ── Blueprint package resolution (relocated from nn-mcp) ─────
@@ -307,7 +193,7 @@ async function getMarkdownFiles(dir: string, skipVersionDirs = false): Promise<s
 }
 
 /** Normalized version (dots) declared by a spec document's own frontmatter, if any. */
-export function versionFromFrontmatter(content: string): string | undefined {
+function versionFromFrontmatter(content: string): string | undefined {
   const fm = parseFrontmatter(content)
   const v = fm?.spec_version
   return v ? normalizeVersion(String(v)) : undefined
@@ -391,7 +277,7 @@ async function preferHighestVersion(matches: string[]): Promise<string | null> {
  * hand-placed/vendored templates and anything a previous run already fetched
  * and saved here — there is no separate cache directory to check.
  */
-export async function findLocalSpec(
+async function findLocalSpec(
   specsDir: string,
   reqName: string,
   options?: { skipVersionDirs?: boolean },
