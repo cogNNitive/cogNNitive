@@ -211,21 +211,19 @@ Same body.`,
       console.log('✔ pure rename (no content change) passes')
     }
 
-    // 6b. Legacy-versioned -> canonical rename is the one-time migration: it
-    //     may carry content edits (e.g. self-referential URLs) without a bump,
-    //     but MUST still declare a valid blueprint_version.
+    // 6b. A rename that also changes content needs a bump like any modification.
     {
       writeBase('analysis/analysis_V_0-2-0_NN.md', tpl('V_0-2-0', 'Old.'))
-      writeWork('analysis/spec_NN.md', tpl('V_0-2-0', 'URLs rewritten during migration.'))
+      writeWork('analysis/spec_NN.md', tpl('V_0-2-0', 'Edited during the rename.'))
       const fx = writeFixture([
         'R090\tiNNfo/specs/bluepriNNts/analysis/analysis_V_0-2-0_NN.md\tiNNfo/specs/bluepriNNts/analysis/spec_NN.md',
       ])
       const res = await runGuard(args(fx), tmpDir)
-      assert.strictEqual(res.status, 0, 'canonical migration rename is exempt from the bump')
-      console.log('✔ legacy->canonical migration rename is exempt from the version bump')
+      assert.strictEqual(res.status, 1, 'rename with content changes and no bump must exit 1')
+      console.log('✔ rename with content changes requires a version bump')
     }
 
-    // 6c. ...but a migration rename that drops blueprint_version entirely fails.
+    // 6c. A rename that drops blueprint_version entirely fails.
     {
       writeBase('innovation/innovation_V_0-2-0_NN.md', tpl('V_0-2-0'))
       writeWork('innovation/spec_NN.md', '---\nlevel: 2\ntitle: "T"\n---\n\n# T\n')
@@ -233,8 +231,8 @@ Same body.`,
         'R100\tiNNfo/specs/bluepriNNts/innovation/innovation_V_0-2-0_NN.md\tiNNfo/specs/bluepriNNts/innovation/spec_NN.md',
       ])
       const res = await runGuard(args(fx), tmpDir)
-      assert.strictEqual(res.status, 1, 'migration rename without a valid version must exit 1')
-      console.log('✔ migration rename that drops blueprint_version still fails')
+      assert.strictEqual(res.status, 1, 'rename without a valid version must exit 1')
+      console.log('✔ rename that drops blueprint_version fails')
     }
 
     // 7. Clean diff -> exit 0
