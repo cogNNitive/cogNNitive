@@ -18,7 +18,6 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/test-results/**',
       '**/*.snap',
-      'archive/**',
       'docs/**',
       'temp/**',
       'test/_samples_nn/**',

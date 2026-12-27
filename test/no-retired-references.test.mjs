@@ -53,7 +53,7 @@ const DISTRIBUTION_RETIRED_PATTERNS = [
   /innfo\/cdn\/innfo-/, // legacy published CDN files
 ]
 const DISTRIBUTION_ALLOWLIST = [
-  'openspec/', // SDD specs, changes, archive and backlog are the permanent record
+  'openspec/', // backlog, decisions and plans are the permanent record
   'docs/documentation/content/vocabulary.md', // retired-identifiers table names every old string by design
   'docs/documentation/master.md', // generated concatenation of the DocSite: it inherits the allowlisted vocabulary page verbatim
   '.agents/skills/nn-dev-issue-tracking/references/imported-issues.md', // historical issue titles quoted verbatim
@@ -102,7 +102,7 @@ const GUARDS = [
     patterns: [/tool::\s*\[\[innfo-mcp\b/, /##\s*NN Tools:\s*innfo-mcp\b/],
     files: 'tracked',
     allow: prefixAllow([
-      'openspec/', // frozen change/spec history
+      'openspec/', // backlog, decisions and plans are the permanent record
       'test/_samples_nn/', // deferred sample workspace
       SELF,
     ]),
@@ -125,9 +125,8 @@ const GUARDS = [
     patterns: [WORKSPACE_BLUEPRINT_RETIRED],
     files: 'tracked',
     allow: prefixAllow([
-      'openspec/', // SDD specs, changes, archive and backlog are the permanent record
+      'openspec/', // backlog, decisions and plans are the permanent record
       '.agents/skills/nn-dev-issue-tracking/references/imported-issues.md', // historical issue titles quoted verbatim
-      'odd/tasks/procedure-runner-ux.md', // maintainer tracker: cites the path as it existed
       SELF, // this guard names the path it forbids
     ]),
     lines: true,
@@ -347,7 +346,7 @@ describe('the retired workspace blueprint is gone', () => {
     const guard = GUARDS.find((g) => g.name === 'retired workspace blueprint')
     assert.ok(guard, 'the workspace-blueprint guard row must exist')
     assert.deepEqual(scan(guard, 'x.md', guard.plant), ['x.md:1'])
-    assert.equal(guard.allow('openspec/changes/archive/x/spec.md'), true)
+    assert.equal(guard.allow('openspec/decisions/x.md'), true)
     assert.equal(guard.allow('docs/documentation/content/reference/blueprints.md'), false)
   })
 })
