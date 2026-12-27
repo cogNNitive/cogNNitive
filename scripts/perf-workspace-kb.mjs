@@ -103,8 +103,8 @@ function generateWorkspace({ models, rows, units, sources }) {
   for (let m = 0; m < models; m++) {
     const content = [
       '---',
-      'spec_version: "V_0-2-0"',
-      'spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-2-0_NN.md"',
+      'spec_version: "V_0-3-0"',
+      'spec_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-3-0_NN.md"',
       'level: 3',
       'parent_spec:',
       '  name: "business_V_0-2-0"',

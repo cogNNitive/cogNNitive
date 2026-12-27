@@ -940,7 +940,7 @@ test('assertBlueprintCompatibility accepts every published iNNfo format version'
     .map((f) => /^iNNfo_(V_\d+-\d+-\d+)_NN\.md$/.exec(f))
     .filter(Boolean)
     .map((m) => m[1])
-  assert.ok(published.includes('V_0-1-0') && published.includes('V_0-6-0'), published.join(','))
+  assert.ok(published.includes('V_0-3-0') && published.includes('V_0-6-0'), published.join(','))
   for (const formatVersion of published) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-compat-'))
     try {

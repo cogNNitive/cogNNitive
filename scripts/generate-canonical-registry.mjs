@@ -39,7 +39,6 @@ const SPEC_BASE_URL =
 /** const name -> on-disk spec path (relative to iNNfo/specs). */
 const MAP = {
   DEFINNITION_SPEC_CONTENT: 'defiNNition_V_0-1-0_NN.md',
-  INNFO_SPEC_CONTENT: 'iNNfo_V_0-3-0_NN.md',
   INNFO_V_0_5_0_SPEC_CONTENT: 'iNNfo_V_0-5-0_NN.md',
   INNFO_V_0_6_0_SPEC_CONTENT: 'iNNfo_V_0-6-0_NN.md',
   INNFO_V_0_7_0_SPEC_CONTENT: 'iNNfo_V_0-7-0_NN.md',

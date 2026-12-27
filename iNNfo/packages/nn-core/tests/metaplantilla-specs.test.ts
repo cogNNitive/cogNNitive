@@ -28,31 +28,6 @@ function readSpec(pathSegments: string): string {
 }
 
 describe('Metaplantilla Nivel 1 (specs/)', () => {
-  it('level-1 spec declares V_0-1-0 with defiNNe parent and meta-template title', () => {
-    const content = readSpec('iNNfo_V_0-1-0_NN.md')
-    const fm = parseFrontmatter(content)!
-    expect(fm.spec_version).toBe('V_0-1-0')
-    expect(fm.level).toBe(1)
-    expect(fm.parent_spec!.name).toBe('defiNNe_V_0-1-0')
-    expect(fm.title).toContain('Meta-template')
-    expect(content).toContain('# NN Concept Definition')
-    expect(content).toContain('## NN Concept Definition:')
-  })
-
-  it('level-1 spec documents the four root primitives', () => {
-    const content = readSpec('iNNfo_V_0-1-0_NN.md')
-    for (const primitive of [
-      'Concept Definition',
-      'Field Definition',
-      'Matrix Definition',
-      'Marker Definition',
-    ]) {
-      expect(content).toContain(`## ${primitive}`)
-    }
-    expect(content).toContain('key:: value')
-    expect(content).toContain('## NN <Concept>: <Element>')
-  })
-
   it('procedures template schema extracts concepts, fields, markers, matrices', () => {
     const content = readSpec('bluepriNNts/procedures/spec_NN.md')
     const schema = extractBlueprintSchemaFromContent(content)
