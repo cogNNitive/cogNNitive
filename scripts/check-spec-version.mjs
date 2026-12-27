@@ -306,7 +306,9 @@ function isUrlResolutionTarget(rel) {
   if (
     rel.startsWith('docs/cognitive_nn/use-cases/') ||
     rel === 'docs/documentation/documentation_NN.md' ||
-    rel.startsWith('test/simulation/fixtures/')
+    rel.startsWith('test/simulation/fixtures/') ||
+    // Copies of retired published specs, kept only as test inputs; their URLs are gone by design.
+    rel.startsWith('iNNfo/packages/nn-mcp/test/fixtures/legacy-specs/')
   ) {
     return false
   }
