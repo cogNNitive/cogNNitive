@@ -4,6 +4,7 @@
  */
 
 import { SLUG_RE } from '../address/grammar.js'
+import { retiredFieldDetail } from '../legacy/migrate-command.js'
 import { parseKnowledge } from '../parser/index.js'
 import type { ReferenceDiagnostic } from '../validator/references.js'
 
@@ -18,8 +19,6 @@ export interface Synchronization {
 }
 
 const CONCEPT = 'Synchronization'
-const MIGRATE_HINT =
-  'node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>'
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
@@ -42,7 +41,7 @@ export function readSynchronizations(catalog: string): {
     if (el.fields['state'] !== undefined) {
       diagnostics.push({
         path: `elements.${CONCEPT}.${el.name}.fields.state`,
-        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: ${retiredFieldDetail(CONCEPT, el.name, 'state', 'status')}`,
         severity: 'error',
         code: 'LEGACY_SYNCHRONIZATION_STATE',
         meta: { field: 'state' },

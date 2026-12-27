@@ -25,6 +25,8 @@ const fs = require('fs')
 const path = require('path')
 const { parseFocusedYaml, parseFrontmatter } = require('./lib/yaml-lite')
 const { readNNDocuments } = require('./lineage-audit')
+const { hasLegacyExecutionsDomain, legacyExecutionsDetail, migrateDomainCommand } =
+  /** @type {any} */ (require('./lib/legacy-layout.generated.cjs'))
 const { compareVersions } = /** @type {any} */ (require('./lib/version-status.generated.cjs'))
 const { isModelCandidate, blueprintNameOf, ENTRYPOINT_FILENAME } = /** @type {any} */ (
   require('./lib/naming-contract.generated.cjs')
@@ -204,18 +206,14 @@ function auditDomain(workspaceDir, options) {
     legacyBlockers: 0,
   }
 
-  if (
-    fs.existsSync(path.join(workspaceDir, 'executions')) ||
-    fs.existsSync(path.join(workspaceDir, 'specs', 'bluepriNNts', 'executions'))
-  ) {
+  if (hasLegacyExecutionsDomain(workspaceDir)) {
     summary.legacyBlockers++
     items.push({
       type: 'legacy-layout',
       name: 'executions/',
       status: 'blocker',
       code: 'LEGACY_EXECUTIONS_DOMAIN',
-      detail:
-        'Retired executions/ folder (or specs/bluepriNNts/executions/) detected; hard cutover replaced executions/ with runs/. Run `node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>` to import sealed history into a fresh domaiNN.',
+      detail: legacyExecutionsDetail(workspaceDir),
     })
   }
 
@@ -352,7 +350,7 @@ function auditDomain(workspaceDir, options) {
       files: workFiles,
       status: 'blocker',
       code: 'LEGACY_WORK_STEP',
-      detail: `Procedure document(s) use retired "NN Work:" steps (${workFiles.join(', ')}). For standalone procedures with no run history, run \`node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --procedure-steps --apply\`; for domains with run history, use \`--import-as-source\`.`,
+      detail: `Procedure document(s) use retired "NN Work:" steps (${workFiles.join(', ')}). For standalone procedures with no run history, run \`${migrateDomainCommand('--procedure-steps --apply')}\`; for domains with run history, use \`--import-as-source\`.`,
     })
   }
 

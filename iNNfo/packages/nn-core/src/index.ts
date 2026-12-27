@@ -289,4 +289,14 @@ export * from './scaffold/index.js'
 export * from './scope/index.js'
 export * from './procedure/index.js'
 export * from './sync/index.js'
+export {
+  MIGRATE_DOMAIN_COMMAND,
+  IMPORT_AS_SOURCE_COMMAND,
+  migrateDomainCommand,
+} from './legacy/migrate-command.js'
+export {
+  legacyExecutionsPaths,
+  hasLegacyExecutionsDomain,
+  legacyExecutionsDetail,
+} from './legacy/executions-layout.js'
 export { SOURCES_CATALOG_FILE } from './sync/index.js'

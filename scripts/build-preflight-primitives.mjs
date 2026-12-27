@@ -16,6 +16,7 @@
  *   5. skills/nn-preflight/scripts/lib/provenance-link-repo.generated.cjs (provenance-link.js)
  *   6. skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs (blueprint-channels.js)
  *   7. skills/nn-preflight/scripts/lib/fs-noise.generated.cjs (fs-noise.ts)
+ *   8. skills/nn-preflight/scripts/lib/legacy-layout.generated.cjs (legacy/)
  *
  * Usage:
  *   node scripts/build-preflight-primitives.mjs [--check]
@@ -169,6 +170,32 @@ const BUNDLE_TARGETS = [
       '/**\n' +
       ' * GENERATED FILE — DO NOT EDIT.\n' +
       ' * Source: iNNfo/packages/nn-core/src/fs-noise.ts\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // The retired-layout detector and the repair command: preflight and nn-mcp must
+    // answer the same domaiNN with the same text.
+    name: 'legacy-layout',
+    contents: [
+      "export { hasLegacyExecutionsDomain, legacyExecutionsDetail } from './src/legacy/executions-layout.ts'",
+      "export { migrateDomainCommand } from './src/legacy/migrate-command.ts'",
+    ].join('\n'),
+    resolveDir: path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core'),
+    platform: 'node',
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'legacy-layout.generated.cjs',
+    ),
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: iNNfo/packages/nn-core/src/legacy\n' +
       ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
       ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
       ' */\n// @ts-nocheck',
