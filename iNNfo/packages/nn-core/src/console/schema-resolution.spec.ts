@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
@@ -76,7 +76,6 @@ describe('resolveConsoleSchema', () => {
     const result = await resolveConsoleSchema({
       rootDir,
       parentName: 'business',
-      globalDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -92,7 +91,6 @@ describe('resolveConsoleSchema', () => {
       rootDir,
       parentName: 'resources',
       parentUrl: 'specs/resources_iNNfo_NN.md',
-      globalDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -108,7 +106,6 @@ describe('resolveConsoleSchema', () => {
         rootDir,
         parentName: 'resources',
         parentUrl: `../${path.basename(outside)}`,
-        globalDir,
       })
 
       expect(result.schemaSource).toBe('derived')
@@ -117,15 +114,18 @@ describe('resolveConsoleSchema', () => {
     }
   })
 
-  it('falls back to the canonical registry when no workspace or global package exists', async () => {
-    const result = await resolveConsoleSchema({
-      rootDir,
-      parentName: 'blank',
-      globalDir,
-    })
+  it('never resolves from an installed store or the bundled specs', async () => {
+    const installed = path.join(globalDir, 'blank', 'V_0-4-4')
+    fs.mkdirSync(installed, { recursive: true })
+    fs.writeFileSync(path.join(installed, 'spec_NN.md'), GLOBAL_BLUEPRINT)
+    vi.stubEnv('INNFO_GLOBAL_DIR', globalDir)
 
-    expect(result.schemaSource).toBe('blueprint')
-    expect(result.schema?.concepts.length).toBeGreaterThan(0)
+    const result = await resolveConsoleSchema({ rootDir, parentName: 'blank' })
+
+    expect(result.schemaSource).toBe('derived')
+    expect(result.schema).toBeUndefined()
+    expect(result.warnings.join(' ')).toContain('specs/bluepriNNts/blank/')
+    vi.unstubAllEnvs()
   })
 
   it('composes a recursive include resolved through the same workspace chain', async () => {
@@ -162,7 +162,6 @@ type:: list
     const result = await resolveConsoleSchema({
       rootDir,
       parentName: 'host-pkg',
-      globalDir,
     })
 
     expect(result.schemaSource).toBe('blueprint')
@@ -174,24 +173,11 @@ type:: list
     const result = await resolveConsoleSchema({
       rootDir,
       parentName: 'totally-unresolvable-xyz',
-      globalDir,
     })
 
     expect(result.schemaSource).toBe('derived')
     expect(result.schema).toBeUndefined()
     expect(result.warnings.length).toBeGreaterThan(0)
-  })
-
-  it('resolves a stale versioned parent_spec by family (canonical fallback) and warns', async () => {
-    const result = await resolveConsoleSchema({
-      rootDir,
-      parentName: 'blank_V_0-1-0',
-      globalDir,
-    })
-
-    expect(result.schemaSource).toBe('blueprint')
-    expect(result.schema?.concepts.length).toBeGreaterThan(0)
-    expect(result.warnings.some((w) => w.includes('blank_V_0-1-0'))).toBe(true)
   })
 
   it('warns when the referenced version differs from the blueprint, silently otherwise', async () => {
@@ -213,7 +199,6 @@ type:: list
     const stale = await resolveConsoleSchema({
       rootDir,
       parentName: 'procedures_V_0-3-2',
-      globalDir,
     })
     expect(stale.schemaSource).toBe('blueprint')
     expect(
@@ -229,7 +214,6 @@ type:: list
     const current = await resolveConsoleSchema({
       rootDir,
       parentName: 'procedures_V_0-3-3',
-      globalDir,
     })
     expect(current.schemaSource).toBe('blueprint')
     expect(current.warnings).toEqual([])
@@ -280,7 +264,6 @@ type:: text
       const result = await resolveConsoleSchema({
         rootDir,
         parentName: 'host',
-        globalDir,
       })
 
       const byId = new Map(result.procedures.map((p) => [p.id, p]))
@@ -307,7 +290,6 @@ type:: text
       const result = await resolveConsoleSchema({
         rootDir,
         parentName: 'host',
-        globalDir,
       })
 
       // No `title` in the document: the entry carries the stem, not `undefined` and not `_NN`.
@@ -332,7 +314,6 @@ type:: text
       const result = await resolveConsoleSchema({
         rootDir,
         parentName: 'host',
-        globalDir,
       })
 
       expect(result.procedures[0]).toMatchObject({
@@ -355,7 +336,6 @@ type:: text
       const result = await resolveConsoleSchema({
         rootDir,
         parentName: 'host',
-        globalDir,
       })
 
       expect(result.procedures.map((p) => [p.id, p.path])).toEqual([
@@ -383,7 +363,6 @@ procedures:
       const result = await resolveConsoleSchema({
         rootDir,
         parentName: 'host',
-        globalDir,
       })
 
       expect(result.procedures.filter((p) => p.id === 'document-sop')).toEqual([
@@ -420,7 +399,6 @@ type:: text
       const result = await resolveConsoleSchema({
         rootDir,
         parentName: 'host',
-        globalDir,
       })
 
       expect(result.procedures.find((p) => p.id === 'host-helper')).toMatchObject({
