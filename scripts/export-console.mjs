@@ -65,10 +65,6 @@ const repoRoot = resolve(here, '..')
 const repoConsoleDir = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console')
 
 const SHELL_FILENAME = 'artifact_shell.html'
-/** Consoles installed before the shell rename still carry this file name: read, never written. */
-const LEGACY_SHELL_FILENAME = 'artifact_blueprint.html'
-/** Shell file names in resolution order: the current name first, the legacy one as the fallback. */
-const SHELL_FILENAMES = [SHELL_FILENAME, LEGACY_SHELL_FILENAME]
 const BUNDLE_FILENAME = 'nn-console.bundle.js'
 const CSS_FILENAME = 'nn-ui.css'
 
@@ -79,10 +75,6 @@ export class ConsoleExportError extends Error {
     this.name = 'ConsoleExportError'
     this.code = code
   }
-}
-
-function findShell(dir) {
-  return SHELL_FILENAMES.map((name) => join(dir, name)).find((p) => existsSync(p))
 }
 
 /** The console stylesheet every export inlines (the caller reports it when it is absent). */
@@ -258,7 +250,7 @@ function resolveConsoleDir() {
   return (
     [process.env.INNFO_CONSOLE_DIR, repoConsoleDir, here, join(homedir(), '.agents', 'console')]
       .filter(Boolean)
-      .find((dir) => findShell(dir)) || repoConsoleDir
+      .find((dir) => existsSync(join(dir, SHELL_FILENAME))) || repoConsoleDir
   )
 }
 
@@ -298,7 +290,7 @@ function loadPayloadHelper(consoleDir) {
  */
 async function ensureAssets() {
   const consoleDir = resolveConsoleDir()
-  const shellPath = findShell(consoleDir) || join(consoleDir, SHELL_FILENAME)
+  const shellPath = join(consoleDir, SHELL_FILENAME)
   const bundlePath = join(consoleDir, BUNDLE_FILENAME)
   if (!existsSync(shellPath)) {
     throw new ConsoleExportError(

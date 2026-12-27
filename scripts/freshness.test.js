@@ -44,7 +44,6 @@ function main() {
     const runGit = fakeRunGit({
       'tag -l skills-v*': 'skills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\n',
-      'tag -l templates-v*': '',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.2.0\n',
 
@@ -94,7 +93,6 @@ function main() {
     const runGit = fakeRunGit({
       'tag -l skills-v*': 'skills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\n',
-      'tag -l templates-v*': '',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.2.0\n',
 
@@ -131,7 +129,6 @@ function main() {
     const runGit = fakeRunGit({
       'tag -l skills-v*': 'skills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\n',
-      'tag -l templates-v*': '',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.2.0\n',
 
@@ -178,7 +175,6 @@ function main() {
     const runGit = fakeRunGit({
       'tag -l skills-v*': 'skills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\n',
-      'tag -l templates-v*': '',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.2.0\n',
 
@@ -226,7 +222,6 @@ function main() {
     const runGit = fakeRunGit({
       'tag -l skills-v*': 'skills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\n',
-      'tag -l templates-v*': '',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.2.0\n',
 
@@ -271,7 +266,6 @@ function main() {
       // Unsorted tag list with multiple versions
       'tag -l skills-v*': 'skills-v1.0.0\nskills-v2.10.0\nskills-v2.9.0\nskills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\nblueprints-v0.19.2\n',
-      'tag -l templates-v*': 'templates-v0.17.0\n',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.12.0\nnn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.6.0\nnn-console-v0.2.0\n',
 
@@ -323,7 +317,6 @@ function main() {
     const runGit = fakeRunGit({
       'tag -l skills-v*': 'skills-v2.0.0\n',
       'tag -l blueprints-v*': 'blueprints-v0.18.0\n',
-      'tag -l templates-v*': '',
       'tag -l nn-mcp-v*': 'nn-mcp-v0.9.0\n',
       'tag -l nn-console-v*': 'nn-console-v0.2.0\n',
 

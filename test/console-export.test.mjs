@@ -111,18 +111,13 @@ level: 3
     'console-payload.generated.cjs',
     'nn-ui.css',
   ]
-  /**
-   * A console asset folder holding the repo files (so a test can edit a copy of the
-   * stylesheet), optionally dropping the current shell name or adding the legacy one.
-   */
-  const assetDir = async (name, { shell = true, legacy = null } = {}) => {
+  /** A console asset folder holding the repo files (so a test can edit a copy of the stylesheet). */
+  const assetDir = async (name) => {
     const dir = join(tempDir, name)
     await mkdir(dir, { recursive: true })
     for (const file of ASSETS) {
-      if (file === 'artifact_shell.html' && !shell) continue
       await writeFile(join(dir, file), await readFile(join(consoleSrc, file), 'utf-8'), 'utf-8')
     }
-    if (legacy) await writeFile(join(dir, 'artifact_blueprint.html'), legacy, 'utf-8')
     return { INNFO_CONSOLE_DIR: dir }
   }
 
@@ -861,28 +856,6 @@ scenarioMonths:: 12
 
   describe('console asset resolution (d13)', () => {
     const consoleSrc = resolve(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console')
-    const marked = async () =>
-      (await readFile(join(consoleSrc, 'artifact_shell.html'), 'utf-8')).replace(
-        '<title>',
-        '<title>LEGACY-SHELL ',
-      )
-
-    it('prefers artifact_shell.html over the legacy artifact_blueprint.html copy', async () => {
-      const env = await assetDir('both-shell-names', { legacy: await marked() })
-      const res = await runCli([tempDir, '--domain'], { env })
-      assert.equal(res.code, 0, res.stderr)
-      const html = await readFile(join(tempDir, 'domaiNN_console.html'), 'utf-8')
-      assert.doesNotMatch(html, /LEGACY-SHELL/, 'the current shell name wins')
-    })
-
-    it('falls back to artifact_blueprint.html when the current shell name is absent', async () => {
-      const env = await assetDir('legacy-shell-only', { shell: false, legacy: await marked() })
-      const res = await runCli([tempDir, '--domain'], { env })
-      assert.equal(res.code, 0, res.stderr)
-      const html = await readFile(join(tempDir, 'domaiNN_console.html'), 'utf-8')
-      assert.match(html, /LEGACY-SHELL/, 'the legacy name is the fallback')
-    })
-
     it('still reads a console whose model island uses the legacy innfo-model id', async () => {
       assert.equal((await runCli([tempDir, '--domain'])).code, 0)
       const file = join(tempDir, 'domaiNN_console.html')

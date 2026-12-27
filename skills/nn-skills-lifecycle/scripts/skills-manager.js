@@ -9647,7 +9647,7 @@ var require_blueprint_publish = __commonJS({
       }
       return readdirSync(owned, { withFileTypes: true }).filter((entry) => !isNotShipped(entry.name) && !declared.has(entry.name)).map((entry) => entry.isDirectory() ? `${entry.name}/` : entry.name).sort();
     }
-    function priorIndex(versionsFile, expectedName, opts = {}) {
+    function priorIndex(versionsFile, expectedName) {
       if (!existsSync(versionsFile)) return { ok: true, prior: [] };
       let index;
       try {
@@ -9657,11 +9657,8 @@ var require_blueprint_publish = __commonJS({
       }
       const prior = Array.isArray(index && index.versions) ? index.versions : [];
       const slug = packageSlug(expectedName);
-      if (index && typeof index.name === "string") {
-        const matches = index.name === expectedName || opts.tolerateLegacySlug === true && index.name === slug;
-        if (!matches) {
-          return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` };
-        }
+      if (index && typeof index.name === "string" && index.name !== expectedName) {
+        return { ok: false, detail: `${versionsFile} is the index of ${JSON.stringify(index.name)}` };
       }
       const foreign = prior.map((entry) => entry && typeof entry.file === "string" ? entry.file : "").filter((file) => file && !file.toLowerCase().startsWith(`${slug}_`));
       if (foreign.length > 0) {
@@ -10006,7 +10003,7 @@ var require_blueprint_publish = __commonJS({
       }
       const outDir = resolve(options.out || defaultOutDir(domain, slug));
       const versionsFile = join(outDir, VERSIONS);
-      const index = priorIndex(versionsFile, declaredName, { tolerateLegacySlug: true });
+      const index = priorIndex(versionsFile, declaredName);
       if (index.ok === false) return fail("PACKAGE_MISMATCH", index.detail);
       let call;
       try {
@@ -14268,7 +14265,6 @@ var require_cli_args = __commonJS({
       "--scope": "scope",
       "--skills-dir": "skillsDir",
       "--blueprints-dir": "blueprintsDir",
-      "--templates-dir": "blueprintsDir",
       "--mcp-dir": "mcpDir",
       "--console-dir": "consoleDir",
       "--state": "state",
@@ -14414,7 +14410,7 @@ Flags:
   --scope <scope>         Installation scope: global (default, ~/.agents/) or workspace (./.agents/)
   --agent <agent>         Target agent for MCP/Skills: auto (default), all, opencode, claude, antigravity, hermes
   --skills-dir <dir>      Skills directory (default: ~/.agents/skills)
-  --blueprints-dir <dir>  Blueprints directory (default: ~/.agents/bluepriNNts; --templates-dir accepted as legacy alias)
+  --blueprints-dir <dir>  Blueprints directory (default: ~/.agents/bluepriNNts)
   --mcp-dir <dir>         MCP bundle directory (default: ~/.agents/mcp)
   --console-dir <dir>     Console bundle directory (default: ~/.agents/console)
   --state <file>          State file (default: ~/.agents/bootstrap-state.json)
