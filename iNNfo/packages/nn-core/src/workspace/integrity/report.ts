@@ -130,7 +130,7 @@ export interface BuildWorkspaceIntegrityOptions {
 
 const VERSION_STATUSES: VersionStatus[] = [
   'current',
-  'upgrade-available',
+  'update-available',
   'ahead',
   'unlisted',
   'unpinned',

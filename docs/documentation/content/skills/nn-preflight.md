@@ -82,7 +82,7 @@ When `--workspace-dir` is provided and the workspace contains Level-3 documents,
 (`scripts/lineage-audit.js`) fetches the committed Level-2 catalog
 (`iNNfo/specs/bluepriNNts/catalog.json`, overridable with `--template-catalog-url`) and classifies
 each document's pinned `parent_spec` against the catalog's adopted version: `current`,
-`upgrade-available` (with major/minor/patch gap), `ahead`, or `unlisted`.
+`update-available` (with major/minor/patch gap), `ahead`, or `unlisted`.
 
 Available upgrades are **informational** — they never flip the exit code to a blocker. If the
 catalog is unreachable, the scan degrades to a non-blocking `offline` notice. Migration is handled

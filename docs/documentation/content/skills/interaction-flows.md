@@ -11,7 +11,7 @@ stateDiagram-v2
     [*] --> Activation: /nn · /start · mention
     Activation --> Preflight: domain probe
     Preflight --> Menu: report + domain counts
-    Preflight --> Upgrade: upgrade-available (Tier 3)
+    Preflight --> Upgrade: update-available (Tier 3)
     Menu --> Sources: [s]
     Menu --> Model: [m]
     Menu --> Review: [r]
@@ -38,7 +38,7 @@ stateDiagram-v2
     nn --> nn_sources: [s] Sources
     nn --> nn_innfo: [m] Model · [p] Procedures
     nn --> nn_site_generator: [r] site/deliverable · visual artifact
-    nn_preflight --> nn_update: upgrade-available
+    nn_preflight --> nn_update: update-available
     nn_update --> nn_innfo: MARKERS_REMOVED recipe
     nn_innfo --> nn_sources: ingestion step
     nn_innfo --> nn_site_generator: styled console
@@ -53,7 +53,7 @@ stateDiagram-v2
 | [nn](nn.md) | `[s] Sources` selected | [nn-sources](nn-sources.md) |
 | [nn](nn.md) | `[m] Model` selected | [nn-innfo](nn-innfo.md) |
 | [nn](nn.md) | `[p] Procedures` → procedure selected | [nn-innfo](nn-innfo.md) (Procedure Run Protocol) |
-| [nn-preflight](nn-preflight.md) | Tier-3 scan reports `upgrade-available` | [nn-update](nn-update.md) |
+| [nn-preflight](nn-preflight.md) | Tier-3 scan reports `update-available` | [nn-update](nn-update.md) |
 | [nn-update](nn-update.md) | Impact analysis finds a marker-bearing document | [nn-innfo](nn-innfo.md) (`MARKERS_REMOVED` recipe) |
 | [nn-innfo](nn-innfo.md) | A procedure step declares CLI ingestion | [nn-sources](nn-sources.md) |
 | [nn-skills-lifecycle](nn-skills-lifecycle.md) | Activation gate / path lookup | [nn-preflight](nn-preflight.md) |

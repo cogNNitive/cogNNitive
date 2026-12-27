@@ -14148,7 +14148,7 @@
 
   var VERSION_STATUS = {
     current: ['Up to date', 'ok'],
-    'upgrade-available': ['Update available', 'warn'],
+    'update-available': ['Update available', 'warn'],
     ahead: ['Newer than the catalog', 'info'],
     unlisted: ['Not in the cogNNitive catalog', 'info'],
     unpinned: ['No version pinned', 'warn'],
@@ -14157,7 +14157,7 @@
 
   function versionStatusLabel(row) {
     var entry = VERSION_STATUS[row.status] || VERSION_STATUS.unknown
-    var gap = row.status === 'upgrade-available' && row.gap ? ' (' + row.gap + ')' : ''
+    var gap = row.status === 'update-available' && row.gap ? ' (' + row.gap + ')' : ''
     return { text: entry[0] + gap, tone: entry[1] }
   }
 
@@ -14358,7 +14358,7 @@
     }
     if (
       blueprints.some(function (row) {
-        return row.status === 'upgrade-available'
+        return row.status === 'update-available'
       })
     ) {
       bp.appendChild(

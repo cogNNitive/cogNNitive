@@ -1081,7 +1081,7 @@ agent-bootstrap:
     }
   }
 
-  // Test 16: Tier 3 — upgrade-available model is reported without blocking (exit 0)
+  // Test 16: Tier 3 — update-available model is reported without blocking (exit 0)
   {
     const emptyManifest = `---
 agent-bootstrap:
@@ -1134,9 +1134,9 @@ agent-bootstrap:
       assert.strictEqual(parsedRes.summary.templateUpgradesAvailable, 1)
       const item = parsedRes.items.find((i) => i.type === 'template-upgrade')
       assert.ok(item, 'a template-upgrade item must be reported')
-      assert.strictEqual(item.status, 'upgrade-available')
+      assert.strictEqual(item.status, 'update-available')
       assert.strictEqual(item.kind, 'minor')
-      console.log('✔ Tier 3 reports upgrade-available without flipping exit code')
+      console.log('✔ Tier 3 reports update-available without flipping exit code')
     } finally {
       await server.close()
       fs.rmSync(tmpDir, { recursive: true, force: true })

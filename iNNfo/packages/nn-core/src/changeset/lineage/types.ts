@@ -1,4 +1,4 @@
-import type { VersionGap } from '../../workspace/integrity/versionStatus.js'
+import type { VersionGap, VersionStatus } from '../../workspace/integrity/versionStatus.js'
 
 /**
  * The mutation operations a lineage reconciliation introduces. `rename_concept`
@@ -18,14 +18,8 @@ export interface LineageModelInput {
   parentUrl: string | null
 }
 
-/**
- * The canonical lineage classification. It mirrors `VersionStatus` but uses the
- * canonical vocabulary (`update-available`, never `upgrade-available`), so the
- * new surface never ships a retired term. The legacy value stays in
- * `versionStatus.ts` untouched until the preflight rename lands.
- */
-export type LineageStatus =
-  'current' | 'update-available' | 'ahead' | 'unlisted' | 'unpinned' | 'unknown'
+/** The lineage classification of one model against the catalog. */
+export type LineageStatus = VersionStatus
 
 /** One model's classification against the catalog, in audit order. */
 export interface LineageAuditEntry {

@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-14-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-7-0"
+knowledge_version: "V_0-8-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
 ---
 
@@ -18,18 +18,18 @@ category:: transformation
 summary:: Route by the preflight verdict to either upgrade a current domaiNN with backup and rollback or import a legacy workspace as a Source into a new domaiNN.
 tags:: [procedure, domain, upgrade, migration, legacy, backup]
 
-Covers one domaiNN from a preflight verdict to either a validated bluepriNNt upgrade or a new domaiNN that imports the legacy directory as a Source. It does not cover consent, backup mechanics, or recovery policies owned by `nn-update`, and it never deletes domain content. A run starts when preflight reports `upgrade-available` or `legacy-layout`.
+Covers one domaiNN from a preflight verdict to either a validated bluepriNNt upgrade or a new domaiNN that imports the legacy directory as a Source. It does not cover consent, backup mechanics, or recovery policies owned by `nn-update`, and it never deletes domain content. A run starts when preflight reports `update-available` or `legacy-layout`.
 
 ### NN Step: Route by the Preflight Verdict
 slug:: route-by-the-preflight-verdict
 step_type:: decision
-next:: [upgrade-available → @back-up-before-upgrade, legacy-layout → @detect-legacy-layout]
+next:: [update-available → @back-up-before-upgrade, legacy-layout → @detect-legacy-layout]
 input:: domaiNN_NN.md
 tool:: @ai-agent
 executor:: agent
-decision:: Which verdict did preflight report: upgrade-available for a current domaiNN with newer adopted bluepriNNts, or legacy-layout for an unupgradable legacy layout?
+decision:: Which verdict did preflight report: update-available for a current domaiNN with newer adopted bluepriNNts, or legacy-layout for an unupgradable legacy layout?
 
-Record `upgrade-available` for a current domaiNN whose adopted bluepriNNt versions are newer, so the run backs up, analyzes impact, rehydrates, and validates. Record `legacy-layout` for a retired layout or a domain with no upgrade path, so the run inspects legacy signals and imports the old tree as a Source.
+Record `update-available` for a current domaiNN whose adopted bluepriNNt versions are newer, so the run backs up, analyzes impact, rehydrates, and validates. Record `legacy-layout` for a retired layout or a domain with no upgrade path, so the run inspects legacy signals and imports the old tree as a Source.
 
 ### NN Step: Detect Legacy Layout
 slug:: detect-legacy-layout
@@ -58,7 +58,7 @@ output:: @validated-canonical-workspace
 tool:: @ai-agent
 executor:: agent
 
-Create a new domaiNN with `node skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`, which copies the old tree byte-identically under `sources/` without touching the old folder. Derive the new domaiNN's kNNowledge through proposed changesets citing that Source, then validate with `check_domain`.
+Create a new domaiNN with `node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <old-dir> --import-as-source --new-domain-dir <new-dir>`, which copies the old tree byte-identically under `sources/` without touching the old folder. Derive the new domaiNN's kNNowledge through proposed changesets citing that Source, then validate with `check_domain`.
 
 ### NN Step: Back Up Before Upgrade
 slug:: back-up-before-upgrade
@@ -69,7 +69,7 @@ output:: @verified-backup
 tool:: @ai-agent
 executor:: agent
 
-Confirm consent is recorded, then run `node skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>` to write a timestamped copy outside the domaiNN with a SHA-256 manifest. Perform no write before the backup is verified and recorded.
+Confirm consent is recorded, then run `node ~/.agents/skills/nn-update/scripts/backup-workspace.js --workspace-dir <dir>` to write a timestamped copy outside the domaiNN with a SHA-256 manifest. Perform no write before the backup is verified and recorded.
 
 ### NN Step: Analyze Upgrade Impact
 slug:: analyze-upgrade-impact

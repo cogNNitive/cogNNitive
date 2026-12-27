@@ -161,13 +161,13 @@ async function runTests() {
       const result = scanWorkspaceUpgrades(ws, CATALOG)
       assert.strictEqual(result.summary.modelsScanned, 4)
       assert.strictEqual(result.summary.current, 1)
-      assert.strictEqual(result.summary.upgradeAvailable, 1)
+      assert.strictEqual(result.summary.updateAvailable, 1)
       assert.strictEqual(result.summary.ahead, 1)
       assert.strictEqual(result.summary.unlisted, 1)
 
       const byRel = Object.fromEntries(result.items.map((i) => [i.name, i]))
       const old = byRel['models/Old_V_0-1-0_business_NN.md']
-      assert.strictEqual(old.status, 'upgrade-available')
+      assert.strictEqual(old.status, 'update-available')
       assert.strictEqual(old.kind, 'minor')
       assert.strictEqual(old.adopted, 'V_0-2-0')
 
@@ -251,7 +251,7 @@ async function runTests() {
       ])
       assert.strictEqual(res.status, 0, res.stderr)
       const parsed = JSON.parse(res.stdout)
-      assert.strictEqual(parsed.summary.upgradeAvailable, 1)
+      assert.strictEqual(parsed.summary.updateAvailable, 1)
       console.log('✔ CLI emits a JSON classification report')
     } finally {
       fs.rmSync(ws, { recursive: true, force: true })
@@ -384,7 +384,7 @@ async function runTests() {
       model('c_business_NN.md', 'V_0-1-0')
 
       const scan = scanWorkspaceUpgrades(ws, CATALOG)
-      assert.strictEqual(scan.summary.upgradeAvailable, 3, JSON.stringify(scan.summary))
+      assert.strictEqual(scan.summary.updateAvailable, 3, JSON.stringify(scan.summary))
       const plan = planUpgrade(ws, CATALOG)
       assert.strictEqual(plan.units.length, 1, 'the scan sees upgrades, so the plan has a unit')
       assert.strictEqual(plan.units[0].blueprint, 'business')
@@ -416,11 +416,10 @@ async function runTests() {
         'utf-8',
       )
       const result = scanWorkspaceUpgrades(ws, CATALOG)
-      const item = result.items.find((i) => i.status === 'upgrade-available')
+      const item = result.items.find((i) => i.status === 'update-available')
       assert.ok(item, JSON.stringify(result.items))
-      assert.strictEqual(item.updateStatus, 'update-available', 'canonical key')
-      assert.strictEqual(item.status, 'upgrade-available', 'deprecated alias kept for one release')
-      console.log('✔ the audit emits updateStatus and keeps the deprecated status alias')
+      assert.strictEqual(item.updateStatus, undefined, 'one status field')
+      console.log('✔ the audit emits one update-available status field')
     } finally {
       fs.rmSync(ws, { recursive: true, force: true })
     }
@@ -455,7 +454,7 @@ async function runTests() {
       assert.ok(behind, JSON.stringify(result.items, null, 2))
       assert.strictEqual(
         behind.status,
-        'upgrade-available',
+        'update-available',
         'a model pinned behind the catalog is not current',
       )
       assert.strictEqual(current.status, 'current')
@@ -483,7 +482,7 @@ async function runTests() {
       const res = await runScriptAsync(['--workspace-dir', ws, '--json', '--plan'])
       assert.strictEqual(res.status, 0, res.stderr)
       const parsed = JSON.parse(res.stdout.slice(0, res.stdout.indexOf('\n{\n  "plan"')))
-      assert.strictEqual(parsed.summary.upgradeAvailable, 1, 'the model pinned behind the lock')
+      assert.strictEqual(parsed.summary.updateAvailable, 1, 'the model pinned behind the lock')
       assert.strictEqual(parsed.summary.current, 1)
 
       const { loadCatalog } = require('./lineage-audit')

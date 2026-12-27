@@ -1389,7 +1389,7 @@ async function runCheck(options = {}) {
             linkProvenance({ parentUrl: model.parentUrl || null, locks, channels }).provenance,
         )
         results.summary.blueprintModelsScanned = upgrade.summary.modelsScanned
-        results.summary.templateUpgradesAvailable = upgrade.summary.upgradeAvailable
+        results.summary.templateUpgradesAvailable = upgrade.summary.updateAvailable
         results.summary.blueprintModelsCurrent = upgrade.summary.current
         results.summary.blueprintModelsAhead = upgrade.summary.ahead
         results.summary.blueprintModelsUnlisted = upgrade.summary.unlisted
@@ -1858,7 +1858,7 @@ function printHumanReport(results) {
       `\n🆙  Workspace template upgrade(s) available (${results.summary.templateUpgradesAvailable}):`,
     )
     for (const item of results.items) {
-      if (item.type === 'template-upgrade' && item.status === 'upgrade-available') {
+      if (item.type === 'template-upgrade' && item.status === 'update-available') {
         console.log(
           `  - ${item.name}: ${item.template} ${item.pinned} -> ${item.adopted} (${item.kind})`,
         )

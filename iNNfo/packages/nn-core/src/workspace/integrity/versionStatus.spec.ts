@@ -116,9 +116,9 @@ describe('classifyAgainstCatalog', () => {
     expect(c.adopted).toBe('V_0-2-0')
   })
 
-  it('classifies an older pin as upgrade-available and reports the bump gap', () => {
+  it('classifies an older pin as update-available and reports the bump gap', () => {
     const c = classifyAgainstCatalog(`${CANON}/business/business_V_0-1-0_NN.md`, CATALOG)
-    expect(c.status).toBe('upgrade-available')
+    expect(c.status).toBe('update-available')
     expect(c.gap).toBe('minor')
     expect(c.pinned).toBe('V_0-1-0')
     expect(c.adopted).toBe('V_0-2-0')
@@ -250,7 +250,7 @@ describe('classifyAgainstCatalog with provenance', () => {
     })
     // The catalog does not carry `reporting` at all — the record keeps it out of
     // `unlisted` and decides the answer on its own.
-    expect(c.status).toBe('upgrade-available')
+    expect(c.status).toBe('update-available')
     expect(c.gap).toBe('minor')
     expect(c.pinned).toBe('V_0-1-0')
     expect(c.adopted).toBe('V_0-2-0')

@@ -203,7 +203,7 @@ async function runProbe(options = {}) {
           d.status === 'invalid' ||
           d.status === 'behind' ||
           d.status === 'missing' ||
-          d.status === 'upgrade-available' ||
+          d.status === 'update-available' ||
           d.status === 'outdated',
       )
       preflightRes = {

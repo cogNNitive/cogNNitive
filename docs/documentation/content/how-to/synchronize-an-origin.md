@@ -55,7 +55,7 @@ responsable:: sources/sync/org/organization_NN.md@gerente
 An element slug is derived from its title until it is frozen. If the origin owner edits a title, every reference to the old slug breaks. Run the freeze at the origin so the slugs stay stable:
 
 ```bash
-node skills/nn-update/scripts/migrate-domain.js --domain-dir <origin-dir> --freeze-slugs --apply
+node ~/.agents/skills/nn-update/scripts/migrate-domain.js --domain-dir <origin-dir> --freeze-slugs --apply
 ```
 
 ## See also
