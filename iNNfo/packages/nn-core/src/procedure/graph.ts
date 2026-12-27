@@ -124,6 +124,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       edges: [],
       fills: fillsOf(n.fields['fills'], toArtifact).fills,
       decision: str(n.fields['decision']),
+      ...(n.description?.trim() ? { instructions: n.description.trim() } : {}),
       command: str(n.fields['command']),
       call: str(n.fields['call']),
       ...(exitCodesOf(n.fields['exit_codes'])

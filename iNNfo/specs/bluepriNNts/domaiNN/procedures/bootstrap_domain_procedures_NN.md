@@ -3,7 +3,7 @@ level: 3
 parent_spec:
   name: "procedures_V_0-14-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
-knowledge_version: "V_0-1-0"
+knowledge_version: "V_0-2-0"
 title: "Bootstrap a domaiNN"
 slots:
   - name: purpose
@@ -61,7 +61,7 @@ Start a run of `register-curators` from the `users` package with this step as ca
 slug:: decide-sources
 step_type:: decision
 decision:: Which source material does the domaiNN start from?
-next:: [documents → @ingest-documents, media-tabular → @import-media, done → @create-model]
+next:: [documents → @ingest-documents, media-tabular → @import-media, done → @check-model-plan]
 max_attempts:: 6
 tool:: @console
 executor:: human
@@ -87,6 +87,16 @@ tool:: @nn-mcp
 executor:: agent
 
 Start a run of `import-media-and-tabular-sources` from the `sources` package with this step as caller.
+
+### NN Step: Check the Model Plan
+slug:: check-model-plan
+step_type:: decision
+decision:: Does the approved structure plan hold a model to create?
+next:: [create → @create-model, none → @decide-procedures]
+tool:: @nn-mcp
+executor:: agent
+
+Read the structure plan the person approved in the `design-domain-structure` run. Record `create` when it lists at least one model, or `none` when it lists no model. Create no model the plan does not hold.
 
 ### NN Step: Create a Model
 slug:: create-model

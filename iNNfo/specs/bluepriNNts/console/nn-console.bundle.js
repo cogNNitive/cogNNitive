@@ -33768,7 +33768,9 @@ if (typeof window !== 'undefined') {
     if (clip && typeof clip.writeText === 'function') {
       return clip.writeText(text).then(
         function () {
-          announce('Copied the changeset to the clipboard.')
+          announce(
+            'Copied. Now paste it into your AI agent chat; reload this console after the agent confirms.',
+          )
           return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
         },
         function () {
@@ -35857,6 +35859,8 @@ if (typeof window !== 'undefined') {
         // says why on the field, instead of closing on a copy the agent would refuse.
         var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
         if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
+          // The name field lives on the Copy tab: show it, or the press looks ignored.
+          selectExportTab('send')
           showReviewerRequired(modal, identifierInput)
           return
         }
@@ -37801,6 +37805,79 @@ if (typeof window !== 'undefined') {
     }
 
     return { appendMarkdown: appendMarkdown }
+  }
+
+  /** The step's instructions as Markdown, run parameters filled in. */
+  function stepInstructions(doc, model, schema, step, values) {
+    var box = makeNode(doc, 'div', 'proc-step-instructions')
+    box.setAttribute('data-proc-instructions', '')
+    proseKit(doc, model, schema, function (element) {
+      var rt = doc.defaultView && doc.defaultView.nnConsole
+      if (rt && typeof rt.renderRefDialog === 'function') rt.renderRefDialog(doc, element)
+    }).appendMarkdown(box, fillSlots(step.instructions, values), true)
+    return box
+  }
+
+  /**
+   * The documents a person reads to answer a step: its declared inputs and every
+   * `@artifact` its instructions name, in that order.
+   */
+  function reviewSlugsOf(step, artifacts) {
+    var slugs = (Array.isArray(step.inputs) ? step.inputs : []).slice()
+    String(step.instructions || '').replace(/@([A-Za-z0-9][\w-]*)/g, function (whole, slug) {
+      if (slugs.indexOf(slug) === -1) slugs.push(slug)
+      return whole
+    })
+    return slugs.filter(function (slug) {
+      return !!(artifacts && artifacts[slug])
+    })
+  }
+
+  /** The documents to read before answering, inline: the text the export carries, or why not. */
+  function reviewDocuments(doc, model, schema, run, artifacts, slugs) {
+    var box = makeNode(doc, 'div', 'proc-review-docs')
+    box.setAttribute('data-proc-review-docs', '')
+    box.appendChild(makeNode(doc, 'div', 'ptv-fact-k', 'Read before answering'))
+    slugs.forEach(function (slug) {
+      var def = artifacts[slug] || {}
+      var embed = run.embeds && run.embeds[slug]
+      var item = makeNode(doc, 'details', 'proc-embed')
+      item.setAttribute('data-proc-embed', slug)
+      if (slugs.length === 1) item.setAttribute('open', '')
+      var path = (embed && embed.path) || ''
+      item.appendChild(
+        makeNode(doc, 'summary', 'proc-embed-title', (def.name || slug) + (path ? ' · ' + path : '')),
+      )
+      if (embed && embed.text !== undefined) {
+        if (/\.md$/i.test(path)) {
+          var md = makeNode(doc, 'div', 'proc-artifact-view-body proc-embed-markdown')
+          proseKit(doc, model, schema, function () {}).appendMarkdown(md, embed.text, true)
+          item.appendChild(md)
+        } else {
+          item.appendChild(
+            makeNode(doc, 'pre', 'proc-artifact-view-body', embed.text || '(empty file)'),
+          )
+        }
+      } else if (embed && embed.data !== undefined && embed.kind === 'image') {
+        var img = makeNode(doc, 'img', 'proc-embed-image')
+        img.setAttribute('alt', path)
+        img.setAttribute('src', 'data:' + embed.mime + ';base64,' + embed.data)
+        item.appendChild(img)
+      } else {
+        item.appendChild(
+          makeNode(
+            doc,
+            'div',
+            'proc-artifact-remote',
+            embed
+              ? 'This file is not carried inside the console: open ' + path + ' in the domain folder, or ask your agent to show it.'
+              : 'Not produced yet, or not exported. Ask your agent to show it, then reload this console.',
+          ),
+        )
+      }
+      box.appendChild(item)
+    })
+    return box
   }
 
   /** Artifact names in a labeled row: what a step reads or writes, with no run to report on. */
@@ -43630,10 +43707,16 @@ if (typeof window !== 'undefined') {
         stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
-      } else {
-        panel.appendChild(
-          makeNode(doc, 'p', 'ptv-muted ptv-panel-empty', 'This step has no Work element in this export.'),
-        )
+      } else if (!panel.querySelector('[data-proc-instructions]')) {
+        if (focusStep.instructions) {
+          panel.appendChild(
+            stepInstructions(doc, model, schema, focusStep, run ? slotValuesOf(run) : {}),
+          )
+        } else {
+          panel.appendChild(
+            makeNode(doc, 'p', 'ptv-muted ptv-panel-empty', 'This step carries no instructions.'),
+          )
+        }
       }
 
       if (typeof opts.renderAfterStepCard === 'function') {
@@ -44364,7 +44447,29 @@ if (typeof window !== 'undefined') {
     var dimOff = true
     var activeCardTab = 'summary'
     var actionError = ''
+    // What the person typed and has not recorded yet (deliverables and notes), kept per run in
+    // this browser so a step switch or a reload does not lose it.
+    var typedKey =
+      'nn-step-typed:' + ((model.meta && model.meta.workspaceId) || '') + ':' + (run ? run.id : '')
+    var typedStore = null
+    try {
+      typedStore = (doc.defaultView && doc.defaultView.localStorage) || null
+    } catch {
+      typedStore = null
+    }
     var outputDrafts = {}
+    try {
+      outputDrafts = JSON.parse((typedStore && typedStore.getItem(typedKey)) || '{}') || {}
+    } catch {
+      outputDrafts = {}
+    }
+    function saveTyped() {
+      try {
+        if (typedStore) typedStore.setItem(typedKey, JSON.stringify(outputDrafts))
+      } catch {
+        /* storage full or blocked: the text stays in memory */
+      }
+    }
     // The fills editors of the step panel on screen, or null when it draws none.
     var fillsCtl = null
     // True while a fill editor writes its draft: the store change that makes must not redraw.
@@ -44912,6 +45017,7 @@ if (typeof window !== 'undefined') {
         text: patch.text !== undefined ? patch.text : cur.text,
         name: patch.name !== undefined ? patch.name : cur.name,
       }
+      saveTyped()
     }
 
     function missingOutputsOf(state, step) {
@@ -45063,6 +45169,10 @@ if (typeof window !== 'undefined') {
           })[0]
         : nextTargets.length === 1 ? nextTargets[0] : null
       var nextStep = selectedEdge && stepsMap()[selectedEdge.to]
+      Object.keys(outputDrafts).forEach(function (key) {
+        if (key.indexOf(step + '\u0000') === 0) delete outputDrafts[key]
+      })
+      saveTyped()
       // The person's turn ends when the run moves to an agent or processor, and when their step
       // closes the walk: either way the agent continues only once the changes are sent.
       var needsHandoff =
@@ -45098,7 +45208,7 @@ if (typeof window !== 'undefined') {
         what +
         ' recorded as a draft' +
         (edits ? ', together with ' + edits + (edits === 1 ? ' field edit' : ' field edits') : '') +
-        '. Press Copy in the top bar to hand it to your AI agent.'
+        '. Press Copy in the top bar and paste it into your AI agent chat. This page does not update itself: reload it after the agent confirms.'
       )
     }
 
@@ -45154,7 +45264,17 @@ if (typeof window !== 'undefined') {
       if (isSystemStep(step)) {
         if (!embedded) {
           box.appendChild(
-            makeNode(doc, 'div', 'ptv-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : '')),
+            makeNode(
+              doc,
+              'div',
+              'ptv-system-note',
+              SYSTEM_STEP_NOTE +
+                (!store
+                  ? ''
+                  : allDrafts().length
+                    ? SYSTEM_STEP_SEND_NOTE
+                    : ' You have nothing to send: ask your agent to continue run ' + run.id + ', then reload this page.'),
+            ),
           )
         }
         var hint = makeNode(doc, 'details', 'proc-agent-hint')
@@ -45211,6 +45331,31 @@ if (typeof window !== 'undefined') {
         makeNode(doc, 'span', 'proc-actions-title', step.decision ? fillSlots(step.decision, slotValuesOf(run)) : 'Respond to this step'),
       )
       actionsBox.appendChild(headRow)
+
+      if (step.instructions) {
+        actionsBox.appendChild(stepInstructions(doc, model, schema, step, slotValuesOf(run)))
+      }
+      var given = slotValuesOf(run)
+      var givenKeys = Object.keys(given).filter(function (k) {
+        return k !== 'run' && given[k]
+      })
+      if (givenKeys.length) {
+        var params = makeNode(doc, 'div', 'proc-hint proc-run-params')
+        params.setAttribute('data-proc-run-params', '')
+        params.textContent =
+          'This run: ' +
+          givenKeys
+            .map(function (k) {
+              return labelOfToken(k) + ': ' + given[k]
+            })
+            .join(' · ')
+        actionsBox.appendChild(params)
+      }
+      var artifactDefs = (entry.graph && entry.graph.artifacts) || {}
+      var reviewSlugs = reviewSlugsOf(step, artifactDefs)
+      if (reviewSlugs.length) {
+        actionsBox.appendChild(reviewDocuments(doc, model, schema, run, artifactDefs, reviewSlugs))
+      }
 
       var err = makeNode(doc, 'div', 'proc-action-error', actionError)
       var targets = edgesOf(state)
@@ -45444,6 +45589,16 @@ if (typeof window !== 'undefined') {
         primary.appendChild(startBtn)
       }
       if (primary.children.length) actionsBox.appendChild(primary)
+      if (completes && choices.length > 0) {
+        var leads = makeNode(doc, 'div', 'proc-hint proc-branch-leads')
+        leads.setAttribute('data-proc-branch-leads', '')
+        leads.textContent = choices
+          .map(function (c) {
+            return c.label + ' → ' + stepNameOf(c.next)
+          })
+          .join(' · ')
+        actionsBox.appendChild(leads)
+      }
 
       if (askable.indexOf('wait') !== -1 || askable.indexOf('fail') !== -1 || choices.length) {
         var noteField = makeNode(doc, 'textarea', 'proc-action-value')
@@ -45455,6 +45610,10 @@ if (typeof window !== 'undefined') {
           'placeholder',
           'Add a note (optional; required to fail or mark waiting)',
         )
+        noteField.value = outputDraftOf(slug, '#note').text
+        noteField.addEventListener('input', function () {
+          setOutputDraft(slug, '#note', { text: noteField.value })
+        })
         actionsBox.appendChild(noteField)
       }
 

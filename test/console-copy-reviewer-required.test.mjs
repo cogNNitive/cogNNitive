@@ -117,3 +117,15 @@ describe('Copy waits for a reviewer name (NEW-12)', () => {
     dom.window.close()
   })
 })
+
+describe('Copy from the review tab with no name', () => {
+  it('switches to the Copy tab so the name field and its message are on screen', async () => {
+    const { document, res, dom } = boot()
+    nnConsole.openExportReview(document, res.state, { startTab: 'review' })
+    await press(document)
+    const panel = fieldOf(document).closest('[data-nn="export-panel"]')
+    assert.ok(panel, 'the name field sits in a tab panel')
+    assert.equal(panel.hidden, false)
+    dom.window.close()
+  })
+})
