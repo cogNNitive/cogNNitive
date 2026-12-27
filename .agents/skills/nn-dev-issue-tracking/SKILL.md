@@ -23,7 +23,7 @@ It exists because two repos both expose Issues and nothing owned the boundary:
   only surface an external user can reach.
 
 Maintainer-only: not under `skills/`, not registered in `manifest/source.yaml`. Sibling of
-`nn-dev-development` and `nn-template-audit`.
+`nn-dev-development`.
 Scope: repository root plus the two GitHub repos.
 
 Read [`references/imported-issues.md`](references/imported-issues.md) for the traceability

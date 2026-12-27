@@ -363,20 +363,17 @@ const SLOW_SUITES = new Set([
   'scripts/skills-manager.test.js',
   'scripts/verify.test.js',
   'skills/nn-preflight/scripts/preflight-check.test.js',
-  'test/console-draft-Reconcile.test.mjs',
   'test/console-draft-count-live.test.mjs',
   'test/console-element-card.test.mjs',
   'test/console-export-filename.test.mjs',
   'test/console-export-view.test.mjs',
   'test/console-export.test.mjs',
-  'test/console-golden-parity.test.mjs',
   'test/console-ku-actions.test.mjs',
   'test/console-matrix-cells.test.mjs',
   'test/console-s3b-parity.test.mjs',
   'test/console-sample-custom-view.test.mjs',
   'test/console-sandbox-storage.test.mjs',
   'test/console-view-context.test.mjs',
-  'test/init-domain-blueprints.test.mjs',
 ])
 
 /**

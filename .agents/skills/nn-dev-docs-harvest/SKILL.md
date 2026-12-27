@@ -22,7 +22,7 @@ makes the pipeline **harvest → extract → verify → publish** repeatable.
 
 This skill is maintainer-only. It is **not** distributed: it is not under
 `actioNN/skills/` and is not registered in `manifest/source.yaml`. It is a sibling of
-`nn-dev-development` and `nn-usage-audit`.
+`nn-dev-development`.
 
 Scope: all operations limited to the cogNNitive repository root (`cogNNitive`).
 
