@@ -654,7 +654,7 @@ jobs:
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            if git diff --quiet "$BASE" "${{ github.sha }}" -- test/ui test/fixtures/testlab iNNfo/specs/bluepriNNts/console scripts/export-console.mjs scripts/console-views.mjs .github/workflows/ci.yml; then
+            if git diff --quiet "$BASE" "${{ github.sha }}" -- test/ui test/fixtures/testlab iNNfo/specs/bluepriNNts/console scripts/export-console.mjs scripts/console-views.mjs 'scripts/console-export-*.mjs' .github/workflows/ci.yml; then
               echo run=false >> "$GITHUB_OUTPUT"; exit 0
             fi
           fi

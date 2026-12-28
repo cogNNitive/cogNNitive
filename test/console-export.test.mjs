@@ -217,7 +217,13 @@ level: 3
   })
 
   it('contains no fallbackBuildPayload symbol in export-console.mjs source', async () => {
-    const src = await readFile(scriptPath, 'utf-8')
+    const scripts = dirname(scriptPath)
+    const sources = (await readdir(scripts)).filter((n) =>
+      /^(export-console|console-export-.*)\.mjs$/.test(n),
+    )
+    const src = (await Promise.all(sources.map((n) => readFile(join(scripts, n), 'utf-8')))).join(
+      '\n',
+    )
     assert.equal(
       src.includes('fallbackBuildPayload'),
       false,
@@ -1891,7 +1897,7 @@ level: 3
   // reachable from some return.
   it('returns exactly the fields its JSDoc documents, on every path', async () => {
     const { writeConsole } = await import('../scripts/export-console.mjs')
-    const source = await readFile(scriptPath, 'utf-8')
+    const source = await readFile(join(dirname(scriptPath), 'console-export-write.mjs'), 'utf-8')
     const promise = source.indexOf('The single console writer')
     const doc = source.slice(
       source.lastIndexOf('/**', promise),
