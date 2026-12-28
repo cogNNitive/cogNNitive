@@ -1,5 +1,5 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.127.6).
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.127.7).
  * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
  */
 /**
@@ -1219,6 +1219,8 @@ declare function parseChangeset(rawContent: string): ChangesetDocument;
  */
 declare function serializeChangeset(doc: ChangesetDocument): string;
 
+/** Types of the changeset apply pipeline. */
+
 interface ApplyChangeResult {
     success: boolean;
     changesetPath?: string;
@@ -1257,6 +1259,15 @@ interface ApplyChangeResult {
         sha256: string;
     }>;
 }
+interface ChangesetApplyOptions {
+    /**
+     * Validate the whole changeset exactly as an apply would — partition, preconditions in
+     * running order, transitions, mutations and post-mutation validation — and stop before
+     * the first write: no model, no changeset record, no rejection is persisted (UP-08).
+     */
+    dryRun?: boolean;
+}
+
 /**
  * Execute a two-phase apply of a changeset file: an in-memory compute/validate
  * phase (no writes) followed by a persist phase that rewrites each touched model
@@ -1266,14 +1277,6 @@ interface ApplyChangeResult {
  * mid-phase failure leaves earlier models updated and later ones untouched, and
  * the changeset is not annotated, so it is not recorded as applied.
  */
-interface ChangesetApplyOptions {
-    /**
-     * Validate the whole changeset exactly as an apply would — partition, preconditions in
-     * running order, transitions, mutations and post-mutation validation — and stop before
-     * the first write: no model, no changeset record, no rejection is persisted (UP-08).
-     */
-    dryRun?: boolean;
-}
 declare function executeChangesetApply(rootDir: string, changesetPathInput: string, options?: ChangesetApplyOptions): Promise<ApplyChangeResult>;
 
 interface WriteProposedChangesetInput {
