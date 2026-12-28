@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.127.6
+ * Version: 0.127.7
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -13219,21 +13219,21 @@ function baseOf(path4) {
   const i = Math.max(path4.lastIndexOf("/"), path4.lastIndexOf("\\"));
   return i < 0 ? path4 : path4.slice(i + 1);
 }
-function parseName(basename11) {
-  if (NN_SUFFIX_RE.test(basename11)) {
-    const stem2 = basename11.replace(NN_SUFFIX_RE, "");
-    const sidecar = SIDECAR_PATH_RE.exec(basename11);
-    return sidecar ? { kind: "nn", basename: basename11, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename11, stem: stem2 };
+function parseName(basename15) {
+  if (NN_SUFFIX_RE.test(basename15)) {
+    const stem2 = basename15.replace(NN_SUFFIX_RE, "");
+    const sidecar = SIDECAR_PATH_RE.exec(basename15);
+    return sidecar ? { kind: "nn", basename: basename15, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename15, stem: stem2 };
   }
-  const dot = basename11.lastIndexOf(".");
+  const dot = basename15.lastIndexOf(".");
   const hasExt = dot > 0;
-  const stem = hasExt ? basename11.slice(0, dot) : basename11;
-  const ext = hasExt ? basename11.slice(dot + 1) : "";
+  const stem = hasExt ? basename15.slice(0, dot) : basename15;
+  const ext = hasExt ? basename15.slice(dot + 1) : "";
   const m = STAMP_SUFFIX_RE.exec(stem);
-  if (!m) return { kind: "file", basename: basename11, key: stem, ext };
+  if (!m) return { kind: "file", basename: basename15, key: stem, ext };
   return {
     kind: "file",
-    basename: basename11,
+    basename: basename15,
     key: m[1],
     ext,
     stamp: { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 }
@@ -13252,15 +13252,15 @@ function checkInstanceName(path4, folderSlug, blueprint) {
   const expected = instanceFileName(folderSlug, blueprint);
   return baseOf(path4).toLowerCase() === expected.toLowerCase() ? null : { expected };
 }
-function displayStem(basename11) {
-  if (NN_SUFFIX_RE.test(basename11)) return basename11.replace(NN_SUFFIX_RE, "");
-  return basename11.replace(/\.md$/i, "");
+function displayStem(basename15) {
+  if (NN_SUFFIX_RE.test(basename15)) return basename15.replace(NN_SUFFIX_RE, "");
+  return basename15.replace(/\.md$/i, "");
 }
-function procedureIdOf(basename11) {
-  return displayStem(baseOf(basename11)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+function procedureIdOf(basename15) {
+  return displayStem(baseOf(basename15)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
-function procedureIdInScope(basename11, scope) {
-  const id = procedureIdOf(basename11);
+function procedureIdInScope(basename15, scope) {
+  const id = procedureIdOf(basename15);
   return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
 }
 function coreBlueprintKey(parentSpecName2) {
@@ -15970,8 +15970,8 @@ function compareVersions(a, b) {
   return va.major - vb.major || va.minor - vb.minor || va.patch - vb.patch;
 }
 function parsePinnedUrl(url) {
-  const basename11 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
-  const flat = basename11.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
+  const basename15 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
+  const flat = basename15.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
   if (flat) return { name: flat[1], version: `V_${flat[2]}-${flat[3]}-${flat[4]}` };
   const pkg = String(url).match(/bluepriNNts\/([^/]+)\/V_(\d+)-(\d+)-(\d+)\/spec_NN\.md/i);
   if (pkg) return { name: pkg[1], version: `V_${pkg[2]}-${pkg[3]}-${pkg[4]}` };
@@ -22774,18 +22774,18 @@ function indexedChangesets(rootDir, candidates, listing) {
   const out = /* @__PURE__ */ new Map();
   for (const rel of candidates) {
     const abs = path.join(rootDir, rel);
-    let stat6;
+    let stat10;
     try {
-      stat6 = fs.statSync(abs, { throwIfNoEntry: false });
+      stat10 = fs.statSync(abs, { throwIfNoEntry: false });
     } catch {
-      stat6 = void 0;
+      stat10 = void 0;
     }
-    if (!stat6 || !stat6.isFile()) {
+    if (!stat10 || !stat10.isFile()) {
       if (entries.delete(rel)) dirty = true;
       continue;
     }
     const known = entries.get(rel);
-    if (known && known.s === stat6.size && known.m === stat6.mtimeMs && known.c === stat6.ctimeMs) {
+    if (known && known.s === stat10.size && known.m === stat10.mtimeMs && known.c === stat10.ctimeMs) {
       out.set(rel, known.d);
       continue;
     }
@@ -22797,7 +22797,7 @@ function indexedChangesets(rootDir, candidates, listing) {
       continue;
     }
     const doc = parseForIndex(content);
-    entries.set(rel, { s: stat6.size, m: stat6.mtimeMs, c: stat6.ctimeMs, d: doc });
+    entries.set(rel, { s: stat10.size, m: stat10.mtimeMs, c: stat10.ctimeMs, d: doc });
     dirty = true;
     out.set(rel, doc === null ? null : JSON.parse(JSON.stringify(doc)));
   }
@@ -46227,13 +46227,13 @@ function parseSpecName(name) {
   return { base, version };
 }
 async function getMarkdownFiles(dir, skipVersionDirs = false) {
-  const { readdir: readdir6 } = await import("node:fs/promises");
-  const { join: join21 } = await import("node:path");
+  const { readdir: readdir7 } = await import("node:fs/promises");
+  const { join: join35 } = await import("node:path");
   const files = [];
   try {
-    const entries = await readdir6(dir, { withFileTypes: true });
+    const entries = await readdir7(dir, { withFileTypes: true });
     for (const entry of entries) {
-      const fullPath = join21(dir, entry.name);
+      const fullPath = join35(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
         if (skipVersionDirs && isVersionDirName(entry.name)) continue;
@@ -46270,14 +46270,14 @@ function compareDottedVersions(a, b) {
   return 0;
 }
 async function matchSpecPath(reqParsed, filePath) {
-  const { readFile: readFile13 } = await import("node:fs/promises");
-  const { basename: basename11 } = await import("node:path");
-  const fileParsed = parseSpecName(basename11(filePath));
+  const { readFile: readFile16 } = await import("node:fs/promises");
+  const { basename: basename15 } = await import("node:path");
+  const fileParsed = parseSpecName(basename15(filePath));
   if (fileParsed.base !== reqParsed.base) return false;
   if (!reqParsed.version) return true;
   if (fileParsed.version) return fileParsed.version === reqParsed.version;
   try {
-    const content = await readFile13(filePath, "utf-8");
+    const content = await readFile16(filePath, "utf-8");
     const fmVersion = versionFromFrontmatter(content);
     return fmVersion !== void 0 && fmVersion === reqParsed.version;
   } catch (err) {
@@ -46289,13 +46289,13 @@ async function matchSpecPath(reqParsed, filePath) {
 }
 async function preferHighestVersion(matches) {
   if (matches.length === 0) return null;
-  const { readFile: readFile13 } = await import("node:fs/promises");
-  const { basename: basename11 } = await import("node:path");
+  const { readFile: readFile16 } = await import("node:fs/promises");
+  const { basename: basename15 } = await import("node:path");
   let best = matches[0];
   let bestVersion;
   for (const m of matches) {
-    const nameVersion = parseSpecName(basename11(m)).version;
-    const v = nameVersion ?? versionFromFrontmatter(await readFile13(m, "utf-8").catch(() => ""));
+    const nameVersion = parseSpecName(basename15(m)).version;
+    const v = nameVersion ?? versionFromFrontmatter(await readFile16(m, "utf-8").catch(() => ""));
     if (!bestVersion && v) {
       best = m;
       bestVersion = v;
@@ -46318,23 +46318,23 @@ async function findLocalSpec(specsDir, reqName, options) {
   return preferHighestVersion(matches);
 }
 async function findSpecInPackageDir(dir, base) {
-  const { readdir: readdir6 } = await import("node:fs/promises");
-  const { join: join21 } = await import("node:path");
+  const { readdir: readdir7 } = await import("node:fs/promises");
+  const { join: join35 } = await import("node:path");
   try {
-    const entries = await readdir6(dir, { withFileTypes: true });
+    const entries = await readdir7(dir, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile() && /\.(md|markdown)$/i.test(e.name)).map((e) => e.name);
     if (files.length === 0) return null;
     const specNN = files.find((f) => f.toLowerCase() === "spec_nn.md");
-    if (specNN) return join21(dir, specNN);
+    if (specNN) return join35(dir, specNN);
     const baseV = files.find((f) => f.toLowerCase().startsWith(`${base.toLowerCase()}_v_`));
-    if (baseV) return join21(dir, baseV);
+    if (baseV) return join35(dir, baseV);
     const baseNN = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}_nn.md`);
-    if (baseNN) return join21(dir, baseNN);
+    if (baseNN) return join35(dir, baseNN);
     const specMd = files.find((f) => f.toLowerCase() === "spec.md");
-    if (specMd) return join21(dir, specMd);
+    if (specMd) return join35(dir, specMd);
     const baseMd = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}.md`);
-    if (baseMd) return join21(dir, baseMd);
-    return join21(dir, files[0]);
+    if (baseMd) return join35(dir, baseMd);
+    return join35(dir, files[0]);
   } catch (err) {
     if (err?.code !== "ENOENT") {
       console.warn(`[resolver] Failed to scan package dir ${dir}: ${err}`);
@@ -46347,30 +46347,30 @@ function isDirectSpecEntryName(filePath, base) {
   return entry === "spec_nn.md" || entry === `${base.toLowerCase()}_nn.md` || entry.startsWith(`${base.toLowerCase()}_v_`);
 }
 async function packageDirOf(blueprintsDir, base) {
-  const { readdir: readdir6 } = await import("node:fs/promises");
-  const { join: join21 } = await import("node:path");
-  const direct = join21(blueprintsDir, base);
+  const { readdir: readdir7 } = await import("node:fs/promises");
+  const { join: join35 } = await import("node:path");
+  const direct = join35(blueprintsDir, base);
   try {
-    const entries = await readdir6(blueprintsDir, { withFileTypes: true });
+    const entries = await readdir7(blueprintsDir, { withFileTypes: true });
     const match = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === base);
-    return match ? join21(blueprintsDir, match.name) : direct;
+    return match ? join35(blueprintsDir, match.name) : direct;
   } catch {
     return direct;
   }
 }
 async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
-  const { readdir: readdir6, readFile: readFile13 } = await import("node:fs/promises");
-  const { join: join21 } = await import("node:path");
+  const { readdir: readdir7, readFile: readFile16 } = await import("node:fs/promises");
+  const { join: join35 } = await import("node:path");
   const { homedir: homedir2 } = await import("node:os");
-  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join21(homedir2(), ".agents", "bluepriNNts");
+  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join35(homedir2(), ".agents", "bluepriNNts");
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
   if (options?.workspace !== false) {
-    const wsPackageBaseDir = await packageDirOf(join21(rootDir, "specs", "bluepriNNts"), base);
+    const wsPackageBaseDir = await packageDirOf(join35(rootDir, "specs", "bluepriNNts"), base);
     const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
     if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
-      const content = await readFile13(unversionedSpecFile, "utf-8").catch(() => "");
+      const content = await readFile16(unversionedSpecFile, "utf-8").catch(() => "");
       const fmVersion = versionFromFrontmatter(content);
       const bpVersion = blueprintVersionFromFrontmatter(content);
       return {
@@ -46382,11 +46382,11 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         tier: "workspace-package"
       };
     }
-    const flatSearchDirs = [join21(rootDir, "specs")];
+    const flatSearchDirs = [join35(rootDir, "specs")];
     for (const dir of flatSearchDirs) {
       const matchFile = await findLocalSpec(dir, reqName, { skipVersionDirs: true });
       if (matchFile) {
-        const content = await readFile13(matchFile, "utf-8").catch(() => "");
+        const content = await readFile16(matchFile, "utf-8").catch(() => "");
         const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
         return {
           name: base,
@@ -46402,14 +46402,14 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   }
   const globalBaseDir = await packageDirOf(globalDir, base);
   try {
-    const entries = await readdir6(globalBaseDir, { withFileTypes: true });
+    const entries = await readdir7(globalBaseDir, { withFileTypes: true });
     const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
     let matchDir = null;
     let matchVer;
     if (targetVersion) {
       for (const d of verDirs) {
         if (normalizeVersion(d.name) === targetVersion) {
-          matchDir = join21(globalBaseDir, d.name);
+          matchDir = join35(globalBaseDir, d.name);
           matchVer = targetVersion;
           break;
         }
@@ -46420,7 +46420,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         const v = normalizeVersion(d.name);
         if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
           bestVer = v;
-          matchDir = join21(globalBaseDir, d.name);
+          matchDir = join35(globalBaseDir, d.name);
           matchVer = v;
         }
       }
@@ -46440,7 +46440,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
     } else if (verDirs.length === 0) {
       const specFile = await findSpecInPackageDir(globalBaseDir, base);
       if (specFile) {
-        const specContent = await readFile13(specFile, "utf-8").catch(() => "");
+        const specContent = await readFile16(specFile, "utf-8").catch(() => "");
         const fmVersion = versionFromFrontmatter(specContent);
         const bpVersion = blueprintVersionFromFrontmatter(specContent);
         if (!targetVersion || fmVersion === targetVersion || bpVersion === targetVersion) {
@@ -46458,7 +46458,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   } catch {
     const matchFile = await findLocalSpec(globalDir, reqName);
     if (matchFile) {
-      const content = await readFile13(matchFile, "utf-8").catch(() => "");
+      const content = await readFile16(matchFile, "utf-8").catch(() => "");
       const v = targetVersion || versionFromFrontmatter(content) || "0.1.0";
       return {
         name: base,
@@ -49174,6 +49174,207 @@ This tool never downloads or writes a bluepriNNt: the skills-manager is its only
   }
 });
 
+// iNNfo/packages/nn-core/src/changeset/engine/knowledge-io.ts
+async function resolveBlueprintForKnowledge(rootDir, model) {
+  const parent = model.frontmatter.parent_spec;
+  if (parent?.url && parent?.name) {
+    const r = await resolveBlueprintWithCache(rootDir, parent.url, parent.name);
+    return { template: r.template, resolveInclude: r.resolveInclude };
+  }
+  return { template: null, resolveInclude: () => null };
+}
+async function loadKnowledge(filePath) {
+  const content = await (0, import_promises8.readFile)(filePath, "utf-8");
+  return parseKnowledge(content);
+}
+var import_promises8;
+var init_knowledge_io = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/knowledge-io.ts"() {
+    "use strict";
+    import_promises8 = require("node:fs/promises");
+    init_index();
+    init_spec();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/model-id.ts
+function modelIdAliases(changes) {
+  const aliases = /* @__PURE__ */ new Map();
+  const created = [];
+  for (const change of changes) {
+    if (change.op !== "add_model" || !change.target || !change.blueprint_name) continue;
+    if (change.concept !== void 0 && change.concept.trim() !== "") continue;
+    const original = change.target.trim();
+    if (original.includes("/")) continue;
+    created.push({ original, canonical: canonicalModelId(original, change.blueprint_name) });
+  }
+  for (const { canonical } of created) aliases.set(canonical.toLowerCase(), canonical);
+  for (const { original, canonical } of created) {
+    if (!aliases.has(original.toLowerCase())) aliases.set(original.toLowerCase(), canonical);
+  }
+  return aliases;
+}
+function modelIdOfTarget(target) {
+  const at = target.indexOf("@");
+  return (at === -1 ? target : target.slice(0, at)).trim();
+}
+function canonicalizeTarget(target, aliases) {
+  const modelId = modelIdOfTarget(target);
+  const canonical = aliases.get(modelId.toLowerCase());
+  if (!canonical || canonical === modelId) return target;
+  const at = target.indexOf("@");
+  return at === -1 ? canonical : `${canonical}${target.slice(at)}`;
+}
+var init_model_id = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/model-id.ts"() {
+    "use strict";
+    init_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts
+async function artifactTargetProblem(rootDir, rel) {
+  const info = await (0, import_promises9.stat)((0, import_node_path17.join)(rootDir, rel)).catch(() => null);
+  if (info?.isFile()) return null;
+  if (info?.isDirectory()) {
+    return {
+      code: "ARTIFACT_NOT_A_FILE",
+      message: `"${rel}" is a directory; produce_artifact records one file. Record each file of the folder with its own produce_artifact, or record a manifest file inside it.`
+    };
+  }
+  return {
+    code: "ARTIFACT_NOT_FOUND",
+    message: `"${rel}" does not exist in this domain. produce_artifact records a file that is already written inside the domain, addressed by its path relative to the domain root; no artifact registry or bluepriNNt declaration is involved. Write the file first (into this domain, not another one), then propose produce_artifact with that relative path.`
+  };
+}
+var import_promises9, import_node_path17;
+var init_produce_artifact = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts"() {
+    "use strict";
+    import_promises9 = require("node:fs/promises");
+    import_node_path17 = require("node:path");
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/workspace-sync.ts
+var init_workspace_sync = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/workspace-sync.ts"() {
+    "use strict";
+    init_index();
+    init_domain_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/console-regeneration.ts
+var init_console_regeneration = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/console-regeneration.ts"() {
+    "use strict";
+    init_index();
+    init_workspace_sync();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/move-referrers.ts
+function modelPartOf(token) {
+  const at = token.indexOf("@");
+  return (at === -1 ? token : token.slice(0, at)).trim();
+}
+function addressesModel(token, id) {
+  const model = modelPartOf(token.replace(/^\[+|\]+$/g, "").trim());
+  return model === id || model.startsWith(`${id}/`);
+}
+function tokensOf(value) {
+  const trimmed = value.trim();
+  const inner = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
+  return inner.split(",").map((t) => t.trim()).filter((t) => t.length > 0);
+}
+function retargetValue(value, fromId, toId) {
+  const rewrite = (token) => {
+    const at = token.indexOf("@");
+    const model = modelPartOf(token);
+    let next;
+    if (model === fromId) next = toId;
+    else if (model.startsWith(`${fromId}/`)) next = `${toId}${model.slice(fromId.length)}`;
+    else return token;
+    return at === -1 ? next : `${next}${token.slice(at)}`;
+  };
+  const trimmed = value.trim();
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    return `[${tokensOf(value).map(rewrite).join(", ")}]`;
+  }
+  return rewrite(trimmed);
+}
+async function findDanglingReferrers(rootDir, check2, retargets) {
+  const addressing = await scanAddressingReferences(rootDir, check2.fromId, {
+    files: [check2.fromPath],
+    folders: [(0, import_node_path18.dirname)(check2.fromPath)]
+  });
+  const out = [];
+  for (const hit of addressing) {
+    if (clearedBy(hit, check2.fromId, retargets)) continue;
+    out.push({
+      unit: hit.unit,
+      value: hit.value,
+      suggested: retargetValue(hit.value, check2.fromId, check2.toId)
+    });
+  }
+  return out;
+}
+async function findDanglingReferrersForRemoval(rootDir, removal, retargets) {
+  const addressing = await scanAddressingReferences(rootDir, removal.id, {
+    files: [removal.path],
+    folders: []
+  });
+  const out = [];
+  for (const hit of addressing) {
+    if (clearedBy(hit, removal.id, retargets)) continue;
+    out.push({ unit: hit.unit, value: hit.value, suggested: "" });
+  }
+  return out;
+}
+async function scanAddressingReferences(rootDir, id, exclude) {
+  const discovered = await discoverDomainModels(rootDir);
+  const { index } = await buildNodeDomainIndex(rootDir);
+  const out = [];
+  for (const model of discovered) {
+    if (exclude.files.includes(model.path)) continue;
+    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path18.sep}`))) continue;
+    const modelId = index.byPath(model.input.path)?.id;
+    if (!modelId) continue;
+    let parsed;
+    try {
+      parsed = parseKnowledge(await (0, import_promises10.readFile)(model.path, "utf-8"));
+    } catch {
+      continue;
+    }
+    for (const [, elements] of parsed.elements) {
+      for (const element of elements) {
+        if (!element.slug) continue;
+        for (const [field, raw] of Object.entries(element.fields ?? {})) {
+          const value = Array.isArray(raw) ? `[${raw.map(String).join(", ")}]` : String(raw ?? "");
+          if (!tokensOf(value).some((token) => addressesModel(token, id))) continue;
+          out.push({ unit: `${modelId}@${element.slug}&${field}`, value });
+        }
+      }
+    }
+  }
+  return out;
+}
+function clearedBy(hit, id, retargets) {
+  const retarget = retargets.get(hit.unit);
+  return retarget !== void 0 && !tokensOf(retarget).some((token) => addressesModel(token, id));
+}
+var import_promises10, import_node_path18;
+var init_move_referrers = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/move-referrers.ts"() {
+    "use strict";
+    import_promises10 = require("node:fs/promises");
+    import_node_path18 = require("node:path");
+    init_index();
+    init_domain_index();
+  }
+});
+
 // iNNfo/packages/nn-core/src/changeset/engine/change-args.ts
 function addElementPlacement(change) {
   const target = change.target ?? "";
@@ -49363,7 +49564,7 @@ async function resolveModelCitation(index, modelId, elementSlug) {
     };
   let model;
   try {
-    model = parseKnowledge(await (0, import_promises8.readFile)(path4, "utf-8"));
+    model = parseKnowledge(await (0, import_promises11.readFile)(path4, "utf-8"));
   } catch {
     return { ok: false, code: "CITATION_UNRESOLVED", detail: "which does not resolve (UNREADABLE)" };
   }
@@ -49383,214 +49584,13 @@ async function resolveModelCitation(index, modelId, elementSlug) {
   }
   return { ok: true, path: path4 };
 }
-var import_promises8;
+var import_promises11;
 var init_model_citation = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/model-citation.ts"() {
     "use strict";
-    import_promises8 = require("node:fs/promises");
+    import_promises11 = require("node:fs/promises");
     init_index();
     init_change_args();
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/model-id.ts
-function modelIdAliases(changes) {
-  const aliases = /* @__PURE__ */ new Map();
-  const created = [];
-  for (const change of changes) {
-    if (change.op !== "add_model" || !change.target || !change.blueprint_name) continue;
-    if (change.concept !== void 0 && change.concept.trim() !== "") continue;
-    const original = change.target.trim();
-    if (original.includes("/")) continue;
-    created.push({ original, canonical: canonicalModelId(original, change.blueprint_name) });
-  }
-  for (const { canonical } of created) aliases.set(canonical.toLowerCase(), canonical);
-  for (const { original, canonical } of created) {
-    if (!aliases.has(original.toLowerCase())) aliases.set(original.toLowerCase(), canonical);
-  }
-  return aliases;
-}
-function modelIdOfTarget(target) {
-  const at = target.indexOf("@");
-  return (at === -1 ? target : target.slice(0, at)).trim();
-}
-function canonicalizeTarget(target, aliases) {
-  const modelId = modelIdOfTarget(target);
-  const canonical = aliases.get(modelId.toLowerCase());
-  if (!canonical || canonical === modelId) return target;
-  const at = target.indexOf("@");
-  return at === -1 ? canonical : `${canonical}${target.slice(at)}`;
-}
-var init_model_id = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/model-id.ts"() {
-    "use strict";
-    init_index();
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts
-async function artifactTargetProblem(rootDir, rel) {
-  const info = await (0, import_promises9.stat)((0, import_node_path17.join)(rootDir, rel)).catch(() => null);
-  if (info?.isFile()) return null;
-  if (info?.isDirectory()) {
-    return {
-      code: "ARTIFACT_NOT_A_FILE",
-      message: `"${rel}" is a directory; produce_artifact records one file. Record each file of the folder with its own produce_artifact, or record a manifest file inside it.`
-    };
-  }
-  return {
-    code: "ARTIFACT_NOT_FOUND",
-    message: `"${rel}" does not exist in this domain. produce_artifact records a file that is already written inside the domain, addressed by its path relative to the domain root; no artifact registry or bluepriNNt declaration is involved. Write the file first (into this domain, not another one), then propose produce_artifact with that relative path.`
-  };
-}
-var import_promises9, import_node_path17;
-var init_produce_artifact = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts"() {
-    "use strict";
-    import_promises9 = require("node:fs/promises");
-    import_node_path17 = require("node:path");
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/knowledge-io.ts
-async function resolveBlueprintForKnowledge(rootDir, model) {
-  const parent = model.frontmatter.parent_spec;
-  if (parent?.url && parent?.name) {
-    const r = await resolveBlueprintWithCache(rootDir, parent.url, parent.name);
-    return { template: r.template, resolveInclude: r.resolveInclude };
-  }
-  return { template: null, resolveInclude: () => null };
-}
-async function loadKnowledge(filePath) {
-  const content = await (0, import_promises10.readFile)(filePath, "utf-8");
-  return parseKnowledge(content);
-}
-var import_promises10;
-var init_knowledge_io = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/knowledge-io.ts"() {
-    "use strict";
-    import_promises10 = require("node:fs/promises");
-    init_index();
-    init_spec();
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/workspace-sync.ts
-var init_workspace_sync = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/workspace-sync.ts"() {
-    "use strict";
-    init_index();
-    init_domain_index();
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/console-regeneration.ts
-var init_console_regeneration = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/console-regeneration.ts"() {
-    "use strict";
-    init_index();
-    init_workspace_sync();
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/move-referrers.ts
-function modelPartOf(token) {
-  const at = token.indexOf("@");
-  return (at === -1 ? token : token.slice(0, at)).trim();
-}
-function addressesModel(token, id) {
-  const model = modelPartOf(token.replace(/^\[+|\]+$/g, "").trim());
-  return model === id || model.startsWith(`${id}/`);
-}
-function tokensOf(value) {
-  const trimmed = value.trim();
-  const inner = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
-  return inner.split(",").map((t) => t.trim()).filter((t) => t.length > 0);
-}
-function retargetValue(value, fromId, toId) {
-  const rewrite = (token) => {
-    const at = token.indexOf("@");
-    const model = modelPartOf(token);
-    let next;
-    if (model === fromId) next = toId;
-    else if (model.startsWith(`${fromId}/`)) next = `${toId}${model.slice(fromId.length)}`;
-    else return token;
-    return at === -1 ? next : `${next}${token.slice(at)}`;
-  };
-  const trimmed = value.trim();
-  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-    return `[${tokensOf(value).map(rewrite).join(", ")}]`;
-  }
-  return rewrite(trimmed);
-}
-async function findDanglingReferrers(rootDir, check2, retargets) {
-  const addressing = await scanAddressingReferences(rootDir, check2.fromId, {
-    files: [check2.fromPath],
-    folders: [(0, import_node_path18.dirname)(check2.fromPath)]
-  });
-  const out = [];
-  for (const hit of addressing) {
-    if (clearedBy(hit, check2.fromId, retargets)) continue;
-    out.push({
-      unit: hit.unit,
-      value: hit.value,
-      suggested: retargetValue(hit.value, check2.fromId, check2.toId)
-    });
-  }
-  return out;
-}
-async function findDanglingReferrersForRemoval(rootDir, removal, retargets) {
-  const addressing = await scanAddressingReferences(rootDir, removal.id, {
-    files: [removal.path],
-    folders: []
-  });
-  const out = [];
-  for (const hit of addressing) {
-    if (clearedBy(hit, removal.id, retargets)) continue;
-    out.push({ unit: hit.unit, value: hit.value, suggested: "" });
-  }
-  return out;
-}
-async function scanAddressingReferences(rootDir, id, exclude) {
-  const discovered = await discoverDomainModels(rootDir);
-  const { index } = await buildNodeDomainIndex(rootDir);
-  const out = [];
-  for (const model of discovered) {
-    if (exclude.files.includes(model.path)) continue;
-    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path18.sep}`))) continue;
-    const modelId = index.byPath(model.input.path)?.id;
-    if (!modelId) continue;
-    let parsed;
-    try {
-      parsed = parseKnowledge(await (0, import_promises11.readFile)(model.path, "utf-8"));
-    } catch {
-      continue;
-    }
-    for (const [, elements] of parsed.elements) {
-      for (const element of elements) {
-        if (!element.slug) continue;
-        for (const [field, raw] of Object.entries(element.fields ?? {})) {
-          const value = Array.isArray(raw) ? `[${raw.map(String).join(", ")}]` : String(raw ?? "");
-          if (!tokensOf(value).some((token) => addressesModel(token, id))) continue;
-          out.push({ unit: `${modelId}@${element.slug}&${field}`, value });
-        }
-      }
-    }
-  }
-  return out;
-}
-function clearedBy(hit, id, retargets) {
-  const retarget = retargets.get(hit.unit);
-  return retarget !== void 0 && !tokensOf(retarget).some((token) => addressesModel(token, id));
-}
-var import_promises11, import_node_path18;
-var init_move_referrers = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/move-referrers.ts"() {
-    "use strict";
-    import_promises11 = require("node:fs/promises");
-    import_node_path18 = require("node:path");
-    init_index();
-    init_domain_index();
   }
 });
 
@@ -49804,230 +49804,7 @@ var init_validate = __esm({
   }
 });
 
-// iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts
-async function writeAndSync(filePath, data) {
-  const handle = await (0, import_promises14.open)(filePath, "w");
-  try {
-    await handle.writeFile(data, "utf-8");
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-}
-async function persistAtomic(stagingPath, livePath) {
-  const MAX_RETRIES = 5;
-  let attempt = 0;
-  while (true) {
-    try {
-      await (0, import_promises14.rename)(stagingPath, livePath);
-      return;
-    } catch (err) {
-      const isLockError = err.code === "EPERM" || err.code === "EBUSY" || err.code === "EACCES";
-      if (isLockError && attempt < MAX_RETRIES) {
-        attempt++;
-        await new Promise((r) => setTimeout(r, attempt * 25));
-        continue;
-      }
-      await (0, import_promises14.rm)(stagingPath, { force: true }).catch(() => {
-      });
-      throw err;
-    }
-  }
-}
-function createPersistenceJournal(loadedModels) {
-  const originalModelsBackup = /* @__PURE__ */ new Map();
-  const persistedFiles = /* @__PURE__ */ new Set();
-  const createdDirectories = [];
-  const performedMoves = [];
-  const performedSourceMoves = [];
-  const ensureDirectory = async (dir) => {
-    const missing = [];
-    let current = dir;
-    for (; ; ) {
-      const present = await (0, import_promises14.stat)(current).then(
-        (s) => s.isDirectory(),
-        () => false
-      );
-      if (present) break;
-      missing.push(current);
-      const parent = (0, import_node_path20.dirname)(current);
-      if (parent === current) break;
-      current = parent;
-    }
-    for (const path4 of missing.reverse()) {
-      await (0, import_promises14.mkdir)(path4);
-      createdDirectories.push(path4);
-    }
-  };
-  const backupOriginals = async () => {
-    for (const [, entry] of loadedModels) {
-      if ((entry.mutated || entry.removed) && !entry.created) {
-        try {
-          const content = await (0, import_promises14.readFile)(entry.filePath, "utf-8");
-          originalModelsBackup.set(entry.filePath, content);
-        } catch (err) {
-          if (err?.code === "ENOENT") continue;
-          throw new Error(
-            `[apply-change] cannot read the rollback backup of "${entry.filePath}" (${err}); nothing was written`
-          );
-        }
-      }
-    }
-  };
-  const rollback = async () => {
-    for (const move of [...performedMoves].reverse()) {
-      const oldDir = (0, import_node_path20.dirname)(move.fromPath);
-      const newDir = (0, import_node_path20.dirname)(move.toPath);
-      try {
-        if (oldDir !== newDir) await (0, import_promises14.rename)(newDir, oldDir);
-        const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path20.join)(oldDir, (0, import_node_path20.basename)(move.toPath));
-        if (movedFile !== move.fromPath) await (0, import_promises14.rename)(movedFile, move.fromPath);
-      } catch (rollbackErr) {
-        console.warn(
-          `[apply-change] Failed to reverse the move of "${move.fromPath}": ${rollbackErr}`
-        );
-      }
-    }
-    for (const move of [...performedSourceMoves].reverse()) {
-      try {
-        await (0, import_promises14.rename)(move.toPath, move.fromPath);
-      } catch (rollbackErr) {
-        console.warn(
-          `[apply-change] Failed to reverse the source move of "${move.fromPath}": ${rollbackErr}`
-        );
-      }
-    }
-    for (const [, entry] of loadedModels) {
-      if (!entry.created) continue;
-      const stem = displayStem((0, import_node_path20.basename)(entry.filePath));
-      await (0, import_promises14.rm)(entry.filePath, { force: true }).catch(() => {
-      });
-      await (0, import_promises14.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
-      });
-    }
-    for (const [filePath, originalText] of originalModelsBackup) {
-      if (!persistedFiles.has(filePath)) continue;
-      try {
-        const stem = displayStem((0, import_node_path20.basename)(filePath));
-        const stagingPath = (0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.rollback.tmp`);
-        await writeAndSync(stagingPath, originalText);
-        await persistAtomic(stagingPath, filePath);
-      } catch (rollbackErr) {
-        console.warn(`[apply-change] Failed to rollback model "${filePath}": ${rollbackErr}`);
-      }
-    }
-    for (const [, entry] of loadedModels) {
-      for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
-        if (!filePath) continue;
-        const stem = displayStem((0, import_node_path20.basename)(filePath));
-        await (0, import_promises14.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
-        });
-        await (0, import_promises14.rm)((0, import_node_path20.join)((0, import_node_path20.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
-        });
-      }
-    }
-    for (const path4 of [...createdDirectories].sort((a, b) => b.length - a.length)) {
-      await (0, import_promises14.rmdir)(path4).catch(() => {
-      });
-    }
-  };
-  return {
-    backupOriginals,
-    ensureDirectory,
-    recordMove: (move) => void performedMoves.push(move),
-    recordSourceMove: (move) => void performedSourceMoves.push(move),
-    markPersisted: (filePath) => void persistedFiles.add(filePath),
-    rollback
-  };
-}
-var import_promises14, import_node_path20;
-var init_apply_change_persistence = __esm({
-  "iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts"() {
-    "use strict";
-    import_promises14 = require("node:fs/promises");
-    import_node_path20 = require("node:path");
-    init_index();
-  }
-});
-
-// iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts
-function originList(value) {
-  if (Array.isArray(value)) return value;
-  if (typeof value !== "string") return void 0;
-  const inner = value.trim().replace(/^\[/, "").replace(/\]$/, "");
-  return inner.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
-}
-async function resolveReviewOrigins(rootDir, changes) {
-  const targets = changes.filter((c) => c.op === "review_gate");
-  if (targets.length === 0) return void 0;
-  let common;
-  for (const change of targets) {
-    try {
-      const { modelSlug } = parseTargetAddress(change.target);
-      const file = await findKnowledgeFile(rootDir, modelSlug);
-      if (!file) return void 0;
-      const path4 = ((0, import_node_path21.isAbsolute)(file) ? (0, import_node_path21.relative)(rootDir, file) : file).replace(/\\/g, "/");
-      const r = await resolveEffective(rootDir, {
-        path: path4,
-        key: REVIEW_ORIGINS_KEY,
-        strategy: "override"
-      });
-      if (!r.ok || !r.present) return void 0;
-      const list = originList(r.value);
-      if (!list || !list.every((o) => typeof o === "string" && o.trim() !== ""))
-        return void 0;
-      const here = list.map((o) => o.trim());
-      common = common ? common.filter((o) => here.includes(o)) : here;
-    } catch {
-      return void 0;
-    }
-  }
-  return common;
-}
-async function isDelegatedVerdictOrigin(rootDir, doc) {
-  const origin = typeof doc.frontmatter?.origin === "string" ? doc.frontmatter.origin.trim() : "";
-  if (origin === "" || origin.toLowerCase() === "console") return false;
-  const allowed = await resolveReviewOrigins(rootDir, doc.changes);
-  return allowed?.includes(origin) ?? false;
-}
-function mergeTransitions(perModel) {
-  const merged = /* @__PURE__ */ new Map();
-  for (const declared2 of perModel.values()) {
-    for (const [concept, fields] of declared2) {
-      let target = merged.get(concept);
-      if (!target) {
-        target = /* @__PURE__ */ new Map();
-        merged.set(concept, target);
-      }
-      for (const [field, transitions] of fields) {
-        const existing = target.get(field);
-        if (!existing) {
-          target.set(field, transitions);
-          continue;
-        }
-        const union = { ...existing };
-        for (const [from, targets] of Object.entries(transitions)) {
-          const prior = union[from] ?? [];
-          union[from] = [.../* @__PURE__ */ new Set([...prior, ...targets])];
-        }
-        target.set(field, union);
-      }
-    }
-  }
-  return merged;
-}
-function blueprintBaseName(name) {
-  return parseSpecName(name).version ? name.slice(0, name.lastIndexOf("_V_")) : name;
-}
-async function carriesBlueprint(rootDir, name, url) {
-  if (typeof url === "string" && url !== "" && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
-    const local = (0, import_node_path21.isAbsolute)(url) ? url : (0, import_node_path21.join)(rootDir, url);
-    if (isInsideRoot(rootDir, local) && (0, import_node_fs11.existsSync)(local)) return true;
-  }
-  const full = String(name ?? "");
-  if (!full) return true;
-  return await resolveBlueprintPackage(rootDir, full) !== null || await resolveBlueprintPackage(rootDir, blueprintBaseName(full)) !== null;
-}
+// iNNfo/packages/nn-core/src/changeset/engine/apply/versions.ts
 function parseVersion(v) {
   const m = v.trim().match(/^V?_?(\d+)[-.](\d+)[-.](\d+)$/i);
   if (!m) return null;
@@ -50059,26 +49836,339 @@ function computeNewVersion(current, args) {
   }
   return { version: formatVersion(parts) };
 }
-async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
-  const results = [];
-  const entries = await (0, import_promises15.readdir)(dir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      const lowerDir = entry.name.toLowerCase();
-      if (entry.name.startsWith(".") || ignore.has(lowerDir) || lowerDir === "changes" || lowerDir === "archive")
-        continue;
-      const sub = await findAllWorkspaceModelFiles((0, import_node_path21.join)(dir, entry.name), ignore, rootDir);
-      results.push(...sub);
-    } else if (entry.isFile() && isNNName(entry.name) && entry.name.toLowerCase() !== "index.md" && !entry.name.endsWith("_changes_NN.md")) {
-      const filePath = (0, import_node_path21.join)(dir, entry.name);
-      const relPath = (0, import_node_path21.relative)(rootDir, filePath).split("\\").join("/");
-      if (isExcludedPath(relPath) || relPath.startsWith("changes/") || relPath.includes("/archive/") || relPath.startsWith("archive/"))
-        continue;
-      results.push(filePath);
+var init_versions = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/versions.ts"() {
+    "use strict";
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/add-model-checks.ts
+function blueprintBaseName(name) {
+  return parseSpecName(name).version ? name.slice(0, name.lastIndexOf("_V_")) : name;
+}
+async function carriesBlueprint(rootDir, name, url) {
+  if (typeof url === "string" && url !== "" && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+    const local = (0, import_node_path20.isAbsolute)(url) ? url : (0, import_node_path20.join)(rootDir, url);
+    if (isInsideRoot(rootDir, local) && (0, import_node_fs11.existsSync)(local)) return true;
+  }
+  const full = String(name ?? "");
+  if (!full) return true;
+  return await resolveBlueprintPackage(rootDir, full) !== null || await resolveBlueprintPackage(rootDir, blueprintBaseName(full)) !== null;
+}
+async function checkAddModelIds(ctx) {
+  const { csDoc, rejectProposal, addModelIndex } = ctx;
+  const idAliases = modelIdAliases(csDoc.changes);
+  for (const change of csDoc.changes) change.target = canonicalizeTarget(change.target, idAliases);
+  for (const [index, change] of csDoc.changes.entries()) {
+    if (change.op !== "add_model") continue;
+    const key = change.target.toLowerCase();
+    const hierarchical = typeof change.concept === "string" && change.concept.trim() !== "";
+    if (!isSafeRelativeId(change.target) || (hierarchical ? change.target.includes("\\") : /[\\/]/.test(change.target))) {
+      return rejectProposal(
+        "ADD_MODEL_INVALID_TARGET",
+        change.target,
+        `change "${change.id}" has an unsafe model id "${change.target}"`,
+        change.id
+      );
+    }
+    if (addModelIndex.has(key)) {
+      return rejectProposal(
+        "ADD_MODEL_DUPLICATE",
+        change.target,
+        `more than one add_model change targets "${change.target}"`,
+        change.id
+      );
+    }
+    addModelIndex.set(key, index);
+  }
+}
+async function hydrateBlueprints(ctx) {
+  const { rootDir, dryRun, csDoc, rejectPhase1, hydratedBlueprints } = ctx;
+  const toHydrate = /* @__PURE__ */ new Set();
+  for (const change of csDoc.changes) {
+    if (change.op !== "add_model") continue;
+    const name = blueprintBaseName(String(change.blueprint_name ?? ""));
+    if (!SIMPLE_BLUEPRINT_NAME.test(name) || toHydrate.has(name)) continue;
+    if (!await carriesBlueprint(rootDir, change.blueprint_name, change.blueprint_url)) {
+      toHydrate.add(name);
     }
   }
-  return results;
+  if (toHydrate.size > 0) {
+    const missing = await findUninstalledBlueprints([...toHydrate]);
+    if (missing.length > 0) {
+      return rejectPhase1(
+        "BLUEPRINT_NOT_INSTALLED",
+        missing.map((m) => m.name).join(", "),
+        `the domaiNN does not carry bluepriNNt(s) ${missing.map((m) => `"${m.name}"`).join(", ")} and the global store does not hold them; nothing was written. Install them with:
+` + missing.map((m) => `  ${m.installCommand}`).join("\n")
+      );
+    }
+    if (!dryRun) {
+      for (const name of toHydrate) {
+        try {
+          const hydrated = await hydrateBlueprint(rootDir, name);
+          hydratedBlueprints.push({ name, version: hydrated.version ?? "" });
+        } catch (err) {
+          const code = err.code;
+          return rejectPhase1(
+            typeof code === "string" ? code : "BLUEPRINT_HYDRATION_FAILED",
+            name,
+            `could not hydrate bluepriNNt "${name}": ${err.message}`
+          );
+        }
+      }
+    }
+  }
 }
+async function planAddModels(ctx) {
+  const {
+    rootDir,
+    csDoc,
+    rejectPhase1,
+    rejectProposal,
+    addModelIndex,
+    addModelPlans,
+    plannedConcepts,
+    nodeIndex
+  } = ctx;
+  for (const [index, change] of csDoc.changes.entries()) {
+    if (change.op !== "add_model") continue;
+    const concept = typeof change.concept === "string" ? change.concept.trim() : "";
+    if (!concept) continue;
+    const blueprintName = String(change.blueprint_name ?? "");
+    const blueprintUrl = String(change.blueprint_url ?? "");
+    const declared2 = await loadDeclarations(rootDir, { name: blueprintName, url: blueprintUrl });
+    const declaredStorage = declared2 ? [...declared2].find(([name]) => name.toLowerCase() === concept.toLowerCase())?.[1] : void 0;
+    const { index: domainIndex } = await nodeIndex();
+    const placed = declared2 && declaredStorage?.mode === "distributed" ? placementFor(declared2, concept, change.target, blueprintName) : domainIndex.placementFor(concept, change.target, blueprintName);
+    if (!("folder" in placed)) {
+      if (!declared2) {
+        return rejectPhase1(
+          "BLUEPRINT_UNRESOLVED",
+          change.target,
+          `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"`
+        );
+      }
+      if (!declaredStorage) {
+        return rejectProposal(
+          "ADD_MODEL_INVALID_TARGET",
+          change.target,
+          `change "${change.id}": bluepriNNt "${blueprintName}" declares no concept "${concept}"`,
+          change.id
+        );
+      }
+      return rejectProposal(
+        "ADD_MODEL_INVALID_TARGET",
+        change.target,
+        `change "${change.id}": ${placed.message}`,
+        change.id
+      );
+    }
+    if (placed.folder === "kNNowledge/") continue;
+    const filePath = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
+    if (!isInsideRoot(rootDir, filePath)) {
+      return rejectProposal(
+        "ADD_MODEL_INVALID_TARGET",
+        change.target,
+        `model id "${change.target}" resolves outside the domain`,
+        change.id
+      );
+    }
+    const segments = change.target.split("/");
+    const slug = segments[segments.length - 1];
+    const containerId = segments.slice(0, -1).join("/");
+    if (containerId) {
+      const containerConcept = declaredStorage?.container;
+      const createdAt = addModelIndex.get(containerId.toLowerCase());
+      const holderConcept = plannedConcepts.get(containerId.toLowerCase());
+      const holder = createdAt === void 0 ? domainIndex.byId(containerId) : void 0;
+      if (createdAt !== void 0 && createdAt > index) {
+        return rejectProposal(
+          "ADD_MODEL_ORDER",
+          change.target,
+          `change "${change.id}" targets container "${containerId}" before the add_model change that creates it`,
+          change.id
+        );
+      }
+      const holderIsContainer = holderConcept !== void 0 ? containerConcept === void 0 || holderConcept.toLowerCase() === containerConcept.toLowerCase() : holder?.storage.kind === "instance" && (containerConcept === void 0 || holder.storage.concept.toLowerCase() === containerConcept.toLowerCase());
+      if (!holderIsContainer) {
+        const expected = containerConcept ? `an instance of ${containerConcept}` : "an instance model";
+        return rejectProposal(
+          "CONTAINER_MISSING",
+          change.target,
+          `change "${change.id}": container "${containerId}" is not ${expected}; create the container model first`,
+          change.id
+        );
+      }
+    }
+    const basis = declared2 ? instanceBasisOf(concept, declared2) : { kind: "instance" };
+    addModelPlans.set(change.id, {
+      folder: placed.folder,
+      file: placed.file,
+      path: filePath,
+      root: {
+        concept,
+        slug,
+        ...change.name ? { name: change.name } : {},
+        ...basis.kind === "registry" ? { scope: basis.scope } : {}
+      }
+    });
+    plannedConcepts.set(change.target.toLowerCase(), concept);
+  }
+}
+var import_node_fs11, import_node_path20, SIMPLE_BLUEPRINT_NAME;
+var init_add_model_checks = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/add-model-checks.ts"() {
+    "use strict";
+    import_node_fs11 = require("node:fs");
+    import_node_path20 = require("node:path");
+    init_index();
+    init_spec();
+    init_resolver();
+    init_domain_index();
+    init_model_id();
+    init_path_guard2();
+    SIMPLE_BLUEPRINT_NAME = /^[\w.-]+$/;
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/non-mutating.ts
+var NON_MUTATING_OPS, isNonMutating;
+var init_non_mutating = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/non-mutating.ts"() {
+    "use strict";
+    NON_MUTATING_OPS = /* @__PURE__ */ new Set(["comment", "review_gate", "accept_warnings"]);
+    isNonMutating = (op) => NON_MUTATING_OPS.has(op);
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/add-model-existence.ts
+async function checkAddModelTargets(ctx) {
+  const { rootDir, csDoc, rejectPhase1, existingAddModelIds, blockedChanges, addModelPlans } = ctx;
+  let needsKnowledgeDir = false;
+  for (const change of csDoc.changes) {
+    if (change.op !== "add_model") continue;
+    const key = change.target.toLowerCase();
+    const plan = addModelPlans.get(change.id);
+    let exists = false;
+    try {
+      exists = Boolean(await findKnowledgeFile(rootDir, change.target));
+    } catch (err) {
+      if (err instanceof ModelIdError) exists = true;
+      else throw err;
+    }
+    if (!exists && plan) {
+      exists = await (0, import_promises14.stat)(plan.path).then(
+        (s) => s.isFile(),
+        () => false
+      );
+    }
+    if (exists) {
+      existingAddModelIds.add(key);
+      blockedChanges.set(change.id, {
+        code: "MODEL_EXISTS",
+        message: `MODEL_EXISTS: model "${change.target}" already exists; add_model never overwrites or repairs a model`
+      });
+      for (const other of csDoc.changes) {
+        if (other.id === change.id || isNonMutating(other.op) || other.op === "produce_artifact" || other.op === "move_source")
+          continue;
+        if (parseTargetAddress(other.target).modelSlug.toLowerCase() !== key) continue;
+        blockedChanges.set(other.id, {
+          code: "DEPENDS_ON_CONFLICTED_CHANGE",
+          message: `DEPENDS_ON_CONFLICTED_CHANGE: change "${other.id}" depends on add_model change "${change.id}", which conflicted`
+        });
+      }
+    } else if (!plan) {
+      needsKnowledgeDir = true;
+    }
+  }
+  if (needsKnowledgeDir) {
+    const kDir = await (0, import_promises14.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
+    if (!kDir || !kDir.isDirectory()) {
+      return rejectPhase1(
+        "DOMAIN_LAYOUT_INVALID",
+        "kNNowledge",
+        "the domain has no kNNowledge/ directory to create models in"
+      );
+    }
+  }
+}
+var import_promises14, import_node_path21;
+var init_add_model_existence = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/add-model-existence.ts"() {
+    "use strict";
+    import_promises14 = require("node:fs/promises");
+    import_node_path21 = require("node:path");
+    init_spec();
+    init_change_args();
+    init_non_mutating();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/artifact-checks.ts
+async function artifactAlreadyRecorded(rootDir, rel) {
+  for (const { name, doc } of readChangesDir((0, import_node_path22.join)(rootDir, "changes"), isNNName)) {
+    if (doc === null) continue;
+    const changeset = changesetLikeOf(`changes/${name}`, doc);
+    for (const change of doc.changes) {
+      if (change.op !== "produce_artifact" || resolveChangeFacts(change, changeset).status !== "applied")
+        continue;
+      if (change.target.replace(/\\/g, "/") === rel) return true;
+    }
+  }
+  return false;
+}
+async function checkArtifacts(ctx) {
+  const { rootDir, csDoc, rejectPhase1, rejectProposal, blockedChanges } = ctx;
+  for (const change of csDoc.changes) {
+    if (change.op !== "produce_artifact") continue;
+    const rel = change.target.replace(/\\/g, "/");
+    const segments = rel.split("/");
+    if (!isSafeRelativeId(rel) || (0, import_node_path22.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path22.join)(rootDir, rel))) {
+      return rejectProposal(
+        "ARTIFACT_INVALID_PATH",
+        rel,
+        `change "${change.id}" targets an unsafe artifact path "${change.target}"`,
+        change.id
+      );
+    }
+    const fileName = segments[segments.length - 1] ?? "";
+    if (isChangesetPath(rel) || isSidecarName(fileName) || /(^|\/)kNNowledge\//i.test(rel)) {
+      return rejectProposal(
+        "ARTIFACT_INVALID_PATH",
+        rel,
+        `change "${change.id}" targets "${rel}", which is a model, changeset or sidecar, not an artifact`,
+        change.id
+      );
+    }
+    const artifactProblem = await artifactTargetProblem(rootDir, rel);
+    if (artifactProblem) {
+      return rejectPhase1(
+        artifactProblem.code,
+        rel,
+        `change "${change.id}": ${artifactProblem.message}`
+      );
+    }
+    if (await artifactAlreadyRecorded(rootDir, rel)) {
+      blockedChanges.set(change.id, {
+        code: "ARTIFACT_ALREADY_RECORDED",
+        message: `ARTIFACT_ALREADY_RECORDED: "${rel}" already has an applied produce_artifact change`
+      });
+    }
+  }
+}
+var import_node_path22;
+var init_artifact_checks = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/artifact-checks.ts"() {
+    "use strict";
+    import_node_path22 = require("node:path");
+    init_index();
+    init_produce_artifact();
+    init_path_guard2();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/immutability.ts
 function normativeChangeLines(text2) {
   const out = [];
   let inBlock = false;
@@ -50106,6 +50196,619 @@ function altersNormativeLines(input, writeBack) {
   if (before.length !== after.length) return true;
   return before.some((line, i) => line !== after[i]);
 }
+var ANNOTATION_LINE_RE;
+var init_immutability = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/immutability.ts"() {
+    "use strict";
+    init_index();
+    ANNOTATION_LINE_RE = new RegExp(
+      `^(${["status", "resolution", "applied_at", "batch", ...EXECUTION_FACT_KEYS].join("|")})::`
+    );
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/set-fields.ts
+async function expandSetFields2(ctx) {
+  const { csDoc, parentOf: parentOf2, setFieldsParts } = ctx;
+  ctx.recordedChanges = csDoc.changes;
+  csDoc.changes = csDoc.changes.flatMap((change) => {
+    if (change.op !== "set_fields") return [change];
+    const subs = setFieldsEntries(change).map((entry) => {
+      const id = `${change.id}&${entry.field}`;
+      parentOf2.set(id, change.id);
+      return {
+        id,
+        op: "update_field",
+        target: `${change.target}&${entry.field}`,
+        to: entry.to,
+        ...entry.from !== void 0 ? { from: entry.from } : {},
+        ...change.base_hash !== void 0 ? { base_hash: change.base_hash } : {},
+        ...change.concept !== void 0 ? { concept: change.concept } : {},
+        ...change.author !== void 0 ? { author: change.author } : {},
+        evidence: change.evidence
+      };
+    });
+    setFieldsParts.set(
+      change.id,
+      subs.map((sub) => sub.id)
+    );
+    return subs;
+  });
+}
+function recordedDocument(ctx) {
+  const { csDoc, recordedChanges, setFieldsParts } = ctx;
+  const current = new Map(csDoc.changes.map((c) => [c.id, c]));
+  const changes = recordedChanges.map((recorded) => {
+    const subIds = setFieldsParts.get(recorded.id);
+    if (!subIds) return current.get(recorded.id) ?? recorded;
+    const subs = subIds.map((id) => current.get(id)).filter((c) => c !== void 0);
+    const folded = { ...recorded };
+    for (const key of [
+      "status",
+      "resolution",
+      "resolved_target",
+      "evidence_sha256",
+      "applied_at",
+      "batch"
+    ]) {
+      delete folded[key];
+    }
+    const failed2 = subs.find((c) => c.status !== void 0 && c.status !== "applied");
+    const first = subs[0];
+    if (failed2) {
+      folded.status = failed2.status;
+      if (failed2.resolution !== void 0) folded.resolution = failed2.resolution;
+    } else if (first?.status === "applied") {
+      folded.status = "applied";
+      folded.resolution = first.resolution;
+      const unit = first.resolved_target;
+      if (unit) folded.resolved_target = unit.slice(0, unit.lastIndexOf("&"));
+      if (first.evidence_sha256) folded.evidence_sha256 = first.evidence_sha256;
+    }
+    if (first?.applied_at !== void 0) folded.applied_at = first.applied_at;
+    if (first?.batch !== void 0) folded.batch = first.batch;
+    return folded;
+  });
+  return { ...csDoc, changes };
+}
+var init_set_fields = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/set-fields.ts"() {
+    "use strict";
+    init_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/conflicts.ts
+async function resolveConflicts(ctx) {
+  const {
+    dryRun,
+    resolvedChangesetPath,
+    changesetStem,
+    relChangesetPath,
+    rawChangeset,
+    csDoc,
+    writeBack,
+    recordedIdOf,
+    cleanSubset,
+    conflictedSubset,
+    conflictDiagnostics
+  } = ctx;
+  const actionableClean = cleanSubset.filter((c) => !isNonMutating(c.op));
+  if (actionableClean.length === 0 && conflictedSubset.length > 0) {
+    for (const change of csDoc.changes) {
+      if (isNonMutating(change.op)) continue;
+      change.status = "conflict";
+      const diag = conflictDiagnostics.get(change.id);
+      change.resolution = diag ? diag.message : change.resolution || "Precondition failed";
+    }
+    csDoc.frontmatter.status = "conflict";
+    csDoc.frontmatter.applied_at = (/* @__PURE__ */ new Date()).toISOString();
+    csDoc.frontmatter.batch = changesetStem;
+    const serializedCs = writeBack(recordedDocument(ctx));
+    if (altersNormativeLines(rawChangeset, serializedCs)) {
+      return {
+        success: false,
+        changesetPath: relChangesetPath,
+        status: "rejected",
+        models: {},
+        appliedCount: 0,
+        errors: [
+          {
+            path: relChangesetPath,
+            message: "PROPOSAL_IMMUTABILITY_VIOLATION: the write-back would alter a normative line of a change block",
+            code: "PROPOSAL_IMMUTABILITY_VIOLATION"
+          }
+        ]
+      };
+    }
+    if (!dryRun) await (0, import_promises15.writeFile)(resolvedChangesetPath, serializedCs, "utf-8");
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      changeset: relChangesetPath,
+      status: "conflict",
+      models: {},
+      appliedCount: 0,
+      conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
+      errors: Array.from(conflictDiagnostics.values()).map((d) => ({
+        path: relChangesetPath,
+        message: d.message,
+        code: d.code
+      }))
+    };
+  }
+  for (const change of conflictedSubset) {
+    change.status = "conflict";
+    const diag = conflictDiagnostics.get(change.id);
+    change.resolution = diag ? diag.message : change.resolution || "Precondition failed";
+  }
+}
+var import_promises15;
+var init_conflicts2 = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/conflicts.ts"() {
+    "use strict";
+    import_promises15 = require("node:fs/promises");
+    init_non_mutating();
+    init_immutability();
+    init_set_fields();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/context.ts
+function createApplyContext(input) {
+  const { rootDir, dryRun, resolvedChangesetPath, relChangesetPath, rawChangeset, csDoc } = input;
+  const recordedTargets = new Map(csDoc.changes.map((c) => [c.id, c.target]));
+  const writeBack = (doc) => serializeChangeset(compactExecutionFacts(doc, recordedTargets));
+  const parentOf2 = /* @__PURE__ */ new Map();
+  const recordedIdOf = (id) => parentOf2.get(id) ?? id;
+  const recordRejection = async (errors, changeId, warnings, persist = true) => {
+    const reason = errors.map((e) => e.code && !e.message.startsWith(e.code) ? `${e.code}: ${e.message}` : e.message).join("; ");
+    try {
+      if (!persist || dryRun) throw new Error("not persisted");
+      const fresh = parseChangeset(rawChangeset);
+      fresh.frontmatter.status = "rejected";
+      fresh.frontmatter.resolution = reason;
+      fresh.frontmatter.proposal_sha = csDoc.frontmatter.proposal_sha;
+      const recordedId = changeId ? recordedIdOf(changeId) : void 0;
+      const target = recordedId ? fresh.changes.find((c) => c.id === recordedId) : void 0;
+      if (target) {
+        target.status = "rejected";
+        target.resolution = reason;
+      }
+      const text2 = writeBack(fresh);
+      if (!altersNormativeLines(rawChangeset, text2)) {
+        await (0, import_promises16.writeFile)(resolvedChangesetPath, text2, "utf-8");
+      }
+    } catch (err) {
+      if (persist && !dryRun)
+        console.warn(
+          `[apply-change] Could not persist the rejection of ${relChangesetPath}: ${err}`
+        );
+    }
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      changeset: relChangesetPath,
+      status: "rejected",
+      models: {},
+      appliedCount: 0,
+      errors,
+      ...warnings ? { warnings } : {}
+    };
+  };
+  const rejectPhase1 = (code, path4, message) => ({
+    success: false,
+    changesetPath: relChangesetPath,
+    status: "rejected",
+    models: {},
+    appliedCount: 0,
+    errors: [{ path: path4, message: `${code}: ${message}`, code }]
+  });
+  const rejectProposal = (code, path4, message, changeId) => recordRejection([{ path: path4, message: `${code}: ${message}`, code }], changeId);
+  let nodeIndexCache = null;
+  const nodeIndex = async () => nodeIndexCache ??= await buildNodeDomainIndex(rootDir);
+  return {
+    ...input,
+    changesDir: (0, import_node_path23.join)(rootDir, "changes"),
+    recordedTargets,
+    writeBack,
+    parentOf: parentOf2,
+    recordedIdOf,
+    recordRejection,
+    rejectPhase1,
+    rejectProposal,
+    citedModelFiles: /* @__PURE__ */ new Map(),
+    addModelIndex: /* @__PURE__ */ new Map(),
+    existingAddModelIds: /* @__PURE__ */ new Set(),
+    blockedChanges: /* @__PURE__ */ new Map(),
+    hydratedBlueprints: [],
+    addModelPlans: /* @__PURE__ */ new Map(),
+    plannedConcepts: /* @__PURE__ */ new Map(),
+    nodeIndex,
+    extractPlans: /* @__PURE__ */ new Map(),
+    sourceMovePlans: /* @__PURE__ */ new Map(),
+    movePlans: /* @__PURE__ */ new Map(),
+    removePlans: /* @__PURE__ */ new Map(),
+    recordedChanges: [],
+    setFieldsParts: /* @__PURE__ */ new Map(),
+    loadedModels: /* @__PURE__ */ new Map(),
+    workspaceModels: /* @__PURE__ */ new Map(),
+    loadedModelAsts: /* @__PURE__ */ new Map(),
+    slugResolution: resolveBatchSlugs([], /* @__PURE__ */ new Map()),
+    matrixCascades: /* @__PURE__ */ new Map(),
+    cleanSubset: [],
+    conflictedSubset: [],
+    conflictDiagnostics: /* @__PURE__ */ new Map(),
+    modelsTransitionMap: {},
+    removalLeftovers: []
+  };
+}
+var import_promises16, import_node_path23;
+var init_context = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/context.ts"() {
+    "use strict";
+    import_promises16 = require("node:fs/promises");
+    import_node_path23 = require("node:path");
+    init_index();
+    init_domain_index();
+    init_immutability();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/delete-impact.ts
+async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
+  const results = [];
+  const entries = await (0, import_promises17.readdir)(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      const lowerDir = entry.name.toLowerCase();
+      if (entry.name.startsWith(".") || ignore.has(lowerDir) || lowerDir === "changes" || lowerDir === "archive")
+        continue;
+      const sub = await findAllWorkspaceModelFiles((0, import_node_path24.join)(dir, entry.name), ignore, rootDir);
+      results.push(...sub);
+    } else if (entry.isFile() && isNNName(entry.name) && entry.name.toLowerCase() !== "index.md" && !entry.name.endsWith("_changes_NN.md")) {
+      const filePath = (0, import_node_path24.join)(dir, entry.name);
+      const relPath = (0, import_node_path24.relative)(rootDir, filePath).split("\\").join("/");
+      if (isExcludedPath(relPath) || relPath.startsWith("changes/") || relPath.includes("/archive/") || relPath.startsWith("archive/"))
+        continue;
+      results.push(filePath);
+    }
+  }
+  return results;
+}
+async function collectWorkspaceModels(ctx) {
+  const { rootDir, csDoc, blockedChanges, loadedModels } = ctx;
+  const workspaceModels = /* @__PURE__ */ new Map();
+  for (const [, v] of loadedModels) {
+    workspaceModels.set(v.modelSlug, v.model);
+    if (v.model.frontmatter.knowledge_slug) {
+      workspaceModels.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.model);
+    }
+  }
+  if (csDoc.changes.some((c) => c.op === "remove_element")) {
+    const allFiles = await findAllWorkspaceModelFiles(rootDir, DEFAULT_WORKSPACE_IGNORE, rootDir);
+    const unreadableCandidates = [];
+    for (const f of allFiles) {
+      const fStem = displayStem((0, import_node_path24.basename)(f)).toLowerCase();
+      if (workspaceModels.has(fStem)) continue;
+      try {
+        const m = await loadKnowledge(f);
+        workspaceModels.set(fStem, m);
+        if (m.frontmatter.knowledge_slug) {
+          workspaceModels.set(m.frontmatter.knowledge_slug.toLowerCase(), m);
+        }
+      } catch (err) {
+        unreadableCandidates.push({
+          path: (0, import_node_path24.relative)(rootDir, f).split("\\").join("/"),
+          detail: err instanceof Error ? err.message : String(err)
+        });
+      }
+    }
+    if (unreadableCandidates.length > 0) {
+      const named = unreadableCandidates.map((c) => `"${c.path}" (${c.detail})`).join(", ");
+      const candidate = unreadableCandidates.length === 1 ? "a discovered candidate" : "discovered candidates";
+      for (const change of csDoc.changes) {
+        if (change.op !== "remove_element" || blockedChanges.has(change.id)) continue;
+        blockedChanges.set(change.id, {
+          code: "DELETE_IMPACT_INCOMPLETE",
+          message: `DELETE_IMPACT_INCOMPLETE: the incoming references to "${change.target}" could not be scanned because ${candidate} could not be read: ${named}. The remove_element was not applied`
+        });
+      }
+    }
+  }
+  ctx.workspaceModels = workspaceModels;
+}
+var import_promises17, import_node_path24;
+var init_delete_impact = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/delete-impact.ts"() {
+    "use strict";
+    import_promises17 = require("node:fs/promises");
+    import_node_path24 = require("node:path");
+    init_index();
+    init_knowledge_io();
+    init_validate();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/evidence.ts
+async function verifyEvidence(ctx) {
+  const { rootDir, resolvedChangesetPath, csDoc, recordRejection, citedModelFiles } = ctx;
+  const citationResolver = createFsSourceResolver(rootDir, {
+    // A recorded move is the register: evidence that still spells the previous path of
+    // a moved source resolves at the current one (move-source-relink).
+    moves: loadSourceMoves(rootDir)
+  });
+  let citationIndex = null;
+  for (const change of csDoc.changes) {
+    if (change.op === "review_gate") continue;
+    if (!change.evidence) {
+      return recordRejection(
+        [
+          {
+            path: `changes.${change.id}.evidence`,
+            message: `EVIDENCE_REQUIRED: change "${change.id}" carries no evidence`,
+            code: "EVIDENCE_REQUIRED"
+          }
+        ],
+        change.id,
+        void 0,
+        false
+      );
+    }
+    if (change.evidence === "decision" || change.evidence === "unknown") continue;
+    let evidenceItems;
+    try {
+      evidenceItems = splitEvidence(change.evidence);
+    } catch (err) {
+      return recordRejection(
+        [
+          {
+            path: `changes.${change.id}.evidence`,
+            message: err instanceof Error ? err.message : String(err),
+            code: "EVIDENCE_KEYWORD_IN_LIST"
+          }
+        ],
+        change.id,
+        void 0,
+        false
+      );
+    }
+    for (const item of evidenceItems) {
+      if (item === "decision" || item === "unknown") continue;
+      const ref = parseCitation(item);
+      if (ref?.kind === "model") {
+        citationIndex ??= await buildNodeDomainIndex(rootDir);
+        const cited = await resolveModelCitation(citationIndex, ref.filePath, ref.slug);
+        if (!cited.ok) {
+          return recordRejection(
+            [
+              {
+                path: `changes.${change.id}.evidence`,
+                message: `${cited.code}: change "${change.id}" cites "${item}", ${cited.detail}`,
+                code: cited.code
+              }
+            ],
+            change.id,
+            void 0,
+            false
+          );
+        }
+        citedModelFiles.set(item, cited.path);
+        continue;
+      }
+      const resolved = resolveCitation(item, "evidence", citationResolver, resolvedChangesetPath);
+      if (!resolved.exists || resolved.error === "UNKNOWN_ANCHOR" || resolved.error === "MALFORMED") {
+        return recordRejection(
+          [
+            {
+              path: `changes.${change.id}.evidence`,
+              message: `CITATION_UNRESOLVED: change "${change.id}" cites "${item}" which does not resolve (${resolved.error ?? "NOT_FOUND"})`,
+              code: "CITATION_UNRESOLVED"
+            }
+          ],
+          change.id,
+          void 0,
+          false
+        );
+      }
+    }
+  }
+}
+var init_evidence2 = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/evidence.ts"() {
+    "use strict";
+    init_index();
+    init_domain_index();
+    init_model_citation();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/extract-plans.ts
+async function planExtractions(ctx) {
+  const {
+    rootDir,
+    csDoc,
+    rejectPhase1,
+    rejectProposal,
+    blockedChanges,
+    plannedConcepts,
+    nodeIndex,
+    extractPlans
+  } = ctx;
+  const extractsBySource = /* @__PURE__ */ new Map();
+  for (const change of csDoc.changes) {
+    if (change.op !== "extract_instance") continue;
+    const key = parseTargetAddress(change.target).modelSlug.toLowerCase();
+    const group = extractsBySource.get(key);
+    if (group) group.add(change.id);
+    else extractsBySource.set(key, /* @__PURE__ */ new Set([change.id]));
+  }
+  for (const change of csDoc.changes) {
+    if (change.op !== "extract_instance") continue;
+    const blueprintName = String(change.blueprint_name ?? "");
+    const blueprintUrl = String(change.blueprint_url ?? "");
+    const toId = String(change.to ?? "").trim();
+    const { modelSlug: sourceId, parts, error } = parseTargetAddress(change.target);
+    const slug = (parts[0] ?? "").trim();
+    if (error || !sourceId || !slug || slug.includes("&") || !isSafeRelativeId(sourceId) || !isSafeRelativeId(toId)) {
+      return rejectProposal(
+        "EXTRACT_INVALID_TARGET",
+        change.target,
+        `change "${change.id}": extract_instance needs a source element address (<compact-id>@<slug>) and a hierarchical "to" id`,
+        change.id
+      );
+    }
+    const { index: domainIndex, pathOf } = await nodeIndex();
+    const source = domainIndex.byId(sourceId);
+    if (!source) {
+      return rejectPhase1(
+        "MODEL_NOT_FOUND",
+        sourceId,
+        `extract_instance source "${sourceId}" does not exist`
+      );
+    }
+    if (source.storage.kind !== "compact") {
+      return rejectProposal(
+        "EXTRACT_REQUIRES_COMPACT",
+        sourceId,
+        `change "${change.id}": "${sourceId}" is an instance model; extract_instance migrates a compact element into an instance model`,
+        change.id
+      );
+    }
+    const sourcePath = pathOf(sourceId);
+    if (!sourcePath) {
+      return rejectPhase1(
+        "MODEL_NOT_FOUND",
+        sourceId,
+        `extract_instance source "${sourceId}" has no file`
+      );
+    }
+    const sourceModel = await loadKnowledge(sourcePath);
+    const subtree = subtreeOf(sourceModel, slug);
+    if (!subtree) {
+      const held = [...sourceModel.elements.entries()].flatMap(([, list]) => list.map((el) => el.slug)).filter((s) => Boolean(s));
+      return rejectProposal(
+        "EXTRACT_ELEMENT_NOT_FOUND",
+        change.target,
+        `change "${change.id}": "${sourceId}" holds no element "${slug}" (slugs: ${held.join(", ") || "none"})`,
+        change.id
+      );
+    }
+    const declared2 = await loadDeclarations(rootDir, { name: blueprintName, url: blueprintUrl });
+    if (!declared2) {
+      return rejectPhase1(
+        "BLUEPRINT_UNRESOLVED",
+        change.target,
+        `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"`
+      );
+    }
+    const declaredStorage = [...declared2].find(
+      ([name]) => name.toLowerCase() === subtree.concept.toLowerCase()
+    )?.[1];
+    const distributed = [...declared2].filter(([, storage]) => storage.mode === "distributed").map(([name]) => name);
+    if (!declaredStorage || declaredStorage.mode !== "distributed") {
+      return rejectProposal(
+        "EXTRACT_NOT_DISTRIBUTED",
+        change.target,
+        `change "${change.id}": "${subtree.concept}" is not a distributed concept of bluepriNNt "${blueprintName}" (distributed: ${distributed.join(", ") || "none"}); only a distributed concept may become its own model`,
+        change.id
+      );
+    }
+    const targetSlug = toId.split("/").pop() ?? "";
+    if (targetSlug.toLowerCase() !== slug.toLowerCase()) {
+      return rejectProposal(
+        "EXTRACT_SLUG_MISMATCH",
+        toId,
+        `change "${change.id}": the extracted element "${slug}" must keep its slug, so "to" must end in "${slug}"`,
+        change.id
+      );
+    }
+    const containerConcept = declaredStorage.container;
+    const containerId = toId.split("/").slice(0, -1).join("/");
+    if (containerConcept && containerId) {
+      const holder = domainIndex.byId(containerId);
+      const planned = plannedConcepts.get(containerId.toLowerCase());
+      const ok = planned !== void 0 ? containerConcept === void 0 || planned.toLowerCase() === containerConcept.toLowerCase() : holder?.storage.kind === "instance" && holder.storage.concept.toLowerCase() === containerConcept.toLowerCase();
+      if (!ok) {
+        return rejectProposal(
+          "CONTAINER_MISSING",
+          toId,
+          `change "${change.id}": container "${containerId}" is not an instance of ${containerConcept}; create the container model first`,
+          change.id
+        );
+      }
+    }
+    const placed = domainIndex.placementFor(subtree.concept, toId, blueprintName);
+    if (!("folder" in placed)) {
+      return rejectProposal(
+        "EXTRACT_INVALID_TARGET",
+        toId,
+        `change "${change.id}": ${placed.message}`,
+        change.id
+      );
+    }
+    const path4 = (0, import_node_path25.join)(rootDir, placed.folder, placed.file);
+    if (!isInsideRoot(rootDir, path4)) {
+      return rejectProposal(
+        "EXTRACT_INVALID_TARGET",
+        toId,
+        `model id "${toId}" resolves outside the domain`,
+        change.id
+      );
+    }
+    const occupiedById = domainIndex.byId(toId) !== void 0 || await (0, import_promises18.stat)(path4).then(
+      (s) => s.isFile(),
+      () => false
+    );
+    const occupiedFolder = await (0, import_promises18.stat)((0, import_node_path25.dirname)(path4)).then(
+      (s) => s.isDirectory(),
+      () => false
+    );
+    if (occupiedById || occupiedFolder) {
+      const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path25.relative)(rootDir, (0, import_node_path25.dirname)(path4)).replace(/\\/g, "/")}/" already exists`;
+      blockedChanges.set(change.id, {
+        code: occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED",
+        message: `${occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED"}: ${where}, so extracting into "${toId}" would write into it; remove the registry copy with remove_element instead`
+      });
+      for (const otherId of extractsBySource.get(sourceId.toLowerCase()) ?? []) {
+        if (otherId === change.id) continue;
+        blockedChanges.set(otherId, {
+          code: "DEPENDS_ON_CONFLICTED_CHANGE",
+          message: `DEPENDS_ON_CONFLICTED_CHANGE: change "${otherId}" extracts from "${sourceId}", whose extraction group conflicted on change "${change.id}"`
+        });
+      }
+      continue;
+    }
+    extractPlans.set(change.id, {
+      changeId: change.id,
+      sourceId,
+      slug,
+      concept: subtree.concept,
+      toId,
+      blueprintName,
+      blueprintUrl,
+      folder: placed.folder,
+      file: placed.file,
+      path: path4
+    });
+    plannedConcepts.set(toId.toLowerCase(), subtree.concept);
+  }
+}
+var import_promises18, import_node_path25;
+var init_extract_plans = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/extract-plans.ts"() {
+    "use strict";
+    import_promises18 = require("node:fs/promises");
+    import_node_path25 = require("node:path");
+    init_index();
+    init_domain_index();
+    init_change_args();
+    init_path_guard2();
+    init_knowledge_io();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/policy.ts
 function writeScopesAt(filePath) {
   const found = findScopeChain(filePath);
   if (!found.ok) {
@@ -50116,6 +50819,549 @@ function writeScopesAt(filePath) {
   if (!loaded.ok) return { ok: false, detail: `${loaded.code}: ${loaded.path}` };
   return { ok: true, scopes: [...loaded.loaded.nodes] };
 }
+async function schemaFor(rootDir, entry) {
+  if (entry.schema === void 0) {
+    try {
+      const { template: schemaBlueprint, resolveInclude: schemaInclude } = await resolveBlueprintForKnowledge(rootDir, entry.model);
+      entry.schema = schemaBlueprint ? resolveBlueprintSchema(schemaBlueprint.rawContent, schemaInclude).schema : null;
+      const blueprintFm = schemaBlueprint?.frontmatter;
+      entry.blueprintWritePolicy = blueprintFm?.[WRITE_POLICY_KEY];
+      if (!schemaBlueprint && declaresBlueprint(entry.model))
+        entry.blueprintUnresolved = "the declared bluepriNNt did not resolve";
+    } catch (err) {
+      entry.schema = null;
+      if (declaresBlueprint(entry.model))
+        entry.blueprintUnresolved = err instanceof Error ? err.message : String(err);
+    }
+  }
+  return entry.schema ?? void 0;
+}
+function writeScopesFor(entry) {
+  if (entry.writeScopes !== void 0) return { ok: true, scopes: entry.writeScopes };
+  const result = writeScopesAt(entry.filePath);
+  if (result.ok) entry.writeScopes = result.scopes;
+  return result;
+}
+async function writePolicyRejection(ctx, args) {
+  const { recordRejection, rejectPhase1 } = ctx;
+  const { change, schema, scopes, modelSlug } = args;
+  if (args.blueprintUnresolved !== void 0) {
+    return rejectPhase1(
+      "WRITE_POLICY_UNRESOLVED",
+      change.target,
+      `change "${change.id}": the bluepriNNt of model "${modelSlug}" could not be resolved (${args.blueprintUnresolved}), so its write policy cannot be resolved`
+    );
+  }
+  if (!scopes.ok) {
+    return rejectPhase1(
+      "WRITE_POLICY_UNRESOLVED",
+      change.target,
+      `change "${change.id}": the domaiNN scope chain of model "${modelSlug}" could not be read (${scopes.detail}), so its write policy cannot be resolved`
+    );
+  }
+  const names = args.concepts.length > 0 ? [...new Set(args.concepts)] : [""];
+  for (const conceptName of names) {
+    const declared2 = conceptName ? schema?.concepts.find((c) => c.name.toLowerCase() === conceptName.toLowerCase()) : void 0;
+    const effective = resolveWritePolicy({
+      blueprint: args.blueprintPolicy,
+      concept: declared2?.writePolicy,
+      scopes: scopes.scopes
+    });
+    const violation = writePolicyViolation(
+      effective.policy,
+      change.op,
+      declared2?.name ?? (conceptName || modelSlug)
+    );
+    if (violation) {
+      return recordRejection(
+        [{ path: change.target, message: violation.message, code: violation.code }],
+        change.id
+      );
+    }
+  }
+  return null;
+}
+var declaresBlueprint;
+var init_policy = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/policy.ts"() {
+    "use strict";
+    init_index();
+    init_knowledge_io();
+    declaresBlueprint = (model) => {
+      const parent = model.frontmatter.parent_spec;
+      return Boolean(parent?.name && parent?.url);
+    };
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/gates.ts
+async function checkGateDeclarations(ctx) {
+  const { rootDir, csDoc, recordRejection, rejectPhase1, loadedModels } = ctx;
+  for (const change of csDoc.changes) {
+    if (change.op !== "review_gate") continue;
+    const { modelSlug } = parseTargetAddress(change.target);
+    const entry = loadedModels.get(modelSlug.toLowerCase());
+    if (!entry) continue;
+    let gates;
+    let resolveFailure = "";
+    try {
+      const { template } = await resolveBlueprintForKnowledge(rootDir, entry.model);
+      if (!template && declaresBlueprint(entry.model))
+        resolveFailure = "the declared bluepriNNt did not resolve";
+      gates = template?.frontmatter?.gates;
+    } catch (err) {
+      resolveFailure = err instanceof Error ? err.message : String(err);
+      gates = void 0;
+    }
+    if (resolveFailure !== "") {
+      const parent = entry.model.frontmatter.parent_spec;
+      const named = [parent?.name, parent?.url].filter(Boolean).join(" from ");
+      return rejectPhase1(
+        "BLUEPRINT_UNRESOLVED",
+        change.target,
+        `change "${change.id}": the bluepriNNt ${named ? `"${named}" ` : ""}of model "${modelSlug}" could not be resolved (${resolveFailure}), so gate "${change.gate}" cannot be checked against its declaration`
+      );
+    }
+    const problems = gateDeclarationProblems(change, gates);
+    if (problems.length > 0) {
+      return recordRejection(
+        problems.map((message) => ({
+          path: change.target,
+          message,
+          code: message.split(":")[0]
+        })),
+        change.id
+      );
+    }
+  }
+}
+var init_gates2 = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/gates.ts"() {
+    "use strict";
+    init_index();
+    init_change_args();
+    init_knowledge_io();
+    init_policy();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/load-models.ts
+async function loadTouchedModels(ctx) {
+  const {
+    rootDir,
+    relChangesetPath,
+    csDoc,
+    recordRejection,
+    rejectPhase1,
+    existingAddModelIds,
+    addModelPlans,
+    nodeIndex,
+    movePlans,
+    loadedModels
+  } = ctx;
+  for (const change of csDoc.changes) {
+    if (change.op === "comment" || change.op === "produce_artifact" || change.op === "move_source")
+      continue;
+    const { modelSlug } = parseTargetAddress(change.target);
+    if (!modelSlug) continue;
+    if (existingAddModelIds.has(modelSlug.toLowerCase())) continue;
+    if (change.op === "accept_warnings") {
+      const canonicalTarget = canonicalUnitModelId(modelSlug).toLowerCase();
+      if (!loadedModels.has(modelSlug.toLowerCase())) {
+        let foundFile = null;
+        try {
+          foundFile = await findKnowledgeFile(rootDir, modelSlug);
+        } catch (err) {
+          if (err instanceof ModelIdError) {
+            return recordRejection(
+              [{ path: change.target, message: err.message, code: err.code }],
+              change.id
+            );
+          }
+          throw err;
+        }
+        if (!foundFile) {
+          const touched = touchedModels(loadChangeLog(rootDir));
+          const inLog = [...touched.keys()].some(
+            (id) => canonicalUnitModelId(id).toLowerCase() === canonicalTarget
+          );
+          if (!inLog) {
+            return rejectPhase1("MODEL_NOT_FOUND", change.target, `Model not found: ${modelSlug}`);
+          }
+        }
+      }
+      continue;
+    }
+    if (change.op === "add_model") {
+      const cleanId = normalizeId(change.target);
+      const plan = addModelPlans.get(change.id);
+      const blueprintName = change.blueprint_name;
+      const blueprintUrl = change.blueprint_url;
+      let resolvedBlueprint = null;
+      let resolveFailure = "";
+      try {
+        resolvedBlueprint = await resolveBlueprintWithCache(rootDir, blueprintUrl, blueprintName);
+      } catch (err) {
+        resolveFailure = err instanceof Error ? err.message : String(err);
+      }
+      if (!resolvedBlueprint?.template) {
+        const detail = resolveFailure ? ` (${resolveFailure})` : "";
+        return rejectPhase1(
+          "BLUEPRINT_UNRESOLVED",
+          change.target,
+          `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"${detail}`
+        );
+      }
+      const composed = resolveBlueprintSchema(
+        resolvedBlueprint.template.rawContent,
+        resolvedBlueprint.resolveInclude
+      );
+      if (composed.errors.length > 0) {
+        const detail = composed.errors.map((e) => `${e.path}: ${e.message}`).join("; ");
+        return rejectPhase1(
+          "BLUEPRINT_INVALID",
+          change.target,
+          `change "${change.id}": bluepriNNt "${blueprintName}" does not compose: ${detail}`
+        );
+      }
+      if (plan?.root) {
+        const rejected = await writePolicyRejection(ctx, {
+          change,
+          concepts: [plan.root.concept],
+          schema: composed.schema,
+          blueprintPolicy: resolvedBlueprint.template.frontmatter?.[WRITE_POLICY_KEY],
+          scopes: writeScopesAt(plan.path),
+          modelSlug: cleanId
+        });
+        if (rejected) return rejected;
+      }
+      const namedConcept = typeof change.concept === "string" && change.concept.trim() ? composed.schema.concepts.find(
+        (c) => c.name.toLowerCase() === String(change.concept).trim().toLowerCase()
+      ) : void 0;
+      const compactConcept = !plan && namedConcept && namedConcept.storage?.mode !== "distributed" ? namedConcept.name : void 0;
+      if (!plan) {
+        const found = fileLocalDiagnostics(
+          {
+            path: `kNNowledge/${cleanId}_NN.md`,
+            frontmatter: {},
+            elements: composed.schema.concepts.filter((c) => c.type !== "text").filter((c) => compactConcept === void 0 || c.name === compactConcept).map((c) => ({ concept: c.name, slug: slugify(`Example ${c.name}`) }))
+          },
+          new Map(
+            composed.schema.concepts.flatMap((c) => c.storage ? [[c.name, c.storage]] : [])
+          )
+        ).find(
+          (d) => d.severity === "error" && (d.code === "MIXED_INSTANCE_MODEL" || d.code === "DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL")
+        );
+        if (found) {
+          const distributed = composed.schema.concepts.filter((c) => c.storage?.mode === "distributed").map((c) => `${c.name} (${c.storage?.placement ?? "no placement"})`);
+          return recordRejection(
+            [
+              {
+                path: change.target,
+                message: `${found.message}; name the concept to instantiate with "concept" so the model is an instance of it (distributed: ${distributed.join(", ")})`,
+                code: found.code
+              }
+            ],
+            void 0,
+            void 0,
+            false
+          );
+        }
+      }
+      const content = scaffoldKnowledgeDocument({
+        id: cleanId,
+        blueprintName,
+        blueprintUrl,
+        title: change.name,
+        knowledgeVersion: change.knowledge_version,
+        schema: composed.schema,
+        blueprintFrontmatter: resolvedBlueprint.template.frontmatter,
+        ...plan?.root ? { root: plan.root } : {},
+        ...compactConcept ? { concept: compactConcept } : {}
+      });
+      const filePath = plan ? plan.path : (0, import_node_path26.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
+      if (!isInsideRoot(rootDir, filePath)) {
+        return rejectPhase1(
+          "ADD_MODEL_INVALID_TARGET",
+          change.target,
+          `model id "${change.target}" resolves outside the domain`
+        );
+      }
+      const created = parseKnowledge(content);
+      const initialVersion = String(created.frontmatter.knowledge_version ?? "V_0-1-0");
+      loadedModels.set(modelSlug.toLowerCase(), {
+        modelSlug,
+        filePath,
+        model: created,
+        baseVersion: initialVersion,
+        nextVersion: initialVersion,
+        mutated: true,
+        created: true,
+        schema: composed.schema
+      });
+      continue;
+    }
+    if (!loadedModels.has(modelSlug.toLowerCase())) {
+      let modelFile = null;
+      try {
+        modelFile = await findKnowledgeFile(rootDir, modelSlug);
+      } catch (err) {
+        if (err instanceof ModelIdError) {
+          return {
+            success: false,
+            changesetPath: relChangesetPath,
+            status: "rejected",
+            models: {},
+            appliedCount: 0,
+            errors: [{ path: change.target, message: err.message }]
+          };
+        }
+        throw err;
+      }
+      if (!modelFile) {
+        const { index: di } = await nodeIndex();
+        const stem = di.models.find((m) => displayStem((0, import_node_path26.basename)(m.path)) === modelSlug);
+        if (stem) {
+          return {
+            success: false,
+            changesetPath: relChangesetPath,
+            status: "rejected",
+            models: {},
+            appliedCount: 0,
+            errors: [
+              {
+                path: change.target,
+                message: `MODEL_ADDRESSED_BY_STEM: "${modelSlug}" is a filename stem, not a model id; address "${stem.id}" instead`,
+                code: "MODEL_ADDRESSED_BY_STEM"
+              }
+            ]
+          };
+        }
+        const last = modelSlug.split("/").pop();
+        const candidates = di.models.filter((m) => m.id !== modelSlug && m.id.split("/").pop() === last).map((m) => m.id);
+        const hint = candidates.length > 0 ? `; no model has that id (candidates: ${candidates.join(", ")})` : "";
+        return {
+          success: false,
+          changesetPath: relChangesetPath,
+          status: "rejected",
+          models: {},
+          appliedCount: 0,
+          errors: [{ path: change.target, message: `Model not found: ${modelSlug}${hint}` }]
+        };
+      }
+      const model = await loadKnowledge(modelFile);
+      const parentName = model.frontmatter.parent_spec?.name;
+      const baseVersion = String(
+        model.frontmatter.knowledge_version ?? model.frontmatter.blueprint_version ?? "V_0-1-0"
+      );
+      const nextVer = computeNewVersion(baseVersion, { bump: "patch" });
+      const nextVersion = nextVer ? nextVer.version : "V_0-1-1";
+      const movePlan = [...movePlans.values()].find((plan) => plan.fromId === modelSlug);
+      let movedBody = false;
+      if (movePlan) {
+        const oldSlug = movePlan.fromId.split("/").pop() ?? "";
+        const newSlug = movePlan.toId.split("/").pop() ?? "";
+        if (oldSlug !== newSlug) {
+          const rootElements = model.elements.get(movePlan.concept) ?? [];
+          for (const element of rootElements) {
+            if (element.slug !== oldSlug) continue;
+            element.slug = newSlug;
+            element.slugExplicit = true;
+            movedBody = true;
+          }
+          const documentSlug = model.frontmatter.knowledge_slug;
+          if (typeof documentSlug === "string" && documentSlug === oldSlug) {
+            model.frontmatter.knowledge_slug = newSlug;
+            movedBody = true;
+          }
+        }
+      }
+      loadedModels.set(modelSlug.toLowerCase(), {
+        modelSlug,
+        filePath: modelFile,
+        model,
+        baseVersion,
+        nextVersion,
+        mutated: movedBody,
+        created: false,
+        ...movePlan ? { movedTo: movePlan.toId, plannedPath: movePlan.toPath } : {}
+      });
+    }
+  }
+}
+var import_node_path26;
+var init_load_models = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/load-models.ts"() {
+    "use strict";
+    import_node_path26 = require("node:path");
+    init_index();
+    init_spec();
+    init_change_args();
+    init_path_guard2();
+    init_knowledge_io();
+    init_versions();
+    init_policy();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/load.ts
+async function readChangeset(resolvedChangesetPath, relChangesetPath) {
+  let rawChangeset;
+  try {
+    rawChangeset = await (0, import_promises19.readFile)(resolvedChangesetPath, "utf-8");
+  } catch (err) {
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      status: "rejected",
+      models: {},
+      appliedCount: 0,
+      errors: [{ path: relChangesetPath, message: `Failed to read changeset file: ${err}` }]
+    };
+  }
+  let csDoc;
+  try {
+    csDoc = parseChangeset(rawChangeset);
+  } catch (err) {
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      status: "rejected",
+      models: {},
+      appliedCount: 0,
+      errors: [{ path: relChangesetPath, message: `Invalid changeset: ${err}` }]
+    };
+  }
+  return { rawChangeset, csDoc };
+}
+var import_promises19;
+var init_load2 = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/load.ts"() {
+    "use strict";
+    import_promises19 = require("node:fs/promises");
+    init_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/move-plans.ts
+async function planMoves(ctx) {
+  const { rootDir, csDoc, rejectPhase1, rejectProposal, nodeIndex, movePlans } = ctx;
+  for (const change of csDoc.changes) {
+    if (change.op !== "move_model") continue;
+    const fromId = change.target.trim();
+    const toId = String(change.to ?? "").trim();
+    if (!isSafeRelativeId(fromId) || !isSafeRelativeId(toId)) {
+      return rejectProposal(
+        "MOVE_INVALID_TARGET",
+        change.target,
+        `change "${change.id}" carries an unsafe model id`,
+        change.id
+      );
+    }
+    const { index: domainIndex, pathOf } = await nodeIndex();
+    const from = domainIndex.byId(fromId);
+    if (!from) {
+      return rejectPhase1("MODEL_NOT_FOUND", fromId, `move_model target "${fromId}" does not exist`);
+    }
+    const fromStorage = from.storage;
+    if (fromStorage.kind !== "instance") {
+      return rejectProposal(
+        "MOVE_REQUIRES_INSTANCE",
+        fromId,
+        `change "${change.id}": "${fromId}" is a compact model; move_model moves an instance model only`,
+        change.id
+      );
+    }
+    const concept = fromStorage.concept;
+    if (domainIndex.byId(toId)) {
+      return rejectPhase1(
+        "MODEL_EXISTS",
+        toId,
+        `MODEL_EXISTS: moving "${fromId}" to "${toId}" would overwrite the model that already carries that id`
+      );
+    }
+    const fromPath = pathOf(fromId);
+    if (!fromPath) {
+      return rejectPhase1("MODEL_NOT_FOUND", fromId, `move_model target "${fromId}" has no file`);
+    }
+    const oldModel = await loadKnowledge(fromPath);
+    const parent = oldModel.frontmatter.parent_spec;
+    const declarations = parent?.name ? await loadDeclarations(rootDir, { name: parent.name, url: parent.url }) : null;
+    const storage = declarations ? [...declarations].find(([name]) => name.toLowerCase() === concept.toLowerCase())?.[1] : void 0;
+    const containerConcept = storage?.container;
+    const segments = toId.split("/");
+    if (containerConcept) {
+      const holder = segments.length === 2 ? domainIndex.byId(segments[0]) : void 0;
+      if (!holder || holder.storage.kind !== "instance" || holder.storage.concept.toLowerCase() !== containerConcept.toLowerCase()) {
+        return rejectPhase1(
+          "CONTAINER_MISSING",
+          toId,
+          `CONTAINER_MISSING: container "${segments[0] ?? ""}" is not an instance of ${containerConcept}; create the container model first`
+        );
+      }
+    }
+    const blueprintName = parent?.name ?? from.blueprint.name;
+    const placed = domainIndex.placementFor(concept, toId, blueprintName);
+    if (!("folder" in placed)) {
+      return rejectProposal(
+        "MOVE_INVALID_TARGET",
+        toId,
+        `change "${change.id}": ${placed.message}`,
+        change.id
+      );
+    }
+    const toPath = (0, import_node_path27.join)(rootDir, placed.folder, placed.file);
+    if (!isInsideRoot(rootDir, toPath)) {
+      return rejectProposal(
+        "MOVE_INVALID_TARGET",
+        toId,
+        `model id "${toId}" resolves outside the domain`,
+        change.id
+      );
+    }
+    const fromDir = (0, import_node_path27.dirname)(fromPath);
+    const toDir = (0, import_node_path27.dirname)(toPath);
+    if (toDir !== fromDir) {
+      if (await (0, import_promises20.stat)(toDir).then(
+        () => true,
+        () => false
+      )) {
+        return rejectPhase1(
+          "MOVE_DESTINATION_OCCUPIED",
+          toId,
+          `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path27.relative)(rootDir, toDir)}", which already exists`
+        );
+      }
+    } else if (toPath !== fromPath && await (0, import_promises20.stat)(toPath).then(
+      () => true,
+      () => false
+    )) {
+      return rejectPhase1("MODEL_EXISTS", toId, `MODEL_EXISTS: "${toId}" already has a file`);
+    }
+    movePlans.set(change.id, {
+      changeId: change.id,
+      fromId,
+      toId,
+      concept,
+      blueprintName,
+      fromPath,
+      toPath
+    });
+  }
+}
+var import_promises20, import_node_path27;
+var init_move_plans = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/move-plans.ts"() {
+    "use strict";
+    import_promises20 = require("node:fs/promises");
+    import_node_path27 = require("node:path");
+    init_domain_index();
+    init_path_guard2();
+    init_knowledge_io();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/mutate.ts
 function writesOnlyEmptyValues(change, element) {
   const fields = element.fields ?? {};
   if (change.op === "update_field") {
@@ -50164,18 +51410,666 @@ function hasUnfrozenElements(model) {
   }
   return false;
 }
-async function artifactAlreadyRecorded(rootDir, rel) {
-  for (const { name, doc } of readChangesDir((0, import_node_path21.join)(rootDir, "changes"), isNNName)) {
-    if (doc === null) continue;
-    const changeset = changesetLikeOf(`changes/${name}`, doc);
-    for (const change of doc.changes) {
-      if (change.op !== "produce_artifact" || resolveChangeFacts(change, changeset).status !== "applied")
-        continue;
-      if (change.target.replace(/\\/g, "/") === rel) return true;
+async function applyMutations(ctx) {
+  const {
+    rootDir,
+    recordRejection,
+    rejectPhase1,
+    rejectProposal,
+    extractPlans,
+    sourceMovePlans,
+    movePlans,
+    removePlans,
+    loadedModels,
+    slugResolution,
+    matrixCascades,
+    cleanSubset
+  } = ctx;
+  for (const change of cleanSubset) {
+    if (isNonMutating(change.op)) {
+      if (change.op === "review_gate") {
+        change.status = "applied";
+        change.resolution = `Recorded verdict "${String(change.verdict ?? "")}" for gate "${String(change.gate ?? "")}"`;
+      } else if (change.op === "accept_warnings") {
+        change.status = "applied";
+        change.resolution = `Accepted provenance warnings (${(change.codes ?? []).join(", ")}) for "${change.target}"`;
+      }
+      continue;
+    }
+    if (change.op === "produce_artifact") {
+      change.status = "applied";
+      change.resolution = `Recorded artifact ${change.target}`;
+      continue;
+    }
+    if (change.op === "move_source") {
+      const plan = sourceMovePlans.get(change.id);
+      if (!plan) {
+        return rejectPhase1(
+          "MOVE_SOURCE_INVALID_TARGET",
+          change.target,
+          `change "${change.id}" has no move plan`
+        );
+      }
+      change.status = "applied";
+      change.resolution = `Moved source "${plan.from}" to "${plan.to}"`;
+      continue;
+    }
+    const { modelSlug, parts, remainder } = parseTargetAddress(change.target);
+    const entry = loadedModels.get(modelSlug.toLowerCase());
+    if (!entry) continue;
+    if ((writeOperationOf(change.op) !== null || change.op === "close_model") && isModelClosed(entry.model.frontmatter)) {
+      return recordRejection(
+        [
+          {
+            path: change.target,
+            message: `MODEL_CLOSED: model "${entry.modelSlug}" has a closing event; "${change.op}" cannot write to it`,
+            code: "MODEL_CLOSED"
+          }
+        ],
+        change.id
+      );
+    }
+    if (change.op === "move_model" || change.op === "remove_model" || change.op === "extract_instance") {
+      const extracted = change.op === "extract_instance" ? extractPlans.get(change.id)?.concept : void 0;
+      const rejected = await writePolicyRejection(ctx, {
+        change,
+        concepts: change.op === "extract_instance" ? extracted ? [extracted] : [] : conceptsIn(entry.model),
+        schema: await schemaFor(rootDir, entry),
+        blueprintPolicy: entry.blueprintWritePolicy,
+        blueprintUnresolved: entry.blueprintUnresolved,
+        scopes: writeScopesFor(entry),
+        modelSlug: entry.modelSlug
+      });
+      if (rejected) return rejected;
+    }
+    if (change.op === "move_model") {
+      const plan = movePlans.get(change.id);
+      if (!plan) {
+        return rejectPhase1(
+          "MOVE_INVALID_TARGET",
+          change.target,
+          `change "${change.id}" has no move plan`
+        );
+      }
+      change.status = "applied";
+      change.resolution = `Moved model "${plan.fromId}" to "${plan.toId}"`;
+      continue;
+    }
+    if (change.op === "remove_model") {
+      const plan = removePlans.get(change.id);
+      if (!plan) {
+        return rejectPhase1(
+          "REMOVE_INVALID_TARGET",
+          change.target,
+          `change "${change.id}" has no removal plan`
+        );
+      }
+      entry.removed = true;
+      change.status = "applied";
+      change.resolution = `Removed model "${plan.id}"`;
+      continue;
+    }
+    if (change.op === "extract_instance") {
+      const plan = extractPlans.get(change.id);
+      if (!plan) {
+        return rejectPhase1(
+          "EXTRACT_INVALID_TARGET",
+          change.target,
+          `change "${change.id}" has no extract plan`
+        );
+      }
+      const mutRes2 = applyMutation(entry.model, "extract_instance", {
+        elementName: plan.slug,
+        conceptName: plan.concept
+      });
+      const subtree = mutRes2.extracted;
+      if (!mutRes2.success || !subtree) {
+        return recordRejection(
+          (mutRes2.errors ?? [{ path: "", message: `extract_instance "${plan.slug}" failed` }]).map(
+            (e) => ({
+              ...e,
+              code: "MUTATION_FAILED"
+            })
+          ),
+          change.id,
+          mutRes2.warnings
+        );
+      }
+      let extractedBlueprint = null;
+      try {
+        extractedBlueprint = await resolveBlueprintWithCache(
+          rootDir,
+          plan.blueprintUrl,
+          plan.blueprintName
+        );
+      } catch {
+        extractedBlueprint = null;
+      }
+      if (!extractedBlueprint?.template) {
+        return rejectPhase1(
+          "BLUEPRINT_UNRESOLVED",
+          change.to ?? "",
+          `change "${change.id}": bluepriNNt "${plan.blueprintName}" could not be resolved from "${plan.blueprintUrl}"`
+        );
+      }
+      const composed = resolveBlueprintSchema(
+        extractedBlueprint.template.rawContent,
+        extractedBlueprint.resolveInclude
+      );
+      if (composed.errors.length > 0) {
+        return rejectPhase1(
+          "BLUEPRINT_INVALID",
+          change.to ?? "",
+          `change "${change.id}": bluepriNNt "${plan.blueprintName}" does not compose: ${composed.errors.map((e) => `${e.path}: ${e.message}`).join("; ")}`
+        );
+      }
+      const rootNode = subtree.elements[0].node;
+      const content = scaffoldKnowledgeDocument({
+        id: normalizeId(plan.toId),
+        blueprintName: plan.blueprintName,
+        blueprintUrl: plan.blueprintUrl,
+        title: change.name ?? rootNode.name,
+        knowledgeVersion: change.knowledge_version,
+        schema: composed.schema,
+        blueprintFrontmatter: extractedBlueprint.template.frontmatter,
+        root: {
+          concept: plan.concept,
+          slug: plan.slug,
+          ...change.name ? { name: change.name } : { name: rootNode.name }
+        }
+      });
+      const created = parseKnowledge(content);
+      seedExtractedModel(created, subtree);
+      const initialVersion = String(created.frontmatter.knowledge_version ?? "V_0-1-0");
+      entry.mutated = true;
+      loadedModels.set(plan.toId.toLowerCase(), {
+        modelSlug: plan.toId,
+        filePath: plan.path,
+        model: created,
+        baseVersion: initialVersion,
+        nextVersion: initialVersion,
+        mutated: true,
+        created: true,
+        schema: composed.schema
+      });
+      change.status = "applied";
+      change.resolution = `Extracted "${plan.slug}" from "${plan.sourceId}" into "${plan.toId}"`;
+      change.extracted_slugs = [...subtree.slugs];
+      continue;
+    }
+    if (change.op === "bump_version" || change.op === "freeze_slugs" || change.op === "close_model") {
+      const problem = maintenanceChangeProblem(change, entry.model, entry.created);
+      if (problem)
+        return rejectProposal(
+          problem.code,
+          change.target,
+          `change "${change.id}": ${problem.message}`,
+          change.id
+        );
+    }
+    if (change.op === "freeze_slugs" && !hasUnfrozenElements(entry.model)) {
+      change.status = "applied";
+      change.resolution = "Slugs already frozen; nothing to do";
+      continue;
+    }
+    entry.mutated = true;
+    if (change.op === "add_model") {
+      change.status = "applied";
+      change.resolution = `Created model "${change.target}"`;
+      continue;
+    }
+    if (change.op === "bump_version") {
+      const level = change.to;
+      const rank = (l) => l ? BUMP_LEVELS.indexOf(l) + 1 : 0;
+      if (rank(level) > rank(entry.bumpLevel)) entry.bumpLevel = level;
+      change.status = "applied";
+      change.resolution = `Bumped knowledge_version (${level})`;
+      continue;
+    }
+    let renameSchema;
+    if (change.op === "rename_element" || change.op === "add_element" || change.op === "update_field" || change.op === "update_concept_field") {
+      renameSchema = await schemaFor(rootDir, entry);
+      if (!renameSchema && change.op === "add_element") {
+        const spec = entry.model.frontmatter.parent_spec;
+        if (!spec || typeof spec !== "object" || !spec.name) {
+          return rejectPhase1(
+            "MODEL_WITHOUT_BLUEPRINT",
+            change.target,
+            `change "${change.id}": "${entry.modelSlug}" declares no bluepriNNt (its frontmatter has no parent_spec), so an element cannot be added through a changeset; give it frontmatter with parent_spec (name and url of its bluepriNNt), or edit the plain file directly`
+          );
+        }
+        return rejectPhase1(
+          "BLUEPRINT_UNRESOLVED",
+          change.target,
+          `change "${change.id}": the bluepriNNt of model "${entry.modelSlug}" could not be resolved, so the concept cannot be checked`
+        );
+      }
+    }
+    const mutationArgs = mutationArgsForChange(change, entry.model, renameSchema);
+    if (change.op === "add_element" && change.to !== void 0) mutationArgs.to = change.to;
+    if (change.op === "add_element" && slugResolution.mergedSlugs.has(change.id)) {
+      mutationArgs.merge = true;
+    }
+    const writeOperation = writeOperationOf(change.op);
+    if (writeOperation !== null) {
+      const policySchema = renameSchema ?? await schemaFor(rootDir, entry);
+      const elementIdent = String(mutationArgs.elementName ?? "") || parseTargetAddress(change.target).remainder.split("&")[0].trim();
+      const found = findElementInModel(
+        entry.model,
+        String(mutationArgs.conceptName ?? "") || void 0,
+        elementIdent
+      );
+      const conceptName = String(mutationArgs.conceptName ?? "") || found?.concept || "";
+      const fillsEmpty = writeOperation === "update" && found !== null && writesOnlyEmptyValues(change, found.element);
+      const rejected = await writePolicyRejection(ctx, {
+        change: fillsEmpty ? { ...change, op: "add_element" } : change,
+        concepts: conceptName ? [conceptName] : [],
+        schema: policySchema,
+        blueprintPolicy: entry.blueprintWritePolicy,
+        blueprintUnresolved: entry.blueprintUnresolved,
+        scopes: writeScopesFor(entry),
+        modelSlug: entry.modelSlug
+      });
+      if (rejected) return rejected;
+    }
+    const mutRes = applyMutation(entry.model, change.op, mutationArgs, renameSchema);
+    if (!mutRes.success) {
+      return recordRejection(
+        (mutRes.errors ?? []).map((e) => ({ ...e, code: "MUTATION_FAILED" })),
+        change.id,
+        mutRes.warnings
+      );
+    }
+    change.status = "applied";
+    if (change.op === "remove_element") {
+      const cascadedCount = mutRes.cascadedMatrixCells ?? matrixCascades.get(change.id)?.length ?? 0;
+      change.resolution = cascadedCount > 0 ? `Removed element and cascaded ${cascadedCount} matrix cell(s)` : "Removed element successfully";
+    } else if (change.op === "remove_matrix" && mutRes.droppedCells?.length) {
+      change.resolution = `Removed matrix and discarded ${mutRes.droppedCells.length} valued cell(s): ${mutRes.droppedCells.map((c) => `${c.concept || "?"}.${c.element}.${c.column} = ${c.value}`).join("; ")}`;
+    } else {
+      change.resolution = "Applied successfully";
+    }
+    if (change.op === "add_element") {
+      const conceptName = mutationArgs.conceptName || change.concept;
+      if (conceptName) {
+        const list = entry.model.elements.get(conceptName);
+        if (list && list.length > 0) {
+          if (!change.resolved_slug) {
+            const addedEl = list[list.length - 1];
+            if (addedEl.slug) {
+              change.resolved_slug = addedEl.slug;
+            }
+          }
+        }
+      }
     }
   }
-  return false;
 }
+var isEmptyValue;
+var init_mutate2 = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/mutate.ts"() {
+    "use strict";
+    init_index();
+    init_spec();
+    init_change_args();
+    init_non_mutating();
+    init_policy();
+    isEmptyValue = (value) => value === void 0 || value === null || typeof value === "string" && value.trim() === "" || Array.isArray(value) && value.length === 0;
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/partition.ts
+function mergeTransitions(perModel) {
+  const merged = /* @__PURE__ */ new Map();
+  for (const declared2 of perModel.values()) {
+    for (const [concept, fields] of declared2) {
+      let target = merged.get(concept);
+      if (!target) {
+        target = /* @__PURE__ */ new Map();
+        merged.set(concept, target);
+      }
+      for (const [field, transitions] of fields) {
+        const existing = target.get(field);
+        if (!existing) {
+          target.set(field, transitions);
+          continue;
+        }
+        const union = { ...existing };
+        for (const [from, targets] of Object.entries(transitions)) {
+          const prior = union[from] ?? [];
+          union[from] = [.../* @__PURE__ */ new Set([...prior, ...targets])];
+        }
+        target.set(field, union);
+      }
+    }
+  }
+  return merged;
+}
+async function partitionBatch(ctx) {
+  const {
+    rootDir,
+    csDoc,
+    changesDir,
+    blockedChanges,
+    setFieldsParts,
+    loadedModels,
+    workspaceModels
+  } = ctx;
+  const loadedModelAsts = /* @__PURE__ */ new Map();
+  ctx.loadedModelAsts = loadedModelAsts;
+  for (const [, v] of loadedModels) {
+    loadedModelAsts.set(v.modelSlug, v.model);
+    if (v.model.frontmatter.knowledge_slug) {
+      loadedModelAsts.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.model);
+    }
+  }
+  const slugResolution = resolveBatchSlugs(csDoc.changes, loadedModelAsts);
+  ctx.slugResolution = slugResolution;
+  csDoc.changes = slugResolution.changes;
+  const { matrixCascades, referenceConflicts } = evaluateBatchDeleteImpact(
+    csDoc.changes,
+    loadedModelAsts,
+    workspaceModels
+  );
+  ctx.matrixCascades = matrixCascades;
+  const modelBaseVersions = /* @__PURE__ */ new Map();
+  for (const [, v] of loadedModels) {
+    modelBaseVersions.set(v.modelSlug, v.baseVersion);
+    if (v.model.frontmatter.knowledge_slug) {
+      modelBaseVersions.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.baseVersion);
+    }
+  }
+  const declaredTransitionsByModel = /* @__PURE__ */ new Map();
+  for (const [modelKey, entry] of loadedModels) {
+    const schema = await schemaFor(rootDir, entry);
+    if (!schema) continue;
+    declaredTransitionsByModel.set(modelKey, buildDeclaredTransitions(schema.concepts));
+  }
+  const declaredTransitions = mergeTransitions(declaredTransitionsByModel);
+  const partition = await partitionChangeset(
+    csDoc.changes,
+    loadedModelAsts,
+    changesDir,
+    modelBaseVersions,
+    referenceConflicts,
+    blockedChanges,
+    declaredTransitions
+  );
+  const { cleanSubset, conflictedSubset, conflictDiagnostics } = partition;
+  for (const subIds of setFieldsParts.values()) {
+    const failed2 = conflictedSubset.find((c) => subIds.includes(c.id));
+    if (!failed2) continue;
+    const diag = conflictDiagnostics.get(failed2.id);
+    for (let i = cleanSubset.length - 1; i >= 0; i--) {
+      const sibling = cleanSubset[i];
+      if (!subIds.includes(sibling.id)) continue;
+      cleanSubset.splice(i, 1);
+      conflictedSubset.push(sibling);
+      if (diag) conflictDiagnostics.set(sibling.id, diag);
+    }
+  }
+  if (csDoc.frontmatter.atomic !== false) {
+    const atomicPartition = applyAtomicity(
+      {
+        cleanSubset: [...cleanSubset],
+        conflictedSubset: [...conflictedSubset],
+        conflictDiagnostics: new Map(conflictDiagnostics)
+      },
+      csDoc.frontmatter.atomic
+    );
+    cleanSubset.length = 0;
+    cleanSubset.push(...atomicPartition.cleanSubset);
+    conflictedSubset.length = 0;
+    conflictedSubset.push(...atomicPartition.conflictedSubset);
+    conflictDiagnostics.clear();
+    for (const [id, diag] of atomicPartition.conflictDiagnostics) {
+      conflictDiagnostics.set(id, diag);
+    }
+  }
+  ctx.cleanSubset = cleanSubset;
+  ctx.conflictedSubset = conflictedSubset;
+  ctx.conflictDiagnostics = conflictDiagnostics;
+}
+var init_partition = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/partition.ts"() {
+    "use strict";
+    init_index();
+    init_policy();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts
+async function writeAndSync(filePath, data) {
+  const handle = await (0, import_promises21.open)(filePath, "w");
+  try {
+    await handle.writeFile(data, "utf-8");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+async function persistAtomic(stagingPath, livePath) {
+  const MAX_RETRIES = 5;
+  let attempt = 0;
+  while (true) {
+    try {
+      await (0, import_promises21.rename)(stagingPath, livePath);
+      return;
+    } catch (err) {
+      const isLockError = err.code === "EPERM" || err.code === "EBUSY" || err.code === "EACCES";
+      if (isLockError && attempt < MAX_RETRIES) {
+        attempt++;
+        await new Promise((r) => setTimeout(r, attempt * 25));
+        continue;
+      }
+      await (0, import_promises21.rm)(stagingPath, { force: true }).catch(() => {
+      });
+      throw err;
+    }
+  }
+}
+function createPersistenceJournal(loadedModels) {
+  const originalModelsBackup = /* @__PURE__ */ new Map();
+  const persistedFiles = /* @__PURE__ */ new Set();
+  const createdDirectories = [];
+  const performedMoves = [];
+  const performedSourceMoves = [];
+  const ensureDirectory = async (dir) => {
+    const missing = [];
+    let current = dir;
+    for (; ; ) {
+      const present = await (0, import_promises21.stat)(current).then(
+        (s) => s.isDirectory(),
+        () => false
+      );
+      if (present) break;
+      missing.push(current);
+      const parent = (0, import_node_path28.dirname)(current);
+      if (parent === current) break;
+      current = parent;
+    }
+    for (const path4 of missing.reverse()) {
+      await (0, import_promises21.mkdir)(path4);
+      createdDirectories.push(path4);
+    }
+  };
+  const backupOriginals = async () => {
+    for (const [, entry] of loadedModels) {
+      if ((entry.mutated || entry.removed) && !entry.created) {
+        try {
+          const content = await (0, import_promises21.readFile)(entry.filePath, "utf-8");
+          originalModelsBackup.set(entry.filePath, content);
+        } catch (err) {
+          if (err?.code === "ENOENT") continue;
+          throw new Error(
+            `[apply-change] cannot read the rollback backup of "${entry.filePath}" (${err}); nothing was written`
+          );
+        }
+      }
+    }
+  };
+  const rollback = async () => {
+    for (const move of [...performedMoves].reverse()) {
+      const oldDir = (0, import_node_path28.dirname)(move.fromPath);
+      const newDir = (0, import_node_path28.dirname)(move.toPath);
+      try {
+        if (oldDir !== newDir) await (0, import_promises21.rename)(newDir, oldDir);
+        const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path28.join)(oldDir, (0, import_node_path28.basename)(move.toPath));
+        if (movedFile !== move.fromPath) await (0, import_promises21.rename)(movedFile, move.fromPath);
+      } catch (rollbackErr) {
+        console.warn(
+          `[apply-change] Failed to reverse the move of "${move.fromPath}": ${rollbackErr}`
+        );
+      }
+    }
+    for (const move of [...performedSourceMoves].reverse()) {
+      try {
+        await (0, import_promises21.rename)(move.toPath, move.fromPath);
+      } catch (rollbackErr) {
+        console.warn(
+          `[apply-change] Failed to reverse the source move of "${move.fromPath}": ${rollbackErr}`
+        );
+      }
+    }
+    for (const [, entry] of loadedModels) {
+      if (!entry.created) continue;
+      const stem = displayStem((0, import_node_path28.basename)(entry.filePath));
+      await (0, import_promises21.rm)(entry.filePath, { force: true }).catch(() => {
+      });
+      await (0, import_promises21.rm)((0, import_node_path28.join)((0, import_node_path28.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
+      });
+    }
+    for (const [filePath, originalText] of originalModelsBackup) {
+      if (!persistedFiles.has(filePath)) continue;
+      try {
+        const stem = displayStem((0, import_node_path28.basename)(filePath));
+        const stagingPath = (0, import_node_path28.join)((0, import_node_path28.dirname)(filePath), `${stem}.rollback.tmp`);
+        await writeAndSync(stagingPath, originalText);
+        await persistAtomic(stagingPath, filePath);
+      } catch (rollbackErr) {
+        console.warn(`[apply-change] Failed to rollback model "${filePath}": ${rollbackErr}`);
+      }
+    }
+    for (const [, entry] of loadedModels) {
+      for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
+        if (!filePath) continue;
+        const stem = displayStem((0, import_node_path28.basename)(filePath));
+        await (0, import_promises21.rm)((0, import_node_path28.join)((0, import_node_path28.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
+        });
+        await (0, import_promises21.rm)((0, import_node_path28.join)((0, import_node_path28.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
+        });
+      }
+    }
+    for (const path4 of [...createdDirectories].sort((a, b) => b.length - a.length)) {
+      await (0, import_promises21.rmdir)(path4).catch(() => {
+      });
+    }
+  };
+  return {
+    backupOriginals,
+    ensureDirectory,
+    recordMove: (move) => void performedMoves.push(move),
+    recordSourceMove: (move) => void performedSourceMoves.push(move),
+    markPersisted: (filePath) => void persistedFiles.add(filePath),
+    rollback
+  };
+}
+var import_promises21, import_node_path28;
+var init_apply_change_persistence = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts"() {
+    "use strict";
+    import_promises21 = require("node:fs/promises");
+    import_node_path28 = require("node:path");
+    init_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/provenance-accept.ts
+async function buildProvenanceSnapshot(ctx) {
+  const { rootDir, relChangesetPath, csDoc, changesDir } = ctx;
+  const appliedAcceptWarnings = csDoc.changes.filter(
+    (c) => c.status === "applied" && c.op === "accept_warnings"
+  );
+  let provenanceSnapshot;
+  if (appliedAcceptWarnings.length > 0) {
+    const priorChangesets = [];
+    const normCurrent = relChangesetPath.replace(/\\/g, "/");
+    for (const { name, doc } of readChangesDir(changesDir, isNNName)) {
+      if (doc === null) continue;
+      const rel = `changes/${name}`;
+      if (rel === normCurrent) continue;
+      priorChangesets.push(changesetLikeOf(rel, doc));
+    }
+    const currentOthers = csDoc.changes.filter((c) => c.op !== "accept_warnings");
+    if (currentOthers.length > 0) {
+      priorChangesets.push(changesetLikeOf(normCurrent, { ...csDoc, changes: currentOthers }));
+    }
+    const combinedLog = buildChangeLogFromChangesets(priorChangesets);
+    const models = await collectProvenanceModels(rootDir, combinedLog);
+    const shaResolver = (refPath) => {
+      const abs = (0, import_node_path29.join)(rootDir, refPath);
+      if (!isInsideRoot(rootDir, abs)) return void 0;
+      try {
+        return (0, import_node_crypto6.createHash)("sha256").update((0, import_node_fs12.readFileSync)(abs)).digest("hex");
+      } catch {
+        return void 0;
+      }
+    };
+    const provReport = checkProvenance(combinedLog, models, {
+      includeArchived: true,
+      sha256: shaResolver
+    });
+    provenanceSnapshot = {
+      log: combinedLog,
+      diagnostics: [...provReport.diagnostics, ...provReport.acknowledged]
+    };
+  }
+  return provenanceSnapshot;
+}
+function stampProvenanceAccepted(ctx, change, provenanceSnapshot, appliedAt) {
+  const { csDoc } = ctx;
+  const rawCanonical = canonicalUnitModelId(change.target);
+  const currentModel = provenanceSnapshot.log.successorOf(rawCanonical) ?? rawCanonical;
+  const counts = {};
+  const scopedIds = change.change_ids && change.change_ids.length > 0 ? new Set(change.change_ids) : null;
+  for (const code of change.codes ?? []) {
+    let matched = 0;
+    for (const d of provenanceSnapshot.diagnostics) {
+      if (d.code !== code) continue;
+      const unit = d.unit ?? "";
+      const at = unit.indexOf("@");
+      const diagModelRaw = at === -1 ? unit ? canonicalUnitModelId(unit) : "" : canonicalUnitModelId(unit.slice(0, at));
+      const diagModel = diagModelRaw ? provenanceSnapshot.log.successorOf(diagModelRaw) ?? diagModelRaw : "";
+      const matchesModel = diagModel !== "" ? diagModel.toLowerCase() === currentModel.toLowerCase() : d.message.includes(`"${currentModel}"`);
+      if (!matchesModel) continue;
+      if (scopedIds && (!d.changeId || !scopedIds.has(d.changeId))) continue;
+      matched++;
+    }
+    counts[code] = matched;
+  }
+  const fact = {
+    model: currentModel,
+    codes: counts,
+    reviewer: (typeof csDoc.frontmatter.reviewer === "string" ? csDoc.frontmatter.reviewer.trim() : "") || change.author || csDoc.frontmatter.author || "unknown",
+    accepted_at: appliedAt,
+    ...change.change_ids && change.change_ids.length > 0 ? { change_ids: [...change.change_ids] } : {}
+  };
+  change.provenance_accepted = fact;
+}
+var import_node_fs12, import_node_crypto6, import_node_path29;
+var init_provenance_accept = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/provenance-accept.ts"() {
+    "use strict";
+    import_node_fs12 = require("node:fs");
+    import_node_crypto6 = require("node:crypto");
+    import_node_path29 = require("node:path");
+    init_index();
+    init_path_guard2();
+    init_provenance_models();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/execution-facts.ts
 function elementByLabel(model, label) {
   const wanted = String(label ?? "").trim();
   if (!wanted) return void 0;
@@ -50253,8 +52147,8 @@ async function evidenceShas(rootDir, evidence, modelFiles = /* @__PURE__ */ new 
     if (!modelFile && (!isSafeRelativeId(filePath) || !isInsideRoot(rootDir, filePath)))
       return void 0;
     try {
-      const bytes = await (0, import_promises15.readFile)(modelFile ?? (0, import_node_path21.join)(rootDir, filePath));
-      shas.push((0, import_node_crypto6.createHash)("sha256").update(bytes).digest("hex"));
+      const bytes = await (0, import_promises22.readFile)(modelFile ?? (0, import_node_path30.join)(rootDir, filePath));
+      shas.push((0, import_node_crypto7.createHash)("sha256").update(bytes).digest("hex"));
     } catch {
       return void 0;
     }
@@ -50274,9 +52168,941 @@ async function latestAppliedAt(changesDir) {
   }
   return latest;
 }
+async function stampExecutionFacts(ctx, appliedAt) {
+  const { rootDir, csDoc, citedModelFiles, loadedModels } = ctx;
+  const evidenceMap = {};
+  const producedArtifacts = [];
+  const provenanceSnapshot = await buildProvenanceSnapshot(ctx);
+  for (const change of csDoc.changes) {
+    delete change.applied_at;
+    delete change.batch;
+    if (change.status !== "applied") {
+      delete change.resolved_target;
+      delete change.evidence_sha256;
+      delete change.artifact_sha256;
+      delete change.provenance_accepted;
+      continue;
+    }
+    if (change.op === "accept_warnings" && provenanceSnapshot) {
+      stampProvenanceAccepted(ctx, change, provenanceSnapshot, appliedAt);
+    }
+    const { modelSlug } = parseTargetAddress(change.target);
+    if (change.op === "produce_artifact") {
+      const artifactRel = resolvedTarget.artifact(change.target);
+      change.resolved_target = artifactRel;
+      try {
+        const bytes = await (0, import_promises22.readFile)((0, import_node_path30.join)(rootDir, artifactRel));
+        const sha256 = (0, import_node_crypto7.createHash)("sha256").update(bytes).digest("hex");
+        change.artifact_sha256 = sha256;
+        producedArtifacts.push({ path: artifactRel, sha256 });
+      } catch {
+        delete change.artifact_sha256;
+      }
+    }
+    const entry = loadedModels.get(modelSlug.toLowerCase());
+    if (entry) {
+      const target = resolvedTargetForChange(
+        change,
+        entry.model,
+        canonicalUnitModelId(entry.modelSlug || modelSlug)
+      );
+      if (target) change.resolved_target = target;
+      else delete change.resolved_target;
+    }
+    const shas = await evidenceShas(rootDir, change.evidence, citedModelFiles);
+    if (shas) {
+      change.evidence_sha256 = shas;
+      evidencePaths(change.evidence)?.forEach((path4, i) => {
+        evidenceMap[path4] ??= shas[i];
+      });
+    } else delete change.evidence_sha256;
+  }
+  if (Object.keys(evidenceMap).length > 0) csDoc.frontmatter.evidence_sha256 = evidenceMap;
+  else delete csDoc.frontmatter.evidence_sha256;
+  return producedArtifacts;
+}
+var import_promises22, import_node_crypto7, import_node_path30;
+var init_execution_facts2 = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/execution-facts.ts"() {
+    "use strict";
+    import_promises22 = require("node:fs/promises");
+    import_node_crypto7 = require("node:crypto");
+    import_node_path30 = require("node:path");
+    init_index();
+    init_change_args();
+    init_path_guard2();
+    init_provenance_accept();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/record.ts
+async function recordApply(ctx) {
+  const {
+    resolvedChangesetPath,
+    relChangesetPath,
+    csDoc,
+    changesDir,
+    writeBack,
+    recordedIdOf,
+    hydratedBlueprints,
+    recordedChanges,
+    loadedModels,
+    cleanSubset,
+    conflictedSubset,
+    conflictDiagnostics,
+    modelsTransitionMap,
+    removalLeftovers
+  } = ctx;
+  const createdModelIds = Array.from(loadedModels.values()).filter((entry) => entry.created).map((entry) => entry.modelSlug);
+  const removedModelIds = Array.from(loadedModels.values()).filter((entry) => entry.removed).map((entry) => entry.modelSlug);
+  const totalActionable = recordedChanges.filter((c) => !isNonMutating(c.op)).length;
+  const cleanAppliedCount = new Set(
+    cleanSubset.filter((c) => !isNonMutating(c.op)).map((c) => recordedIdOf(c.id))
+  ).size;
+  const overallStatus = cleanAppliedCount === totalActionable ? "applied" : "partially_applied";
+  const conflictedChangeIds = [...new Set(conflictedSubset.map((c) => recordedIdOf(c.id)))];
+  const conflictErrors = conflictedChangeIds.map((id) => {
+    const diag = conflictDiagnostics.get(id) ?? [...conflictDiagnostics.entries()].find(([key]) => recordedIdOf(key) === id)?.[1];
+    const change = csDoc.changes.find((c) => recordedIdOf(c.id) === id && c.status === "conflict");
+    return {
+      path: change?.target ?? id,
+      code: diag?.code,
+      message: diag?.message ?? change?.resolution ?? "CONFLICT: the change was dropped"
+    };
+  });
+  const batchId = displayStem((0, import_node_path31.basename)(resolvedChangesetPath));
+  csDoc.frontmatter.status = overallStatus;
+  csDoc.frontmatter.models = modelsTransitionMap;
+  const latest = await latestAppliedAt(changesDir);
+  const nowMs = Date.now();
+  const latestMs = latest ? Date.parse(latest) : Number.NaN;
+  const appliedAt = Number.isFinite(latestMs) && latestMs >= nowMs ? new Date(latestMs + 1).toISOString() : new Date(nowMs).toISOString();
+  csDoc.frontmatter.applied_at = appliedAt;
+  csDoc.frontmatter.batch = batchId;
+  const producedArtifacts = await stampExecutionFacts(ctx, appliedAt);
+  const serializedCs = writeBack(recordedDocument(ctx));
+  try {
+    const csStaging = (0, import_node_path31.join)((0, import_node_path31.dirname)(resolvedChangesetPath), `${(0, import_node_path31.basename)(resolvedChangesetPath)}.tmp`);
+    await writeAndSync(csStaging, serializedCs);
+    await persistAtomic(csStaging, resolvedChangesetPath);
+  } catch (err) {
+    await ctx.journal.rollback();
+    throw err;
+  }
+  const recordedVerdicts = new Set(
+    cleanSubset.filter((c) => c.op === "review_gate").map((c) => recordedIdOf(c.id))
+  ).size;
+  const acceptedWarnings = new Set(
+    cleanSubset.filter((c) => c.op === "accept_warnings").map((c) => recordedIdOf(c.id))
+  ).size;
+  return {
+    success: true,
+    changesetPath: relChangesetPath,
+    changeset: relChangesetPath,
+    status: overallStatus,
+    models: modelsTransitionMap,
+    appliedCount: cleanAppliedCount,
+    conflictedCount: conflictedChangeIds.length,
+    ...recordedVerdicts > 0 ? { recordedVerdicts } : {},
+    ...acceptedWarnings > 0 ? { acceptedWarnings } : {},
+    ...producedArtifacts.length > 0 ? { producedArtifacts } : {},
+    // A partial apply must not read as a clean success: every dropped change is
+    // named here, with the conflict code that dropped it. `appliedCount` alone
+    // is not a report of loss.
+    ...conflictErrors.length > 0 ? { errors: conflictErrors } : {},
+    model: loadedModels.size === 1 ? loadedModels.values().next().value?.model : void 0,
+    newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : void 0,
+    ...createdModelIds.length > 0 ? { createdModels: createdModelIds } : {},
+    ...hydratedBlueprints.length > 0 ? { hydratedBlueprints } : {},
+    ...removedModelIds.length > 0 ? { removedModels: removedModelIds } : {},
+    ...removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}
+  };
+}
+var import_node_path31;
+var init_record = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/record.ts"() {
+    "use strict";
+    import_node_path31 = require("node:path");
+    init_index();
+    init_apply_change_persistence();
+    init_non_mutating();
+    init_set_fields();
+    init_execution_facts2();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/referrers.ts
+async function checkReferrers(ctx) {
+  const { rootDir, rejectPhase1, movePlans, removePlans, cleanSubset } = ctx;
+  if (movePlans.size > 0) {
+    const retargets = /* @__PURE__ */ new Map();
+    for (const change of cleanSubset) {
+      if (change.op !== "update_field" || change.to === void 0) continue;
+      retargets.set(change.target, change.to);
+    }
+    for (const plan of movePlans.values()) {
+      const dangling = await findDanglingReferrers(
+        rootDir,
+        { fromId: plan.fromId, toId: plan.toId, fromPath: plan.fromPath },
+        retargets
+      );
+      if (dangling.length === 0) continue;
+      return rejectPhase1(
+        "MOVE_LEAVES_DANGLING_REFERENCES",
+        plan.fromId,
+        `MOVE_LEAVES_DANGLING_REFERENCES: moving "${plan.fromId}" to "${plan.toId}" leaves ${dangling.length} reference(s) pointing at the old id (${dangling.map((d) => d.unit).join(", ")}); add one update_field per reference to this changeset`
+      );
+    }
+  }
+  if (removePlans.size > 0) {
+    const retargets = /* @__PURE__ */ new Map();
+    for (const change of cleanSubset) {
+      if (change.op !== "update_field" || change.to === void 0) continue;
+      retargets.set(change.target, change.to);
+    }
+    for (const plan of removePlans.values()) {
+      const dangling = await findDanglingReferrersForRemoval(
+        rootDir,
+        { id: plan.id, path: plan.path },
+        retargets
+      );
+      if (dangling.length === 0) continue;
+      return rejectPhase1(
+        "REMOVE_LEAVES_DANGLING_REFERENCES",
+        plan.id,
+        `REMOVE_LEAVES_DANGLING_REFERENCES: removing "${plan.id}" leaves ${dangling.length} reference(s) addressing it (${dangling.map((d) => d.unit).join(", ")}); retarget or clear each with an update_field in this changeset`
+      );
+    }
+  }
+}
+var init_referrers = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/referrers.ts"() {
+    "use strict";
+    init_move_referrers();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/remove-plans.ts
+async function planRemovals(ctx) {
+  const { rootDir, csDoc, rejectPhase1, rejectProposal, nodeIndex, removePlans } = ctx;
+  for (const change of csDoc.changes) {
+    if (change.op !== "remove_model") continue;
+    const id = change.target.trim();
+    if (!isSafeRelativeId(id)) {
+      return rejectProposal(
+        "REMOVE_INVALID_TARGET",
+        change.target,
+        `change "${change.id}" carries an unsafe model id`,
+        change.id
+      );
+    }
+    const { index: domainIndex, pathOf } = await nodeIndex();
+    const target = domainIndex.byId(id);
+    if (!target) {
+      return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" does not exist`);
+    }
+    if (target.storage.kind !== "instance") {
+      return rejectProposal(
+        "REMOVE_REQUIRES_INSTANCE",
+        id,
+        `change "${change.id}": "${id}" is a compact model; remove_model removes an instance model only`,
+        change.id
+      );
+    }
+    const path4 = pathOf(id);
+    if (!path4) {
+      return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" has no file`);
+    }
+    const folder = (0, import_node_path32.resolve)(rootDir, (0, import_node_path32.dirname)(target.path));
+    const children = domainIndex.models.filter((m) => {
+      if (m.id === id) return false;
+      return isInsideRoot(folder, (0, import_node_path32.resolve)(rootDir, m.path));
+    }).map((m) => m.id);
+    if (children.length > 0) {
+      return rejectProposal(
+        "REMOVE_MODEL_HAS_DESCENDANTS",
+        id,
+        `change "${change.id}": "${id}" still holds ${children.length} model(s) in its folder (${children.join(", ")}); remove them first`,
+        change.id
+      );
+    }
+    removePlans.set(change.id, { changeId: change.id, id, path: path4 });
+  }
+}
+var import_node_path32;
+var init_remove_plans = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/remove-plans.ts"() {
+    "use strict";
+    import_node_path32 = require("node:path");
+    init_path_guard2();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/replay.ts
+async function checkReplay(ctx) {
+  const { rootDir, relChangesetPath, csDoc } = ctx;
+  if (csDoc.frontmatter.status === "applied" || csDoc.frontmatter.status === "partially_applied") {
+    const recordedModels = csDoc.frontmatter.models ?? {};
+    let allMatch = Object.keys(recordedModels).length > 0;
+    for (const [modelSlug, transition] of Object.entries(recordedModels)) {
+      let modelFile = null;
+      try {
+        modelFile = await findKnowledgeFile(rootDir, modelSlug);
+      } catch {
+        allMatch = false;
+        break;
+      }
+      if (!modelFile) {
+        allMatch = false;
+        break;
+      }
+      try {
+        const liveRaw = await (0, import_promises23.readFile)(modelFile, "utf-8");
+        const liveModel = parseKnowledge(liveRaw);
+        const liveVersion = String(
+          liveModel.frontmatter.knowledge_version ?? liveModel.frontmatter.blueprint_version ?? ""
+        );
+        if (liveVersion !== transition.result_version) {
+          allMatch = false;
+          break;
+        }
+      } catch {
+        allMatch = false;
+        break;
+      }
+    }
+    const csStatus = csDoc.frontmatter.status;
+    if (allMatch) {
+      return {
+        success: true,
+        changesetPath: relChangesetPath,
+        status: csStatus,
+        models: recordedModels,
+        appliedCount: 0,
+        conflictedCount: csDoc.changes.filter((c) => c.status === "conflict").length,
+        warnings: [
+          {
+            path: "",
+            message: "Idempotent replay: changeset already applied with matching model versions"
+          }
+        ]
+      };
+    } else {
+      return {
+        success: true,
+        changesetPath: relChangesetPath,
+        status: csStatus,
+        models: recordedModels,
+        appliedCount: 0,
+        conflictedCount: csDoc.changes.filter((c) => c.status === "conflict").length,
+        warnings: [{ path: "", message: "Changeset already applied; no mutations performed" }]
+      };
+    }
+  }
+}
+var import_promises23;
+var init_replay = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/replay.ts"() {
+    "use strict";
+    import_promises23 = require("node:fs/promises");
+    init_index();
+    init_spec();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/sha-check.ts
+async function checkProposalSha(ctx) {
+  const { relChangesetPath, csDoc } = ctx;
+  const wasRejected = csDoc.frontmatter.status === "rejected";
+  if (wasRejected) {
+    csDoc.frontmatter.status = "proposed";
+    delete csDoc.frontmatter.resolution;
+    for (const c of csDoc.changes) {
+      if (c.status === "rejected") {
+        delete c.status;
+        delete c.resolution;
+      }
+    }
+    csDoc.frontmatter.proposal_sha = computeProposalSha(csDoc.changes, csDoc.frontmatter);
+  }
+  if (!csDoc.frontmatter.proposal_sha) {
+    csDoc.frontmatter.proposal_sha = computeProposalSha(csDoc.changes, csDoc.frontmatter);
+  }
+  if (!verifyProposalSha(csDoc)) {
+    if (csDoc.frontmatter.status === "conflict") {
+      csDoc.frontmatter.proposal_sha = computeProposalSha(csDoc.changes, csDoc.frontmatter);
+    } else {
+      return {
+        success: false,
+        changesetPath: relChangesetPath,
+        status: "conflict",
+        models: {},
+        appliedCount: 0,
+        errors: [
+          {
+            path: "frontmatter.proposal_sha",
+            message: "PROPOSAL_TAMPERED: proposal_sha does not match canonical proposed changes. The changeset was edited after validation \xE2\u20AC\u201D review the annotated resolutions and re-submit as a new proposal (or clear frontmatter.proposal_sha so it is re-sealed at intake).",
+            code: "PROPOSAL_TAMPERED"
+          }
+        ]
+      };
+    }
+  }
+}
+var init_sha_check = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/sha-check.ts"() {
+    "use strict";
+    init_index();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/shape-checks.ts
+async function checkChangeShapes(ctx) {
+  const { csDoc, rejectProposal, addModelIndex } = ctx;
+  for (const [index, change] of csDoc.changes.entries()) {
+    if (isNonMutating(change.op) || change.op === "add_model" || change.op === "produce_artifact" || change.op === "move_source")
+      continue;
+    const targetModel = parseTargetAddress(change.target).modelSlug;
+    const createdAt = addModelIndex.get(targetModel.toLowerCase());
+    if (createdAt !== void 0 && createdAt > index) {
+      return rejectProposal(
+        "ADD_MODEL_ORDER",
+        change.target,
+        `change "${change.id}" targets model "${targetModel}" before the add_model change that creates it`,
+        change.id
+      );
+    }
+  }
+  for (const change of csDoc.changes) {
+    if (change.seed !== void 0) {
+      return rejectProposal(
+        "INVALID_OPERATION",
+        change.target,
+        `change "${change.id}": seed is a retired argument; columns and rows are derived from the axis concepts' elements`,
+        change.id
+      );
+    }
+  }
+  for (const change of csDoc.changes) {
+    if (change.fields !== void 0) {
+      return rejectProposal(
+        "INVALID_OPERATION",
+        change.target,
+        `change "${change.id}": fields is not a change key; an add_element carries its initial fields in "to" (a JSON object of field -> value), an existing element takes one set_fields change for the fields that share one evidence, or one update_field change per field whose evidence differs`,
+        change.id
+      );
+    }
+  }
+  for (const change of csDoc.changes) {
+    if (change.op !== "update_field") continue;
+    const field = change.target.split("&")[1] ?? "";
+    if (field.trim().toLowerCase() === "description") {
+      return rejectProposal(
+        "USE_UPDATE_ELEMENT_TEXT",
+        change.target,
+        `change "${change.id}": the element prose is not a field; use update_element_text on the bare element target`,
+        change.id
+      );
+    }
+  }
+  for (const change of csDoc.changes) {
+    const problem = setFieldsProblems(change)[0] ?? addElementFieldsProblems(change)[0];
+    if (problem) {
+      return rejectProposal(
+        problem.code,
+        change.target,
+        `change "${change.id}": ${problem.message}`,
+        change.id
+      );
+    }
+  }
+  for (const change of csDoc.changes) {
+    const problem = elementSlugProblems(change)[0];
+    if (problem) return rejectProposal(problem.code, change.target, problem.message, change.id);
+  }
+}
+var init_shape_checks = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/shape-checks.ts"() {
+    "use strict";
+    init_index();
+    init_change_args();
+    init_non_mutating();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/source-moves.ts
+async function planSourceMoves(ctx) {
+  const { rootDir, csDoc, rejectProposal, blockedChanges, sourceMovePlans } = ctx;
+  for (const change of csDoc.changes) {
+    if (change.op !== "move_source") continue;
+    const problem = moveSourceProblems(change)[0];
+    if (problem !== void 0) {
+      return rejectProposal("MOVE_SOURCE_INVALID_TARGET", change.target, problem, change.id);
+    }
+    const from = change.target.trim();
+    const to = String(change.to ?? "").trim();
+    const fromPath = (0, import_node_path33.join)(rootDir, from);
+    const toPath = (0, import_node_path33.join)(rootDir, to);
+    if (!isInsideRoot(rootDir, fromPath) || !isInsideRoot(rootDir, toPath)) {
+      return rejectProposal(
+        "MOVE_SOURCE_INVALID_TARGET",
+        change.target,
+        `change "${change.id}" moves a path outside the domain`,
+        change.id
+      );
+    }
+    const clash = [...sourceMovePlans.values()].find((plan) => plan.from === from || plan.to === to);
+    if (clash) {
+      return rejectProposal(
+        "MOVE_SOURCE_DUPLICATE",
+        change.target,
+        `change "${change.id}" moves "${from}" to "${to}", which change "${clash.changeId}" already moves`,
+        change.id
+      );
+    }
+    const source = await (0, import_promises24.stat)(fromPath).then(
+      (s) => s.isFile(),
+      () => false
+    );
+    if (!source) {
+      blockedChanges.set(change.id, {
+        code: "MOVE_SOURCE_MISSING_FILE",
+        message: `MOVE_SOURCE_MISSING_FILE: "${from}" has no file on disk, so no move from it is recorded; a typo cannot manufacture a move`
+      });
+      continue;
+    }
+    const occupied = await (0, import_promises24.stat)(toPath).then(
+      () => true,
+      () => false
+    );
+    if (occupied) {
+      blockedChanges.set(change.id, {
+        code: "MOVE_SOURCE_DESTINATION_EXISTS",
+        message: `MOVE_SOURCE_DESTINATION_EXISTS: "${to}" already exists; a move never overwrites a file`
+      });
+      continue;
+    }
+    sourceMovePlans.set(change.id, { changeId: change.id, from, to, fromPath, toPath });
+  }
+}
+var import_promises24, import_node_path33;
+var init_source_moves = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/source-moves.ts"() {
+    "use strict";
+    import_promises24 = require("node:fs/promises");
+    import_node_path33 = require("node:path");
+    init_index();
+    init_path_guard2();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/validate-models.ts
+async function bumpVersions(ctx) {
+  const { recordRejection, loadedModels } = ctx;
+  for (const [, entry] of loadedModels) {
+    if (entry.mutated && !entry.created) {
+      if (entry.bumpLevel) {
+        const requested = computeNewVersion(entry.baseVersion, { bump: entry.bumpLevel });
+        if (!requested) {
+          return recordRejection([
+            {
+              path: entry.modelSlug,
+              code: "INVALID_VERSION",
+              message: `INVALID_VERSION: cannot bump "${entry.baseVersion}" of model "${entry.modelSlug}" by ${entry.bumpLevel}`
+            }
+          ]);
+        }
+        entry.nextVersion = requested.version;
+      }
+      entry.model.frontmatter.knowledge_version = entry.nextVersion;
+    }
+  }
+}
+async function validateModels(ctx) {
+  const { rootDir, relChangesetPath, recordRejection, loadedModels } = ctx;
+  for (const [, entry] of loadedModels) {
+    if (!entry.mutated) continue;
+    let template = null;
+    let resolveInclude = () => null;
+    try {
+      const r = await resolveBlueprintForKnowledge(rootDir, entry.model);
+      template = r.template;
+      resolveInclude = r.resolveInclude;
+    } catch (err) {
+      return {
+        success: false,
+        changesetPath: relChangesetPath,
+        status: "rejected",
+        models: {},
+        appliedCount: 0,
+        errors: [{ path: entry.modelSlug, message: `Failed to resolve blueprint: ${err}` }]
+      };
+    }
+    const valRes = validateKnowledge(entry.model, template, null, resolveInclude);
+    if (!valRes.valid) {
+      return recordRejection(
+        valRes.errors.map((e) => ({ ...e, code: "VALIDATION_FAILED" })),
+        void 0,
+        valRes.warnings,
+        false
+      );
+    }
+  }
+}
+async function checkPlacement(ctx) {
+  const { rootDir, recordRejection, loadedModels } = ctx;
+  for (const [, entry] of loadedModels) {
+    if (!entry.mutated || !entry.modelSlug.includes("/")) continue;
+    const parent = entry.model.frontmatter.parent_spec;
+    if (!parent?.name) continue;
+    const declarations = await loadDeclarations(rootDir, { name: parent.name, url: parent.url });
+    if (!declarations) continue;
+    const elements = [];
+    for (const [concept, nodes] of entry.model.elements) {
+      for (const node of nodes) if (node.slug) elements.push({ concept, slug: node.slug });
+    }
+    const rel = (0, import_node_path34.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
+    const findings = fileLocalDiagnostics(
+      { path: rel, frontmatter: entry.model.frontmatter, elements },
+      declarations
+    ).filter((d) => d.severity === "error");
+    if (findings.length > 0) {
+      return recordRejection(
+        findings.map((d) => ({ path: rel, message: d.message, code: "VALIDATION_FAILED" })),
+        void 0,
+        void 0,
+        false
+      );
+    }
+  }
+}
+var import_node_path34;
+var init_validate_models = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/validate-models.ts"() {
+    "use strict";
+    import_node_path34 = require("node:path");
+    init_index();
+    init_domain_index();
+    init_knowledge_io();
+    init_versions();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/review-origins.ts
+function originList(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return void 0;
+  const inner = value.trim().replace(/^\[/, "").replace(/\]$/, "");
+  return inner.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
+}
+async function resolveReviewOrigins(rootDir, changes) {
+  const targets = changes.filter((c) => c.op === "review_gate");
+  if (targets.length === 0) return void 0;
+  let common;
+  for (const change of targets) {
+    try {
+      const { modelSlug } = parseTargetAddress(change.target);
+      const file = await findKnowledgeFile(rootDir, modelSlug);
+      if (!file) return void 0;
+      const path4 = ((0, import_node_path35.isAbsolute)(file) ? (0, import_node_path35.relative)(rootDir, file) : file).replace(/\\/g, "/");
+      const r = await resolveEffective(rootDir, {
+        path: path4,
+        key: REVIEW_ORIGINS_KEY,
+        strategy: "override"
+      });
+      if (!r.ok || !r.present) return void 0;
+      const list = originList(r.value);
+      if (!list || !list.every((o) => typeof o === "string" && o.trim() !== ""))
+        return void 0;
+      const here = list.map((o) => o.trim());
+      common = common ? common.filter((o) => here.includes(o)) : here;
+    } catch {
+      return void 0;
+    }
+  }
+  return common;
+}
+async function isDelegatedVerdictOrigin(rootDir, doc) {
+  const origin = typeof doc.frontmatter?.origin === "string" ? doc.frontmatter.origin.trim() : "";
+  if (origin === "" || origin.toLowerCase() === "console") return false;
+  const allowed = await resolveReviewOrigins(rootDir, doc.changes);
+  return allowed?.includes(origin) ?? false;
+}
+var import_node_path35, REVIEW_ORIGINS_KEY;
+var init_review_origins = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/review-origins.ts"() {
+    "use strict";
+    import_node_path35 = require("node:path");
+    init_spec();
+    init_change_args();
+    init_resolve_effective();
+    REVIEW_ORIGINS_KEY = "review_origins";
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/verdict.ts
+async function checkRecordedStatus(ctx) {
+  const { relChangesetPath, csDoc } = ctx;
+  if (csDoc.frontmatter.status === "withdrawn" || csDoc.frontmatter.status === "superseded") {
+    const code = csDoc.frontmatter.status === "withdrawn" ? "CHANGESET_WITHDRAWN" : "CHANGESET_SUPERSEDED";
+    const detail = csDoc.frontmatter.resolution ?? (csDoc.frontmatter.superseded_by ? `Superseded by ${csDoc.frontmatter.superseded_by}` : `The changeset is ${csDoc.frontmatter.status}`);
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      status: "rejected",
+      models: {},
+      appliedCount: 0,
+      errors: [{ path: relChangesetPath, message: `${code}: ${detail}`, code }]
+    };
+  }
+  const wasRejected = csDoc.frontmatter.status === "rejected";
+  if (wasRejected && csDoc.frontmatter.proposal_sha && verifyProposalSha(csDoc)) {
+    const recorded = csDoc.frontmatter.resolution ?? "The changeset was rejected";
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      status: "rejected",
+      models: {},
+      appliedCount: 0,
+      errors: [
+        {
+          path: relChangesetPath,
+          message: `CHANGESET_REJECTED: ${recorded}`,
+          code: "CHANGESET_REJECTED"
+        }
+      ]
+    };
+  }
+}
+async function checkVerdictPolicy(ctx) {
+  const { rootDir, relChangesetPath, csDoc, recordRejection } = ctx;
+  const gateShapeProblems = csDoc.changes.flatMap(reviewGateProblems);
+  if (gateShapeProblems.length > 0) {
+    return recordRejection(
+      gateShapeProblems.map((message) => ({
+        path: relChangesetPath,
+        message,
+        code: message.split(":")[0]
+      }))
+    );
+  }
+  const acceptShapeProblems = csDoc.changes.flatMap(acceptWarningsProblems);
+  if (acceptShapeProblems.length > 0) {
+    return recordRejection(
+      acceptShapeProblems.map((message) => ({
+        path: relChangesetPath,
+        message,
+        code: "INVALID_OPERATION"
+      }))
+    );
+  }
+  const allowedOrigins = await resolveReviewOrigins(rootDir, csDoc.changes);
+  const governanceProblems = reviewGateProvenanceProblems(csDoc.changes, csDoc.frontmatter, {
+    allowedOrigins
+  });
+  if (governanceProblems.length > 0) {
+    return recordRejection(
+      governanceProblems.map((message) => ({
+        path: relChangesetPath,
+        message,
+        code: message.split(":")[0]
+      }))
+    );
+  }
+  if (claimsConsoleOrigin(csDoc) && !await isDelegatedVerdictOrigin(rootDir, csDoc)) {
+    const consoleSecret = await (0, import_promises25.readFile)((0, import_node_path36.join)(rootDir, CONSOLE_SECRET_FILE), "utf-8").catch(
+      () => void 0
+    );
+    const consoleVerdict = verifyConsoleChangesetProvenance(csDoc, relChangesetPath, {
+      secret: consoleSecret
+    });
+    if (consoleVerdict.status !== "not_applicable" && consoleVerdict.status !== "verified") {
+      return recordRejection([
+        {
+          path: relChangesetPath,
+          message: consoleVerdict.message,
+          code: consoleVerdict.code
+        }
+      ]);
+    }
+  }
+}
+var import_promises25, import_node_path36;
+var init_verdict = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/verdict.ts"() {
+    "use strict";
+    import_promises25 = require("node:fs/promises");
+    import_node_path36 = require("node:path");
+    init_index();
+    init_review_origins();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/write-gates.ts
+async function checkImmutability(ctx) {
+  const { relChangesetPath, rawChangeset, writeBack } = ctx;
+  if (altersNormativeLines(rawChangeset, writeBack(recordedDocument(ctx)))) {
+    return {
+      success: false,
+      changesetPath: relChangesetPath,
+      status: "rejected",
+      models: {},
+      appliedCount: 0,
+      errors: [
+        {
+          path: relChangesetPath,
+          message: "PROPOSAL_IMMUTABILITY_VIOLATION: the write-back would alter a normative line of a change block",
+          code: "PROPOSAL_IMMUTABILITY_VIOLATION"
+        }
+      ]
+    };
+  }
+}
+async function finishDryRun(ctx) {
+  const {
+    dryRun,
+    relChangesetPath,
+    recordedIdOf,
+    cleanSubset,
+    conflictedSubset,
+    conflictDiagnostics
+  } = ctx;
+  if (dryRun) {
+    return {
+      success: true,
+      changesetPath: relChangesetPath,
+      changeset: relChangesetPath,
+      status: "dry_run",
+      models: {},
+      appliedCount: cleanSubset.filter((c) => !isNonMutating(c.op)).length,
+      conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
+      ...conflictedSubset.length > 0 ? {
+        errors: conflictedSubset.map((c) => ({
+          path: c.target,
+          message: conflictDiagnostics.get(c.id)?.message ?? "Precondition failed",
+          code: conflictDiagnostics.get(c.id)?.code
+        }))
+      } : {}
+    };
+  }
+}
+var init_write_gates = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/write-gates.ts"() {
+    "use strict";
+    init_non_mutating();
+    init_immutability();
+    init_set_fields();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply/write.ts
+async function persistModels(ctx) {
+  const {
+    rootDir,
+    rejectPhase1,
+    sourceMovePlans,
+    movePlans,
+    loadedModels,
+    modelsTransitionMap,
+    removalLeftovers
+  } = ctx;
+  for (const [, entry] of loadedModels) {
+    if (!entry.created) continue;
+    if (await (0, import_promises26.stat)(entry.filePath).then(
+      () => true,
+      () => false
+    )) {
+      return rejectPhase1(
+        "MODEL_EXISTS",
+        entry.modelSlug,
+        `model "${entry.modelSlug}" appeared while the changeset was being applied`
+      );
+    }
+  }
+  const journal = createPersistenceJournal(loadedModels);
+  ctx.journal = journal;
+  await journal.backupOriginals();
+  try {
+    for (const plan of movePlans.values()) {
+      const entry = loadedModels.get(plan.fromId.toLowerCase());
+      if (!entry || entry.filePath === plan.toPath) continue;
+      const oldPath = entry.filePath;
+      const oldDir = (0, import_node_path37.dirname)(oldPath);
+      const newDir = (0, import_node_path37.dirname)(plan.toPath);
+      if (oldDir !== newDir) {
+        await journal.ensureDirectory((0, import_node_path37.dirname)(newDir));
+        await (0, import_promises26.rename)(oldDir, newDir);
+      }
+      const relocated = oldDir === newDir ? oldPath : (0, import_node_path37.join)(newDir, (0, import_node_path37.basename)(oldPath));
+      if (relocated !== plan.toPath) await (0, import_promises26.rename)(relocated, plan.toPath);
+      journal.recordMove({ fromPath: oldPath, toPath: plan.toPath });
+      entry.filePath = plan.toPath;
+      entry.movedFrom = oldPath;
+    }
+    for (const plan of sourceMovePlans.values()) {
+      await journal.ensureDirectory((0, import_node_path37.dirname)(plan.toPath));
+      await (0, import_promises26.rename)(plan.fromPath, plan.toPath);
+      journal.recordSourceMove({ fromPath: plan.fromPath, toPath: plan.toPath });
+    }
+    for (const [, entry] of loadedModels) {
+      if (!entry.mutated) continue;
+      modelsTransitionMap[entry.movedTo ?? entry.modelSlug] = entry.created ? { result_version: entry.nextVersion } : { base_version: entry.baseVersion, result_version: entry.nextVersion };
+      const modelFile = entry.filePath;
+      const modelStem = displayStem((0, import_node_path37.basename)(modelFile));
+      const stagingPath = (0, import_node_path37.join)((0, import_node_path37.dirname)(modelFile), `${modelStem}.tmp`);
+      await journal.ensureDirectory((0, import_node_path37.dirname)(modelFile));
+      const serialized = serializeKnowledge(entry.model);
+      await writeAndSync(stagingPath, serialized);
+      await persistAtomic(stagingPath, modelFile);
+      journal.markPersisted(modelFile);
+      if (entry.movedFrom) journal.markPersisted(entry.movedFrom);
+    }
+    for (const [, entry] of loadedModels) {
+      if (!entry.removed) continue;
+      await (0, import_promises26.rm)(entry.filePath, { force: true });
+      journal.markPersisted(entry.filePath);
+      const knowledgeRoot = (0, import_node_path37.join)(rootDir, "kNNowledge");
+      let dir = (0, import_node_path37.dirname)(entry.filePath);
+      const ownFolder = dir;
+      while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
+        const left = await (0, import_promises26.readdir)(dir).catch(() => null);
+        if (left && left.length > 0 && dir === ownFolder) {
+          const rel = (0, import_node_path37.relative)(rootDir, dir).replace(/\\/g, "/");
+          removalLeftovers.push({
+            path: entry.modelSlug,
+            message: `remove_model left ${left.length} file(s) in ${rel}/: ${left.slice(0, 10).join(", ")}${left.length > 10 ? ", ..." : ""}; the folder is kept, delete them if they are not needed`
+          });
+        }
+        if (!left || left.length > 0) break;
+        if (!await (0, import_promises26.rmdir)(dir).then(
+          () => true,
+          () => false
+        ))
+          break;
+        dir = (0, import_node_path37.dirname)(dir);
+      }
+    }
+  } catch (err) {
+    await journal.rollback();
+    throw err;
+  }
+}
+var import_promises26, import_node_path37;
+var init_write = __esm({
+  "iNNfo/packages/nn-core/src/changeset/engine/apply/write.ts"() {
+    "use strict";
+    import_promises26 = require("node:fs/promises");
+    import_node_path37 = require("node:path");
+    init_index();
+    init_path_guard2();
+    init_apply_change_persistence();
+  }
+});
+
+// iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts
 async function executeChangesetApply(rootDir, changesetPathInput, options = {}) {
   const dryRun = options.dryRun === true;
-  const resolvedChangesetPath = (0, import_node_path21.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path21.join)(rootDir, changesetPathInput);
+  const resolvedChangesetPath = (0, import_node_path38.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path38.join)(rootDir, changesetPathInput);
   if (!isInsideRoot(rootDir, resolvedChangesetPath)) {
     return {
       success: false,
@@ -50292,2261 +53118,101 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       ]
     };
   }
-  const changesetStem = displayStem((0, import_node_path21.basename)(resolvedChangesetPath));
-  const relChangesetPath = (0, import_node_path21.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
+  const changesetStem = displayStem((0, import_node_path38.basename)(resolvedChangesetPath));
+  const relChangesetPath = (0, import_node_path38.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
   const lockHandle = await acquireLock(rootDir, changesetStem);
   try {
-    let rawChangeset;
-    try {
-      rawChangeset = await (0, import_promises15.readFile)(resolvedChangesetPath, "utf-8");
-    } catch (err) {
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        status: "rejected",
-        models: {},
-        appliedCount: 0,
-        errors: [{ path: relChangesetPath, message: `Failed to read changeset file: ${err}` }]
-      };
-    }
-    let csDoc;
-    try {
-      csDoc = parseChangeset(rawChangeset);
-    } catch (err) {
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        status: "rejected",
-        models: {},
-        appliedCount: 0,
-        errors: [{ path: relChangesetPath, message: `Invalid changeset: ${err}` }]
-      };
-    }
-    const recordedTargets = new Map(csDoc.changes.map((c) => [c.id, c.target]));
-    const writeBack = (doc) => serializeChangeset(compactExecutionFacts(doc, recordedTargets));
-    const parentOf2 = /* @__PURE__ */ new Map();
-    const recordedIdOf = (id) => parentOf2.get(id) ?? id;
-    const recordRejection = async (errors, changeId, warnings, persist = true) => {
-      const reason = errors.map(
-        (e) => e.code && !e.message.startsWith(e.code) ? `${e.code}: ${e.message}` : e.message
-      ).join("; ");
-      try {
-        if (!persist || dryRun) throw new Error("not persisted");
-        const fresh = parseChangeset(rawChangeset);
-        fresh.frontmatter.status = "rejected";
-        fresh.frontmatter.resolution = reason;
-        fresh.frontmatter.proposal_sha = csDoc.frontmatter.proposal_sha;
-        const recordedId = changeId ? recordedIdOf(changeId) : void 0;
-        const target = recordedId ? fresh.changes.find((c) => c.id === recordedId) : void 0;
-        if (target) {
-          target.status = "rejected";
-          target.resolution = reason;
-        }
-        const text2 = writeBack(fresh);
-        if (!altersNormativeLines(rawChangeset, text2)) {
-          await (0, import_promises15.writeFile)(resolvedChangesetPath, text2, "utf-8");
-        }
-      } catch (err) {
-        if (persist && !dryRun)
-          console.warn(
-            `[apply-change] Could not persist the rejection of ${relChangesetPath}: ${err}`
-          );
-      }
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        changeset: relChangesetPath,
-        status: "rejected",
-        models: {},
-        appliedCount: 0,
-        errors,
-        ...warnings ? { warnings } : {}
-      };
-    };
-    if (csDoc.frontmatter.status === "withdrawn" || csDoc.frontmatter.status === "superseded") {
-      const code = csDoc.frontmatter.status === "withdrawn" ? "CHANGESET_WITHDRAWN" : "CHANGESET_SUPERSEDED";
-      const detail = csDoc.frontmatter.resolution ?? (csDoc.frontmatter.superseded_by ? `Superseded by ${csDoc.frontmatter.superseded_by}` : `The changeset is ${csDoc.frontmatter.status}`);
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        status: "rejected",
-        models: {},
-        appliedCount: 0,
-        errors: [{ path: relChangesetPath, message: `${code}: ${detail}`, code }]
-      };
-    }
-    const wasRejected = csDoc.frontmatter.status === "rejected";
-    if (wasRejected && csDoc.frontmatter.proposal_sha && verifyProposalSha(csDoc)) {
-      const recorded = csDoc.frontmatter.resolution ?? "The changeset was rejected";
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        status: "rejected",
-        models: {},
-        appliedCount: 0,
-        errors: [
-          {
-            path: relChangesetPath,
-            message: `CHANGESET_REJECTED: ${recorded}`,
-            code: "CHANGESET_REJECTED"
-          }
-        ]
-      };
-    }
-    const gateShapeProblems = csDoc.changes.flatMap(reviewGateProblems);
-    if (gateShapeProblems.length > 0) {
-      return recordRejection(
-        gateShapeProblems.map((message) => ({
-          path: relChangesetPath,
-          message,
-          code: message.split(":")[0]
-        }))
-      );
-    }
-    const acceptShapeProblems = csDoc.changes.flatMap(acceptWarningsProblems);
-    if (acceptShapeProblems.length > 0) {
-      return recordRejection(
-        acceptShapeProblems.map((message) => ({
-          path: relChangesetPath,
-          message,
-          code: "INVALID_OPERATION"
-        }))
-      );
-    }
-    const allowedOrigins = await resolveReviewOrigins(rootDir, csDoc.changes);
-    const governanceProblems = reviewGateProvenanceProblems(csDoc.changes, csDoc.frontmatter, {
-      allowedOrigins
+    const loaded = await readChangeset(resolvedChangesetPath, relChangesetPath);
+    if ("success" in loaded) return loaded;
+    const ctx = createApplyContext({
+      rootDir,
+      dryRun,
+      resolvedChangesetPath,
+      changesetStem,
+      relChangesetPath,
+      ...loaded
     });
-    if (governanceProblems.length > 0) {
-      return recordRejection(
-        governanceProblems.map((message) => ({
-          path: relChangesetPath,
-          message,
-          code: message.split(":")[0]
-        }))
-      );
+    for (const phase of APPLY_PHASES) {
+      const stopped = await phase(ctx);
+      if (stopped) return stopped;
     }
-    if (claimsConsoleOrigin(csDoc) && !await isDelegatedVerdictOrigin(rootDir, csDoc)) {
-      const consoleSecret = await (0, import_promises15.readFile)((0, import_node_path21.join)(rootDir, CONSOLE_SECRET_FILE), "utf-8").catch(
-        () => void 0
-      );
-      const consoleVerdict = verifyConsoleChangesetProvenance(csDoc, relChangesetPath, {
-        secret: consoleSecret
-      });
-      if (consoleVerdict.status !== "not_applicable" && consoleVerdict.status !== "verified") {
-        return recordRejection([
-          {
-            path: relChangesetPath,
-            message: consoleVerdict.message,
-            code: consoleVerdict.code
-          }
-        ]);
-      }
-    }
-    if (wasRejected) {
-      csDoc.frontmatter.status = "proposed";
-      delete csDoc.frontmatter.resolution;
-      for (const c of csDoc.changes) {
-        if (c.status === "rejected") {
-          delete c.status;
-          delete c.resolution;
-        }
-      }
-      csDoc.frontmatter.proposal_sha = computeProposalSha(csDoc.changes, csDoc.frontmatter);
-    }
-    if (!csDoc.frontmatter.proposal_sha) {
-      csDoc.frontmatter.proposal_sha = computeProposalSha(csDoc.changes, csDoc.frontmatter);
-    }
-    if (!verifyProposalSha(csDoc)) {
-      if (csDoc.frontmatter.status === "conflict") {
-        csDoc.frontmatter.proposal_sha = computeProposalSha(csDoc.changes, csDoc.frontmatter);
-      } else {
-        return {
-          success: false,
-          changesetPath: relChangesetPath,
-          status: "conflict",
-          models: {},
-          appliedCount: 0,
-          errors: [
-            {
-              path: "frontmatter.proposal_sha",
-              message: "PROPOSAL_TAMPERED: proposal_sha does not match canonical proposed changes. The changeset was edited after validation \xE2\u20AC\u201D review the annotated resolutions and re-submit as a new proposal (or clear frontmatter.proposal_sha so it is re-sealed at intake).",
-              code: "PROPOSAL_TAMPERED"
-            }
-          ]
-        };
-      }
-    }
-    if (csDoc.frontmatter.status === "applied" || csDoc.frontmatter.status === "partially_applied") {
-      const recordedModels = csDoc.frontmatter.models ?? {};
-      let allMatch = Object.keys(recordedModels).length > 0;
-      for (const [modelSlug, transition] of Object.entries(recordedModels)) {
-        let modelFile = null;
-        try {
-          modelFile = await findKnowledgeFile(rootDir, modelSlug);
-        } catch {
-          allMatch = false;
-          break;
-        }
-        if (!modelFile) {
-          allMatch = false;
-          break;
-        }
-        try {
-          const liveRaw = await (0, import_promises15.readFile)(modelFile, "utf-8");
-          const liveModel = parseKnowledge(liveRaw);
-          const liveVersion = String(
-            liveModel.frontmatter.knowledge_version ?? liveModel.frontmatter.blueprint_version ?? ""
-          );
-          if (liveVersion !== transition.result_version) {
-            allMatch = false;
-            break;
-          }
-        } catch {
-          allMatch = false;
-          break;
-        }
-      }
-      const csStatus = csDoc.frontmatter.status;
-      if (allMatch) {
-        return {
-          success: true,
-          changesetPath: relChangesetPath,
-          status: csStatus,
-          models: recordedModels,
-          appliedCount: 0,
-          conflictedCount: csDoc.changes.filter((c) => c.status === "conflict").length,
-          warnings: [
-            {
-              path: "",
-              message: "Idempotent replay: changeset already applied with matching model versions"
-            }
-          ]
-        };
-      } else {
-        return {
-          success: true,
-          changesetPath: relChangesetPath,
-          status: csStatus,
-          models: recordedModels,
-          appliedCount: 0,
-          conflictedCount: csDoc.changes.filter((c) => c.status === "conflict").length,
-          warnings: [{ path: "", message: "Changeset already applied; no mutations performed" }]
-        };
-      }
-    }
-    const citationResolver = createFsSourceResolver(rootDir, {
-      // A recorded move is the register: evidence that still spells the previous path of
-      // a moved source resolves at the current one (move-source-relink).
-      moves: loadSourceMoves(rootDir)
-    });
-    const citedModelFiles = /* @__PURE__ */ new Map();
-    let citationIndex = null;
-    for (const change of csDoc.changes) {
-      if (change.op === "review_gate") continue;
-      if (!change.evidence) {
-        return recordRejection(
-          [
-            {
-              path: `changes.${change.id}.evidence`,
-              message: `EVIDENCE_REQUIRED: change "${change.id}" carries no evidence`,
-              code: "EVIDENCE_REQUIRED"
-            }
-          ],
-          change.id,
-          void 0,
-          false
-        );
-      }
-      if (change.evidence === "decision" || change.evidence === "unknown") continue;
-      let evidenceItems;
-      try {
-        evidenceItems = splitEvidence(change.evidence);
-      } catch (err) {
-        return recordRejection(
-          [
-            {
-              path: `changes.${change.id}.evidence`,
-              message: err instanceof Error ? err.message : String(err),
-              code: "EVIDENCE_KEYWORD_IN_LIST"
-            }
-          ],
-          change.id,
-          void 0,
-          false
-        );
-      }
-      for (const item of evidenceItems) {
-        if (item === "decision" || item === "unknown") continue;
-        const ref = parseCitation(item);
-        if (ref?.kind === "model") {
-          citationIndex ??= await buildNodeDomainIndex(rootDir);
-          const cited = await resolveModelCitation(citationIndex, ref.filePath, ref.slug);
-          if (!cited.ok) {
-            return recordRejection(
-              [
-                {
-                  path: `changes.${change.id}.evidence`,
-                  message: `${cited.code}: change "${change.id}" cites "${item}", ${cited.detail}`,
-                  code: cited.code
-                }
-              ],
-              change.id,
-              void 0,
-              false
-            );
-          }
-          citedModelFiles.set(item, cited.path);
-          continue;
-        }
-        const resolved = resolveCitation(item, "evidence", citationResolver, resolvedChangesetPath);
-        if (!resolved.exists || resolved.error === "UNKNOWN_ANCHOR" || resolved.error === "MALFORMED") {
-          return recordRejection(
-            [
-              {
-                path: `changes.${change.id}.evidence`,
-                message: `CITATION_UNRESOLVED: change "${change.id}" cites "${item}" which does not resolve (${resolved.error ?? "NOT_FOUND"})`,
-                code: "CITATION_UNRESOLVED"
-              }
-            ],
-            change.id,
-            void 0,
-            false
-          );
-        }
-      }
-    }
-    const loadedModels = /* @__PURE__ */ new Map();
-    const rejectPhase1 = (code, path4, message) => ({
-      success: false,
-      changesetPath: relChangesetPath,
-      status: "rejected",
-      models: {},
-      appliedCount: 0,
-      errors: [{ path: path4, message: `${code}: ${message}`, code }]
-    });
-    const rejectProposal = (code, path4, message, changeId) => recordRejection([{ path: path4, message: `${code}: ${message}`, code }], changeId);
-    const idAliases = modelIdAliases(csDoc.changes);
-    for (const change of csDoc.changes) change.target = canonicalizeTarget(change.target, idAliases);
-    const addModelIndex = /* @__PURE__ */ new Map();
-    const existingAddModelIds = /* @__PURE__ */ new Set();
-    const blockedChanges = /* @__PURE__ */ new Map();
-    for (const [index, change] of csDoc.changes.entries()) {
-      if (change.op !== "add_model") continue;
-      const key = change.target.toLowerCase();
-      const hierarchical = typeof change.concept === "string" && change.concept.trim() !== "";
-      if (!isSafeRelativeId(change.target) || (hierarchical ? change.target.includes("\\") : /[\\/]/.test(change.target))) {
-        return rejectProposal(
-          "ADD_MODEL_INVALID_TARGET",
-          change.target,
-          `change "${change.id}" has an unsafe model id "${change.target}"`,
-          change.id
-        );
-      }
-      if (addModelIndex.has(key)) {
-        return rejectProposal(
-          "ADD_MODEL_DUPLICATE",
-          change.target,
-          `more than one add_model change targets "${change.target}"`,
-          change.id
-        );
-      }
-      addModelIndex.set(key, index);
-    }
-    const hydratedBlueprints = [];
-    const toHydrate = /* @__PURE__ */ new Set();
-    for (const change of csDoc.changes) {
-      if (change.op !== "add_model") continue;
-      const name = blueprintBaseName(String(change.blueprint_name ?? ""));
-      if (!SIMPLE_BLUEPRINT_NAME.test(name) || toHydrate.has(name)) continue;
-      if (!await carriesBlueprint(rootDir, change.blueprint_name, change.blueprint_url)) {
-        toHydrate.add(name);
-      }
-    }
-    if (toHydrate.size > 0) {
-      const missing = await findUninstalledBlueprints([...toHydrate]);
-      if (missing.length > 0) {
-        return rejectPhase1(
-          "BLUEPRINT_NOT_INSTALLED",
-          missing.map((m) => m.name).join(", "),
-          `the domaiNN does not carry bluepriNNt(s) ${missing.map((m) => `"${m.name}"`).join(", ")} and the global store does not hold them; nothing was written. Install them with:
-` + missing.map((m) => `  ${m.installCommand}`).join("\n")
-        );
-      }
-      if (!dryRun) {
-        for (const name of toHydrate) {
-          try {
-            const hydrated = await hydrateBlueprint(rootDir, name);
-            hydratedBlueprints.push({ name, version: hydrated.version ?? "" });
-          } catch (err) {
-            const code = err.code;
-            return rejectPhase1(
-              typeof code === "string" ? code : "BLUEPRINT_HYDRATION_FAILED",
-              name,
-              `could not hydrate bluepriNNt "${name}": ${err.message}`
-            );
-          }
-        }
-      }
-    }
-    const addModelPlans = /* @__PURE__ */ new Map();
-    const plannedConcepts = /* @__PURE__ */ new Map();
-    let nodeIndexCache = null;
-    const nodeIndex = async () => nodeIndexCache ??= await buildNodeDomainIndex(rootDir);
-    for (const [index, change] of csDoc.changes.entries()) {
-      if (change.op !== "add_model") continue;
-      const concept = typeof change.concept === "string" ? change.concept.trim() : "";
-      if (!concept) continue;
-      const blueprintName = String(change.blueprint_name ?? "");
-      const blueprintUrl = String(change.blueprint_url ?? "");
-      const declared2 = await loadDeclarations(rootDir, { name: blueprintName, url: blueprintUrl });
-      const declaredStorage = declared2 ? [...declared2].find(([name]) => name.toLowerCase() === concept.toLowerCase())?.[1] : void 0;
-      const { index: domainIndex } = await nodeIndex();
-      const placed = declared2 && declaredStorage?.mode === "distributed" ? placementFor(declared2, concept, change.target, blueprintName) : domainIndex.placementFor(concept, change.target, blueprintName);
-      if (!("folder" in placed)) {
-        if (!declared2) {
-          return rejectPhase1(
-            "BLUEPRINT_UNRESOLVED",
-            change.target,
-            `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"`
-          );
-        }
-        if (!declaredStorage) {
-          return rejectProposal(
-            "ADD_MODEL_INVALID_TARGET",
-            change.target,
-            `change "${change.id}": bluepriNNt "${blueprintName}" declares no concept "${concept}"`,
-            change.id
-          );
-        }
-        return rejectProposal(
-          "ADD_MODEL_INVALID_TARGET",
-          change.target,
-          `change "${change.id}": ${placed.message}`,
-          change.id
-        );
-      }
-      if (placed.folder === "kNNowledge/") continue;
-      const filePath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
-      if (!isInsideRoot(rootDir, filePath)) {
-        return rejectProposal(
-          "ADD_MODEL_INVALID_TARGET",
-          change.target,
-          `model id "${change.target}" resolves outside the domain`,
-          change.id
-        );
-      }
-      const segments = change.target.split("/");
-      const slug = segments[segments.length - 1];
-      const containerId = segments.slice(0, -1).join("/");
-      if (containerId) {
-        const containerConcept = declaredStorage?.container;
-        const createdAt = addModelIndex.get(containerId.toLowerCase());
-        const holderConcept = plannedConcepts.get(containerId.toLowerCase());
-        const holder = createdAt === void 0 ? domainIndex.byId(containerId) : void 0;
-        if (createdAt !== void 0 && createdAt > index) {
-          return rejectProposal(
-            "ADD_MODEL_ORDER",
-            change.target,
-            `change "${change.id}" targets container "${containerId}" before the add_model change that creates it`,
-            change.id
-          );
-        }
-        const holderIsContainer = holderConcept !== void 0 ? containerConcept === void 0 || holderConcept.toLowerCase() === containerConcept.toLowerCase() : holder?.storage.kind === "instance" && (containerConcept === void 0 || holder.storage.concept.toLowerCase() === containerConcept.toLowerCase());
-        if (!holderIsContainer) {
-          const expected = containerConcept ? `an instance of ${containerConcept}` : "an instance model";
-          return rejectProposal(
-            "CONTAINER_MISSING",
-            change.target,
-            `change "${change.id}": container "${containerId}" is not ${expected}; create the container model first`,
-            change.id
-          );
-        }
-      }
-      const basis = declared2 ? instanceBasisOf(concept, declared2) : { kind: "instance" };
-      addModelPlans.set(change.id, {
-        folder: placed.folder,
-        file: placed.file,
-        path: filePath,
-        root: {
-          concept,
-          slug,
-          ...change.name ? { name: change.name } : {},
-          ...basis.kind === "registry" ? { scope: basis.scope } : {}
-        }
-      });
-      plannedConcepts.set(change.target.toLowerCase(), concept);
-    }
-    const extractPlans = /* @__PURE__ */ new Map();
-    const extractsBySource = /* @__PURE__ */ new Map();
-    for (const change of csDoc.changes) {
-      if (change.op !== "extract_instance") continue;
-      const key = parseTargetAddress(change.target).modelSlug.toLowerCase();
-      const group = extractsBySource.get(key);
-      if (group) group.add(change.id);
-      else extractsBySource.set(key, /* @__PURE__ */ new Set([change.id]));
-    }
-    for (const change of csDoc.changes) {
-      if (change.op !== "extract_instance") continue;
-      const blueprintName = String(change.blueprint_name ?? "");
-      const blueprintUrl = String(change.blueprint_url ?? "");
-      const toId = String(change.to ?? "").trim();
-      const { modelSlug: sourceId, parts, error } = parseTargetAddress(change.target);
-      const slug = (parts[0] ?? "").trim();
-      if (error || !sourceId || !slug || slug.includes("&") || !isSafeRelativeId(sourceId) || !isSafeRelativeId(toId)) {
-        return rejectProposal(
-          "EXTRACT_INVALID_TARGET",
-          change.target,
-          `change "${change.id}": extract_instance needs a source element address (<compact-id>@<slug>) and a hierarchical "to" id`,
-          change.id
-        );
-      }
-      const { index: domainIndex, pathOf } = await nodeIndex();
-      const source = domainIndex.byId(sourceId);
-      if (!source) {
-        return rejectPhase1(
-          "MODEL_NOT_FOUND",
-          sourceId,
-          `extract_instance source "${sourceId}" does not exist`
-        );
-      }
-      if (source.storage.kind !== "compact") {
-        return rejectProposal(
-          "EXTRACT_REQUIRES_COMPACT",
-          sourceId,
-          `change "${change.id}": "${sourceId}" is an instance model; extract_instance migrates a compact element into an instance model`,
-          change.id
-        );
-      }
-      const sourcePath = pathOf(sourceId);
-      if (!sourcePath) {
-        return rejectPhase1(
-          "MODEL_NOT_FOUND",
-          sourceId,
-          `extract_instance source "${sourceId}" has no file`
-        );
-      }
-      const sourceModel = await loadKnowledge(sourcePath);
-      const subtree = subtreeOf(sourceModel, slug);
-      if (!subtree) {
-        const held = [...sourceModel.elements.entries()].flatMap(([, list]) => list.map((el) => el.slug)).filter((s) => Boolean(s));
-        return rejectProposal(
-          "EXTRACT_ELEMENT_NOT_FOUND",
-          change.target,
-          `change "${change.id}": "${sourceId}" holds no element "${slug}" (slugs: ${held.join(", ") || "none"})`,
-          change.id
-        );
-      }
-      const declared2 = await loadDeclarations(rootDir, { name: blueprintName, url: blueprintUrl });
-      if (!declared2) {
-        return rejectPhase1(
-          "BLUEPRINT_UNRESOLVED",
-          change.target,
-          `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"`
-        );
-      }
-      const declaredStorage = [...declared2].find(
-        ([name]) => name.toLowerCase() === subtree.concept.toLowerCase()
-      )?.[1];
-      const distributed = [...declared2].filter(([, storage]) => storage.mode === "distributed").map(([name]) => name);
-      if (!declaredStorage || declaredStorage.mode !== "distributed") {
-        return rejectProposal(
-          "EXTRACT_NOT_DISTRIBUTED",
-          change.target,
-          `change "${change.id}": "${subtree.concept}" is not a distributed concept of bluepriNNt "${blueprintName}" (distributed: ${distributed.join(", ") || "none"}); only a distributed concept may become its own model`,
-          change.id
-        );
-      }
-      const targetSlug = toId.split("/").pop() ?? "";
-      if (targetSlug.toLowerCase() !== slug.toLowerCase()) {
-        return rejectProposal(
-          "EXTRACT_SLUG_MISMATCH",
-          toId,
-          `change "${change.id}": the extracted element "${slug}" must keep its slug, so "to" must end in "${slug}"`,
-          change.id
-        );
-      }
-      const containerConcept = declaredStorage.container;
-      const containerId = toId.split("/").slice(0, -1).join("/");
-      if (containerConcept && containerId) {
-        const holder = domainIndex.byId(containerId);
-        const planned = plannedConcepts.get(containerId.toLowerCase());
-        const ok = planned !== void 0 ? containerConcept === void 0 || planned.toLowerCase() === containerConcept.toLowerCase() : holder?.storage.kind === "instance" && holder.storage.concept.toLowerCase() === containerConcept.toLowerCase();
-        if (!ok) {
-          return rejectProposal(
-            "CONTAINER_MISSING",
-            toId,
-            `change "${change.id}": container "${containerId}" is not an instance of ${containerConcept}; create the container model first`,
-            change.id
-          );
-        }
-      }
-      const placed = domainIndex.placementFor(subtree.concept, toId, blueprintName);
-      if (!("folder" in placed)) {
-        return rejectProposal(
-          "EXTRACT_INVALID_TARGET",
-          toId,
-          `change "${change.id}": ${placed.message}`,
-          change.id
-        );
-      }
-      const path4 = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
-      if (!isInsideRoot(rootDir, path4)) {
-        return rejectProposal(
-          "EXTRACT_INVALID_TARGET",
-          toId,
-          `model id "${toId}" resolves outside the domain`,
-          change.id
-        );
-      }
-      const occupiedById = domainIndex.byId(toId) !== void 0 || await (0, import_promises15.stat)(path4).then(
-        (s) => s.isFile(),
-        () => false
-      );
-      const occupiedFolder = await (0, import_promises15.stat)((0, import_node_path21.dirname)(path4)).then(
-        (s) => s.isDirectory(),
-        () => false
-      );
-      if (occupiedById || occupiedFolder) {
-        const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path21.relative)(rootDir, (0, import_node_path21.dirname)(path4)).replace(/\\/g, "/")}/" already exists`;
-        blockedChanges.set(change.id, {
-          code: occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED",
-          message: `${occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED"}: ${where}, so extracting into "${toId}" would write into it; remove the registry copy with remove_element instead`
-        });
-        for (const otherId of extractsBySource.get(sourceId.toLowerCase()) ?? []) {
-          if (otherId === change.id) continue;
-          blockedChanges.set(otherId, {
-            code: "DEPENDS_ON_CONFLICTED_CHANGE",
-            message: `DEPENDS_ON_CONFLICTED_CHANGE: change "${otherId}" extracts from "${sourceId}", whose extraction group conflicted on change "${change.id}"`
-          });
-        }
-        continue;
-      }
-      extractPlans.set(change.id, {
-        changeId: change.id,
-        sourceId,
-        slug,
-        concept: subtree.concept,
-        toId,
-        blueprintName,
-        blueprintUrl,
-        folder: placed.folder,
-        file: placed.file,
-        path: path4
-      });
-      plannedConcepts.set(toId.toLowerCase(), subtree.concept);
-    }
-    for (const [index, change] of csDoc.changes.entries()) {
-      if (isNonMutating(change.op) || change.op === "add_model" || change.op === "produce_artifact" || change.op === "move_source")
-        continue;
-      const targetModel = parseTargetAddress(change.target).modelSlug;
-      const createdAt = addModelIndex.get(targetModel.toLowerCase());
-      if (createdAt !== void 0 && createdAt > index) {
-        return rejectProposal(
-          "ADD_MODEL_ORDER",
-          change.target,
-          `change "${change.id}" targets model "${targetModel}" before the add_model change that creates it`,
-          change.id
-        );
-      }
-    }
-    for (const change of csDoc.changes) {
-      if (change.seed !== void 0) {
-        return rejectProposal(
-          "INVALID_OPERATION",
-          change.target,
-          `change "${change.id}": seed is a retired argument; columns and rows are derived from the axis concepts' elements`,
-          change.id
-        );
-      }
-    }
-    for (const change of csDoc.changes) {
-      if (change.fields !== void 0) {
-        return rejectProposal(
-          "INVALID_OPERATION",
-          change.target,
-          `change "${change.id}": fields is not a change key; an add_element carries its initial fields in "to" (a JSON object of field -> value), an existing element takes one set_fields change for the fields that share one evidence, or one update_field change per field whose evidence differs`,
-          change.id
-        );
-      }
-    }
-    for (const change of csDoc.changes) {
-      if (change.op !== "update_field") continue;
-      const field = change.target.split("&")[1] ?? "";
-      if (field.trim().toLowerCase() === "description") {
-        return rejectProposal(
-          "USE_UPDATE_ELEMENT_TEXT",
-          change.target,
-          `change "${change.id}": the element prose is not a field; use update_element_text on the bare element target`,
-          change.id
-        );
-      }
-    }
-    for (const change of csDoc.changes) {
-      const problem = setFieldsProblems(change)[0] ?? addElementFieldsProblems(change)[0];
-      if (problem) {
-        return rejectProposal(
-          problem.code,
-          change.target,
-          `change "${change.id}": ${problem.message}`,
-          change.id
-        );
-      }
-    }
-    for (const change of csDoc.changes) {
-      const problem = elementSlugProblems(change)[0];
-      if (problem) return rejectProposal(problem.code, change.target, problem.message, change.id);
-    }
-    const recordedChanges = csDoc.changes;
-    const setFieldsParts = /* @__PURE__ */ new Map();
-    csDoc.changes = csDoc.changes.flatMap((change) => {
-      if (change.op !== "set_fields") return [change];
-      const subs = setFieldsEntries(change).map((entry) => {
-        const id = `${change.id}&${entry.field}`;
-        parentOf2.set(id, change.id);
-        return {
-          id,
-          op: "update_field",
-          target: `${change.target}&${entry.field}`,
-          to: entry.to,
-          ...entry.from !== void 0 ? { from: entry.from } : {},
-          ...change.base_hash !== void 0 ? { base_hash: change.base_hash } : {},
-          ...change.concept !== void 0 ? { concept: change.concept } : {},
-          ...change.author !== void 0 ? { author: change.author } : {},
-          evidence: change.evidence
-        };
-      });
-      setFieldsParts.set(
-        change.id,
-        subs.map((sub) => sub.id)
-      );
-      return subs;
-    });
-    const recordedDocument = () => {
-      const current = new Map(csDoc.changes.map((c) => [c.id, c]));
-      const changes = recordedChanges.map((recorded) => {
-        const subIds = setFieldsParts.get(recorded.id);
-        if (!subIds) return current.get(recorded.id) ?? recorded;
-        const subs = subIds.map((id) => current.get(id)).filter((c) => c !== void 0);
-        const folded = { ...recorded };
-        for (const key of [
-          "status",
-          "resolution",
-          "resolved_target",
-          "evidence_sha256",
-          "applied_at",
-          "batch"
-        ]) {
-          delete folded[key];
-        }
-        const failed2 = subs.find((c) => c.status !== void 0 && c.status !== "applied");
-        const first = subs[0];
-        if (failed2) {
-          folded.status = failed2.status;
-          if (failed2.resolution !== void 0) folded.resolution = failed2.resolution;
-        } else if (first?.status === "applied") {
-          folded.status = "applied";
-          folded.resolution = first.resolution;
-          const unit = first.resolved_target;
-          if (unit) folded.resolved_target = unit.slice(0, unit.lastIndexOf("&"));
-          if (first.evidence_sha256) folded.evidence_sha256 = first.evidence_sha256;
-        }
-        if (first?.applied_at !== void 0) folded.applied_at = first.applied_at;
-        if (first?.batch !== void 0) folded.batch = first.batch;
-        return folded;
-      });
-      return { ...csDoc, changes };
-    };
-    for (const change of csDoc.changes) {
-      if (change.op !== "produce_artifact") continue;
-      const rel = change.target.replace(/\\/g, "/");
-      const segments = rel.split("/");
-      if (!isSafeRelativeId(rel) || (0, import_node_path21.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path21.join)(rootDir, rel))) {
-        return rejectProposal(
-          "ARTIFACT_INVALID_PATH",
-          rel,
-          `change "${change.id}" targets an unsafe artifact path "${change.target}"`,
-          change.id
-        );
-      }
-      const fileName = segments[segments.length - 1] ?? "";
-      if (isChangesetPath(rel) || isSidecarName(fileName) || /(^|\/)kNNowledge\//i.test(rel)) {
-        return rejectProposal(
-          "ARTIFACT_INVALID_PATH",
-          rel,
-          `change "${change.id}" targets "${rel}", which is a model, changeset or sidecar, not an artifact`,
-          change.id
-        );
-      }
-      const artifactProblem = await artifactTargetProblem(rootDir, rel);
-      if (artifactProblem) {
-        return rejectPhase1(
-          artifactProblem.code,
-          rel,
-          `change "${change.id}": ${artifactProblem.message}`
-        );
-      }
-      if (await artifactAlreadyRecorded(rootDir, rel)) {
-        blockedChanges.set(change.id, {
-          code: "ARTIFACT_ALREADY_RECORDED",
-          message: `ARTIFACT_ALREADY_RECORDED: "${rel}" already has an applied produce_artifact change`
-        });
-      }
-    }
-    const sourceMovePlans = /* @__PURE__ */ new Map();
-    for (const change of csDoc.changes) {
-      if (change.op !== "move_source") continue;
-      const problem = moveSourceProblems(change)[0];
-      if (problem !== void 0) {
-        return rejectProposal("MOVE_SOURCE_INVALID_TARGET", change.target, problem, change.id);
-      }
-      const from = change.target.trim();
-      const to = String(change.to ?? "").trim();
-      const fromPath = (0, import_node_path21.join)(rootDir, from);
-      const toPath = (0, import_node_path21.join)(rootDir, to);
-      if (!isInsideRoot(rootDir, fromPath) || !isInsideRoot(rootDir, toPath)) {
-        return rejectProposal(
-          "MOVE_SOURCE_INVALID_TARGET",
-          change.target,
-          `change "${change.id}" moves a path outside the domain`,
-          change.id
-        );
-      }
-      const clash = [...sourceMovePlans.values()].find(
-        (plan) => plan.from === from || plan.to === to
-      );
-      if (clash) {
-        return rejectProposal(
-          "MOVE_SOURCE_DUPLICATE",
-          change.target,
-          `change "${change.id}" moves "${from}" to "${to}", which change "${clash.changeId}" already moves`,
-          change.id
-        );
-      }
-      const source = await (0, import_promises15.stat)(fromPath).then(
-        (s) => s.isFile(),
-        () => false
-      );
-      if (!source) {
-        blockedChanges.set(change.id, {
-          code: "MOVE_SOURCE_MISSING_FILE",
-          message: `MOVE_SOURCE_MISSING_FILE: "${from}" has no file on disk, so no move from it is recorded; a typo cannot manufacture a move`
-        });
-        continue;
-      }
-      const occupied = await (0, import_promises15.stat)(toPath).then(
-        () => true,
-        () => false
-      );
-      if (occupied) {
-        blockedChanges.set(change.id, {
-          code: "MOVE_SOURCE_DESTINATION_EXISTS",
-          message: `MOVE_SOURCE_DESTINATION_EXISTS: "${to}" already exists; a move never overwrites a file`
-        });
-        continue;
-      }
-      sourceMovePlans.set(change.id, { changeId: change.id, from, to, fromPath, toPath });
-    }
-    let needsKnowledgeDir = false;
-    for (const change of csDoc.changes) {
-      if (change.op !== "add_model") continue;
-      const key = change.target.toLowerCase();
-      const plan = addModelPlans.get(change.id);
-      let exists = false;
-      try {
-        exists = Boolean(await findKnowledgeFile(rootDir, change.target));
-      } catch (err) {
-        if (err instanceof ModelIdError) exists = true;
-        else throw err;
-      }
-      if (!exists && plan) {
-        exists = await (0, import_promises15.stat)(plan.path).then(
-          (s) => s.isFile(),
-          () => false
-        );
-      }
-      if (exists) {
-        existingAddModelIds.add(key);
-        blockedChanges.set(change.id, {
-          code: "MODEL_EXISTS",
-          message: `MODEL_EXISTS: model "${change.target}" already exists; add_model never overwrites or repairs a model`
-        });
-        for (const other of csDoc.changes) {
-          if (other.id === change.id || isNonMutating(other.op) || other.op === "produce_artifact" || other.op === "move_source")
-            continue;
-          if (parseTargetAddress(other.target).modelSlug.toLowerCase() !== key) continue;
-          blockedChanges.set(other.id, {
-            code: "DEPENDS_ON_CONFLICTED_CHANGE",
-            message: `DEPENDS_ON_CONFLICTED_CHANGE: change "${other.id}" depends on add_model change "${change.id}", which conflicted`
-          });
-        }
-      } else if (!plan) {
-        needsKnowledgeDir = true;
-      }
-    }
-    if (needsKnowledgeDir) {
-      const kDir = await (0, import_promises15.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
-      if (!kDir || !kDir.isDirectory()) {
-        return rejectPhase1(
-          "DOMAIN_LAYOUT_INVALID",
-          "kNNowledge",
-          "the domain has no kNNowledge/ directory to create models in"
-        );
-      }
-    }
-    const movePlans = /* @__PURE__ */ new Map();
-    for (const change of csDoc.changes) {
-      if (change.op !== "move_model") continue;
-      const fromId = change.target.trim();
-      const toId = String(change.to ?? "").trim();
-      if (!isSafeRelativeId(fromId) || !isSafeRelativeId(toId)) {
-        return rejectProposal(
-          "MOVE_INVALID_TARGET",
-          change.target,
-          `change "${change.id}" carries an unsafe model id`,
-          change.id
-        );
-      }
-      const { index: domainIndex, pathOf } = await nodeIndex();
-      const from = domainIndex.byId(fromId);
-      if (!from) {
-        return rejectPhase1(
-          "MODEL_NOT_FOUND",
-          fromId,
-          `move_model target "${fromId}" does not exist`
-        );
-      }
-      const fromStorage = from.storage;
-      if (fromStorage.kind !== "instance") {
-        return rejectProposal(
-          "MOVE_REQUIRES_INSTANCE",
-          fromId,
-          `change "${change.id}": "${fromId}" is a compact model; move_model moves an instance model only`,
-          change.id
-        );
-      }
-      const concept = fromStorage.concept;
-      if (domainIndex.byId(toId)) {
-        return rejectPhase1(
-          "MODEL_EXISTS",
-          toId,
-          `MODEL_EXISTS: moving "${fromId}" to "${toId}" would overwrite the model that already carries that id`
-        );
-      }
-      const fromPath = pathOf(fromId);
-      if (!fromPath) {
-        return rejectPhase1("MODEL_NOT_FOUND", fromId, `move_model target "${fromId}" has no file`);
-      }
-      const oldModel = await loadKnowledge(fromPath);
-      const parent = oldModel.frontmatter.parent_spec;
-      const declarations = parent?.name ? await loadDeclarations(rootDir, { name: parent.name, url: parent.url }) : null;
-      const storage = declarations ? [...declarations].find(([name]) => name.toLowerCase() === concept.toLowerCase())?.[1] : void 0;
-      const containerConcept = storage?.container;
-      const segments = toId.split("/");
-      if (containerConcept) {
-        const holder = segments.length === 2 ? domainIndex.byId(segments[0]) : void 0;
-        if (!holder || holder.storage.kind !== "instance" || holder.storage.concept.toLowerCase() !== containerConcept.toLowerCase()) {
-          return rejectPhase1(
-            "CONTAINER_MISSING",
-            toId,
-            `CONTAINER_MISSING: container "${segments[0] ?? ""}" is not an instance of ${containerConcept}; create the container model first`
-          );
-        }
-      }
-      const blueprintName = parent?.name ?? from.blueprint.name;
-      const placed = domainIndex.placementFor(concept, toId, blueprintName);
-      if (!("folder" in placed)) {
-        return rejectProposal(
-          "MOVE_INVALID_TARGET",
-          toId,
-          `change "${change.id}": ${placed.message}`,
-          change.id
-        );
-      }
-      const toPath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
-      if (!isInsideRoot(rootDir, toPath)) {
-        return rejectProposal(
-          "MOVE_INVALID_TARGET",
-          toId,
-          `model id "${toId}" resolves outside the domain`,
-          change.id
-        );
-      }
-      const fromDir = (0, import_node_path21.dirname)(fromPath);
-      const toDir = (0, import_node_path21.dirname)(toPath);
-      if (toDir !== fromDir) {
-        if (await (0, import_promises15.stat)(toDir).then(
-          () => true,
-          () => false
-        )) {
-          return rejectPhase1(
-            "MOVE_DESTINATION_OCCUPIED",
-            toId,
-            `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path21.relative)(rootDir, toDir)}", which already exists`
-          );
-        }
-      } else if (toPath !== fromPath && await (0, import_promises15.stat)(toPath).then(
-        () => true,
-        () => false
-      )) {
-        return rejectPhase1("MODEL_EXISTS", toId, `MODEL_EXISTS: "${toId}" already has a file`);
-      }
-      movePlans.set(change.id, {
-        changeId: change.id,
-        fromId,
-        toId,
-        concept,
-        blueprintName,
-        fromPath,
-        toPath
-      });
-    }
-    const removePlans = /* @__PURE__ */ new Map();
-    for (const change of csDoc.changes) {
-      if (change.op !== "remove_model") continue;
-      const id = change.target.trim();
-      if (!isSafeRelativeId(id)) {
-        return rejectProposal(
-          "REMOVE_INVALID_TARGET",
-          change.target,
-          `change "${change.id}" carries an unsafe model id`,
-          change.id
-        );
-      }
-      const { index: domainIndex, pathOf } = await nodeIndex();
-      const target = domainIndex.byId(id);
-      if (!target) {
-        return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" does not exist`);
-      }
-      if (target.storage.kind !== "instance") {
-        return rejectProposal(
-          "REMOVE_REQUIRES_INSTANCE",
-          id,
-          `change "${change.id}": "${id}" is a compact model; remove_model removes an instance model only`,
-          change.id
-        );
-      }
-      const path4 = pathOf(id);
-      if (!path4) {
-        return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" has no file`);
-      }
-      const folder = (0, import_node_path21.resolve)(rootDir, (0, import_node_path21.dirname)(target.path));
-      const children = domainIndex.models.filter((m) => {
-        if (m.id === id) return false;
-        return isInsideRoot(folder, (0, import_node_path21.resolve)(rootDir, m.path));
-      }).map((m) => m.id);
-      if (children.length > 0) {
-        return rejectProposal(
-          "REMOVE_MODEL_HAS_DESCENDANTS",
-          id,
-          `change "${change.id}": "${id}" still holds ${children.length} model(s) in its folder (${children.join(", ")}); remove them first`,
-          change.id
-        );
-      }
-      removePlans.set(change.id, { changeId: change.id, id, path: path4 });
-    }
-    const declaresBlueprint = (model) => {
-      const parent = model.frontmatter.parent_spec;
-      return Boolean(parent?.name && parent?.url);
-    };
-    const schemaFor = async (entry) => {
-      if (entry.schema === void 0) {
-        try {
-          const { template: schemaBlueprint, resolveInclude: schemaInclude } = await resolveBlueprintForKnowledge(rootDir, entry.model);
-          entry.schema = schemaBlueprint ? resolveBlueprintSchema(schemaBlueprint.rawContent, schemaInclude).schema : null;
-          const blueprintFm = schemaBlueprint?.frontmatter;
-          entry.blueprintWritePolicy = blueprintFm?.[WRITE_POLICY_KEY];
-          if (!schemaBlueprint && declaresBlueprint(entry.model))
-            entry.blueprintUnresolved = "the declared bluepriNNt did not resolve";
-        } catch (err) {
-          entry.schema = null;
-          if (declaresBlueprint(entry.model))
-            entry.blueprintUnresolved = err instanceof Error ? err.message : String(err);
-        }
-      }
-      return entry.schema ?? void 0;
-    };
-    const writeScopesFor = (entry) => {
-      if (entry.writeScopes !== void 0) return { ok: true, scopes: entry.writeScopes };
-      const result = writeScopesAt(entry.filePath);
-      if (result.ok) entry.writeScopes = result.scopes;
-      return result;
-    };
-    const writePolicyRejection = async (args) => {
-      const { change, schema, scopes, modelSlug } = args;
-      if (args.blueprintUnresolved !== void 0) {
-        return rejectPhase1(
-          "WRITE_POLICY_UNRESOLVED",
-          change.target,
-          `change "${change.id}": the bluepriNNt of model "${modelSlug}" could not be resolved (${args.blueprintUnresolved}), so its write policy cannot be resolved`
-        );
-      }
-      if (!scopes.ok) {
-        return rejectPhase1(
-          "WRITE_POLICY_UNRESOLVED",
-          change.target,
-          `change "${change.id}": the domaiNN scope chain of model "${modelSlug}" could not be read (${scopes.detail}), so its write policy cannot be resolved`
-        );
-      }
-      const names = args.concepts.length > 0 ? [...new Set(args.concepts)] : [""];
-      for (const conceptName of names) {
-        const declared2 = conceptName ? schema?.concepts.find((c) => c.name.toLowerCase() === conceptName.toLowerCase()) : void 0;
-        const effective = resolveWritePolicy({
-          blueprint: args.blueprintPolicy,
-          concept: declared2?.writePolicy,
-          scopes: scopes.scopes
-        });
-        const violation = writePolicyViolation(
-          effective.policy,
-          change.op,
-          declared2?.name ?? (conceptName || modelSlug)
-        );
-        if (violation) {
-          return recordRejection(
-            [{ path: change.target, message: violation.message, code: violation.code }],
-            change.id
-          );
-        }
-      }
-      return null;
-    };
-    for (const change of csDoc.changes) {
-      if (change.op === "comment" || change.op === "produce_artifact" || change.op === "move_source")
-        continue;
-      const { modelSlug } = parseTargetAddress(change.target);
-      if (!modelSlug) continue;
-      if (existingAddModelIds.has(modelSlug.toLowerCase())) continue;
-      if (change.op === "accept_warnings") {
-        const canonicalTarget = canonicalUnitModelId(modelSlug).toLowerCase();
-        if (!loadedModels.has(modelSlug.toLowerCase())) {
-          let foundFile = null;
-          try {
-            foundFile = await findKnowledgeFile(rootDir, modelSlug);
-          } catch (err) {
-            if (err instanceof ModelIdError) {
-              return recordRejection(
-                [{ path: change.target, message: err.message, code: err.code }],
-                change.id
-              );
-            }
-            throw err;
-          }
-          if (!foundFile) {
-            const touched = touchedModels(loadChangeLog(rootDir));
-            const inLog = [...touched.keys()].some(
-              (id) => canonicalUnitModelId(id).toLowerCase() === canonicalTarget
-            );
-            if (!inLog) {
-              return rejectPhase1("MODEL_NOT_FOUND", change.target, `Model not found: ${modelSlug}`);
-            }
-          }
-        }
-        continue;
-      }
-      if (change.op === "add_model") {
-        const cleanId = normalizeId(change.target);
-        const plan = addModelPlans.get(change.id);
-        const blueprintName = change.blueprint_name;
-        const blueprintUrl = change.blueprint_url;
-        let resolvedBlueprint = null;
-        let resolveFailure = "";
-        try {
-          resolvedBlueprint = await resolveBlueprintWithCache(rootDir, blueprintUrl, blueprintName);
-        } catch (err) {
-          resolveFailure = err instanceof Error ? err.message : String(err);
-        }
-        if (!resolvedBlueprint?.template) {
-          const detail = resolveFailure ? ` (${resolveFailure})` : "";
-          return rejectPhase1(
-            "BLUEPRINT_UNRESOLVED",
-            change.target,
-            `change "${change.id}": bluepriNNt "${blueprintName}" could not be resolved from "${blueprintUrl}"${detail}`
-          );
-        }
-        const composed = resolveBlueprintSchema(
-          resolvedBlueprint.template.rawContent,
-          resolvedBlueprint.resolveInclude
-        );
-        if (composed.errors.length > 0) {
-          const detail = composed.errors.map((e) => `${e.path}: ${e.message}`).join("; ");
-          return rejectPhase1(
-            "BLUEPRINT_INVALID",
-            change.target,
-            `change "${change.id}": bluepriNNt "${blueprintName}" does not compose: ${detail}`
-          );
-        }
-        if (plan?.root) {
-          const rejected = await writePolicyRejection({
-            change,
-            concepts: [plan.root.concept],
-            schema: composed.schema,
-            blueprintPolicy: resolvedBlueprint.template.frontmatter?.[WRITE_POLICY_KEY],
-            scopes: writeScopesAt(plan.path),
-            modelSlug: cleanId
-          });
-          if (rejected) return rejected;
-        }
-        const namedConcept = typeof change.concept === "string" && change.concept.trim() ? composed.schema.concepts.find(
-          (c) => c.name.toLowerCase() === String(change.concept).trim().toLowerCase()
-        ) : void 0;
-        const compactConcept = !plan && namedConcept && namedConcept.storage?.mode !== "distributed" ? namedConcept.name : void 0;
-        if (!plan) {
-          const found = fileLocalDiagnostics(
-            {
-              path: `kNNowledge/${cleanId}_NN.md`,
-              frontmatter: {},
-              elements: composed.schema.concepts.filter((c) => c.type !== "text").filter((c) => compactConcept === void 0 || c.name === compactConcept).map((c) => ({ concept: c.name, slug: slugify(`Example ${c.name}`) }))
-            },
-            new Map(
-              composed.schema.concepts.flatMap((c) => c.storage ? [[c.name, c.storage]] : [])
-            )
-          ).find(
-            (d) => d.severity === "error" && (d.code === "MIXED_INSTANCE_MODEL" || d.code === "DISTRIBUTED_CONCEPT_IN_COMPACT_MODEL")
-          );
-          if (found) {
-            const distributed = composed.schema.concepts.filter((c) => c.storage?.mode === "distributed").map((c) => `${c.name} (${c.storage?.placement ?? "no placement"})`);
-            return recordRejection(
-              [
-                {
-                  path: change.target,
-                  message: `${found.message}; name the concept to instantiate with "concept" so the model is an instance of it (distributed: ${distributed.join(", ")})`,
-                  code: found.code
-                }
-              ],
-              void 0,
-              void 0,
-              false
-            );
-          }
-        }
-        const content = scaffoldKnowledgeDocument({
-          id: cleanId,
-          blueprintName,
-          blueprintUrl,
-          title: change.name,
-          knowledgeVersion: change.knowledge_version,
-          schema: composed.schema,
-          blueprintFrontmatter: resolvedBlueprint.template.frontmatter,
-          ...plan?.root ? { root: plan.root } : {},
-          ...compactConcept ? { concept: compactConcept } : {}
-        });
-        const filePath = plan ? plan.path : (0, import_node_path21.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
-        if (!isInsideRoot(rootDir, filePath)) {
-          return rejectPhase1(
-            "ADD_MODEL_INVALID_TARGET",
-            change.target,
-            `model id "${change.target}" resolves outside the domain`
-          );
-        }
-        const created = parseKnowledge(content);
-        const initialVersion = String(created.frontmatter.knowledge_version ?? "V_0-1-0");
-        loadedModels.set(modelSlug.toLowerCase(), {
-          modelSlug,
-          filePath,
-          model: created,
-          baseVersion: initialVersion,
-          nextVersion: initialVersion,
-          mutated: true,
-          created: true,
-          schema: composed.schema
-        });
-        continue;
-      }
-      if (!loadedModels.has(modelSlug.toLowerCase())) {
-        let modelFile = null;
-        try {
-          modelFile = await findKnowledgeFile(rootDir, modelSlug);
-        } catch (err) {
-          if (err instanceof ModelIdError) {
-            return {
-              success: false,
-              changesetPath: relChangesetPath,
-              status: "rejected",
-              models: {},
-              appliedCount: 0,
-              errors: [{ path: change.target, message: err.message }]
-            };
-          }
-          throw err;
-        }
-        if (!modelFile) {
-          const { index: di } = await nodeIndex();
-          const stem = di.models.find((m) => displayStem((0, import_node_path21.basename)(m.path)) === modelSlug);
-          if (stem) {
-            return {
-              success: false,
-              changesetPath: relChangesetPath,
-              status: "rejected",
-              models: {},
-              appliedCount: 0,
-              errors: [
-                {
-                  path: change.target,
-                  message: `MODEL_ADDRESSED_BY_STEM: "${modelSlug}" is a filename stem, not a model id; address "${stem.id}" instead`,
-                  code: "MODEL_ADDRESSED_BY_STEM"
-                }
-              ]
-            };
-          }
-          const last = modelSlug.split("/").pop();
-          const candidates = di.models.filter((m) => m.id !== modelSlug && m.id.split("/").pop() === last).map((m) => m.id);
-          const hint = candidates.length > 0 ? `; no model has that id (candidates: ${candidates.join(", ")})` : "";
-          return {
-            success: false,
-            changesetPath: relChangesetPath,
-            status: "rejected",
-            models: {},
-            appliedCount: 0,
-            errors: [{ path: change.target, message: `Model not found: ${modelSlug}${hint}` }]
-          };
-        }
-        const model = await loadKnowledge(modelFile);
-        const parentName = model.frontmatter.parent_spec?.name;
-        const baseVersion = String(
-          model.frontmatter.knowledge_version ?? model.frontmatter.blueprint_version ?? "V_0-1-0"
-        );
-        const nextVer = computeNewVersion(baseVersion, { bump: "patch" });
-        const nextVersion = nextVer ? nextVer.version : "V_0-1-1";
-        const movePlan = [...movePlans.values()].find((plan) => plan.fromId === modelSlug);
-        let movedBody = false;
-        if (movePlan) {
-          const oldSlug = movePlan.fromId.split("/").pop() ?? "";
-          const newSlug = movePlan.toId.split("/").pop() ?? "";
-          if (oldSlug !== newSlug) {
-            const rootElements = model.elements.get(movePlan.concept) ?? [];
-            for (const element of rootElements) {
-              if (element.slug !== oldSlug) continue;
-              element.slug = newSlug;
-              element.slugExplicit = true;
-              movedBody = true;
-            }
-            const documentSlug = model.frontmatter.knowledge_slug;
-            if (typeof documentSlug === "string" && documentSlug === oldSlug) {
-              model.frontmatter.knowledge_slug = newSlug;
-              movedBody = true;
-            }
-          }
-        }
-        loadedModels.set(modelSlug.toLowerCase(), {
-          modelSlug,
-          filePath: modelFile,
-          model,
-          baseVersion,
-          nextVersion,
-          mutated: movedBody,
-          created: false,
-          ...movePlan ? { movedTo: movePlan.toId, plannedPath: movePlan.toPath } : {}
-        });
-      }
-    }
-    const workspaceModels = /* @__PURE__ */ new Map();
-    for (const [, v] of loadedModels) {
-      workspaceModels.set(v.modelSlug, v.model);
-      if (v.model.frontmatter.knowledge_slug) {
-        workspaceModels.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.model);
-      }
-    }
-    if (csDoc.changes.some((c) => c.op === "remove_element")) {
-      const allFiles = await findAllWorkspaceModelFiles(rootDir, DEFAULT_WORKSPACE_IGNORE, rootDir);
-      const unreadableCandidates = [];
-      for (const f of allFiles) {
-        const fStem = displayStem((0, import_node_path21.basename)(f)).toLowerCase();
-        if (workspaceModels.has(fStem)) continue;
-        try {
-          const m = await loadKnowledge(f);
-          workspaceModels.set(fStem, m);
-          if (m.frontmatter.knowledge_slug) {
-            workspaceModels.set(m.frontmatter.knowledge_slug.toLowerCase(), m);
-          }
-        } catch (err) {
-          unreadableCandidates.push({
-            path: (0, import_node_path21.relative)(rootDir, f).split("\\").join("/"),
-            detail: err instanceof Error ? err.message : String(err)
-          });
-        }
-      }
-      if (unreadableCandidates.length > 0) {
-        const named = unreadableCandidates.map((c) => `"${c.path}" (${c.detail})`).join(", ");
-        const candidate = unreadableCandidates.length === 1 ? "a discovered candidate" : "discovered candidates";
-        for (const change of csDoc.changes) {
-          if (change.op !== "remove_element" || blockedChanges.has(change.id)) continue;
-          blockedChanges.set(change.id, {
-            code: "DELETE_IMPACT_INCOMPLETE",
-            message: `DELETE_IMPACT_INCOMPLETE: the incoming references to "${change.target}" could not be scanned because ${candidate} could not be read: ${named}. The remove_element was not applied`
-          });
-        }
-      }
-    }
-    for (const change of csDoc.changes) {
-      if (change.op !== "review_gate") continue;
-      const { modelSlug } = parseTargetAddress(change.target);
-      const entry = loadedModels.get(modelSlug.toLowerCase());
-      if (!entry) continue;
-      let gates;
-      let resolveFailure = "";
-      try {
-        const { template } = await resolveBlueprintForKnowledge(rootDir, entry.model);
-        if (!template && declaresBlueprint(entry.model))
-          resolveFailure = "the declared bluepriNNt did not resolve";
-        gates = template?.frontmatter?.gates;
-      } catch (err) {
-        resolveFailure = err instanceof Error ? err.message : String(err);
-        gates = void 0;
-      }
-      if (resolveFailure !== "") {
-        const parent = entry.model.frontmatter.parent_spec;
-        const named = [parent?.name, parent?.url].filter(Boolean).join(" from ");
-        return rejectPhase1(
-          "BLUEPRINT_UNRESOLVED",
-          change.target,
-          `change "${change.id}": the bluepriNNt ${named ? `"${named}" ` : ""}of model "${modelSlug}" could not be resolved (${resolveFailure}), so gate "${change.gate}" cannot be checked against its declaration`
-        );
-      }
-      const problems = gateDeclarationProblems(change, gates);
-      if (problems.length > 0) {
-        return recordRejection(
-          problems.map((message) => ({
-            path: change.target,
-            message,
-            code: message.split(":")[0]
-          })),
-          change.id
-        );
-      }
-    }
-    const loadedModelAsts = /* @__PURE__ */ new Map();
-    for (const [, v] of loadedModels) {
-      loadedModelAsts.set(v.modelSlug, v.model);
-      if (v.model.frontmatter.knowledge_slug) {
-        loadedModelAsts.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.model);
-      }
-    }
-    const slugResolution = resolveBatchSlugs(csDoc.changes, loadedModelAsts);
-    csDoc.changes = slugResolution.changes;
-    const { matrixCascades, referenceConflicts } = evaluateBatchDeleteImpact(
-      csDoc.changes,
-      loadedModelAsts,
-      workspaceModels
-    );
-    const modelBaseVersions = /* @__PURE__ */ new Map();
-    for (const [, v] of loadedModels) {
-      modelBaseVersions.set(v.modelSlug, v.baseVersion);
-      if (v.model.frontmatter.knowledge_slug) {
-        modelBaseVersions.set(v.model.frontmatter.knowledge_slug.toLowerCase(), v.baseVersion);
-      }
-    }
-    const changesDir = (0, import_node_path21.join)(rootDir, "changes");
-    const declaredTransitionsByModel = /* @__PURE__ */ new Map();
-    for (const [modelKey, entry] of loadedModels) {
-      const schema = await schemaFor(entry);
-      if (!schema) continue;
-      declaredTransitionsByModel.set(modelKey, buildDeclaredTransitions(schema.concepts));
-    }
-    const declaredTransitions = mergeTransitions(declaredTransitionsByModel);
-    const partition = await partitionChangeset(
-      csDoc.changes,
-      loadedModelAsts,
-      changesDir,
-      modelBaseVersions,
-      referenceConflicts,
-      blockedChanges,
-      declaredTransitions
-    );
-    const { cleanSubset, conflictedSubset, conflictDiagnostics } = partition;
-    for (const subIds of setFieldsParts.values()) {
-      const failed2 = conflictedSubset.find((c) => subIds.includes(c.id));
-      if (!failed2) continue;
-      const diag = conflictDiagnostics.get(failed2.id);
-      for (let i = cleanSubset.length - 1; i >= 0; i--) {
-        const sibling = cleanSubset[i];
-        if (!subIds.includes(sibling.id)) continue;
-        cleanSubset.splice(i, 1);
-        conflictedSubset.push(sibling);
-        if (diag) conflictDiagnostics.set(sibling.id, diag);
-      }
-    }
-    if (csDoc.frontmatter.atomic !== false) {
-      const atomicPartition = applyAtomicity(
-        {
-          cleanSubset: [...cleanSubset],
-          conflictedSubset: [...conflictedSubset],
-          conflictDiagnostics: new Map(conflictDiagnostics)
-        },
-        csDoc.frontmatter.atomic
-      );
-      cleanSubset.length = 0;
-      cleanSubset.push(...atomicPartition.cleanSubset);
-      conflictedSubset.length = 0;
-      conflictedSubset.push(...atomicPartition.conflictedSubset);
-      conflictDiagnostics.clear();
-      for (const [id, diag] of atomicPartition.conflictDiagnostics) {
-        conflictDiagnostics.set(id, diag);
-      }
-    }
-    const actionableClean = cleanSubset.filter((c) => !isNonMutating(c.op));
-    if (actionableClean.length === 0 && conflictedSubset.length > 0) {
-      for (const change of csDoc.changes) {
-        if (isNonMutating(change.op)) continue;
-        change.status = "conflict";
-        const diag = conflictDiagnostics.get(change.id);
-        change.resolution = diag ? diag.message : change.resolution || "Precondition failed";
-      }
-      csDoc.frontmatter.status = "conflict";
-      csDoc.frontmatter.applied_at = (/* @__PURE__ */ new Date()).toISOString();
-      csDoc.frontmatter.batch = changesetStem;
-      const serializedCs2 = writeBack(recordedDocument());
-      if (altersNormativeLines(rawChangeset, serializedCs2)) {
-        return {
-          success: false,
-          changesetPath: relChangesetPath,
-          status: "rejected",
-          models: {},
-          appliedCount: 0,
-          errors: [
-            {
-              path: relChangesetPath,
-              message: "PROPOSAL_IMMUTABILITY_VIOLATION: the write-back would alter a normative line of a change block",
-              code: "PROPOSAL_IMMUTABILITY_VIOLATION"
-            }
-          ]
-        };
-      }
-      if (!dryRun) await (0, import_promises15.writeFile)(resolvedChangesetPath, serializedCs2, "utf-8");
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        changeset: relChangesetPath,
-        status: "conflict",
-        models: {},
-        appliedCount: 0,
-        conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
-        errors: Array.from(conflictDiagnostics.values()).map((d) => ({
-          path: relChangesetPath,
-          message: d.message,
-          code: d.code
-        }))
-      };
-    }
-    for (const change of conflictedSubset) {
-      change.status = "conflict";
-      const diag = conflictDiagnostics.get(change.id);
-      change.resolution = diag ? diag.message : change.resolution || "Precondition failed";
-    }
-    if (movePlans.size > 0) {
-      const retargets = /* @__PURE__ */ new Map();
-      for (const change of cleanSubset) {
-        if (change.op !== "update_field" || change.to === void 0) continue;
-        retargets.set(change.target, change.to);
-      }
-      for (const plan of movePlans.values()) {
-        const dangling = await findDanglingReferrers(
-          rootDir,
-          { fromId: plan.fromId, toId: plan.toId, fromPath: plan.fromPath },
-          retargets
-        );
-        if (dangling.length === 0) continue;
-        return rejectPhase1(
-          "MOVE_LEAVES_DANGLING_REFERENCES",
-          plan.fromId,
-          `MOVE_LEAVES_DANGLING_REFERENCES: moving "${plan.fromId}" to "${plan.toId}" leaves ${dangling.length} reference(s) pointing at the old id (${dangling.map((d) => d.unit).join(", ")}); add one update_field per reference to this changeset`
-        );
-      }
-    }
-    if (removePlans.size > 0) {
-      const retargets = /* @__PURE__ */ new Map();
-      for (const change of cleanSubset) {
-        if (change.op !== "update_field" || change.to === void 0) continue;
-        retargets.set(change.target, change.to);
-      }
-      for (const plan of removePlans.values()) {
-        const dangling = await findDanglingReferrersForRemoval(
-          rootDir,
-          { id: plan.id, path: plan.path },
-          retargets
-        );
-        if (dangling.length === 0) continue;
-        return rejectPhase1(
-          "REMOVE_LEAVES_DANGLING_REFERENCES",
-          plan.id,
-          `REMOVE_LEAVES_DANGLING_REFERENCES: removing "${plan.id}" leaves ${dangling.length} reference(s) addressing it (${dangling.map((d) => d.unit).join(", ")}); retarget or clear each with an update_field in this changeset`
-        );
-      }
-    }
-    for (const change of cleanSubset) {
-      if (isNonMutating(change.op)) {
-        if (change.op === "review_gate") {
-          change.status = "applied";
-          change.resolution = `Recorded verdict "${String(change.verdict ?? "")}" for gate "${String(change.gate ?? "")}"`;
-        } else if (change.op === "accept_warnings") {
-          change.status = "applied";
-          change.resolution = `Accepted provenance warnings (${(change.codes ?? []).join(", ")}) for "${change.target}"`;
-        }
-        continue;
-      }
-      if (change.op === "produce_artifact") {
-        change.status = "applied";
-        change.resolution = `Recorded artifact ${change.target}`;
-        continue;
-      }
-      if (change.op === "move_source") {
-        const plan = sourceMovePlans.get(change.id);
-        if (!plan) {
-          return rejectPhase1(
-            "MOVE_SOURCE_INVALID_TARGET",
-            change.target,
-            `change "${change.id}" has no move plan`
-          );
-        }
-        change.status = "applied";
-        change.resolution = `Moved source "${plan.from}" to "${plan.to}"`;
-        continue;
-      }
-      const { modelSlug, parts, remainder } = parseTargetAddress(change.target);
-      const entry = loadedModels.get(modelSlug.toLowerCase());
-      if (!entry) continue;
-      if ((writeOperationOf(change.op) !== null || change.op === "close_model") && isModelClosed(entry.model.frontmatter)) {
-        return recordRejection(
-          [
-            {
-              path: change.target,
-              message: `MODEL_CLOSED: model "${entry.modelSlug}" has a closing event; "${change.op}" cannot write to it`,
-              code: "MODEL_CLOSED"
-            }
-          ],
-          change.id
-        );
-      }
-      if (change.op === "move_model" || change.op === "remove_model" || change.op === "extract_instance") {
-        const extracted = change.op === "extract_instance" ? extractPlans.get(change.id)?.concept : void 0;
-        const rejected = await writePolicyRejection({
-          change,
-          concepts: change.op === "extract_instance" ? extracted ? [extracted] : [] : conceptsIn(entry.model),
-          schema: await schemaFor(entry),
-          blueprintPolicy: entry.blueprintWritePolicy,
-          blueprintUnresolved: entry.blueprintUnresolved,
-          scopes: writeScopesFor(entry),
-          modelSlug: entry.modelSlug
-        });
-        if (rejected) return rejected;
-      }
-      if (change.op === "move_model") {
-        const plan = movePlans.get(change.id);
-        if (!plan) {
-          return rejectPhase1(
-            "MOVE_INVALID_TARGET",
-            change.target,
-            `change "${change.id}" has no move plan`
-          );
-        }
-        change.status = "applied";
-        change.resolution = `Moved model "${plan.fromId}" to "${plan.toId}"`;
-        continue;
-      }
-      if (change.op === "remove_model") {
-        const plan = removePlans.get(change.id);
-        if (!plan) {
-          return rejectPhase1(
-            "REMOVE_INVALID_TARGET",
-            change.target,
-            `change "${change.id}" has no removal plan`
-          );
-        }
-        entry.removed = true;
-        change.status = "applied";
-        change.resolution = `Removed model "${plan.id}"`;
-        continue;
-      }
-      if (change.op === "extract_instance") {
-        const plan = extractPlans.get(change.id);
-        if (!plan) {
-          return rejectPhase1(
-            "EXTRACT_INVALID_TARGET",
-            change.target,
-            `change "${change.id}" has no extract plan`
-          );
-        }
-        const mutRes2 = applyMutation(entry.model, "extract_instance", {
-          elementName: plan.slug,
-          conceptName: plan.concept
-        });
-        const subtree = mutRes2.extracted;
-        if (!mutRes2.success || !subtree) {
-          return recordRejection(
-            (mutRes2.errors ?? [{ path: "", message: `extract_instance "${plan.slug}" failed` }]).map((e) => ({
-              ...e,
-              code: "MUTATION_FAILED"
-            })),
-            change.id,
-            mutRes2.warnings
-          );
-        }
-        let extractedBlueprint = null;
-        try {
-          extractedBlueprint = await resolveBlueprintWithCache(
-            rootDir,
-            plan.blueprintUrl,
-            plan.blueprintName
-          );
-        } catch {
-          extractedBlueprint = null;
-        }
-        if (!extractedBlueprint?.template) {
-          return rejectPhase1(
-            "BLUEPRINT_UNRESOLVED",
-            change.to ?? "",
-            `change "${change.id}": bluepriNNt "${plan.blueprintName}" could not be resolved from "${plan.blueprintUrl}"`
-          );
-        }
-        const composed = resolveBlueprintSchema(
-          extractedBlueprint.template.rawContent,
-          extractedBlueprint.resolveInclude
-        );
-        if (composed.errors.length > 0) {
-          return rejectPhase1(
-            "BLUEPRINT_INVALID",
-            change.to ?? "",
-            `change "${change.id}": bluepriNNt "${plan.blueprintName}" does not compose: ${composed.errors.map((e) => `${e.path}: ${e.message}`).join("; ")}`
-          );
-        }
-        const rootNode = subtree.elements[0].node;
-        const content = scaffoldKnowledgeDocument({
-          id: normalizeId(plan.toId),
-          blueprintName: plan.blueprintName,
-          blueprintUrl: plan.blueprintUrl,
-          title: change.name ?? rootNode.name,
-          knowledgeVersion: change.knowledge_version,
-          schema: composed.schema,
-          blueprintFrontmatter: extractedBlueprint.template.frontmatter,
-          root: {
-            concept: plan.concept,
-            slug: plan.slug,
-            ...change.name ? { name: change.name } : { name: rootNode.name }
-          }
-        });
-        const created = parseKnowledge(content);
-        seedExtractedModel(created, subtree);
-        const initialVersion = String(created.frontmatter.knowledge_version ?? "V_0-1-0");
-        entry.mutated = true;
-        loadedModels.set(plan.toId.toLowerCase(), {
-          modelSlug: plan.toId,
-          filePath: plan.path,
-          model: created,
-          baseVersion: initialVersion,
-          nextVersion: initialVersion,
-          mutated: true,
-          created: true,
-          schema: composed.schema
-        });
-        change.status = "applied";
-        change.resolution = `Extracted "${plan.slug}" from "${plan.sourceId}" into "${plan.toId}"`;
-        change.extracted_slugs = [...subtree.slugs];
-        continue;
-      }
-      if (change.op === "bump_version" || change.op === "freeze_slugs" || change.op === "close_model") {
-        const problem = maintenanceChangeProblem(change, entry.model, entry.created);
-        if (problem)
-          return rejectProposal(
-            problem.code,
-            change.target,
-            `change "${change.id}": ${problem.message}`,
-            change.id
-          );
-      }
-      if (change.op === "freeze_slugs" && !hasUnfrozenElements(entry.model)) {
-        change.status = "applied";
-        change.resolution = "Slugs already frozen; nothing to do";
-        continue;
-      }
-      entry.mutated = true;
-      if (change.op === "add_model") {
-        change.status = "applied";
-        change.resolution = `Created model "${change.target}"`;
-        continue;
-      }
-      if (change.op === "bump_version") {
-        const level = change.to;
-        const rank = (l) => l ? BUMP_LEVELS.indexOf(l) + 1 : 0;
-        if (rank(level) > rank(entry.bumpLevel)) entry.bumpLevel = level;
-        change.status = "applied";
-        change.resolution = `Bumped knowledge_version (${level})`;
-        continue;
-      }
-      let renameSchema;
-      if (change.op === "rename_element" || change.op === "add_element" || change.op === "update_field" || change.op === "update_concept_field") {
-        renameSchema = await schemaFor(entry);
-        if (!renameSchema && change.op === "add_element") {
-          const spec = entry.model.frontmatter.parent_spec;
-          if (!spec || typeof spec !== "object" || !spec.name) {
-            return rejectPhase1(
-              "MODEL_WITHOUT_BLUEPRINT",
-              change.target,
-              `change "${change.id}": "${entry.modelSlug}" declares no bluepriNNt (its frontmatter has no parent_spec), so an element cannot be added through a changeset; give it frontmatter with parent_spec (name and url of its bluepriNNt), or edit the plain file directly`
-            );
-          }
-          return rejectPhase1(
-            "BLUEPRINT_UNRESOLVED",
-            change.target,
-            `change "${change.id}": the bluepriNNt of model "${entry.modelSlug}" could not be resolved, so the concept cannot be checked`
-          );
-        }
-      }
-      const mutationArgs = mutationArgsForChange(change, entry.model, renameSchema);
-      if (change.op === "add_element" && change.to !== void 0) mutationArgs.to = change.to;
-      if (change.op === "add_element" && slugResolution.mergedSlugs.has(change.id)) {
-        mutationArgs.merge = true;
-      }
-      const writeOperation = writeOperationOf(change.op);
-      if (writeOperation !== null) {
-        const policySchema = renameSchema ?? await schemaFor(entry);
-        const elementIdent = String(mutationArgs.elementName ?? "") || parseTargetAddress(change.target).remainder.split("&")[0].trim();
-        const found = findElementInModel(
-          entry.model,
-          String(mutationArgs.conceptName ?? "") || void 0,
-          elementIdent
-        );
-        const conceptName = String(mutationArgs.conceptName ?? "") || found?.concept || "";
-        const fillsEmpty = writeOperation === "update" && found !== null && writesOnlyEmptyValues(change, found.element);
-        const rejected = await writePolicyRejection({
-          change: fillsEmpty ? { ...change, op: "add_element" } : change,
-          concepts: conceptName ? [conceptName] : [],
-          schema: policySchema,
-          blueprintPolicy: entry.blueprintWritePolicy,
-          blueprintUnresolved: entry.blueprintUnresolved,
-          scopes: writeScopesFor(entry),
-          modelSlug: entry.modelSlug
-        });
-        if (rejected) return rejected;
-      }
-      const mutRes = applyMutation(entry.model, change.op, mutationArgs, renameSchema);
-      if (!mutRes.success) {
-        return recordRejection(
-          (mutRes.errors ?? []).map((e) => ({ ...e, code: "MUTATION_FAILED" })),
-          change.id,
-          mutRes.warnings
-        );
-      }
-      change.status = "applied";
-      if (change.op === "remove_element") {
-        const cascadedCount = mutRes.cascadedMatrixCells ?? matrixCascades.get(change.id)?.length ?? 0;
-        change.resolution = cascadedCount > 0 ? `Removed element and cascaded ${cascadedCount} matrix cell(s)` : "Removed element successfully";
-      } else if (change.op === "remove_matrix" && mutRes.droppedCells?.length) {
-        change.resolution = `Removed matrix and discarded ${mutRes.droppedCells.length} valued cell(s): ${mutRes.droppedCells.map((c) => `${c.concept || "?"}.${c.element}.${c.column} = ${c.value}`).join("; ")}`;
-      } else {
-        change.resolution = "Applied successfully";
-      }
-      if (change.op === "add_element") {
-        const conceptName = mutationArgs.conceptName || change.concept;
-        if (conceptName) {
-          const list = entry.model.elements.get(conceptName);
-          if (list && list.length > 0) {
-            if (!change.resolved_slug) {
-              const addedEl = list[list.length - 1];
-              if (addedEl.slug) {
-                change.resolved_slug = addedEl.slug;
-              }
-            }
-          }
-        }
-      }
-    }
-    for (const [, entry] of loadedModels) {
-      if (entry.mutated && !entry.created) {
-        if (entry.bumpLevel) {
-          const requested = computeNewVersion(entry.baseVersion, { bump: entry.bumpLevel });
-          if (!requested) {
-            return recordRejection([
-              {
-                path: entry.modelSlug,
-                code: "INVALID_VERSION",
-                message: `INVALID_VERSION: cannot bump "${entry.baseVersion}" of model "${entry.modelSlug}" by ${entry.bumpLevel}`
-              }
-            ]);
-          }
-          entry.nextVersion = requested.version;
-        }
-        entry.model.frontmatter.knowledge_version = entry.nextVersion;
-      }
-    }
-    for (const [, entry] of loadedModels) {
-      if (!entry.mutated) continue;
-      let template = null;
-      let resolveInclude = () => null;
-      try {
-        const r = await resolveBlueprintForKnowledge(rootDir, entry.model);
-        template = r.template;
-        resolveInclude = r.resolveInclude;
-      } catch (err) {
-        return {
-          success: false,
-          changesetPath: relChangesetPath,
-          status: "rejected",
-          models: {},
-          appliedCount: 0,
-          errors: [{ path: entry.modelSlug, message: `Failed to resolve blueprint: ${err}` }]
-        };
-      }
-      const valRes = validateKnowledge(entry.model, template, null, resolveInclude);
-      if (!valRes.valid) {
-        return recordRejection(
-          valRes.errors.map((e) => ({ ...e, code: "VALIDATION_FAILED" })),
-          void 0,
-          valRes.warnings,
-          false
-        );
-      }
-    }
-    for (const [, entry] of loadedModels) {
-      if (!entry.mutated || !entry.modelSlug.includes("/")) continue;
-      const parent = entry.model.frontmatter.parent_spec;
-      if (!parent?.name) continue;
-      const declarations = await loadDeclarations(rootDir, { name: parent.name, url: parent.url });
-      if (!declarations) continue;
-      const elements = [];
-      for (const [concept, nodes] of entry.model.elements) {
-        for (const node of nodes) if (node.slug) elements.push({ concept, slug: node.slug });
-      }
-      const rel = (0, import_node_path21.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
-      const findings = fileLocalDiagnostics(
-        { path: rel, frontmatter: entry.model.frontmatter, elements },
-        declarations
-      ).filter((d) => d.severity === "error");
-      if (findings.length > 0) {
-        return recordRejection(
-          findings.map((d) => ({ path: rel, message: d.message, code: "VALIDATION_FAILED" })),
-          void 0,
-          void 0,
-          false
-        );
-      }
-    }
-    if (altersNormativeLines(rawChangeset, writeBack(recordedDocument()))) {
-      return {
-        success: false,
-        changesetPath: relChangesetPath,
-        status: "rejected",
-        models: {},
-        appliedCount: 0,
-        errors: [
-          {
-            path: relChangesetPath,
-            message: "PROPOSAL_IMMUTABILITY_VIOLATION: the write-back would alter a normative line of a change block",
-            code: "PROPOSAL_IMMUTABILITY_VIOLATION"
-          }
-        ]
-      };
-    }
-    if (dryRun) {
-      return {
-        success: true,
-        changesetPath: relChangesetPath,
-        changeset: relChangesetPath,
-        status: "dry_run",
-        models: {},
-        appliedCount: cleanSubset.filter((c) => !isNonMutating(c.op)).length,
-        conflictedCount: new Set(conflictedSubset.map((c) => recordedIdOf(c.id))).size,
-        ...conflictedSubset.length > 0 ? {
-          errors: conflictedSubset.map((c) => ({
-            path: c.target,
-            message: conflictDiagnostics.get(c.id)?.message ?? "Precondition failed",
-            code: conflictDiagnostics.get(c.id)?.code
-          }))
-        } : {}
-      };
-    }
-    const modelsTransitionMap = {};
-    const removalLeftovers = [];
-    for (const [, entry] of loadedModels) {
-      if (!entry.created) continue;
-      if (await (0, import_promises15.stat)(entry.filePath).then(
-        () => true,
-        () => false
-      )) {
-        return rejectPhase1(
-          "MODEL_EXISTS",
-          entry.modelSlug,
-          `model "${entry.modelSlug}" appeared while the changeset was being applied`
-        );
-      }
-    }
-    const journal = createPersistenceJournal(loadedModels);
-    await journal.backupOriginals();
-    try {
-      for (const plan of movePlans.values()) {
-        const entry = loadedModels.get(plan.fromId.toLowerCase());
-        if (!entry || entry.filePath === plan.toPath) continue;
-        const oldPath = entry.filePath;
-        const oldDir = (0, import_node_path21.dirname)(oldPath);
-        const newDir = (0, import_node_path21.dirname)(plan.toPath);
-        if (oldDir !== newDir) {
-          await journal.ensureDirectory((0, import_node_path21.dirname)(newDir));
-          await (0, import_promises15.rename)(oldDir, newDir);
-        }
-        const relocated = oldDir === newDir ? oldPath : (0, import_node_path21.join)(newDir, (0, import_node_path21.basename)(oldPath));
-        if (relocated !== plan.toPath) await (0, import_promises15.rename)(relocated, plan.toPath);
-        journal.recordMove({ fromPath: oldPath, toPath: plan.toPath });
-        entry.filePath = plan.toPath;
-        entry.movedFrom = oldPath;
-      }
-      for (const plan of sourceMovePlans.values()) {
-        await journal.ensureDirectory((0, import_node_path21.dirname)(plan.toPath));
-        await (0, import_promises15.rename)(plan.fromPath, plan.toPath);
-        journal.recordSourceMove({ fromPath: plan.fromPath, toPath: plan.toPath });
-      }
-      for (const [, entry] of loadedModels) {
-        if (!entry.mutated) continue;
-        modelsTransitionMap[entry.movedTo ?? entry.modelSlug] = entry.created ? { result_version: entry.nextVersion } : { base_version: entry.baseVersion, result_version: entry.nextVersion };
-        const modelFile = entry.filePath;
-        const modelStem = displayStem((0, import_node_path21.basename)(modelFile));
-        const stagingPath = (0, import_node_path21.join)((0, import_node_path21.dirname)(modelFile), `${modelStem}.tmp`);
-        await journal.ensureDirectory((0, import_node_path21.dirname)(modelFile));
-        const serialized = serializeKnowledge(entry.model);
-        await writeAndSync(stagingPath, serialized);
-        await persistAtomic(stagingPath, modelFile);
-        journal.markPersisted(modelFile);
-        if (entry.movedFrom) journal.markPersisted(entry.movedFrom);
-      }
-      for (const [, entry] of loadedModels) {
-        if (!entry.removed) continue;
-        await (0, import_promises15.rm)(entry.filePath, { force: true });
-        journal.markPersisted(entry.filePath);
-        const knowledgeRoot = (0, import_node_path21.join)(rootDir, "kNNowledge");
-        let dir = (0, import_node_path21.dirname)(entry.filePath);
-        const ownFolder = dir;
-        while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
-          const left = await (0, import_promises15.readdir)(dir).catch(() => null);
-          if (left && left.length > 0 && dir === ownFolder) {
-            const rel = (0, import_node_path21.relative)(rootDir, dir).replace(/\\/g, "/");
-            removalLeftovers.push({
-              path: entry.modelSlug,
-              message: `remove_model left ${left.length} file(s) in ${rel}/: ${left.slice(0, 10).join(", ")}${left.length > 10 ? ", ..." : ""}; the folder is kept, delete them if they are not needed`
-            });
-          }
-          if (!left || left.length > 0) break;
-          if (!await (0, import_promises15.rmdir)(dir).then(
-            () => true,
-            () => false
-          ))
-            break;
-          dir = (0, import_node_path21.dirname)(dir);
-        }
-      }
-    } catch (err) {
-      await journal.rollback();
-      throw err;
-    }
-    const createdModelIds = Array.from(loadedModels.values()).filter((entry) => entry.created).map((entry) => entry.modelSlug);
-    const removedModelIds = Array.from(loadedModels.values()).filter((entry) => entry.removed).map((entry) => entry.modelSlug);
-    const totalActionable = recordedChanges.filter((c) => !isNonMutating(c.op)).length;
-    const cleanAppliedCount = new Set(
-      cleanSubset.filter((c) => !isNonMutating(c.op)).map((c) => recordedIdOf(c.id))
-    ).size;
-    const overallStatus = cleanAppliedCount === totalActionable ? "applied" : "partially_applied";
-    const conflictedChangeIds = [...new Set(conflictedSubset.map((c) => recordedIdOf(c.id)))];
-    const conflictErrors = conflictedChangeIds.map((id) => {
-      const diag = conflictDiagnostics.get(id) ?? [...conflictDiagnostics.entries()].find(([key]) => recordedIdOf(key) === id)?.[1];
-      const change = csDoc.changes.find((c) => recordedIdOf(c.id) === id && c.status === "conflict");
-      return {
-        path: change?.target ?? id,
-        code: diag?.code,
-        message: diag?.message ?? change?.resolution ?? "CONFLICT: the change was dropped"
-      };
-    });
-    const batchId = displayStem((0, import_node_path21.basename)(resolvedChangesetPath));
-    csDoc.frontmatter.status = overallStatus;
-    csDoc.frontmatter.models = modelsTransitionMap;
-    const latest = await latestAppliedAt(changesDir);
-    const nowMs = Date.now();
-    const latestMs = latest ? Date.parse(latest) : Number.NaN;
-    const appliedAt = Number.isFinite(latestMs) && latestMs >= nowMs ? new Date(latestMs + 1).toISOString() : new Date(nowMs).toISOString();
-    csDoc.frontmatter.applied_at = appliedAt;
-    csDoc.frontmatter.batch = batchId;
-    const evidenceMap = {};
-    const producedArtifacts = [];
-    const appliedAcceptWarnings = csDoc.changes.filter(
-      (c) => c.status === "applied" && c.op === "accept_warnings"
-    );
-    let provenanceSnapshot;
-    if (appliedAcceptWarnings.length > 0) {
-      const priorChangesets = [];
-      const normCurrent = relChangesetPath.replace(/\\/g, "/");
-      for (const { name, doc } of readChangesDir(changesDir, isNNName)) {
-        if (doc === null) continue;
-        const rel = `changes/${name}`;
-        if (rel === normCurrent) continue;
-        priorChangesets.push(changesetLikeOf(rel, doc));
-      }
-      const currentOthers = csDoc.changes.filter((c) => c.op !== "accept_warnings");
-      if (currentOthers.length > 0) {
-        priorChangesets.push(changesetLikeOf(normCurrent, { ...csDoc, changes: currentOthers }));
-      }
-      const combinedLog = buildChangeLogFromChangesets(priorChangesets);
-      const models = await collectProvenanceModels(rootDir, combinedLog);
-      const shaResolver = (refPath) => {
-        const abs = (0, import_node_path21.join)(rootDir, refPath);
-        if (!isInsideRoot(rootDir, abs)) return void 0;
-        try {
-          return (0, import_node_crypto6.createHash)("sha256").update((0, import_node_fs11.readFileSync)(abs)).digest("hex");
-        } catch {
-          return void 0;
-        }
-      };
-      const provReport = checkProvenance(combinedLog, models, {
-        includeArchived: true,
-        sha256: shaResolver
-      });
-      provenanceSnapshot = {
-        log: combinedLog,
-        diagnostics: [...provReport.diagnostics, ...provReport.acknowledged]
-      };
-    }
-    for (const change of csDoc.changes) {
-      delete change.applied_at;
-      delete change.batch;
-      if (change.status !== "applied") {
-        delete change.resolved_target;
-        delete change.evidence_sha256;
-        delete change.artifact_sha256;
-        delete change.provenance_accepted;
-        continue;
-      }
-      if (change.op === "accept_warnings" && provenanceSnapshot) {
-        const rawCanonical = canonicalUnitModelId(change.target);
-        const currentModel = provenanceSnapshot.log.successorOf(rawCanonical) ?? rawCanonical;
-        const counts = {};
-        const scopedIds = change.change_ids && change.change_ids.length > 0 ? new Set(change.change_ids) : null;
-        for (const code of change.codes ?? []) {
-          let matched = 0;
-          for (const d of provenanceSnapshot.diagnostics) {
-            if (d.code !== code) continue;
-            const unit = d.unit ?? "";
-            const at = unit.indexOf("@");
-            const diagModelRaw = at === -1 ? unit ? canonicalUnitModelId(unit) : "" : canonicalUnitModelId(unit.slice(0, at));
-            const diagModel = diagModelRaw ? provenanceSnapshot.log.successorOf(diagModelRaw) ?? diagModelRaw : "";
-            const matchesModel = diagModel !== "" ? diagModel.toLowerCase() === currentModel.toLowerCase() : d.message.includes(`"${currentModel}"`);
-            if (!matchesModel) continue;
-            if (scopedIds && (!d.changeId || !scopedIds.has(d.changeId))) continue;
-            matched++;
-          }
-          counts[code] = matched;
-        }
-        const fact = {
-          model: currentModel,
-          codes: counts,
-          reviewer: (typeof csDoc.frontmatter.reviewer === "string" ? csDoc.frontmatter.reviewer.trim() : "") || change.author || csDoc.frontmatter.author || "unknown",
-          accepted_at: appliedAt,
-          ...change.change_ids && change.change_ids.length > 0 ? { change_ids: [...change.change_ids] } : {}
-        };
-        change.provenance_accepted = fact;
-      }
-      const { modelSlug } = parseTargetAddress(change.target);
-      if (change.op === "produce_artifact") {
-        const artifactRel = resolvedTarget.artifact(change.target);
-        change.resolved_target = artifactRel;
-        try {
-          const bytes = await (0, import_promises15.readFile)((0, import_node_path21.join)(rootDir, artifactRel));
-          const sha256 = (0, import_node_crypto6.createHash)("sha256").update(bytes).digest("hex");
-          change.artifact_sha256 = sha256;
-          producedArtifacts.push({ path: artifactRel, sha256 });
-        } catch {
-          delete change.artifact_sha256;
-        }
-      }
-      const entry = loadedModels.get(modelSlug.toLowerCase());
-      if (entry) {
-        const target = resolvedTargetForChange(
-          change,
-          entry.model,
-          canonicalUnitModelId(entry.modelSlug || modelSlug)
-        );
-        if (target) change.resolved_target = target;
-        else delete change.resolved_target;
-      }
-      const shas = await evidenceShas(rootDir, change.evidence, citedModelFiles);
-      if (shas) {
-        change.evidence_sha256 = shas;
-        evidencePaths(change.evidence)?.forEach((path4, i) => {
-          evidenceMap[path4] ??= shas[i];
-        });
-      } else delete change.evidence_sha256;
-    }
-    if (Object.keys(evidenceMap).length > 0) csDoc.frontmatter.evidence_sha256 = evidenceMap;
-    else delete csDoc.frontmatter.evidence_sha256;
-    const serializedCs = writeBack(recordedDocument());
-    try {
-      const csStaging = (0, import_node_path21.join)(
-        (0, import_node_path21.dirname)(resolvedChangesetPath),
-        `${(0, import_node_path21.basename)(resolvedChangesetPath)}.tmp`
-      );
-      await writeAndSync(csStaging, serializedCs);
-      await persistAtomic(csStaging, resolvedChangesetPath);
-    } catch (err) {
-      await journal.rollback();
-      throw err;
-    }
-    const recordedVerdicts = new Set(
-      cleanSubset.filter((c) => c.op === "review_gate").map((c) => recordedIdOf(c.id))
-    ).size;
-    const acceptedWarnings = new Set(
-      cleanSubset.filter((c) => c.op === "accept_warnings").map((c) => recordedIdOf(c.id))
-    ).size;
-    return {
-      success: true,
-      changesetPath: relChangesetPath,
-      changeset: relChangesetPath,
-      status: overallStatus,
-      models: modelsTransitionMap,
-      appliedCount: cleanAppliedCount,
-      conflictedCount: conflictedChangeIds.length,
-      ...recordedVerdicts > 0 ? { recordedVerdicts } : {},
-      ...acceptedWarnings > 0 ? { acceptedWarnings } : {},
-      ...producedArtifacts.length > 0 ? { producedArtifacts } : {},
-      // A partial apply must not read as a clean success: every dropped change is
-      // named here, with the conflict code that dropped it. `appliedCount` alone
-      // is not a report of loss.
-      ...conflictErrors.length > 0 ? { errors: conflictErrors } : {},
-      model: loadedModels.size === 1 ? loadedModels.values().next().value?.model : void 0,
-      newPath: loadedModels.size === 1 ? loadedModels.values().next().value?.filePath : void 0,
-      ...createdModelIds.length > 0 ? { createdModels: createdModelIds } : {},
-      ...hydratedBlueprints.length > 0 ? { hydratedBlueprints } : {},
-      ...removedModelIds.length > 0 ? { removedModels: removedModelIds } : {},
-      ...removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}
-    };
+    return await recordApply(ctx);
   } finally {
     await lockHandle.release();
   }
 }
-var import_promises15, import_node_fs11, import_node_crypto6, import_node_path21, REVIEW_ORIGINS_KEY, NON_MUTATING_OPS, isNonMutating, SIMPLE_BLUEPRINT_NAME, ANNOTATION_LINE_RE, isEmptyValue;
+var import_node_path38, APPLY_PHASES;
 var init_apply_change = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts"() {
     "use strict";
-    import_promises15 = require("node:fs/promises");
-    import_node_fs11 = require("node:fs");
-    import_node_crypto6 = require("node:crypto");
-    import_node_path21 = require("node:path");
+    import_node_path38 = require("node:path");
     init_index();
     init_spec();
-    init_resolver();
-    init_domain_index();
-    init_model_citation();
-    init_model_id();
-    init_produce_artifact();
-    init_change_args();
     init_propose_changeset();
-    init_move_referrers();
     init_path_guard2();
     init_knowledge_io();
     init_validate();
-    init_provenance_models();
-    init_resolve_effective();
-    init_apply_change_persistence();
-    REVIEW_ORIGINS_KEY = "review_origins";
-    NON_MUTATING_OPS = /* @__PURE__ */ new Set(["comment", "review_gate", "accept_warnings"]);
-    isNonMutating = (op) => NON_MUTATING_OPS.has(op);
-    SIMPLE_BLUEPRINT_NAME = /^[\w.-]+$/;
-    ANNOTATION_LINE_RE = new RegExp(
-      `^(${["status", "resolution", "applied_at", "batch", ...EXECUTION_FACT_KEYS].join("|")})::`
-    );
-    isEmptyValue = (value) => value === void 0 || value === null || typeof value === "string" && value.trim() === "" || Array.isArray(value) && value.length === 0;
+    init_versions();
+    init_add_model_checks();
+    init_add_model_existence();
+    init_artifact_checks();
+    init_conflicts2();
+    init_context();
+    init_delete_impact();
+    init_evidence2();
+    init_extract_plans();
+    init_gates2();
+    init_load_models();
+    init_load2();
+    init_move_plans();
+    init_mutate2();
+    init_partition();
+    init_record();
+    init_referrers();
+    init_remove_plans();
+    init_replay();
+    init_set_fields();
+    init_sha_check();
+    init_shape_checks();
+    init_source_moves();
+    init_validate_models();
+    init_verdict();
+    init_write_gates();
+    init_write();
+    init_review_origins();
+    APPLY_PHASES = [
+      checkRecordedStatus,
+      checkVerdictPolicy,
+      checkProposalSha,
+      checkReplay,
+      verifyEvidence,
+      // Phase 1: in-memory compute and validate
+      checkAddModelIds,
+      hydrateBlueprints,
+      planAddModels,
+      planExtractions,
+      checkChangeShapes,
+      expandSetFields2,
+      checkArtifacts,
+      planSourceMoves,
+      checkAddModelTargets,
+      planMoves,
+      planRemovals,
+      loadTouchedModels,
+      collectWorkspaceModels,
+      checkGateDeclarations,
+      partitionBatch,
+      resolveConflicts,
+      checkReferrers,
+      applyMutations,
+      bumpVersions,
+      validateModels,
+      checkPlacement,
+      checkImmutability,
+      finishDryRun,
+      // Phase 2: atomic persistence
+      persistModels
+    ];
   }
 });
 
