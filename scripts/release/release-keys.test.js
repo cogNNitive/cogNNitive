@@ -4,6 +4,8 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
 const {
   RELEASE_KEYS,
   RELEASE_TABLE,
@@ -36,7 +38,36 @@ test('RELEASE_TABLE defines copied paths for every key', () => {
     'iNNfo/specs/bluepriNNts/console',
     'scripts/export-console.mjs',
     'scripts/console-views.mjs',
+    'scripts/console-export-assets.mjs',
+    'scripts/console-export-embeds.mjs',
+    'scripts/console-export-files.mjs',
+    'scripts/console-export-open.mjs',
+    'scripts/console-export-output.mjs',
+    'scripts/console-export-page.mjs',
+    'scripts/console-export-rebase.mjs',
+    'scripts/console-export-runs.mjs',
+    'scripts/console-export-scaffold.mjs',
+    'scripts/console-export-scan.mjs',
+    'scripts/console-export-status.mjs',
+    'scripts/console-export-versions.mjs',
+    'scripts/console-export-write.mjs',
   ])
+})
+
+test('every exporter module on disk is released, distributed and installed', () => {
+  const root = path.join(__dirname, '..', '..')
+  const manifest = fs.readFileSync(path.join(root, 'manifest', 'source.yaml'), 'utf8')
+  const modules = fs
+    .readdirSync(path.join(root, 'scripts'))
+    .filter((name) => /^console-export-.*\.mjs$/.test(name))
+  assert.ok(modules.length > 0)
+  for (const name of modules) {
+    const file = `scripts/${name}`
+    assert.ok(RELEASE_TABLE['nn-console'].repoPaths.includes(file), `${file} not in repoPaths`)
+    assert.ok(RELEASE_TABLE['nn-console'].changePaths.includes(file), `${file} not in changePaths`)
+    assert.ok(DISTRIBUTION_PATHS.includes(file), `${file} not distributed`)
+    assert.ok(manifest.includes(`file: ${file}\n`), `${file} not in manifest/source.yaml`)
+  }
 })
 
 test('DISTRIBUTION_PATHS is derived from RELEASE_TABLE', () => {

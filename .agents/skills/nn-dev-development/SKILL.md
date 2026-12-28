@@ -211,7 +211,7 @@ versions from Conventional Commits into a single `chore/regen` PR (opened under
 | `blueprints` | `iNNfo/specs` | breaking → major (minor on `0.x`), `feat` → minor, else patch |
 | `skills` | `skills/` (incl. rebuilt `skills-manager.js` / `*.generated.cjs`) | same |
 | `nn-mcp` | `iNNfo/packages/nn-mcp/src` and `test` | same |
-| `nn-console` | `iNNfo/specs/bluepriNNts/console`, `scripts/export-console.mjs`, `scripts/console-views.mjs` | same |
+| `nn-console` | `iNNfo/specs/bluepriNNts/console`, `scripts/export-console.mjs`, `scripts/console-export-*.mjs`, `scripts/console-views.mjs` | same |
 
 - **Never bump versions or tag by hand.** Never commit cosmetic `catalog.json` edits.
 - **Scoped `!`:** `type(scope)!:` escalates only the named key; on `0.x` it bumps minor.
