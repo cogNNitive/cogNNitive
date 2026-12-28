@@ -26,6 +26,7 @@ const SUBSYSTEM_PATHS = {
     'iNNfo/specs/bluepriNNts/console/',
     'scripts/export-console.mjs',
     'scripts/console-views.mjs',
+    'scripts/console-export-*.mjs',
   ],
 }
 

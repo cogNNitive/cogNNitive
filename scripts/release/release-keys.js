@@ -7,6 +7,23 @@
 
 const RELEASE_KEYS = Object.freeze(['skills', 'blueprints', 'nn-mcp', 'nn-console'])
 
+/** The modules `scripts/export-console.mjs` imports; they ship flat beside it. */
+const CONSOLE_EXPORT_MODULES = Object.freeze([
+  'scripts/console-export-assets.mjs',
+  'scripts/console-export-embeds.mjs',
+  'scripts/console-export-files.mjs',
+  'scripts/console-export-open.mjs',
+  'scripts/console-export-output.mjs',
+  'scripts/console-export-page.mjs',
+  'scripts/console-export-rebase.mjs',
+  'scripts/console-export-runs.mjs',
+  'scripts/console-export-scaffold.mjs',
+  'scripts/console-export-scan.mjs',
+  'scripts/console-export-status.mjs',
+  'scripts/console-export-versions.mjs',
+  'scripts/console-export-write.mjs',
+])
+
 /**
  * Files whose bytes the release owns after it publishes: `stampCatalog` writes the tag being
  * released into them, so the copy committed in the monorepo is cosmetic and always one tag
@@ -83,11 +100,13 @@ const RELEASE_TABLE = Object.freeze({
       'iNNfo/specs/bluepriNNts/console',
       'scripts/export-console.mjs',
       'scripts/console-views.mjs',
+      ...CONSOLE_EXPORT_MODULES,
     ]),
     changePaths: Object.freeze([
       'iNNfo/specs/bluepriNNts/console',
       'scripts/export-console.mjs',
       'scripts/console-views.mjs',
+      ...CONSOLE_EXPORT_MODULES,
     ]),
     sitePaths: Object.freeze([]),
   }),
@@ -107,6 +126,7 @@ const DISTRIBUTION_PATHS = Object.freeze([
   'iNNfo/packages/nn-core/bin/nn-core-api.cjs.sha256',
   'scripts/export-console.mjs',
   'scripts/console-views.mjs',
+  ...CONSOLE_EXPORT_MODULES,
   'THIRD_PARTY.md',
   'LICENSE',
   'third-party/licenses',
