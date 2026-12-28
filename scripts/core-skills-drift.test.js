@@ -52,8 +52,12 @@ function shippedProcedureSlugs() {
 
 /** Tool names the MCP server registers. */
 function mcpToolNames() {
-  const src = read('iNNfo', 'packages', 'nn-mcp', 'src', 'server.ts')
-  return [...src.matchAll(/^ {6}name: '([a-z_]+)',/gm)].map((m) => m[1])
+  const dir = ['iNNfo', 'packages', 'nn-mcp', 'src', 'tools', 'registry']
+  const src = fs
+    .readdirSync(path.join(ROOT, ...dir))
+    .map((f) => read(...dir, f))
+    .join('\n')
+  return [...src.matchAll(/^ {4}name: '([a-z_]+)',/gm)].map((m) => m[1])
 }
 
 let passed = 0

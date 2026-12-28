@@ -6,17 +6,20 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 
 console.log('▶ [skill-mcp-contract] Running Skill MCP Contract & Drift Guard...')
 
-// 1. Extract valid MCP tools from server.ts
-const serverTsPath = path.join(ROOT, 'iNNfo', 'packages', 'nn-mcp', 'src', 'server.ts')
-const serverContent = fs.readFileSync(serverTsPath, 'utf8')
+// 1. Extract valid MCP tools from the registry modules
+const registryDir = path.join(ROOT, 'iNNfo', 'packages', 'nn-mcp', 'src', 'tools', 'registry')
+const registryContent = fs
+  .readdirSync(registryDir)
+  .map((f) => fs.readFileSync(path.join(registryDir, f), 'utf8'))
+  .join('\n')
 
-const toolMatches = [...serverContent.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1])
-const registeredTools = new Set(toolMatches.filter((name) => name !== 'nn-mcp'))
+const toolMatches = [...registryContent.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1])
+const registeredTools = new Set(toolMatches)
 
-console.log(`  Found ${registeredTools.size} registered MCP tools in server.ts.`)
+console.log(`  Found ${registeredTools.size} registered MCP tools in tools/registry.`)
 assert.ok(
   registeredTools.size >= 15,
-  `Expected at least 15 registered tools in server.ts, found ${registeredTools.size}`,
+  `Expected at least 15 registered tools in tools/registry, found ${registeredTools.size}`,
 )
 
 // 2. Discover markdown files across skills/ and test/_samples_nn/
