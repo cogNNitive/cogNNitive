@@ -32,7 +32,7 @@ tooling is not distributed and is not listed.
 | Package | Version | License | Policy | Used by | Copyright |
 |---|---|---|---|---|---|
 | @hono/node-server | 2.1.13 | MIT | allow | nn-mcp | Copyright (c) 2022 - present, Yusuke Wada and Hono contributors |
-| @modelcontextprotocol/sdk | 1.32.2 | MIT | allow | nn-mcp | Copyright (c) 2024 Anthropic, PBC |
+| @modelcontextprotocol/sdk | 1.32.3 | MIT | allow | nn-mcp | Copyright (c) 2024 Anthropic, PBC |
 | @xmldom/xmldom | 0.8.15 | MIT | allow | nn-sources | Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors; Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors |
 | @xmldom/xmldom | 0.9.12 | MIT | allow | nn-core | Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: https://github.com/xmldom/xmldom/graphs/contributors; Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors, as listed in: https://github.com/jindw/xmldom/graphs/contributors |
 | accepts | 2.0.0 | MIT | allow | nn-mcp | Copyright (c) 2014 Jonathan Ong <me@jongleberry.com>; Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com> |
@@ -55,7 +55,7 @@ tooling is not distributed and is not listed.
 | debug | 4.4.3 | MIT | allow | nn-mcp | Copyright (c) 2014-2017 TJ Holowaychuk <tj@vision-media.ca>; Copyright (c) 2018-2021 Josh Junon |
 | depd | 2.0.0 | MIT | allow | nn-mcp | Copyright (c) 2014-2018 Douglas Christopher Wilson |
 | dingbat-to-unicode | 1.0.1 | BSD-2-Clause | allow | nn-sources | (see package) |
-| docxtemplater | 3.71.3 | MIT | allow | nn-core | Copyright (c) Edgar HIPP |
+| docxtemplater | 3.72.0 | MIT | allow | nn-core | Copyright (c) Edgar HIPP |
 | duck | 0.1.12 | BSD-2-Clause | allow | nn-sources | Copyright (c) 2013, Michael Williamson |
 | dunder-proto | 1.0.1 | MIT | allow | nn-mcp | Copyright (c) 2024 ECMAScript Shims |
 | ee-first | 1.1.1 | MIT | allow | nn-mcp | Copyright (c) 2014 Jonathan Ong me@jongleberry.com |
@@ -164,9 +164,9 @@ tooling is not distributed and is not listed.
 Each distinct license text shipped by the packages above, listed once with the packages that use it.
 Copyright lines are in the table above and in each package.
 
-### @hono/node-server@2.1.13, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1 and 32 more
+### @hono/node-server@2.1.13, @modelcontextprotocol/sdk@1.32.3, ajv-formats@3.0.1 and 32 more
 
-Applies to: @hono/node-server@2.1.13, @modelcontextprotocol/sdk@1.32.2, ajv-formats@3.0.1, call-bind-apply-helpers@1.0.2, call-bound@1.0.4, dunder-proto@1.0.1, es-define-property@1.0.1, es-errors@1.3.0, es-object-atoms@1.1.2, eventsource-parser@3.1.1, express-rate-limit@8.7.1, fast-deep-equal@3.1.3, get-intrinsic@1.3.0, get-proto@1.0.1, gopd@1.2.0, has-symbols@1.1.0, hasown@2.0.4, hono@4.13.27, json-schema-traverse@1.0.0, math-intrinsics@1.1.0, merge-descriptors@2.0.0, object-inspect@1.13.4, path-key@3.1.1, pkce-challenge@5.0.1, prompts@2.4.2, safer-buffer@2.1.2, shebang-command@2.0.0, shebang-regex@3.0.0, side-channel@1.1.1, side-channel-list@1.0.1, side-channel-map@1.0.1, side-channel-weakmap@1.0.2, sisteransi@1.0.5, toidentifier@1.0.1, zod@4.6.7.
+Applies to: @hono/node-server@2.1.13, @modelcontextprotocol/sdk@1.32.3, ajv-formats@3.0.1, call-bind-apply-helpers@1.0.2, call-bound@1.0.4, dunder-proto@1.0.1, es-define-property@1.0.1, es-errors@1.3.0, es-object-atoms@1.1.2, eventsource-parser@3.1.1, express-rate-limit@8.7.1, fast-deep-equal@3.1.3, get-intrinsic@1.3.0, get-proto@1.0.1, gopd@1.2.0, has-symbols@1.1.0, hasown@2.0.4, hono@4.13.27, json-schema-traverse@1.0.0, math-intrinsics@1.1.0, merge-descriptors@2.0.0, object-inspect@1.13.4, path-key@3.1.1, pkce-challenge@5.0.1, prompts@2.4.2, safer-buffer@2.1.2, shebang-command@2.0.0, shebang-regex@3.0.0, side-channel@1.1.1, side-channel-list@1.0.1, side-channel-map@1.0.1, side-channel-weakmap@1.0.2, sisteransi@1.0.5, toidentifier@1.0.1, zod@4.6.7.
 
 ```text
 MIT License
@@ -480,7 +480,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ```
 
-### docxtemplater@3.71.3
+### docxtemplater@3.72.0
 
 ```text
 docxtemplater is dual licensed. You may use it under the MIT license *or* the GPLv3
