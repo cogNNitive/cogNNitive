@@ -47,13 +47,13 @@ import {
   type ProvenanceReport,
   type SnapshotParses,
 } from '@cognnitive/nn-core'
-import { isDelegatedVerdictOrigin } from './apply-change.js'
-import { listKnowledge } from './list-read.js'
-import { resolveBlueprintWithCache } from './spec.js'
-import { mutationArgsForChange, parseTargetAddress } from './change-args.js'
-import { collectProvenanceModels } from './provenance-models.js'
-import type { NodeDomainIndex } from './domain-index.js'
-import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
+import { isDelegatedVerdictOrigin } from '@cognnitive/nn-core/engine/apply-change'
+import { listKnowledge } from '@cognnitive/nn-core/engine/list-read'
+import { resolveBlueprintWithCache } from '@cognnitive/nn-core/engine/spec'
+import { mutationArgsForChange, parseTargetAddress } from '@cognnitive/nn-core/engine/change-args'
+import { collectProvenanceModels } from '@cognnitive/nn-core/engine/provenance-models'
+import type { NodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
+import { readDomainLineage, type DomainLineage } from '@cognnitive/nn-core/engine/domain-lineage'
 
 export interface StrictProvenanceOptions {
   strict?: boolean
@@ -97,7 +97,7 @@ function modelOfChange(change: LoggedChange): string {
 }
 
 /** Every level-3 model of the workspace, as the drift check needs it. */
-export { collectProvenanceModels } from './provenance-models.js'
+export { collectProvenanceModels } from '@cognnitive/nn-core/engine/provenance-models'
 
 /** The serialized document body: everything after the closing frontmatter fence. */
 export function bodyOf(serialized: string): string {

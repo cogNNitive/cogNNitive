@@ -13,9 +13,9 @@ import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises'
 import { computeProposalSha, serializeChangeset } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
-import { applyChange } from '../src/tools/apply-change.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 import { checkDomain } from '../src/tools/check-workspace.js'
-import { validateKnowledge } from '../src/tools/validate.js'
+import { validateKnowledge } from '@cognnitive/nn-core/engine/validate'
 
 const root = join(import.meta.dirname!, '..', 'temp-test-provenance-contracts')
 const knowledgeDir = join(root, 'kNNowledge')

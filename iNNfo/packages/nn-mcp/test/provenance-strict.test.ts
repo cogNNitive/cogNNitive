@@ -8,7 +8,7 @@ import {
   parseKnowledge,
 } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
-import { applyChange } from '../src/tools/apply-change.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 import { checkDomain } from '../src/tools/check-workspace.js'
 import { bodyOf, checkDomainProvenance } from '../src/tools/provenance-strict.js'
 

@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { consoleOutputPath } from '@cognnitive/nn-core'
-import { resolveConsoleModulePath } from './console-regeneration.js'
-import type { RegenerateOptions } from './console-regeneration.js'
+import { resolveConsoleModulePath } from '@cognnitive/nn-core/engine/console-regeneration'
+import type { RegenerateOptions } from '@cognnitive/nn-core/engine/console-regeneration'
 
 /**
  * Background regeneration of the domain console.

@@ -24,9 +24,13 @@ import type {
   CitationOrigin,
   ResolvedCitation,
 } from '@cognnitive/nn-core'
-import { readKnowledge } from './list-read.js'
-import { findKnowledgeFile, resolveBlueprintWithCache, ModelIdError } from './spec.js'
-import { buildBlueprintSchemaResolverFromCache } from './validate.js'
+import { readKnowledge } from '@cognnitive/nn-core/engine/list-read'
+import {
+  findKnowledgeFile,
+  resolveBlueprintWithCache,
+  ModelIdError,
+} from '@cognnitive/nn-core/engine/spec'
+import { buildBlueprintSchemaResolverFromCache } from '@cognnitive/nn-core/engine/validate'
 
 export { EXCERPT_CHAR_CAP, CHANGE_CONCEPT, KNOWN_AGENT_TOOL_IDS }
 export type { CitationOrigin, ResolvedCitation }

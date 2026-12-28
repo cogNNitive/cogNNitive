@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { CHANGE_OPS, listMutationOperations } from '@cognnitive/nn-core'
-import { applyChange, MAINTENANCE_OPS, SCHEMA_OPS } from '../src/tools/apply-change.js'
+import { applyChange, MAINTENANCE_OPS, SCHEMA_OPS } from '@cognnitive/nn-core/engine/apply-change'
 
 const SERVER_SRC = join(import.meta.dirname!, '..', 'src', 'server.ts')
 

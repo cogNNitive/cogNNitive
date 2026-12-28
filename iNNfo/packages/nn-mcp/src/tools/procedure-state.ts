@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join, posix, relative, resolve } from 'node:path'
-import { isInsideRoot, isSafeRelativeId } from './path-guard.js'
+import { isInsideRoot, isSafeRelativeId } from '@cognnitive/nn-core/engine/path-guard'
 import {
   crashProbe,
   currentInputRevsOf,
@@ -37,10 +37,10 @@ import type {
   RunState,
   SlotDecl,
 } from '@cognnitive/nn-core'
-import { findKnowledgeFile } from './spec.js'
-import type { NodeDomainIndex } from './domain-index.js'
-import { listScopedProcedures } from './scoped-procedures.js'
-import { listInstalledProcedures } from './floor-procedures.js'
+import { findKnowledgeFile } from '@cognnitive/nn-core/engine/spec'
+import type { NodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
+import { listScopedProcedures } from '@cognnitive/nn-core/engine/scoped-procedures'
+import { listInstalledProcedures } from '@cognnitive/nn-core/engine/floor-procedures'
 import { readHandoff } from './run-handoff.js'
 import { runBanner, runConsoleUrl, runStepConsoleUrl } from './procedure-banner.js'
 import { consoleFreshness, refreshFailureWarning } from './console-refresh.js'

@@ -22,7 +22,7 @@ import {
   type ParsedKnowledge,
   type TemplateFormat,
 } from '@cognnitive/nn-core'
-import { buildNodeDomainIndex } from './domain-index.js'
+import { buildNodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
 import { fail, foldStoredRun, readRun } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { buildTemplateContext, modelReader } from './template-context.js'

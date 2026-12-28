@@ -65,7 +65,7 @@ export async function loadTemplateDeclaration(
       'TEMPLATE_NOT_DECLARED',
       'This run carries no template reference; start it with the template parameter.',
     )
-  const { buildNodeDomainIndex } = await import('./domain-index.js')
+  const { buildNodeDomainIndex } = await import('@cognnitive/nn-core/engine/domain-index')
   const nodeIndex = await buildNodeDomainIndex(root)
   const resolved = nodeIndex.index.resolve(address)
   if (!resolved.ok)

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readLock } from '@cognnitive/nn-core/engine/blueprint-lock'
 import { initDomain } from '../src/tools/init-domain.js'
-import { proposeChangeset } from '../src/tools/propose-changeset.js'
-import { applyChange } from '../src/tools/apply-change.js'
+import { proposeChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 import { carryMetaSpecs, installCoreBlueprints } from './helpers/core-blueprints'
 
 // Contract: openspec/changes/self-contained-domain/specs/blueprint-resolution/spec.md,

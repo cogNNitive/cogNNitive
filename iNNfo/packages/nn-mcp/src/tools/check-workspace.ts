@@ -51,21 +51,24 @@ import {
 import type { SpecCache } from '@cognnitive/nn-core'
 import { checkDomainProvenance } from './provenance-strict.js'
 import { fetchPublishedVersion, readWorkspaceProvenance } from './check-workspace-provenance.js'
-import { listKnowledge } from './list-read.js'
+import { listKnowledge } from '@cognnitive/nn-core/engine/list-read'
 import {
   buildNodeDomainIndex,
   domainLayoutDiagnostics,
   type NodeDomainIndex,
-} from './domain-index.js'
-import { readDomainLineage, type DomainLineage } from './domain-lineage.js'
-import { deriveNameFromUrl } from './spec.js'
+} from '@cognnitive/nn-core/engine/domain-index'
+import { readDomainLineage, type DomainLineage } from '@cognnitive/nn-core/engine/domain-lineage'
+import { deriveNameFromUrl } from '@cognnitive/nn-core/engine/spec'
 import {
   collectWorkspaceDiagnostics,
   collectEvidenceDiagnostics,
   filterDiagnosticsForModel,
   validateKnowledge,
-} from './validate.js'
-import { resolveParentChainNode, resolveBlueprintPackage } from './resolver-node.js'
+} from '@cognnitive/nn-core/engine/validate'
+import {
+  resolveParentChainNode,
+  resolveBlueprintPackage,
+} from '@cognnitive/nn-core/engine/resolver-node'
 import { readLock } from '@cognnitive/nn-core/engine/blueprint-lock'
 import { homedir } from 'node:os'
 

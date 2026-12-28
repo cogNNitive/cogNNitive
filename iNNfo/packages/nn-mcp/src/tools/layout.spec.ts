@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { checkWorkspace } from './check-workspace'
-import { validateKnowledge } from './validate'
+import { validateKnowledge } from '@cognnitive/nn-core/engine/validate'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
 
 /**

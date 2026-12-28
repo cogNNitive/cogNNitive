@@ -10,7 +10,7 @@ import {
   deriveConsoleNonce,
   parseChangeset,
 } from '@cognnitive/nn-core'
-import { applyChange, resolveReviewOrigins } from '../src/tools/apply-change.js'
+import { applyChange, resolveReviewOrigins } from '@cognnitive/nn-core/engine/apply-change'
 import { checkWorkspace } from '../src/tools/check-workspace.js'
 import { resolvedFacts } from './helpers/resolved-facts'
 

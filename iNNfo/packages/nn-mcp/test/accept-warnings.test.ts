@@ -10,8 +10,8 @@ import {
   resolveConsoleModulePath,
 } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
-import { applyChange } from '../src/tools/apply-change.js'
-import { proposeChangeset } from '../src/tools/propose-changeset.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
+import { proposeChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
 import { checkDomain } from '../src/tools/check-workspace.js'
 import { importConsole } from '../src/tools/import-console.js'
 import { pathToFileURL } from 'node:url'

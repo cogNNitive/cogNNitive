@@ -27,7 +27,7 @@ import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprot
 import type { ListToolsResult, CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js'
 
 import { createBuildReloader, bannerVersionOf, staleBuildNotice } from './build-reload.js'
-import { listKnowledge, readKnowledge } from './tools/list-read.js'
+import { listKnowledge, readKnowledge } from '@cognnitive/nn-core/engine/list-read'
 import {
   getSpec,
   getBlueprintFromUrl,
@@ -40,27 +40,27 @@ import {
   listBlueprintProcedures,
   listBlueprintSkills,
   ModelIdError,
-} from './tools/spec.js'
-import { UnsafePathError } from './tools/path-guard.js'
+} from '@cognnitive/nn-core/engine/spec'
+import { UnsafePathError } from '@cognnitive/nn-core/engine/path-guard'
 import {
   validateKnowledge,
   validateKnowledgeUrl,
-  applyChange,
   validateBlueprint,
-} from './tools/mutate.js'
+} from '@cognnitive/nn-core/engine/validate'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
 import { validateProcedure } from './tools/validate-procedure.js'
 import { withdrawChangeset, supersedeChangeset } from './tools/changeset-lifecycle.js'
 import { checkDomain } from './tools/check-workspace.js'
 import { queryUnits } from './tools/query-units.js'
 import { cognitivizeTool } from './tools/cognitivize.js'
 import { resolveSources } from './tools/resolve-sources.js'
-import { syncDomainManifest } from './tools/workspace-sync.js'
+import { syncDomainManifest } from '@cognnitive/nn-core/engine/workspace-sync'
 import {
   applyWithConsole,
   regenerateConsole,
   buildNextSteps,
-} from './tools/console-regeneration.js'
-import { proposeChangeset } from './tools/propose-changeset.js'
+} from '@cognnitive/nn-core/engine/console-regeneration'
+import { proposeChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
 import { initDomain } from './tools/init-domain.js'
 import {
   LineagePageError,
@@ -70,7 +70,7 @@ import {
   SECTION_LIMIT as LINEAGE_SECTION_LIMIT,
   readLineageTool,
 } from './tools/read-lineage.js'
-import { explainEffective, resolveEffective } from './tools/resolve-effective.js'
+import { explainEffective, resolveEffective } from '@cognnitive/nn-core/engine/resolve-effective'
 import { procedureState } from './tools/procedure-state.js'
 import { procedurePending } from './tools/procedure-pending.js'
 import { procedureRecord, procedureStart } from './tools/procedure-record.js'

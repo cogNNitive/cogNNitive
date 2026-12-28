@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { listInstalledProcedures } from './floor-procedures.js'
+import { listInstalledProcedures } from '@cognnitive/nn-core/engine/floor-procedures'
 import { resolveProcedure } from './procedure-state.js'
 import { procedureStart } from './procedure-record.js'
 

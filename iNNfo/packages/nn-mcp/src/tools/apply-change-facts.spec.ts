@@ -14,13 +14,13 @@ import {
   loadChangeLog,
 } from '@cognnitive/nn-core'
 import type { ChangeItem } from '@cognnitive/nn-core'
-import { proposeChangeset } from './propose-changeset'
-import { applyChange } from './apply-change'
-import { buildNodeDomainIndex } from './domain-index'
-import { validateKnowledge } from './validate'
+import { proposeChangeset } from '@cognnitive/nn-core/engine/propose-changeset'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
+import { buildNodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
+import { validateKnowledge } from '@cognnitive/nn-core/engine/validate'
 import { checkWorkspace } from './check-workspace'
 import { rmWithRetry } from '../../test/helpers/fs-retry'
-import type { ConsoleWriter } from './console-regeneration'
+import type { ConsoleWriter } from '@cognnitive/nn-core/engine/console-regeneration'
 
 const root = join(import.meta.dirname!, '..', '..', 'temp-test-facts')
 const knowledgeDir = join(root, 'kNNowledge')

@@ -18,10 +18,10 @@ import {
   verifyConsoleSnapshotProvenance,
 } from '@cognnitive/nn-core'
 import type { StepRequestRow } from '@cognnitive/nn-core'
-import { applyChange } from './apply-change.js'
-import { applyWithConsole } from './console-regeneration.js'
+import { applyChange } from '@cognnitive/nn-core/engine/apply-change'
+import { applyWithConsole } from '@cognnitive/nn-core/engine/console-regeneration'
 import { refreshFailureWarning, requestConsoleRefresh } from './console-refresh.js'
-import type { RegenerateOptions } from './console-regeneration.js'
+import type { RegenerateOptions } from '@cognnitive/nn-core/engine/console-regeneration'
 import { procedurePending } from './procedure-pending.js'
 import { procedureRecord, procedureStart } from './procedure-record.js'
 import { describeRun, fail, foldStoredRun, readRun, stepFills } from './procedure-state.js'

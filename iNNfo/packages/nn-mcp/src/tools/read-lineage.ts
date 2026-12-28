@@ -22,7 +22,7 @@ import {
   type LineageSource,
   type LineageView,
 } from '@cognnitive/nn-core'
-import { readDomainLineage } from './domain-lineage.js'
+import { readDomainLineage } from '@cognnitive/nn-core/engine/domain-lineage'
 
 export const LINEAGE_SECTIONS = [
   'sources',
