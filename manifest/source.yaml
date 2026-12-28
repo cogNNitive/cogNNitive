@@ -134,6 +134,58 @@ console_assets:
     repo: cogNNitive/cogNNitive-web
     file: scripts/console-views.mjs
     ref_key: nn-console
+  - name: nn-console-export-assets
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-assets.mjs
+    ref_key: nn-console
+  - name: nn-console-export-embeds
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-embeds.mjs
+    ref_key: nn-console
+  - name: nn-console-export-files
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-files.mjs
+    ref_key: nn-console
+  - name: nn-console-export-open
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-open.mjs
+    ref_key: nn-console
+  - name: nn-console-export-output
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-output.mjs
+    ref_key: nn-console
+  - name: nn-console-export-page
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-page.mjs
+    ref_key: nn-console
+  - name: nn-console-export-rebase
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-rebase.mjs
+    ref_key: nn-console
+  - name: nn-console-export-runs
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-runs.mjs
+    ref_key: nn-console
+  - name: nn-console-export-scaffold
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-scaffold.mjs
+    ref_key: nn-console
+  - name: nn-console-export-scan
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-scan.mjs
+    ref_key: nn-console
+  - name: nn-console-export-status
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-status.mjs
+    ref_key: nn-console
+  - name: nn-console-export-versions
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-versions.mjs
+    ref_key: nn-console
+  - name: nn-console-export-write
+    repo: cogNNitive/cogNNitive-web
+    file: scripts/console-export-write.mjs
+    ref_key: nn-console
   - name: nn-console-ui-css
     repo: cogNNitive/cogNNitive-web
     file: iNNfo/specs/bluepriNNts/console/nn-ui.css

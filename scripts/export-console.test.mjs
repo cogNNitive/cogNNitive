@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, mkdir, writeFile, readFile, copyFile, readdir, cp } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname, basename, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -67,6 +67,13 @@ async function runCli(args, opts = {}) {
   }
   const res = await runExportConsole([...args, '--no-open'], { open: false })
   return { code: res.exitCode, stdout: res.stdout, stderr: res.stderr }
+}
+
+/** The sibling modules `export-console.mjs` imports, which an install places beside it. */
+async function copyExporterModules(dir) {
+  for (const name of readdirSync(here)) {
+    if (/^console-export-.*\.mjs$/.test(name)) await copyFile(resolve(here, name), join(dir, name))
+  }
 }
 
 describe('export-console CLI test suite', () => {
@@ -529,6 +536,7 @@ notes:: "Please review the tagline"
       await mkdir(consoleDir, { recursive: true })
       await copyFile(resolve(here, 'export-console.mjs'), join(toolsDir, 'export-console.mjs'))
       await copyFile(resolve(here, 'console-views.mjs'), join(toolsDir, 'console-views.mjs'))
+      await copyExporterModules(toolsDir)
       for (const name of [
         'artifact_shell.html',
         'nn-console.bundle.js',
@@ -559,6 +567,7 @@ notes:: "Please review the tagline"
       await mkdir(toolsDir, { recursive: true })
       await copyFile(resolve(here, 'export-console.mjs'), join(toolsDir, 'export-console.mjs'))
       await copyFile(resolve(here, 'console-views.mjs'), join(toolsDir, 'console-views.mjs'))
+      await copyExporterModules(toolsDir)
       for (const name of [
         'artifact_shell.html',
         'nn-console.bundle.js',
@@ -1491,7 +1500,8 @@ applied_at: "2026-01-01T00:00:00.000Z"
     })
 
     it('leaves no localeCompare in the exporter or the views lib (d16)', async () => {
-      for (const name of ['export-console.mjs', 'console-views.mjs']) {
+      const modules = readdirSync(here).filter((n) => /^console-export-.*\.mjs$/.test(n))
+      for (const name of ['export-console.mjs', 'console-views.mjs', ...modules]) {
         const source = readFileSync(join(here, name), 'utf-8')
         assert.doesNotMatch(
           source,
