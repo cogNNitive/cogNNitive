@@ -95,11 +95,23 @@ function main() {
     }
   }
 
+  // Every runtime fragment on disk is composed, so a new file cannot be left out.
+  {
+    const consoleDir = path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console')
+    const { FRAGMENTS } = require(path.join(consoleDir, 'runtime', 'compose.js'))
+    const onDisk = fs
+      .readdirSync(path.join(consoleDir, 'runtime'))
+      .filter((f) => f !== 'compose.js')
+      .sort()
+    assert.deepStrictEqual(onDisk, [...FRAGMENTS].sort(), 'runtime/ and FRAGMENTS must match')
+    console.log('✔ Every runtime fragment is composed')
+  }
+
   // 4. A changed source in a tmp copy fails checkConsoleBundle.
   {
     const { tmpDir, targetConsole } = createTempConsoleFixture(repoRoot)
     try {
-      const runtimePath = path.join(targetConsole, 'nn-runtime.js')
+      const runtimePath = path.join(targetConsole, 'runtime', '00-core.js')
       fs.appendFileSync(runtimePath, '\n// test change\n', 'utf8')
 
       const result = checkConsoleBundle(tmpDir)

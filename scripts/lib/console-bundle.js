@@ -9,6 +9,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { getConsoleReleaseInfo } = require('./console-release-info.js')
+const { composeRuntimeSource } = require('../../iNNfo/specs/bluepriNNts/console/runtime/compose.js')
 
 const SOURCES = [
   ['nn-slug.generated.js', 'nnSlug'],
@@ -27,6 +28,7 @@ const SOURCES = [
   ['nn-apps.js', 'nnApps'],
   ['nn-procedure-fold.generated.js', 'nnProcedureFold'],
   ['nn-procedure-core.js', 'nnProcedureCore'],
+  // Composed from runtime/*.js (see runtime/compose.js); nn-runtime.js is its Node entry.
   ['nn-runtime.js', 'nnConsole'],
   ['render-procedure-stepper.js', 'nnProcedureStepper'],
 ]
@@ -146,7 +148,10 @@ function buildConsoleBundle(repoRoot = process.cwd(), options = {}) {
     if (!fs.existsSync(filePath)) {
       throw new Error(`Console source file not found: ${filePath}`)
     }
-    const src = fs.readFileSync(filePath, 'utf8')
+    const src =
+      file === 'nn-runtime.js'
+        ? composeRuntimeSource(consoleDir)
+        : fs.readFileSync(filePath, 'utf8')
     parts.push({ file, globalName, src })
   }
 
