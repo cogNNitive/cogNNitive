@@ -7,7 +7,6 @@
  * never runs a shell command: an `engine` step would refuse a template path (and a DOCX is
  * binary), and the run's private outputs are the only place a render lands.
  */
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import {
@@ -29,6 +28,7 @@ import { buildTemplateContext, modelReader } from './template-context.js'
 import { loadTemplateDeclaration } from './template-agreement.js'
 import type { ReadTemplateDeclaration } from './template-agreement.js'
 import { procedureRecord } from './procedure-record.js'
+import { sha256Hex } from '@cognnitive/nn-core'
 
 export interface RenderTemplateResult {
   ok: true
@@ -124,7 +124,7 @@ export async function renderTemplate(
 
   const context = normalizeContext(built.context)
   const templateBytes = await readFile(join(root, ...declaration.file.split('/')))
-  const templateSha = createHash('sha256').update(templateBytes).digest('hex')
+  const templateSha = sha256Hex(templateBytes)
   const bytes = await renderTemplateBytes(templateBytes, format, context)
 
   const artifact = run.graph.steps[step]!.outputs.find(
@@ -165,15 +165,13 @@ export async function renderTemplate(
     artifact,
     path: row?.value ?? '',
     rev: row?.rev ?? '',
-    context_rev: createHash('sha256')
-      .update(
-        JSON.stringify({
-          template: templateSha,
-          declaration: canonicalDeclaration(declaration),
-          context,
-        }),
-      )
-      .digest('hex'),
+    context_rev: sha256Hex(
+      JSON.stringify({
+        template: templateSha,
+        declaration: canonicalDeclaration(declaration),
+        context,
+      }),
+    ),
     bytes: bytes.length,
     changeset: written.changeset,
   }

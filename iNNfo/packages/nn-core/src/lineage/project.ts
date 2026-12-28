@@ -7,7 +7,6 @@
  * Knowledge, and any other file is an Artifact only when it is a family
  * member or declares upstream `sources`.
  */
-import { createHash } from 'node:crypto'
 import { parseFrontmatter } from '../parser/yaml.js'
 import { splitSourceFieldValue } from '../sourceRef.js'
 import type { CitationSite } from '../validator/workspaceSources.js'
@@ -29,6 +28,7 @@ import { buildChangeLog } from '../changelog/load.js'
 import { parsedKnowledgeOf, type SnapshotParses } from './snapshot-parses.js'
 import { canonicalUnitModelId } from '../changeset/resolved-target.js'
 import type { ChangeLog } from '../changelog/index.js'
+import { sha256Hex } from '../sha256.js'
 
 export interface LineageSource {
   name: string
@@ -297,7 +297,7 @@ function familyKey(path: string): string | null {
 function sha256OfContent(content: string): string | undefined {
   // A binary (`docx`) is kept by name alone, so its digest is the runner's `rev` and the
   // change's `artifact_sha256`, never one computed from an empty string.
-  return content === '' ? undefined : createHash('sha256').update(content, 'utf8').digest('hex')
+  return content === '' ? undefined : sha256Hex(content)
 }
 
 /** The run and step a `produce_artifact` changeset recorded as `<run-id>@<step-slug>`. */

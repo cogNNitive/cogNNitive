@@ -20,10 +20,11 @@
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { parseChangeset } from './parser.js'
 import type { ChangesetDocument } from './types.js'
 import { defaultCacheDir } from '../cache-dir.js'
+import { sha256Hex } from '../sha256.js'
 
 /**
  * Bump when the stored shape or what `parseChangeset` returns changes in a way its own
@@ -31,7 +32,7 @@ import { defaultCacheDir } from '../cache-dir.js'
  * part of the version too, so an edit to the parser itself rebuilds every index.
  */
 const INDEX_FORMAT = 1
-const INDEX_VERSION = `${INDEX_FORMAT}-${createHash('sha256').update(String(parseChangeset)).digest('hex').slice(0, 12)}`
+const INDEX_VERSION = `${INDEX_FORMAT}-${sha256Hex(String(parseChangeset)).slice(0, 12)}`
 
 /** One cached parse: the file identity it was taken from and the parse (`null` = does not parse). */
 interface IndexEntry {
@@ -70,7 +71,7 @@ function canonicalRoot(rootDir: string): string {
 
 /** The index file of the domaiNN at `rootDir`. Outside the domaiNN tree by construction. */
 export function changesetIndexFile(rootDir: string): string {
-  const key = createHash('sha256').update(canonicalRoot(rootDir)).digest('hex').slice(0, 32)
+  const key = sha256Hex(canonicalRoot(rootDir)).slice(0, 32)
   return path.join(defaultCacheDir(), 'changeset-index', `${key}-${INDEX_VERSION}.json`)
 }
 

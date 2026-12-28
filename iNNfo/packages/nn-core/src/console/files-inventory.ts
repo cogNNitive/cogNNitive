@@ -6,9 +6,9 @@
  * (see naming/contract.ts `isSidecarName`), not a `.source.json` blob.
  */
 
-import { createHash } from 'node:crypto'
 import { isSidecarName, rawPathOfSidecar, sidecarPathOf } from '../naming/contract.js'
 import { parseSidecarFrontmatter } from '../cognitivize/sidecar.js'
+import { sha256Hex } from '../sha256.js'
 
 export type FileCategory = 'source' | 'asset' | 'evidence' | 'artifact' | 'unclassified'
 
@@ -138,7 +138,7 @@ export function classifyFileCategory(relPath: string): FileCategory {
  * files (pdf, mp3, png) hash exactly.
  */
 export function computeFileSha256(content: string | Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
+  return sha256Hex(content)
 }
 
 /** Returns the canonical MIME type for a given file path. */

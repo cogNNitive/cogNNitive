@@ -1,6 +1,5 @@
 /** Execution facts (change-provenance) stamped on the applied changes. */
 import { readFile } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import {
   isNNName,
@@ -19,6 +18,7 @@ import { isInsideRoot, isSafeRelativeId } from '../path-guard.js'
 import { buildProvenanceSnapshot, stampProvenanceAccepted } from './provenance-accept.js'
 import type { ParsedKnowledge, ChangeItem } from '../../../index.js'
 import type { ApplyContext } from './types.js'
+import { sha256Hex } from '../../../sha256.js'
 
 /* â”€â”€ Execution facts (change-provenance) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
@@ -127,7 +127,7 @@ async function evidenceShas(
       return undefined
     try {
       const bytes = await readFile(modelFile ?? join(rootDir, filePath))
-      shas.push(createHash('sha256').update(bytes).digest('hex'))
+      shas.push(sha256Hex(bytes))
     } catch {
       return undefined
     }
@@ -187,7 +187,7 @@ export async function stampExecutionFacts(
       change.resolved_target = artifactRel
       try {
         const bytes = await readFile(join(rootDir, artifactRel))
-        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        const sha256 = sha256Hex(bytes)
         change.artifact_sha256 = sha256
         producedArtifacts.push({ path: artifactRel, sha256 })
       } catch {

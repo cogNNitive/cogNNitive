@@ -26,8 +26,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { createHash } from 'node:crypto'
 import { isExcludedPackageMember } from './resolver-node.js'
+import { sha256Hex } from '../../sha256.js'
 
 export const LOCK_FILE = '.blueprint-lock.json'
 export const LOCK_FORMAT_VERSION = 1
@@ -178,9 +178,9 @@ export function digestTree(dir: string): Record<string, string> {
         walk(abs)
       } else if (entry.isSymbolicLink()) {
         const target = readlinkSync(abs)
-        out[rel] = createHash('sha256').update(`symlink:${target}`).digest('hex')
+        out[rel] = sha256Hex(`symlink:${target}`)
       } else if (entry.isFile()) {
-        out[rel] = createHash('sha256').update(readFileSync(abs)).digest('hex')
+        out[rel] = sha256Hex(readFileSync(abs))
       }
     }
   }
@@ -292,7 +292,7 @@ export function samePackageTree(
       if (!filter(rel)) continue
       if (entry.isDirectory()) walk(abs)
       else if (entry.isFile()) {
-        current[rel] = createHash('sha256').update(readFileSync(abs)).digest('hex')
+        current[rel] = sha256Hex(readFileSync(abs))
       }
     }
   }

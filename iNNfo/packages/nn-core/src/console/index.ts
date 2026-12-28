@@ -80,3 +80,4 @@ export type { BlueprintNature, BlueprintStructure } from '../schema/nature.js'
 // instance, the stem for a compact model), never by its filename stem.
 export { buildDomainIndex } from '../domain/index.js'
 export { discoverDomainModels } from '../helpers.js'
+export { walkFiles } from '../fs-walk.js'
