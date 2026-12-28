@@ -1,6 +1,5 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative } from 'node:path'
 import { isInsideRoot } from './path-guard.js'
 import { FetchRefusedError, fetchText } from './safe-fetch.js'
@@ -81,6 +80,7 @@ import {
 import { buildIncludeContentMap } from './resolver-node.js'
 import { loadKnowledge } from './knowledge-io.js'
 import { collectProvenanceModels } from './provenance-models.js'
+import { sha256Hex } from '../../sha256.js'
 
 export const DEFAULT_WORKSPACE_IGNORE: Set<string> = new Set([
   'node_modules',
@@ -464,7 +464,7 @@ function evidenceShaResolver(rootDir: string): (path: string) => string | undefi
     const abs = join(rootDir, refPath)
     if (!isInsideRoot(rootDir, abs)) return undefined
     try {
-      return createHash('sha256').update(readFileSync(abs)).digest('hex')
+      return sha256Hex(readFileSync(abs))
     } catch {
       return undefined
     }

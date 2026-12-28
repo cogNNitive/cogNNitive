@@ -247,6 +247,7 @@ export {
   DOMAIN_CHANGES_DIR,
 } from './helpers.js'
 export type { KnowledgeInfo, DiscoveredDomainModel } from './helpers.js'
+export type { DirSkipPolicy } from './fs-walk.js'
 export {
   applyMutation,
   listMutationOperations,

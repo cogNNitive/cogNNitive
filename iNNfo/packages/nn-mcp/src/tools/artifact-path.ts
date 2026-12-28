@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isInsideRoot, isSafeRelativeId } from '@cognnitive/nn-core/engine/path-guard'
 import { fail, slotValuesOf, substitute } from './procedure-state.js'
 import type { FoldedRun, ToolError } from './procedure-state.js'
+import { sha256Hex } from '@cognnitive/nn-core'
 
 /**
  * The one rule for where a procedure's file artifact lives (runs spec, "Artifacts").
@@ -97,5 +97,5 @@ export function artifactFileRev(
       `Artifact "${artifact}" path "${path}" is not a file.`,
       { artifact, path },
     )
-  return { rev: createHash('sha256').update(readFileSync(abs)).digest('hex') }
+  return { rev: sha256Hex(readFileSync(abs)) }
 }

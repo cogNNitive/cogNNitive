@@ -7,7 +7,6 @@
  * run and the template. A closed run is the citable record (M14): it freezes the instance
  * address, the render's sha256 and the approval, while the instance stays editable.
  */
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -19,6 +18,7 @@ import type { ToolError } from './procedure-state.js'
 import { loadTemplateDeclaration } from './template-agreement.js'
 import type { ReadTemplateDeclaration } from './template-agreement.js'
 import { templateFormatOf } from './render-template.js'
+import { sha256Hex } from '@cognnitive/nn-core'
 
 export type PublishBump = 'patch' | 'minor' | 'major'
 
@@ -31,8 +31,6 @@ export interface PublishRenderResult {
   version: string
   changeset: string
 }
-
-const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 
 /** `sheet_V_1-0-0.md` → `{ stem: 'sheet', version: [1, 0, 0] }`; `null` for any other name. */
 export function versionOf(
@@ -135,7 +133,7 @@ export async function publishRender(
       path: privatePath,
     })
   const bytes = await readFile(privateAbsolute)
-  const rev = sha256(bytes)
+  const rev = sha256Hex(bytes)
   if (rev !== row.rev)
     return fail(
       'REV_MISMATCH',

@@ -5,7 +5,7 @@
  */
 import { promises as fsp } from 'node:fs'
 import * as path from 'node:path'
-import { createHash } from 'node:crypto'
+import { sha256Hex } from '../sha256.js'
 import { parseSidecarFrontmatter } from '../cognitivize/sidecar.js'
 import {
   checkPathBudget,
@@ -50,9 +50,7 @@ export interface WriteOnceOptions {
 export type WriteOnceResult =
   { status: 'written'; path: string } | { status: 'deduplicated'; path: string }
 
-export function sha256Hex(bytes: Uint8Array | string): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
+export { sha256Hex }
 
 const toPosix = (p: string): string => p.replace(/\\/g, '/')
 

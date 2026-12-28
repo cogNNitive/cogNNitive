@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
@@ -29,6 +28,7 @@ import type { ToolError } from './procedure-state.js'
 import { isHandoffChoice } from './run-handoff.js'
 import { checkHandoff, recordHandoff } from './run-handoff-record.js'
 import type { HandoffChoice } from './run-handoff.js'
+import { sha256Hex } from '@cognnitive/nn-core'
 
 /**
  * `import_console`: the domain owner's agent turns a console HTML the recipient saved
@@ -269,7 +269,7 @@ async function composeWithConsole(
  * from the shared module, so a moved checkout of the same project keeps its identity.
  */
 function domainIdOf(root: string, mod: ExportConsoleModule): string {
-  const hash = createHash('sha256').update(mod.domainIdSourcePath(root), 'utf8').digest('hex')
+  const hash = sha256Hex(mod.domainIdSourcePath(root))
   return `${basename(resolve(root))}-${hash.slice(0, 8)}`
 }
 
@@ -991,7 +991,7 @@ function derivedRunId(procedure: string, d: Json): string {
     d['params'] ?? null,
     d['path'] ?? null,
   ])
-  const hash = createHash('sha256').update(identity, 'utf8').digest('hex').slice(0, 8)
+  const hash = sha256Hex(identity).slice(0, 8)
   return `${procedureIdOf(procedure)}-${hash}`
 }
 

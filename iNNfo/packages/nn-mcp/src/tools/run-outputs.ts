@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -7,6 +6,7 @@ import type { ChangeItem } from '@cognnitive/nn-core'
 import { artifactPathCandidate, resolveArtifactPath } from './artifact-path.js'
 import { fail } from './procedure-state.js'
 import type { FoldedRun, ToolError } from './procedure-state.js'
+import { sha256Hex } from '@cognnitive/nn-core'
 
 /**
  * Private run outputs (runs spec, "Artifacts"): the deliverable a person writes for a
@@ -235,7 +235,7 @@ export function stageOutputs(
       slug,
       path,
       bytes,
-      rev: createHash('sha256').update(bytes).digest('hex'),
+      rev: sha256Hex(bytes),
     })
   }
   const rows = outputs.map((o) => ({

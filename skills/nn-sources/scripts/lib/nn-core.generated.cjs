@@ -12216,9 +12216,6 @@ var REQUIRED_BY_PRIMITIVE = {
   [MATRIX_DEFINITION]: ["source", "target"]
 };
 
-// iNNfo/packages/nn-core/src/lineage/project.ts
-var import_node_crypto = require("node:crypto");
-
 // iNNfo/packages/nn-core/src/changeset/types.ts
 var CHANGE_OPS = [
   "update_field",
@@ -13736,6 +13733,12 @@ function buildChangeLog(files, parses) {
   return buildChangeLogFromChangesets(parseChangesetSnapshots(files, parses));
 }
 
+// iNNfo/packages/nn-core/src/sha256.ts
+var import_node_crypto = require("node:crypto");
+function sha256Hex(bytes) {
+  return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
+}
+
 // iNNfo/packages/nn-core/src/lineage/project.ts
 var VERSIONED_DELIVERABLE_RE = /_V_\d+-\d+-\d+\.[A-Za-z0-9]+$/;
 var SOURCE_FORMAT_OPTIONS = /* @__PURE__ */ new Set(["txt", "md", "csv", "json", "docx", "pdf", "xlsx"]);
@@ -13827,7 +13830,7 @@ function familyKey(path6) {
   return family ? `${family.dir}\0${family.key}\0${family.ext}` : null;
 }
 function sha256OfContent(content) {
-  return content === "" ? void 0 : (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
+  return content === "" ? void 0 : sha256Hex(content);
 }
 function producerOf(run) {
   const at = run.indexOf("@");
@@ -14584,7 +14587,7 @@ function defaultCacheDir() {
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var INDEX_FORMAT = 1;
-var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+var INDEX_VERSION = `${INDEX_FORMAT}-${sha256Hex(String(parseChangeset)).slice(0, 12)}`;
 function canonicalRoot(rootDir) {
   const resolved = path.resolve(rootDir);
   let real = resolved;
@@ -14595,7 +14598,7 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto2.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  const key = sha256Hex(canonicalRoot(rootDir)).slice(0, 32);
   return path.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
@@ -14771,7 +14774,6 @@ function planGc(i) {
 // iNNfo/packages/nn-core/src/writeOnce/fs.ts
 var import_node_fs2 = require("node:fs");
 var path3 = __toESM(require("node:path"), 1);
-var import_node_crypto3 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
 var import_yaml8 = __toESM(require_dist(), 1);
@@ -14838,9 +14840,6 @@ var WriteOnceError = class extends Error {
     this.path = offending;
   }
 };
-function sha256Hex(bytes) {
-  return (0, import_node_crypto3.createHash)("sha256").update(bytes).digest("hex");
-}
 var toPosix = (p) => p.replace(/\\/g, "/");
 function resolveInside(root, rel) {
   const rootAbs = path3.resolve(root);
