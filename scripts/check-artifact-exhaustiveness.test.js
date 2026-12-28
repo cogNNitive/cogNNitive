@@ -191,7 +191,7 @@ test('E5 stays silent when a script cannot be read statically', () => {
 test('writtenPathsOf reads every out: path.join of the primitives generator', () => {
   const written = writtenPathsOf(REPO_ROOT, 'scripts/build-preflight-primitives.mjs')
   assert.ok(Array.isArray(written), 'the generator states its destinations literally')
-  assert.equal(written.length, 8, 'seven preflight bundles plus the nn-update core bundle')
+  assert.equal(written.length, 9, 'eight preflight bundles plus the nn-update core bundle')
   assert.ok(written.includes('skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs'))
   assert.ok(written.includes('skills/nn-preflight/scripts/lib/fs-noise.generated.cjs'))
   assert.equal(

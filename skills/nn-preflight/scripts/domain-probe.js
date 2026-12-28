@@ -13,6 +13,7 @@
 const fs = require('fs')
 const path = require('path')
 const { runCheck, scanWorkspaceSources } = require('./preflight-check')
+const { frontmatterBlock } = require('./lib/yaml-lite')
 
 /** A changeset in one of these states is skipped, as `import_console` skips it. */
 const INACTIVE_CHANGESET_STATUS = /^status:\s*['"]?(?:withdrawn|superseded|rejected)['"]?\s*$/m
@@ -94,8 +95,8 @@ function scanRuns(workspaceDir) {
     if (fs.existsSync(changesDir)) {
       for (const name of fs.readdirSync(changesDir).filter((n) => n.endsWith('_changes_NN.md'))) {
         const markdown = fs.readFileSync(path.join(changesDir, name), 'utf8')
-        const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(markdown.trimStart())
-        if (fm && INACTIVE_CHANGESET_STATUS.test(fm[1])) continue
+        const fm = frontmatterBlock(markdown.trimStart())
+        if (fm !== null && INACTIVE_CHANGESET_STATUS.test(fm)) continue
         radar.filed_run_requests += (markdown.match(/^## NN Run Request: /gm) || []).length
       }
     }

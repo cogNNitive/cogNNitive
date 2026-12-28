@@ -39,6 +39,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import catalogEntryRules from './lib/blueprint-catalog-entry.js'
 import { withoutReleaseTag } from './lib/release-state.js'
+import frontmatterLib from './lib/frontmatter.js'
 
 const { assertCuratedCatalog } = catalogEntryRules
 
@@ -178,10 +179,10 @@ function embeddedSkills(rootDir, name) {
 }
 
 function parseFrontmatter(text) {
-  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)
-  if (!m) return {}
+  const block = frontmatterLib.frontmatterBlock(text)
+  if (block === null) return {}
   const fm = {}
-  for (const line of m[1].split(/\r?\n/)) {
+  for (const line of block.split(/\r?\n/)) {
     if (!line.trim() || line.startsWith('#')) continue
     const kv = line.match(/^([A-Za-z0-9_]+):\s*(.*)$/)
     if (!kv) continue

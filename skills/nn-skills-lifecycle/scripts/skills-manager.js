@@ -361,10 +361,15 @@ var require_github_client = __commonJS({
   }
 });
 
-// skills/nn-preflight/scripts/lib/yaml-lite.js
-var require_yaml_lite = __commonJS({
-  "skills/nn-preflight/scripts/lib/yaml-lite.js"(exports2, module2) {
+// scripts/lib/frontmatter.js
+var require_frontmatter = __commonJS({
+  "scripts/lib/frontmatter.js"(exports2, module2) {
     init_define_NN_ENGINE_FACTS();
+    var FRONTMATTER_BLOCK_RE = /^---\r?\n([\s\S]*?)\r?\n---/;
+    function frontmatterBlock(text) {
+      const match = FRONTMATTER_BLOCK_RE.exec(text);
+      return match ? match[1] : null;
+    }
     function parseScalar(text) {
       const t = text.trim();
       if (t === "") return null;
@@ -491,6 +496,7 @@ var require_yaml_lite = __commonJS({
       return lines.slice(open + 1, close).join("\n");
     }
     module2.exports = {
+      frontmatterBlock,
       parseScalar,
       parseMappingItem,
       parseSequence,
@@ -512,7 +518,7 @@ var require_yaml_parser = __commonJS({
       parseBlock,
       parseFocusedYaml,
       parseFrontmatter
-    } = require_yaml_lite();
+    } = require_frontmatter();
     function parseManifest(text) {
       const doc = parseFocusedYaml(parseFrontmatter(text));
       const bootstrap = doc["agent-bootstrap"];
@@ -1399,14 +1405,6 @@ var require_skill_tree_digest = __commonJS({
   }
 });
 
-// scripts/lib/yaml-lite.js
-var require_yaml_lite2 = __commonJS({
-  "scripts/lib/yaml-lite.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    module2.exports = require_yaml_lite();
-  }
-});
-
 // scripts/lib/node-engine-check.js
 var require_node_engine_check = __commonJS({
   "scripts/lib/node-engine-check.js"(exports2, module2) {
@@ -1717,7 +1715,7 @@ var require_shared = __commonJS({
     var { skillTreeDigest } = require_skill_tree_digest();
     var { hashSkillDir } = require_skill_content_hash2();
     var { fetchString, downloadFile } = require_github_client();
-    var { parseFocusedYaml, parseFrontmatter } = require_yaml_lite2();
+    var { frontmatterBlock, parseFocusedYaml, parseFrontmatter } = require_frontmatter();
     var {
       recordProvenance,
       readProvenance,
@@ -2091,8 +2089,8 @@ var require_shared = __commonJS({
           if (fs.existsSync(dest)) replaceDirAtomic(src, dest);
           else copyDirAtomic(src, dest);
           const skillText = fs.readFileSync(skillFile, "utf8");
-          const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skillText);
-          const versionMatch = frontmatter && /^version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter[1]);
+          const frontmatter = frontmatterBlock(skillText);
+          const versionMatch = frontmatter !== null && /^version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter);
           ensureSkillNodeModules(dest);
           recordCliDeliveredSkills(readDependsOn(skillText), dest, entry.name, state);
           state.skills[entry.name] = {
@@ -12860,6 +12858,7 @@ var require_blueprint_publish = __commonJS({
     var { verifyRepo } = require_blueprint_repo_check();
     var { readZip } = require_zip_read();
     var { readLock, readProvenance, writeLock } = require_blueprint_provenance();
+    var { frontmatterBlock } = require_frontmatter();
     var { ensureNNFilename, parseName } = (
       /** @type {{ ensureNNFilename: (stem: string) => string, parseName: (name: string) => { kind: string, stem: string, sidecarOf?: string } }} */
       require_naming_contract_generated()
@@ -12922,11 +12921,9 @@ var require_blueprint_publish = __commonJS({
       return existing ? existing.name : declaredName;
     }
     var fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, throwaway });
-    var FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
     var META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_V_\d+-\d+-\d+$/;
     function frontmatterOf(text) {
-      const match = FRONTMATTER.exec(text);
-      return match ? match[1] : "";
+      return frontmatterBlock(text) ?? "";
     }
     function scalar(front, key) {
       const match = new RegExp(`^${key}:\\s*"?([^"\\r\\n]*)"?\\s*$`, "m").exec(front);

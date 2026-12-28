@@ -17,6 +17,7 @@
  *   6. skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs (blueprint-channels.js)
  *   7. skills/nn-preflight/scripts/lib/fs-noise.generated.cjs (fs-noise.ts)
  *   8. skills/nn-preflight/scripts/lib/legacy-layout.generated.cjs (legacy/)
+ *   9. skills/nn-preflight/scripts/lib/frontmatter.generated.cjs (frontmatter.js)
  *
  * Usage:
  *   node scripts/build-preflight-primitives.mjs [--check]
@@ -137,6 +138,27 @@ const BUNDLE_TARGETS = [
       '/**\n' +
       ' * GENERATED FILE — DO NOT EDIT.\n' +
       ' * Source: scripts/lib/blueprint-channels.js\n' +
+      ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
+      ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
+      ' */\n// @ts-nocheck',
+  },
+  {
+    // The tooling frontmatter reader: scripts require the source, skills this bundle.
+    name: 'frontmatter',
+    entry: path.join(REPO_ROOT, 'scripts', 'lib', 'frontmatter.js'),
+    out: path.join(
+      REPO_ROOT,
+      'skills',
+      'nn-preflight',
+      'scripts',
+      'lib',
+      'frontmatter.generated.cjs',
+    ),
+    platform: 'node',
+    banner:
+      '/**\n' +
+      ' * GENERATED FILE — DO NOT EDIT.\n' +
+      ' * Source: scripts/lib/frontmatter.js\n' +
       ' * Regenerate: node scripts/build-preflight-primitives.mjs\n' +
       ' * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).\n' +
       ' */\n// @ts-nocheck',

@@ -51,6 +51,7 @@ const { installBlueprintFromFile, URL_INSTALL_NOTICE } = require('./blueprint-fi
 const { verifyRepo } = require('./blueprint-repo-check.js')
 const { readZip } = require('./zip-read.js')
 const { readLock, readProvenance, writeLock } = require('./blueprint-provenance.js')
+const { frontmatterBlock } = require('./frontmatter.js')
 // The generated .cjs ships no type declaration, so the naming-contract helpers are typed inline.
 const { ensureNNFilename, parseName } =
   /** @type {{ ensureNNFilename: (stem: string) => string, parseName: (name: string) => { kind: string, stem: string, sidecarOf?: string } }} */ (
@@ -168,12 +169,10 @@ const fail = (code, detail, throwaway = null) => ({ ok: false, code, detail, thr
 
 /* ── reading the owned bluepriNNt ───────────────────────────────── */
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
 const META_SPEC_STEM_RE = /^(?:iNNfo|defiNNition)_V_\d+-\d+-\d+$/
 
 function frontmatterOf(text) {
-  const match = FRONTMATTER.exec(text)
-  return match ? match[1] : ''
+  return frontmatterBlock(text) ?? ''
 }
 
 function scalar(front, key) {

@@ -13,6 +13,7 @@
 
 const fs = require('fs')
 const path = require('path')
+const { parseFocusedYaml, parseFrontmatter } = require('../../lib/frontmatter.js')
 
 const COMMIT_RE = /^[0-9a-f]{40}$/i
 
@@ -83,10 +84,6 @@ function collectExternalSkillViolations(repoRoot) {
   const errors = []
   const warnings = []
   let checked = 0
-
-  const { parseFocusedYaml, parseFrontmatter } = require(
-    path.join(repoRoot, 'skills', 'nn-preflight', 'scripts', 'lib', 'yaml-lite.js'),
-  )
 
   const specs = []
   findSpecFiles(path.join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts'), 0, specs)
