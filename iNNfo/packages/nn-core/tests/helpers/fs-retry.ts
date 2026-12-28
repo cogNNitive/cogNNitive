@@ -13,7 +13,7 @@ const RETRYABLE_CODES = new Set(['EBUSY', 'EPERM', 'ENOTEMPTY'])
  * (EBUSY / EPERM / ENOTEMPTY). Any other filesystem error is rethrown unmasked
  * so a real cleanup failure still fails the test instead of being swallowed.
  *
- * Shared by the innfo-mcp specs; do not reintroduce a local retry loop.
+ * Shared by the engine specs; do not reintroduce a local retry loop.
  */
 export async function rmWithRetry(
   dir: string,

@@ -20,7 +20,7 @@ describe('MCP — includes composition + init_model scaffolding', () => {
   const origCache = process.env.INNFO_CACHE_DIR
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'innfo-mcp-inc-'))
+    root = await mkdtemp(join(tmpdir(), 'nn-core-inc-'))
     specsDir = join(root, 'specs')
     await mkdir(specsDir, { recursive: true })
     // The add_model apply path writes the model under kNNowledge/.

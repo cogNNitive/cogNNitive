@@ -10,7 +10,7 @@ describe('MCP Submodel Discovery & Resolver (Task 4.2)', () => {
   let tempDir: string
 
   beforeEach(async () => {
-    tempDir = await mkdtemp(join(tmpdir(), 'innfo-mcp-submodel-'))
+    tempDir = await mkdtemp(join(tmpdir(), 'nn-core-submodel-'))
   })
 
   afterEach(async () => {
