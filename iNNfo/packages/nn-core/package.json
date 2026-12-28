@@ -41,7 +41,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "docxtemplater": "3.71.3",
+    "docxtemplater": "3.72.0",
     "mustache": "4.2.0",
     "pizzip": "3.3.0",
     "yaml": "^2.9.0"
