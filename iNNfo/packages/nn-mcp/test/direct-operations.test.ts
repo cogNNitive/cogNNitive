@@ -5,7 +5,14 @@ import { existsSync } from 'node:fs'
 import { CHANGE_OPS, listMutationOperations } from '@cognnitive/nn-core'
 import { applyChange, MAINTENANCE_OPS, SCHEMA_OPS } from '@cognnitive/nn-core/engine/apply-change'
 
-const SERVER_SRC = join(import.meta.dirname!, '..', 'src', 'server.ts')
+const CHANGESET_TOOLS_SRC = join(
+  import.meta.dirname!,
+  '..',
+  'src',
+  'tools',
+  'registry',
+  'changesets.ts',
+)
 
 const root = join(import.meta.dirname!, '..', 'temp-test-direct-ops')
 const knowledgeDir = join(root, 'kNNowledge')
@@ -175,7 +182,7 @@ describe('direct apply_change operations are a closed, classified set', () => {
 
 describe('apply_change API gaps', () => {
   it('the apply_change op enum lists every maintenance and schema operation', async () => {
-    const src = await readFile(SERVER_SRC, 'utf-8')
+    const src = await readFile(CHANGESET_TOOLS_SRC, 'utf-8')
     const start = src.indexOf('Operation to perform')
     const enumBlock = src.slice(start, src.indexOf(']', start))
     for (const op of [...MAINTENANCE_OPS, ...SCHEMA_OPS]) {
