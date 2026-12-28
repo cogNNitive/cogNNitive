@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const evictSkillsCommands = require('./lib/test-fixtures/evict-skills-commands.js')
 
 test('a core blueprint install fails rather than silently dropping package procedures', async () => {
   const clientPath = require.resolve('./lib/github-client.js')
@@ -15,7 +16,7 @@ test('a core blueprint install fails rather than silently dropping package proce
       if (url.includes('codeload.github.com')) throw new Error('archive unavailable')
       fs.writeFileSync(dest, '# spec only\n')
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { installBlueprintAtCommit } = require(commandsPath)
     await assert.rejects(
       installBlueprintAtCommit(
@@ -34,7 +35,7 @@ test('a core blueprint install fails rather than silently dropping package proce
     assert.equal(fs.existsSync(path.join(root, 'blueprints', 'procedures.md')), false)
   } finally {
     client.downloadFile = original
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
@@ -53,7 +54,7 @@ test('the procedures package survives installation, hydration and discovery', as
       const target = path.join(dest, 'repo', 'iNNfo/specs/bluepriNNts/procedures')
       fs.cpSync(source, target, { recursive: true })
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { installBlueprintAtCommit } = require(commandsPath)
     const globalDir = path.join(root, 'bluepriNNts')
     const skillsDir = path.join(root, 'skills')
@@ -89,7 +90,7 @@ test('the procedures package survives installation, hydration and discovery', as
   } finally {
     client.downloadFile = download
     atomic.extractTarball = extract
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     fs.rmSync(root, { recursive: true, force: true })
   }
 })

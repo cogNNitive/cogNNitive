@@ -197,232 +197,6 @@ Please close any open files or editors accessing that folder and retry.`
   }
 });
 
-// skills/nn-preflight/scripts/lib/projection.js
-var require_projection = __commonJS({
-  "skills/nn-preflight/scripts/lib/projection.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("fs");
-    var path2 = require("path");
-    var crypto = require("crypto");
-    function isProjectableName(name) {
-      return typeof name === "string" && !name.startsWith(".") && name !== "node_modules";
-    }
-    function classifyProjection(dest, src) {
-      let lstat;
-      try {
-        lstat = fs.lstatSync(dest);
-      } catch (err) {
-        if (err.code === "ENOENT") {
-          return "absent";
-        }
-        throw err;
-      }
-      if (lstat.isSymbolicLink()) {
-        let rawTarget;
-        try {
-          rawTarget = fs.readlinkSync(dest);
-        } catch {
-          return "link-dangling";
-        }
-        const resolvedTarget = path2.isAbsolute(rawTarget) ? path2.resolve(rawTarget) : path2.resolve(path2.dirname(dest), rawTarget);
-        const canonicalResolved = path2.resolve(src);
-        let targetExists = false;
-        try {
-          targetExists = fs.existsSync(dest);
-        } catch {
-          targetExists = false;
-        }
-        if (!targetExists) {
-          return "link-dangling";
-        }
-        let realDestTarget;
-        try {
-          realDestTarget = path2.resolve(fs.realpathSync(dest));
-        } catch {
-          realDestTarget = resolvedTarget;
-        }
-        let realCanonical;
-        try {
-          realCanonical = path2.resolve(fs.realpathSync(src));
-        } catch {
-          realCanonical = canonicalResolved;
-        }
-        if (resolvedTarget.toLowerCase() === canonicalResolved.toLowerCase() || realDestTarget.toLowerCase() === realCanonical.toLowerCase()) {
-          return "link-ok";
-        }
-        return "link-wrong";
-      }
-      if (lstat.isDirectory()) {
-        return "dir";
-      }
-      return "dir";
-    }
-    function hashTree(dir, isIncluded = isProjectableName) {
-      if (!fs.existsSync(dir)) {
-        return null;
-      }
-      const entries = [];
-      function walk(currentDir, baseDir) {
-        let items;
-        try {
-          items = fs.readdirSync(currentDir, { withFileTypes: true });
-        } catch {
-          return;
-        }
-        for (const item of items) {
-          if (!isIncluded(item.name)) continue;
-          const fullPath = path2.join(currentDir, item.name);
-          const relPath = path2.relative(baseDir, fullPath).replace(/\\/g, "/");
-          if (item.isDirectory()) {
-            walk(fullPath, baseDir);
-          } else if (item.isFile()) {
-            try {
-              const content = fs.readFileSync(fullPath);
-              const fileHash = crypto.createHash("sha256").update(content).digest("hex");
-              entries.push({ relPath, hash: fileHash });
-            } catch {
-            }
-          }
-        }
-      }
-      walk(dir, dir);
-      entries.sort((a, b) => a.relPath.localeCompare(b.relPath));
-      const manifest = entries.map((e) => `${e.relPath}:${e.hash}`).join("\n");
-      return crypto.createHash("sha256").update(manifest, "utf-8").digest("hex");
-    }
-    module2.exports = {
-      isProjectableName,
-      classifyProjection,
-      hashTree
-    };
-  }
-});
-
-// scripts/lib/skill-tree-digest.js
-var require_skill_tree_digest = __commonJS({
-  "scripts/lib/skill-tree-digest.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var crypto = require("crypto");
-    var fs = require("fs");
-    var path2 = require("path");
-    var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git"]);
-    function walkFiles(rootDir) {
-      const files = [];
-      const stack = [""];
-      while (stack.length > 0) {
-        const rel = stack.pop();
-        for (const entry of fs.readdirSync(path2.join(rootDir, rel), { withFileTypes: true })) {
-          if (entry.name.startsWith(".")) continue;
-          const child = rel ? path2.join(rel, entry.name) : entry.name;
-          if (entry.isDirectory()) {
-            if (SKIP_DIRS.has(entry.name)) continue;
-            stack.push(child);
-          } else if (entry.isFile()) {
-            files.push(child.split(path2.sep).join("/"));
-          }
-        }
-      }
-      return files.sort();
-    }
-    function skillTreeDigest(rootDir) {
-      const hash = crypto.createHash("sha256");
-      for (const posixPath of walkFiles(rootDir)) {
-        const fileHash = crypto.createHash("sha256").update(fs.readFileSync(path2.join(rootDir, posixPath.split("/").join(path2.sep)))).digest("hex");
-        hash.update(`${posixPath}\0${fileHash}
-`);
-      }
-      return hash.digest("hex");
-    }
-    module2.exports = { skillTreeDigest };
-  }
-});
-
-// scripts/lib/zip-read.js
-var require_zip_read = __commonJS({
-  "scripts/lib/zip-read.js"(exports2, module2) {
-    "use strict";
-    init_define_NN_ENGINE_FACTS();
-    var { inflateRawSync } = require("node:zlib");
-    var EOCD_SIGNATURE = 101010256;
-    var CENTRAL_SIGNATURE = 33639248;
-    var LOCAL_SIGNATURE = 67324752;
-    var MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
-    var MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
-    function isSafePackagePath(p) {
-      if (typeof p !== "string" || p === "") return false;
-      if (p.includes("\\") || p.startsWith("/") || /^[a-zA-Z]:/.test(p)) return false;
-      return !p.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
-    }
-    function findEndOfCentralDirectory(buf) {
-      const min = Math.max(0, buf.length - 22 - 65535);
-      for (let i = buf.length - 22; i >= min; i -= 1) {
-        if (buf.readUInt32LE(i) === EOCD_SIGNATURE) return i;
-      }
-      return -1;
-    }
-    function readZip(buf, limits = {}) {
-      const maxArchive = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
-      const maxUnpacked = limits.maxUnpackedBytes ?? MAX_UNPACKED_BYTES;
-      if (!Buffer.isBuffer(buf) || buf.length < 22) throw new Error("not a zip archive");
-      if (buf.length > maxArchive) {
-        throw new Error(`archive is ${buf.length} bytes, over the ${maxArchive}-byte limit`);
-      }
-      const eocd = findEndOfCentralDirectory(buf);
-      if (eocd < 0) throw new Error("not a zip archive (no end of central directory)");
-      const count = buf.readUInt16LE(eocd + 10);
-      let offset = buf.readUInt32LE(eocd + 16);
-      const entries = [];
-      let unpacked = 0;
-      const tooBig = () => new Error(`archive unpacks to more than ${maxUnpacked} bytes`);
-      for (let i = 0; i < count; i += 1) {
-        if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
-          throw new Error("corrupt central directory");
-        }
-        const method = buf.readUInt16LE(offset + 10);
-        const compressedSize = buf.readUInt32LE(offset + 20);
-        const nameLength = buf.readUInt16LE(offset + 28);
-        const extraLength = buf.readUInt16LE(offset + 30);
-        const commentLength = buf.readUInt16LE(offset + 32);
-        const localOffset = buf.readUInt32LE(offset + 42);
-        const name = buf.toString("utf8", offset + 46, offset + 46 + nameLength);
-        offset += 46 + nameLength + extraLength + commentLength;
-        const isDirectory = name.endsWith("/");
-        if (!isSafePackagePath(isDirectory ? name.slice(0, -1) : name)) {
-          throw new Error(`unsafe path in archive: ${name}`);
-        }
-        if (isDirectory) continue;
-        if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== LOCAL_SIGNATURE) {
-          throw new Error(`corrupt entry: ${name}`);
-        }
-        const localNameLength = buf.readUInt16LE(localOffset + 26);
-        const localExtraLength = buf.readUInt16LE(localOffset + 28);
-        const dataStart = localOffset + 30 + localNameLength + localExtraLength;
-        const raw = buf.subarray(dataStart, dataStart + compressedSize);
-        let data;
-        if (method === 0) {
-          data = Buffer.from(raw);
-        } else if (method === 8) {
-          const budget = maxUnpacked - unpacked;
-          try {
-            data = inflateRawSync(raw, { maxOutputLength: Math.max(1, budget) });
-          } catch (err) {
-            if (err && (err.code === "ERR_BUFFER_TOO_LARGE" || err instanceof RangeError))
-              throw tooBig();
-            throw err;
-          }
-        } else {
-          throw new Error(`unsupported compression method ${method} for ${name}`);
-        }
-        unpacked += data.length;
-        if (unpacked > maxUnpacked) throw tooBig();
-        entries.push({ path: name, data });
-      }
-      return entries;
-    }
-    module2.exports = { readZip, isSafePackagePath, MAX_ARCHIVE_BYTES, MAX_UNPACKED_BYTES };
-  }
-});
-
 // scripts/lib/github-client.js
 var require_github_client = __commonJS({
   "scripts/lib/github-client.js"(exports2, module2) {
@@ -584,6 +358,359 @@ var require_github_client = __commonJS({
       downloadFile,
       resolveRef
     };
+  }
+});
+
+// skills/nn-preflight/scripts/lib/yaml-lite.js
+var require_yaml_lite = __commonJS({
+  "skills/nn-preflight/scripts/lib/yaml-lite.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    function parseScalar(text) {
+      const t = text.trim();
+      if (t === "") return null;
+      if (t.startsWith("[") && t.endsWith("]")) {
+        return t.slice(1, -1).split(",").map((p) => p.trim()).filter((p) => p !== "").map((p) => parseScalar(p));
+      }
+      if (t === "true") return true;
+      if (t === "false") return false;
+      if (t === "null") return null;
+      if (t.startsWith('"') && t.endsWith('"') || t.startsWith("'") && t.endsWith("'")) {
+        return t.slice(1, -1);
+      }
+      return t;
+    }
+    function parseMappingItem(lines, pos, indent) {
+      const line = lines[pos];
+      const match = line.text.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/);
+      if (!match) return [null, null, pos + 1];
+      const key = match[1];
+      const rest = match[2];
+      let next = pos + 1;
+      let value;
+      if (rest === "") {
+        if (next < lines.length && lines[next].indent > indent) {
+          ;
+          [value, next] = parseBlock(lines, next, lines[next].indent);
+        } else {
+          value = null;
+        }
+      } else {
+        value = parseScalar(rest);
+      }
+      return [key, value, next];
+    }
+    function parseSequence(lines, pos, indent) {
+      const arr = [];
+      while (pos < lines.length && lines[pos].indent === indent && lines[pos].text.startsWith("- ")) {
+        const rest = lines[pos].text.slice(2).trim();
+        let next = pos + 1;
+        let item;
+        if (rest === "") {
+          if (next < lines.length && lines[next].indent > indent) {
+            ;
+            [item, next] = parseBlock(lines, next, lines[next].indent);
+          } else {
+            item = null;
+          }
+        } else {
+          const mapMatch = rest.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/);
+          if (mapMatch) {
+            item = {};
+            const key = mapMatch[1];
+            const value = mapMatch[2];
+            if (value === "") {
+              if (next < lines.length && lines[next].indent > indent) {
+                ;
+                [item[key], next] = parseBlock(lines, next, lines[next].indent);
+              } else {
+                item[key] = null;
+              }
+            } else {
+              item[key] = parseScalar(value);
+            }
+            if (next < lines.length && lines[next].indent > indent) {
+              const itemIndent = lines[next].indent;
+              while (next < lines.length && lines[next].indent === itemIndent && !lines[next].text.startsWith("- ")) {
+                const [k, v, after] = parseMappingItem(lines, next, itemIndent);
+                if (k === null) break;
+                item[k] = v;
+                next = after;
+              }
+            }
+          } else {
+            item = parseScalar(rest);
+          }
+        }
+        arr.push(item);
+        pos = next;
+      }
+      return [arr, pos];
+    }
+    function parseBlock(lines, pos, indent) {
+      if (pos >= lines.length) return [{}, pos];
+      if (lines[pos].text.startsWith("- ")) {
+        return parseSequence(lines, pos, indent);
+      }
+      const obj = {};
+      while (pos < lines.length && lines[pos].indent === indent && !lines[pos].text.startsWith("- ")) {
+        const [key, value, next] = parseMappingItem(lines, pos, indent);
+        if (key === null) break;
+        obj[key] = value;
+        pos = next;
+      }
+      return [obj, pos];
+    }
+    function parseFocusedYaml(text) {
+      const lines = text.split(/\r?\n/).map((raw) => ({ indent: raw.match(/^[ \t]*/)[0].length, text: raw.trim() })).filter((l) => l.text !== "" && !l.text.startsWith("#"));
+      const result = {};
+      let pos = 0;
+      while (pos < lines.length) {
+        const [key, value, next] = parseMappingItem(lines, pos, 0);
+        if (key === null) {
+          pos++;
+          continue;
+        }
+        result[key] = value;
+        pos = next;
+      }
+      return result;
+    }
+    function parseFrontmatter(text) {
+      const lines = text.split(/\r?\n/);
+      const open = lines.findIndex((l) => l.trim() === "---");
+      let close = -1;
+      for (let i = open + 1; i < lines.length; i++) {
+        if (lines[i].trim() === "---") {
+          close = i;
+          break;
+        }
+      }
+      if (open === -1 || close === -1) {
+        throw new Error("no YAML frontmatter (--- delimiters) found");
+      }
+      return lines.slice(open + 1, close).join("\n");
+    }
+    module2.exports = {
+      parseScalar,
+      parseMappingItem,
+      parseSequence,
+      parseBlock,
+      parseFocusedYaml,
+      parseFrontmatter
+    };
+  }
+});
+
+// scripts/lib/yaml-parser.js
+var require_yaml_parser = __commonJS({
+  "scripts/lib/yaml-parser.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var {
+      parseScalar,
+      parseMappingItem,
+      parseSequence,
+      parseBlock,
+      parseFocusedYaml,
+      parseFrontmatter
+    } = require_yaml_lite();
+    function parseManifest(text) {
+      const doc = parseFocusedYaml(parseFrontmatter(text));
+      const bootstrap = doc["agent-bootstrap"];
+      if (!bootstrap || typeof bootstrap !== "object") {
+        throw new Error("agent-bootstrap block not found in manifest");
+      }
+      if (!Array.isArray(bootstrap.skills)) {
+        throw new Error("agent-bootstrap.skills is not a list");
+      }
+      const blueprints = Array.isArray(bootstrap.blueprints) ? bootstrap.blueprints : [];
+      const workflows = Array.isArray(bootstrap.workflows) ? bootstrap.workflows : [];
+      const mcp = [];
+      if (Array.isArray(bootstrap.mcp)) mcp.push(...bootstrap.mcp);
+      for (const skill of bootstrap.skills) {
+        if (Array.isArray(skill.mcp)) mcp.push(...skill.mcp);
+      }
+      const seenMcpNames = /* @__PURE__ */ new Set();
+      const dedupedMcp = mcp.filter((server) => {
+        if (!server || !server.name || seenMcpNames.has(server.name)) return false;
+        seenMcpNames.add(server.name);
+        return true;
+      });
+      const consoleAssets = Array.isArray(bootstrap["console-assets"]) ? bootstrap["console-assets"] : [];
+      return {
+        version: bootstrap.version,
+        entrypoint: bootstrap.entrypoint,
+        skills: bootstrap.skills,
+        blueprints,
+        workflows,
+        mcp: dedupedMcp,
+        consoleAssets
+      };
+    }
+    module2.exports = {
+      parseScalar,
+      parseMappingItem,
+      parseSequence,
+      parseBlock,
+      parseFocusedYaml,
+      parseFrontmatter,
+      parseManifest
+    };
+  }
+});
+
+// skills/nn-preflight/scripts/lib/skill-content-hash.js
+var require_skill_content_hash = __commonJS({
+  "skills/nn-preflight/scripts/lib/skill-content-hash.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var crypto = require("crypto");
+    var fs = require("fs");
+    var path2 = require("path");
+    function isExcluded(relPosix) {
+      const parts = relPosix.split("/");
+      return parts.includes("node_modules") || parts.some((p) => p.startsWith(".bak-"));
+    }
+    function walk(dir, rel, out) {
+      let entries;
+      try {
+        entries = fs.readdirSync(path2.join(dir, rel), { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        const relPosix = rel ? `${rel}/${entry.name}` : entry.name;
+        if (isExcluded(relPosix)) continue;
+        if (entry.isDirectory()) walk(dir, relPosix, out);
+        else if (entry.isFile()) out.push(relPosix);
+      }
+    }
+    function hashSkillDir(dir) {
+      const files = {};
+      if (!fs.existsSync(dir)) return files;
+      const list = [];
+      walk(dir, "", list);
+      for (const rel of list.sort()) {
+        try {
+          files[rel] = crypto.createHash("sha256").update(fs.readFileSync(path2.join(dir, rel))).digest("hex");
+        } catch {
+        }
+      }
+      return files;
+    }
+    function diffSkillDir(dir, recorded) {
+      const current = hashSkillDir(dir);
+      const rec = recorded || {};
+      const changed = [];
+      const added = [];
+      const removed = [];
+      for (const [rel, hash] of Object.entries(current)) {
+        if (!(rel in rec)) added.push(rel);
+        else if (rec[rel] !== hash) changed.push(rel);
+      }
+      for (const rel of Object.keys(rec)) {
+        if (!(rel in current)) removed.push(rel);
+      }
+      return {
+        modified: changed.length + added.length + removed.length > 0,
+        changed: changed.sort(),
+        added: added.sort(),
+        removed: removed.sort()
+      };
+    }
+    module2.exports = { hashSkillDir, diffSkillDir };
+  }
+});
+
+// scripts/lib/skill-content-hash.js
+var require_skill_content_hash2 = __commonJS({
+  "scripts/lib/skill-content-hash.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    module2.exports = require_skill_content_hash();
+  }
+});
+
+// scripts/lib/zip-read.js
+var require_zip_read = __commonJS({
+  "scripts/lib/zip-read.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var { inflateRawSync } = require("node:zlib");
+    var EOCD_SIGNATURE = 101010256;
+    var CENTRAL_SIGNATURE = 33639248;
+    var LOCAL_SIGNATURE = 67324752;
+    var MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+    var MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
+    function isSafePackagePath(p) {
+      if (typeof p !== "string" || p === "") return false;
+      if (p.includes("\\") || p.startsWith("/") || /^[a-zA-Z]:/.test(p)) return false;
+      return !p.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
+    }
+    function findEndOfCentralDirectory(buf) {
+      const min = Math.max(0, buf.length - 22 - 65535);
+      for (let i = buf.length - 22; i >= min; i -= 1) {
+        if (buf.readUInt32LE(i) === EOCD_SIGNATURE) return i;
+      }
+      return -1;
+    }
+    function readZip(buf, limits = {}) {
+      const maxArchive = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
+      const maxUnpacked = limits.maxUnpackedBytes ?? MAX_UNPACKED_BYTES;
+      if (!Buffer.isBuffer(buf) || buf.length < 22) throw new Error("not a zip archive");
+      if (buf.length > maxArchive) {
+        throw new Error(`archive is ${buf.length} bytes, over the ${maxArchive}-byte limit`);
+      }
+      const eocd = findEndOfCentralDirectory(buf);
+      if (eocd < 0) throw new Error("not a zip archive (no end of central directory)");
+      const count = buf.readUInt16LE(eocd + 10);
+      let offset = buf.readUInt32LE(eocd + 16);
+      const entries = [];
+      let unpacked = 0;
+      const tooBig = () => new Error(`archive unpacks to more than ${maxUnpacked} bytes`);
+      for (let i = 0; i < count; i += 1) {
+        if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
+          throw new Error("corrupt central directory");
+        }
+        const method = buf.readUInt16LE(offset + 10);
+        const compressedSize = buf.readUInt32LE(offset + 20);
+        const nameLength = buf.readUInt16LE(offset + 28);
+        const extraLength = buf.readUInt16LE(offset + 30);
+        const commentLength = buf.readUInt16LE(offset + 32);
+        const localOffset = buf.readUInt32LE(offset + 42);
+        const name = buf.toString("utf8", offset + 46, offset + 46 + nameLength);
+        offset += 46 + nameLength + extraLength + commentLength;
+        const isDirectory = name.endsWith("/");
+        if (!isSafePackagePath(isDirectory ? name.slice(0, -1) : name)) {
+          throw new Error(`unsafe path in archive: ${name}`);
+        }
+        if (isDirectory) continue;
+        if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== LOCAL_SIGNATURE) {
+          throw new Error(`corrupt entry: ${name}`);
+        }
+        const localNameLength = buf.readUInt16LE(localOffset + 26);
+        const localExtraLength = buf.readUInt16LE(localOffset + 28);
+        const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+        const raw = buf.subarray(dataStart, dataStart + compressedSize);
+        let data;
+        if (method === 0) {
+          data = Buffer.from(raw);
+        } else if (method === 8) {
+          const budget = maxUnpacked - unpacked;
+          try {
+            data = inflateRawSync(raw, { maxOutputLength: Math.max(1, budget) });
+          } catch (err) {
+            if (err && (err.code === "ERR_BUFFER_TOO_LARGE" || err instanceof RangeError))
+              throw tooBig();
+            throw err;
+          }
+        } else {
+          throw new Error(`unsupported compression method ${method} for ${name}`);
+        }
+        unpacked += data.length;
+        if (unpacked > maxUnpacked) throw tooBig();
+        entries.push({ path: name, data });
+      }
+      return entries;
+    }
+    module2.exports = { readZip, isSafePackagePath, MAX_ARCHIVE_BYTES, MAX_UNPACKED_BYTES };
   }
 });
 
@@ -1229,6 +1356,2339 @@ var require_blueprint_provenance = __commonJS({
       resolvePublished,
       blueprintVerdict,
       isDigestEntry
+    };
+  }
+});
+
+// scripts/lib/skill-tree-digest.js
+var require_skill_tree_digest = __commonJS({
+  "scripts/lib/skill-tree-digest.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var crypto = require("crypto");
+    var fs = require("fs");
+    var path2 = require("path");
+    var SKIP_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git"]);
+    function walkFiles(rootDir) {
+      const files = [];
+      const stack = [""];
+      while (stack.length > 0) {
+        const rel = stack.pop();
+        for (const entry of fs.readdirSync(path2.join(rootDir, rel), { withFileTypes: true })) {
+          if (entry.name.startsWith(".")) continue;
+          const child = rel ? path2.join(rel, entry.name) : entry.name;
+          if (entry.isDirectory()) {
+            if (SKIP_DIRS.has(entry.name)) continue;
+            stack.push(child);
+          } else if (entry.isFile()) {
+            files.push(child.split(path2.sep).join("/"));
+          }
+        }
+      }
+      return files.sort();
+    }
+    function skillTreeDigest(rootDir) {
+      const hash = crypto.createHash("sha256");
+      for (const posixPath of walkFiles(rootDir)) {
+        const fileHash = crypto.createHash("sha256").update(fs.readFileSync(path2.join(rootDir, posixPath.split("/").join(path2.sep)))).digest("hex");
+        hash.update(`${posixPath}\0${fileHash}
+`);
+      }
+      return hash.digest("hex");
+    }
+    module2.exports = { skillTreeDigest };
+  }
+});
+
+// scripts/lib/yaml-lite.js
+var require_yaml_lite2 = __commonJS({
+  "scripts/lib/yaml-lite.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    module2.exports = require_yaml_lite();
+  }
+});
+
+// scripts/lib/node-engine-check.js
+var require_node_engine_check = __commonJS({
+  "scripts/lib/node-engine-check.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("node:fs");
+    var path2 = require("node:path");
+    function normalizeRange(range) {
+      return String(range).replace(/(\^|~|>=|<=|>|<|=)\s+(?=v?\d)/g, "$1");
+    }
+    function parseVersion(v) {
+      const m = String(v).trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+      if (!m) return null;
+      return [
+        Number(m[1]),
+        m[2] !== void 0 ? Number(m[2]) : 0,
+        m[3] !== void 0 ? Number(m[3]) : 0
+      ];
+    }
+    function compareVersions(a, b) {
+      for (let i = 0; i < 3; i++) {
+        if (a[i] !== b[i]) return a[i] - b[i];
+      }
+      return 0;
+    }
+    function satisfiesComparator(version, token) {
+      const trimmed = token.trim();
+      if (!trimmed) return true;
+      const m = trimmed.match(/^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+      if (!m) return true;
+      const op = m[1] || "=";
+      const parts = [
+        Number(m[2]),
+        m[3] !== void 0 ? Number(m[3]) : 0,
+        m[4] !== void 0 ? Number(m[4]) : 0
+      ];
+      const cmp = compareVersions(version, parts);
+      switch (op) {
+        case ">=":
+          return cmp >= 0;
+        case ">":
+          return cmp > 0;
+        case "<=":
+          return cmp <= 0;
+        case "<":
+          return cmp < 0;
+        case "=":
+          return cmp === 0;
+        case "^": {
+          const upper = [parts[0] + 1, 0, 0];
+          return compareVersions(version, parts) >= 0 && compareVersions(version, upper) < 0;
+        }
+        case "~": {
+          const upper = [parts[0], parts[1] + 1, 0];
+          return compareVersions(version, parts) >= 0 && compareVersions(version, upper) < 0;
+        }
+        default:
+          return true;
+      }
+    }
+    function satisfiesComparatorSet(version, set) {
+      const tokens = set.trim().split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) return true;
+      return tokens.every((t) => satisfiesComparator(version, t));
+    }
+    function satisfiesRange(versionStr, range) {
+      const version = parseVersion(versionStr);
+      if (!version) return false;
+      const orSets = normalizeRange(range).split("||");
+      return orSets.some((set) => satisfiesComparatorSet(version, set));
+    }
+    function isMajorOnly(versionStr) {
+      return /^v?\d+$/.test(String(versionStr).trim());
+    }
+    function comparatorBounds(token) {
+      const m = token.trim().match(/^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+      if (!m) return { lower: null, upper: null };
+      const op = m[1] || "=";
+      const parts = [
+        Number(m[2]),
+        m[3] !== void 0 ? Number(m[3]) : 0,
+        m[4] !== void 0 ? Number(m[4]) : 0
+      ];
+      switch (op) {
+        case "^":
+          return { lower: parts, upper: [parts[0] + 1, 0, 0] };
+        case "~":
+          return { lower: parts, upper: [parts[0], parts[1] + 1, 0] };
+        case ">=":
+        case ">":
+          return { lower: parts, upper: null };
+        case "<=":
+        case "<":
+          return { lower: null, upper: parts };
+        case "=":
+        default:
+          return { lower: parts, upper: parts };
+      }
+    }
+    function setBounds(set) {
+      let lower = null;
+      let upper = null;
+      for (const token of set.trim().split(/\s+/).filter(Boolean)) {
+        const b = comparatorBounds(token);
+        if (b.lower && (lower === null || compareVersions(b.lower, lower) > 0)) lower = b.lower;
+        if (b.upper && (upper === null || compareVersions(b.upper, upper) < 0)) upper = b.upper;
+      }
+      return { lower, upper };
+    }
+    function rangeOverlapsMajor(range, major) {
+      const majorLower = [major, 0, 0];
+      const majorUpper = [major + 1, 0, 0];
+      return normalizeRange(range).split("||").some((set) => {
+        const { lower, upper } = setBounds(set);
+        const overlapsBelow = upper === null || compareVersions(upper, majorLower) > 0;
+        const overlapsAbove = lower === null || compareVersions(lower, majorUpper) < 0;
+        return overlapsBelow && overlapsAbove;
+      });
+    }
+    function ciVersionSatisfiesRange(ciVersion, range) {
+      if (isMajorOnly(ciVersion)) {
+        const version = parseVersion(ciVersion);
+        return version ? rangeOverlapsMajor(range, version[0]) : false;
+      }
+      return satisfiesRange(ciVersion, range);
+    }
+    function extractCiNodeVersions(ciYamlText) {
+      const versions = [];
+      const re = /node-version:\s*['"]?([^\s'"]+)['"]?/g;
+      let m;
+      while (m = re.exec(ciYamlText)) {
+        versions.push(m[1]);
+      }
+      return versions;
+    }
+    function readEngineNode(pkgJsonPath) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
+        const engineNode = pkg.engines && pkg.engines.node;
+        if (!engineNode) return null;
+        return { name: pkg.name || path2.basename(path2.dirname(pkgJsonPath)), engineNode };
+      } catch {
+        return null;
+      }
+    }
+    function listInstalledPackages(nodeModulesDir) {
+      if (!fs.existsSync(nodeModulesDir)) return null;
+      let entries;
+      try {
+        entries = fs.readdirSync(nodeModulesDir, { withFileTypes: true });
+      } catch {
+        return null;
+      }
+      const results = [];
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+        if (entry.name.startsWith("@")) {
+          const scopeDir = path2.join(nodeModulesDir, entry.name);
+          let subEntries;
+          try {
+            subEntries = fs.readdirSync(scopeDir, { withFileTypes: true });
+          } catch {
+            continue;
+          }
+          for (const sub of subEntries) {
+            if (!sub.isDirectory()) continue;
+            const info = readEngineNode(path2.join(scopeDir, sub.name, "package.json"));
+            if (info) results.push(info);
+          }
+        } else {
+          const info = readEngineNode(path2.join(nodeModulesDir, entry.name, "package.json"));
+          if (info) results.push(info);
+        }
+      }
+      return results;
+    }
+    function expandWorkspaces(repoRoot, patterns) {
+      const dirs = [];
+      for (const pattern of patterns || []) {
+        if (pattern.endsWith("/*")) {
+          const base = path2.join(repoRoot, ...pattern.slice(0, -2).split("/"));
+          if (!fs.existsSync(base)) continue;
+          let entries;
+          try {
+            entries = fs.readdirSync(base, { withFileTypes: true });
+          } catch {
+            continue;
+          }
+          for (const entry of entries) {
+            if (entry.isDirectory()) dirs.push(path2.join(base, entry.name));
+          }
+        } else {
+          dirs.push(path2.join(repoRoot, ...pattern.split("/")));
+        }
+      }
+      return dirs;
+    }
+    function checkNodeEngines(repoRoot = process.cwd()) {
+      const warnings = [];
+      const errors = [];
+      const ciPath = path2.join(repoRoot, ".github", "workflows", "ci.yml");
+      if (!fs.existsSync(ciPath)) {
+        warnings.push(`CI workflow not found at ${ciPath}; skipping node-engine check.`);
+        return { ok: true, errors, warnings };
+      }
+      const ciText = fs.readFileSync(ciPath, "utf8");
+      const ciVersionsRaw = extractCiNodeVersions(ciText);
+      if (ciVersionsRaw.length === 0) {
+        warnings.push(`No "node-version:" entries found in ${ciPath}; skipping node-engine check.`);
+        return { ok: true, errors, warnings };
+      }
+      const uniqueCiVersions = [...new Set(ciVersionsRaw)];
+      if (uniqueCiVersions.length > 1) {
+        warnings.push(
+          `CI "node-version:" values disagree with each other: ${uniqueCiVersions.join(", ")}`
+        );
+      }
+      let pkgJson;
+      try {
+        pkgJson = JSON.parse(fs.readFileSync(path2.join(repoRoot, "package.json"), "utf8"));
+      } catch (e) {
+        errors.push(`Could not read root package.json: ${e.message}`);
+        return { ok: false, errors, warnings };
+      }
+      const workspaceDirs = expandWorkspaces(repoRoot, pkgJson.workspaces);
+      const scanDirs = [repoRoot, ...workspaceDirs];
+      for (const dir of scanDirs) {
+        const label = path2.relative(repoRoot, dir) || ".";
+        const nodeModulesDir = path2.join(dir, "node_modules");
+        const pkgs = listInstalledPackages(nodeModulesDir);
+        if (pkgs === null) {
+          warnings.push(`node_modules not found under ${label}; skipping (not installed).`);
+          continue;
+        }
+        for (const pkg of pkgs) {
+          for (const ciVersion of uniqueCiVersions) {
+            if (!ciVersionSatisfiesRange(ciVersion, pkg.engineNode)) {
+              errors.push(
+                `${pkg.name} (under ${label}) declares engines.node "${pkg.engineNode}", which excludes CI-pinned Node ${ciVersion}.`
+              );
+            }
+          }
+        }
+      }
+      return { ok: errors.length === 0, errors, warnings };
+    }
+    module2.exports = { checkNodeEngines, satisfiesRange };
+  }
+});
+
+// scripts/lib/engine-facts.js
+var require_engine_facts = __commonJS({
+  "scripts/lib/engine-facts.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var FORMAT_SPEC_RE = /^iNNfo_(V_(\d+)-(\d+)-(\d+))_NN\.md$/;
+    function readEngineFacts(repoRoot) {
+      const corePkgPath = path2.join(repoRoot, "iNNfo", "packages", "nn-core", "package.json");
+      if (!fs.existsSync(corePkgPath)) {
+        throw new Error(`engine facts: missing ${corePkgPath}`);
+      }
+      const engineVersion = JSON.parse(fs.readFileSync(corePkgPath, "utf-8")).version;
+      if (!engineVersion) throw new Error(`engine facts: no version in ${corePkgPath}`);
+      const specsDir = path2.join(repoRoot, "iNNfo", "specs");
+      if (!fs.existsSync(specsDir)) throw new Error(`engine facts: missing ${specsDir}`);
+      const formatVersions = fs.readdirSync(specsDir).map((f) => FORMAT_SPEC_RE.exec(f)).filter(Boolean).sort(
+        (a, b) => Number(a[2]) - Number(b[2]) || Number(a[3]) - Number(b[3]) || Number(a[4]) - Number(b[4])
+      ).map((m) => m[1]);
+      if (formatVersions.length === 0) {
+        throw new Error(`engine facts: no iNNfo_V_*_NN.md format specs in ${specsDir}`);
+      }
+      return { engineVersion, formatVersions };
+    }
+    function engineFacts() {
+      if (typeof define_NN_ENGINE_FACTS_default !== "undefined") return define_NN_ENGINE_FACTS_default;
+      return readEngineFacts(path2.resolve(__dirname, "..", ".."));
+    }
+    module2.exports = { readEngineFacts, engineFacts };
+  }
+});
+
+// scripts/lib/skills-commands-lib-dir.js
+var require_skills_commands_lib_dir = __commonJS({
+  "scripts/lib/skills-commands-lib-dir.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    module2.exports = __dirname;
+  }
+});
+
+// scripts/lib/skills-commands/shared.js
+var require_shared = __commonJS({
+  "scripts/lib/skills-commands/shared.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var os = require("os");
+    var path2 = require("path");
+    var http = require("http");
+    var https = require("https");
+    var readline = require("readline");
+    var { spawnSync } = require("child_process");
+    var {
+      saveJsonAtomic,
+      copyDirAtomic,
+      replaceDirAtomic,
+      extractTarball
+    } = require_atomic_fs();
+    var { skillTreeDigest } = require_skill_tree_digest();
+    var { hashSkillDir } = require_skill_content_hash2();
+    var { fetchString, downloadFile } = require_github_client();
+    var { parseFocusedYaml, parseFrontmatter } = require_yaml_lite2();
+    var {
+      recordProvenance,
+      readProvenance,
+      readBlueprintManifest,
+      digestTree,
+      localDrift,
+      localModificationRefusal,
+      deleteProvenance,
+      blueprintVerdict
+    } = require_blueprint_provenance();
+    var { satisfiesRange } = require_node_engine_check();
+    var { engineFacts } = require_engine_facts();
+    var LIB_DIR = require_skills_commands_lib_dir();
+    function getEngineVersion() {
+      return engineFacts().engineVersion;
+    }
+    function assertBlueprintCompatibility(blueprintName, srcPath) {
+      let manifest = null;
+      let manifestPath = null;
+      if (fs.existsSync(srcPath)) {
+        manifestPath = fs.statSync(srcPath).isDirectory() ? path2.join(srcPath, "blueprint.json") : path2.join(path2.dirname(srcPath), "blueprint.json");
+        if (fs.existsSync(manifestPath)) {
+          try {
+            manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+          } catch (err) {
+            throw new Error(`malformed blueprint.json in blueprint '${blueprintName}': ${err.message}`);
+          }
+        }
+      }
+      let specContent = null;
+      if (fs.existsSync(srcPath)) {
+        const specPath = fs.statSync(srcPath).isDirectory() ? path2.join(srcPath, "spec_NN.md") : srcPath;
+        if (fs.existsSync(specPath) && !fs.statSync(specPath).isDirectory()) {
+          try {
+            specContent = fs.readFileSync(specPath, "utf-8");
+          } catch {
+          }
+        }
+      }
+      let fm = null;
+      if (specContent) {
+        try {
+          fm = parseFocusedYaml(parseFrontmatter(specContent));
+        } catch {
+        }
+      }
+      if (manifest && manifest.requires !== void 0) {
+        const requires = manifest.requires;
+        if (!requires || typeof requires !== "object" || typeof requires.engine !== "string" || !requires.engine.trim()) {
+          throw new Error(
+            `malformed requires in blueprint.json of blueprint '${blueprintName}': expected { "engine": "<range>" }, got ${JSON.stringify(requires)}.`
+          );
+        }
+        const engineRange = requires.engine.trim();
+        const currentEngine = getEngineVersion();
+        if (!satisfiesRange(currentEngine, engineRange)) {
+          throw new Error(
+            `refusing to install blueprint '${blueprintName}': incompatible engine. Blueprint requires engine '${engineRange}', but current engine is ${currentEngine}. Upgrade engine to install.`
+          );
+        }
+      }
+      const formatVersion = manifest?.format_version ?? fm?.format_version ?? fm?.spec_version;
+      if (formatVersion) {
+        const norm = String(formatVersion).trim();
+        const supported = engineFacts().formatVersions;
+        if (!supported.includes(norm)) {
+          throw new Error(
+            `refusing to install blueprint '${blueprintName}': unsupported format_version '${norm}'. Supported versions are: ${supported.join(", ")}.`
+          );
+        }
+      }
+    }
+    var DEFAULT_MANIFEST_URL = "https://cognnitive.com/use/manifest.md";
+    var FALLBACK_MANIFEST_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/docs/use/manifest.md";
+    var DEFAULT_SKILLS_DIR = path2.join(os.homedir(), ".agents", "skills");
+    var DEFAULT_BLUEPRINTS_DIR = path2.join(os.homedir(), ".agents", "bluepriNNts");
+    var DEFAULT_MCP_DIR = path2.join(os.homedir(), ".agents", "mcp");
+    var DEFAULT_CONSOLE_DIR = path2.join(os.homedir(), ".agents", "console");
+    var DEFAULT_STATE_FILE = path2.join(os.homedir(), ".agents", "bootstrap-state.json");
+    function getManifestUrl() {
+      return process.env.SM_MANIFEST_URL || DEFAULT_MANIFEST_URL;
+    }
+    async function fetchManifestString() {
+      const primaryUrl = getManifestUrl();
+      try {
+        return await fetchString(primaryUrl);
+      } catch (err) {
+        if (!process.env.SM_MANIFEST_URL && primaryUrl !== FALLBACK_MANIFEST_URL) {
+          try {
+            return await fetchString(FALLBACK_MANIFEST_URL);
+          } catch (fallbackErr) {
+            throw new Error(
+              `Failed to fetch manifest from ${primaryUrl} (${err.message}) and fallback ${FALLBACK_MANIFEST_URL} (${fallbackErr.message})`
+            );
+          }
+        }
+        throw err;
+      }
+    }
+    function requestFor(url) {
+      return url.startsWith("https:") ? https.request : http.request;
+    }
+    function emptyState() {
+      return {
+        manifest: getManifestUrl(),
+        skills: {},
+        blueprints: {},
+        mcp: {},
+        console: {},
+        projections: {},
+        cli: {}
+      };
+    }
+    function loadState(file) {
+      if (!fs.existsSync(file)) return emptyState();
+      const raw = fs.readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (err) {
+        const copy = `${file}.corrupt-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}`;
+        fs.copyFileSync(file, copy);
+        throw new Error(
+          `State file ${file} is not valid JSON (${err.message}). A copy was saved to ${copy}. Fix or delete the state file, then run the command again.`
+        );
+      }
+      return {
+        manifest: data.manifest || getManifestUrl(),
+        skills: data.skills || {},
+        blueprints: data.blueprints || {},
+        mcp: data.mcp || {},
+        console: data.console || {},
+        projections: data.projections || {},
+        cli: data.cli || {}
+      };
+    }
+    function saveState(file, state) {
+      saveJsonAtomic(file, state, 2);
+    }
+    function runTar(args, cwd) {
+      return spawnSync("tar", args, { cwd, encoding: "utf-8" });
+    }
+    function findRepoRoot(extractDir) {
+      const dirs = fs.readdirSync(extractDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+      if (dirs.length !== 1) {
+        throw new Error(`unexpected tarball layout: expected one root directory, found ${dirs.length}`);
+      }
+      return path2.join(extractDir, dirs[0]);
+    }
+    var tarballCacheDir = null;
+    var tarballCache = /* @__PURE__ */ new Map();
+    function getTarballCacheDir() {
+      if (!tarballCacheDir) {
+        tarballCacheDir = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-tarballs-"));
+        const dir = tarballCacheDir;
+        process.once("exit", () => {
+          try {
+            fs.rmSync(dir, { recursive: true, force: true });
+          } catch (_) {
+          }
+        });
+      }
+      return tarballCacheDir;
+    }
+    function resetTarballCache() {
+      tarballCache.clear();
+      if (tarballCacheDir) {
+        try {
+          fs.rmSync(tarballCacheDir, { recursive: true, force: true });
+        } catch (_) {
+        }
+        tarballCacheDir = null;
+      }
+    }
+    async function fetchRepoCommitTarball(item) {
+      const key = `${item.repo}@${item.commit}`;
+      if (tarballCache.has(key)) return tarballCache.get(key);
+      const promise = (async () => {
+        const dir = getTarballCacheDir();
+        const safe = key.replace(/[^a-zA-Z0-9@._-]/g, "_");
+        const tarball = path2.join(dir, `${safe}.tar.gz`);
+        const url = `https://codeload.github.com/${item.repo}/tar.gz/${item.commit}`;
+        await downloadFile(url, tarball);
+        return tarball;
+      })();
+      tarballCache.set(key, promise);
+      promise.catch(() => tarballCache.delete(key));
+      return promise;
+    }
+    function ensureSkillNodeModules(skillDir) {
+      if (process.env.SM_SKIP_NPM_INSTALL === "1") return;
+      const pkgPath = path2.join(skillDir, "package.json");
+      if (!fs.existsSync(pkgPath)) return;
+      let pkg;
+      try {
+        pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+      } catch (_) {
+        return;
+      }
+      const deps = Object.keys(pkg.dependencies || {});
+      const nodeModulesDir = path2.join(skillDir, "node_modules");
+      const needsInstall = deps.length > 0 && (!fs.existsSync(nodeModulesDir) || deps.some((d) => !fs.existsSync(path2.join(nodeModulesDir, d))));
+      if (!needsInstall) return;
+      try {
+        spawnSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], {
+          cwd: skillDir,
+          encoding: "utf-8",
+          stdio: ["ignore", "pipe", "pipe"],
+          windowsHide: true,
+          shell: true,
+          timeout: 6e4,
+          env: { ...process.env, CI: "1" }
+        });
+      } catch (_) {
+      }
+    }
+    async function installSkillAtCommit(skill, skillsDir, state) {
+      const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-skills-"));
+      try {
+        const tarball = await fetchRepoCommitTarball(skill);
+        const extractDir = path2.join(tmpRoot, "x");
+        extractTarball(tarball, extractDir);
+        const repoRoot = findRepoRoot(extractDir);
+        const src = path2.join(repoRoot, skill.path);
+        if (!fs.existsSync(src)) {
+          throw new Error(`path ${skill.path} not found in ${skill.repo} at ${skill.commit}`);
+        }
+        if (skill.sha256) {
+          const actual = skillTreeDigest(src);
+          if (actual !== String(skill.sha256)) {
+            throw new Error(
+              `integrity mismatch for ${skill.name}: expected sha256 ${skill.sha256}, got ${actual}`
+            );
+          }
+        }
+        const dest = path2.join(skillsDir, skill.name);
+        fs.mkdirSync(skillsDir, { recursive: true });
+        const existingNodeModules = path2.join(dest, "node_modules");
+        const tempNodeModules = path2.join(tmpRoot, "saved_node_modules");
+        let hasExistingNodeModules = false;
+        if (fs.existsSync(existingNodeModules)) {
+          try {
+            fs.renameSync(existingNodeModules, tempNodeModules);
+            hasExistingNodeModules = true;
+          } catch (_) {
+          }
+        }
+        if (fs.existsSync(dest)) {
+          replaceDirAtomic(src, dest);
+        } else {
+          copyDirAtomic(src, dest);
+        }
+        if (hasExistingNodeModules && !fs.existsSync(path2.join(dest, "node_modules"))) {
+          try {
+            fs.renameSync(tempNodeModules, path2.join(dest, "node_modules"));
+          } catch (_) {
+          }
+        }
+        ensureSkillNodeModules(dest);
+        state.skills[skill.name] = {
+          commit: skill.commit,
+          version: skill.version,
+          updated_at: (/* @__PURE__ */ new Date()).toISOString(),
+          files: hashSkillDir(dest)
+        };
+      } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
+    }
+    function readDependsOn(skillText) {
+      try {
+        const fm = parseFocusedYaml(parseFrontmatter(skillText));
+        return fm.depends_on || null;
+      } catch (_) {
+        return null;
+      }
+    }
+    var DEPENDS_ON_KEYS = /* @__PURE__ */ new Set(["cli", "env", "binaries", "node", "optional_mcp"]);
+    function validateDependsOn(dependsOn, pkg) {
+      const errors = [];
+      if (dependsOn == null) return errors;
+      if (typeof dependsOn !== "object" || Array.isArray(dependsOn))
+        return ["depends_on must be a mapping"];
+      for (const key of Object.keys(dependsOn)) {
+        if (!DEPENDS_ON_KEYS.has(key)) errors.push(`unknown depends_on key: ${key}`);
+      }
+      const deps = pkg && pkg.dependencies || {};
+      for (const entry of dependsOn.cli || []) {
+        if (!entry || !entry.name) {
+          errors.push("cli entry missing name");
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(entry, "version")) {
+          errors.push(`cli '${entry.name}': version belongs in package.json only`);
+        }
+        const pinned = deps[entry.name];
+        if (pinned === void 0) {
+          errors.push(`cli '${entry.name}' is not in package.json dependencies`);
+        } else if (!/^\d+\.\d+\.\d+([-+].*)?$/.test(String(pinned))) {
+          errors.push(`cli '${entry.name}' must be pinned exactly in package.json (got '${pinned}')`);
+        }
+      }
+      return errors;
+    }
+    function recordCliDeliveredSkills(dependsOn, skillDir, skillName, state) {
+      const cliEntries = dependsOn && dependsOn.cli || [];
+      const timeoutMs = Number(process.env.SM_CLI_SKILLS_TIMEOUT_MS) || 15e3;
+      for (const item of cliEntries) {
+        if (!item || !item.name || !item.agent_skills) continue;
+        const binPosix = path2.join(skillDir, "node_modules", ".bin", item.name);
+        const binWin = `${binPosix}.cmd`;
+        const runOpts = {
+          cwd: skillDir,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          windowsHide: true,
+          shell: false,
+          timeout: timeoutMs,
+          killSignal: "SIGTERM",
+          env: {
+            ...process.env,
+            CI: "1",
+            NONINTERACTIVE: "1",
+            npm_config_yes: "true"
+          }
+        };
+        if (process.platform === "win32" && fs.existsSync(binWin)) {
+          try {
+            spawnSync(
+              process.env.ComSpec || "cmd.exe",
+              ["/d", "/c", binWin, "skills", "update"],
+              runOpts
+            );
+          } catch (_) {
+          }
+        } else if (fs.existsSync(binPosix)) {
+          try {
+            spawnSync(binPosix, ["skills", "update"], runOpts);
+          } catch (_) {
+          }
+        }
+        let version;
+        try {
+          version = JSON.parse(
+            fs.readFileSync(path2.join(skillDir, "node_modules", item.name, "package.json"), "utf8")
+          ).version;
+        } catch (_) {
+          version = void 0;
+        }
+        state.cli = state.cli || {};
+        state.cli[item.name] = {
+          version,
+          source_skill: skillName,
+          updated_at: (/* @__PURE__ */ new Date()).toISOString()
+        };
+      }
+    }
+    function installEmbeddedSkills(pkgDir, skillsDir, template, state) {
+      const embeddedRoot = path2.join(pkgDir, "skills");
+      if (!fs.existsSync(embeddedRoot)) return [];
+      const names = [];
+      try {
+        for (const entry of fs.readdirSync(embeddedRoot, { withFileTypes: true })) {
+          if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules")
+            continue;
+          const src = path2.join(embeddedRoot, entry.name);
+          const skillFile = path2.join(src, "SKILL.md");
+          if (!fs.existsSync(skillFile)) continue;
+          const dest = path2.join(skillsDir, entry.name);
+          fs.mkdirSync(skillsDir, { recursive: true });
+          if (fs.existsSync(dest)) replaceDirAtomic(src, dest);
+          else copyDirAtomic(src, dest);
+          const skillText = fs.readFileSync(skillFile, "utf8");
+          const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skillText);
+          const versionMatch = frontmatter && /^version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter[1]);
+          ensureSkillNodeModules(dest);
+          recordCliDeliveredSkills(readDependsOn(skillText), dest, entry.name, state);
+          state.skills[entry.name] = {
+            commit: template.commit,
+            version: versionMatch ? versionMatch[1] : void 0,
+            source_blueprint: template.name,
+            updated_at: (/* @__PURE__ */ new Date()).toISOString(),
+            files: hashSkillDir(dest)
+          };
+          names.push(entry.name);
+        }
+      } catch (err) {
+        err.projectedSkills = names;
+        throw err;
+      }
+      return names;
+    }
+    async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, options = {}) {
+      const isMdFile = template.path.endsWith(".md") || template.path.endsWith(".markdown");
+      const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
+      const flatDestPath = path2.join(blueprintsDir, fileName);
+      const pkgDestPath = path2.join(blueprintsDir, template.name);
+      fs.mkdirSync(blueprintsDir, { recursive: true });
+      let recordedPath = isMdFile ? flatDestPath : pkgDestPath;
+      const pkgExistedBefore = fs.existsSync(pkgDestPath);
+      if (pkgExistedBefore && fs.existsSync(pkgDestPath)) {
+        const prov = readProvenance(blueprintsDir, template.name);
+        const drift = prov.ok ? localDrift(pkgDestPath, prov.entry && prov.entry.digests, prov.entry && prov.entry.version) : null;
+        if (drift) {
+          const refusal = localModificationRefusal(template.name, drift);
+          if (options.force !== true) throw new Error(refusal);
+          console.log(`  replacing ${template.name}: ${drift.detail}`);
+        }
+      }
+      const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-blueprints-"));
+      try {
+        const tarball = await fetchRepoCommitTarball(template);
+        const extractDir = path2.join(tmpRoot, "x");
+        extractTarball(tarball, extractDir);
+        const repoRoot = findRepoRoot(extractDir);
+        const src = path2.join(repoRoot, template.path);
+        if (!fs.existsSync(src)) {
+          throw new Error(
+            `template path ${template.path} not found in ${template.repo} at ${template.commit}`
+          );
+        }
+        assertBlueprintCompatibility(template.name, src);
+        if (fs.statSync(src).isDirectory()) {
+          if (fs.existsSync(pkgDestPath)) replaceDirAtomic(src, pkgDestPath);
+          else copyDirAtomic(src, pkgDestPath);
+          recordedPath = pkgDestPath;
+        } else {
+          const srcParentDir = path2.dirname(src);
+          const hasPackageSubdirs = fs.existsSync(path2.join(srcParentDir, "procedures")) || fs.existsSync(path2.join(srcParentDir, "assets")) || path2.basename(srcParentDir).toLowerCase() === template.name.toLowerCase();
+          if (hasPackageSubdirs) {
+            if (fs.existsSync(pkgDestPath)) replaceDirAtomic(srcParentDir, pkgDestPath);
+            else copyDirAtomic(srcParentDir, pkgDestPath);
+            recordedPath = pkgDestPath;
+          } else {
+            fs.copyFileSync(src, flatDestPath);
+            recordedPath = flatDestPath;
+          }
+        }
+      } catch (err) {
+        if (path2.basename(template.path) === "spec_NN.md") throw err;
+        if (isMdFile) {
+          const rawUrl = `https://raw.githubusercontent.com/${template.repo}/${template.commit}/${template.path}`;
+          const tmpFlat = path2.join(tmpRoot, "flat.md");
+          await downloadFile(rawUrl, tmpFlat);
+          assertBlueprintCompatibility(template.name, tmpFlat);
+          fs.copyFileSync(tmpFlat, flatDestPath);
+          recordedPath = flatDestPath;
+        } else {
+          throw err;
+        }
+      } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
+      const installedDir = recordedPath === pkgDestPath ? pkgDestPath : null;
+      const shipped = installedDir ? readBlueprintManifest(installedDir) : { ok: false, value: null };
+      const isSha = /^[0-9a-f]{40}$/i.test(String(template.commit || ""));
+      recordProvenance(blueprintsDir, template.name, {
+        version: shipped.ok && shipped.value.version || template.version || null,
+        tag: isSha ? template.tag || template.ref || null : template.commit || null,
+        commit: isSha ? template.commit : null,
+        distribution_url: shipped.ok ? shipped.value.distribution_url : null,
+        digests: installedDir ? digestTree(installedDir) : {}
+      });
+      let projected = [];
+      if (skillsDir && recordedPath === pkgDestPath) {
+        try {
+          projected = installEmbeddedSkills(pkgDestPath, skillsDir, template, state);
+        } catch (err) {
+          if (!pkgExistedBefore) {
+            fs.rmSync(pkgDestPath, { recursive: true, force: true });
+            deleteProvenance(blueprintsDir, template.name);
+          }
+          throw err;
+        }
+      }
+      state.blueprints[template.name] = {
+        commit: template.commit,
+        version: template.version,
+        path: recordedPath,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      return projected;
+    }
+    function readBundleVersion(bundlePath) {
+      let fd;
+      try {
+        fd = fs.openSync(bundlePath, "r");
+        const head = Buffer.alloc(2048);
+        const read = fs.readSync(fd, head, 0, head.length, 0);
+        const match = /^\s*\*\s*Version:\s*(\S+)\s*$/m.exec(head.subarray(0, read).toString("utf8"));
+        return match ? match[1] : null;
+      } catch {
+        return null;
+      } finally {
+        if (fd !== void 0) fs.closeSync(fd);
+      }
+    }
+    function mcpRestartNotice(id, from, to, bundlePath) {
+      if (!from || !to || from === to) return null;
+      return `  ! ${id} ${from} -> ${to} (${bundlePath})
+    Reload: running ${id} servers that support reload switch to the new build on their next call; a client that answers RESTART_REQUIRED needs a restart.`;
+    }
+    async function installMcpAtCommit(mcp, mcpDir, state) {
+      fs.mkdirSync(mcpDir, { recursive: true });
+      const bundleDest = path2.join(mcpDir, `${mcp.name}.bundle.js`);
+      const before = readBundleVersion(bundleDest);
+      await downloadFile(mcp.url, bundleDest);
+      if (fs.existsSync(bundleDest)) {
+        const bundleContent = fs.readFileSync(bundleDest, "utf-8");
+        const chunkMatches = [...bundleContent.matchAll(/from\s*["']\.\/([^"']+\.js)["']/g)].map(
+          (m) => m[1]
+        );
+        const baseUrl = mcp.url.substring(0, mcp.url.lastIndexOf("/"));
+        for (const chunkFile of chunkMatches) {
+          const chunkDest = path2.join(mcpDir, chunkFile);
+          const chunkUrl = `${baseUrl}/${chunkFile}`;
+          try {
+            await downloadFile(chunkUrl, chunkDest);
+          } catch (err) {
+          }
+        }
+      }
+      if (!state.mcp) state.mcp = {};
+      state.mcp[mcp.name] = {
+        commit: mcp.commit,
+        version: mcp.version,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const notice = mcpRestartNotice(mcp.name, before, readBundleVersion(bundleDest), bundleDest);
+      if (notice) console.log(notice);
+      return notice;
+    }
+    async function installConsoleAssetAtCommit(asset, consoleDir, state) {
+      fs.mkdirSync(consoleDir, { recursive: true });
+      const fileName = path2.basename(asset.file || asset.url);
+      const dest = path2.join(consoleDir, fileName);
+      const url = asset.url || `https://raw.githubusercontent.com/${asset.repo}/${asset.commit}/${asset.file}`;
+      await downloadFile(url, dest);
+      if (!state.console) state.console = {};
+      state.console[fileName] = {
+        commit: asset.commit,
+        version: asset.version,
+        path: dest,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+    }
+    function promptChoice(promptText) {
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      return new Promise((resolve) => {
+        rl.question(promptText, (answer) => {
+          rl.close();
+          resolve(answer.trim().toLowerCase());
+        });
+      });
+    }
+    function isConsent(answer) {
+      return ["a", "y", "yes"].includes(answer);
+    }
+    async function consentOrAbort(label, names, menu, yes) {
+      if (names.length === 0) return false;
+      if (yes) return true;
+      if (!process.stdin.isTTY) {
+        console.log(`needs decision: ${label}: ${names.join(", ")}`);
+        process.exit(2);
+      }
+      console.log(menu);
+      const choice = await promptChoice("> ");
+      if (!isConsent(choice)) {
+        console.log("Aborted. No changes applied.");
+        return false;
+      }
+      return true;
+    }
+    async function collectBlueprintVerdicts(blueprintsDir, names) {
+      const verdicts = /* @__PURE__ */ new Map();
+      for (const name of new Set([...names].filter(Boolean))) {
+        const installedDir = path2.join(blueprintsDir, name);
+        if (!fs.existsSync(installedDir) || !fs.statSync(installedDir).isDirectory()) continue;
+        verdicts.set(name, await blueprintVerdict({ blueprintsDir, installedDir, name }));
+      }
+      return verdicts;
+    }
+    var DEFAULT_BLUEPRINT_REPO = "cogNNitive/cogNNitive-web";
+    var DEFAULT_CATALOG_PATH = path2.join(
+      LIB_DIR,
+      "..",
+      "..",
+      "iNNfo",
+      "specs",
+      "bluepriNNts",
+      "catalog.json"
+    );
+    var DEFAULT_CATALOG_URL = "https://cognnitive.com/innfo/blueprints/catalog.json";
+    var FALLBACK_CATALOG_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/catalog.json";
+    var isUrl = (value) => /^https?:\/\//i.test(String(value));
+    async function readCatalog(source) {
+      const raw = isUrl(source) ? await fetchString(source) : fs.readFileSync(source, "utf-8");
+      return JSON.parse(raw);
+    }
+    async function loadBlueprintCatalog(override) {
+      const explicit = override || process.env.COGNNITIVE_CATALOG || process.env.SM_CATALOG;
+      if (explicit) return readCatalog(explicit);
+      if (fs.existsSync(DEFAULT_CATALOG_PATH)) return readCatalog(DEFAULT_CATALOG_PATH);
+      try {
+        return await readCatalog(DEFAULT_CATALOG_URL);
+      } catch (primaryErr) {
+        try {
+          return await readCatalog(FALLBACK_CATALOG_URL);
+        } catch (fallbackErr) {
+          throw new Error(
+            `blueprint catalog unreachable: ${DEFAULT_CATALOG_URL} (${primaryErr.message}); fallback ${FALLBACK_CATALOG_URL} (${fallbackErr.message})`
+          );
+        }
+      }
+    }
+    function findCatalogEntry(catalog, name) {
+      if (!catalog) return null;
+      const wanted = String(name).toLowerCase();
+      for (const [key, entry] of Object.entries(catalog.blueprints || {})) {
+        if (key.toLowerCase() === wanted) return entry;
+        if (entry && entry.name && String(entry.name).toLowerCase() === wanted) return entry;
+      }
+      return null;
+    }
+    function blueprintInstallCommand(name) {
+      return `node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint ${name} --yes`;
+    }
+    function blueprintPresent(blueprintsDir, name) {
+      const fileName = name.endsWith(".md") ? name : `${name}.md`;
+      return fs.existsSync(path2.join(blueprintsDir, name)) || fs.existsSync(path2.join(blueprintsDir, fileName));
+    }
+    function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
+      const trackedPaths = Object.values(state.blueprints || {}).map((entry) => entry && entry.path ? path2.basename(String(entry.path)) : null).filter(Boolean);
+      const known = new Set(
+        [...manifestNames, ...Object.keys(state.blueprints || {}), ...trackedPaths].map(
+          (n) => String(n).toLowerCase()
+        )
+      );
+      let entries;
+      try {
+        entries = fs.readdirSync(blueprintsDir, { withFileTypes: true });
+      } catch (_) {
+        return [];
+      }
+      const found = [];
+      for (const entry of entries) {
+        const lower = entry.name.toLowerCase();
+        if (known.has(lower)) continue;
+        if (entry.isFile() && lower.endsWith(".md")) {
+          if (known.has(lower.slice(0, -3))) continue;
+          found.push({ name: entry.name, declared: null, version: null, kind: "file" });
+          continue;
+        }
+        if (!entry.isDirectory()) continue;
+        let text;
+        try {
+          text = fs.readFileSync(path2.join(blueprintsDir, entry.name, "spec_NN.md"), "utf-8");
+        } catch (_) {
+          continue;
+        }
+        const field = (key) => {
+          const m = new RegExp(`^${key}:\\s*["']?([^"'\\r\\n]+?)["']?\\s*$`, "m").exec(text);
+          return m ? m[1] : null;
+        };
+        found.push({
+          name: entry.name,
+          declared: field("blueprint_name"),
+          version: field("blueprint_version"),
+          kind: "dir"
+        });
+      }
+      return found.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    module2.exports = {
+      getManifestUrl,
+      DEFAULT_MANIFEST_URL,
+      FALLBACK_MANIFEST_URL,
+      DEFAULT_SKILLS_DIR,
+      DEFAULT_BLUEPRINTS_DIR,
+      DEFAULT_MCP_DIR,
+      DEFAULT_CONSOLE_DIR,
+      DEFAULT_STATE_FILE,
+      requestFor,
+      emptyState,
+      loadState,
+      saveState,
+      runTar,
+      findRepoRoot,
+      fetchRepoCommitTarball,
+      resetTarballCache,
+      installSkillAtCommit,
+      installBlueprintAtCommit,
+      assertBlueprintCompatibility,
+      getEngineVersion,
+      installEmbeddedSkills,
+      ensureSkillNodeModules,
+      recordCliDeliveredSkills,
+      readDependsOn,
+      validateDependsOn,
+      installMcpAtCommit,
+      mcpRestartNotice,
+      installConsoleAssetAtCommit,
+      promptChoice,
+      isConsent,
+      consentOrAbort,
+      loadBlueprintCatalog,
+      findCatalogEntry,
+      untrackedInstalledBlueprints,
+      blueprintInstallCommand,
+      DEFAULT_BLUEPRINT_REPO,
+      DEFAULT_CATALOG_PATH,
+      fetchManifestString,
+      collectBlueprintVerdicts,
+      blueprintPresent,
+      DEFAULT_CATALOG_URL,
+      isUrl
+    };
+  }
+});
+
+// scripts/lib/skills-commands/status.js
+var require_status = __commonJS({
+  "scripts/lib/skills-commands/status.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { diffSkillDir } = require_skill_content_hash2();
+    var { fetchJson } = require_github_client();
+    var { parseManifest } = require_yaml_parser();
+    var { readProvenance } = require_blueprint_provenance();
+    var {
+      DEFAULT_MCP_DIR,
+      DEFAULT_CONSOLE_DIR,
+      fetchManifestString,
+      loadState,
+      collectBlueprintVerdicts,
+      loadBlueprintCatalog,
+      findCatalogEntry,
+      blueprintPresent,
+      untrackedInstalledBlueprints
+    } = require_shared();
+    async function fetchCompareSummary(item, installedCommit) {
+      if (!installedCommit) return "(no installed commit recorded)";
+      try {
+        const url = `https://api.github.com/repos/${item.repo}/compare/${installedCommit}...${item.commit}`;
+        const data = await fetchJson(url);
+        const prefix = item.path + "/";
+        const files = (data.files || []).filter(
+          (f) => f.filename && (f.filename.startsWith(prefix) || f.filename === item.path)
+        );
+        if (files.length === 0) return `0 files changed under ${item.path}`;
+        const first = files.slice(0, 3).map((f) => f.filename);
+        const more = files.length > 3 ? ` (+${files.length - 3} more)` : "";
+        return `${files.length} files changed: ${first.join(", ")}${more}`;
+      } catch (err) {
+        return "(diff preview unavailable)";
+      }
+    }
+    function statusRef(value) {
+      if (!value) return "-";
+      const text = String(value);
+      return /^[0-9a-f]{40}$/i.test(text) ? text.slice(0, 7) : text;
+    }
+    function printStatusTable(rows) {
+      const headers = ["Type", "Name", "Pinned", "Installed", "Status"];
+      const cells = [headers, ...rows.map((r) => [r.type, r.name, r.pinned, r.installed, r.status])];
+      const widths = headers.map((_, ci) => Math.max(...cells.map((r) => r[ci].length)));
+      const format = (r) => r.map((c, ci) => c.padEnd(widths[ci])).join(" | ");
+      console.log(format(headers));
+      console.log(headers.map((_, ci) => "-".repeat(widths[ci])).join(" | "));
+      for (const row of rows)
+        console.log(format([row.type, row.name, row.pinned, row.installed, row.status]));
+    }
+    async function cmdStatus(args) {
+      const manifestRaw = await fetchManifestString();
+      const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
+      const state = loadState(args.stateFile);
+      const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
+      const rows = [];
+      const outdatedSkills = [];
+      const outdatedBlueprints = [];
+      const outdatedConsoleAssets = [];
+      const outdatedMcp = [];
+      const modifiedSkills = [];
+      const blueprintDetails = [];
+      const manifestNames = new Set(blueprints.map((t) => t.name));
+      const untracked = untrackedInstalledBlueprints(args.blueprintsDir, state, manifestNames);
+      const verdicts = await collectBlueprintVerdicts(args.blueprintsDir, [
+        ...manifestNames,
+        ...Object.keys(state.blueprints || {}),
+        ...untracked.map((item) => item.name)
+      ]);
+      for (const skill of skills) {
+        const dirPresent = fs.existsSync(path2.join(args.skillsDir, skill.name));
+        const entry = state.skills[skill.name];
+        let status;
+        if (dirPresent) {
+          if (!entry) status = "untracked";
+          else if (entry.commit === skill.commit) status = "up-to-date";
+          else status = "outdated";
+        } else {
+          status = entry ? "dir-missing" : "missing";
+        }
+        let modified = false;
+        if (dirPresent && entry && entry.files) {
+          try {
+            modified = diffSkillDir(path2.join(args.skillsDir, skill.name), entry.files).modified;
+          } catch (_) {
+            modified = false;
+          }
+        }
+        if (modified && status === "up-to-date") status = "modified locally";
+        rows.push({
+          type: "skill",
+          name: skill.name,
+          pinned: statusRef(skill.commit),
+          installed: statusRef(entry && entry.commit),
+          status
+        });
+        if (status === "outdated") outdatedSkills.push(skill);
+        if (modified) modifiedSkills.push(skill.name);
+      }
+      for (const template of blueprints) {
+        const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
+        const pathPresent = fs.existsSync(path2.join(args.blueprintsDir, fileName)) || fs.existsSync(path2.join(args.blueprintsDir, template.name));
+        const entry = state.blueprints[template.name];
+        const verdict = verdicts.get(template.name);
+        let status;
+        if (!pathPresent) {
+          status = entry ? "file-missing" : "missing";
+        } else if (verdict && verdict.recorded) {
+          status = verdict.status;
+        } else if (!entry) {
+          status = "untracked";
+        } else {
+          status = entry.commit === template.commit ? "up-to-date" : "outdated";
+        }
+        rows.push({
+          type: "template",
+          name: template.name,
+          pinned: verdict && verdict.published ? verdict.published : statusRef(template.commit),
+          installed: verdict && verdict.installed ? verdict.installed : statusRef(entry && entry.commit),
+          status
+        });
+        if (status === "outdated" || status === "update-available") outdatedBlueprints.push(template);
+        if (verdict && verdict.detail && verdict.recorded)
+          blueprintDetails.push(`${template.name}: ${verdict.detail}`);
+      }
+      for (const server of mcp || []) {
+        const bundleName = `${server.name}.bundle.js`;
+        const bundlePath = path2.join(mcpDir, bundleName);
+        const pathPresent = fs.existsSync(bundlePath);
+        const entry = state.mcp ? state.mcp[server.name] : null;
+        let status;
+        if (pathPresent) {
+          if (!entry) status = "untracked";
+          else if (entry.commit === server.commit) status = "up-to-date";
+          else status = "outdated";
+        } else {
+          status = entry ? "bundle-missing" : "missing";
+        }
+        rows.push({
+          type: "mcp",
+          name: server.name,
+          pinned: statusRef(server.commit),
+          installed: statusRef(entry && entry.commit),
+          status
+        });
+        if (status === "outdated") outdatedMcp.push(server);
+      }
+      const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
+      for (const asset of consoleAssets || []) {
+        const fileName = path2.basename(asset.file || asset.url);
+        const pathPresent = fs.existsSync(path2.join(consoleDir, fileName));
+        const entry = state.console ? state.console[fileName] : null;
+        let status;
+        if (pathPresent) {
+          if (!entry) status = "untracked";
+          else if (entry.commit === asset.commit) status = "up-to-date";
+          else status = "outdated";
+        } else {
+          status = entry ? "file-missing" : "missing";
+        }
+        rows.push({
+          type: "console",
+          name: fileName,
+          pinned: statusRef(asset.commit),
+          installed: statusRef(entry && entry.commit),
+          status
+        });
+        if (status === "outdated") outdatedConsoleAssets.push(asset);
+      }
+      let catalog = null;
+      try {
+        catalog = await loadBlueprintCatalog(args.catalogPath);
+      } catch (_) {
+        catalog = null;
+      }
+      for (const [name, entry] of Object.entries(state.blueprints || {})) {
+        if (manifestNames.has(name)) continue;
+        if (!blueprintPresent(args.blueprintsDir, name)) continue;
+        const verdict = verdicts.get(name);
+        const catalogEntry = findCatalogEntry(catalog, name);
+        const status = installedBlueprintStatus(verdict, catalogEntry, catalog);
+        rows.push({
+          type: "catalog",
+          name,
+          pinned: verdict && verdict.published ? verdict.published : statusRef(catalogEntry && catalogEntry.release_tag),
+          installed: verdict && verdict.installed ? verdict.installed : statusRef(entry && entry.commit),
+          status
+        });
+        if (verdict && verdict.detail) blueprintDetails.push(`${name}: ${verdict.detail}`);
+      }
+      for (const item of untracked) {
+        const { name, version } = item;
+        const verdict = verdicts.get(name);
+        const catalogEntry = item.kind === "dir" ? findCatalogEntry(catalog, name) : null;
+        const provenance = item.kind === "dir" ? readProvenance(args.blueprintsDir, name) : { entry: null };
+        const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source);
+        const viaUrl = Boolean(provenance.entry && provenance.entry.source === "url");
+        const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog) + (viaUrl ? " (installed from URL, unofficial)" : "");
+        rows.push({
+          type: "catalog",
+          name: untrackedDisplayName(item),
+          pinned: verdict && verdict.published ? verdict.published : catalogEntry && catalogEntry.adopted ? String(catalogEntry.adopted) : "-",
+          installed: verdict && verdict.installed ? verdict.installed : version || "-",
+          status
+        });
+        if (verdict && verdict.detail && !offChannelLabel)
+          blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`);
+      }
+      printStatusTable(rows);
+      if (blueprintDetails.length > 0) {
+        console.log("\nbluepriNNt provenance:");
+        for (const line of blueprintDetails) console.log(`  ${line}`);
+      }
+      const retired = rows.filter((r) => r.type === "catalog" && r.status === "retired");
+      if (retired.length > 0) {
+        console.log(
+          `
+${retired.length} installed bluepriNNt(s) are not in the catalog (retired). No update will ever touch them; nothing deletes them either. Remove them by hand from ${args.blueprintsDir} if no domaiNN uses them: ${retired.map((r) => r.name).join(", ")}`
+        );
+        process.exitCode = 1;
+      }
+      if (!catalog) {
+        console.log(
+          "\nThe bluepriNNt catalog could not be read, so catalog bluepriNNts were not compared (catalog-unavailable). Re-run status when the catalog is reachable."
+        );
+      }
+      if (outdatedSkills.length > 0 || outdatedBlueprints.length > 0 || outdatedConsoleAssets.length > 0 || outdatedMcp.length > 0) {
+        console.log("\nDiff previews for outdated items:");
+        for (const skill of outdatedSkills) {
+          const installed = state.skills[skill.name].commit;
+          console.log(`  skill ${skill.name}: ${await fetchCompareSummary(skill, installed)}`);
+          console.log(`    repair: update ${skill.name}`);
+        }
+        for (const template of outdatedBlueprints) {
+          const installed = state.blueprints[template.name];
+          const summary = await fetchCompareSummary(template, installed && installed.commit);
+          console.log(`  template ${template.name}: ${summary}`);
+          console.log(`    repair: update --blueprint ${template.name}`);
+        }
+        for (const asset of outdatedConsoleAssets) {
+          const name = path2.basename(asset.file || asset.url);
+          console.log(`  console ${name}: pinned ${statusRef(asset.commit)}`);
+          console.log(`    repair: update ${name}`);
+        }
+        for (const server of outdatedMcp) {
+          console.log(`  mcp ${server.name}: pinned ${statusRef(server.commit)}`);
+          console.log(`    repair: update ${server.name}`);
+        }
+      }
+      if (modifiedSkills.length > 0) {
+        console.log(
+          `
+modified locally (hand-edited copy, version unchanged): ${modifiedSkills.join(", ")}`
+        );
+      }
+    }
+    function unmatchedCatalogStatus(catalog) {
+      return catalog ? "retired" : "catalog-unavailable";
+    }
+    function installedBlueprintStatus(verdict, catalogEntry, catalog) {
+      if (verdict && verdict.recorded) {
+        if (verdict.status !== "no-versions" || catalogEntry) return verdict.status;
+        return unmatchedCatalogStatus(catalog);
+      }
+      return catalogEntry ? "unknown" : unmatchedCatalogStatus(catalog);
+    }
+    function offChannelStatus(source) {
+      if (source === "file") return "installed from file, no update source";
+      return null;
+    }
+    function untrackedDisplayName(item) {
+      if (!item.declared || item.declared.toLowerCase() === item.name.toLowerCase()) return item.name;
+      return `${item.name} (declares ${item.declared})`;
+    }
+    module2.exports = {
+      statusRef,
+      fetchCompareSummary,
+      printStatusTable,
+      cmdStatus,
+      unmatchedCatalogStatus
+    };
+  }
+});
+
+// scripts/lib/mcp-config-adapter.js
+var require_mcp_config_adapter = __commonJS({
+  "scripts/lib/mcp-config-adapter.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var os = require("os");
+    var { saveJsonAtomic } = require_atomic_fs();
+    function readJsonClean(filePath) {
+      const content = fs.readFileSync(filePath, "utf-8").replace(/^\uFEFF/, "");
+      return JSON.parse(content);
+    }
+    function writeJsonClean(filePath, data, indent = 2) {
+      saveJsonAtomic(filePath, data, indent);
+    }
+    function writeTextClean(filePath, text) {
+      const dir = path2.dirname(filePath);
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = path2.join(
+        dir,
+        `.${path2.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      );
+      try {
+        fs.writeFileSync(tmp, text, "utf-8");
+        fs.renameSync(tmp, filePath);
+      } catch (err) {
+        try {
+          if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+        } catch (_) {
+        }
+        throw err;
+      }
+    }
+    function registerMcpForOpenCode({ configFile, serverName = "nn-mcp", bundlePath }) {
+      const dir = path2.dirname(configFile);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      let config = {};
+      if (fs.existsSync(configFile)) {
+        try {
+          config = readJsonClean(configFile);
+        } catch {
+          config = {};
+        }
+      }
+      if (!config || typeof config !== "object" || Array.isArray(config)) {
+        config = {};
+      }
+      if (!config.$schema) {
+        config.$schema = "https://opencode.ai/config.json";
+      }
+      if (!config.mcp || typeof config.mcp !== "object" || Array.isArray(config.mcp)) {
+        config.mcp = {};
+      }
+      const existing = config.mcp[serverName];
+      const targetCommand = ["node", bundlePath];
+      const targetCwd = path2.dirname(bundlePath);
+      if (existing && existing.type === "local" && existing.enabled === true && Array.isArray(existing.command) && existing.command.length === 2 && existing.command[0] === "node" && existing.command[1] === bundlePath && existing.cwd === targetCwd) {
+        return { agent: "opencode", file: configFile, updated: false };
+      }
+      config.mcp[serverName] = {
+        type: "local",
+        command: targetCommand,
+        cwd: targetCwd,
+        enabled: true
+      };
+      writeJsonClean(configFile, config);
+      return { agent: "opencode", file: configFile, updated: true };
+    }
+    function registerMcpServersFormat({ agent, configFile, serverName = "nn-mcp", bundlePath }) {
+      const dir = path2.dirname(configFile);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      let config = {};
+      if (fs.existsSync(configFile)) {
+        try {
+          config = readJsonClean(configFile);
+        } catch {
+          config = {};
+        }
+      }
+      if (!config || typeof config !== "object" || Array.isArray(config)) {
+        config = {};
+      }
+      if (!config.mcpServers || typeof config.mcpServers !== "object" || Array.isArray(config.mcpServers)) {
+        config.mcpServers = {};
+      }
+      const targetCwd = path2.dirname(bundlePath);
+      const existing = config.mcpServers[serverName];
+      if (existing && existing.command === "node" && Array.isArray(existing.args) && existing.args.length === 1 && existing.args[0] === bundlePath && existing.cwd === targetCwd) {
+        return { agent, file: configFile, updated: false };
+      }
+      config.mcpServers[serverName] = {
+        command: "node",
+        args: [bundlePath],
+        cwd: targetCwd
+      };
+      writeJsonClean(configFile, config);
+      return { agent, file: configFile, updated: true };
+    }
+    function registerMcpForClaude(options) {
+      const res = registerMcpServersFormat({ ...options, agent: "claude" });
+      return { agent: "claude", file: res.file, updated: res.updated };
+    }
+    function registerMcpForAntigravity(options) {
+      const serverName = options.serverName || "nn-mcp";
+      const bundlePath = options.bundlePath;
+      const homedir = options.homedir || os.homedir();
+      if (options.configFile) {
+        const res = registerMcpServersFormat({
+          agent: "antigravity",
+          configFile: options.configFile,
+          serverName,
+          bundlePath
+        });
+        return [{ agent: "antigravity", file: res.file, updated: res.updated }];
+      }
+      const geminiDir = path2.join(homedir, ".gemini");
+      const candidateFiles = [
+        path2.join(geminiDir, "antigravity", "mcp_config.json"),
+        path2.join(geminiDir, "config", "mcp_config.json")
+      ];
+      const results = [];
+      for (const file of candidateFiles) {
+        const res = registerMcpServersFormat({
+          agent: "antigravity",
+          configFile: file,
+          serverName,
+          bundlePath
+        });
+        results.push({ agent: "antigravity", file: res.file, updated: res.updated });
+      }
+      return results;
+    }
+    function updateHermesYaml(content, serverName = "nn-mcp", bundlePath) {
+      let lines = (content || "").replace(/\r\n/g, "\n").split("\n");
+      while (lines.length > 0 && lines[lines.length - 1].trim() === "") {
+        lines.pop();
+      }
+      let mcpStart = -1;
+      let mcpEnd = -1;
+      let curatorStart = -1;
+      let curatorEnd = -1;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^[a-zA-Z0-9_]+:/.test(line)) {
+          if (mcpStart !== -1 && mcpEnd === -1) {
+            mcpEnd = i;
+          }
+          if (curatorStart !== -1 && curatorEnd === -1) {
+            curatorEnd = i;
+          }
+          if (/^mcp_servers:/.test(line)) {
+            mcpStart = i;
+          } else if (/^curator:/.test(line)) {
+            curatorStart = i;
+          }
+        }
+      }
+      if (mcpStart !== -1 && mcpEnd === -1) mcpEnd = lines.length;
+      if (curatorStart !== -1 && curatorEnd === -1) curatorEnd = lines.length;
+      let changed = false;
+      if (curatorStart === -1) {
+        lines.push("");
+        lines.push("curator:");
+        lines.push("  enabled: false");
+        changed = true;
+      } else {
+        const curatorLines = lines.slice(curatorStart, curatorEnd);
+        const hasEnabledFalse = curatorLines.some((l) => /^\s+enabled:\s*false\s*$/.test(l));
+        if (!hasEnabledFalse) {
+          let replaced = false;
+          for (let i = curatorStart + 1; i < curatorEnd; i++) {
+            if (/^\s+enabled:/.test(lines[i])) {
+              lines[i] = "  enabled: false";
+              replaced = true;
+              changed = true;
+              break;
+            }
+          }
+          if (!replaced) {
+            lines.splice(curatorStart + 1, 0, "  enabled: false");
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        mcpStart = -1;
+        mcpEnd = -1;
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (/^[a-zA-Z0-9_]+:/.test(line)) {
+            if (mcpStart !== -1 && mcpEnd === -1) {
+              mcpEnd = i;
+            }
+            if (/^mcp_servers:/.test(line)) {
+              mcpStart = i;
+            }
+          }
+        }
+        if (mcpStart !== -1 && mcpEnd === -1) mcpEnd = lines.length;
+      }
+      const targetServerBlock = [
+        `  ${serverName}:`,
+        `    command: node`,
+        `    args:`,
+        `      - ${bundlePath}`,
+        `    enabled: true`
+      ];
+      if (mcpStart === -1) {
+        lines.push("");
+        lines.push("mcp_servers:");
+        lines.push(...targetServerBlock);
+        changed = true;
+      } else {
+        let parseServerProperties2 = function(serverLines) {
+          let command = null;
+          let args = [];
+          let enabled = true;
+          let inArgs = false;
+          for (const l of serverLines) {
+            const trimmed = l.trim();
+            if (!trimmed) continue;
+            if (trimmed.startsWith("command:")) {
+              inArgs = false;
+              command = trimmed.replace("command:", "").trim().replace(/^['"]|['"]$/g, "");
+            } else if (trimmed.startsWith("args:")) {
+              inArgs = true;
+            } else if (inArgs && trimmed.startsWith("-")) {
+              args.push(
+                trimmed.slice(1).trim().replace(/^['"]|['"]$/g, "")
+              );
+            } else if (trimmed.startsWith("enabled:")) {
+              inArgs = false;
+              enabled = trimmed.replace("enabled:", "").trim() === "true";
+            } else if (!trimmed.startsWith("-")) {
+              inArgs = false;
+            }
+          }
+          return { command, args, enabled };
+        };
+        var parseServerProperties = parseServerProperties2;
+        const mcpLines = lines.slice(mcpStart + 1, mcpEnd);
+        const servers = [];
+        let currentServer = null;
+        for (let i = 0; i < mcpLines.length; i++) {
+          const line = mcpLines[i];
+          const match = /^ {2}([a-zA-Z0-9_-]+):/.exec(line);
+          if (match) {
+            if (currentServer) {
+              currentServer.end = i;
+              currentServer.lines = mcpLines.slice(currentServer.start, currentServer.end);
+              servers.push(currentServer);
+            }
+            currentServer = { name: match[1], start: i, end: -1, lines: [] };
+          }
+        }
+        if (currentServer) {
+          currentServer.end = mcpLines.length;
+          currentServer.lines = mcpLines.slice(currentServer.start, currentServer.end);
+          servers.push(currentServer);
+        }
+        const existing = servers.find((s) => s.name === serverName);
+        let targetUpToDate = false;
+        if (existing) {
+          const parsed = parseServerProperties2(existing.lines);
+          if (parsed.command === "node" && parsed.enabled === true && parsed.args.length === 1 && path2.resolve(parsed.args[0]).toLowerCase() === path2.resolve(bundlePath).toLowerCase()) {
+            targetUpToDate = true;
+          }
+        }
+        if (!targetUpToDate || changed) {
+          const newMcpLines = ["mcp_servers:"];
+          let serverAdded = false;
+          for (const s of servers) {
+            if (s.name === serverName) {
+              newMcpLines.push(...targetServerBlock);
+              serverAdded = true;
+            } else {
+              newMcpLines.push(...s.lines);
+            }
+          }
+          if (!serverAdded) {
+            newMcpLines.push(...targetServerBlock);
+          }
+          lines.splice(mcpStart, mcpEnd - mcpStart, ...newMcpLines);
+          changed = true;
+        }
+      }
+      const newContent = lines.join("\n") + "\n";
+      return { newContent, updated: changed };
+    }
+    function registerMcpForHermes(options) {
+      const homedir = options.homedir || os.homedir();
+      const configFile = options.configFile || path2.join(homedir, ".hermes", "config.yaml");
+      const serverName = options.serverName || "nn-mcp";
+      const bundlePath = options.bundlePath;
+      const dir = path2.dirname(configFile);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      let content = "";
+      if (fs.existsSync(configFile)) {
+        try {
+          content = fs.readFileSync(configFile, "utf-8").replace(/^\uFEFF/, "");
+        } catch {
+          content = "";
+        }
+      }
+      const { newContent, updated } = updateHermesYaml(content, serverName, bundlePath);
+      if (updated) {
+        writeTextClean(configFile, newContent);
+      }
+      return { agent: "hermes", file: configFile, updated };
+    }
+    function registerMcpAuto({
+      bundlePath,
+      serverName = "nn-mcp",
+      homedir = os.homedir(),
+      targetAgent = "auto"
+    }) {
+      const results = [];
+      const normalizedAgent = (targetAgent || "auto").toLowerCase();
+      const opencodeDir = path2.join(homedir, ".config", "opencode");
+      const opencodeJson = path2.join(opencodeDir, "opencode.json");
+      const opencodeJsonc = path2.join(opencodeDir, "opencode.jsonc");
+      const claudeJson = path2.join(homedir, ".claude.json");
+      const geminiDir = path2.join(homedir, ".gemini");
+      const hermesDir = path2.join(homedir, ".hermes");
+      const hermesYaml = path2.join(hermesDir, "config.yaml");
+      if (normalizedAgent === "opencode") {
+        const targetFile = fs.existsSync(opencodeJsonc) && !fs.existsSync(opencodeJson) ? opencodeJsonc : opencodeJson;
+        results.push(registerMcpForOpenCode({ configFile: targetFile, serverName, bundlePath }));
+        return results;
+      }
+      if (normalizedAgent === "claude") {
+        results.push(registerMcpForClaude({ configFile: claudeJson, serverName, bundlePath }));
+        return results;
+      }
+      if (normalizedAgent === "antigravity") {
+        results.push(...registerMcpForAntigravity({ homedir, serverName, bundlePath }));
+        return results;
+      }
+      if (normalizedAgent === "hermes") {
+        results.push(registerMcpForHermes({ configFile: hermesYaml, serverName, bundlePath, homedir }));
+        return results;
+      }
+      if (normalizedAgent === "all") {
+        const targetFile = fs.existsSync(opencodeJsonc) && !fs.existsSync(opencodeJson) ? opencodeJsonc : opencodeJson;
+        results.push(registerMcpForOpenCode({ configFile: targetFile, serverName, bundlePath }));
+        results.push(registerMcpForClaude({ configFile: claudeJson, serverName, bundlePath }));
+        results.push(...registerMcpForAntigravity({ homedir, serverName, bundlePath }));
+        results.push(registerMcpForHermes({ configFile: hermesYaml, serverName, bundlePath, homedir }));
+        return results;
+      }
+      let matchedAny = false;
+      if (fs.existsSync(opencodeDir) || process.env.OPENCODE_SESSION_ID || process.env.OPENCODE_RUN_ID) {
+        const targetFile = fs.existsSync(opencodeJsonc) && !fs.existsSync(opencodeJson) ? opencodeJsonc : opencodeJson;
+        results.push(registerMcpForOpenCode({ configFile: targetFile, serverName, bundlePath }));
+        matchedAny = true;
+      }
+      if (fs.existsSync(claudeJson) || fs.existsSync(path2.join(homedir, ".claude")) || process.env.CLAUDE_CODE || process.env.CLAUDE_PROJECT_DIR) {
+        results.push(registerMcpForClaude({ configFile: claudeJson, serverName, bundlePath }));
+        matchedAny = true;
+      }
+      if (fs.existsSync(geminiDir) || process.env.ANTIGRAVITY || process.env.GEMINI_CLI) {
+        results.push(...registerMcpForAntigravity({ homedir, serverName, bundlePath }));
+        matchedAny = true;
+      }
+      if (fs.existsSync(hermesDir) || fs.existsSync(hermesYaml) || process.env.HERMES || process.env.HERMES_HOME) {
+        results.push(registerMcpForHermes({ configFile: hermesYaml, serverName, bundlePath, homedir }));
+        matchedAny = true;
+      }
+      if (!matchedAny) {
+        results.push(registerMcpForOpenCode({ configFile: opencodeJson, serverName, bundlePath }));
+      }
+      return results;
+    }
+    module2.exports = {
+      readJsonClean,
+      writeJsonClean,
+      writeTextClean,
+      registerMcpForOpenCode,
+      registerMcpForClaude,
+      registerMcpForAntigravity,
+      registerMcpForHermes,
+      registerMcpAuto,
+      updateHermesYaml
+    };
+  }
+});
+
+// skills/nn-preflight/scripts/lib/projection.js
+var require_projection = __commonJS({
+  "skills/nn-preflight/scripts/lib/projection.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var crypto = require("crypto");
+    function isProjectableName(name) {
+      return typeof name === "string" && !name.startsWith(".") && name !== "node_modules";
+    }
+    function classifyProjection(dest, src) {
+      let lstat;
+      try {
+        lstat = fs.lstatSync(dest);
+      } catch (err) {
+        if (err.code === "ENOENT") {
+          return "absent";
+        }
+        throw err;
+      }
+      if (lstat.isSymbolicLink()) {
+        let rawTarget;
+        try {
+          rawTarget = fs.readlinkSync(dest);
+        } catch {
+          return "link-dangling";
+        }
+        const resolvedTarget = path2.isAbsolute(rawTarget) ? path2.resolve(rawTarget) : path2.resolve(path2.dirname(dest), rawTarget);
+        const canonicalResolved = path2.resolve(src);
+        let targetExists = false;
+        try {
+          targetExists = fs.existsSync(dest);
+        } catch {
+          targetExists = false;
+        }
+        if (!targetExists) {
+          return "link-dangling";
+        }
+        let realDestTarget;
+        try {
+          realDestTarget = path2.resolve(fs.realpathSync(dest));
+        } catch {
+          realDestTarget = resolvedTarget;
+        }
+        let realCanonical;
+        try {
+          realCanonical = path2.resolve(fs.realpathSync(src));
+        } catch {
+          realCanonical = canonicalResolved;
+        }
+        if (resolvedTarget.toLowerCase() === canonicalResolved.toLowerCase() || realDestTarget.toLowerCase() === realCanonical.toLowerCase()) {
+          return "link-ok";
+        }
+        return "link-wrong";
+      }
+      if (lstat.isDirectory()) {
+        return "dir";
+      }
+      return "dir";
+    }
+    function hashTree(dir, isIncluded = isProjectableName) {
+      if (!fs.existsSync(dir)) {
+        return null;
+      }
+      const entries = [];
+      function walk(currentDir, baseDir) {
+        let items;
+        try {
+          items = fs.readdirSync(currentDir, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        for (const item of items) {
+          if (!isIncluded(item.name)) continue;
+          const fullPath = path2.join(currentDir, item.name);
+          const relPath = path2.relative(baseDir, fullPath).replace(/\\/g, "/");
+          if (item.isDirectory()) {
+            walk(fullPath, baseDir);
+          } else if (item.isFile()) {
+            try {
+              const content = fs.readFileSync(fullPath);
+              const fileHash = crypto.createHash("sha256").update(content).digest("hex");
+              entries.push({ relPath, hash: fileHash });
+            } catch {
+            }
+          }
+        }
+      }
+      walk(dir, dir);
+      entries.sort((a, b) => a.relPath.localeCompare(b.relPath));
+      const manifest = entries.map((e) => `${e.relPath}:${e.hash}`).join("\n");
+      return crypto.createHash("sha256").update(manifest, "utf-8").digest("hex");
+    }
+    module2.exports = {
+      isProjectableName,
+      classifyProjection,
+      hashTree
+    };
+  }
+});
+
+// scripts/lib/skills-commands/projection.js
+var require_projection2 = __commonJS({
+  "scripts/lib/skills-commands/projection.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var os = require("os");
+    var path2 = require("path");
+    var { mirrorDir } = require_atomic_fs();
+    var {
+      isProjectableName,
+      classifyProjection,
+      hashTree
+    } = require_projection();
+    function projectSkillsToAgents({
+      canonicalSkillsDir,
+      homedir = os.homedir(),
+      targetAgent = "auto",
+      silent = false,
+      state = null,
+      scope = "global",
+      skillNames = null
+    }) {
+      if (scope === "workspace") {
+        if (!silent) {
+          console.log(
+            `
+Skipping skill projection: workspace scope does not project to global editor directories.`
+          );
+        }
+        return [];
+      }
+      if (!fs.existsSync(canonicalSkillsDir)) return [];
+      let skillEntries = [];
+      try {
+        const diskDirs = fs.readdirSync(canonicalSkillsDir).filter((name) => {
+          return isProjectableName(name) && fs.statSync(path2.join(canonicalSkillsDir, name)).isDirectory();
+        });
+        if (skillNames && skillNames.length > 0) {
+          skillEntries = diskDirs.filter((name) => skillNames.includes(name));
+        } else if (state && state.skills && Object.keys(state.skills).length > 0) {
+          skillEntries = diskDirs.filter((name) => state.skills[name]);
+        } else {
+          skillEntries = diskDirs;
+        }
+      } catch {
+        return [];
+      }
+      if (skillEntries.length === 0) return [];
+      const normalizedAgent = (targetAgent || "auto").toLowerCase();
+      const projections = [];
+      const agentTargets = [];
+      const opencodeSkillsDir = path2.join(homedir, ".config", "opencode", "skills");
+      const claudeSkillsDir = path2.join(homedir, ".claude", "skills");
+      const geminiSkillsDir = path2.join(homedir, ".gemini", "config", "skills");
+      const hermesSkillsDir = path2.join(homedir, ".hermes", "skills");
+      if (normalizedAgent === "opencode" || normalizedAgent === "all") {
+        agentTargets.push({ agent: "opencode", dir: opencodeSkillsDir });
+      }
+      if (normalizedAgent === "claude" || normalizedAgent === "all") {
+        agentTargets.push({ agent: "claude", dir: claudeSkillsDir });
+      }
+      if (normalizedAgent === "antigravity" || normalizedAgent === "all") {
+        agentTargets.push({ agent: "antigravity", dir: geminiSkillsDir });
+      }
+      if (normalizedAgent === "hermes" || normalizedAgent === "all") {
+        agentTargets.push({ agent: "hermes", dir: hermesSkillsDir });
+      }
+      if (normalizedAgent === "auto") {
+        if (fs.existsSync(path2.join(homedir, ".config", "opencode")) || process.env.OPENCODE_SESSION_ID || process.env.OPENCODE_RUN_ID) {
+          agentTargets.push({ agent: "opencode", dir: opencodeSkillsDir });
+        }
+        if (fs.existsSync(path2.join(homedir, ".claude")) || fs.existsSync(path2.join(homedir, ".claude.json")) || process.env.CLAUDE_CODE || process.env.CLAUDE_PROJECT_DIR) {
+          agentTargets.push({ agent: "claude", dir: claudeSkillsDir });
+        }
+        if (fs.existsSync(path2.join(homedir, ".gemini")) || process.env.ANTIGRAVITY || process.env.GEMINI_CLI) {
+          agentTargets.push({ agent: "antigravity", dir: geminiSkillsDir });
+        }
+        if (fs.existsSync(path2.join(homedir, ".hermes")) || process.env.HERMES || process.env.HERMES_HOME) {
+          agentTargets.push({ agent: "hermes", dir: hermesSkillsDir });
+        }
+        if (agentTargets.length === 0) {
+          agentTargets.push({ agent: "opencode", dir: opencodeSkillsDir });
+          agentTargets.push({ agent: "claude", dir: claudeSkillsDir });
+          agentTargets.push({ agent: "antigravity", dir: geminiSkillsDir });
+        }
+      }
+      if (state) {
+        state.projections = state.projections || {};
+      }
+      for (const target of agentTargets) {
+        fs.mkdirSync(target.dir, { recursive: true });
+        if (state) {
+          state.projections[target.agent] = state.projections[target.agent] || {
+            dir: target.dir,
+            skills: {}
+          };
+          state.projections[target.agent].dir = target.dir;
+          state.projections[target.agent].skills = state.projections[target.agent].skills || {};
+        }
+        for (const skill of skillEntries) {
+          const src = path2.join(canonicalSkillsDir, skill);
+          const dest = path2.join(target.dir, skill);
+          if (path2.resolve(src).toLowerCase() === path2.resolve(dest).toLowerCase()) continue;
+          const classification = classifyProjection(dest, src);
+          const recorded = state && state.projections[target.agent] && state.projections[target.agent].skills[skill];
+          const recordState = (method) => {
+            if (state) {
+              if (recorded && recorded.method === method && recorded.source === path2.resolve(src))
+                return;
+              state.projections[target.agent].skills[skill] = {
+                method,
+                source: path2.resolve(src),
+                projected_at: (/* @__PURE__ */ new Date()).toISOString()
+              };
+            }
+          };
+          if (classification === "absent") {
+            let method = "symlink";
+            let action = "create";
+            let symlinkSuccess = false;
+            try {
+              const symlinkType = process.platform === "win32" ? "junction" : "dir";
+              fs.symlinkSync(src, dest, symlinkType);
+              symlinkSuccess = true;
+            } catch {
+              symlinkSuccess = false;
+            }
+            if (!symlinkSuccess) {
+              mirrorDir(src, dest, isProjectableName);
+              method = /** @type {'symlink' | 'copy'} */
+              "copy";
+            }
+            recordState(method);
+            projections.push({ agent: target.agent, targetDir: target.dir, skill, method, action });
+          } else if (classification === "link-ok") {
+            const method = "symlink";
+            const action = "adopt";
+            recordState(method);
+            projections.push({ agent: target.agent, targetDir: target.dir, skill, method, action });
+          } else if (classification === "link-wrong" || classification === "link-dangling") {
+            if (recorded) {
+              try {
+                fs.unlinkSync(dest);
+              } catch {
+                fs.rmSync(dest, { force: true });
+              }
+              let method = "symlink";
+              let action = "replace";
+              let symlinkSuccess = false;
+              try {
+                const symlinkType = process.platform === "win32" ? "junction" : "dir";
+                fs.symlinkSync(src, dest, symlinkType);
+                symlinkSuccess = true;
+              } catch {
+                symlinkSuccess = false;
+              }
+              if (!symlinkSuccess) {
+                mirrorDir(src, dest, isProjectableName);
+                method = /** @type {'symlink' | 'copy'} */
+                "copy";
+              }
+              recordState(method);
+              projections.push({ agent: target.agent, targetDir: target.dir, skill, method, action });
+            } else {
+              projections.push({
+                agent: target.agent,
+                targetDir: target.dir,
+                skill,
+                method: "symlink",
+                action: "skip"
+              });
+            }
+          } else if (classification === "dir") {
+            if (recorded && recorded.method === "copy") {
+              mirrorDir(src, dest, isProjectableName);
+              recordState("copy");
+              projections.push({
+                agent: target.agent,
+                targetDir: target.dir,
+                skill,
+                method: "copy",
+                action: "mirror"
+              });
+            } else if (!recorded) {
+              const srcHash = hashTree(src, isProjectableName);
+              const destHash = hashTree(dest, isProjectableName);
+              if (srcHash && destHash && srcHash === destHash) {
+                recordState("copy");
+                projections.push({
+                  agent: target.agent,
+                  targetDir: target.dir,
+                  skill,
+                  method: "copy",
+                  action: "adopt"
+                });
+              } else {
+                projections.push({
+                  agent: target.agent,
+                  targetDir: target.dir,
+                  skill,
+                  method: "copy",
+                  action: "skip"
+                });
+              }
+            } else {
+              projections.push({
+                agent: target.agent,
+                targetDir: target.dir,
+                skill,
+                method: "copy",
+                action: "skip"
+              });
+            }
+          }
+        }
+      }
+      if (!silent && projections.length > 0) {
+        console.log(`
+Projected skills to agent directories:`);
+        const grouped = {};
+        for (const p of projections) {
+          if (!grouped[p.agent]) grouped[p.agent] = [];
+          grouped[p.agent].push(p);
+        }
+        for (const [agent, list] of Object.entries(grouped)) {
+          const active = list.filter((p) => p.action !== "skip");
+          const symlinks = active.filter((p) => p.method === "symlink").length;
+          const copies = active.filter((p) => p.method === "copy").length;
+          const skipped = list.filter((p) => p.action === "skip").length;
+          const parts = [];
+          if (symlinks > 0) parts.push(`${symlinks} symlink`);
+          if (copies > 0) parts.push(`${copies} copy`);
+          if (active.length > 0) {
+            console.log(`  \u2713 ${agent}: ${active.length} skill(s) synchronized (${parts.join(", ")})`);
+          }
+          if (skipped > 0) {
+            console.log(`  \u26A0\uFE0F ${agent}: ${skipped} unmanaged skill(s) skipped`);
+          }
+        }
+      }
+      return projections;
+    }
+    module2.exports = {
+      projectSkillsToAgents
+    };
+  }
+});
+
+// scripts/lib/skills-commands/install.js
+var require_install = __commonJS({
+  "scripts/lib/skills-commands/install.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { parseManifest } = require_yaml_parser();
+    var { registerMcpAuto } = require_mcp_config_adapter();
+    var {
+      DEFAULT_MCP_DIR,
+      DEFAULT_CONSOLE_DIR,
+      fetchManifestString,
+      loadState,
+      saveState,
+      installSkillAtCommit,
+      installBlueprintAtCommit,
+      installMcpAtCommit,
+      installConsoleAssetAtCommit,
+      consentOrAbort
+    } = require_shared();
+    var { projectSkillsToAgents } = require_projection2();
+    async function cmdInstall(args) {
+      const manifestRaw = await fetchManifestString();
+      const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
+      const state = loadState(args.stateFile);
+      const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
+      const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
+      const toInstallSkills = skills.filter(
+        (skill) => !fs.existsSync(path2.join(args.skillsDir, skill.name))
+      );
+      const toInstallBlueprints = blueprints.filter((template) => {
+        const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
+        return !fs.existsSync(path2.join(args.blueprintsDir, fileName)) && !fs.existsSync(path2.join(args.blueprintsDir, template.name));
+      });
+      const toInstallConsole = (consoleAssets || []).filter((asset) => {
+        const fileName = path2.basename(asset.file || asset.url);
+        return !fs.existsSync(path2.join(consoleDir, fileName));
+      });
+      const toInstallMcp = (mcp || []).filter((server) => {
+        return !fs.existsSync(path2.join(mcpDir, `${server.name}.bundle.js`));
+      });
+      if (toInstallSkills.length === 0 && toInstallBlueprints.length === 0 && toInstallConsole.length === 0 && toInstallMcp.length === 0) {
+        console.log("All skills, templates, and console assets present.");
+        return;
+      }
+      const names = [
+        ...toInstallSkills.map((s) => `skill:${s.name}`),
+        ...toInstallBlueprints.map((t) => `template:${t.name}`),
+        ...toInstallConsole.map((a) => `console:${path2.basename(a.file || a.url)}`),
+        ...toInstallMcp.map((m) => `mcp:${m.name}`)
+      ];
+      const menu = `The following items are missing:
+` + (toInstallSkills.length > 0 ? `Skills:
+  - ${toInstallSkills.map((s) => `${s.name} (${s.version})`).join("\n  - ")}
+` : "") + (toInstallBlueprints.length > 0 ? `Templates:
+  - ${toInstallBlueprints.map((t) => `${t.name} (${t.version})`).join("\n  - ")}
+` : "") + (toInstallConsole.length > 0 ? `Console assets:
+  - ${toInstallConsole.map((a) => `${path2.basename(a.file || a.url)} (${a.version})`).join("\n  - ")}
+` : "") + (toInstallMcp.length > 0 ? `MCP servers:
+  - ${toInstallMcp.map((m) => `${m.name} (${m.version})`).join("\n  - ")}
+` : "") + `
+[a] Install all missing (Recommended)
+[b] Skip
+`;
+      const proceed = await consentOrAbort(
+        "install missing skills, templates, console assets, and MCP servers",
+        names,
+        menu,
+        args.yes
+      );
+      if (!proceed) return;
+      let failures = 0;
+      const embeddedSkillNames = [];
+      for (const skill of toInstallSkills) {
+        try {
+          await installSkillAtCommit(skill, args.skillsDir, state);
+          console.log(
+            `  installed skill ${skill.name} (${skill.version}) @ ${skill.commit.slice(0, 7)}`
+          );
+        } catch (err) {
+          failures++;
+          console.error(`  FAIL skill ${skill.name}: ${err.message}`);
+        }
+      }
+      for (const template of toInstallBlueprints) {
+        try {
+          embeddedSkillNames.push(
+            ...await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir)
+          );
+          console.log(
+            `  installed template ${template.name} (${template.version}) @ ${template.commit.slice(0, 7)}`
+          );
+        } catch (err) {
+          failures++;
+          if (err.projectedSkills) embeddedSkillNames.push(...err.projectedSkills);
+          console.error(`  FAIL template ${template.name}: ${err.message}`);
+        }
+      }
+      for (const asset of toInstallConsole) {
+        try {
+          await installConsoleAssetAtCommit(asset, consoleDir, state);
+          console.log(
+            `  installed console ${path2.basename(asset.file || asset.url)} (${asset.version}) @ ${asset.commit.slice(0, 7)}`
+          );
+        } catch (err) {
+          failures++;
+          console.error(`  FAIL console ${path2.basename(asset.file || asset.url)}: ${err.message}`);
+        }
+      }
+      for (const server of toInstallMcp) {
+        try {
+          await installMcpAtCommit(server, mcpDir, state);
+          registerMcpAuto({
+            bundlePath: path2.join(mcpDir, `${server.name}.bundle.js`),
+            serverName: server.name,
+            targetAgent: args.agent
+          });
+          console.log(
+            `  installed MCP ${server.name} (${server.version}) @ ${server.commit.slice(0, 7)}`
+          );
+        } catch (err) {
+          failures++;
+          console.error(`  FAIL MCP ${server.name}: ${err.message}`);
+        }
+      }
+      projectSkillsToAgents({
+        canonicalSkillsDir: args.skillsDir,
+        targetAgent: args.agent,
+        scope: args.scope,
+        state,
+        skillNames: [...toInstallSkills.map((s) => s.name), ...embeddedSkillNames]
+      });
+      saveState(args.stateFile, state);
+      if (failures > 0) {
+        console.error(`
+${failures} item(s) failed to install.`);
+        process.exit(1);
+      }
+      console.log(
+        `
+Installed ${toInstallSkills.length} skill(s), ${toInstallBlueprints.length} template(s), ${toInstallConsole.length} console asset(s), and ${toInstallMcp.length} MCP server(s).`
+      );
+    }
+    module2.exports = {
+      cmdInstall
+    };
+  }
+});
+
+// scripts/lib/skills-commands/install-external.js
+var require_install_external = __commonJS({
+  "scripts/lib/skills-commands/install-external.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var {
+      DEFAULT_SKILLS_DIR,
+      loadState,
+      saveState,
+      installSkillAtCommit,
+      consentOrAbort
+    } = require_shared();
+    var { projectSkillsToAgents } = require_projection2();
+    var THIRD_PARTY_SKILL_DOC_URL = "https://cognnitive.com/skills/documentation/#/skills/installing-third-party-skills";
+    function buildExternalSkillNotice({ name, repo, path: skillPath, commit, sha256 }) {
+      const shortCommit = String(commit).slice(0, 7);
+      const integrity = sha256 ? "pinned and verified against the author's sha256" : "pinned by commit only (no sha256 to verify)";
+      return `Third-party skill \u2014 not from cogNNitive
+
+  name:      ${name}
+  source:    ${repo}/${skillPath} @ ${shortCommit}
+  integrity: ${integrity}
+
+cogNNitive has not reviewed this content. Before trusting a skill from a
+third party, it is worth having a security skill check it first \u2014 a quick,
+routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
+
+[a] Install anyway   [b] Skip
+`;
+    }
+    async function cmdInstallExternal(args) {
+      const { name, repo, commit } = args;
+      const skillPath = args.path;
+      if (!name || !repo || !skillPath || !commit) {
+        throw new Error("install-external requires --name, --repo, --path and --commit");
+      }
+      if (!/^[0-9a-f]{40}$/i.test(String(commit))) {
+        throw new Error(`--commit '${commit}' is not a 40-char hex sha`);
+      }
+      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      const state = loadState(args.stateFile);
+      const menu = buildExternalSkillNotice({
+        name,
+        repo,
+        path: skillPath,
+        commit,
+        sha256: args.sha256
+      });
+      const proceed = await consentOrAbort(
+        `install external skill ${name}`,
+        [`external-skill:${name}`],
+        menu,
+        args.yes
+      );
+      if (!proceed) return;
+      await installSkillAtCommit(
+        { name, repo, path: skillPath, commit, sha256: args.sha256 },
+        skillsDir,
+        state
+      );
+      projectSkillsToAgents({
+        canonicalSkillsDir: skillsDir,
+        targetAgent: args.agent || "auto",
+        scope: args.scope || "global",
+        state,
+        skillNames: [name]
+      });
+      saveState(args.stateFile, state);
+      console.log(`installed referenced external skill ${name} @ ${String(commit).slice(0, 7)}`);
+    }
+    module2.exports = {
+      cmdInstallExternal,
+      buildExternalSkillNotice,
+      THIRD_PARTY_SKILL_DOC_URL
     };
   }
 });
@@ -8927,6 +11387,790 @@ var require_blueprint_file_install = __commonJS({
   }
 });
 
+// scripts/lib/blueprint-channels.js
+var require_blueprint_channels = __commonJS({
+  "scripts/lib/blueprint-channels.js"(exports2, module2) {
+    "use strict";
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var os = require("os");
+    var path2 = require("path");
+    var { resolvePublished } = require_blueprint_provenance();
+    var { fetchString, downloadFile } = require_github_client();
+    var CHANNELS_FILE = "channels.json";
+    function defaultChannelsFile(home = os.homedir()) {
+      return path2.join(home, ".agents", CHANNELS_FILE);
+    }
+    var DEFAULT_CHANNELS = [
+      {
+        name: "official",
+        distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts"
+      },
+      {
+        name: "blueprints",
+        distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main"
+      }
+    ];
+    var FORBIDDEN_CHANNEL_KEYS = ["version", "versions", "latest", "tag", "release_tag", "adopted"];
+    var CHANNEL_OPTIONAL_KEYS = ["third_party"];
+    var CHANNEL_URL_HELP = "a channel distribution_url must be a base address <origin>/<owner>/<repo>/<ref>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts or https://raw.githubusercontent.com/owner/repo/main; a unit is resolved at <base>/<name>";
+    function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
+      const where = `channels[${index}]`;
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw new Error(`${source}: ${where} must be an object with name and distribution_url`);
+      }
+      const raw = (
+        /** @type {Record<string, unknown>} */
+        entry
+      );
+      const forbidden = FORBIDDEN_CHANNEL_KEYS.filter((key) => raw[key] !== void 0);
+      if (forbidden.length > 0) {
+        throw new Error(
+          `${source}: ${where} ("${typeof raw.name === "string" && raw.name ? raw.name : "unnamed"}") carries ${forbidden.join(", ")}. A channel never restates versions (D4): it is { name, distribution_url } and nothing else. The version belongs to the unit's own blueprint.json.`
+        );
+      }
+      const allowed = ["name", "distribution_url", ...CHANNEL_OPTIONAL_KEYS];
+      const unknown = Object.keys(raw).filter((key) => !allowed.includes(key));
+      if (unknown.length > 0) {
+        throw new Error(
+          `${source}: ${where} carries unknown field(s) ${unknown.join(", ")}. A channel entry is { name, distribution_url${CHANNEL_OPTIONAL_KEYS.map((k) => `, ${k}?`).join("")} } and nothing else.`
+        );
+      }
+      if (raw.third_party !== void 0 && typeof raw.third_party !== "boolean") {
+        throw new Error(
+          `${source}: ${where} ("${typeof raw.name === "string" && raw.name ? raw.name : "unnamed"}") third_party must be a boolean, got ${JSON.stringify(raw.third_party)}.`
+        );
+      }
+      const name = typeof raw.name === "string" ? raw.name.trim() : "";
+      if (!name) {
+        throw new Error(`${source}: ${where} needs a non-empty name`);
+      }
+      const url = typeof raw.distribution_url === "string" ? raw.distribution_url.trim() : "";
+      if (!url) {
+        throw new Error(`${source}: ${where} ("${name}") needs a non-empty distribution_url`);
+      }
+      const segments = (() => {
+        try {
+          return new URL(url).pathname.split("/").filter(Boolean);
+        } catch (_) {
+          return [];
+        }
+      })();
+      if (segments.length < 3) {
+        throw new Error(
+          `${source}: ${where} ("${name}") distribution_url is unusable \u2014 ${CHANNEL_URL_HELP}`
+        );
+      }
+      const channel = { name, distribution_url: url };
+      if (raw.third_party === true) channel.third_party = true;
+      if (raw.third_party === false) channel.third_party = false;
+      return channel;
+    }
+    function parseChannels(raw, source = CHANNELS_FILE) {
+      const doc = raw;
+      const list = Array.isArray(doc) ? doc : doc && Array.isArray(doc.channels) ? doc.channels : null;
+      if (!list) {
+        throw new Error(
+          `${source}: expected { "channels": [ { "name": "...", "distribution_url": "..." } ] }`
+        );
+      }
+      if (list.length === 0) {
+        throw new Error(`${source}: declares no channels, so nothing can be resolved by name`);
+      }
+      const channels = list.map((entry, index) => parseChannelEntry(entry, index, source));
+      const seen = /* @__PURE__ */ new Set();
+      for (const channel of channels) {
+        const key = channel.name.toLowerCase();
+        if (seen.has(key)) {
+          throw new Error(`${source}: duplicate channel name ${JSON.stringify(channel.name)}`);
+        }
+        seen.add(key);
+      }
+      return { channels };
+    }
+    function unitDistributionUrl(channel, name) {
+      return `${String(channel.distribution_url).replace(/\/+$/, "")}/${String(name).trim()}`;
+    }
+    async function loadChannels(options = {}) {
+      const env = options.env || process.env;
+      const deps = { fetchString: options.deps && options.deps.fetchString || fetchString };
+      const homeFile = defaultChannelsFile(options.home);
+      const explicit = options.override || env.COGNNITIVE_CHANNELS;
+      const candidate = explicit || options.file || (fs.existsSync(homeFile) ? homeFile : null);
+      if (!candidate) {
+        return { channels: DEFAULT_CHANNELS.map((c) => ({ ...c })), source: "built-in defaults" };
+      }
+      const isUrl = /^https?:\/\//i.test(candidate);
+      let text;
+      if (isUrl) {
+        text = await deps.fetchString(candidate);
+      } else {
+        if (!fs.existsSync(candidate)) {
+          throw new Error(`channels file not found: ${candidate}`);
+        }
+        text = fs.readFileSync(candidate, "utf-8");
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (err) {
+        throw new Error(`${candidate}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return { ...parseChannels(parsed, candidate), source: candidate };
+    }
+    async function resolveBlueprintInChannels(request, deps = {}) {
+      const resolvedDeps = {
+        fetchString: deps.fetchString || fetchString,
+        downloadFile: deps.downloadFile || downloadFile
+      };
+      const name = String(request.name || "").trim();
+      if (!name) throw new Error("resolveBlueprintInChannels: a blueprint name is required");
+      const consentThirdParty = request.consentThirdParty === true;
+      const tried = [];
+      for (const channel of request.channels || []) {
+        const thirdParty = channel.third_party === true;
+        if (thirdParty && !consentThirdParty) {
+          tried.push({
+            channel: channel.name,
+            reason: "is a third-party channel and no explicit consent was given (install with --third-party), so nothing was fetched from it"
+          });
+          continue;
+        }
+        const distributionUrl = unitDistributionUrl(channel, name);
+        const published = await resolvePublished({ distributionUrl, name }, resolvedDeps);
+        if (published.ok && published.entry) {
+          return {
+            ok: true,
+            channel,
+            distribution_url: distributionUrl,
+            entry: published.entry,
+            // A digest hit carries the bytes it was verified against, so the installer installs
+            // exactly those and never downloads the archive a second time.
+            archive: published.archive || null,
+            archive_url: published.archiveUrl || null,
+            third_party: thirdParty,
+            verified: !thirdParty,
+            tried
+          };
+        }
+        tried.push({ channel: channel.name, reason: published.reason });
+      }
+      return {
+        ok: false,
+        channel: null,
+        distribution_url: null,
+        entry: null,
+        third_party: false,
+        verified: false,
+        tried
+      };
+    }
+    module2.exports = {
+      CHANNELS_FILE,
+      CHANNEL_URL_HELP,
+      DEFAULT_CHANNELS,
+      FORBIDDEN_CHANNEL_KEYS,
+      defaultChannelsFile,
+      loadChannels,
+      parseChannelEntry,
+      parseChannels,
+      resolveBlueprintInChannels,
+      unitDistributionUrl
+    };
+  }
+});
+
+// scripts/lib/blueprint-dependencies.js
+var require_blueprint_dependencies = __commonJS({
+  "scripts/lib/blueprint-dependencies.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var RANGE_RE = /^([\^~]?)(V_(\d+)-(\d+)-(\d+))$/;
+    function parseVersion(value) {
+      const match = RANGE_RE.exec(String(value));
+      if (!match) return null;
+      return {
+        version: match[2],
+        major: Number(match[3]),
+        minor: Number(match[4]),
+        patch: Number(match[5])
+      };
+    }
+    function parseRange(value) {
+      const match = RANGE_RE.exec(String(value));
+      if (!match) return null;
+      return {
+        operator: (
+          /** @type {'' | '^' | '~'} */
+          match[1]
+        ),
+        floor: {
+          version: match[2],
+          major: Number(match[3]),
+          minor: Number(match[4]),
+          patch: Number(match[5])
+        }
+      };
+    }
+    function satisfiesRange(installedVersion, range) {
+      const installed = parseVersion(installedVersion);
+      const parsed = parseRange(range);
+      if (!installed || !parsed) return false;
+      const { operator, floor } = parsed;
+      if (installed.major !== floor.major) return false;
+      if (operator === "") {
+        return installed.minor === floor.minor && installed.patch === floor.patch;
+      }
+      if (operator === "^") {
+        if (installed.minor > floor.minor) return true;
+        if (installed.minor < floor.minor) return false;
+        return installed.patch >= floor.patch;
+      }
+      return installed.minor === floor.minor && installed.patch >= floor.patch;
+    }
+    function declaredDependencies(manifest) {
+      const raw = manifest && manifest.dependencies;
+      if (!Array.isArray(raw)) return [];
+      return raw.filter((entry) => entry && typeof entry === "object").map((entry) => ({ name: String(entry.name || ""), version: String(entry.version || "") })).filter((entry) => entry.name !== "");
+    }
+    function planDependencyInstall({ manifest, lock }) {
+      const declared = declaredDependencies(manifest);
+      const recorded = lock && lock.blueprints || {};
+      const steps = declared.map((dependency) => {
+        const entry = recorded[dependency.name];
+        const installedVersion = entry && typeof entry === "object" && typeof entry.version === "string" ? entry.version : null;
+        if (!installedVersion) {
+          return { ...dependency, status: "missing", installedVersion: null };
+        }
+        const ok = satisfiesRange(installedVersion, dependency.version);
+        return { ...dependency, status: ok ? "present" : "unsatisfied", installedVersion };
+      });
+      return { steps };
+    }
+    function findDependencyCycle(rootName, depsOf) {
+      const seen = /* @__PURE__ */ new Set();
+      const path2 = [];
+      const walk = (name) => {
+        const at = path2.indexOf(name);
+        if (at !== -1) return [...path2.slice(at), name];
+        if (seen.has(name)) return null;
+        path2.push(name);
+        for (const dependency of depsOf(name)) {
+          const cycle = walk(dependency.name);
+          if (cycle) return cycle;
+        }
+        path2.pop();
+        seen.add(name);
+        return null;
+      };
+      return walk(rootName);
+    }
+    module2.exports = {
+      parseVersion,
+      parseRange,
+      satisfiesRange,
+      declaredDependencies,
+      planDependencyInstall,
+      findDependencyCycle
+    };
+  }
+});
+
+// scripts/lib/skills-commands/install-blueprint.js
+var require_install_blueprint = __commonJS({
+  "scripts/lib/skills-commands/install-blueprint.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var os = require("os");
+    var path2 = require("path");
+    var { extractTarball } = require_atomic_fs();
+    var {
+      installBlueprintFromFile,
+      installBlueprintFromUrl,
+      URL_INSTALL_NOTICE
+    } = require_blueprint_file_install();
+    var { resolveRef } = require_github_client();
+    var {
+      readBlueprintManifest,
+      readLock,
+      distributionUrlParts
+    } = require_blueprint_provenance();
+    var { loadChannels, resolveBlueprintInChannels } = require_blueprint_channels();
+    var {
+      declaredDependencies,
+      planDependencyInstall,
+      findDependencyCycle,
+      satisfiesRange: satisfiesVersionRange
+    } = require_blueprint_dependencies();
+    var {
+      assertBlueprintCompatibility,
+      DEFAULT_SKILLS_DIR,
+      DEFAULT_BLUEPRINTS_DIR,
+      loadState,
+      saveState,
+      findRepoRoot,
+      fetchRepoCommitTarball,
+      readDependsOn,
+      installEmbeddedSkills,
+      installBlueprintAtCommit,
+      consentOrAbort,
+      DEFAULT_BLUEPRINT_REPO,
+      DEFAULT_CATALOG_PATH,
+      loadBlueprintCatalog,
+      findCatalogEntry
+    } = require_shared();
+    var { projectSkillsToAgents } = require_projection2();
+    function pinPrefix(entry) {
+      const commit = typeof entry.commit === "string" ? entry.commit : "";
+      if (commit !== "") return commit.slice(0, 7);
+      const digest = typeof entry.digest === "string" ? entry.digest.replace(/^sha256:/i, "") : "";
+      return digest === "" ? "unknown" : digest.slice(0, 7);
+    }
+    async function describeBlueprintPackage(template) {
+      const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-bp-menu-"));
+      try {
+        const tarball = await fetchRepoCommitTarball(template);
+        const extractDir = path2.join(tmpRoot, "x");
+        extractTarball(tarball, extractDir);
+        const repoRoot = findRepoRoot(extractDir);
+        const pkgDir = path2.join(repoRoot, path2.dirname(template.path));
+        const out = { skills: [], npmDeps: [], cli: [], env: [], binaries: [], dependencies: [] };
+        try {
+          out.dependencies = declaredDependencies(
+            JSON.parse(fs.readFileSync(path2.join(pkgDir, "blueprint.json"), "utf8"))
+          );
+        } catch (_) {
+        }
+        const skillsDir = path2.join(pkgDir, "skills");
+        if (fs.existsSync(skillsDir)) {
+          for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+            if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+            const skillFile = path2.join(skillsDir, entry.name, "SKILL.md");
+            if (!fs.existsSync(skillFile)) continue;
+            out.skills.push(entry.name);
+            const dep = readDependsOn(fs.readFileSync(skillFile, "utf8"));
+            if (dep) {
+              for (const c of dep.cli || []) if (c && c.name) out.cli.push(c.name);
+              for (const e of dep.env || []) if (e && e.name) out.env.push(e.name);
+              for (const b of dep.binaries || []) out.binaries.push(b);
+              const pkgJsonPath = path2.join(skillsDir, entry.name, "package.json");
+              if (fs.existsSync(pkgJsonPath)) {
+                try {
+                  out.npmDeps.push(
+                    ...Object.keys(JSON.parse(fs.readFileSync(pkgJsonPath, "utf8")).dependencies || {})
+                  );
+                } catch (_) {
+                }
+              }
+            }
+          }
+        }
+        return out;
+      } catch (_) {
+        return null;
+      } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
+    }
+    function packageInstallHooks(args) {
+      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      const state = loadState(args.stateFile);
+      return {
+        state,
+        skillsDir,
+        /** @param {string} name @param {string} dir */
+        checkCompatible: (name, dir) => assertBlueprintCompatibility(name, dir),
+        /** @param {string} name @param {string} dir */
+        afterPlace: (name, dir) => ({
+          projected: installEmbeddedSkills(dir, skillsDir, { name, commit: null }, state)
+        })
+      };
+    }
+    function finishPackageInstall(args, hooks, projected) {
+      if (!projected || projected.length === 0) return "";
+      projectSkillsToAgents({
+        canonicalSkillsDir: hooks.skillsDir,
+        targetAgent: args.agent,
+        scope: args.scope,
+        state: hooks.state,
+        skillNames: projected
+      });
+      saveState(args.stateFile, hooks.state);
+      return ` and projected ${projected.length} skill(s): ${projected.join(", ")}`;
+    }
+    async function cmdInstallBlueprintFile(args) {
+      const file = args.blueprintFile;
+      if (!file) throw new Error("install --blueprint-file requires a path to an archive");
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const hooks = packageInstallHooks(args);
+      const result = await installBlueprintFromFile({
+        file,
+        blueprintsDir,
+        replace: args.replace === true,
+        checkCompatible: hooks.checkCompatible,
+        afterPlace: hooks.afterPlace
+      });
+      if (!result.ok) {
+        throw new Error(result.code + ": " + result.detail);
+      }
+      const projectedLine = finishPackageInstall(args, hooks, result.projected);
+      console.log(
+        "  installed blueprint " + result.name + " " + result.version + " from file (" + result.files + " file(s) verified)" + projectedLine
+      );
+      console.log("  status: installed from file, no update source");
+      return result;
+    }
+    async function cmdInstallBlueprintUrl(args) {
+      const url = args.blueprintUrl;
+      if (!url) throw new Error("install --blueprint-url requires an http(s) URL to an archive");
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const hooks = packageInstallHooks(args);
+      const result = await installBlueprintFromUrl({
+        url,
+        blueprintsDir,
+        replace: args.replace === true,
+        checkCompatible: hooks.checkCompatible,
+        afterPlace: hooks.afterPlace
+      });
+      if (result.ok !== true) {
+        throw new Error(result.code + ": " + result.detail);
+      }
+      const projectedLine = finishPackageInstall(args, hooks, result.projected);
+      console.log(
+        "  installed blueprint " + result.name + " " + result.version + " from " + url + " (" + result.files + " file(s) verified)" + projectedLine
+      );
+      console.log("  warning: " + URL_INSTALL_NOTICE);
+      console.log(
+        "  status: installed from URL, unofficial; update re-fetches " + url + " and compares its digest"
+      );
+      await installDeclaredDependencies({ ...args, name: result.name });
+      return result;
+    }
+    function dependencyFailure(err, written) {
+      const message = err && err.message ? err.message : String(err);
+      return new Error(
+        written.length > 0 ? `${message}; already installed: ${written.join(", ")}` : message
+      );
+    }
+    function assertNoDependencyCycle(graph) {
+      const cycle = findDependencyCycle(graph.root, (name) => graph.declared.get(name) || []);
+      if (cycle) throw new Error(`dependency cycle: ${cycle.join(" -> ")}`);
+    }
+    async function expandDependencyGraph(args, graph, fromName, lock) {
+      const declared = graph.declared.get(fromName) || [];
+      const plan = planDependencyInstall({ manifest: { dependencies: declared }, lock });
+      for (const step of plan.steps) {
+        if (step.status === "present" || graph.nodes.has(step.name) || step.name === graph.root)
+          continue;
+        if (step.status === "unsatisfied" && args.force !== true) {
+          throw new Error(
+            `dependency '${step.name}' is installed at ${step.installedVersion}, which does not satisfy ${step.version}; pass --force to replace it`
+          );
+        }
+        const resolved = await resolveBlueprintPlan(args, step.name);
+        const pinned = resolved.plan.template.version;
+        if (!satisfiesVersionRange(pinned, step.version)) {
+          throw new Error(
+            `dependency '${step.name}' resolves to ${pinned}, which does not satisfy ${step.version} declared by '${fromName}'`
+          );
+        }
+        const node = {
+          name: step.name,
+          range: step.version,
+          requiredBy: fromName,
+          status: step.status === "unsatisfied" ? "unsatisfied" : "missing",
+          installedVersion: step.installedVersion,
+          peeked: false
+        };
+        graph.nodes.set(step.name, node);
+        graph.order.push(step.name);
+        const summary = resolved.digestPinned ? null : await describeBlueprintPackage(resolved.plan.template);
+        if (summary) {
+          node.peeked = true;
+          graph.declared.set(step.name, summary.dependencies);
+          assertNoDependencyCycle(graph);
+          await expandDependencyGraph(args, graph, step.name, lock);
+        }
+      }
+    }
+    async function resolveDependencyGraph(args, rootName, rootDeclared, lock) {
+      const graph = {
+        root: rootName,
+        declared: /* @__PURE__ */ new Map([[rootName, rootDeclared]]),
+        nodes: /* @__PURE__ */ new Map(),
+        order: []
+      };
+      assertNoDependencyCycle(graph);
+      await expandDependencyGraph(args, graph, rootName, lock);
+      return graph;
+    }
+    async function installDependencyGraph(args, graph, written) {
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const installed = [];
+      for (let i = 0; i < graph.order.length; i++) {
+        const name = graph.order[i];
+        const node = (
+          /** @type {DependencyNode} */
+          graph.nodes.get(name)
+        );
+        try {
+          if (node.status === "unsatisfied") {
+            console.log(`  replacing ${name} at ${node.installedVersion}: --force`);
+          }
+          await cmdInstallBlueprint(
+            /** @type {any} */
+            {
+              ...args,
+              blueprint: name,
+              // A dependency install asks its own consent: the menu the user answered was for the
+              // package they named, not for everything it pulls in. `--force` is the same kind of
+              // consent, so it is not inherited either.
+              yes: args.yes === true,
+              force: false,
+              skipDependencies: true
+            }
+          );
+          const lock = readLock(blueprintsDir);
+          const entry = lock.ok ? lock.blueprints[name] : null;
+          const version = entry && typeof entry.version === "string" ? entry.version : null;
+          if (!version || !satisfiesVersionRange(version, node.range)) {
+            throw new Error(
+              `dependency '${name}' was installed at ${version || "an unknown version"}, which does not satisfy ${node.range} declared by '${node.requiredBy}'`
+            );
+          }
+          installed.push(name);
+          if (!node.peeked) {
+            const manifest = readBlueprintManifest(path2.join(blueprintsDir, name));
+            graph.declared.set(name, manifest.ok ? declaredDependencies(manifest.value) : []);
+            assertNoDependencyCycle(graph);
+            await expandDependencyGraph(args, graph, name, lock);
+          }
+        } catch (err) {
+          throw dependencyFailure(err, [...written, ...installed]);
+        }
+      }
+      if (installed.length > 0) {
+        console.log(`  dependencies installed: ${installed.join(", ")}`);
+      }
+      return installed;
+    }
+    async function installDeclaredDependencies(args) {
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const lock = readLock(blueprintsDir);
+      if (!lock.ok)
+        throw dependencyFailure(new Error(lock.reason || "blueprint lock is unreadable"), [args.name]);
+      const manifest = readBlueprintManifest(path2.join(blueprintsDir, args.name));
+      if (!manifest.ok) return [];
+      const declared = declaredDependencies(manifest.value);
+      if (declared.length === 0) return [];
+      let graph;
+      try {
+        graph = await resolveDependencyGraph(args, args.name, declared, lock);
+      } catch (err) {
+        throw dependencyFailure(err, [args.name]);
+      }
+      return installDependencyGraph(args, graph, [args.name]);
+    }
+    async function finishRootDependencies(args, rootName, graph) {
+      if (args.skipDependencies === true) return;
+      if (graph) {
+        await installDependencyGraph(args, graph, [rootName]);
+        return;
+      }
+      await installDeclaredDependencies({ ...args, name: rootName });
+    }
+    async function resolveBlueprintPlan(args, name) {
+      const catalogPath = args.catalogPath;
+      let entry = null;
+      let catalogError = null;
+      try {
+        const catalog = await loadBlueprintCatalog(catalogPath);
+        entry = findCatalogEntry(catalog, name);
+      } catch (err) {
+        catalogError = err;
+      }
+      let plan;
+      let digestPinned = false;
+      if (entry && entry.release_tag) {
+        const repo = args.repo || DEFAULT_BLUEPRINT_REPO;
+        const ref = entry.release_tag;
+        const version = entry.adopted;
+        const entryName = entry.name || name;
+        let resolvedCommit = ref;
+        try {
+          const resolved = await resolveRef(repo, ref);
+          if (resolved && "sha" in resolved && resolved.sha) resolvedCommit = resolved.sha;
+        } catch (_) {
+        }
+        plan = {
+          template: {
+            name: entryName,
+            repo,
+            path: `iNNfo/specs/bluepriNNts/${entryName}/spec_NN.md`,
+            version,
+            tag: ref,
+            ref,
+            commit: resolvedCommit
+          },
+          header: [
+            "Optional catalog blueprint (on demand):",
+            `  - ${entryName} (${version}) from ${repo} @ ${ref}`,
+            `  tier: ${entry.tier || "free"} \xB7 access: ${entry.access || "public"}`
+          ]
+        };
+      }
+      if (!plan) {
+        const loaded = await loadChannels({
+          file: args.channelsPath,
+          home: args.home,
+          env: process.env
+        });
+        const resolved = await resolveBlueprintInChannels(
+          { name, channels: loaded.channels, consentThirdParty: args.thirdParty === true },
+          { fetchString: args.fetchString }
+        );
+        if (!resolved.ok) {
+          const tried = resolved.tried.map((t) => `${t.channel}: ${t.reason}`).join("; ");
+          const why = entry && !entry.release_tag ? `blueprint '${name}' has no release_tag in the catalog (${catalogPath || DEFAULT_CATALOG_PATH}) and no channel carries it.` : `blueprint '${name}' is not in the catalog ` + (catalogError ? `(${catalogError.message})` : `(${catalogPath || DEFAULT_CATALOG_PATH})`) + ` and no channel carries it.`;
+          throw new Error(`${why} channels (${loaded.source}): ${tried}`);
+        }
+        const hit = (
+          /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string }, archive?: Buffer | null, archive_url?: string | null, third_party: boolean }} */
+          resolved
+        );
+        digestPinned = !hit.entry.commit && Boolean(hit.entry.digest);
+        const parts = digestPinned ? null : distributionUrlParts(hit.distribution_url);
+        if (!digestPinned && !parts) {
+          throw new Error(
+            `blueprint '${name}' resolved in channel '${hit.channel.name}' but ${hit.distribution_url} cannot address a commit's tree`
+          );
+        }
+        plan = {
+          template: {
+            name,
+            repo: parts ? parts.repo : null,
+            path: parts ? `${parts.blueprintPath}/spec_NN.md` : null,
+            version: hit.entry.version,
+            tag: hit.entry.tag,
+            ref: hit.entry.commit,
+            commit: hit.entry.commit
+          },
+          // A digest-pinned unit is installed by fetching the channel's own package address, so the
+          // hit's channel and URL travel with the plan instead of being restated later.
+          channel: hit.channel,
+          distribution_url: hit.distribution_url,
+          // The resolver already downloaded and hashed a digest-pinned archive: the install uses
+          // those bytes, so the version the menu shows is the version that lands.
+          hit,
+          header: [
+            "Optional channel blueprint (on demand):",
+            // A commit-pinned hit reports its commit; a digest-pinned one has no commit to print.
+            `  - ${name} (${hit.entry.version}) from ${parts ? parts.repo : hit.channel.name} @ ${pinPrefix(hit.entry)}`,
+            `  channel: ${hit.channel.name} \xB7 ${hit.channel.distribution_url}` + (hit.third_party ? " \xB7 third-party channel, NOT official" : "")
+          ]
+        };
+      }
+      return { plan, entry, digestPinned };
+    }
+    async function cmdInstallBlueprint(args) {
+      const name = args.blueprint;
+      if (!name) throw new Error("install --blueprint requires a blueprint name");
+      const catalogPath = args.catalogPath;
+      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
+      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
+      const resolvedPlan = await resolveBlueprintPlan(args, name);
+      const { plan, entry } = resolvedPlan;
+      const digestPinned = resolvedPlan.digestPinned;
+      const { template } = plan;
+      const entryName = template.name;
+      const embedded = Array.isArray(entry && entry.embedded_skills) ? entry.embedded_skills : [];
+      const summary = digestPinned ? null : await describeBlueprintPackage(template);
+      const summaryMenu = summary ? (summary.skills.length ? `  embedded skills: ${summary.skills.join(", ")}
+` : "") + (summary.cli.length ? `  CLI: ${summary.cli.join(", ")} (agent skills)
+` : "") + (summary.npmDeps.length ? `  npm deps: ${summary.npmDeps.join(", ")}
+` : "") + (summary.binaries.length ? `  binaries: ${summary.binaries.join(", ")}
+` : "") + (summary.env.length ? `  env keys: ${summary.env.join(", ")}
+` : "") : embedded.length ? `  embedded skills: ${embedded.join(", ")}
+` : "";
+      const menu = `${plan.header.join("\n")}
+` + summaryMenu + `
+[a] Install
+[b] Skip
+`;
+      const proceed = await consentOrAbort(
+        `install catalog blueprint ${entryName}`,
+        [`blueprint:${entryName}`],
+        menu,
+        args.yes
+      );
+      if (!proceed) return;
+      let graph = null;
+      if (summary && args.skipDependencies !== true) {
+        const lock = readLock(blueprintsDir);
+        if (!lock.ok) throw new Error(lock.reason || "blueprint lock is unreadable");
+        graph = await resolveDependencyGraph(args, entryName, summary.dependencies, lock);
+      }
+      if (digestPinned) {
+        const hooks = packageInstallHooks({ skillsDir, stateFile: args.stateFile });
+        const installed = await installBlueprintFromUrl({
+          url: plan.distribution_url,
+          blueprintsDir,
+          source: "channel",
+          expectedName: name,
+          replace: args.replace === true,
+          resolved: {
+            entry: plan.hit.entry,
+            archive: plan.hit.archive,
+            archiveUrl: plan.hit.archive_url
+          },
+          checkCompatible: hooks.checkCompatible,
+          afterPlace: hooks.afterPlace
+        });
+        if (installed.ok !== true) {
+          throw new Error(installed.code + ": " + installed.detail);
+        }
+        const projectedLine = finishPackageInstall(args, hooks, installed.projected);
+        console.log(
+          `installed blueprint ${installed.name} (${installed.version}) from channel '${plan.channel.name}' (${installed.files} file(s) verified)` + projectedLine
+        );
+        if (plan.hit.third_party) {
+          console.log("  warning: third-party channel: " + URL_INSTALL_NOTICE);
+        }
+        console.log("  status: installed from channel, digest verified");
+        await finishRootDependencies(args, installed.name, null);
+        return;
+      }
+      const state = loadState(args.stateFile);
+      let projected = [];
+      try {
+        projected = await installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, {
+          force: args.force === true
+        });
+      } catch (err) {
+        if (err.projectedSkills) projected = err.projectedSkills;
+        throw err;
+      }
+      projectSkillsToAgents({
+        canonicalSkillsDir: skillsDir,
+        targetAgent: args.agent,
+        scope: args.scope,
+        state,
+        skillNames: projected.length > 0 ? projected : void 0
+      });
+      saveState(args.stateFile, state);
+      console.log(
+        `installed blueprint ${entryName} (${template.version}) @ ${template.ref}` + (projected.length ? ` and projected ${projected.length} skill(s): ${projected.join(", ")}` : "")
+      );
+      await finishRootDependencies(args, entryName, graph);
+    }
+    module2.exports = {
+      cmdInstallBlueprint,
+      cmdInstallBlueprintFile,
+      cmdInstallBlueprintUrl,
+      pinPrefix
+    };
+  }
+});
+
 // scripts/lib/blueprint-package.js
 var require_blueprint_package = __commonJS({
   "scripts/lib/blueprint-package.js"(exports2, module2) {
@@ -10492,2496 +13736,13 @@ Opened by \`skills-manager.js publish\`.
   }
 });
 
-// skills/nn-preflight/scripts/lib/skill-content-hash.js
-var require_skill_content_hash = __commonJS({
-  "skills/nn-preflight/scripts/lib/skill-content-hash.js"(exports2, module2) {
+// scripts/lib/skills-commands/generate.js
+var require_generate = __commonJS({
+  "scripts/lib/skills-commands/generate.js"(exports2, module2) {
     init_define_NN_ENGINE_FACTS();
-    var crypto = require("crypto");
-    var fs = require("fs");
     var path2 = require("path");
-    function isExcluded(relPosix) {
-      const parts = relPosix.split("/");
-      return parts.includes("node_modules") || parts.some((p) => p.startsWith(".bak-"));
-    }
-    function walk(dir, rel, out) {
-      let entries;
-      try {
-        entries = fs.readdirSync(path2.join(dir, rel), { withFileTypes: true });
-      } catch {
-        return;
-      }
-      for (const entry of entries) {
-        const relPosix = rel ? `${rel}/${entry.name}` : entry.name;
-        if (isExcluded(relPosix)) continue;
-        if (entry.isDirectory()) walk(dir, relPosix, out);
-        else if (entry.isFile()) out.push(relPosix);
-      }
-    }
-    function hashSkillDir(dir) {
-      const files = {};
-      if (!fs.existsSync(dir)) return files;
-      const list = [];
-      walk(dir, "", list);
-      for (const rel of list.sort()) {
-        try {
-          files[rel] = crypto.createHash("sha256").update(fs.readFileSync(path2.join(dir, rel))).digest("hex");
-        } catch {
-        }
-      }
-      return files;
-    }
-    function diffSkillDir(dir, recorded) {
-      const current = hashSkillDir(dir);
-      const rec = recorded || {};
-      const changed = [];
-      const added = [];
-      const removed = [];
-      for (const [rel, hash] of Object.entries(current)) {
-        if (!(rel in rec)) added.push(rel);
-        else if (rec[rel] !== hash) changed.push(rel);
-      }
-      for (const rel of Object.keys(rec)) {
-        if (!(rel in current)) removed.push(rel);
-      }
-      return {
-        modified: changed.length + added.length + removed.length > 0,
-        changed: changed.sort(),
-        added: added.sort(),
-        removed: removed.sort()
-      };
-    }
-    module2.exports = { hashSkillDir, diffSkillDir };
-  }
-});
-
-// scripts/lib/skill-content-hash.js
-var require_skill_content_hash2 = __commonJS({
-  "scripts/lib/skill-content-hash.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    module2.exports = require_skill_content_hash();
-  }
-});
-
-// skills/nn-preflight/scripts/lib/yaml-lite.js
-var require_yaml_lite = __commonJS({
-  "skills/nn-preflight/scripts/lib/yaml-lite.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    function parseScalar(text) {
-      const t = text.trim();
-      if (t === "") return null;
-      if (t.startsWith("[") && t.endsWith("]")) {
-        return t.slice(1, -1).split(",").map((p) => p.trim()).filter((p) => p !== "").map((p) => parseScalar(p));
-      }
-      if (t === "true") return true;
-      if (t === "false") return false;
-      if (t === "null") return null;
-      if (t.startsWith('"') && t.endsWith('"') || t.startsWith("'") && t.endsWith("'")) {
-        return t.slice(1, -1);
-      }
-      return t;
-    }
-    function parseMappingItem(lines, pos, indent) {
-      const line = lines[pos];
-      const match = line.text.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/);
-      if (!match) return [null, null, pos + 1];
-      const key = match[1];
-      const rest = match[2];
-      let next = pos + 1;
-      let value;
-      if (rest === "") {
-        if (next < lines.length && lines[next].indent > indent) {
-          ;
-          [value, next] = parseBlock(lines, next, lines[next].indent);
-        } else {
-          value = null;
-        }
-      } else {
-        value = parseScalar(rest);
-      }
-      return [key, value, next];
-    }
-    function parseSequence(lines, pos, indent) {
-      const arr = [];
-      while (pos < lines.length && lines[pos].indent === indent && lines[pos].text.startsWith("- ")) {
-        const rest = lines[pos].text.slice(2).trim();
-        let next = pos + 1;
-        let item;
-        if (rest === "") {
-          if (next < lines.length && lines[next].indent > indent) {
-            ;
-            [item, next] = parseBlock(lines, next, lines[next].indent);
-          } else {
-            item = null;
-          }
-        } else {
-          const mapMatch = rest.match(/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/);
-          if (mapMatch) {
-            item = {};
-            const key = mapMatch[1];
-            const value = mapMatch[2];
-            if (value === "") {
-              if (next < lines.length && lines[next].indent > indent) {
-                ;
-                [item[key], next] = parseBlock(lines, next, lines[next].indent);
-              } else {
-                item[key] = null;
-              }
-            } else {
-              item[key] = parseScalar(value);
-            }
-            if (next < lines.length && lines[next].indent > indent) {
-              const itemIndent = lines[next].indent;
-              while (next < lines.length && lines[next].indent === itemIndent && !lines[next].text.startsWith("- ")) {
-                const [k, v, after] = parseMappingItem(lines, next, itemIndent);
-                if (k === null) break;
-                item[k] = v;
-                next = after;
-              }
-            }
-          } else {
-            item = parseScalar(rest);
-          }
-        }
-        arr.push(item);
-        pos = next;
-      }
-      return [arr, pos];
-    }
-    function parseBlock(lines, pos, indent) {
-      if (pos >= lines.length) return [{}, pos];
-      if (lines[pos].text.startsWith("- ")) {
-        return parseSequence(lines, pos, indent);
-      }
-      const obj = {};
-      while (pos < lines.length && lines[pos].indent === indent && !lines[pos].text.startsWith("- ")) {
-        const [key, value, next] = parseMappingItem(lines, pos, indent);
-        if (key === null) break;
-        obj[key] = value;
-        pos = next;
-      }
-      return [obj, pos];
-    }
-    function parseFocusedYaml(text) {
-      const lines = text.split(/\r?\n/).map((raw) => ({ indent: raw.match(/^[ \t]*/)[0].length, text: raw.trim() })).filter((l) => l.text !== "" && !l.text.startsWith("#"));
-      const result = {};
-      let pos = 0;
-      while (pos < lines.length) {
-        const [key, value, next] = parseMappingItem(lines, pos, 0);
-        if (key === null) {
-          pos++;
-          continue;
-        }
-        result[key] = value;
-        pos = next;
-      }
-      return result;
-    }
-    function parseFrontmatter(text) {
-      const lines = text.split(/\r?\n/);
-      const open = lines.findIndex((l) => l.trim() === "---");
-      let close = -1;
-      for (let i = open + 1; i < lines.length; i++) {
-        if (lines[i].trim() === "---") {
-          close = i;
-          break;
-        }
-      }
-      if (open === -1 || close === -1) {
-        throw new Error("no YAML frontmatter (--- delimiters) found");
-      }
-      return lines.slice(open + 1, close).join("\n");
-    }
-    module2.exports = {
-      parseScalar,
-      parseMappingItem,
-      parseSequence,
-      parseBlock,
-      parseFocusedYaml,
-      parseFrontmatter
-    };
-  }
-});
-
-// scripts/lib/yaml-parser.js
-var require_yaml_parser = __commonJS({
-  "scripts/lib/yaml-parser.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var {
-      parseScalar,
-      parseMappingItem,
-      parseSequence,
-      parseBlock,
-      parseFocusedYaml,
-      parseFrontmatter
-    } = require_yaml_lite();
-    function parseManifest(text) {
-      const doc = parseFocusedYaml(parseFrontmatter(text));
-      const bootstrap = doc["agent-bootstrap"];
-      if (!bootstrap || typeof bootstrap !== "object") {
-        throw new Error("agent-bootstrap block not found in manifest");
-      }
-      if (!Array.isArray(bootstrap.skills)) {
-        throw new Error("agent-bootstrap.skills is not a list");
-      }
-      const blueprints = Array.isArray(bootstrap.blueprints) ? bootstrap.blueprints : [];
-      const workflows = Array.isArray(bootstrap.workflows) ? bootstrap.workflows : [];
-      const mcp = [];
-      if (Array.isArray(bootstrap.mcp)) mcp.push(...bootstrap.mcp);
-      for (const skill of bootstrap.skills) {
-        if (Array.isArray(skill.mcp)) mcp.push(...skill.mcp);
-      }
-      const seenMcpNames = /* @__PURE__ */ new Set();
-      const dedupedMcp = mcp.filter((server) => {
-        if (!server || !server.name || seenMcpNames.has(server.name)) return false;
-        seenMcpNames.add(server.name);
-        return true;
-      });
-      const consoleAssets = Array.isArray(bootstrap["console-assets"]) ? bootstrap["console-assets"] : [];
-      return {
-        version: bootstrap.version,
-        entrypoint: bootstrap.entrypoint,
-        skills: bootstrap.skills,
-        blueprints,
-        workflows,
-        mcp: dedupedMcp,
-        consoleAssets
-      };
-    }
-    module2.exports = {
-      parseScalar,
-      parseMappingItem,
-      parseSequence,
-      parseBlock,
-      parseFocusedYaml,
-      parseFrontmatter,
-      parseManifest
-    };
-  }
-});
-
-// scripts/lib/yaml-lite.js
-var require_yaml_lite2 = __commonJS({
-  "scripts/lib/yaml-lite.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    module2.exports = require_yaml_lite();
-  }
-});
-
-// scripts/lib/mcp-config-adapter.js
-var require_mcp_config_adapter = __commonJS({
-  "scripts/lib/mcp-config-adapter.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("fs");
-    var path2 = require("path");
-    var os = require("os");
-    var { saveJsonAtomic } = require_atomic_fs();
-    function readJsonClean(filePath) {
-      const content = fs.readFileSync(filePath, "utf-8").replace(/^\uFEFF/, "");
-      return JSON.parse(content);
-    }
-    function writeJsonClean(filePath, data, indent = 2) {
-      saveJsonAtomic(filePath, data, indent);
-    }
-    function writeTextClean(filePath, text) {
-      const dir = path2.dirname(filePath);
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = path2.join(
-        dir,
-        `.${path2.basename(filePath)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
-      );
-      try {
-        fs.writeFileSync(tmp, text, "utf-8");
-        fs.renameSync(tmp, filePath);
-      } catch (err) {
-        try {
-          if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
-        } catch (_) {
-        }
-        throw err;
-      }
-    }
-    function registerMcpForOpenCode({ configFile, serverName = "nn-mcp", bundlePath }) {
-      const dir = path2.dirname(configFile);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      let config = {};
-      if (fs.existsSync(configFile)) {
-        try {
-          config = readJsonClean(configFile);
-        } catch {
-          config = {};
-        }
-      }
-      if (!config || typeof config !== "object" || Array.isArray(config)) {
-        config = {};
-      }
-      if (!config.$schema) {
-        config.$schema = "https://opencode.ai/config.json";
-      }
-      if (!config.mcp || typeof config.mcp !== "object" || Array.isArray(config.mcp)) {
-        config.mcp = {};
-      }
-      const existing = config.mcp[serverName];
-      const targetCommand = ["node", bundlePath];
-      const targetCwd = path2.dirname(bundlePath);
-      if (existing && existing.type === "local" && existing.enabled === true && Array.isArray(existing.command) && existing.command.length === 2 && existing.command[0] === "node" && existing.command[1] === bundlePath && existing.cwd === targetCwd) {
-        return { agent: "opencode", file: configFile, updated: false };
-      }
-      config.mcp[serverName] = {
-        type: "local",
-        command: targetCommand,
-        cwd: targetCwd,
-        enabled: true
-      };
-      writeJsonClean(configFile, config);
-      return { agent: "opencode", file: configFile, updated: true };
-    }
-    function registerMcpServersFormat({ agent, configFile, serverName = "nn-mcp", bundlePath }) {
-      const dir = path2.dirname(configFile);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      let config = {};
-      if (fs.existsSync(configFile)) {
-        try {
-          config = readJsonClean(configFile);
-        } catch {
-          config = {};
-        }
-      }
-      if (!config || typeof config !== "object" || Array.isArray(config)) {
-        config = {};
-      }
-      if (!config.mcpServers || typeof config.mcpServers !== "object" || Array.isArray(config.mcpServers)) {
-        config.mcpServers = {};
-      }
-      const targetCwd = path2.dirname(bundlePath);
-      const existing = config.mcpServers[serverName];
-      if (existing && existing.command === "node" && Array.isArray(existing.args) && existing.args.length === 1 && existing.args[0] === bundlePath && existing.cwd === targetCwd) {
-        return { agent, file: configFile, updated: false };
-      }
-      config.mcpServers[serverName] = {
-        command: "node",
-        args: [bundlePath],
-        cwd: targetCwd
-      };
-      writeJsonClean(configFile, config);
-      return { agent, file: configFile, updated: true };
-    }
-    function registerMcpForClaude(options) {
-      const res = registerMcpServersFormat({ ...options, agent: "claude" });
-      return { agent: "claude", file: res.file, updated: res.updated };
-    }
-    function registerMcpForAntigravity(options) {
-      const serverName = options.serverName || "nn-mcp";
-      const bundlePath = options.bundlePath;
-      const homedir = options.homedir || os.homedir();
-      if (options.configFile) {
-        const res = registerMcpServersFormat({
-          agent: "antigravity",
-          configFile: options.configFile,
-          serverName,
-          bundlePath
-        });
-        return [{ agent: "antigravity", file: res.file, updated: res.updated }];
-      }
-      const geminiDir = path2.join(homedir, ".gemini");
-      const candidateFiles = [
-        path2.join(geminiDir, "antigravity", "mcp_config.json"),
-        path2.join(geminiDir, "config", "mcp_config.json")
-      ];
-      const results = [];
-      for (const file of candidateFiles) {
-        const res = registerMcpServersFormat({
-          agent: "antigravity",
-          configFile: file,
-          serverName,
-          bundlePath
-        });
-        results.push({ agent: "antigravity", file: res.file, updated: res.updated });
-      }
-      return results;
-    }
-    function updateHermesYaml(content, serverName = "nn-mcp", bundlePath) {
-      let lines = (content || "").replace(/\r\n/g, "\n").split("\n");
-      while (lines.length > 0 && lines[lines.length - 1].trim() === "") {
-        lines.pop();
-      }
-      let mcpStart = -1;
-      let mcpEnd = -1;
-      let curatorStart = -1;
-      let curatorEnd = -1;
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (/^[a-zA-Z0-9_]+:/.test(line)) {
-          if (mcpStart !== -1 && mcpEnd === -1) {
-            mcpEnd = i;
-          }
-          if (curatorStart !== -1 && curatorEnd === -1) {
-            curatorEnd = i;
-          }
-          if (/^mcp_servers:/.test(line)) {
-            mcpStart = i;
-          } else if (/^curator:/.test(line)) {
-            curatorStart = i;
-          }
-        }
-      }
-      if (mcpStart !== -1 && mcpEnd === -1) mcpEnd = lines.length;
-      if (curatorStart !== -1 && curatorEnd === -1) curatorEnd = lines.length;
-      let changed = false;
-      if (curatorStart === -1) {
-        lines.push("");
-        lines.push("curator:");
-        lines.push("  enabled: false");
-        changed = true;
-      } else {
-        const curatorLines = lines.slice(curatorStart, curatorEnd);
-        const hasEnabledFalse = curatorLines.some((l) => /^\s+enabled:\s*false\s*$/.test(l));
-        if (!hasEnabledFalse) {
-          let replaced = false;
-          for (let i = curatorStart + 1; i < curatorEnd; i++) {
-            if (/^\s+enabled:/.test(lines[i])) {
-              lines[i] = "  enabled: false";
-              replaced = true;
-              changed = true;
-              break;
-            }
-          }
-          if (!replaced) {
-            lines.splice(curatorStart + 1, 0, "  enabled: false");
-            changed = true;
-          }
-        }
-      }
-      if (changed) {
-        mcpStart = -1;
-        mcpEnd = -1;
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          if (/^[a-zA-Z0-9_]+:/.test(line)) {
-            if (mcpStart !== -1 && mcpEnd === -1) {
-              mcpEnd = i;
-            }
-            if (/^mcp_servers:/.test(line)) {
-              mcpStart = i;
-            }
-          }
-        }
-        if (mcpStart !== -1 && mcpEnd === -1) mcpEnd = lines.length;
-      }
-      const targetServerBlock = [
-        `  ${serverName}:`,
-        `    command: node`,
-        `    args:`,
-        `      - ${bundlePath}`,
-        `    enabled: true`
-      ];
-      if (mcpStart === -1) {
-        lines.push("");
-        lines.push("mcp_servers:");
-        lines.push(...targetServerBlock);
-        changed = true;
-      } else {
-        let parseServerProperties2 = function(serverLines) {
-          let command = null;
-          let args = [];
-          let enabled = true;
-          let inArgs = false;
-          for (const l of serverLines) {
-            const trimmed = l.trim();
-            if (!trimmed) continue;
-            if (trimmed.startsWith("command:")) {
-              inArgs = false;
-              command = trimmed.replace("command:", "").trim().replace(/^['"]|['"]$/g, "");
-            } else if (trimmed.startsWith("args:")) {
-              inArgs = true;
-            } else if (inArgs && trimmed.startsWith("-")) {
-              args.push(
-                trimmed.slice(1).trim().replace(/^['"]|['"]$/g, "")
-              );
-            } else if (trimmed.startsWith("enabled:")) {
-              inArgs = false;
-              enabled = trimmed.replace("enabled:", "").trim() === "true";
-            } else if (!trimmed.startsWith("-")) {
-              inArgs = false;
-            }
-          }
-          return { command, args, enabled };
-        };
-        var parseServerProperties = parseServerProperties2;
-        const mcpLines = lines.slice(mcpStart + 1, mcpEnd);
-        const servers = [];
-        let currentServer = null;
-        for (let i = 0; i < mcpLines.length; i++) {
-          const line = mcpLines[i];
-          const match = /^ {2}([a-zA-Z0-9_-]+):/.exec(line);
-          if (match) {
-            if (currentServer) {
-              currentServer.end = i;
-              currentServer.lines = mcpLines.slice(currentServer.start, currentServer.end);
-              servers.push(currentServer);
-            }
-            currentServer = { name: match[1], start: i, end: -1, lines: [] };
-          }
-        }
-        if (currentServer) {
-          currentServer.end = mcpLines.length;
-          currentServer.lines = mcpLines.slice(currentServer.start, currentServer.end);
-          servers.push(currentServer);
-        }
-        const existing = servers.find((s) => s.name === serverName);
-        let targetUpToDate = false;
-        if (existing) {
-          const parsed = parseServerProperties2(existing.lines);
-          if (parsed.command === "node" && parsed.enabled === true && parsed.args.length === 1 && path2.resolve(parsed.args[0]).toLowerCase() === path2.resolve(bundlePath).toLowerCase()) {
-            targetUpToDate = true;
-          }
-        }
-        if (!targetUpToDate || changed) {
-          const newMcpLines = ["mcp_servers:"];
-          let serverAdded = false;
-          for (const s of servers) {
-            if (s.name === serverName) {
-              newMcpLines.push(...targetServerBlock);
-              serverAdded = true;
-            } else {
-              newMcpLines.push(...s.lines);
-            }
-          }
-          if (!serverAdded) {
-            newMcpLines.push(...targetServerBlock);
-          }
-          lines.splice(mcpStart, mcpEnd - mcpStart, ...newMcpLines);
-          changed = true;
-        }
-      }
-      const newContent = lines.join("\n") + "\n";
-      return { newContent, updated: changed };
-    }
-    function registerMcpForHermes(options) {
-      const homedir = options.homedir || os.homedir();
-      const configFile = options.configFile || path2.join(homedir, ".hermes", "config.yaml");
-      const serverName = options.serverName || "nn-mcp";
-      const bundlePath = options.bundlePath;
-      const dir = path2.dirname(configFile);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      let content = "";
-      if (fs.existsSync(configFile)) {
-        try {
-          content = fs.readFileSync(configFile, "utf-8").replace(/^\uFEFF/, "");
-        } catch {
-          content = "";
-        }
-      }
-      const { newContent, updated } = updateHermesYaml(content, serverName, bundlePath);
-      if (updated) {
-        writeTextClean(configFile, newContent);
-      }
-      return { agent: "hermes", file: configFile, updated };
-    }
-    function registerMcpAuto({
-      bundlePath,
-      serverName = "nn-mcp",
-      homedir = os.homedir(),
-      targetAgent = "auto"
-    }) {
-      const results = [];
-      const normalizedAgent = (targetAgent || "auto").toLowerCase();
-      const opencodeDir = path2.join(homedir, ".config", "opencode");
-      const opencodeJson = path2.join(opencodeDir, "opencode.json");
-      const opencodeJsonc = path2.join(opencodeDir, "opencode.jsonc");
-      const claudeJson = path2.join(homedir, ".claude.json");
-      const geminiDir = path2.join(homedir, ".gemini");
-      const hermesDir = path2.join(homedir, ".hermes");
-      const hermesYaml = path2.join(hermesDir, "config.yaml");
-      if (normalizedAgent === "opencode") {
-        const targetFile = fs.existsSync(opencodeJsonc) && !fs.existsSync(opencodeJson) ? opencodeJsonc : opencodeJson;
-        results.push(registerMcpForOpenCode({ configFile: targetFile, serverName, bundlePath }));
-        return results;
-      }
-      if (normalizedAgent === "claude") {
-        results.push(registerMcpForClaude({ configFile: claudeJson, serverName, bundlePath }));
-        return results;
-      }
-      if (normalizedAgent === "antigravity") {
-        results.push(...registerMcpForAntigravity({ homedir, serverName, bundlePath }));
-        return results;
-      }
-      if (normalizedAgent === "hermes") {
-        results.push(registerMcpForHermes({ configFile: hermesYaml, serverName, bundlePath, homedir }));
-        return results;
-      }
-      if (normalizedAgent === "all") {
-        const targetFile = fs.existsSync(opencodeJsonc) && !fs.existsSync(opencodeJson) ? opencodeJsonc : opencodeJson;
-        results.push(registerMcpForOpenCode({ configFile: targetFile, serverName, bundlePath }));
-        results.push(registerMcpForClaude({ configFile: claudeJson, serverName, bundlePath }));
-        results.push(...registerMcpForAntigravity({ homedir, serverName, bundlePath }));
-        results.push(registerMcpForHermes({ configFile: hermesYaml, serverName, bundlePath, homedir }));
-        return results;
-      }
-      let matchedAny = false;
-      if (fs.existsSync(opencodeDir) || process.env.OPENCODE_SESSION_ID || process.env.OPENCODE_RUN_ID) {
-        const targetFile = fs.existsSync(opencodeJsonc) && !fs.existsSync(opencodeJson) ? opencodeJsonc : opencodeJson;
-        results.push(registerMcpForOpenCode({ configFile: targetFile, serverName, bundlePath }));
-        matchedAny = true;
-      }
-      if (fs.existsSync(claudeJson) || fs.existsSync(path2.join(homedir, ".claude")) || process.env.CLAUDE_CODE || process.env.CLAUDE_PROJECT_DIR) {
-        results.push(registerMcpForClaude({ configFile: claudeJson, serverName, bundlePath }));
-        matchedAny = true;
-      }
-      if (fs.existsSync(geminiDir) || process.env.ANTIGRAVITY || process.env.GEMINI_CLI) {
-        results.push(...registerMcpForAntigravity({ homedir, serverName, bundlePath }));
-        matchedAny = true;
-      }
-      if (fs.existsSync(hermesDir) || fs.existsSync(hermesYaml) || process.env.HERMES || process.env.HERMES_HOME) {
-        results.push(registerMcpForHermes({ configFile: hermesYaml, serverName, bundlePath, homedir }));
-        matchedAny = true;
-      }
-      if (!matchedAny) {
-        results.push(registerMcpForOpenCode({ configFile: opencodeJson, serverName, bundlePath }));
-      }
-      return results;
-    }
-    module2.exports = {
-      readJsonClean,
-      writeJsonClean,
-      writeTextClean,
-      registerMcpForOpenCode,
-      registerMcpForClaude,
-      registerMcpForAntigravity,
-      registerMcpForHermes,
-      registerMcpAuto,
-      updateHermesYaml
-    };
-  }
-});
-
-// scripts/lib/blueprint-channels.js
-var require_blueprint_channels = __commonJS({
-  "scripts/lib/blueprint-channels.js"(exports2, module2) {
-    "use strict";
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("fs");
-    var os = require("os");
-    var path2 = require("path");
-    var { resolvePublished } = require_blueprint_provenance();
-    var { fetchString, downloadFile } = require_github_client();
-    var CHANNELS_FILE = "channels.json";
-    function defaultChannelsFile(home = os.homedir()) {
-      return path2.join(home, ".agents", CHANNELS_FILE);
-    }
-    var DEFAULT_CHANNELS = [
-      {
-        name: "official",
-        distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts"
-      },
-      {
-        name: "blueprints",
-        distribution_url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive_blueprints/main"
-      }
-    ];
-    var FORBIDDEN_CHANNEL_KEYS = ["version", "versions", "latest", "tag", "release_tag", "adopted"];
-    var CHANNEL_OPTIONAL_KEYS = ["third_party"];
-    var CHANNEL_URL_HELP = "a channel distribution_url must be a base address <origin>/<owner>/<repo>/<ref>, e.g. https://raw.githubusercontent.com/owner/repo/main/iNNfo/specs/bluepriNNts or https://raw.githubusercontent.com/owner/repo/main; a unit is resolved at <base>/<name>";
-    function parseChannelEntry(entry, index, source = CHANNELS_FILE) {
-      const where = `channels[${index}]`;
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-        throw new Error(`${source}: ${where} must be an object with name and distribution_url`);
-      }
-      const raw = (
-        /** @type {Record<string, unknown>} */
-        entry
-      );
-      const forbidden = FORBIDDEN_CHANNEL_KEYS.filter((key) => raw[key] !== void 0);
-      if (forbidden.length > 0) {
-        throw new Error(
-          `${source}: ${where} ("${typeof raw.name === "string" && raw.name ? raw.name : "unnamed"}") carries ${forbidden.join(", ")}. A channel never restates versions (D4): it is { name, distribution_url } and nothing else. The version belongs to the unit's own blueprint.json.`
-        );
-      }
-      const allowed = ["name", "distribution_url", ...CHANNEL_OPTIONAL_KEYS];
-      const unknown = Object.keys(raw).filter((key) => !allowed.includes(key));
-      if (unknown.length > 0) {
-        throw new Error(
-          `${source}: ${where} carries unknown field(s) ${unknown.join(", ")}. A channel entry is { name, distribution_url${CHANNEL_OPTIONAL_KEYS.map((k) => `, ${k}?`).join("")} } and nothing else.`
-        );
-      }
-      if (raw.third_party !== void 0 && typeof raw.third_party !== "boolean") {
-        throw new Error(
-          `${source}: ${where} ("${typeof raw.name === "string" && raw.name ? raw.name : "unnamed"}") third_party must be a boolean, got ${JSON.stringify(raw.third_party)}.`
-        );
-      }
-      const name = typeof raw.name === "string" ? raw.name.trim() : "";
-      if (!name) {
-        throw new Error(`${source}: ${where} needs a non-empty name`);
-      }
-      const url = typeof raw.distribution_url === "string" ? raw.distribution_url.trim() : "";
-      if (!url) {
-        throw new Error(`${source}: ${where} ("${name}") needs a non-empty distribution_url`);
-      }
-      const segments = (() => {
-        try {
-          return new URL(url).pathname.split("/").filter(Boolean);
-        } catch (_) {
-          return [];
-        }
-      })();
-      if (segments.length < 3) {
-        throw new Error(
-          `${source}: ${where} ("${name}") distribution_url is unusable \u2014 ${CHANNEL_URL_HELP}`
-        );
-      }
-      const channel = { name, distribution_url: url };
-      if (raw.third_party === true) channel.third_party = true;
-      if (raw.third_party === false) channel.third_party = false;
-      return channel;
-    }
-    function parseChannels(raw, source = CHANNELS_FILE) {
-      const doc = raw;
-      const list = Array.isArray(doc) ? doc : doc && Array.isArray(doc.channels) ? doc.channels : null;
-      if (!list) {
-        throw new Error(
-          `${source}: expected { "channels": [ { "name": "...", "distribution_url": "..." } ] }`
-        );
-      }
-      if (list.length === 0) {
-        throw new Error(`${source}: declares no channels, so nothing can be resolved by name`);
-      }
-      const channels = list.map((entry, index) => parseChannelEntry(entry, index, source));
-      const seen = /* @__PURE__ */ new Set();
-      for (const channel of channels) {
-        const key = channel.name.toLowerCase();
-        if (seen.has(key)) {
-          throw new Error(`${source}: duplicate channel name ${JSON.stringify(channel.name)}`);
-        }
-        seen.add(key);
-      }
-      return { channels };
-    }
-    function unitDistributionUrl(channel, name) {
-      return `${String(channel.distribution_url).replace(/\/+$/, "")}/${String(name).trim()}`;
-    }
-    async function loadChannels(options = {}) {
-      const env = options.env || process.env;
-      const deps = { fetchString: options.deps && options.deps.fetchString || fetchString };
-      const homeFile = defaultChannelsFile(options.home);
-      const explicit = options.override || env.COGNNITIVE_CHANNELS;
-      const candidate = explicit || options.file || (fs.existsSync(homeFile) ? homeFile : null);
-      if (!candidate) {
-        return { channels: DEFAULT_CHANNELS.map((c) => ({ ...c })), source: "built-in defaults" };
-      }
-      const isUrl = /^https?:\/\//i.test(candidate);
-      let text;
-      if (isUrl) {
-        text = await deps.fetchString(candidate);
-      } else {
-        if (!fs.existsSync(candidate)) {
-          throw new Error(`channels file not found: ${candidate}`);
-        }
-        text = fs.readFileSync(candidate, "utf-8");
-      }
-      let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch (err) {
-        throw new Error(`${candidate}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-      return { ...parseChannels(parsed, candidate), source: candidate };
-    }
-    async function resolveBlueprintInChannels(request, deps = {}) {
-      const resolvedDeps = {
-        fetchString: deps.fetchString || fetchString,
-        downloadFile: deps.downloadFile || downloadFile
-      };
-      const name = String(request.name || "").trim();
-      if (!name) throw new Error("resolveBlueprintInChannels: a blueprint name is required");
-      const consentThirdParty = request.consentThirdParty === true;
-      const tried = [];
-      for (const channel of request.channels || []) {
-        const thirdParty = channel.third_party === true;
-        if (thirdParty && !consentThirdParty) {
-          tried.push({
-            channel: channel.name,
-            reason: "is a third-party channel and no explicit consent was given (install with --third-party), so nothing was fetched from it"
-          });
-          continue;
-        }
-        const distributionUrl = unitDistributionUrl(channel, name);
-        const published = await resolvePublished({ distributionUrl, name }, resolvedDeps);
-        if (published.ok && published.entry) {
-          return {
-            ok: true,
-            channel,
-            distribution_url: distributionUrl,
-            entry: published.entry,
-            // A digest hit carries the bytes it was verified against, so the installer installs
-            // exactly those and never downloads the archive a second time.
-            archive: published.archive || null,
-            archive_url: published.archiveUrl || null,
-            third_party: thirdParty,
-            verified: !thirdParty,
-            tried
-          };
-        }
-        tried.push({ channel: channel.name, reason: published.reason });
-      }
-      return {
-        ok: false,
-        channel: null,
-        distribution_url: null,
-        entry: null,
-        third_party: false,
-        verified: false,
-        tried
-      };
-    }
-    module2.exports = {
-      CHANNELS_FILE,
-      CHANNEL_URL_HELP,
-      DEFAULT_CHANNELS,
-      FORBIDDEN_CHANNEL_KEYS,
-      defaultChannelsFile,
-      loadChannels,
-      parseChannelEntry,
-      parseChannels,
-      resolveBlueprintInChannels,
-      unitDistributionUrl
-    };
-  }
-});
-
-// scripts/lib/node-engine-check.js
-var require_node_engine_check = __commonJS({
-  "scripts/lib/node-engine-check.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("node:fs");
-    var path2 = require("node:path");
-    function normalizeRange(range) {
-      return String(range).replace(/(\^|~|>=|<=|>|<|=)\s+(?=v?\d)/g, "$1");
-    }
-    function parseVersion(v) {
-      const m = String(v).trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
-      if (!m) return null;
-      return [
-        Number(m[1]),
-        m[2] !== void 0 ? Number(m[2]) : 0,
-        m[3] !== void 0 ? Number(m[3]) : 0
-      ];
-    }
-    function compareVersions(a, b) {
-      for (let i = 0; i < 3; i++) {
-        if (a[i] !== b[i]) return a[i] - b[i];
-      }
-      return 0;
-    }
-    function satisfiesComparator(version, token) {
-      const trimmed = token.trim();
-      if (!trimmed) return true;
-      const m = trimmed.match(/^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
-      if (!m) return true;
-      const op = m[1] || "=";
-      const parts = [
-        Number(m[2]),
-        m[3] !== void 0 ? Number(m[3]) : 0,
-        m[4] !== void 0 ? Number(m[4]) : 0
-      ];
-      const cmp = compareVersions(version, parts);
-      switch (op) {
-        case ">=":
-          return cmp >= 0;
-        case ">":
-          return cmp > 0;
-        case "<=":
-          return cmp <= 0;
-        case "<":
-          return cmp < 0;
-        case "=":
-          return cmp === 0;
-        case "^": {
-          const upper = [parts[0] + 1, 0, 0];
-          return compareVersions(version, parts) >= 0 && compareVersions(version, upper) < 0;
-        }
-        case "~": {
-          const upper = [parts[0], parts[1] + 1, 0];
-          return compareVersions(version, parts) >= 0 && compareVersions(version, upper) < 0;
-        }
-        default:
-          return true;
-      }
-    }
-    function satisfiesComparatorSet(version, set) {
-      const tokens = set.trim().split(/\s+/).filter(Boolean);
-      if (tokens.length === 0) return true;
-      return tokens.every((t) => satisfiesComparator(version, t));
-    }
-    function satisfiesRange(versionStr, range) {
-      const version = parseVersion(versionStr);
-      if (!version) return false;
-      const orSets = normalizeRange(range).split("||");
-      return orSets.some((set) => satisfiesComparatorSet(version, set));
-    }
-    function isMajorOnly(versionStr) {
-      return /^v?\d+$/.test(String(versionStr).trim());
-    }
-    function comparatorBounds(token) {
-      const m = token.trim().match(/^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
-      if (!m) return { lower: null, upper: null };
-      const op = m[1] || "=";
-      const parts = [
-        Number(m[2]),
-        m[3] !== void 0 ? Number(m[3]) : 0,
-        m[4] !== void 0 ? Number(m[4]) : 0
-      ];
-      switch (op) {
-        case "^":
-          return { lower: parts, upper: [parts[0] + 1, 0, 0] };
-        case "~":
-          return { lower: parts, upper: [parts[0], parts[1] + 1, 0] };
-        case ">=":
-        case ">":
-          return { lower: parts, upper: null };
-        case "<=":
-        case "<":
-          return { lower: null, upper: parts };
-        case "=":
-        default:
-          return { lower: parts, upper: parts };
-      }
-    }
-    function setBounds(set) {
-      let lower = null;
-      let upper = null;
-      for (const token of set.trim().split(/\s+/).filter(Boolean)) {
-        const b = comparatorBounds(token);
-        if (b.lower && (lower === null || compareVersions(b.lower, lower) > 0)) lower = b.lower;
-        if (b.upper && (upper === null || compareVersions(b.upper, upper) < 0)) upper = b.upper;
-      }
-      return { lower, upper };
-    }
-    function rangeOverlapsMajor(range, major) {
-      const majorLower = [major, 0, 0];
-      const majorUpper = [major + 1, 0, 0];
-      return normalizeRange(range).split("||").some((set) => {
-        const { lower, upper } = setBounds(set);
-        const overlapsBelow = upper === null || compareVersions(upper, majorLower) > 0;
-        const overlapsAbove = lower === null || compareVersions(lower, majorUpper) < 0;
-        return overlapsBelow && overlapsAbove;
-      });
-    }
-    function ciVersionSatisfiesRange(ciVersion, range) {
-      if (isMajorOnly(ciVersion)) {
-        const version = parseVersion(ciVersion);
-        return version ? rangeOverlapsMajor(range, version[0]) : false;
-      }
-      return satisfiesRange(ciVersion, range);
-    }
-    function extractCiNodeVersions(ciYamlText) {
-      const versions = [];
-      const re = /node-version:\s*['"]?([^\s'"]+)['"]?/g;
-      let m;
-      while (m = re.exec(ciYamlText)) {
-        versions.push(m[1]);
-      }
-      return versions;
-    }
-    function readEngineNode(pkgJsonPath) {
-      try {
-        const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
-        const engineNode = pkg.engines && pkg.engines.node;
-        if (!engineNode) return null;
-        return { name: pkg.name || path2.basename(path2.dirname(pkgJsonPath)), engineNode };
-      } catch {
-        return null;
-      }
-    }
-    function listInstalledPackages(nodeModulesDir) {
-      if (!fs.existsSync(nodeModulesDir)) return null;
-      let entries;
-      try {
-        entries = fs.readdirSync(nodeModulesDir, { withFileTypes: true });
-      } catch {
-        return null;
-      }
-      const results = [];
-      for (const entry of entries) {
-        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-        if (entry.name.startsWith("@")) {
-          const scopeDir = path2.join(nodeModulesDir, entry.name);
-          let subEntries;
-          try {
-            subEntries = fs.readdirSync(scopeDir, { withFileTypes: true });
-          } catch {
-            continue;
-          }
-          for (const sub of subEntries) {
-            if (!sub.isDirectory()) continue;
-            const info = readEngineNode(path2.join(scopeDir, sub.name, "package.json"));
-            if (info) results.push(info);
-          }
-        } else {
-          const info = readEngineNode(path2.join(nodeModulesDir, entry.name, "package.json"));
-          if (info) results.push(info);
-        }
-      }
-      return results;
-    }
-    function expandWorkspaces(repoRoot, patterns) {
-      const dirs = [];
-      for (const pattern of patterns || []) {
-        if (pattern.endsWith("/*")) {
-          const base = path2.join(repoRoot, ...pattern.slice(0, -2).split("/"));
-          if (!fs.existsSync(base)) continue;
-          let entries;
-          try {
-            entries = fs.readdirSync(base, { withFileTypes: true });
-          } catch {
-            continue;
-          }
-          for (const entry of entries) {
-            if (entry.isDirectory()) dirs.push(path2.join(base, entry.name));
-          }
-        } else {
-          dirs.push(path2.join(repoRoot, ...pattern.split("/")));
-        }
-      }
-      return dirs;
-    }
-    function checkNodeEngines(repoRoot = process.cwd()) {
-      const warnings = [];
-      const errors = [];
-      const ciPath = path2.join(repoRoot, ".github", "workflows", "ci.yml");
-      if (!fs.existsSync(ciPath)) {
-        warnings.push(`CI workflow not found at ${ciPath}; skipping node-engine check.`);
-        return { ok: true, errors, warnings };
-      }
-      const ciText = fs.readFileSync(ciPath, "utf8");
-      const ciVersionsRaw = extractCiNodeVersions(ciText);
-      if (ciVersionsRaw.length === 0) {
-        warnings.push(`No "node-version:" entries found in ${ciPath}; skipping node-engine check.`);
-        return { ok: true, errors, warnings };
-      }
-      const uniqueCiVersions = [...new Set(ciVersionsRaw)];
-      if (uniqueCiVersions.length > 1) {
-        warnings.push(
-          `CI "node-version:" values disagree with each other: ${uniqueCiVersions.join(", ")}`
-        );
-      }
-      let pkgJson;
-      try {
-        pkgJson = JSON.parse(fs.readFileSync(path2.join(repoRoot, "package.json"), "utf8"));
-      } catch (e) {
-        errors.push(`Could not read root package.json: ${e.message}`);
-        return { ok: false, errors, warnings };
-      }
-      const workspaceDirs = expandWorkspaces(repoRoot, pkgJson.workspaces);
-      const scanDirs = [repoRoot, ...workspaceDirs];
-      for (const dir of scanDirs) {
-        const label = path2.relative(repoRoot, dir) || ".";
-        const nodeModulesDir = path2.join(dir, "node_modules");
-        const pkgs = listInstalledPackages(nodeModulesDir);
-        if (pkgs === null) {
-          warnings.push(`node_modules not found under ${label}; skipping (not installed).`);
-          continue;
-        }
-        for (const pkg of pkgs) {
-          for (const ciVersion of uniqueCiVersions) {
-            if (!ciVersionSatisfiesRange(ciVersion, pkg.engineNode)) {
-              errors.push(
-                `${pkg.name} (under ${label}) declares engines.node "${pkg.engineNode}", which excludes CI-pinned Node ${ciVersion}.`
-              );
-            }
-          }
-        }
-      }
-      return { ok: errors.length === 0, errors, warnings };
-    }
-    module2.exports = { checkNodeEngines, satisfiesRange };
-  }
-});
-
-// scripts/lib/blueprint-dependencies.js
-var require_blueprint_dependencies = __commonJS({
-  "scripts/lib/blueprint-dependencies.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var RANGE_RE = /^([\^~]?)(V_(\d+)-(\d+)-(\d+))$/;
-    function parseVersion(value) {
-      const match = RANGE_RE.exec(String(value));
-      if (!match) return null;
-      return {
-        version: match[2],
-        major: Number(match[3]),
-        minor: Number(match[4]),
-        patch: Number(match[5])
-      };
-    }
-    function parseRange(value) {
-      const match = RANGE_RE.exec(String(value));
-      if (!match) return null;
-      return {
-        operator: (
-          /** @type {'' | '^' | '~'} */
-          match[1]
-        ),
-        floor: {
-          version: match[2],
-          major: Number(match[3]),
-          minor: Number(match[4]),
-          patch: Number(match[5])
-        }
-      };
-    }
-    function satisfiesRange(installedVersion, range) {
-      const installed = parseVersion(installedVersion);
-      const parsed = parseRange(range);
-      if (!installed || !parsed) return false;
-      const { operator, floor } = parsed;
-      if (installed.major !== floor.major) return false;
-      if (operator === "") {
-        return installed.minor === floor.minor && installed.patch === floor.patch;
-      }
-      if (operator === "^") {
-        if (installed.minor > floor.minor) return true;
-        if (installed.minor < floor.minor) return false;
-        return installed.patch >= floor.patch;
-      }
-      return installed.minor === floor.minor && installed.patch >= floor.patch;
-    }
-    function declaredDependencies(manifest) {
-      const raw = manifest && manifest.dependencies;
-      if (!Array.isArray(raw)) return [];
-      return raw.filter((entry) => entry && typeof entry === "object").map((entry) => ({ name: String(entry.name || ""), version: String(entry.version || "") })).filter((entry) => entry.name !== "");
-    }
-    function planDependencyInstall({ manifest, lock }) {
-      const declared = declaredDependencies(manifest);
-      const recorded = lock && lock.blueprints || {};
-      const steps = declared.map((dependency) => {
-        const entry = recorded[dependency.name];
-        const installedVersion = entry && typeof entry === "object" && typeof entry.version === "string" ? entry.version : null;
-        if (!installedVersion) {
-          return { ...dependency, status: "missing", installedVersion: null };
-        }
-        const ok = satisfiesRange(installedVersion, dependency.version);
-        return { ...dependency, status: ok ? "present" : "unsatisfied", installedVersion };
-      });
-      return { steps };
-    }
-    function findDependencyCycle(rootName, depsOf) {
-      const seen = /* @__PURE__ */ new Set();
-      const path2 = [];
-      const walk = (name) => {
-        const at = path2.indexOf(name);
-        if (at !== -1) return [...path2.slice(at), name];
-        if (seen.has(name)) return null;
-        path2.push(name);
-        for (const dependency of depsOf(name)) {
-          const cycle = walk(dependency.name);
-          if (cycle) return cycle;
-        }
-        path2.pop();
-        seen.add(name);
-        return null;
-      };
-      return walk(rootName);
-    }
-    module2.exports = {
-      parseVersion,
-      parseRange,
-      satisfiesRange,
-      declaredDependencies,
-      planDependencyInstall,
-      findDependencyCycle
-    };
-  }
-});
-
-// scripts/lib/engine-facts.js
-var require_engine_facts = __commonJS({
-  "scripts/lib/engine-facts.js"(exports2, module2) {
-    "use strict";
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("fs");
-    var path2 = require("path");
-    var FORMAT_SPEC_RE = /^iNNfo_(V_(\d+)-(\d+)-(\d+))_NN\.md$/;
-    function readEngineFacts(repoRoot) {
-      const corePkgPath = path2.join(repoRoot, "iNNfo", "packages", "nn-core", "package.json");
-      if (!fs.existsSync(corePkgPath)) {
-        throw new Error(`engine facts: missing ${corePkgPath}`);
-      }
-      const engineVersion = JSON.parse(fs.readFileSync(corePkgPath, "utf-8")).version;
-      if (!engineVersion) throw new Error(`engine facts: no version in ${corePkgPath}`);
-      const specsDir = path2.join(repoRoot, "iNNfo", "specs");
-      if (!fs.existsSync(specsDir)) throw new Error(`engine facts: missing ${specsDir}`);
-      const formatVersions = fs.readdirSync(specsDir).map((f) => FORMAT_SPEC_RE.exec(f)).filter(Boolean).sort(
-        (a, b) => Number(a[2]) - Number(b[2]) || Number(a[3]) - Number(b[3]) || Number(a[4]) - Number(b[4])
-      ).map((m) => m[1]);
-      if (formatVersions.length === 0) {
-        throw new Error(`engine facts: no iNNfo_V_*_NN.md format specs in ${specsDir}`);
-      }
-      return { engineVersion, formatVersions };
-    }
-    function engineFacts() {
-      if (typeof define_NN_ENGINE_FACTS_default !== "undefined") return define_NN_ENGINE_FACTS_default;
-      return readEngineFacts(path2.resolve(__dirname, "..", ".."));
-    }
-    module2.exports = { readEngineFacts, engineFacts };
-  }
-});
-
-// scripts/lib/skills-commands.js
-var require_skills_commands = __commonJS({
-  "scripts/lib/skills-commands.js"(exports2, module2) {
-    init_define_NN_ENGINE_FACTS();
-    var fs = require("fs");
-    var os = require("os");
-    var path2 = require("path");
-    var http = require("http");
-    var https = require("https");
-    var { spawnSync } = require("child_process");
-    var readline = require("readline");
-    var {
-      saveJsonAtomic,
-      copyDirAtomic,
-      replaceDirAtomic,
-      extractTarball,
-      copyDirRecursive,
-      mirrorDir
-    } = require_atomic_fs();
-    var {
-      isProjectableName,
-      classifyProjection,
-      hashTree
-    } = require_projection();
-    var { skillTreeDigest } = require_skill_tree_digest();
-    var {
-      installBlueprintFromFile,
-      installBlueprintFromUrl,
-      URL_INSTALL_NOTICE
-    } = require_blueprint_file_install();
-    var { generateBlueprint, publishBlueprint, forkBlueprint } = require_blueprint_publish();
-    var { hashSkillDir, diffSkillDir } = require_skill_content_hash2();
-    var { fetchString, fetchJson, downloadFile, resolveRef } = require_github_client();
-    var { parseManifest } = require_yaml_parser();
-    var { parseFocusedYaml, parseFrontmatter } = require_yaml_lite2();
-    var { registerMcpAuto } = require_mcp_config_adapter();
-    var {
-      recordProvenance,
-      readProvenance,
-      readBlueprintManifest,
-      readLock,
-      digestTree,
-      localDrift,
-      localModificationRefusal,
-      deleteProvenance,
-      distributionUrlParts,
-      blueprintVerdict
-    } = require_blueprint_provenance();
-    var { loadChannels, resolveBlueprintInChannels } = require_blueprint_channels();
-    var { satisfiesRange } = require_node_engine_check();
-    var {
-      declaredDependencies,
-      planDependencyInstall,
-      findDependencyCycle,
-      satisfiesRange: satisfiesVersionRange
-    } = require_blueprint_dependencies();
-    var { engineFacts } = require_engine_facts();
-    function getEngineVersion() {
-      return engineFacts().engineVersion;
-    }
-    function assertBlueprintCompatibility(blueprintName, srcPath) {
-      let manifest = null;
-      let manifestPath = null;
-      if (fs.existsSync(srcPath)) {
-        manifestPath = fs.statSync(srcPath).isDirectory() ? path2.join(srcPath, "blueprint.json") : path2.join(path2.dirname(srcPath), "blueprint.json");
-        if (fs.existsSync(manifestPath)) {
-          try {
-            manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-          } catch (err) {
-            throw new Error(`malformed blueprint.json in blueprint '${blueprintName}': ${err.message}`);
-          }
-        }
-      }
-      let specContent = null;
-      if (fs.existsSync(srcPath)) {
-        const specPath = fs.statSync(srcPath).isDirectory() ? path2.join(srcPath, "spec_NN.md") : srcPath;
-        if (fs.existsSync(specPath) && !fs.statSync(specPath).isDirectory()) {
-          try {
-            specContent = fs.readFileSync(specPath, "utf-8");
-          } catch {
-          }
-        }
-      }
-      let fm = null;
-      if (specContent) {
-        try {
-          fm = parseFocusedYaml(parseFrontmatter(specContent));
-        } catch {
-        }
-      }
-      if (manifest && manifest.requires !== void 0) {
-        const requires = manifest.requires;
-        if (!requires || typeof requires !== "object" || typeof requires.engine !== "string" || !requires.engine.trim()) {
-          throw new Error(
-            `malformed requires in blueprint.json of blueprint '${blueprintName}': expected { "engine": "<range>" }, got ${JSON.stringify(requires)}.`
-          );
-        }
-        const engineRange = requires.engine.trim();
-        const currentEngine = getEngineVersion();
-        if (!satisfiesRange(currentEngine, engineRange)) {
-          throw new Error(
-            `refusing to install blueprint '${blueprintName}': incompatible engine. Blueprint requires engine '${engineRange}', but current engine is ${currentEngine}. Upgrade engine to install.`
-          );
-        }
-      }
-      const formatVersion = manifest?.format_version ?? fm?.format_version ?? fm?.spec_version;
-      if (formatVersion) {
-        const norm = String(formatVersion).trim();
-        const supported = engineFacts().formatVersions;
-        if (!supported.includes(norm)) {
-          throw new Error(
-            `refusing to install blueprint '${blueprintName}': unsupported format_version '${norm}'. Supported versions are: ${supported.join(", ")}.`
-          );
-        }
-      }
-    }
-    var DEFAULT_MANIFEST_URL = "https://cognnitive.com/use/manifest.md";
-    var FALLBACK_MANIFEST_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/docs/use/manifest.md";
-    var DEFAULT_SKILLS_DIR = path2.join(os.homedir(), ".agents", "skills");
-    var DEFAULT_BLUEPRINTS_DIR = path2.join(os.homedir(), ".agents", "bluepriNNts");
-    var DEFAULT_MCP_DIR = path2.join(os.homedir(), ".agents", "mcp");
-    var DEFAULT_CONSOLE_DIR = path2.join(os.homedir(), ".agents", "console");
-    var DEFAULT_STATE_FILE = path2.join(os.homedir(), ".agents", "bootstrap-state.json");
-    function getManifestUrl() {
-      return process.env.SM_MANIFEST_URL || DEFAULT_MANIFEST_URL;
-    }
-    async function fetchManifestString() {
-      const primaryUrl = getManifestUrl();
-      try {
-        return await fetchString(primaryUrl);
-      } catch (err) {
-        if (!process.env.SM_MANIFEST_URL && primaryUrl !== FALLBACK_MANIFEST_URL) {
-          try {
-            return await fetchString(FALLBACK_MANIFEST_URL);
-          } catch (fallbackErr) {
-            throw new Error(
-              `Failed to fetch manifest from ${primaryUrl} (${err.message}) and fallback ${FALLBACK_MANIFEST_URL} (${fallbackErr.message})`
-            );
-          }
-        }
-        throw err;
-      }
-    }
-    function requestFor(url) {
-      return url.startsWith("https:") ? https.request : http.request;
-    }
-    function emptyState() {
-      return {
-        manifest: getManifestUrl(),
-        skills: {},
-        blueprints: {},
-        mcp: {},
-        console: {},
-        projections: {},
-        cli: {}
-      };
-    }
-    function loadState(file) {
-      if (!fs.existsSync(file)) return emptyState();
-      const raw = fs.readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
-      let data;
-      try {
-        data = JSON.parse(raw);
-      } catch (err) {
-        const copy = `${file}.corrupt-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}`;
-        fs.copyFileSync(file, copy);
-        throw new Error(
-          `State file ${file} is not valid JSON (${err.message}). A copy was saved to ${copy}. Fix or delete the state file, then run the command again.`
-        );
-      }
-      return {
-        manifest: data.manifest || getManifestUrl(),
-        skills: data.skills || {},
-        blueprints: data.blueprints || {},
-        mcp: data.mcp || {},
-        console: data.console || {},
-        projections: data.projections || {},
-        cli: data.cli || {}
-      };
-    }
-    function saveState(file, state) {
-      saveJsonAtomic(file, state, 2);
-    }
-    function runTar(args, cwd) {
-      return spawnSync("tar", args, { cwd, encoding: "utf-8" });
-    }
-    function findRepoRoot(extractDir) {
-      const dirs = fs.readdirSync(extractDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
-      if (dirs.length !== 1) {
-        throw new Error(`unexpected tarball layout: expected one root directory, found ${dirs.length}`);
-      }
-      return path2.join(extractDir, dirs[0]);
-    }
-    var tarballCacheDir = null;
-    var tarballCache = /* @__PURE__ */ new Map();
-    function getTarballCacheDir() {
-      if (!tarballCacheDir) {
-        tarballCacheDir = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-tarballs-"));
-        const dir = tarballCacheDir;
-        process.once("exit", () => {
-          try {
-            fs.rmSync(dir, { recursive: true, force: true });
-          } catch (_) {
-          }
-        });
-      }
-      return tarballCacheDir;
-    }
-    function resetTarballCache() {
-      tarballCache.clear();
-      if (tarballCacheDir) {
-        try {
-          fs.rmSync(tarballCacheDir, { recursive: true, force: true });
-        } catch (_) {
-        }
-        tarballCacheDir = null;
-      }
-    }
-    async function fetchRepoCommitTarball(item) {
-      const key = `${item.repo}@${item.commit}`;
-      if (tarballCache.has(key)) return tarballCache.get(key);
-      const promise = (async () => {
-        const dir = getTarballCacheDir();
-        const safe = key.replace(/[^a-zA-Z0-9@._-]/g, "_");
-        const tarball = path2.join(dir, `${safe}.tar.gz`);
-        const url = `https://codeload.github.com/${item.repo}/tar.gz/${item.commit}`;
-        await downloadFile(url, tarball);
-        return tarball;
-      })();
-      tarballCache.set(key, promise);
-      promise.catch(() => tarballCache.delete(key));
-      return promise;
-    }
-    async function fetchCompareSummary(item, installedCommit) {
-      if (!installedCommit) return "(no installed commit recorded)";
-      try {
-        const url = `https://api.github.com/repos/${item.repo}/compare/${installedCommit}...${item.commit}`;
-        const data = await fetchJson(url);
-        const prefix = item.path + "/";
-        const files = (data.files || []).filter(
-          (f) => f.filename && (f.filename.startsWith(prefix) || f.filename === item.path)
-        );
-        if (files.length === 0) return `0 files changed under ${item.path}`;
-        const first = files.slice(0, 3).map((f) => f.filename);
-        const more = files.length > 3 ? ` (+${files.length - 3} more)` : "";
-        return `${files.length} files changed: ${first.join(", ")}${more}`;
-      } catch (err) {
-        return "(diff preview unavailable)";
-      }
-    }
-    function ensureSkillNodeModules(skillDir) {
-      if (process.env.SM_SKIP_NPM_INSTALL === "1") return;
-      const pkgPath = path2.join(skillDir, "package.json");
-      if (!fs.existsSync(pkgPath)) return;
-      let pkg;
-      try {
-        pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-      } catch (_) {
-        return;
-      }
-      const deps = Object.keys(pkg.dependencies || {});
-      const nodeModulesDir = path2.join(skillDir, "node_modules");
-      const needsInstall = deps.length > 0 && (!fs.existsSync(nodeModulesDir) || deps.some((d) => !fs.existsSync(path2.join(nodeModulesDir, d))));
-      if (!needsInstall) return;
-      try {
-        spawnSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], {
-          cwd: skillDir,
-          encoding: "utf-8",
-          stdio: ["ignore", "pipe", "pipe"],
-          windowsHide: true,
-          shell: true,
-          timeout: 6e4,
-          env: { ...process.env, CI: "1" }
-        });
-      } catch (_) {
-      }
-    }
-    async function installSkillAtCommit(skill, skillsDir, state) {
-      const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-skills-"));
-      try {
-        const tarball = await fetchRepoCommitTarball(skill);
-        const extractDir = path2.join(tmpRoot, "x");
-        extractTarball(tarball, extractDir);
-        const repoRoot = findRepoRoot(extractDir);
-        const src = path2.join(repoRoot, skill.path);
-        if (!fs.existsSync(src)) {
-          throw new Error(`path ${skill.path} not found in ${skill.repo} at ${skill.commit}`);
-        }
-        if (skill.sha256) {
-          const actual = skillTreeDigest(src);
-          if (actual !== String(skill.sha256)) {
-            throw new Error(
-              `integrity mismatch for ${skill.name}: expected sha256 ${skill.sha256}, got ${actual}`
-            );
-          }
-        }
-        const dest = path2.join(skillsDir, skill.name);
-        fs.mkdirSync(skillsDir, { recursive: true });
-        const existingNodeModules = path2.join(dest, "node_modules");
-        const tempNodeModules = path2.join(tmpRoot, "saved_node_modules");
-        let hasExistingNodeModules = false;
-        if (fs.existsSync(existingNodeModules)) {
-          try {
-            fs.renameSync(existingNodeModules, tempNodeModules);
-            hasExistingNodeModules = true;
-          } catch (_) {
-          }
-        }
-        if (fs.existsSync(dest)) {
-          replaceDirAtomic(src, dest);
-        } else {
-          copyDirAtomic(src, dest);
-        }
-        if (hasExistingNodeModules && !fs.existsSync(path2.join(dest, "node_modules"))) {
-          try {
-            fs.renameSync(tempNodeModules, path2.join(dest, "node_modules"));
-          } catch (_) {
-          }
-        }
-        ensureSkillNodeModules(dest);
-        state.skills[skill.name] = {
-          commit: skill.commit,
-          version: skill.version,
-          updated_at: (/* @__PURE__ */ new Date()).toISOString(),
-          files: hashSkillDir(dest)
-        };
-      } finally {
-        fs.rmSync(tmpRoot, { recursive: true, force: true });
-      }
-    }
-    function readDependsOn(skillText) {
-      try {
-        const fm = parseFocusedYaml(parseFrontmatter(skillText));
-        return fm.depends_on || null;
-      } catch (_) {
-        return null;
-      }
-    }
-    var DEPENDS_ON_KEYS = /* @__PURE__ */ new Set(["cli", "env", "binaries", "node", "optional_mcp"]);
-    function validateDependsOn(dependsOn, pkg) {
-      const errors = [];
-      if (dependsOn == null) return errors;
-      if (typeof dependsOn !== "object" || Array.isArray(dependsOn))
-        return ["depends_on must be a mapping"];
-      for (const key of Object.keys(dependsOn)) {
-        if (!DEPENDS_ON_KEYS.has(key)) errors.push(`unknown depends_on key: ${key}`);
-      }
-      const deps = pkg && pkg.dependencies || {};
-      for (const entry of dependsOn.cli || []) {
-        if (!entry || !entry.name) {
-          errors.push("cli entry missing name");
-          continue;
-        }
-        if (Object.prototype.hasOwnProperty.call(entry, "version")) {
-          errors.push(`cli '${entry.name}': version belongs in package.json only`);
-        }
-        const pinned = deps[entry.name];
-        if (pinned === void 0) {
-          errors.push(`cli '${entry.name}' is not in package.json dependencies`);
-        } else if (!/^\d+\.\d+\.\d+([-+].*)?$/.test(String(pinned))) {
-          errors.push(`cli '${entry.name}' must be pinned exactly in package.json (got '${pinned}')`);
-        }
-      }
-      return errors;
-    }
-    function recordCliDeliveredSkills(dependsOn, skillDir, skillName, state) {
-      const cliEntries = dependsOn && dependsOn.cli || [];
-      const timeoutMs = Number(process.env.SM_CLI_SKILLS_TIMEOUT_MS) || 15e3;
-      for (const item of cliEntries) {
-        if (!item || !item.name || !item.agent_skills) continue;
-        const binPosix = path2.join(skillDir, "node_modules", ".bin", item.name);
-        const binWin = `${binPosix}.cmd`;
-        const runOpts = {
-          cwd: skillDir,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-          windowsHide: true,
-          shell: false,
-          timeout: timeoutMs,
-          killSignal: "SIGTERM",
-          env: {
-            ...process.env,
-            CI: "1",
-            NONINTERACTIVE: "1",
-            npm_config_yes: "true"
-          }
-        };
-        if (process.platform === "win32" && fs.existsSync(binWin)) {
-          try {
-            spawnSync(
-              process.env.ComSpec || "cmd.exe",
-              ["/d", "/c", binWin, "skills", "update"],
-              runOpts
-            );
-          } catch (_) {
-          }
-        } else if (fs.existsSync(binPosix)) {
-          try {
-            spawnSync(binPosix, ["skills", "update"], runOpts);
-          } catch (_) {
-          }
-        }
-        let version;
-        try {
-          version = JSON.parse(
-            fs.readFileSync(path2.join(skillDir, "node_modules", item.name, "package.json"), "utf8")
-          ).version;
-        } catch (_) {
-          version = void 0;
-        }
-        state.cli = state.cli || {};
-        state.cli[item.name] = {
-          version,
-          source_skill: skillName,
-          updated_at: (/* @__PURE__ */ new Date()).toISOString()
-        };
-      }
-    }
-    function installEmbeddedSkills(pkgDir, skillsDir, template, state) {
-      const embeddedRoot = path2.join(pkgDir, "skills");
-      if (!fs.existsSync(embeddedRoot)) return [];
-      const names = [];
-      try {
-        for (const entry of fs.readdirSync(embeddedRoot, { withFileTypes: true })) {
-          if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules")
-            continue;
-          const src = path2.join(embeddedRoot, entry.name);
-          const skillFile = path2.join(src, "SKILL.md");
-          if (!fs.existsSync(skillFile)) continue;
-          const dest = path2.join(skillsDir, entry.name);
-          fs.mkdirSync(skillsDir, { recursive: true });
-          if (fs.existsSync(dest)) replaceDirAtomic(src, dest);
-          else copyDirAtomic(src, dest);
-          const skillText = fs.readFileSync(skillFile, "utf8");
-          const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skillText);
-          const versionMatch = frontmatter && /^version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter[1]);
-          ensureSkillNodeModules(dest);
-          recordCliDeliveredSkills(readDependsOn(skillText), dest, entry.name, state);
-          state.skills[entry.name] = {
-            commit: template.commit,
-            version: versionMatch ? versionMatch[1] : void 0,
-            source_blueprint: template.name,
-            updated_at: (/* @__PURE__ */ new Date()).toISOString(),
-            files: hashSkillDir(dest)
-          };
-          names.push(entry.name);
-        }
-      } catch (err) {
-        err.projectedSkills = names;
-        throw err;
-      }
-      return names;
-    }
-    function pinPrefix(entry) {
-      const commit = typeof entry.commit === "string" ? entry.commit : "";
-      if (commit !== "") return commit.slice(0, 7);
-      const digest = typeof entry.digest === "string" ? entry.digest.replace(/^sha256:/i, "") : "";
-      return digest === "" ? "unknown" : digest.slice(0, 7);
-    }
-    async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, options = {}) {
-      const isMdFile = template.path.endsWith(".md") || template.path.endsWith(".markdown");
-      const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
-      const flatDestPath = path2.join(blueprintsDir, fileName);
-      const pkgDestPath = path2.join(blueprintsDir, template.name);
-      fs.mkdirSync(blueprintsDir, { recursive: true });
-      let recordedPath = isMdFile ? flatDestPath : pkgDestPath;
-      const pkgExistedBefore = fs.existsSync(pkgDestPath);
-      if (pkgExistedBefore && fs.existsSync(pkgDestPath)) {
-        const prov = readProvenance(blueprintsDir, template.name);
-        const drift = prov.ok ? localDrift(pkgDestPath, prov.entry && prov.entry.digests, prov.entry && prov.entry.version) : null;
-        if (drift) {
-          const refusal = localModificationRefusal(template.name, drift);
-          if (options.force !== true) throw new Error(refusal);
-          console.log(`  replacing ${template.name}: ${drift.detail}`);
-        }
-      }
-      const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-blueprints-"));
-      try {
-        const tarball = await fetchRepoCommitTarball(template);
-        const extractDir = path2.join(tmpRoot, "x");
-        extractTarball(tarball, extractDir);
-        const repoRoot = findRepoRoot(extractDir);
-        const src = path2.join(repoRoot, template.path);
-        if (!fs.existsSync(src)) {
-          throw new Error(
-            `template path ${template.path} not found in ${template.repo} at ${template.commit}`
-          );
-        }
-        assertBlueprintCompatibility(template.name, src);
-        if (fs.statSync(src).isDirectory()) {
-          if (fs.existsSync(pkgDestPath)) replaceDirAtomic(src, pkgDestPath);
-          else copyDirAtomic(src, pkgDestPath);
-          recordedPath = pkgDestPath;
-        } else {
-          const srcParentDir = path2.dirname(src);
-          const hasPackageSubdirs = fs.existsSync(path2.join(srcParentDir, "procedures")) || fs.existsSync(path2.join(srcParentDir, "assets")) || path2.basename(srcParentDir).toLowerCase() === template.name.toLowerCase();
-          if (hasPackageSubdirs) {
-            if (fs.existsSync(pkgDestPath)) replaceDirAtomic(srcParentDir, pkgDestPath);
-            else copyDirAtomic(srcParentDir, pkgDestPath);
-            recordedPath = pkgDestPath;
-          } else {
-            fs.copyFileSync(src, flatDestPath);
-            recordedPath = flatDestPath;
-          }
-        }
-      } catch (err) {
-        if (path2.basename(template.path) === "spec_NN.md") throw err;
-        if (isMdFile) {
-          const rawUrl = `https://raw.githubusercontent.com/${template.repo}/${template.commit}/${template.path}`;
-          const tmpFlat = path2.join(tmpRoot, "flat.md");
-          await downloadFile(rawUrl, tmpFlat);
-          assertBlueprintCompatibility(template.name, tmpFlat);
-          fs.copyFileSync(tmpFlat, flatDestPath);
-          recordedPath = flatDestPath;
-        } else {
-          throw err;
-        }
-      } finally {
-        fs.rmSync(tmpRoot, { recursive: true, force: true });
-      }
-      const installedDir = recordedPath === pkgDestPath ? pkgDestPath : null;
-      const shipped = installedDir ? readBlueprintManifest(installedDir) : { ok: false, value: null };
-      const isSha = /^[0-9a-f]{40}$/i.test(String(template.commit || ""));
-      recordProvenance(blueprintsDir, template.name, {
-        version: shipped.ok && shipped.value.version || template.version || null,
-        tag: isSha ? template.tag || template.ref || null : template.commit || null,
-        commit: isSha ? template.commit : null,
-        distribution_url: shipped.ok ? shipped.value.distribution_url : null,
-        digests: installedDir ? digestTree(installedDir) : {}
-      });
-      let projected = [];
-      if (skillsDir && recordedPath === pkgDestPath) {
-        try {
-          projected = installEmbeddedSkills(pkgDestPath, skillsDir, template, state);
-        } catch (err) {
-          if (!pkgExistedBefore) {
-            fs.rmSync(pkgDestPath, { recursive: true, force: true });
-            deleteProvenance(blueprintsDir, template.name);
-          }
-          throw err;
-        }
-      }
-      state.blueprints[template.name] = {
-        commit: template.commit,
-        version: template.version,
-        path: recordedPath,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      return projected;
-    }
-    function readBundleVersion(bundlePath) {
-      let fd;
-      try {
-        fd = fs.openSync(bundlePath, "r");
-        const head = Buffer.alloc(2048);
-        const read = fs.readSync(fd, head, 0, head.length, 0);
-        const match = /^\s*\*\s*Version:\s*(\S+)\s*$/m.exec(head.subarray(0, read).toString("utf8"));
-        return match ? match[1] : null;
-      } catch {
-        return null;
-      } finally {
-        if (fd !== void 0) fs.closeSync(fd);
-      }
-    }
-    function mcpRestartNotice(id, from, to, bundlePath) {
-      if (!from || !to || from === to) return null;
-      return `  ! ${id} ${from} -> ${to} (${bundlePath})
-    Reload: running ${id} servers that support reload switch to the new build on their next call; a client that answers RESTART_REQUIRED needs a restart.`;
-    }
-    async function installMcpAtCommit(mcp, mcpDir, state) {
-      fs.mkdirSync(mcpDir, { recursive: true });
-      const bundleDest = path2.join(mcpDir, `${mcp.name}.bundle.js`);
-      const before = readBundleVersion(bundleDest);
-      await downloadFile(mcp.url, bundleDest);
-      if (fs.existsSync(bundleDest)) {
-        const bundleContent = fs.readFileSync(bundleDest, "utf-8");
-        const chunkMatches = [...bundleContent.matchAll(/from\s*["']\.\/([^"']+\.js)["']/g)].map(
-          (m) => m[1]
-        );
-        const baseUrl = mcp.url.substring(0, mcp.url.lastIndexOf("/"));
-        for (const chunkFile of chunkMatches) {
-          const chunkDest = path2.join(mcpDir, chunkFile);
-          const chunkUrl = `${baseUrl}/${chunkFile}`;
-          try {
-            await downloadFile(chunkUrl, chunkDest);
-          } catch (err) {
-          }
-        }
-      }
-      if (!state.mcp) state.mcp = {};
-      state.mcp[mcp.name] = {
-        commit: mcp.commit,
-        version: mcp.version,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      const notice = mcpRestartNotice(mcp.name, before, readBundleVersion(bundleDest), bundleDest);
-      if (notice) console.log(notice);
-      return notice;
-    }
-    async function installConsoleAssetAtCommit(asset, consoleDir, state) {
-      fs.mkdirSync(consoleDir, { recursive: true });
-      const fileName = path2.basename(asset.file || asset.url);
-      const dest = path2.join(consoleDir, fileName);
-      const url = asset.url || `https://raw.githubusercontent.com/${asset.repo}/${asset.commit}/${asset.file}`;
-      await downloadFile(url, dest);
-      if (!state.console) state.console = {};
-      state.console[fileName] = {
-        commit: asset.commit,
-        version: asset.version,
-        path: dest,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-    }
-    function statusRef(value) {
-      if (!value) return "-";
-      const text = String(value);
-      return /^[0-9a-f]{40}$/i.test(text) ? text.slice(0, 7) : text;
-    }
-    function printStatusTable(rows) {
-      const headers = ["Type", "Name", "Pinned", "Installed", "Status"];
-      const cells = [headers, ...rows.map((r) => [r.type, r.name, r.pinned, r.installed, r.status])];
-      const widths = headers.map((_, ci) => Math.max(...cells.map((r) => r[ci].length)));
-      const format = (r) => r.map((c, ci) => c.padEnd(widths[ci])).join(" | ");
-      console.log(format(headers));
-      console.log(headers.map((_, ci) => "-".repeat(widths[ci])).join(" | "));
-      for (const row of rows)
-        console.log(format([row.type, row.name, row.pinned, row.installed, row.status]));
-    }
-    function promptChoice(promptText) {
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      return new Promise((resolve) => {
-        rl.question(promptText, (answer) => {
-          rl.close();
-          resolve(answer.trim().toLowerCase());
-        });
-      });
-    }
-    function isConsent(answer) {
-      return ["a", "y", "yes"].includes(answer);
-    }
-    async function consentOrAbort(label, names, menu, yes) {
-      if (names.length === 0) return false;
-      if (yes) return true;
-      if (!process.stdin.isTTY) {
-        console.log(`needs decision: ${label}: ${names.join(", ")}`);
-        process.exit(2);
-      }
-      console.log(menu);
-      const choice = await promptChoice("> ");
-      if (!isConsent(choice)) {
-        console.log("Aborted. No changes applied.");
-        return false;
-      }
-      return true;
-    }
-    async function collectBlueprintVerdicts(blueprintsDir, names) {
-      const verdicts = /* @__PURE__ */ new Map();
-      for (const name of new Set([...names].filter(Boolean))) {
-        const installedDir = path2.join(blueprintsDir, name);
-        if (!fs.existsSync(installedDir) || !fs.statSync(installedDir).isDirectory()) continue;
-        verdicts.set(name, await blueprintVerdict({ blueprintsDir, installedDir, name }));
-      }
-      return verdicts;
-    }
-    async function cmdStatus(args) {
-      const manifestRaw = await fetchManifestString();
-      const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
-      const state = loadState(args.stateFile);
-      const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
-      const rows = [];
-      const outdatedSkills = [];
-      const outdatedBlueprints = [];
-      const outdatedConsoleAssets = [];
-      const outdatedMcp = [];
-      const modifiedSkills = [];
-      const blueprintDetails = [];
-      const manifestNames = new Set(blueprints.map((t) => t.name));
-      const untracked = untrackedInstalledBlueprints(args.blueprintsDir, state, manifestNames);
-      const verdicts = await collectBlueprintVerdicts(args.blueprintsDir, [
-        ...manifestNames,
-        ...Object.keys(state.blueprints || {}),
-        ...untracked.map((item) => item.name)
-      ]);
-      for (const skill of skills) {
-        const dirPresent = fs.existsSync(path2.join(args.skillsDir, skill.name));
-        const entry = state.skills[skill.name];
-        let status;
-        if (dirPresent) {
-          if (!entry) status = "untracked";
-          else if (entry.commit === skill.commit) status = "up-to-date";
-          else status = "outdated";
-        } else {
-          status = entry ? "dir-missing" : "missing";
-        }
-        let modified = false;
-        if (dirPresent && entry && entry.files) {
-          try {
-            modified = diffSkillDir(path2.join(args.skillsDir, skill.name), entry.files).modified;
-          } catch (_) {
-            modified = false;
-          }
-        }
-        if (modified && status === "up-to-date") status = "modified locally";
-        rows.push({
-          type: "skill",
-          name: skill.name,
-          pinned: statusRef(skill.commit),
-          installed: statusRef(entry && entry.commit),
-          status
-        });
-        if (status === "outdated") outdatedSkills.push(skill);
-        if (modified) modifiedSkills.push(skill.name);
-      }
-      for (const template of blueprints) {
-        const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
-        const pathPresent = fs.existsSync(path2.join(args.blueprintsDir, fileName)) || fs.existsSync(path2.join(args.blueprintsDir, template.name));
-        const entry = state.blueprints[template.name];
-        const verdict = verdicts.get(template.name);
-        let status;
-        if (!pathPresent) {
-          status = entry ? "file-missing" : "missing";
-        } else if (verdict && verdict.recorded) {
-          status = verdict.status;
-        } else if (!entry) {
-          status = "untracked";
-        } else {
-          status = entry.commit === template.commit ? "up-to-date" : "outdated";
-        }
-        rows.push({
-          type: "template",
-          name: template.name,
-          pinned: verdict && verdict.published ? verdict.published : statusRef(template.commit),
-          installed: verdict && verdict.installed ? verdict.installed : statusRef(entry && entry.commit),
-          status
-        });
-        if (status === "outdated" || status === "update-available") outdatedBlueprints.push(template);
-        if (verdict && verdict.detail && verdict.recorded)
-          blueprintDetails.push(`${template.name}: ${verdict.detail}`);
-      }
-      for (const server of mcp || []) {
-        const bundleName = `${server.name}.bundle.js`;
-        const bundlePath = path2.join(mcpDir, bundleName);
-        const pathPresent = fs.existsSync(bundlePath);
-        const entry = state.mcp ? state.mcp[server.name] : null;
-        let status;
-        if (pathPresent) {
-          if (!entry) status = "untracked";
-          else if (entry.commit === server.commit) status = "up-to-date";
-          else status = "outdated";
-        } else {
-          status = entry ? "bundle-missing" : "missing";
-        }
-        rows.push({
-          type: "mcp",
-          name: server.name,
-          pinned: statusRef(server.commit),
-          installed: statusRef(entry && entry.commit),
-          status
-        });
-        if (status === "outdated") outdatedMcp.push(server);
-      }
-      const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
-      for (const asset of consoleAssets || []) {
-        const fileName = path2.basename(asset.file || asset.url);
-        const pathPresent = fs.existsSync(path2.join(consoleDir, fileName));
-        const entry = state.console ? state.console[fileName] : null;
-        let status;
-        if (pathPresent) {
-          if (!entry) status = "untracked";
-          else if (entry.commit === asset.commit) status = "up-to-date";
-          else status = "outdated";
-        } else {
-          status = entry ? "file-missing" : "missing";
-        }
-        rows.push({
-          type: "console",
-          name: fileName,
-          pinned: statusRef(asset.commit),
-          installed: statusRef(entry && entry.commit),
-          status
-        });
-        if (status === "outdated") outdatedConsoleAssets.push(asset);
-      }
-      let catalog = null;
-      try {
-        catalog = await loadBlueprintCatalog(args.catalogPath);
-      } catch (_) {
-        catalog = null;
-      }
-      for (const [name, entry] of Object.entries(state.blueprints || {})) {
-        if (manifestNames.has(name)) continue;
-        if (!blueprintPresent(args.blueprintsDir, name)) continue;
-        const verdict = verdicts.get(name);
-        const catalogEntry = findCatalogEntry(catalog, name);
-        const status = installedBlueprintStatus(verdict, catalogEntry, catalog);
-        rows.push({
-          type: "catalog",
-          name,
-          pinned: verdict && verdict.published ? verdict.published : statusRef(catalogEntry && catalogEntry.release_tag),
-          installed: verdict && verdict.installed ? verdict.installed : statusRef(entry && entry.commit),
-          status
-        });
-        if (verdict && verdict.detail) blueprintDetails.push(`${name}: ${verdict.detail}`);
-      }
-      for (const item of untracked) {
-        const { name, version } = item;
-        const verdict = verdicts.get(name);
-        const catalogEntry = item.kind === "dir" ? findCatalogEntry(catalog, name) : null;
-        const provenance = item.kind === "dir" ? readProvenance(args.blueprintsDir, name) : { entry: null };
-        const offChannelLabel = offChannelStatus(provenance.entry && provenance.entry.source);
-        const viaUrl = Boolean(provenance.entry && provenance.entry.source === "url");
-        const status = offChannelLabel || installedBlueprintStatus(verdict, catalogEntry, catalog) + (viaUrl ? " (installed from URL, unofficial)" : "");
-        rows.push({
-          type: "catalog",
-          name: untrackedDisplayName(item),
-          pinned: verdict && verdict.published ? verdict.published : catalogEntry && catalogEntry.adopted ? String(catalogEntry.adopted) : "-",
-          installed: verdict && verdict.installed ? verdict.installed : version || "-",
-          status
-        });
-        if (verdict && verdict.detail && !offChannelLabel)
-          blueprintDetails.push(`${untrackedDisplayName(item)}: ${verdict.detail}`);
-      }
-      printStatusTable(rows);
-      if (blueprintDetails.length > 0) {
-        console.log("\nbluepriNNt provenance:");
-        for (const line of blueprintDetails) console.log(`  ${line}`);
-      }
-      const retired = rows.filter((r) => r.type === "catalog" && r.status === "retired");
-      if (retired.length > 0) {
-        console.log(
-          `
-${retired.length} installed bluepriNNt(s) are not in the catalog (retired). No update will ever touch them; nothing deletes them either. Remove them by hand from ${args.blueprintsDir} if no domaiNN uses them: ${retired.map((r) => r.name).join(", ")}`
-        );
-        process.exitCode = 1;
-      }
-      if (!catalog) {
-        console.log(
-          "\nThe bluepriNNt catalog could not be read, so catalog bluepriNNts were not compared (catalog-unavailable). Re-run status when the catalog is reachable."
-        );
-      }
-      if (outdatedSkills.length > 0 || outdatedBlueprints.length > 0 || outdatedConsoleAssets.length > 0 || outdatedMcp.length > 0) {
-        console.log("\nDiff previews for outdated items:");
-        for (const skill of outdatedSkills) {
-          const installed = state.skills[skill.name].commit;
-          console.log(`  skill ${skill.name}: ${await fetchCompareSummary(skill, installed)}`);
-          console.log(`    repair: update ${skill.name}`);
-        }
-        for (const template of outdatedBlueprints) {
-          const installed = state.blueprints[template.name];
-          const summary = await fetchCompareSummary(template, installed && installed.commit);
-          console.log(`  template ${template.name}: ${summary}`);
-          console.log(`    repair: update --blueprint ${template.name}`);
-        }
-        for (const asset of outdatedConsoleAssets) {
-          const name = path2.basename(asset.file || asset.url);
-          console.log(`  console ${name}: pinned ${statusRef(asset.commit)}`);
-          console.log(`    repair: update ${name}`);
-        }
-        for (const server of outdatedMcp) {
-          console.log(`  mcp ${server.name}: pinned ${statusRef(server.commit)}`);
-          console.log(`    repair: update ${server.name}`);
-        }
-      }
-      if (modifiedSkills.length > 0) {
-        console.log(
-          `
-modified locally (hand-edited copy, version unchanged): ${modifiedSkills.join(", ")}`
-        );
-      }
-    }
-    async function cmdInstall(args) {
-      const manifestRaw = await fetchManifestString();
-      const { skills, blueprints, consoleAssets, mcp } = parseManifest(manifestRaw);
-      const state = loadState(args.stateFile);
-      const consoleDir = args.consoleDir || DEFAULT_CONSOLE_DIR;
-      const mcpDir = args.mcpDir || DEFAULT_MCP_DIR;
-      const toInstallSkills = skills.filter(
-        (skill) => !fs.existsSync(path2.join(args.skillsDir, skill.name))
-      );
-      const toInstallBlueprints = blueprints.filter((template) => {
-        const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
-        return !fs.existsSync(path2.join(args.blueprintsDir, fileName)) && !fs.existsSync(path2.join(args.blueprintsDir, template.name));
-      });
-      const toInstallConsole = (consoleAssets || []).filter((asset) => {
-        const fileName = path2.basename(asset.file || asset.url);
-        return !fs.existsSync(path2.join(consoleDir, fileName));
-      });
-      const toInstallMcp = (mcp || []).filter((server) => {
-        return !fs.existsSync(path2.join(mcpDir, `${server.name}.bundle.js`));
-      });
-      if (toInstallSkills.length === 0 && toInstallBlueprints.length === 0 && toInstallConsole.length === 0 && toInstallMcp.length === 0) {
-        console.log("All skills, templates, and console assets present.");
-        return;
-      }
-      const names = [
-        ...toInstallSkills.map((s) => `skill:${s.name}`),
-        ...toInstallBlueprints.map((t) => `template:${t.name}`),
-        ...toInstallConsole.map((a) => `console:${path2.basename(a.file || a.url)}`),
-        ...toInstallMcp.map((m) => `mcp:${m.name}`)
-      ];
-      const menu = `The following items are missing:
-` + (toInstallSkills.length > 0 ? `Skills:
-  - ${toInstallSkills.map((s) => `${s.name} (${s.version})`).join("\n  - ")}
-` : "") + (toInstallBlueprints.length > 0 ? `Templates:
-  - ${toInstallBlueprints.map((t) => `${t.name} (${t.version})`).join("\n  - ")}
-` : "") + (toInstallConsole.length > 0 ? `Console assets:
-  - ${toInstallConsole.map((a) => `${path2.basename(a.file || a.url)} (${a.version})`).join("\n  - ")}
-` : "") + (toInstallMcp.length > 0 ? `MCP servers:
-  - ${toInstallMcp.map((m) => `${m.name} (${m.version})`).join("\n  - ")}
-` : "") + `
-[a] Install all missing (Recommended)
-[b] Skip
-`;
-      const proceed = await consentOrAbort(
-        "install missing skills, templates, console assets, and MCP servers",
-        names,
-        menu,
-        args.yes
-      );
-      if (!proceed) return;
-      let failures = 0;
-      const embeddedSkillNames = [];
-      for (const skill of toInstallSkills) {
-        try {
-          await installSkillAtCommit(skill, args.skillsDir, state);
-          console.log(
-            `  installed skill ${skill.name} (${skill.version}) @ ${skill.commit.slice(0, 7)}`
-          );
-        } catch (err) {
-          failures++;
-          console.error(`  FAIL skill ${skill.name}: ${err.message}`);
-        }
-      }
-      for (const template of toInstallBlueprints) {
-        try {
-          embeddedSkillNames.push(
-            ...await installBlueprintAtCommit(template, args.blueprintsDir, state, args.skillsDir)
-          );
-          console.log(
-            `  installed template ${template.name} (${template.version}) @ ${template.commit.slice(0, 7)}`
-          );
-        } catch (err) {
-          failures++;
-          if (err.projectedSkills) embeddedSkillNames.push(...err.projectedSkills);
-          console.error(`  FAIL template ${template.name}: ${err.message}`);
-        }
-      }
-      for (const asset of toInstallConsole) {
-        try {
-          await installConsoleAssetAtCommit(asset, consoleDir, state);
-          console.log(
-            `  installed console ${path2.basename(asset.file || asset.url)} (${asset.version}) @ ${asset.commit.slice(0, 7)}`
-          );
-        } catch (err) {
-          failures++;
-          console.error(`  FAIL console ${path2.basename(asset.file || asset.url)}: ${err.message}`);
-        }
-      }
-      for (const server of toInstallMcp) {
-        try {
-          await installMcpAtCommit(server, mcpDir, state);
-          registerMcpAuto({
-            bundlePath: path2.join(mcpDir, `${server.name}.bundle.js`),
-            serverName: server.name,
-            targetAgent: args.agent
-          });
-          console.log(
-            `  installed MCP ${server.name} (${server.version}) @ ${server.commit.slice(0, 7)}`
-          );
-        } catch (err) {
-          failures++;
-          console.error(`  FAIL MCP ${server.name}: ${err.message}`);
-        }
-      }
-      projectSkillsToAgents({
-        canonicalSkillsDir: args.skillsDir,
-        targetAgent: args.agent,
-        scope: args.scope,
-        state,
-        skillNames: [...toInstallSkills.map((s) => s.name), ...embeddedSkillNames]
-      });
-      saveState(args.stateFile, state);
-      if (failures > 0) {
-        console.error(`
-${failures} item(s) failed to install.`);
-        process.exit(1);
-      }
-      console.log(
-        `
-Installed ${toInstallSkills.length} skill(s), ${toInstallBlueprints.length} template(s), ${toInstallConsole.length} console asset(s), and ${toInstallMcp.length} MCP server(s).`
-      );
-    }
-    var THIRD_PARTY_SKILL_DOC_URL = "https://cognnitive.com/skills/documentation/#/skills/installing-third-party-skills";
-    function buildExternalSkillNotice({ name, repo, path: skillPath, commit, sha256 }) {
-      const shortCommit = String(commit).slice(0, 7);
-      const integrity = sha256 ? "pinned and verified against the author's sha256" : "pinned by commit only (no sha256 to verify)";
-      return `Third-party skill \u2014 not from cogNNitive
-
-  name:      ${name}
-  source:    ${repo}/${skillPath} @ ${shortCommit}
-  integrity: ${integrity}
-
-cogNNitive has not reviewed this content. Before trusting a skill from a
-third party, it is worth having a security skill check it first \u2014 a quick,
-routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
-
-[a] Install anyway   [b] Skip
-`;
-    }
-    async function cmdInstallExternal(args) {
-      const { name, repo, commit } = args;
-      const skillPath = args.path;
-      if (!name || !repo || !skillPath || !commit) {
-        throw new Error("install-external requires --name, --repo, --path and --commit");
-      }
-      if (!/^[0-9a-f]{40}$/i.test(String(commit))) {
-        throw new Error(`--commit '${commit}' is not a 40-char hex sha`);
-      }
-      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
-      const state = loadState(args.stateFile);
-      const menu = buildExternalSkillNotice({
-        name,
-        repo,
-        path: skillPath,
-        commit,
-        sha256: args.sha256
-      });
-      const proceed = await consentOrAbort(
-        `install external skill ${name}`,
-        [`external-skill:${name}`],
-        menu,
-        args.yes
-      );
-      if (!proceed) return;
-      await installSkillAtCommit(
-        { name, repo, path: skillPath, commit, sha256: args.sha256 },
-        skillsDir,
-        state
-      );
-      projectSkillsToAgents({
-        canonicalSkillsDir: skillsDir,
-        targetAgent: args.agent || "auto",
-        scope: args.scope || "global",
-        state,
-        skillNames: [name]
-      });
-      saveState(args.stateFile, state);
-      console.log(`installed referenced external skill ${name} @ ${String(commit).slice(0, 7)}`);
-    }
-    var DEFAULT_BLUEPRINT_REPO = "cogNNitive/cogNNitive-web";
-    var DEFAULT_CATALOG_PATH = path2.join(
-      __dirname,
-      "..",
-      "..",
-      "iNNfo",
-      "specs",
-      "bluepriNNts",
-      "catalog.json"
-    );
-    var DEFAULT_CATALOG_URL = "https://cognnitive.com/innfo/blueprints/catalog.json";
-    var FALLBACK_CATALOG_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/catalog.json";
-    var isUrl = (value) => /^https?:\/\//i.test(String(value));
-    async function readCatalog(source) {
-      const raw = isUrl(source) ? await fetchString(source) : fs.readFileSync(source, "utf-8");
-      return JSON.parse(raw);
-    }
-    async function loadBlueprintCatalog(override) {
-      const explicit = override || process.env.COGNNITIVE_CATALOG || process.env.SM_CATALOG;
-      if (explicit) return readCatalog(explicit);
-      if (fs.existsSync(DEFAULT_CATALOG_PATH)) return readCatalog(DEFAULT_CATALOG_PATH);
-      try {
-        return await readCatalog(DEFAULT_CATALOG_URL);
-      } catch (primaryErr) {
-        try {
-          return await readCatalog(FALLBACK_CATALOG_URL);
-        } catch (fallbackErr) {
-          throw new Error(
-            `blueprint catalog unreachable: ${DEFAULT_CATALOG_URL} (${primaryErr.message}); fallback ${FALLBACK_CATALOG_URL} (${fallbackErr.message})`
-          );
-        }
-      }
-    }
-    function findCatalogEntry(catalog, name) {
-      if (!catalog) return null;
-      const wanted = String(name).toLowerCase();
-      for (const [key, entry] of Object.entries(catalog.blueprints || {})) {
-        if (key.toLowerCase() === wanted) return entry;
-        if (entry && entry.name && String(entry.name).toLowerCase() === wanted) return entry;
-      }
-      return null;
-    }
-    function blueprintInstallCommand(name) {
-      return `node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js install --blueprint ${name} --yes`;
-    }
-    function unmatchedCatalogStatus(catalog) {
-      return catalog ? "retired" : "catalog-unavailable";
-    }
-    function blueprintPresent(blueprintsDir, name) {
-      const fileName = name.endsWith(".md") ? name : `${name}.md`;
-      return fs.existsSync(path2.join(blueprintsDir, name)) || fs.existsSync(path2.join(blueprintsDir, fileName));
-    }
-    function installedBlueprintStatus(verdict, catalogEntry, catalog) {
-      if (verdict && verdict.recorded) {
-        if (verdict.status !== "no-versions" || catalogEntry) return verdict.status;
-        return unmatchedCatalogStatus(catalog);
-      }
-      return catalogEntry ? "unknown" : unmatchedCatalogStatus(catalog);
-    }
-    function untrackedInstalledBlueprints(blueprintsDir, state, manifestNames) {
-      const trackedPaths = Object.values(state.blueprints || {}).map((entry) => entry && entry.path ? path2.basename(String(entry.path)) : null).filter(Boolean);
-      const known = new Set(
-        [...manifestNames, ...Object.keys(state.blueprints || {}), ...trackedPaths].map(
-          (n) => String(n).toLowerCase()
-        )
-      );
-      let entries;
-      try {
-        entries = fs.readdirSync(blueprintsDir, { withFileTypes: true });
-      } catch (_) {
-        return [];
-      }
-      const found = [];
-      for (const entry of entries) {
-        const lower = entry.name.toLowerCase();
-        if (known.has(lower)) continue;
-        if (entry.isFile() && lower.endsWith(".md")) {
-          if (known.has(lower.slice(0, -3))) continue;
-          found.push({ name: entry.name, declared: null, version: null, kind: "file" });
-          continue;
-        }
-        if (!entry.isDirectory()) continue;
-        let text;
-        try {
-          text = fs.readFileSync(path2.join(blueprintsDir, entry.name, "spec_NN.md"), "utf-8");
-        } catch (_) {
-          continue;
-        }
-        const field = (key) => {
-          const m = new RegExp(`^${key}:\\s*["']?([^"'\\r\\n]+?)["']?\\s*$`, "m").exec(text);
-          return m ? m[1] : null;
-        };
-        found.push({
-          name: entry.name,
-          declared: field("blueprint_name"),
-          version: field("blueprint_version"),
-          kind: "dir"
-        });
-      }
-      return found.sort((a, b) => a.name.localeCompare(b.name));
-    }
-    function offChannelStatus(source) {
-      if (source === "file") return "installed from file, no update source";
-      return null;
-    }
-    function untrackedDisplayName(item) {
-      if (!item.declared || item.declared.toLowerCase() === item.name.toLowerCase()) return item.name;
-      return `${item.name} (declares ${item.declared})`;
-    }
-    async function describeBlueprintPackage(template) {
-      const tmpRoot = fs.mkdtempSync(path2.join(os.tmpdir(), "actioNN-bp-menu-"));
-      try {
-        const tarball = await fetchRepoCommitTarball(template);
-        const extractDir = path2.join(tmpRoot, "x");
-        extractTarball(tarball, extractDir);
-        const repoRoot = findRepoRoot(extractDir);
-        const pkgDir = path2.join(repoRoot, path2.dirname(template.path));
-        const out = { skills: [], npmDeps: [], cli: [], env: [], binaries: [], dependencies: [] };
-        try {
-          out.dependencies = declaredDependencies(
-            JSON.parse(fs.readFileSync(path2.join(pkgDir, "blueprint.json"), "utf8"))
-          );
-        } catch (_) {
-        }
-        const skillsDir = path2.join(pkgDir, "skills");
-        if (fs.existsSync(skillsDir)) {
-          for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-            if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-            const skillFile = path2.join(skillsDir, entry.name, "SKILL.md");
-            if (!fs.existsSync(skillFile)) continue;
-            out.skills.push(entry.name);
-            const dep = readDependsOn(fs.readFileSync(skillFile, "utf8"));
-            if (dep) {
-              for (const c of dep.cli || []) if (c && c.name) out.cli.push(c.name);
-              for (const e of dep.env || []) if (e && e.name) out.env.push(e.name);
-              for (const b of dep.binaries || []) out.binaries.push(b);
-              const pkgJsonPath = path2.join(skillsDir, entry.name, "package.json");
-              if (fs.existsSync(pkgJsonPath)) {
-                try {
-                  out.npmDeps.push(
-                    ...Object.keys(JSON.parse(fs.readFileSync(pkgJsonPath, "utf8")).dependencies || {})
-                  );
-                } catch (_) {
-                }
-              }
-            }
-          }
-        }
-        return out;
-      } catch (_) {
-        return null;
-      } finally {
-        fs.rmSync(tmpRoot, { recursive: true, force: true });
-      }
-    }
-    function packageInstallHooks(args) {
-      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
-      const state = loadState(args.stateFile);
-      return {
-        state,
-        skillsDir,
-        /** @param {string} name @param {string} dir */
-        checkCompatible: (name, dir) => assertBlueprintCompatibility(name, dir),
-        /** @param {string} name @param {string} dir */
-        afterPlace: (name, dir) => ({
-          projected: installEmbeddedSkills(dir, skillsDir, { name, commit: null }, state)
-        })
-      };
-    }
-    function finishPackageInstall(args, hooks, projected) {
-      if (!projected || projected.length === 0) return "";
-      projectSkillsToAgents({
-        canonicalSkillsDir: hooks.skillsDir,
-        targetAgent: args.agent,
-        scope: args.scope,
-        state: hooks.state,
-        skillNames: projected
-      });
-      saveState(args.stateFile, hooks.state);
-      return ` and projected ${projected.length} skill(s): ${projected.join(", ")}`;
-    }
-    async function cmdInstallBlueprintFile(args) {
-      const file = args.blueprintFile;
-      if (!file) throw new Error("install --blueprint-file requires a path to an archive");
-      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const hooks = packageInstallHooks(args);
-      const result = await installBlueprintFromFile({
-        file,
-        blueprintsDir,
-        replace: args.replace === true,
-        checkCompatible: hooks.checkCompatible,
-        afterPlace: hooks.afterPlace
-      });
-      if (!result.ok) {
-        throw new Error(result.code + ": " + result.detail);
-      }
-      const projectedLine = finishPackageInstall(args, hooks, result.projected);
-      console.log(
-        "  installed blueprint " + result.name + " " + result.version + " from file (" + result.files + " file(s) verified)" + projectedLine
-      );
-      console.log("  status: installed from file, no update source");
-      return result;
-    }
+    var { generateBlueprint } = require_blueprint_publish();
+    var { DEFAULT_MCP_DIR } = require_shared();
     async function cmdGenerate(args) {
       const name = args.positional[0];
       if (!name || !args.domain) throw new Error("generate requires <name> --domain <dir>");
@@ -13010,6 +13771,17 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       return result;
     }
+    module2.exports = {
+      cmdGenerate
+    };
+  }
+});
+
+// scripts/lib/skills-commands/publish.js
+var require_publish = __commonJS({
+  "scripts/lib/skills-commands/publish.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var { publishBlueprint } = require_blueprint_publish();
     async function cmdPublish(args) {
       const name = args.positional[0];
       if (!name || !args.domain || !["curated", "third-party"].includes(args.to || "")) {
@@ -13032,6 +13804,17 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       }
       return result;
     }
+    module2.exports = {
+      cmdPublish
+    };
+  }
+});
+
+// scripts/lib/skills-commands/fork.js
+var require_fork = __commonJS({
+  "scripts/lib/skills-commands/fork.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var { forkBlueprint } = require_blueprint_publish();
     async function cmdFork(args) {
       const from = args.positional[0];
       if (!from || !args.as || !args.domain) {
@@ -13044,349 +13827,50 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
       );
       return result;
     }
-    async function cmdInstallBlueprintUrl(args) {
-      const url = args.blueprintUrl;
-      if (!url) throw new Error("install --blueprint-url requires an http(s) URL to an archive");
-      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const hooks = packageInstallHooks(args);
-      const result = await installBlueprintFromUrl({
-        url,
-        blueprintsDir,
-        replace: args.replace === true,
-        checkCompatible: hooks.checkCompatible,
-        afterPlace: hooks.afterPlace
-      });
-      if (result.ok !== true) {
-        throw new Error(result.code + ": " + result.detail);
-      }
-      const projectedLine = finishPackageInstall(args, hooks, result.projected);
-      console.log(
-        "  installed blueprint " + result.name + " " + result.version + " from " + url + " (" + result.files + " file(s) verified)" + projectedLine
-      );
-      console.log("  warning: " + URL_INSTALL_NOTICE);
-      console.log(
-        "  status: installed from URL, unofficial; update re-fetches " + url + " and compares its digest"
-      );
-      await installDeclaredDependencies({ ...args, name: result.name });
-      return result;
-    }
-    function dependencyFailure(err, written) {
-      const message = err && err.message ? err.message : String(err);
-      return new Error(
-        written.length > 0 ? `${message}; already installed: ${written.join(", ")}` : message
-      );
-    }
-    function assertNoDependencyCycle(graph) {
-      const cycle = findDependencyCycle(graph.root, (name) => graph.declared.get(name) || []);
-      if (cycle) throw new Error(`dependency cycle: ${cycle.join(" -> ")}`);
-    }
-    async function expandDependencyGraph(args, graph, fromName, lock) {
-      const declared = graph.declared.get(fromName) || [];
-      const plan = planDependencyInstall({ manifest: { dependencies: declared }, lock });
-      for (const step of plan.steps) {
-        if (step.status === "present" || graph.nodes.has(step.name) || step.name === graph.root)
-          continue;
-        if (step.status === "unsatisfied" && args.force !== true) {
-          throw new Error(
-            `dependency '${step.name}' is installed at ${step.installedVersion}, which does not satisfy ${step.version}; pass --force to replace it`
-          );
-        }
-        const resolved = await resolveBlueprintPlan(args, step.name);
-        const pinned = resolved.plan.template.version;
-        if (!satisfiesVersionRange(pinned, step.version)) {
-          throw new Error(
-            `dependency '${step.name}' resolves to ${pinned}, which does not satisfy ${step.version} declared by '${fromName}'`
-          );
-        }
-        const node = {
-          name: step.name,
-          range: step.version,
-          requiredBy: fromName,
-          status: step.status === "unsatisfied" ? "unsatisfied" : "missing",
-          installedVersion: step.installedVersion,
-          peeked: false
-        };
-        graph.nodes.set(step.name, node);
-        graph.order.push(step.name);
-        const summary = resolved.digestPinned ? null : await describeBlueprintPackage(resolved.plan.template);
-        if (summary) {
-          node.peeked = true;
-          graph.declared.set(step.name, summary.dependencies);
-          assertNoDependencyCycle(graph);
-          await expandDependencyGraph(args, graph, step.name, lock);
-        }
-      }
-    }
-    async function resolveDependencyGraph(args, rootName, rootDeclared, lock) {
-      const graph = {
-        root: rootName,
-        declared: /* @__PURE__ */ new Map([[rootName, rootDeclared]]),
-        nodes: /* @__PURE__ */ new Map(),
-        order: []
-      };
-      assertNoDependencyCycle(graph);
-      await expandDependencyGraph(args, graph, rootName, lock);
-      return graph;
-    }
-    async function installDependencyGraph(args, graph, written) {
-      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const installed = [];
-      for (let i = 0; i < graph.order.length; i++) {
-        const name = graph.order[i];
-        const node = (
-          /** @type {DependencyNode} */
-          graph.nodes.get(name)
-        );
-        try {
-          if (node.status === "unsatisfied") {
-            console.log(`  replacing ${name} at ${node.installedVersion}: --force`);
-          }
-          await cmdInstallBlueprint(
-            /** @type {any} */
-            {
-              ...args,
-              blueprint: name,
-              // A dependency install asks its own consent: the menu the user answered was for the
-              // package they named, not for everything it pulls in. `--force` is the same kind of
-              // consent, so it is not inherited either.
-              yes: args.yes === true,
-              force: false,
-              skipDependencies: true
-            }
-          );
-          const lock = readLock(blueprintsDir);
-          const entry = lock.ok ? lock.blueprints[name] : null;
-          const version = entry && typeof entry.version === "string" ? entry.version : null;
-          if (!version || !satisfiesVersionRange(version, node.range)) {
-            throw new Error(
-              `dependency '${name}' was installed at ${version || "an unknown version"}, which does not satisfy ${node.range} declared by '${node.requiredBy}'`
-            );
-          }
-          installed.push(name);
-          if (!node.peeked) {
-            const manifest = readBlueprintManifest(path2.join(blueprintsDir, name));
-            graph.declared.set(name, manifest.ok ? declaredDependencies(manifest.value) : []);
-            assertNoDependencyCycle(graph);
-            await expandDependencyGraph(args, graph, name, lock);
-          }
-        } catch (err) {
-          throw dependencyFailure(err, [...written, ...installed]);
-        }
-      }
-      if (installed.length > 0) {
-        console.log(`  dependencies installed: ${installed.join(", ")}`);
-      }
-      return installed;
-    }
-    async function installDeclaredDependencies(args) {
-      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const lock = readLock(blueprintsDir);
-      if (!lock.ok)
-        throw dependencyFailure(new Error(lock.reason || "blueprint lock is unreadable"), [args.name]);
-      const manifest = readBlueprintManifest(path2.join(blueprintsDir, args.name));
-      if (!manifest.ok) return [];
-      const declared = declaredDependencies(manifest.value);
-      if (declared.length === 0) return [];
-      let graph;
-      try {
-        graph = await resolveDependencyGraph(args, args.name, declared, lock);
-      } catch (err) {
-        throw dependencyFailure(err, [args.name]);
-      }
-      return installDependencyGraph(args, graph, [args.name]);
-    }
-    async function finishRootDependencies(args, rootName, graph) {
-      if (args.skipDependencies === true) return;
-      if (graph) {
-        await installDependencyGraph(args, graph, [rootName]);
-        return;
-      }
-      await installDeclaredDependencies({ ...args, name: rootName });
-    }
-    async function resolveBlueprintPlan(args, name) {
-      const catalogPath = args.catalogPath;
-      let entry = null;
-      let catalogError = null;
-      try {
-        const catalog = await loadBlueprintCatalog(catalogPath);
-        entry = findCatalogEntry(catalog, name);
-      } catch (err) {
-        catalogError = err;
-      }
-      let plan;
-      let digestPinned = false;
-      if (entry && entry.release_tag) {
-        const repo = args.repo || DEFAULT_BLUEPRINT_REPO;
-        const ref = entry.release_tag;
-        const version = entry.adopted;
-        const entryName = entry.name || name;
-        let resolvedCommit = ref;
-        try {
-          const resolved = await resolveRef(repo, ref);
-          if (resolved && "sha" in resolved && resolved.sha) resolvedCommit = resolved.sha;
-        } catch (_) {
-        }
-        plan = {
-          template: {
-            name: entryName,
-            repo,
-            path: `iNNfo/specs/bluepriNNts/${entryName}/spec_NN.md`,
-            version,
-            tag: ref,
-            ref,
-            commit: resolvedCommit
-          },
-          header: [
-            "Optional catalog blueprint (on demand):",
-            `  - ${entryName} (${version}) from ${repo} @ ${ref}`,
-            `  tier: ${entry.tier || "free"} \xB7 access: ${entry.access || "public"}`
-          ]
-        };
-      }
-      if (!plan) {
-        const loaded = await loadChannels({
-          file: args.channelsPath,
-          home: args.home,
-          env: process.env
-        });
-        const resolved = await resolveBlueprintInChannels(
-          { name, channels: loaded.channels, consentThirdParty: args.thirdParty === true },
-          { fetchString: args.fetchString }
-        );
-        if (!resolved.ok) {
-          const tried = resolved.tried.map((t) => `${t.channel}: ${t.reason}`).join("; ");
-          const why = entry && !entry.release_tag ? `blueprint '${name}' has no release_tag in the catalog (${catalogPath || DEFAULT_CATALOG_PATH}) and no channel carries it.` : `blueprint '${name}' is not in the catalog ` + (catalogError ? `(${catalogError.message})` : `(${catalogPath || DEFAULT_CATALOG_PATH})`) + ` and no channel carries it.`;
-          throw new Error(`${why} channels (${loaded.source}): ${tried}`);
-        }
-        const hit = (
-          /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string }, archive?: Buffer | null, archive_url?: string | null, third_party: boolean }} */
-          resolved
-        );
-        digestPinned = !hit.entry.commit && Boolean(hit.entry.digest);
-        const parts = digestPinned ? null : distributionUrlParts(hit.distribution_url);
-        if (!digestPinned && !parts) {
-          throw new Error(
-            `blueprint '${name}' resolved in channel '${hit.channel.name}' but ${hit.distribution_url} cannot address a commit's tree`
-          );
-        }
-        plan = {
-          template: {
-            name,
-            repo: parts ? parts.repo : null,
-            path: parts ? `${parts.blueprintPath}/spec_NN.md` : null,
-            version: hit.entry.version,
-            tag: hit.entry.tag,
-            ref: hit.entry.commit,
-            commit: hit.entry.commit
-          },
-          // A digest-pinned unit is installed by fetching the channel's own package address, so the
-          // hit's channel and URL travel with the plan instead of being restated later.
-          channel: hit.channel,
-          distribution_url: hit.distribution_url,
-          // The resolver already downloaded and hashed a digest-pinned archive: the install uses
-          // those bytes, so the version the menu shows is the version that lands.
-          hit,
-          header: [
-            "Optional channel blueprint (on demand):",
-            // A commit-pinned hit reports its commit; a digest-pinned one has no commit to print.
-            `  - ${name} (${hit.entry.version}) from ${parts ? parts.repo : hit.channel.name} @ ${pinPrefix(hit.entry)}`,
-            `  channel: ${hit.channel.name} \xB7 ${hit.channel.distribution_url}` + (hit.third_party ? " \xB7 third-party channel, NOT official" : "")
-          ]
-        };
-      }
-      return { plan, entry, digestPinned };
-    }
-    async function cmdInstallBlueprint(args) {
-      const name = args.blueprint;
-      if (!name) throw new Error("install --blueprint requires a blueprint name");
-      const catalogPath = args.catalogPath;
-      const blueprintsDir = args.blueprintsDir || DEFAULT_BLUEPRINTS_DIR;
-      const skillsDir = args.skillsDir || DEFAULT_SKILLS_DIR;
-      const resolvedPlan = await resolveBlueprintPlan(args, name);
-      const { plan, entry } = resolvedPlan;
-      const digestPinned = resolvedPlan.digestPinned;
-      const { template } = plan;
-      const entryName = template.name;
-      const embedded = Array.isArray(entry && entry.embedded_skills) ? entry.embedded_skills : [];
-      const summary = digestPinned ? null : await describeBlueprintPackage(template);
-      const summaryMenu = summary ? (summary.skills.length ? `  embedded skills: ${summary.skills.join(", ")}
-` : "") + (summary.cli.length ? `  CLI: ${summary.cli.join(", ")} (agent skills)
-` : "") + (summary.npmDeps.length ? `  npm deps: ${summary.npmDeps.join(", ")}
-` : "") + (summary.binaries.length ? `  binaries: ${summary.binaries.join(", ")}
-` : "") + (summary.env.length ? `  env keys: ${summary.env.join(", ")}
-` : "") : embedded.length ? `  embedded skills: ${embedded.join(", ")}
-` : "";
-      const menu = `${plan.header.join("\n")}
-` + summaryMenu + `
-[a] Install
-[b] Skip
-`;
-      const proceed = await consentOrAbort(
-        `install catalog blueprint ${entryName}`,
-        [`blueprint:${entryName}`],
-        menu,
-        args.yes
-      );
-      if (!proceed) return;
-      let graph = null;
-      if (summary && args.skipDependencies !== true) {
-        const lock = readLock(blueprintsDir);
-        if (!lock.ok) throw new Error(lock.reason || "blueprint lock is unreadable");
-        graph = await resolveDependencyGraph(args, entryName, summary.dependencies, lock);
-      }
-      if (digestPinned) {
-        const hooks = packageInstallHooks({ skillsDir, stateFile: args.stateFile });
-        const installed = await installBlueprintFromUrl({
-          url: plan.distribution_url,
-          blueprintsDir,
-          source: "channel",
-          expectedName: name,
-          replace: args.replace === true,
-          resolved: {
-            entry: plan.hit.entry,
-            archive: plan.hit.archive,
-            archiveUrl: plan.hit.archive_url
-          },
-          checkCompatible: hooks.checkCompatible,
-          afterPlace: hooks.afterPlace
-        });
-        if (installed.ok !== true) {
-          throw new Error(installed.code + ": " + installed.detail);
-        }
-        const projectedLine = finishPackageInstall(args, hooks, installed.projected);
-        console.log(
-          `installed blueprint ${installed.name} (${installed.version}) from channel '${plan.channel.name}' (${installed.files} file(s) verified)` + projectedLine
-        );
-        if (plan.hit.third_party) {
-          console.log("  warning: third-party channel: " + URL_INSTALL_NOTICE);
-        }
-        console.log("  status: installed from channel, digest verified");
-        await finishRootDependencies(args, installed.name, null);
-        return;
-      }
-      const state = loadState(args.stateFile);
-      let projected = [];
-      try {
-        projected = await installBlueprintAtCommit(template, blueprintsDir, state, skillsDir, {
-          force: args.force === true
-        });
-      } catch (err) {
-        if (err.projectedSkills) projected = err.projectedSkills;
-        throw err;
-      }
-      projectSkillsToAgents({
-        canonicalSkillsDir: skillsDir,
-        targetAgent: args.agent,
-        scope: args.scope,
-        state,
-        skillNames: projected.length > 0 ? projected : void 0
-      });
-      saveState(args.stateFile, state);
-      console.log(
-        `installed blueprint ${entryName} (${template.version}) @ ${template.ref}` + (projected.length ? ` and projected ${projected.length} skill(s): ${projected.join(", ")}` : "")
-      );
-      await finishRootDependencies(args, entryName, graph);
-    }
+    module2.exports = {
+      cmdFork
+    };
+  }
+});
+
+// scripts/lib/skills-commands/update.js
+var require_update = __commonJS({
+  "scripts/lib/skills-commands/update.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { saveJsonAtomic } = require_atomic_fs();
+    var { installBlueprintFromUrl } = require_blueprint_file_install();
+    var { diffSkillDir } = require_skill_content_hash2();
+    var { parseManifest } = require_yaml_parser();
+    var { registerMcpAuto } = require_mcp_config_adapter();
+    var {
+      readProvenance,
+      localModificationRefusal,
+      distributionUrlParts
+    } = require_blueprint_provenance();
+    var {
+      assertBlueprintCompatibility,
+      DEFAULT_MCP_DIR,
+      DEFAULT_CONSOLE_DIR,
+      fetchManifestString,
+      loadState,
+      saveState,
+      installSkillAtCommit,
+      installEmbeddedSkills,
+      installBlueprintAtCommit,
+      installMcpAtCommit,
+      installConsoleAssetAtCommit,
+      consentOrAbort,
+      collectBlueprintVerdicts,
+      DEFAULT_CATALOG_PATH,
+      DEFAULT_CATALOG_URL,
+      isUrl,
+      loadBlueprintCatalog,
+      blueprintPresent,
+      untrackedInstalledBlueprints
+    } = require_shared();
+    var { projectSkillsToAgents } = require_projection2();
     function reconcileStateWithDisk(state, dirs) {
       const { skillsDir, blueprintsDir, mcpDir, consoleDir } = dirs;
       let changed = false;
@@ -13791,8 +14275,24 @@ ${failures} item(s) failed to update.`);
         process.exit(1);
       }
     }
+    module2.exports = {
+      reconcileStateWithDisk,
+      cmdUpdate
+    };
+  }
+});
+
+// scripts/lib/skills-commands/sync.js
+var require_sync = __commonJS({
+  "scripts/lib/skills-commands/sync.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { copyDirRecursive } = require_atomic_fs();
+    var { consentOrAbort } = require_shared();
+    var LIB_DIR = require_skills_commands_lib_dir();
     async function cmdSync(args) {
-      const localSkillsDir = args.localSkillsDir || path2.resolve(__dirname, "../../skills");
+      const localSkillsDir = args.localSkillsDir || path2.resolve(LIB_DIR, "../../skills");
       const direction = args.direction || "local-to-global";
       if (direction !== "local-to-global" && direction !== "global-to-local") {
         throw new Error(
@@ -13833,6 +14333,34 @@ ${skillsToSync.map((s) => `  - ${s}`).join("\n")}
       }
       console.log("\nSync completed successfully.");
     }
+    module2.exports = {
+      cmdSync
+    };
+  }
+});
+
+// scripts/lib/skills-commands/bootstrap.js
+var require_bootstrap = __commonJS({
+  "scripts/lib/skills-commands/bootstrap.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var fs = require("fs");
+    var path2 = require("path");
+    var { fetchString } = require_github_client();
+    var { parseManifest } = require_yaml_parser();
+    var { registerMcpAuto } = require_mcp_config_adapter();
+    var {
+      DEFAULT_MCP_DIR,
+      DEFAULT_CONSOLE_DIR,
+      getManifestUrl,
+      loadState,
+      saveState,
+      installSkillAtCommit,
+      installBlueprintAtCommit,
+      installMcpAtCommit,
+      installConsoleAssetAtCommit,
+      consentOrAbort
+    } = require_shared();
+    var { projectSkillsToAgents } = require_projection2();
     async function cmdBootstrap(args) {
       const url = args.manifestUrl || getManifestUrl();
       console.log("=== cogNNitive Bootstrap ===");
@@ -13952,235 +14480,89 @@ Available workflows:`);
         });
       }
     }
-    function projectSkillsToAgents({
-      canonicalSkillsDir,
-      homedir = os.homedir(),
-      targetAgent = "auto",
-      silent = false,
-      state = null,
-      scope = "global",
-      skillNames = null
-    }) {
-      if (scope === "workspace") {
-        if (!silent) {
-          console.log(
-            `
-Skipping skill projection: workspace scope does not project to global editor directories.`
-          );
-        }
-        return [];
-      }
-      if (!fs.existsSync(canonicalSkillsDir)) return [];
-      let skillEntries = [];
-      try {
-        const diskDirs = fs.readdirSync(canonicalSkillsDir).filter((name) => {
-          return isProjectableName(name) && fs.statSync(path2.join(canonicalSkillsDir, name)).isDirectory();
-        });
-        if (skillNames && skillNames.length > 0) {
-          skillEntries = diskDirs.filter((name) => skillNames.includes(name));
-        } else if (state && state.skills && Object.keys(state.skills).length > 0) {
-          skillEntries = diskDirs.filter((name) => state.skills[name]);
-        } else {
-          skillEntries = diskDirs;
-        }
-      } catch {
-        return [];
-      }
-      if (skillEntries.length === 0) return [];
-      const normalizedAgent = (targetAgent || "auto").toLowerCase();
-      const projections = [];
-      const agentTargets = [];
-      const opencodeSkillsDir = path2.join(homedir, ".config", "opencode", "skills");
-      const claudeSkillsDir = path2.join(homedir, ".claude", "skills");
-      const geminiSkillsDir = path2.join(homedir, ".gemini", "config", "skills");
-      const hermesSkillsDir = path2.join(homedir, ".hermes", "skills");
-      if (normalizedAgent === "opencode" || normalizedAgent === "all") {
-        agentTargets.push({ agent: "opencode", dir: opencodeSkillsDir });
-      }
-      if (normalizedAgent === "claude" || normalizedAgent === "all") {
-        agentTargets.push({ agent: "claude", dir: claudeSkillsDir });
-      }
-      if (normalizedAgent === "antigravity" || normalizedAgent === "all") {
-        agentTargets.push({ agent: "antigravity", dir: geminiSkillsDir });
-      }
-      if (normalizedAgent === "hermes" || normalizedAgent === "all") {
-        agentTargets.push({ agent: "hermes", dir: hermesSkillsDir });
-      }
-      if (normalizedAgent === "auto") {
-        if (fs.existsSync(path2.join(homedir, ".config", "opencode")) || process.env.OPENCODE_SESSION_ID || process.env.OPENCODE_RUN_ID) {
-          agentTargets.push({ agent: "opencode", dir: opencodeSkillsDir });
-        }
-        if (fs.existsSync(path2.join(homedir, ".claude")) || fs.existsSync(path2.join(homedir, ".claude.json")) || process.env.CLAUDE_CODE || process.env.CLAUDE_PROJECT_DIR) {
-          agentTargets.push({ agent: "claude", dir: claudeSkillsDir });
-        }
-        if (fs.existsSync(path2.join(homedir, ".gemini")) || process.env.ANTIGRAVITY || process.env.GEMINI_CLI) {
-          agentTargets.push({ agent: "antigravity", dir: geminiSkillsDir });
-        }
-        if (fs.existsSync(path2.join(homedir, ".hermes")) || process.env.HERMES || process.env.HERMES_HOME) {
-          agentTargets.push({ agent: "hermes", dir: hermesSkillsDir });
-        }
-        if (agentTargets.length === 0) {
-          agentTargets.push({ agent: "opencode", dir: opencodeSkillsDir });
-          agentTargets.push({ agent: "claude", dir: claudeSkillsDir });
-          agentTargets.push({ agent: "antigravity", dir: geminiSkillsDir });
-        }
-      }
-      if (state) {
-        state.projections = state.projections || {};
-      }
-      for (const target of agentTargets) {
-        fs.mkdirSync(target.dir, { recursive: true });
-        if (state) {
-          state.projections[target.agent] = state.projections[target.agent] || {
-            dir: target.dir,
-            skills: {}
-          };
-          state.projections[target.agent].dir = target.dir;
-          state.projections[target.agent].skills = state.projections[target.agent].skills || {};
-        }
-        for (const skill of skillEntries) {
-          const src = path2.join(canonicalSkillsDir, skill);
-          const dest = path2.join(target.dir, skill);
-          if (path2.resolve(src).toLowerCase() === path2.resolve(dest).toLowerCase()) continue;
-          const classification = classifyProjection(dest, src);
-          const recorded = state && state.projections[target.agent] && state.projections[target.agent].skills[skill];
-          const recordState = (method) => {
-            if (state) {
-              if (recorded && recorded.method === method && recorded.source === path2.resolve(src))
-                return;
-              state.projections[target.agent].skills[skill] = {
-                method,
-                source: path2.resolve(src),
-                projected_at: (/* @__PURE__ */ new Date()).toISOString()
-              };
-            }
-          };
-          if (classification === "absent") {
-            let method = "symlink";
-            let action = "create";
-            let symlinkSuccess = false;
-            try {
-              const symlinkType = process.platform === "win32" ? "junction" : "dir";
-              fs.symlinkSync(src, dest, symlinkType);
-              symlinkSuccess = true;
-            } catch {
-              symlinkSuccess = false;
-            }
-            if (!symlinkSuccess) {
-              mirrorDir(src, dest, isProjectableName);
-              method = /** @type {'symlink' | 'copy'} */
-              "copy";
-            }
-            recordState(method);
-            projections.push({ agent: target.agent, targetDir: target.dir, skill, method, action });
-          } else if (classification === "link-ok") {
-            const method = "symlink";
-            const action = "adopt";
-            recordState(method);
-            projections.push({ agent: target.agent, targetDir: target.dir, skill, method, action });
-          } else if (classification === "link-wrong" || classification === "link-dangling") {
-            if (recorded) {
-              try {
-                fs.unlinkSync(dest);
-              } catch {
-                fs.rmSync(dest, { force: true });
-              }
-              let method = "symlink";
-              let action = "replace";
-              let symlinkSuccess = false;
-              try {
-                const symlinkType = process.platform === "win32" ? "junction" : "dir";
-                fs.symlinkSync(src, dest, symlinkType);
-                symlinkSuccess = true;
-              } catch {
-                symlinkSuccess = false;
-              }
-              if (!symlinkSuccess) {
-                mirrorDir(src, dest, isProjectableName);
-                method = /** @type {'symlink' | 'copy'} */
-                "copy";
-              }
-              recordState(method);
-              projections.push({ agent: target.agent, targetDir: target.dir, skill, method, action });
-            } else {
-              projections.push({
-                agent: target.agent,
-                targetDir: target.dir,
-                skill,
-                method: "symlink",
-                action: "skip"
-              });
-            }
-          } else if (classification === "dir") {
-            if (recorded && recorded.method === "copy") {
-              mirrorDir(src, dest, isProjectableName);
-              recordState("copy");
-              projections.push({
-                agent: target.agent,
-                targetDir: target.dir,
-                skill,
-                method: "copy",
-                action: "mirror"
-              });
-            } else if (!recorded) {
-              const srcHash = hashTree(src, isProjectableName);
-              const destHash = hashTree(dest, isProjectableName);
-              if (srcHash && destHash && srcHash === destHash) {
-                recordState("copy");
-                projections.push({
-                  agent: target.agent,
-                  targetDir: target.dir,
-                  skill,
-                  method: "copy",
-                  action: "adopt"
-                });
-              } else {
-                projections.push({
-                  agent: target.agent,
-                  targetDir: target.dir,
-                  skill,
-                  method: "copy",
-                  action: "skip"
-                });
-              }
-            } else {
-              projections.push({
-                agent: target.agent,
-                targetDir: target.dir,
-                skill,
-                method: "copy",
-                action: "skip"
-              });
-            }
-          }
-        }
-      }
-      if (!silent && projections.length > 0) {
-        console.log(`
-Projected skills to agent directories:`);
-        const grouped = {};
-        for (const p of projections) {
-          if (!grouped[p.agent]) grouped[p.agent] = [];
-          grouped[p.agent].push(p);
-        }
-        for (const [agent, list] of Object.entries(grouped)) {
-          const active = list.filter((p) => p.action !== "skip");
-          const symlinks = active.filter((p) => p.method === "symlink").length;
-          const copies = active.filter((p) => p.method === "copy").length;
-          const skipped = list.filter((p) => p.action === "skip").length;
-          const parts = [];
-          if (symlinks > 0) parts.push(`${symlinks} symlink`);
-          if (copies > 0) parts.push(`${copies} copy`);
-          if (active.length > 0) {
-            console.log(`  \u2713 ${agent}: ${active.length} skill(s) synchronized (${parts.join(", ")})`);
-          }
-          if (skipped > 0) {
-            console.log(`  \u26A0\uFE0F ${agent}: ${skipped} unmanaged skill(s) skipped`);
-          }
-        }
-      }
-      return projections;
-    }
+    module2.exports = {
+      cmdBootstrap
+    };
+  }
+});
+
+// scripts/lib/skills-commands.js
+var require_skills_commands = __commonJS({
+  "scripts/lib/skills-commands.js"(exports2, module2) {
+    init_define_NN_ENGINE_FACTS();
+    var {
+      copyDirAtomic,
+      replaceDirAtomic,
+      extractTarball,
+      copyDirRecursive
+    } = require_atomic_fs();
+    var { fetchString, fetchJson, downloadFile } = require_github_client();
+    var { parseManifest } = require_yaml_parser();
+    var {
+      statusRef,
+      fetchCompareSummary,
+      printStatusTable,
+      cmdStatus,
+      unmatchedCatalogStatus
+    } = require_status();
+    var { cmdInstall } = require_install();
+    var {
+      cmdInstallExternal,
+      buildExternalSkillNotice,
+      THIRD_PARTY_SKILL_DOC_URL
+    } = require_install_external();
+    var {
+      cmdInstallBlueprint,
+      cmdInstallBlueprintFile,
+      cmdInstallBlueprintUrl,
+      pinPrefix
+    } = require_install_blueprint();
+    var { cmdGenerate } = require_generate();
+    var { cmdPublish } = require_publish();
+    var { cmdFork } = require_fork();
+    var { reconcileStateWithDisk, cmdUpdate } = require_update();
+    var { cmdSync } = require_sync();
+    var { cmdBootstrap } = require_bootstrap();
+    var { projectSkillsToAgents } = require_projection2();
+    var {
+      getManifestUrl,
+      DEFAULT_MANIFEST_URL,
+      FALLBACK_MANIFEST_URL,
+      DEFAULT_SKILLS_DIR,
+      DEFAULT_BLUEPRINTS_DIR,
+      DEFAULT_MCP_DIR,
+      DEFAULT_CONSOLE_DIR,
+      DEFAULT_STATE_FILE,
+      requestFor,
+      emptyState,
+      loadState,
+      saveState,
+      runTar,
+      findRepoRoot,
+      fetchRepoCommitTarball,
+      resetTarballCache,
+      installSkillAtCommit,
+      installBlueprintAtCommit,
+      assertBlueprintCompatibility,
+      getEngineVersion,
+      installEmbeddedSkills,
+      ensureSkillNodeModules,
+      recordCliDeliveredSkills,
+      readDependsOn,
+      validateDependsOn,
+      installMcpAtCommit,
+      mcpRestartNotice,
+      installConsoleAssetAtCommit,
+      promptChoice,
+      isConsent,
+      consentOrAbort,
+      loadBlueprintCatalog,
+      findCatalogEntry,
+      untrackedInstalledBlueprints,
+      blueprintInstallCommand,
+      DEFAULT_BLUEPRINT_REPO,
+      DEFAULT_CATALOG_PATH
+    } = require_shared();
     module2.exports = {
       get MANIFEST_URL() {
         return getManifestUrl();

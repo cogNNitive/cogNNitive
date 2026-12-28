@@ -2,6 +2,7 @@
 const assert = require('node:assert')
 const fs = require('node:fs')
 const path = require('node:path')
+const evictSkillsCommands = require('./lib/test-fixtures/evict-skills-commands.js')
 const os = require('node:os')
 const http = require('node:http')
 const { spawnSync, spawn } = require('node:child_process')
@@ -1112,7 +1113,7 @@ agent-bootstrap:
       )
       fs.cpSync(currentFixture, destDir, { recursive: true })
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { installBlueprintAtCommit } = require('./lib/skills-commands.js')
 
     const template = {
@@ -1338,7 +1339,7 @@ agent-bootstrap:
     } finally {
       require(githubClientPath).downloadFile = realDownload
       require(atomicFsPath).extractTarball = realExtract
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       if (realCommands) require.cache[commandsPath] = realCommands
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
@@ -1376,7 +1377,7 @@ agent-bootstrap:
     require(atomicFsPath).extractTarball = (tarFile, destDir) => {
       fs.cpSync(currentFixture, destDir, { recursive: true })
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { installSkillAtCommit } = require('./lib/skills-commands.js')
     const newState = () => ({ skills: {} })
 
@@ -1454,7 +1455,7 @@ agent-bootstrap:
     } finally {
       require(githubClientPath).downloadFile = realDownload
       require(atomicFsPath).extractTarball = realExtract
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       if (realCommands) require.cache[commandsPath] = realCommands
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
@@ -1476,7 +1477,7 @@ agent-bootstrap:
       downloads.push(url)
       fs.writeFileSync(dest, 'fake-tarball', 'utf-8')
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { fetchRepoCommitTarball, resetTarballCache } = require('./lib/skills-commands.js')
 
     try {
@@ -1503,7 +1504,7 @@ agent-bootstrap:
       console.log('✔ Session tarball cache dedup + resetTarballCache test passed')
     } finally {
       require(githubClientPath).downloadFile = realDownload
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       if (realCommands) require.cache[commandsPath] = realCommands
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
@@ -1574,7 +1575,7 @@ agent-bootstrap:
     require(atomicFsPath).extractTarball = (tarFile, destDir) => {
       fs.cpSync(fixtureRoot, destDir, { recursive: true })
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { cmdInstallBlueprint, loadBlueprintCatalog } = require('./lib/skills-commands.js')
 
     const saveEnv = (keys) => Object.fromEntries(keys.map((k) => [k, process.env[k]]))
@@ -1784,7 +1785,7 @@ agent-bootstrap:
     } finally {
       require(githubClientPath).downloadFile = realDownload
       require(atomicFsPath).extractTarball = realExtract
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       if (realCommands) require.cache[commandsPath] = realCommands
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
@@ -2464,7 +2465,7 @@ ${st.stdout}`,
       // One root directory, as a real tarball has: `findRepoRoot` refuses anything else.
       fs.cpSync(fixtureRoot, destDir, { recursive: true })
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { cmdInstallBlueprint } = require('./lib/skills-commands.js')
 
     try {
@@ -2516,7 +2517,7 @@ ${st.stdout}`,
     } finally {
       require(githubClientPath).downloadFile = realDownload
       require(atomicFsPath).extractTarball = realExtract
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
   }
@@ -2615,7 +2616,7 @@ ${st.stdout}`,
     require(atomicFsPath).extractTarball = (tarFile, destDir) => {
       fs.cpSync(fixtureRoot, destDir, { recursive: true })
     }
-    delete require.cache[commandsPath]
+    evictSkillsCommands()
     const { cmdInstallBlueprint } = require('./lib/skills-commands.js')
 
     const savedChannelsEnv = process.env.COGNNITIVE_CHANNELS
@@ -2659,7 +2660,7 @@ ${st.stdout}`,
       else process.env.COGNNITIVE_CHANNELS = savedChannelsEnv
       require(githubClientPath).downloadFile = realDownload
       require(atomicFsPath).extractTarball = realExtract
-      delete require.cache[commandsPath]
+      evictSkillsCommands()
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
   }
