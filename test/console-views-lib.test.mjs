@@ -26,6 +26,7 @@ import {
 } from '../scripts/console-views.mjs'
 import { JSDOM } from 'jsdom'
 import { nnConsole, consoleDir } from './helpers/console-boot.mjs'
+import { composeRuntimeSource } from '../iNNfo/specs/bluepriNNts/console/runtime/compose.js'
 // A namespace import, not named bindings: the parity test below must fail inside the
 // test that reads a missing helper, never at link time for the whole file.
 import * as exportConsole from '../scripts/export-console.mjs'
@@ -93,7 +94,7 @@ describe('console-views lib', () => {
   })
 
   describe('constants', () => {
-    const runtimeSource = readFileSync(join(consoleDir, 'nn-runtime.js'), 'utf8')
+    const runtimeSource = composeRuntimeSource(consoleDir)
     const accepted = (id) => {
       try {
         nnConsole

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const consoleDir = join(here, '..', '..', '..', 'specs', 'bluepriNNts', 'console')
@@ -83,7 +84,10 @@ describe('needs-registry.json (capability pins)', () => {
 
 describe('nn-runtime.js (module hygiene)', () => {
   it('ships as UMD with no fetch() and no type=module', () => {
-    const source = readFileSync(runtimePath, 'utf8')
+    const { composeRuntimeSource } = createRequire(import.meta.url)(
+      join(consoleDir, 'runtime', 'compose.js'),
+    )
+    const source: string = composeRuntimeSource(consoleDir)
     expect(source).toContain('nnConsole')
     expect(source).not.toContain('fetch(')
     expect(source).not.toContain('type=module')
