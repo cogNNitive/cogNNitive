@@ -174,6 +174,7 @@ const GENERATORS = [
       'skills/nn-preflight/scripts/lib/naming-contract.generated.cjs',
       'skills/nn-preflight/scripts/lib/fs-noise.generated.cjs',
       'skills/nn-preflight/scripts/lib/legacy-layout.generated.cjs',
+      'skills/nn-preflight/scripts/lib/frontmatter.generated.cjs',
       'skills/nn-update/scripts/lib/nn-core.generated.cjs',
     ],
   },

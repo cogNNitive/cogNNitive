@@ -49,10 +49,7 @@
 const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
-const {
-  parseFocusedYaml,
-  parseFrontmatter,
-} = require('../skills/nn-preflight/scripts/lib/yaml-lite')
+const { parseFocusedYaml, parseFrontmatter } = require('./lib/frontmatter.js')
 const DEFAULT_ROOT = path.join(__dirname, '..', 'iNNfo', 'specs', 'bluepriNNts')
 
 function getArg(flag) {

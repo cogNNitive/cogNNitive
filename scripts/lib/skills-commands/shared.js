@@ -20,7 +20,7 @@ const {
 const { skillTreeDigest } = require('../skill-tree-digest.js')
 const { hashSkillDir } = require('../skill-content-hash.js')
 const { fetchString, downloadFile } = require('../github-client.js')
-const { parseFocusedYaml, parseFrontmatter } = require('../yaml-lite.js')
+const { frontmatterBlock, parseFocusedYaml, parseFrontmatter } = require('../frontmatter.js')
 const {
   recordProvenance,
   readProvenance,
@@ -588,9 +588,9 @@ function installEmbeddedSkills(pkgDir, skillsDir, template, state) {
       else copyDirAtomic(src, dest)
 
       const skillText = fs.readFileSync(skillFile, 'utf8')
-      const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skillText)
+      const frontmatter = frontmatterBlock(skillText)
       const versionMatch =
-        frontmatter && /^version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter[1])
+        frontmatter !== null && /^version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter)
 
       // Make sure the embedded skill's npm deps are present (self-heal); the
       // declared `depends_on` is validated by preflight, not at install, so a

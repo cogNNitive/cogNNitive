@@ -6,6 +6,7 @@
  */
 
 import fs from 'node:fs'
+import frontmatter from './frontmatter.js'
 
 /** YAML frontmatter body of `filePath`, or `null` when unreadable or absent. */
 export function readFrontmatter(filePath) {
@@ -15,8 +16,7 @@ export function readFrontmatter(filePath) {
   } catch {
     return null
   }
-  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
-  return fmMatch ? fmMatch[1] : null
+  return frontmatter.frontmatterBlock(content)
 }
 
 export function parseVersionParts(version) {

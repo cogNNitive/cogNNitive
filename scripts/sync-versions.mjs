@@ -16,6 +16,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import frontmatterLib from './lib/frontmatter.js'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..')
@@ -25,7 +26,6 @@ const DEFAULT_SKILLS_DIR = path.join(REPO_ROOT, 'skills')
 const DEFAULT_MCP_PKG_PATH = path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-mcp', 'package.json')
 const DEFAULT_CORE_PKG_PATH = path.join(REPO_ROOT, 'iNNfo', 'packages', 'nn-core', 'package.json')
 
-const FRONTMATTER_VERSION_RE = /^---\r?\n([\s\S]*?)\r?\n---/
 const BLUEPRINT_VERSION_RE = /^blueprint_version:\s*"?([^"\r\n]+?)"?\s*$/m
 const SKILL_VERSION_RE = /^version:\s*"?([^"\r\n]+?)"?\s*$/m
 
@@ -35,9 +35,9 @@ const SKILL_VERSION_RE = /^version:\s*"?([^"\r\n]+?)"?\s*$/m
  */
 function readFrontmatterVersion(filePath, fieldRe) {
   const content = fs.readFileSync(filePath, 'utf8')
-  const fmMatch = content.match(FRONTMATTER_VERSION_RE)
-  if (!fmMatch) return undefined
-  const versionMatch = fmMatch[1].match(fieldRe)
+  const block = frontmatterLib.frontmatterBlock(content)
+  if (block === null) return undefined
+  const versionMatch = block.match(fieldRe)
   return versionMatch ? versionMatch[1].trim() : undefined
 }
 
