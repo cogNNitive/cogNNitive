@@ -80,7 +80,7 @@ The console bundle is composed strictly in dependency order:
 13. `nn-fsa.js` (`nnFsa`) — File System Access writer for a connected domaiNN folder
 14. `nn-procedure-fold.generated.js` (`nnProcedureFold`) — Generated procedure fold (see Rule E)
 15. `nn-procedure-core.js` (`nnProcedureCore`) — Procedure projection over the fold
-16. `nn-runtime.js` (`nnConsole`) — Application state, router, and view switcher
+16. `nn-runtime.js` (`nnConsole`) — Application state, router, and view switcher. Its source is `runtime/*.js`, one fragment per area (identity, query, filter bar, navigator, sources and files, summary, versions and users, map, schema, export, boot, ...), concatenated in the order of `runtime/compose.js` inside one closure. `nn-runtime.js` itself is only the Node entry that compiles that concatenation
 17. `render-procedure-stepper.js` (`nnProcedureStepper`) — Interactive step-by-step procedure runner
 
 ---
@@ -90,7 +90,7 @@ The console bundle is composed strictly in dependency order:
 When modifying any console source file under `iNNfo/specs/bluepriNNts/console/`:
 
 ### Step 1: Edit Sources
-Make your changes in the individual source files (e.g., `ui-kit.js`, `nn-runtime.js`), NEVER by editing `nn-console.bundle.js` directly.
+Make your changes in the individual source files (e.g., `ui-kit.js`, `runtime/20-map.js`), NEVER by editing `nn-console.bundle.js` directly.
 
 ### Step 2: Regenerate Bundle
 ```bash

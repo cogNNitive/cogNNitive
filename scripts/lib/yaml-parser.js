@@ -2,7 +2,7 @@
  * scripts/lib/yaml-parser.js
  *
  * Focused YAML subset parser and markdown frontmatter extractor.
- * Zero external dependencies — delegates parsing to skills/nn-preflight/scripts/lib/yaml-lite.js
+ * Zero external dependencies — delegates parsing to ./frontmatter.js
  * and owns parseManifest.
  */
 
@@ -13,7 +13,7 @@ const {
   parseBlock,
   parseFocusedYaml,
   parseFrontmatter,
-} = require('../../skills/nn-preflight/scripts/lib/yaml-lite.js')
+} = require('./frontmatter.js')
 
 /**
  * Extracts the parsed manifest structure from the frontmatter of manifest_NN.md.

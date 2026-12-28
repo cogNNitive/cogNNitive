@@ -9853,6 +9853,7 @@ var CONSOLE_ICONS = [
   "badge-info",
   "badge-japanese-yen",
   "badge-minus",
+  "badge-off",
   "badge-percent",
   "badge-plus",
   "badge-pound-sterling",
@@ -9922,6 +9923,7 @@ var CONSOLE_ICONS = [
   "between-vertical-end",
   "between-vertical-start",
   "biceps-flexed",
+  "big-wave",
   "bike",
   "binary",
   "binoculars",
@@ -10046,7 +10048,10 @@ var CONSOLE_ICONS = [
   "calendar-chevrons-right",
   "calendar-clock",
   "calendar-cog",
+  "calendar-day-first",
+  "calendar-day-last",
   "calendar-days",
+  "calendar-dot",
   "calendar-fold",
   "calendar-heart",
   "calendar-minus",
@@ -10079,7 +10084,9 @@ var CONSOLE_ICONS = [
   "car",
   "car-battery",
   "car-front",
+  "car-plug",
   "car-taxi-front",
+  "car-zap",
   "caravan",
   "card-sim",
   "carets-from-axis-dashed-horizontal",
@@ -10212,6 +10219,7 @@ var CONSOLE_ICONS = [
   "circle-dashed-check",
   "circle-divide",
   "circle-dollar-sign",
+  "circle-dollar-sign-off",
   "circle-dot",
   "circle-dot-dashed",
   "circle-ellipsis",
@@ -10269,12 +10277,14 @@ var CONSOLE_ICONS = [
   "circle-slash-2",
   "circle-slashed",
   "circle-small",
+  "circle-small-off",
   "circle-speed-lines",
   "circle-star",
   "circle-stop",
   "circle-user",
   "circle-user-round",
   "circle-x",
+  "circles-small",
   "circuit-board",
   "citrus",
   "clapperboard",
@@ -10317,6 +10327,7 @@ var CONSOLE_ICONS = [
   "clock-exclamation-point",
   "clock-fading",
   "clock-plus",
+  "clock-x",
   "closed-caption",
   "cloud",
   "cloud-alert",
@@ -10475,6 +10486,7 @@ var CONSOLE_ICONS = [
   "droplets",
   "drum",
   "drumstick",
+  "duck",
   "dumbbell",
   "ear",
   "ear-off",
@@ -10487,6 +10499,7 @@ var CONSOLE_ICONS = [
   "edit-2",
   "edit-3",
   "egg",
+  "egg-crack",
   "egg-fried",
   "egg-off",
   "eighth-note",
@@ -10647,6 +10660,7 @@ var CONSOLE_ICONS = [
   "folder",
   "folder-archive",
   "folder-bookmark",
+  "folder-box",
   "folder-check",
   "folder-clock",
   "folder-closed",
@@ -10790,6 +10804,7 @@ var CONSOLE_ICONS = [
   "ham",
   "hamburger",
   "hammer",
+  "hammer-ball-peen",
   "hand",
   "hand-coins",
   "hand-fist",
@@ -10852,6 +10867,7 @@ var CONSOLE_ICONS = [
   "house-arrow-left",
   "house-arrow-right",
   "house-cog",
+  "house-crack-ground",
   "house-heart",
   "house-plug",
   "house-plus",
@@ -10919,6 +10935,8 @@ var CONSOLE_ICONS = [
   "laptop-2",
   "laptop-minimal",
   "laptop-minimal-check",
+  "laptop-minimal-off",
+  "laptop-minimal-x",
   "laser",
   "lasso",
   "lasso-select",
@@ -10946,6 +10964,8 @@ var CONSOLE_ICONS = [
   "layout-template",
   "leaf",
   "leafy-green",
+  "leather",
+  "leather-off",
   "lectern",
   "lens",
   "lens-concave",
@@ -11306,6 +11326,7 @@ var CONSOLE_ICONS = [
   "panels-top-left",
   "paper-bag",
   "paperclip",
+  "parallelogram",
   "parasol",
   "parentheses",
   "park",
@@ -11555,6 +11576,7 @@ var CONSOLE_ICONS = [
   "search-check",
   "search-code",
   "search-exclamation-point",
+  "search-plus",
   "search-slash",
   "search-sparkles",
   "search-x",
@@ -11581,6 +11603,7 @@ var CONSOLE_ICONS = [
   "shelving-unit",
   "shield",
   "shield-alert",
+  "shield-arrow-right-enter",
   "shield-ban",
   "shield-check",
   "shield-close",
@@ -11889,6 +11912,7 @@ var CONSOLE_ICONS = [
   "table-cells-split",
   "table-columns-split",
   "table-config",
+  "table-dictionary",
   "table-of-contents",
   "table-properties",
   "table-rows-split",
@@ -11897,6 +11921,7 @@ var CONSOLE_ICONS = [
   "tablet-smartphone",
   "tablets",
   "tag",
+  "tag-cog",
   "tag-plus",
   "tag-x",
   "tags",
@@ -11998,6 +12023,7 @@ var CONSOLE_ICONS = [
   "triangles-centerline-dashed-horizontal",
   "triangles-centerline-dashed-vertical",
   "trophy",
+  "trowel",
   "truck",
   "truck-electric",
   "tube-lotion",
@@ -12035,6 +12061,7 @@ var CONSOLE_ICONS = [
   "user-check-2",
   "user-circle",
   "user-circle-2",
+  "user-clock",
   "user-cog",
   "user-cog-2",
   "user-exclamation-point",
@@ -12046,6 +12073,7 @@ var CONSOLE_ICONS = [
   "user-pen",
   "user-plus",
   "user-plus-2",
+  "user-question-mark",
   "user-round",
   "user-round-arrow-left",
   "user-round-check",
@@ -12057,6 +12085,7 @@ var CONSOLE_ICONS = [
   "user-round-minus",
   "user-round-pen",
   "user-round-plus",
+  "user-round-question-mark",
   "user-round-search",
   "user-round-shield",
   "user-round-star",
@@ -12096,6 +12125,7 @@ var CONSOLE_ICONS = [
   "virus",
   "virus-off",
   "voicemail",
+  "volcano",
   "volleyball",
   "volume",
   "volume-1",
@@ -12111,6 +12141,7 @@ var CONSOLE_ICONS = [
   "wand",
   "wand-2",
   "wand-sparkles",
+  "wardrobe",
   "warehouse",
   "warehouse-waves",
   "washing-machine",
@@ -12184,9 +12215,6 @@ var REQUIRED_BY_PRIMITIVE = {
   [FIELD_DEFINITION]: ["concept", "type"],
   [MATRIX_DEFINITION]: ["source", "target"]
 };
-
-// iNNfo/packages/nn-core/src/lineage/project.ts
-var import_node_crypto = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/changeset/types.ts
 var CHANGE_OPS = [
@@ -13705,6 +13733,12 @@ function buildChangeLog(files, parses) {
   return buildChangeLogFromChangesets(parseChangesetSnapshots(files, parses));
 }
 
+// iNNfo/packages/nn-core/src/sha256.ts
+var import_node_crypto = require("node:crypto");
+function sha256Hex(bytes) {
+  return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
+}
+
 // iNNfo/packages/nn-core/src/lineage/project.ts
 var VERSIONED_DELIVERABLE_RE = /_V_\d+-\d+-\d+\.[A-Za-z0-9]+$/;
 var SOURCE_FORMAT_OPTIONS = /* @__PURE__ */ new Set(["txt", "md", "csv", "json", "docx", "pdf", "xlsx"]);
@@ -13796,7 +13830,7 @@ function familyKey(path6) {
   return family ? `${family.dir}\0${family.key}\0${family.ext}` : null;
 }
 function sha256OfContent(content) {
-  return content === "" ? void 0 : (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
+  return content === "" ? void 0 : sha256Hex(content);
 }
 function producerOf(run) {
   const at = run.indexOf("@");
@@ -14553,7 +14587,7 @@ function defaultCacheDir() {
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var INDEX_FORMAT = 1;
-var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto2.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+var INDEX_VERSION = `${INDEX_FORMAT}-${sha256Hex(String(parseChangeset)).slice(0, 12)}`;
 function canonicalRoot(rootDir) {
   const resolved = path.resolve(rootDir);
   let real = resolved;
@@ -14564,7 +14598,7 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto2.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  const key = sha256Hex(canonicalRoot(rootDir)).slice(0, 32);
   return path.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
@@ -14740,7 +14774,6 @@ function planGc(i) {
 // iNNfo/packages/nn-core/src/writeOnce/fs.ts
 var import_node_fs2 = require("node:fs");
 var path3 = __toESM(require("node:path"), 1);
-var import_node_crypto3 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
 var import_yaml8 = __toESM(require_dist(), 1);
@@ -14807,9 +14840,6 @@ var WriteOnceError = class extends Error {
     this.path = offending;
   }
 };
-function sha256Hex(bytes) {
-  return (0, import_node_crypto3.createHash)("sha256").update(bytes).digest("hex");
-}
 var toPosix = (p) => p.replace(/\\/g, "/");
 function resolveInside(root, rel) {
   const rootAbs = path3.resolve(root);

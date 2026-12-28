@@ -1,56 +1,39 @@
 /** The workspace models a delete-impact analysis reads. */
-import { readdir } from 'node:fs/promises'
-import { basename, join, relative } from 'node:path'
+import { basename, relative } from 'node:path'
+import { walkFiles, type DirSkipPolicy } from '../../../fs-walk.js'
 import { isExcludedPath, isNNName, displayStem } from '../../../index.js'
 import { loadKnowledge } from '../knowledge-io.js'
 import { DEFAULT_WORKSPACE_IGNORE } from '../validate.js'
 import type { ParsedKnowledge } from '../../../index.js'
 import type { ApplyContext } from './types.js'
 
-async function findAllWorkspaceModelFiles(
-  dir: string,
-  ignore: Set<string>,
-  rootDir: string,
-): Promise<string[]> {
-  const results: string[] = []
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      const lowerDir = entry.name.toLowerCase()
-      if (
-        entry.name.startsWith('.') ||
-        ignore.has(lowerDir) ||
-        lowerDir === 'changes' ||
-        lowerDir === 'archive'
-      )
-        continue
-      const sub = await findAllWorkspaceModelFiles(join(dir, entry.name), ignore, rootDir)
-      results.push(...sub)
-    } else if (
-      entry.isFile() &&
-      isNNName(entry.name) &&
-      entry.name.toLowerCase() !== 'index.md' &&
-      !entry.name.endsWith('_changes_NN.md')
-    ) {
-      // Only `_NN.md` files can carry model references. Without this the
-      // pre-check reads non-model markdown (session transcripts under
-      // `conversations/`, notes, docs) and reports phantom
-      // "missing level/parent_spec" errors (issue #110). Deliberately a
-      // name-only check: reading+parsing every candidate's frontmatter here
-      // cost seconds on large trees and tripped the test timeout.
-      const filePath = join(dir, entry.name)
-      const relPath = relative(rootDir, filePath).split('\\').join('/')
-      if (
-        isExcludedPath(relPath) ||
-        relPath.startsWith('changes/') ||
-        relPath.includes('/archive/') ||
-        relPath.startsWith('archive/')
-      )
-        continue
-      results.push(filePath)
+/** Directories the peer scan does not enter. */
+const PEER_SCAN_SKIP: DirSkipPolicy = {
+  names: [...DEFAULT_WORKSPACE_IGNORE, 'changes', 'archive'],
+  ignoreCase: true,
+  hidden: true,
+}
+
+async function findAllWorkspaceModelFiles(rootDir: string): Promise<string[]> {
+  return (await walkFiles(rootDir, PEER_SCAN_SKIP)).filter((filePath) => {
+    // Only `_NN.md` files can carry model references. Without this the
+    // pre-check reads non-model markdown (session transcripts under
+    // `conversations/`, notes, docs) and reports phantom
+    // "missing level/parent_spec" errors (issue #110). Deliberately a
+    // name-only check: reading+parsing every candidate's frontmatter here
+    // cost seconds on large trees and tripped the test timeout.
+    const name = basename(filePath)
+    if (!isNNName(name) || name.toLowerCase() === 'index.md' || name.endsWith('_changes_NN.md')) {
+      return false
     }
-  }
-  return results
+    const relPath = relative(rootDir, filePath).split('\\').join('/')
+    return !(
+      isExcludedPath(relPath) ||
+      relPath.startsWith('changes/') ||
+      relPath.includes('/archive/') ||
+      relPath.startsWith('archive/')
+    )
+  })
 }
 
 /** The loaded models plus, for a removal, every readable peer. */
@@ -66,7 +49,7 @@ export async function collectWorkspaceModels(ctx: ApplyContext): Promise<undefin
     }
   }
   if (csDoc.changes.some((c) => c.op === 'remove_element')) {
-    const allFiles = await findAllWorkspaceModelFiles(rootDir, DEFAULT_WORKSPACE_IGNORE, rootDir)
+    const allFiles = await findAllWorkspaceModelFiles(rootDir)
     // A discovered candidate that cannot be read is named, never dropped: the
     // delete impact of a removal is only complete over the peers that were actually
     // scanned, so an unreadable candidate blocks the batch's removals instead of

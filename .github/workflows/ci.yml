@@ -677,6 +677,9 @@ jobs:
         if: steps.rel.outputs.run == 'true'
         run: |
           npm --workspace=@cognnitive/nn-core run build
+          # The payload mirror is lane-derived (rebuilt by chore/regen), so rebuild it from
+          # this tree too: the exporter reads nn-core helpers through it.
+          node scripts/build-console-payload.mjs
           node scripts/export-console.mjs test/fixtures/testlab --domain --no-open
 
       - name: Setup Python

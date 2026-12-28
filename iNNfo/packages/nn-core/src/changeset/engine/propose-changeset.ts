@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -57,6 +56,7 @@ import { findDanglingReferrers, findDanglingReferrersForRemoval } from './move-r
 import { buildNodeDomainIndex } from './domain-index.js'
 import { resolveModelCitation } from './model-citation.js'
 import { addElementPlacement } from './change-args.js'
+import { sha256Hex } from '../../sha256.js'
 
 /**
  * The single writer of proposed changesets. Every code path that leaves a sealed
@@ -249,7 +249,7 @@ export async function writeProposedChangeset(
  * proposal choose the same id; different text -> different suffix, so never a collision.
  */
 function changesetIdSuffix(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8)
+  return sha256Hex(text).slice(0, 8)
 }
 
 /** Sanity bound on one author's changesets within one UTC second. */

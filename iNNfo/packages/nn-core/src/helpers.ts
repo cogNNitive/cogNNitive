@@ -3,8 +3,8 @@
  * These do NOT change any existing behavior — they provide convenience
  * wrappers that the MCP server consumes.
  */
-import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { basename, relative } from 'node:path'
 import { parseFrontmatter, parseKnowledge } from './parser/index.js'
 import {
   buildDomainIndex,
@@ -12,7 +12,7 @@ import {
   type StorageDeclarationsResolver,
 } from './domain/index.js'
 import { isModelCandidate, isExcludedPath, parseName } from './naming/contract.js'
-import { isDomainRoot } from './scope/root.js'
+import { walkFiles, type DirSkipPolicy } from './fs-walk.js'
 
 /* ── Version resolution ──────────────────────────────────────── */
 
@@ -50,11 +50,7 @@ const MD_FILE_RE = /\.md$/i
  * only ever holds binaries, which this walk skips by extension. Pruning either one
  * dropped live models from `list_knowledge` and from the domain index.
  */
-const IGNORED_DIRS = new Set(['backups', 'archive', 'specs', 'node_modules', '.git'])
-
-function isIgnoredDir(name: string): boolean {
-  return name.startsWith('.') || IGNORED_DIRS.has(name.toLowerCase())
-}
+const IGNORED_DIRS = ['backups', 'archive', 'specs', 'node_modules', '.git']
 
 /**
  * The domaiNN's change ledger folder. It holds only changesets (changes spec: a changeset
@@ -75,7 +71,7 @@ export function isDomainChangesDir(name: string): boolean {
  * predicate (`isModelCandidate`, `naming/contract.ts`) instead of two
  * divergent ones (H6). Walk-level directory pruning stays here: it walks
  * ABSOLUTE paths and prunes `node_modules`, `.git`, dot-dirs and
- * `IGNORED_DIRS` at every level, which `isIgnoredPath` (workspace-relative,
+ * `IGNORED_DIRS` at every level ({@link DOMAIN_MODEL_SKIP}), which `isIgnoredPath` (workspace-relative,
  * first-segment only) does not replace.
  *
  * Per-file order, cheapest checks first: extension -> `index.md` skip ->
@@ -145,28 +141,22 @@ function statusesOf(content: string): DomainModelInput['statuses'] {
   }
 }
 
-async function collectModels(
-  dir: string,
-  rootDir: string,
-  candidates: RawModelCandidate[],
-): Promise<void> {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (isIgnoredDir(entry.name)) continue
-      if (dir === rootDir && isDomainChangesDir(entry.name)) continue
-      const child = join(dir, entry.name)
-      // A nested domaiNN is its own root: its models are not the outer domaiNN's.
-      if (isDomainRoot(child)) continue
-      await collectModels(child, rootDir, candidates)
-      continue
-    }
-    if (!entry.isFile()) continue
-    if (!MD_FILE_RE.test(entry.name)) continue
-    if (entry.name.toLowerCase() === 'index.md') continue
-    if (parseName(entry.name).kind !== 'nn') continue
+/** Directories {@link discoverDomainModels} does not enter. */
+const DOMAIN_MODEL_SKIP: DirSkipPolicy = {
+  names: IGNORED_DIRS,
+  ignoreCase: true,
+  hidden: true,
+  rootNames: [DOMAIN_CHANGES_DIR],
+  nestedDomains: true,
+}
 
-    const filePath = join(dir, entry.name)
+async function collectModels(rootDir: string, candidates: RawModelCandidate[]): Promise<void> {
+  for (const filePath of await walkFiles(rootDir, DOMAIN_MODEL_SKIP)) {
+    const name = basename(filePath)
+    if (!MD_FILE_RE.test(name)) continue
+    if (name.toLowerCase() === 'index.md') continue
+    if (parseName(name).kind !== 'nn') continue
+
     const relPath = relative(rootDir, filePath).split('\\').join('/')
     if (isExcludedPath(relPath)) continue
 
@@ -221,7 +211,7 @@ export interface DiscoveredDomainModel {
  */
 export async function discoverDomainModels(rootDir: string): Promise<DiscoveredDomainModel[]> {
   const candidates: RawModelCandidate[] = []
-  await collectModels(rootDir, rootDir, candidates)
+  await collectModels(rootDir, candidates)
   return candidates.map((c) => ({ input: c.input, path: c.path, version: c.version }))
 }
 

@@ -1,6 +1,5 @@
 /** The `accept_warnings` provenance snapshot and its stamped counts. */
 import { readFileSync } from 'node:fs'
-import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import {
   isNNName,
@@ -14,6 +13,7 @@ import { isInsideRoot } from '../path-guard.js'
 import { collectProvenanceModels } from '../provenance-models.js'
 import type { ChangesetLike, ProvenanceAcceptedFact, ChangeItem } from '../../../index.js'
 import type { ApplyContext, ProvenanceSnapshot } from './types.js'
+import { sha256Hex } from '../../../sha256.js'
 
 /** The diagnostics the applied `accept_warnings` changes acknowledge. */
 export async function buildProvenanceSnapshot(
@@ -44,7 +44,7 @@ export async function buildProvenanceSnapshot(
       const abs = join(rootDir, refPath)
       if (!isInsideRoot(rootDir, abs)) return undefined
       try {
-        return createHash('sha256').update(readFileSync(abs)).digest('hex')
+        return sha256Hex(readFileSync(abs))
       } catch {
         return undefined
       }

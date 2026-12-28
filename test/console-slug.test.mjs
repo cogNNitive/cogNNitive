@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(here, '..')
 const require = createRequire(import.meta.url)
 const { slugify: coreSlugify } = require('../iNNfo/specs/bluepriNNts/console/nn-slug.generated.js')
+const { composeRuntimeSource } = require('../iNNfo/specs/bluepriNNts/console/runtime/compose.js')
 const { parseCitation } = require('../skills/nn-sources/scripts/lib/nn-core.generated.cjs')
 
 const consoleDir = join(repoRoot, 'iNNfo', 'specs', 'bluepriNNts', 'console')
@@ -72,7 +73,7 @@ describe('Console runtime slug parity with core (D8)', () => {
   it('nn-runtime.js delegates to nnSlug and preserves empty fallback "feedback"', () => {
     assert.equal(existsSync(generatedSlugPath), true, 'nn-slug.generated.js must exist')
     const slugCode = readFileSync(generatedSlugPath, 'utf8')
-    const runtimeCode = readFileSync(runtimePath, 'utf8')
+    const runtimeCode = composeRuntimeSource(consoleDir)
 
     const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
       runScripts: 'outside-only',
@@ -99,7 +100,7 @@ describe('Console runtime slug parity with core (D8)', () => {
   })
 
   it('nn-runtime.js contains no independent slugify regex implementation', () => {
-    const runtimeCode = readFileSync(runtimePath, 'utf8')
+    const runtimeCode = composeRuntimeSource(consoleDir)
     const slugifyFuncMatch = runtimeCode.match(/function\s+slugify\s*\([^)]*\)\s*\{([\s\S]*?)\}/)
     assert.ok(slugifyFuncMatch, 'function slugify should exist in nn-runtime.js')
     const slugifyBody = slugifyFuncMatch[1]

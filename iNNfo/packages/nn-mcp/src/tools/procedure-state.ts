@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -47,6 +46,7 @@ import { consoleFreshness, refreshFailureWarning } from './console-refresh.js'
 import { personTurnMessage, returnToCallerMessage } from './procedure-handoff.js'
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
+import { sha256Hex } from '@cognnitive/nn-core'
 
 /**
  * Reading side of the procedure runner (design §3.3): a run is a `runs` instance
@@ -574,7 +574,7 @@ export function resolveExternalInputRev(
       const abs = join(root, ...normalized.split('/'))
       const entry = statSync(abs, { throwIfNoEntry: false })
       if (!entry?.isFile()) return undefined
-      return createHash('sha256').update(readFileSync(abs)).digest('hex')
+      return sha256Hex(readFileSync(abs))
     },
   })
 }

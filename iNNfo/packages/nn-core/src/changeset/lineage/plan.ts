@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   classifyAgainstCatalog,
   compareVersions,
@@ -15,6 +14,7 @@ import type {
   ReconciliationPlan,
   ReconciliationUnit,
 } from './types.js'
+import { sha256Hex } from '../../sha256.js'
 
 /**
  * The `{ blueprint, version }` a model pins, from its URL alone. An unversioned
@@ -151,7 +151,7 @@ function fingerprint(units: readonly ReconciliationUnit[]): string {
       return `${u.blueprint}|${u.targetVersion ?? ''}|${u.pinnedVersions.join(',')}|${members}`
     })
     .join('\n')
-  return createHash('sha256').update(canonical, 'utf8').digest('hex')
+  return sha256Hex(canonical)
 }
 
 /**

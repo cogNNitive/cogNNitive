@@ -31,47 +31,27 @@ export function scanReadWarning(operation, target, err) {
   return `cannot ${operation} ${target}: ${err?.code ?? err?.message ?? err}`
 }
 
+/**
+ * Directories the export does not enter, matched by exact name. `tests` is skipped like the
+ * retired-vocabulary scan skips it: a blueprint's test tree holds frozen golden fixtures
+ * written in retired grammar on purpose, and walking it turns a fixture into a live Level-3
+ * model (UNFROZEN_MODEL).
+ */
+const EXPORT_SKIP = {
+  names: ['node_modules', '.git', '.cogNNitive', 'artifacts', 'dist', 'docs', 'tests'],
+}
+
 /** Recursively find every non-sidecar `*_NN.md` file under `dir`, skipping heavy dirs. */
 async function findModelFiles(dir, onWarning = writeExportWarning) {
-  const out = []
-  // `tests` is skipped like the retired-vocabulary scan skips it: a blueprint's test
-  // tree holds frozen golden fixtures written in retired grammar on purpose, and walking
-  // it turns a fixture into a live Level-3 model (UNFROZEN_MODEL).
-  const skip = new Set([
-    'node_modules',
-    '.git',
-    '.cogNNitive',
-    'artifacts',
-    'dist',
-    'docs',
-    'tests',
-  ])
-  async function walk(d) {
-    let entries
-    try {
-      entries = await readdir(d, { withFileTypes: true })
-    } catch (err) {
-      // A subtree that cannot be read would silently drop every model under it.
-      const problem = scanReadWarning('read directory', d, err)
-      if (problem) onWarning(problem)
-      return
-    }
-    for (const e of entries) {
-      if (e.isDirectory()) {
-        const next = join(d, e.name)
-        if (skip.has(e.name)) continue
-        await walk(next)
-      } else if (
-        e.isFile() &&
-        payloadHelper.isNNName(e.name) &&
-        !payloadHelper.isSidecarName(e.name)
-      ) {
-        out.push(join(d, e.name))
-      }
-    }
-  }
-  await walk(dir)
-  return out
+  const files = await payloadHelper.walkFiles(dir, EXPORT_SKIP, (d, err) => {
+    // A subtree that cannot be read would silently drop every model under it.
+    const problem = scanReadWarning('read directory', d, err)
+    if (problem) onWarning(problem)
+  })
+  return files.filter((f) => {
+    const name = basename(f)
+    return payloadHelper.isNNName(name) && !payloadHelper.isSidecarName(name)
+  })
 }
 
 /**
