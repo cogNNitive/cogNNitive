@@ -16,6 +16,7 @@ const path = require('path')
 const { execFileSync } = require('child_process')
 const { saveJsonAtomic } = require('./lib/atomic-fs.js')
 const { compareSemver } = require('./lib/semver.js')
+const { CONSOLE_EXPORT_MODULES } = require('./release/release-keys.js')
 
 const SUBSYSTEM_PATHS = {
   skills: ['skills/'],
@@ -26,7 +27,7 @@ const SUBSYSTEM_PATHS = {
     'iNNfo/specs/bluepriNNts/console/',
     'scripts/export-console.mjs',
     'scripts/console-views.mjs',
-    'scripts/console-export-*.mjs',
+    ...CONSOLE_EXPORT_MODULES,
   ],
 }
 

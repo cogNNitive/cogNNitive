@@ -7,6 +7,7 @@
  */
 
 const assert = require('node:assert')
+const { CONSOLE_EXPORT_MODULES } = require('./release/release-keys.js')
 
 const freshnessScript = require.resolve('./freshness.js')
 
@@ -66,9 +67,9 @@ function main() {
 
       'rev-parse nn-console-v0.2.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.2.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const subsystems = mod.computeFreshness({ runGit, head: HEAD })
@@ -107,9 +108,9 @@ function main() {
       'diff --name-only nn-mcp-v0.9.0..HEAD -- iNNfo/packages/nn-mcp/': '',
       'rev-parse nn-console-v0.2.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.2.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const subsystems = mod.computeFreshness({ runGit, head: HEAD })
@@ -146,9 +147,9 @@ function main() {
       'diff --name-only nn-mcp-v0.9.0..HEAD -- iNNfo/packages/nn-mcp/': '',
       'rev-parse nn-console-v0.2.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.2.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const subsystems = mod.computeFreshness({ runGit, head: HEAD })
@@ -191,9 +192,9 @@ function main() {
       'diff --name-only nn-mcp-v0.9.0..HEAD -- iNNfo/packages/nn-mcp/': '',
       'rev-parse nn-console-v0.2.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.2.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const subsystems = mod.computeFreshness({ runGit, head: HEAD })
@@ -239,9 +240,9 @@ function main() {
       'diff --name-only nn-mcp-v0.9.0..HEAD -- iNNfo/packages/nn-mcp/': '',
       'rev-parse nn-console-v0.2.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.2.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const first = mod.computeFreshness({ runGit, head: HEAD })
@@ -286,9 +287,9 @@ function main() {
 
       'rev-parse nn-console-v0.6.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.6.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.6.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.6.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.6.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.6.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const subsystems = mod.computeFreshness({ runGit, head: HEAD })
@@ -338,9 +339,9 @@ function main() {
 
       'rev-parse nn-console-v0.2.0^{commit}': 'cccccccccccccccccccccccccccccccccccccccc\n',
       'log -1 --format=%cI nn-console-v0.2.0': '2026-08-01T00:00:00+00:00\n',
-      'rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`rev-list --count nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '0\n',
-      'diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs scripts/console-export-*.mjs':
+      [`diff --name-only nn-console-v0.2.0..HEAD -- iNNfo/specs/bluepriNNts/console/ scripts/export-console.mjs scripts/console-views.mjs ${CONSOLE_EXPORT_MODULES.join(' ')}`]:
         '',
     })
     const subsystems = mod.computeFreshness({ runGit, head: HEAD })
