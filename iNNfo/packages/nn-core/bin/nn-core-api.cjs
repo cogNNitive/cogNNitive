@@ -1,6 +1,6 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.127.7
+ * Version: 0.127.8
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
  * Regenerate: node scripts/build-nn-core-api.mjs
  *
@@ -13250,21 +13250,21 @@ function baseOf(path4) {
   const i = Math.max(path4.lastIndexOf("/"), path4.lastIndexOf("\\"));
   return i < 0 ? path4 : path4.slice(i + 1);
 }
-function parseName(basename15) {
-  if (NN_SUFFIX_RE.test(basename15)) {
-    const stem2 = basename15.replace(NN_SUFFIX_RE, "");
-    const sidecar = SIDECAR_PATH_RE.exec(basename15);
-    return sidecar ? { kind: "nn", basename: basename15, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename15, stem: stem2 };
+function parseName(basename16) {
+  if (NN_SUFFIX_RE.test(basename16)) {
+    const stem2 = basename16.replace(NN_SUFFIX_RE, "");
+    const sidecar = SIDECAR_PATH_RE.exec(basename16);
+    return sidecar ? { kind: "nn", basename: basename16, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename16, stem: stem2 };
   }
-  const dot = basename15.lastIndexOf(".");
+  const dot = basename16.lastIndexOf(".");
   const hasExt = dot > 0;
-  const stem = hasExt ? basename15.slice(0, dot) : basename15;
-  const ext = hasExt ? basename15.slice(dot + 1) : "";
+  const stem = hasExt ? basename16.slice(0, dot) : basename16;
+  const ext = hasExt ? basename16.slice(dot + 1) : "";
   const m = STAMP_SUFFIX_RE.exec(stem);
-  if (!m) return { kind: "file", basename: basename15, key: stem, ext };
+  if (!m) return { kind: "file", basename: basename16, key: stem, ext };
   return {
     kind: "file",
-    basename: basename15,
+    basename: basename16,
     key: m[1],
     ext,
     stamp: { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 }
@@ -13283,15 +13283,15 @@ function checkInstanceName(path4, folderSlug, blueprint) {
   const expected = instanceFileName(folderSlug, blueprint);
   return baseOf(path4).toLowerCase() === expected.toLowerCase() ? null : { expected };
 }
-function displayStem(basename15) {
-  if (NN_SUFFIX_RE.test(basename15)) return basename15.replace(NN_SUFFIX_RE, "");
-  return basename15.replace(/\.md$/i, "");
+function displayStem(basename16) {
+  if (NN_SUFFIX_RE.test(basename16)) return basename16.replace(NN_SUFFIX_RE, "");
+  return basename16.replace(/\.md$/i, "");
 }
-function procedureIdOf(basename15) {
-  return displayStem(baseOf(basename15)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+function procedureIdOf(basename16) {
+  return displayStem(baseOf(basename16)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
-function procedureIdInScope(basename15, scope) {
-  const id = procedureIdOf(basename15);
+function procedureIdInScope(basename16, scope) {
+  const id = procedureIdOf(basename16);
   return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
 }
 function coreBlueprintKey(parentSpecName2) {
@@ -16001,8 +16001,8 @@ function compareVersions(a, b) {
   return va.major - vb.major || va.minor - vb.minor || va.patch - vb.patch;
 }
 function parsePinnedUrl(url) {
-  const basename15 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
-  const flat = basename15.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
+  const basename16 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
+  const flat = basename16.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
   if (flat) return { name: flat[1], version: `V_${flat[2]}-${flat[3]}-${flat[4]}` };
   const pkg = String(url).match(/bluepriNNts\/([^/]+)\/V_(\d+)-(\d+)-(\d+)\/spec_NN\.md/i);
   if (pkg) return { name: pkg[1], version: `V_${pkg[2]}-${pkg[3]}-${pkg[4]}` };
@@ -18903,6 +18903,18 @@ var init_load = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/sha256.ts
+function sha256Hex(bytes) {
+  return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
+}
+var import_node_crypto;
+var init_sha256 = __esm({
+  "iNNfo/packages/nn-core/src/sha256.ts"() {
+    "use strict";
+    import_node_crypto = require("node:crypto");
+  }
+});
+
 // iNNfo/packages/nn-core/src/lineage/project.ts
 var init_project = __esm({
   "iNNfo/packages/nn-core/src/lineage/project.ts"() {
@@ -18913,6 +18925,7 @@ var init_project = __esm({
     init_load();
     init_snapshot_parses();
     init_resolved_target();
+    init_sha256();
   }
 });
 
@@ -18955,6 +18968,7 @@ var init_plan = __esm({
 var init_fs = __esm({
   "iNNfo/packages/nn-core/src/writeOnce/fs.ts"() {
     "use strict";
+    init_sha256();
     init_sidecar();
     init_contract();
     init_plan();
@@ -20101,7 +20115,7 @@ function canonicalizeChangeItem(change) {
 function computeProposalSha(changes, frontmatter) {
   const canonicalItems = changes.map(canonicalizeChangeItem);
   const serialized = JSON.stringify(canonicalItems);
-  const hash = (0, import_node_crypto.createHash)("sha256").update(serialized, "utf8");
+  const hash = (0, import_node_crypto2.createHash)("sha256").update(serialized, "utf8");
   if (frontmatter && (frontmatter.author_kind !== void 0 || frontmatter.origin !== void 0 || frontmatter.reviewer !== void 0)) {
     const markers = {};
     for (const key of ["author_kind", "origin", "reviewer"]) {
@@ -20125,11 +20139,11 @@ function verifyProposalSha(doc) {
   const computedSha = computeProposalSha(doc.changes, doc.frontmatter);
   return expectedSha === computedSha;
 }
-var import_node_crypto, EXECUTION_FACT_KEYS, PROPOSAL_KEYS;
+var import_node_crypto2, EXECUTION_FACT_KEYS, PROPOSAL_KEYS;
 var init_hasher = __esm({
   "iNNfo/packages/nn-core/src/changeset/hasher.ts"() {
     "use strict";
-    import_node_crypto = require("node:crypto");
+    import_node_crypto2 = require("node:crypto");
     EXECUTION_FACT_KEYS = [
       "resolved_slug",
       "resolved_target",
@@ -20419,7 +20433,7 @@ async function acquireLock(rootDir, changesetName, timeoutMs = 6e4) {
   const lockDir = (0, import_node_path7.join)(rootDir, "changes");
   await (0, import_promises.mkdir)(lockDir, { recursive: true });
   const lockPath = (0, import_node_path7.join)(lockDir, ".lock");
-  const nonce = (0, import_node_crypto2.randomUUID)();
+  const nonce = (0, import_node_crypto3.randomUUID)();
   const payload = {
     pid: process.pid,
     timestamp: Date.now(),
@@ -20472,11 +20486,11 @@ async function acquireLock(rootDir, changesetName, timeoutMs = 6e4) {
   }
   throw busy(lockPath);
 }
-var import_node_crypto2, import_promises, import_node_path7, UNREADABLE_GRACE_MS, BREAK_TOKEN_STALE_MS, ORPHAN_MULTIPLIER, holderAlive, releaseOwned, errCode, readStored, breakStale, busy;
+var import_node_crypto3, import_promises, import_node_path7, UNREADABLE_GRACE_MS, BREAK_TOKEN_STALE_MS, ORPHAN_MULTIPLIER, holderAlive, releaseOwned, errCode, readStored, breakStale, busy;
 var init_lock = __esm({
   "iNNfo/packages/nn-core/src/changeset/lock.ts"() {
     "use strict";
-    import_node_crypto2 = require("node:crypto");
+    import_node_crypto3 = require("node:crypto");
     import_promises = require("node:fs/promises");
     import_node_path7 = require("node:path");
     UNREADABLE_GRACE_MS = 2e3;
@@ -20524,7 +20538,7 @@ var init_lock = __esm({
     breakStale = async (lockPath, observedRaw) => {
       if (observedRaw === null) return false;
       const tokenPath = `${lockPath}.break`;
-      const token = (0, import_node_crypto2.randomUUID)();
+      const token = (0, import_node_crypto3.randomUUID)();
       try {
         await (0, import_promises.writeFile)(tokenPath, token, { flag: "wx" });
       } catch (err) {
@@ -22750,7 +22764,7 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto3.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  const key = sha256Hex(canonicalRoot(rootDir)).slice(0, 32);
   return path.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
@@ -22777,7 +22791,7 @@ function readIndex(file, root) {
 }
 function writeIndex(file, root, entries) {
   const body = { version: INDEX_VERSION, root, entries: Object.fromEntries(entries) };
-  const tmp = `${file}.${process.pid}.${(0, import_node_crypto3.randomBytes)(6).toString("hex")}.tmp`;
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto4.randomBytes)(6).toString("hex")}.tmp`;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify(body));
@@ -22864,17 +22878,18 @@ function readChangesDir(changesDir, accept) {
   }
   return out;
 }
-var fs, path, import_node_crypto3, INDEX_FORMAT, INDEX_VERSION;
+var fs, path, import_node_crypto4, INDEX_FORMAT, INDEX_VERSION;
 var init_changeset_index = __esm({
   "iNNfo/packages/nn-core/src/changeset/changeset-index.ts"() {
     "use strict";
     fs = __toESM(require("node:fs"), 1);
     path = __toESM(require("node:path"), 1);
-    import_node_crypto3 = require("node:crypto");
+    import_node_crypto4 = require("node:crypto");
     init_parser3();
     init_cache_dir();
+    init_sha256();
     INDEX_FORMAT = 1;
-    INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto3.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+    INDEX_VERSION = `${INDEX_FORMAT}-${sha256Hex(String(parseChangeset)).slice(0, 12)}`;
   }
 });
 
@@ -23615,6 +23630,7 @@ var init_plan2 = __esm({
   "iNNfo/packages/nn-core/src/changeset/lineage/plan.ts"() {
     "use strict";
     init_versionStatus();
+    init_sha256();
   }
 });
 
@@ -46258,13 +46274,13 @@ function parseSpecName(name) {
   return { base, version };
 }
 async function getMarkdownFiles(dir, skipVersionDirs = false) {
-  const { readdir: readdir7 } = await import("node:fs/promises");
-  const { join: join35 } = await import("node:path");
+  const { readdir: readdir6 } = await import("node:fs/promises");
+  const { join: join34 } = await import("node:path");
   const files = [];
   try {
-    const entries = await readdir7(dir, { withFileTypes: true });
+    const entries = await readdir6(dir, { withFileTypes: true });
     for (const entry of entries) {
-      const fullPath = join35(dir, entry.name);
+      const fullPath = join34(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
         if (skipVersionDirs && isVersionDirName(entry.name)) continue;
@@ -46302,8 +46318,8 @@ function compareDottedVersions(a, b) {
 }
 async function matchSpecPath(reqParsed, filePath) {
   const { readFile: readFile16 } = await import("node:fs/promises");
-  const { basename: basename15 } = await import("node:path");
-  const fileParsed = parseSpecName(basename15(filePath));
+  const { basename: basename16 } = await import("node:path");
+  const fileParsed = parseSpecName(basename16(filePath));
   if (fileParsed.base !== reqParsed.base) return false;
   if (!reqParsed.version) return true;
   if (fileParsed.version) return fileParsed.version === reqParsed.version;
@@ -46321,11 +46337,11 @@ async function matchSpecPath(reqParsed, filePath) {
 async function preferHighestVersion(matches) {
   if (matches.length === 0) return null;
   const { readFile: readFile16 } = await import("node:fs/promises");
-  const { basename: basename15 } = await import("node:path");
+  const { basename: basename16 } = await import("node:path");
   let best = matches[0];
   let bestVersion;
   for (const m of matches) {
-    const nameVersion = parseSpecName(basename15(m)).version;
+    const nameVersion = parseSpecName(basename16(m)).version;
     const v = nameVersion ?? versionFromFrontmatter(await readFile16(m, "utf-8").catch(() => ""));
     if (!bestVersion && v) {
       best = m;
@@ -46349,23 +46365,23 @@ async function findLocalSpec(specsDir, reqName, options) {
   return preferHighestVersion(matches);
 }
 async function findSpecInPackageDir(dir, base) {
-  const { readdir: readdir7 } = await import("node:fs/promises");
-  const { join: join35 } = await import("node:path");
+  const { readdir: readdir6 } = await import("node:fs/promises");
+  const { join: join34 } = await import("node:path");
   try {
-    const entries = await readdir7(dir, { withFileTypes: true });
+    const entries = await readdir6(dir, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile() && /\.(md|markdown)$/i.test(e.name)).map((e) => e.name);
     if (files.length === 0) return null;
     const specNN = files.find((f) => f.toLowerCase() === "spec_nn.md");
-    if (specNN) return join35(dir, specNN);
+    if (specNN) return join34(dir, specNN);
     const baseV = files.find((f) => f.toLowerCase().startsWith(`${base.toLowerCase()}_v_`));
-    if (baseV) return join35(dir, baseV);
+    if (baseV) return join34(dir, baseV);
     const baseNN = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}_nn.md`);
-    if (baseNN) return join35(dir, baseNN);
+    if (baseNN) return join34(dir, baseNN);
     const specMd = files.find((f) => f.toLowerCase() === "spec.md");
-    if (specMd) return join35(dir, specMd);
+    if (specMd) return join34(dir, specMd);
     const baseMd = files.find((f) => f.toLowerCase() === `${base.toLowerCase()}.md`);
-    if (baseMd) return join35(dir, baseMd);
-    return join35(dir, files[0]);
+    if (baseMd) return join34(dir, baseMd);
+    return join34(dir, files[0]);
   } catch (err) {
     if (err?.code !== "ENOENT") {
       console.warn(`[resolver] Failed to scan package dir ${dir}: ${err}`);
@@ -46378,27 +46394,27 @@ function isDirectSpecEntryName(filePath, base) {
   return entry === "spec_nn.md" || entry === `${base.toLowerCase()}_nn.md` || entry.startsWith(`${base.toLowerCase()}_v_`);
 }
 async function packageDirOf(blueprintsDir, base) {
-  const { readdir: readdir7 } = await import("node:fs/promises");
-  const { join: join35 } = await import("node:path");
-  const direct = join35(blueprintsDir, base);
+  const { readdir: readdir6 } = await import("node:fs/promises");
+  const { join: join34 } = await import("node:path");
+  const direct = join34(blueprintsDir, base);
   try {
-    const entries = await readdir7(blueprintsDir, { withFileTypes: true });
+    const entries = await readdir6(blueprintsDir, { withFileTypes: true });
     const match = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === base);
-    return match ? join35(blueprintsDir, match.name) : direct;
+    return match ? join34(blueprintsDir, match.name) : direct;
   } catch {
     return direct;
   }
 }
 async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
-  const { readdir: readdir7, readFile: readFile16 } = await import("node:fs/promises");
-  const { join: join35 } = await import("node:path");
+  const { readdir: readdir6, readFile: readFile16 } = await import("node:fs/promises");
+  const { join: join34 } = await import("node:path");
   const { homedir: homedir2 } = await import("node:os");
-  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join35(homedir2(), ".agents", "bluepriNNts");
+  const globalDir = options?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? join34(homedir2(), ".agents", "bluepriNNts");
   const parsed = parseSpecName(reqName);
   const base = parsed.base;
   const targetVersion = reqVersion ? normalizeVersion(reqVersion) : parsed.version;
   if (options?.workspace !== false) {
-    const wsPackageBaseDir = await packageDirOf(join35(rootDir, "specs", "bluepriNNts"), base);
+    const wsPackageBaseDir = await packageDirOf(join34(rootDir, "specs", "bluepriNNts"), base);
     const unversionedSpecFile = await findSpecInPackageDir(wsPackageBaseDir, base);
     if (unversionedSpecFile && isDirectSpecEntryName(unversionedSpecFile, base)) {
       const content = await readFile16(unversionedSpecFile, "utf-8").catch(() => "");
@@ -46413,7 +46429,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         tier: "workspace-package"
       };
     }
-    const flatSearchDirs = [join35(rootDir, "specs")];
+    const flatSearchDirs = [join34(rootDir, "specs")];
     for (const dir of flatSearchDirs) {
       const matchFile = await findLocalSpec(dir, reqName, { skipVersionDirs: true });
       if (matchFile) {
@@ -46433,14 +46449,14 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
   }
   const globalBaseDir = await packageDirOf(globalDir, base);
   try {
-    const entries = await readdir7(globalBaseDir, { withFileTypes: true });
+    const entries = await readdir6(globalBaseDir, { withFileTypes: true });
     const verDirs = entries.filter((e) => e.isDirectory() && isVersionDirName(e.name));
     let matchDir = null;
     let matchVer;
     if (targetVersion) {
       for (const d of verDirs) {
         if (normalizeVersion(d.name) === targetVersion) {
-          matchDir = join35(globalBaseDir, d.name);
+          matchDir = join34(globalBaseDir, d.name);
           matchVer = targetVersion;
           break;
         }
@@ -46451,7 +46467,7 @@ async function resolveBlueprintPackage(rootDir, reqName, reqVersion, options) {
         const v = normalizeVersion(d.name);
         if (!bestVer || compareDottedVersions(v, bestVer) > 0) {
           bestVer = v;
-          matchDir = join35(globalBaseDir, d.name);
+          matchDir = join34(globalBaseDir, d.name);
           matchVer = v;
         }
       }
@@ -46706,13 +46722,46 @@ var init_report = __esm({
   }
 });
 
+// iNNfo/packages/nn-core/src/fs-walk.ts
+async function walkFiles(rootDir, policy, onReadError) {
+  const names = new Set(policy.names);
+  const rootNames = new Set(policy.rootNames);
+  const files = [];
+  const skips = (name, path4, atRoot) => policy.hidden === true && name.startsWith(".") || names.has(policy.ignoreCase ? name.toLowerCase() : name) || atRoot && rootNames.has(name.toLowerCase()) || policy.nestedDomains === true && isDomainRoot(path4);
+  async function walk(dir, atRoot) {
+    let entries;
+    try {
+      entries = await (0, import_promises2.readdir)(dir, { withFileTypes: true });
+    } catch (err) {
+      onReadError?.(dir, err);
+      return;
+    }
+    for (const entry of entries) {
+      const path4 = (0, import_node_path9.join)(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!skips(entry.name, path4, atRoot)) await walk(path4, false);
+      } else if (entry.isFile()) {
+        files.push(path4);
+      }
+    }
+  }
+  await walk(rootDir, true);
+  return files;
+}
+var import_promises2, import_node_path9;
+var init_fs_walk = __esm({
+  "iNNfo/packages/nn-core/src/fs-walk.ts"() {
+    "use strict";
+    import_promises2 = require("node:fs/promises");
+    import_node_path9 = require("node:path");
+    init_root();
+  }
+});
+
 // iNNfo/packages/nn-core/src/helpers.ts
 function resolveKnowledgeVersion(frontmatter) {
   const v = frontmatter.knowledge_version;
   return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
-}
-function isIgnoredDir(name) {
-  return name.startsWith(".") || IGNORED_DIRS.has(name.toLowerCase());
 }
 function isDomainChangesDir(name) {
   return name.toLowerCase() === DOMAIN_CHANGES_DIR;
@@ -46761,28 +46810,18 @@ function statusesOf(content) {
     return void 0;
   }
 }
-async function collectModels(dir, rootDir, candidates) {
-  const entries = await (0, import_promises2.readdir)(dir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (isIgnoredDir(entry.name)) continue;
-      if (dir === rootDir && isDomainChangesDir(entry.name)) continue;
-      const child = (0, import_node_path9.join)(dir, entry.name);
-      if (isDomainRoot(child)) continue;
-      await collectModels(child, rootDir, candidates);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    if (!MD_FILE_RE.test(entry.name)) continue;
-    if (entry.name.toLowerCase() === "index.md") continue;
-    if (parseName(entry.name).kind !== "nn") continue;
-    const filePath = (0, import_node_path9.join)(dir, entry.name);
-    const relPath = (0, import_node_path9.relative)(rootDir, filePath).split("\\").join("/");
+async function collectModels(rootDir, candidates) {
+  for (const filePath of await walkFiles(rootDir, DOMAIN_MODEL_SKIP)) {
+    const name = (0, import_node_path10.basename)(filePath);
+    if (!MD_FILE_RE.test(name)) continue;
+    if (name.toLowerCase() === "index.md") continue;
+    if (parseName(name).kind !== "nn") continue;
+    const relPath = (0, import_node_path10.relative)(rootDir, filePath).split("\\").join("/");
     if (isExcludedPath(relPath)) continue;
     let frontmatter = null;
     let content = "";
     try {
-      content = await (0, import_promises2.readFile)(filePath, "utf-8");
+      content = await (0, import_promises3.readFile)(filePath, "utf-8");
       frontmatter = parseFrontmatter(content);
     } catch (err) {
       if (err?.code !== "ENOENT") {
@@ -46812,22 +46851,29 @@ async function collectModels(dir, rootDir, candidates) {
 }
 async function discoverDomainModels(rootDir) {
   const candidates = [];
-  await collectModels(rootDir, rootDir, candidates);
+  await collectModels(rootDir, candidates);
   return candidates.map((c) => ({ input: c.input, path: c.path, version: c.version }));
 }
-var import_promises2, import_node_path9, MD_FILE_RE, IGNORED_DIRS, DOMAIN_CHANGES_DIR;
+var import_promises3, import_node_path10, MD_FILE_RE, IGNORED_DIRS, DOMAIN_CHANGES_DIR, DOMAIN_MODEL_SKIP;
 var init_helpers = __esm({
   "iNNfo/packages/nn-core/src/helpers.ts"() {
     "use strict";
-    import_promises2 = require("node:fs/promises");
-    import_node_path9 = require("node:path");
+    import_promises3 = require("node:fs/promises");
+    import_node_path10 = require("node:path");
     init_parser2();
     init_domain();
     init_contract();
-    init_root();
+    init_fs_walk();
     MD_FILE_RE = /\.md$/i;
-    IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git"]);
+    IGNORED_DIRS = ["backups", "archive", "specs", "node_modules", ".git"];
     DOMAIN_CHANGES_DIR = "changes";
+    DOMAIN_MODEL_SKIP = {
+      names: IGNORED_DIRS,
+      ignoreCase: true,
+      hidden: true,
+      rootNames: [DOMAIN_CHANGES_DIR],
+      nestedDomains: true
+    };
   }
 });
 
@@ -47097,6 +47143,7 @@ var init_files_inventory = __esm({
     "use strict";
     init_contract();
     init_sidecar();
+    init_sha256();
   }
 });
 
@@ -47112,23 +47159,23 @@ function resolveRecordedSourceMove(path4, moves) {
   return moved ? current : void 0;
 }
 function candidateDirsOf(rootDir, referringPath) {
-  const rootResolved = (0, import_node_path10.resolve)(rootDir);
+  const rootResolved = (0, import_node_path11.resolve)(rootDir);
   const candidateDirs = [];
   if (referringPath) {
-    const absReferring = (0, import_node_path10.isAbsolute)(referringPath) ? referringPath : (0, import_node_path10.resolve)(rootDir, referringPath);
-    let cur = (0, import_node_path10.dirname)(absReferring);
+    const absReferring = (0, import_node_path11.isAbsolute)(referringPath) ? referringPath : (0, import_node_path11.resolve)(rootDir, referringPath);
+    let cur = (0, import_node_path11.dirname)(absReferring);
     while (true) {
-      const sourcesDir = (0, import_node_path10.join)(cur, "sources");
+      const sourcesDir = (0, import_node_path11.join)(cur, "sources");
       if ((0, import_node_fs6.existsSync)(sourcesDir)) {
         candidateDirs.push(cur);
       }
-      if (cur === rootResolved || (0, import_node_path10.dirname)(cur) === cur) {
+      if (cur === rootResolved || (0, import_node_path11.dirname)(cur) === cur) {
         break;
       }
       if (!isInsideRoot(rootResolved, cur)) {
         break;
       }
-      cur = (0, import_node_path10.dirname)(cur);
+      cur = (0, import_node_path11.dirname)(cur);
     }
   }
   if (!candidateDirs.includes(rootResolved)) {
@@ -47137,11 +47184,11 @@ function candidateDirsOf(rootDir, referringPath) {
   return candidateDirs;
 }
 function createFsSourceResolver(rootDir, options = {}) {
-  const rootResolved = (0, import_node_path10.resolve)(rootDir);
+  const rootResolved = (0, import_node_path11.resolve)(rootDir);
   const moves = options.moves ?? [];
   const readUnder = (candidateDirs, refPath) => {
     for (const dir of candidateDirs) {
-      const abs = (0, import_node_path10.resolve)(dir, refPath);
+      const abs = (0, import_node_path11.resolve)(dir, refPath);
       if (!isInsideRoot(dir, abs)) continue;
       if (!(0, import_node_fs6.existsSync)(abs)) continue;
       try {
@@ -47175,8 +47222,8 @@ function createFsSourceResolver(rootDir, options = {}) {
       };
     }
     const primaryDir = candidateDirs[0] ?? rootResolved;
-    const targetAbs = (0, import_node_path10.resolve)(primaryDir, refPath);
-    const targetParent = (0, import_node_path10.dirname)(targetAbs);
+    const targetAbs = (0, import_node_path11.resolve)(primaryDir, refPath);
+    const targetParent = (0, import_node_path11.dirname)(targetAbs);
     const parentExists = (0, import_node_fs6.existsSync)(targetParent);
     if (!parentExists) {
       return { exists: false, parentExists: false };
@@ -47184,7 +47231,7 @@ function createFsSourceResolver(rootDir, options = {}) {
     let suggestions;
     try {
       const entries = (0, import_node_fs6.readdirSync)(targetParent, { withFileTypes: true });
-      const targetBase = (0, import_node_path10.basename)(refPath);
+      const targetBase = (0, import_node_path11.basename)(refPath);
       const targetStem = targetBase.replace(/\.[^.]+$/, "");
       const files = entries.filter((e) => e.isFile()).map((e) => e.name);
       const maxAllowed = Math.max(1, Math.min(3, Math.floor(targetStem.length / 3)));
@@ -47204,31 +47251,31 @@ function createFsSourceResolver(rootDir, options = {}) {
     };
   };
 }
-var import_node_fs6, import_node_path10;
+var import_node_fs6, import_node_path11;
 var init_fs_source_resolver = __esm({
   "iNNfo/packages/nn-core/src/console/fs-source-resolver.ts"() {
     "use strict";
     import_node_fs6 = require("node:fs");
-    import_node_path10 = require("node:path");
+    import_node_path11 = require("node:path");
     init_path_guard();
     init_sourceRef();
   }
 });
 
 // iNNfo/packages/nn-core/src/console/locate-writer.ts
-var import_node_path11, DEV_ROOT_MARKER, DEV_CONSOLE_DIR;
+var import_node_path12, DEV_ROOT_MARKER, DEV_CONSOLE_DIR;
 var init_locate_writer = __esm({
   "iNNfo/packages/nn-core/src/console/locate-writer.ts"() {
     "use strict";
-    import_node_path11 = require("node:path");
-    DEV_ROOT_MARKER = (0, import_node_path11.join)(
+    import_node_path12 = require("node:path");
+    DEV_ROOT_MARKER = (0, import_node_path12.join)(
       "iNNfo",
       "specs",
       "bluepriNNts",
       "console",
       "artifact_shell.html"
     );
-    DEV_CONSOLE_DIR = (0, import_node_path11.join)("iNNfo", "specs", "bluepriNNts", "console");
+    DEV_CONSOLE_DIR = (0, import_node_path12.join)("iNNfo", "specs", "bluepriNNts", "console");
   }
 });
 
@@ -47620,6 +47667,7 @@ var init_console = __esm({
     init_transitions();
     init_domain();
     init_helpers();
+    init_fs_walk();
   }
 });
 
@@ -48011,7 +48059,7 @@ function parentSpecName(path4) {
 async function locateFloorPackage(chain, opts = {}) {
   const innermost = chain.links.filter((link2) => link2.valuesDoc !== null).at(-1);
   if (!innermost?.valuesDoc) return { ok: true, pkg: null };
-  const name = parentSpecName((0, import_node_path12.join)(chain.root, innermost.valuesDoc));
+  const name = parentSpecName((0, import_node_path13.join)(chain.root, innermost.valuesDoc));
   if (name === null) return { ok: true, pkg: null };
   if (name.includes("/") || name.includes("\\") || name.includes("..")) {
     return {
@@ -48035,10 +48083,10 @@ async function locateFloor(chain, opts = {}) {
   if (!located.ok) return located;
   const pkg = located.pkg;
   if (!pkg?.isPackageDir) return { ok: true, floorDoc: null };
-  const defaults = (0, import_node_path12.join)(pkg.packagePath, "defaults");
+  const defaults = (0, import_node_path13.join)(pkg.packagePath, "defaults");
   let entries;
   try {
-    entries = await (0, import_promises3.readdir)(defaults, { withFileTypes: true });
+    entries = await (0, import_promises4.readdir)(defaults, { withFileTypes: true });
   } catch (error) {
     return isAbsence(error) ? { ok: true, floorDoc: null } : unreadable(error);
   }
@@ -48054,15 +48102,15 @@ async function locateFloor(chain, opts = {}) {
       detail: `package ${pkg.name} holds ${docs.length} documents under defaults/ (${docs.join(", ")}); expected one`
     };
   }
-  return { ok: true, floorDoc: { label: pkg.name, path: (0, import_node_path12.join)(defaults, docs[0]) } };
+  return { ok: true, floorDoc: { label: pkg.name, path: (0, import_node_path13.join)(defaults, docs[0]) } };
 }
-var import_node_fs7, import_promises3, import_node_path12, isAbsence, unreadable;
+var import_node_fs7, import_promises4, import_node_path13, isAbsence, unreadable;
 var init_floor_doc = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/floor-doc.ts"() {
     "use strict";
     import_node_fs7 = require("node:fs");
-    import_promises3 = require("node:fs/promises");
-    import_node_path12 = require("node:path");
+    import_promises4 = require("node:fs/promises");
+    import_node_path13 = require("node:path");
     init_index();
     isAbsence = (error) => {
       const code = error?.code;
@@ -48100,8 +48148,8 @@ function parseInput(input) {
   return { path: path4, key, strategy, target: { concept: target["concept"], slug: target["slug"] } };
 }
 function within(root, abs) {
-  const rel = (0, import_node_path13.relative)(root, abs);
-  return rel !== ".." && !rel.startsWith(`..${import_node_path13.sep}`) && !(0, import_node_path13.isAbsolute)(rel);
+  const rel = (0, import_node_path14.relative)(root, abs);
+  return rel !== ".." && !rel.startsWith(`..${import_node_path14.sep}`) && !(0, import_node_path14.isAbsolute)(rel);
 }
 function realOrSelf(abs) {
   try {
@@ -48111,11 +48159,11 @@ function realOrSelf(abs) {
   }
 }
 function insideRoot(rootDir, abs) {
-  const root = (0, import_node_path13.resolve)(rootDir);
+  const root = (0, import_node_path14.resolve)(rootDir);
   return within(root, abs) && within(realOrSelf(root), realOrSelf(abs));
 }
 function scrub(text2, rootDir, replacement = "") {
-  const root = (0, import_node_path13.resolve)(rootDir);
+  const root = (0, import_node_path14.resolve)(rootDir);
   const flags = process.platform === "win32" ? "gi" : "g";
   let out = text2;
   for (const prefix of /* @__PURE__ */ new Set([root, realOrSelf(root)])) {
@@ -48131,7 +48179,7 @@ function scrub(text2, rootDir, replacement = "") {
   return out;
 }
 function locateChain(rootDir, path4) {
-  const abs = (0, import_node_path13.resolve)(rootDir, path4);
+  const abs = (0, import_node_path14.resolve)(rootDir, path4);
   if (!insideRoot(rootDir, abs)) {
     return { ok: false, code: "PATH_OUTSIDE_SCOPE", detail: `${path4} is outside the domain root` };
   }
@@ -48154,7 +48202,7 @@ function locateChain(rootDir, path4) {
     }
     return { ok: false, code: found.code, detail: scrub(found.detail, rootDir), path: found.path };
   }
-  if (!within(realOrSelf((0, import_node_path13.resolve)(rootDir)), realOrSelf(found.chain.root))) {
+  if (!within(realOrSelf((0, import_node_path14.resolve)(rootDir)), realOrSelf(found.chain.root))) {
     return {
       ok: false,
       code: "PATH_OUTSIDE_SCOPE",
@@ -48218,12 +48266,12 @@ async function resolveEffective(rootDir, input, opts = {}) {
     trace: resolution.explain
   };
 }
-var import_node_fs8, import_node_path13, invalid2, isPlainObject4, nonEmpty2;
+var import_node_fs8, import_node_path14, invalid2, isPlainObject4, nonEmpty2;
 var init_resolve_effective = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/resolve-effective.ts"() {
     "use strict";
     import_node_fs8 = require("node:fs");
-    import_node_path13 = require("node:path");
+    import_node_path14 = require("node:path");
     init_index();
     init_floor_doc();
     invalid2 = (detail) => ({ ok: false, code: "INVALID_ARGUMENT", detail });
@@ -48272,7 +48320,7 @@ function isLocalPath(url) {
   if (!url) return false;
   if (url.startsWith("http://") || url.startsWith("https://")) return false;
   if (url.startsWith("file://")) return true;
-  if ((0, import_node_path14.isAbsolute)(url)) return true;
+  if ((0, import_node_path15.isAbsolute)(url)) return true;
   if (/^[a-zA-Z]:[/\\]/.test(url)) return true;
   if (url.startsWith(".") || url.endsWith(".md") || url.includes("/") || url.includes("\\"))
     return true;
@@ -48294,16 +48342,16 @@ function toLocalFilePath(url, rootDir) {
     return isDriveContained(rootDir, candidate) ? candidate : null;
   }
   if (!rootDir) {
-    return (0, import_node_path14.isAbsolute)(candidate) ? null : candidate;
+    return (0, import_node_path15.isAbsolute)(candidate) ? null : candidate;
   }
-  const resolved = (0, import_node_path14.isAbsolute)(candidate) ? candidate : (0, import_node_path14.join)(rootDir, candidate);
+  const resolved = (0, import_node_path15.isAbsolute)(candidate) ? candidate : (0, import_node_path15.join)(rootDir, candidate);
   return isInsideRoot(rootDir, resolved) ? resolved : null;
 }
 function packageCopyFilter(sourceDir) {
   return (src) => {
-    const rel = (0, import_node_path14.relative)(sourceDir, src);
+    const rel = (0, import_node_path15.relative)(sourceDir, src);
     if (!rel) return true;
-    const parts = rel.split(import_node_path14.sep);
+    const parts = rel.split(import_node_path15.sep);
     if (parts.some((p) => p.startsWith(".") || p === "node_modules")) return false;
     if (parts.some((p) => p.toLowerCase() === SAMPLES_DIR)) return false;
     return !(parts.length === 1 && /^V_\d/i.test(parts[0]));
@@ -48318,7 +48366,7 @@ function blueprintNameOf2(name) {
 async function carriedAncestorSpecs(specsDir, missingName) {
   const target = parseSpecName(missingName);
   if (!target.version) return [];
-  const flat = await (0, import_promises4.readdir)(specsDir).catch(() => []);
+  const flat = await (0, import_promises5.readdir)(specsDir).catch(() => []);
   const carried = [];
   for (const file of flat) {
     const parsed = parseName(file);
@@ -48330,7 +48378,7 @@ async function carriedAncestorSpecs(specsDir, missingName) {
 }
 async function resolveParentChainNode(rootDir, parentUrl, parentName, options = {}) {
   const maxDepth = options.maxDepth ?? MAX_DEPTH_DEFAULT;
-  const specsDir = (0, import_node_path14.join)(rootDir, "specs");
+  const specsDir = (0, import_node_path15.join)(rootDir, "specs");
   const specs = /* @__PURE__ */ new Map();
   const chain = [];
   let currentUrl = parentUrl;
@@ -48342,13 +48390,13 @@ async function resolveParentChainNode(rootDir, parentUrl, parentName, options = 
     const localPath = isLocalPath(currentUrl) ? toLocalFilePath(currentUrl, rootDir) : null;
     if (localPath) {
       attempted.push(`local path "${localPath}"`);
-      content = await (0, import_promises4.readFile)(localPath, "utf-8").catch(() => null);
+      content = await (0, import_promises5.readFile)(localPath, "utf-8").catch(() => null);
     }
     if (content === null) {
       attempted.push(`domaiNN package or spec for "${currentName}" in "${specsDir}"`);
       const pkg = await resolveBlueprintPackage(rootDir, currentName);
       if (pkg) {
-        content = await (0, import_promises4.readFile)(pkg.specFilePath, "utf-8");
+        content = await (0, import_promises5.readFile)(pkg.specFilePath, "utf-8");
       }
     }
     if (content === null) {
@@ -48394,11 +48442,11 @@ async function fetchSpecContent(name, url, specsDir) {
   const rootDir = specsDir.replace(/[/\\]specs[/\\]?$/, "");
   const localPath = url && isLocalPath(url) ? toLocalFilePath(url, rootDir) : null;
   if (localPath) {
-    const direct = await (0, import_promises4.readFile)(localPath, "utf-8").catch(() => null);
+    const direct = await (0, import_promises5.readFile)(localPath, "utf-8").catch(() => null);
     if (direct !== null) return direct;
   }
   const pkg = await resolveBlueprintPackage(rootDir, name).catch(() => null);
-  return pkg ? (0, import_promises4.readFile)(pkg.specFilePath, "utf-8").catch(() => null) : null;
+  return pkg ? (0, import_promises5.readFile)(pkg.specFilePath, "utf-8").catch(() => null) : null;
 }
 async function resolveIncludesInto(specs, specsDir, seen = /* @__PURE__ */ new Set()) {
   const queue = [...specs.values()];
@@ -48426,12 +48474,12 @@ async function resolveIncludesInto(specs, specsDir, seen = /* @__PURE__ */ new S
     }
   }
 }
-var import_promises4, import_node_path14, import_node_url, MAX_DEPTH_DEFAULT, SAMPLES_DIR;
+var import_promises5, import_node_path15, import_node_url, MAX_DEPTH_DEFAULT, SAMPLES_DIR;
 var init_resolver_node = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/resolver-node.ts"() {
     "use strict";
-    import_promises4 = require("node:fs/promises");
-    import_node_path14 = require("node:path");
+    import_promises5 = require("node:fs/promises");
+    import_node_path15 = require("node:path");
     init_path_guard2();
     import_node_url = require("node:url");
     init_index();
@@ -48443,7 +48491,7 @@ var init_resolver_node = __esm({
 
 // iNNfo/packages/nn-core/src/changeset/engine/blueprint-lock.ts
 function lockFilePath(blueprintsDir) {
-  return (0, import_node_path15.join)(blueprintsDir, LOCK_FILE);
+  return (0, import_node_path16.join)(blueprintsDir, LOCK_FILE);
 }
 function readLock(blueprintsDir) {
   const file = lockFilePath(blueprintsDir);
@@ -48469,11 +48517,11 @@ function readLock(blueprintsDir) {
 }
 function writeLock(blueprintsDir, lock) {
   const file = lockFilePath(blueprintsDir);
-  const dir = (0, import_node_path15.dirname)(file);
+  const dir = (0, import_node_path16.dirname)(file);
   (0, import_node_fs9.mkdirSync)(dir, { recursive: true });
-  const tmp = (0, import_node_path15.join)(
+  const tmp = (0, import_node_path16.join)(
     dir,
-    `.${(0, import_node_path15.basename)(file)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+    `.${(0, import_node_path16.basename)(file)}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
   );
   const data = { format_version: LOCK_FORMAT_VERSION, blueprints: lock.blueprints || {} };
   try {
@@ -48506,12 +48554,12 @@ function recordProvenance(blueprintsDir, name, entry) {
 }
 function digestTree(dir) {
   const out = {};
-  const root = (0, import_node_path15.resolve)(dir);
+  const root = (0, import_node_path16.resolve)(dir);
   if (!(0, import_node_fs9.existsSync)(root)) return out;
   const walk = (current) => {
     for (const entry of (0, import_node_fs9.readdirSync)(current, { withFileTypes: true })) {
-      const abs = (0, import_node_path15.join)(current, entry.name);
-      const rel = (0, import_node_path15.relative)(root, abs).split(import_node_path15.sep).join("/");
+      const abs = (0, import_node_path16.join)(current, entry.name);
+      const rel = (0, import_node_path16.relative)(root, abs).split(import_node_path16.sep).join("/");
       if (rel === LOCK_FILE) continue;
       if (entry.name.includes(".tmp-") || entry.name.includes(".staging-")) continue;
       if (isExcludedPackageMember(rel)) continue;
@@ -48519,9 +48567,9 @@ function digestTree(dir) {
         walk(abs);
       } else if (entry.isSymbolicLink()) {
         const target = (0, import_node_fs9.readlinkSync)(abs);
-        out[rel] = (0, import_node_crypto4.createHash)("sha256").update(`symlink:${target}`).digest("hex");
+        out[rel] = sha256Hex(`symlink:${target}`);
       } else if (entry.isFile()) {
-        out[rel] = (0, import_node_crypto4.createHash)("sha256").update((0, import_node_fs9.readFileSync)(abs)).digest("hex");
+        out[rel] = sha256Hex((0, import_node_fs9.readFileSync)(abs));
       }
     }
   };
@@ -48540,7 +48588,7 @@ function diffBlueprintTree(installedDir, recordedDigests) {
 function declaredVersion(installedDir) {
   let parsed;
   try {
-    parsed = JSON.parse((0, import_node_fs9.readFileSync)((0, import_node_path15.join)(installedDir, MANIFEST_FILE), "utf-8"));
+    parsed = JSON.parse((0, import_node_fs9.readFileSync)((0, import_node_path16.join)(installedDir, MANIFEST_FILE), "utf-8"));
   } catch {
     return null;
   }
@@ -48572,18 +48620,18 @@ function sameDigestTree(installed, recorded) {
 }
 function samePackageTree(packageDir, filter, recorded) {
   const current = {};
-  const root = (0, import_node_path15.resolve)(packageDir);
+  const root = (0, import_node_path16.resolve)(packageDir);
   if (!(0, import_node_fs9.existsSync)(root)) return false;
   const walk = (dir) => {
     for (const entry of (0, import_node_fs9.readdirSync)(dir, { withFileTypes: true })) {
-      const abs = (0, import_node_path15.join)(dir, entry.name);
-      const rel = (0, import_node_path15.relative)(root, abs).split(import_node_path15.sep).join("/");
+      const abs = (0, import_node_path16.join)(dir, entry.name);
+      const rel = (0, import_node_path16.relative)(root, abs).split(import_node_path16.sep).join("/");
       if (rel === LOCK_FILE) continue;
       if (entry.name.includes(".tmp-") || entry.name.includes(".staging-")) continue;
       if (!filter(rel)) continue;
       if (entry.isDirectory()) walk(abs);
       else if (entry.isFile()) {
-        current[rel] = (0, import_node_crypto4.createHash)("sha256").update((0, import_node_fs9.readFileSync)(abs)).digest("hex");
+        current[rel] = sha256Hex((0, import_node_fs9.readFileSync)(abs));
       }
     }
   };
@@ -48603,14 +48651,14 @@ function localDrift(installedDir, recordedDigests, recordedVersion) {
     detail: `${versionNote}${diff.differing.join(", ")}`
   };
 }
-var import_node_fs9, import_node_path15, import_node_crypto4, LOCK_FILE, LOCK_FORMAT_VERSION, MANIFEST_FILE, MANIFEST_FIELDS;
+var import_node_fs9, import_node_path16, LOCK_FILE, LOCK_FORMAT_VERSION, MANIFEST_FILE, MANIFEST_FIELDS;
 var init_blueprint_lock = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/blueprint-lock.ts"() {
     "use strict";
     import_node_fs9 = require("node:fs");
-    import_node_path15 = require("node:path");
-    import_node_crypto4 = require("node:crypto");
+    import_node_path16 = require("node:path");
     init_resolver_node();
+    init_sha256();
     LOCK_FILE = ".blueprint-lock.json";
     LOCK_FORMAT_VERSION = 1;
     MANIFEST_FILE = "blueprint.json";
@@ -48622,10 +48670,10 @@ var init_blueprint_lock = __esm({
 async function loadDeclarations(rootDir, parent) {
   let content = null;
   const local = parent.url && isLocalPath(parent.url) ? toLocalFilePath(parent.url, rootDir) : null;
-  if (local) content = await (0, import_promises5.readFile)(local, "utf-8").catch(() => null);
+  if (local) content = await (0, import_promises6.readFile)(local, "utf-8").catch(() => null);
   if (content === null) {
     const pkg = await resolveBlueprintPackage(rootDir, parent.name).catch(() => null);
-    if (pkg) content = await (0, import_promises5.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
+    if (pkg) content = await (0, import_promises6.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
   }
   if (content === null) return null;
   try {
@@ -48674,11 +48722,11 @@ async function buildNodeDomainIndex(rootDir, opts = {}) {
     }
   };
 }
-var import_promises5, keyOf;
+var import_promises6, keyOf;
 var init_domain_index = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/domain-index.ts"() {
     "use strict";
-    import_promises5 = require("node:fs/promises");
+    import_promises6 = require("node:fs/promises");
     init_index();
     init_resolver_node();
     keyOf = (name, url) => `${name}
@@ -48729,7 +48777,7 @@ var init_list_read = __esm({
 // iNNfo/packages/nn-core/src/changeset/engine/spec.ts
 async function collectDomainFiles(dir, rootDir, relPaths, opts, depth = 0) {
   if (depth > 8) return;
-  const entries = await (0, import_promises7.readdir)(dir, { withFileTypes: true }).catch(() => []);
+  const entries = await (0, import_promises8.readdir)(dir, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     const nameLower = entry.name.toLowerCase();
     if (entry.isDirectory()) {
@@ -48737,14 +48785,14 @@ async function collectDomainFiles(dir, rootDir, relPaths, opts, depth = 0) {
       const skip = opts?.includeSpecs ? ["node_modules", ".git", "dist", ".spec-cache", "backups", "archive"] : ["node_modules", ".git", "dist", ".spec-cache", "specs", "backups", "archive"];
       if (skip.includes(nameLower)) continue;
       if (depth === 0 && !opts?.includeChanges && isDomainChangesDir(entry.name)) continue;
-      const child = (0, import_node_path16.join)(dir, entry.name);
+      const child = (0, import_node_path17.join)(dir, entry.name);
       if (isDomainRoot(child)) continue;
       await collectDomainFiles(child, rootDir, relPaths, opts, depth + 1);
       continue;
     }
     if (!entry.isFile()) continue;
     if (entry.name.startsWith(".")) continue;
-    const rel = (0, import_node_path16.relative)(rootDir, (0, import_node_path16.join)(dir, entry.name)).replace(/\\/g, "/");
+    const rel = (0, import_node_path17.relative)(rootDir, (0, import_node_path17.join)(dir, entry.name)).replace(/\\/g, "/");
     relPaths.push(rel);
   }
 }
@@ -48785,7 +48833,7 @@ async function findDocument(rootDir, bare, excluded, opts) {
   const lower = bare.toLowerCase();
   const strip = (p) => p.replace(/\.md$/i, "").replace(/(_NN)+$/i, "").toLowerCase();
   const hits = relPaths.filter((rel) => {
-    if (excluded.has((0, import_node_path16.join)(rootDir, rel))) return false;
+    if (excluded.has((0, import_node_path17.join)(rootDir, rel))) return false;
     if (!/\.md$/i.test(rel) && rel.toLowerCase() !== lower) return false;
     const base = rel.split("/").pop() ?? rel;
     if (strip(rel) === lower || !lower.includes("/") && strip(base) === lower) return true;
@@ -48800,10 +48848,10 @@ async function findDocument(rootDir, bare, excluded, opts) {
     throw new ModelIdError(
       "DUPLICATE_MODEL_ID",
       bare,
-      hits.map((h) => (0, import_node_path16.join)(rootDir, h))
+      hits.map((h) => (0, import_node_path17.join)(rootDir, h))
     );
   }
-  return (0, import_node_path16.join)(rootDir, hits[0]);
+  return (0, import_node_path17.join)(rootDir, hits[0]);
 }
 async function resolveBlueprintWithCache(rootDir, url, name, options) {
   let cache = null;
@@ -48832,12 +48880,12 @@ async function loadCatalog(rootDir, opts) {
   const envPath = process.env.INNFO_BLUEPRINT_CATALOG;
   const candidates = opts?.catalogPath ? [opts.catalogPath] : [
     ...envPath ? [envPath] : [],
-    (0, import_node_path16.join)(rootDir, "iNNfo", "specs", "bluepriNNts", "catalog.json"),
-    (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts", "catalog.json")
+    (0, import_node_path17.join)(rootDir, "iNNfo", "specs", "bluepriNNts", "catalog.json"),
+    (0, import_node_path17.join)(rootDir, "specs", "bluepriNNts", "catalog.json")
   ];
   for (const candidate of candidates) {
     try {
-      const parsed = JSON.parse(await (0, import_promises6.readFile)(candidate, "utf-8"));
+      const parsed = JSON.parse(await (0, import_promises7.readFile)(candidate, "utf-8"));
       if (parsed && parsed.blueprints) return parsed;
     } catch {
     }
@@ -48869,19 +48917,19 @@ function metaSpecParentOf(content) {
     typeof fm?.parent === "string" ? fm.parent : void 0
   ];
   for (const candidate of candidates) {
-    const file = candidate ? (0, import_node_path16.basename)(candidate.split(/[?#]/)[0]) : "";
+    const file = candidate ? (0, import_node_path17.basename)(candidate.split(/[?#]/)[0]) : "";
     if (metaSpecVersionOf(file)) return file;
   }
   return null;
 }
 function missingAncestorChain(rootDir, specContent, unitName) {
-  const specsDir = (0, import_node_path16.join)(rootDir, "specs");
+  const specsDir = (0, import_node_path17.join)(rootDir, "specs");
   const missing = [];
   const seen = /* @__PURE__ */ new Set();
   let file = metaSpecParentOf(specContent);
   while (file && !seen.has(file)) {
     seen.add(file);
-    const carried = (0, import_node_path16.join)(specsDir, file);
+    const carried = (0, import_node_path17.join)(specsDir, file);
     let content;
     if ((0, import_node_fs10.existsSync)(carried)) {
       content = (0, import_node_fs10.readFileSync)(carried, "utf-8");
@@ -48902,29 +48950,29 @@ function missingAncestorChain(rootDir, specContent, unitName) {
   return missing;
 }
 async function hydratePackage(rootDir, pkg, sourceName, templateName) {
-  const versioned = isVersionDirName((0, import_node_path16.basename)(pkg.packagePath));
+  const versioned = isVersionDirName((0, import_node_path17.basename)(pkg.packagePath));
   const unitName = assertSafeName(
-    (0, import_node_path16.basename)(versioned ? (0, import_node_path16.dirname)(pkg.packagePath) : pkg.packagePath),
+    (0, import_node_path17.basename)(versioned ? (0, import_node_path17.dirname)(pkg.packagePath) : pkg.packagePath),
     "blueprint name"
   );
-  const storeDir = versioned ? (0, import_node_path16.dirname)((0, import_node_path16.dirname)(pkg.packagePath)) : (0, import_node_path16.dirname)(pkg.packagePath);
-  const blueprintsDir = (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts");
+  const storeDir = versioned ? (0, import_node_path17.dirname)((0, import_node_path17.dirname)(pkg.packagePath)) : (0, import_node_path17.dirname)(pkg.packagePath);
+  const blueprintsDir = (0, import_node_path17.join)(rootDir, "specs", "bluepriNNts");
   const version = lockVersion(pkg.version);
   const lock = readLock(blueprintsDir);
   if (!lock.ok) {
     throw new BlueprintHydrationRefusedError(
       "LOCK_UNREADABLE",
       unitName,
-      (0, import_node_path16.join)(blueprintsDir, LOCK_FILE),
+      (0, import_node_path17.join)(blueprintsDir, LOCK_FILE),
       `Cannot hydrate blueprint "${unitName}": the domaiNN lock is unreadable (${lock.reason}).`
     );
   }
   const recorded = entryNamed(lock.blueprints, unitName);
   const lockKey = recorded ? recorded[0] : unitName;
-  const target = (0, import_node_path16.join)(blueprintsDir, lockKey);
+  const target = (0, import_node_path17.join)(blueprintsDir, lockKey);
   const ancestors = missingAncestorChain(
     rootDir,
-    await (0, import_promises6.readFile)(pkg.specFilePath, "utf-8"),
+    await (0, import_promises7.readFile)(pkg.specFilePath, "utf-8"),
     unitName
   );
   if ((0, import_node_fs10.existsSync)(target)) {
@@ -48940,7 +48988,7 @@ async function hydratePackage(rootDir, pkg, sourceName, templateName) {
     if (entry.version && normalizeVersion(entry.version) === normalizeVersion(version)) {
       const sameContent = samePackageTree(
         pkg.packagePath,
-        (rel) => packageCopyFilter(pkg.packagePath)((0, import_node_path16.join)(pkg.packagePath, rel)),
+        (rel) => packageCopyFilter(pkg.packagePath)((0, import_node_path17.join)(pkg.packagePath, rel)),
         entry.digests
       );
       if (sameContent) {
@@ -49027,29 +49075,29 @@ async function copyPackageIntoDomain(args) {
     version
   } = args;
   const suffix = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  const staging = (0, import_node_path16.join)(blueprintsDir, `.${lockKey}.staging-${suffix}`);
-  const retired = (0, import_node_path16.join)(blueprintsDir, `.${lockKey}.retired.staging-${suffix}`);
-  await (0, import_promises7.mkdir)(blueprintsDir, { recursive: true });
+  const staging = (0, import_node_path17.join)(blueprintsDir, `.${lockKey}.staging-${suffix}`);
+  const retired = (0, import_node_path17.join)(blueprintsDir, `.${lockKey}.retired.staging-${suffix}`);
+  await (0, import_promises8.mkdir)(blueprintsDir, { recursive: true });
   try {
-    await (0, import_promises7.cp)(pkg.packagePath, staging, {
+    await (0, import_promises8.cp)(pkg.packagePath, staging, {
       recursive: true,
       filter: packageCopyFilter(pkg.packagePath)
     });
     const replacing = (0, import_node_fs10.existsSync)(target);
-    if (replacing) await (0, import_promises7.rename)(target, retired);
+    if (replacing) await (0, import_promises8.rename)(target, retired);
     try {
-      await (0, import_promises7.rename)(staging, target);
+      await (0, import_promises8.rename)(staging, target);
     } catch (err) {
-      if (replacing) await (0, import_promises7.rename)(retired, target);
+      if (replacing) await (0, import_promises8.rename)(retired, target);
       throw err;
     }
   } finally {
-    await (0, import_promises7.rm)(staging, { recursive: true, force: true });
-    await (0, import_promises7.rm)(retired, { recursive: true, force: true });
+    await (0, import_promises8.rm)(staging, { recursive: true, force: true });
+    await (0, import_promises8.rm)(retired, { recursive: true, force: true });
   }
   for (const ancestor of ancestors) {
-    const path4 = (0, import_node_path16.join)(rootDir, "specs", ancestor.file);
-    await (0, import_promises7.writeFile)(path4, ancestor.content, { encoding: "utf-8", flag: "wx" }).catch(
+    const path4 = (0, import_node_path17.join)(rootDir, "specs", ancestor.file);
+    await (0, import_promises8.writeFile)(path4, ancestor.content, { encoding: "utf-8", flag: "wx" }).catch(
       (err) => {
         if (err.code !== "EEXIST") throw err;
       }
@@ -49060,7 +49108,7 @@ async function copyPackageIntoDomain(args) {
   let distributionUrl = provenance?.distribution_url ?? null;
   if (!distributionUrl) {
     try {
-      const manifest = JSON.parse(await (0, import_promises6.readFile)((0, import_node_path16.join)(target, "blueprint.json"), "utf-8"));
+      const manifest = JSON.parse(await (0, import_promises7.readFile)((0, import_node_path17.join)(target, "blueprint.json"), "utf-8"));
       if (typeof manifest.distribution_url === "string") distributionUrl = manifest.distribution_url;
     } catch {
     }
@@ -49084,7 +49132,7 @@ async function copyPackageIntoDomain(args) {
   };
 }
 async function findUninstalledBlueprints(names, opts) {
-  const globalDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
+  const globalDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path17.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
   const missing = [];
   for (const name of names) {
     const pkg = await resolveBlueprintPackage(globalDir, name, void 0, {
@@ -49100,10 +49148,10 @@ async function hydrateBlueprint(rootDir, templateName, opts) {
   if (opts?.targetDir !== void 0) {
     if (!isInsideRoot(rootDir, opts.targetDir))
       throw new UnsafePathError("target_dir", opts.targetDir);
-    opts = { ...opts, targetDir: (0, import_node_path16.resolve)(rootDir, opts.targetDir) };
+    opts = { ...opts, targetDir: (0, import_node_path17.resolve)(rootDir, opts.targetDir) };
   }
   const parsed = parseSpecName(templateName);
-  const globalBlueprintsDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path16.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
+  const globalBlueprintsDir = opts?.globalDir ?? process.env.INNFO_GLOBAL_DIR ?? (0, import_node_path17.join)((0, import_node_os2.homedir)(), ".agents", "bluepriNNts");
   const pkg = await resolveBlueprintPackage(rootDir, templateName, void 0, {
     globalDir: globalBlueprintsDir,
     workspace: false
@@ -49117,10 +49165,10 @@ async function hydrateBlueprint(rootDir, templateName, opts) {
   if (!opts?.targetDir && pkg.isPackageDir) {
     return hydratePackage(rootDir, pkg, sourceName, templateName);
   }
-  const targetDir = opts?.targetDir ?? (0, import_node_path16.join)(rootDir, "specs", "bluepriNNts");
-  await (0, import_promises7.mkdir)(targetDir, { recursive: true });
+  const targetDir = opts?.targetDir ?? (0, import_node_path17.join)(rootDir, "specs", "bluepriNNts");
+  await (0, import_promises8.mkdir)(targetDir, { recursive: true });
   const fileName = templateName.endsWith(".md") ? templateName : `${templateName}.md`;
-  const targetPath = (0, import_node_path16.join)(targetDir, fileName);
+  const targetPath = (0, import_node_path17.join)(targetDir, fileName);
   if ((0, import_node_fs10.existsSync)(targetPath)) {
     return {
       success: true,
@@ -49130,7 +49178,7 @@ async function hydrateBlueprint(rootDir, templateName, opts) {
       message: `Blueprint ${templateName} already present at ${targetPath} (write-once cache immutability)`
     };
   }
-  await (0, import_promises7.copyFile)(pkg.specFilePath, targetPath);
+  await (0, import_promises8.copyFile)(pkg.specFilePath, targetPath);
   return {
     success: true,
     templateName,
@@ -49139,17 +49187,17 @@ async function hydrateBlueprint(rootDir, templateName, opts) {
     message: `Hydrated blueprint ${templateName} from ${sourceName} to ${targetPath}`
   };
 }
-var import_node_path16, import_node_fs10, import_promises6, import_promises7, import_node_os2, ModelIdError, UninstalledBlueprintError, BlueprintHydrationRefusedError, installCommandFor, lockVersion, META_SPEC_STEM_RE;
+var import_node_path17, import_node_fs10, import_promises7, import_promises8, import_node_os2, ModelIdError, UninstalledBlueprintError, BlueprintHydrationRefusedError, installCommandFor, lockVersion, META_SPEC_STEM_RE;
 var init_spec = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/spec.ts"() {
     "use strict";
-    import_node_path16 = require("node:path");
+    import_node_path17 = require("node:path");
     import_node_fs10 = require("node:fs");
-    import_promises6 = require("node:fs/promises");
+    import_promises7 = require("node:fs/promises");
     init_index();
     init_resolver();
     init_scoped_procedures();
-    import_promises7 = require("node:fs/promises");
+    import_promises8 = require("node:fs/promises");
     import_node_os2 = require("node:os");
     init_resolver_node();
     init_blueprint_lock();
@@ -49215,14 +49263,14 @@ async function resolveBlueprintForKnowledge(rootDir, model) {
   return { template: null, resolveInclude: () => null };
 }
 async function loadKnowledge(filePath) {
-  const content = await (0, import_promises8.readFile)(filePath, "utf-8");
+  const content = await (0, import_promises9.readFile)(filePath, "utf-8");
   return parseKnowledge(content);
 }
-var import_promises8;
+var import_promises9;
 var init_knowledge_io = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/knowledge-io.ts"() {
     "use strict";
-    import_promises8 = require("node:fs/promises");
+    import_promises9 = require("node:fs/promises");
     init_index();
     init_spec();
   }
@@ -49265,7 +49313,7 @@ var init_model_id = __esm({
 
 // iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts
 async function artifactTargetProblem(rootDir, rel) {
-  const info = await (0, import_promises9.stat)((0, import_node_path17.join)(rootDir, rel)).catch(() => null);
+  const info = await (0, import_promises10.stat)((0, import_node_path18.join)(rootDir, rel)).catch(() => null);
   if (info?.isFile()) return null;
   if (info?.isDirectory()) {
     return {
@@ -49278,12 +49326,12 @@ async function artifactTargetProblem(rootDir, rel) {
     message: `"${rel}" does not exist in this domain. produce_artifact records a file that is already written inside the domain, addressed by its path relative to the domain root; no artifact registry or bluepriNNt declaration is involved. Write the file first (into this domain, not another one), then propose produce_artifact with that relative path.`
   };
 }
-var import_promises9, import_node_path17;
+var import_promises10, import_node_path18;
 var init_produce_artifact = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/produce-artifact.ts"() {
     "use strict";
-    import_promises9 = require("node:fs/promises");
-    import_node_path17 = require("node:path");
+    import_promises10 = require("node:fs/promises");
+    import_node_path18 = require("node:path");
   }
 });
 
@@ -49338,7 +49386,7 @@ function retargetValue(value, fromId, toId) {
 async function findDanglingReferrers(rootDir, check2, retargets) {
   const addressing = await scanAddressingReferences(rootDir, check2.fromId, {
     files: [check2.fromPath],
-    folders: [(0, import_node_path18.dirname)(check2.fromPath)]
+    folders: [(0, import_node_path19.dirname)(check2.fromPath)]
   });
   const out = [];
   for (const hit of addressing) {
@@ -49369,12 +49417,12 @@ async function scanAddressingReferences(rootDir, id, exclude) {
   const out = [];
   for (const model of discovered) {
     if (exclude.files.includes(model.path)) continue;
-    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path18.sep}`))) continue;
+    if (exclude.folders.some((folder) => model.path.startsWith(`${folder}${import_node_path19.sep}`))) continue;
     const modelId = index.byPath(model.input.path)?.id;
     if (!modelId) continue;
     let parsed;
     try {
-      parsed = parseKnowledge(await (0, import_promises10.readFile)(model.path, "utf-8"));
+      parsed = parseKnowledge(await (0, import_promises11.readFile)(model.path, "utf-8"));
     } catch {
       continue;
     }
@@ -49395,12 +49443,12 @@ function clearedBy(hit, id, retargets) {
   const retarget = retargets.get(hit.unit);
   return retarget !== void 0 && !tokensOf(retarget).some((token) => addressesModel(token, id));
 }
-var import_promises10, import_node_path18;
+var import_promises11, import_node_path19;
 var init_move_referrers = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/move-referrers.ts"() {
     "use strict";
-    import_promises10 = require("node:fs/promises");
-    import_node_path18 = require("node:path");
+    import_promises11 = require("node:fs/promises");
+    import_node_path19 = require("node:path");
     init_index();
     init_domain_index();
   }
@@ -49595,7 +49643,7 @@ async function resolveModelCitation(index, modelId, elementSlug) {
     };
   let model;
   try {
-    model = parseKnowledge(await (0, import_promises11.readFile)(path4, "utf-8"));
+    model = parseKnowledge(await (0, import_promises12.readFile)(path4, "utf-8"));
   } catch {
     return { ok: false, code: "CITATION_UNRESOLVED", detail: "which does not resolve (UNREADABLE)" };
   }
@@ -49615,11 +49663,11 @@ async function resolveModelCitation(index, modelId, elementSlug) {
   }
   return { ok: true, path: path4 };
 }
-var import_promises11;
+var import_promises12;
 var init_model_citation = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/model-citation.ts"() {
     "use strict";
-    import_promises11 = require("node:fs/promises");
+    import_promises12 = require("node:fs/promises");
     init_index();
     init_change_args();
   }
@@ -49635,13 +49683,13 @@ function fileSegment(value, fallback) {
 }
 async function resolveWorkspaceId(rootDir) {
   try {
-    const manifest = await (0, import_promises12.readFile)((0, import_node_path19.join)(rootDir, ENTRYPOINT_FILENAME), "utf-8");
+    const manifest = await (0, import_promises13.readFile)((0, import_node_path20.join)(rootDir, ENTRYPOINT_FILENAME), "utf-8");
     const frontmatter = parseFrontmatter(manifest) ?? {};
     const declared2 = frontmatter["workspace_id"];
     if (typeof declared2 === "string" && declared2.trim() !== "") return declared2.trim();
   } catch {
   }
-  return slugify((0, import_node_path19.basename)((0, import_node_path19.resolve)(rootDir))) || "domain";
+  return slugify((0, import_node_path20.basename)((0, import_node_path20.resolve)(rootDir))) || "domain";
 }
 function numberChanges(changes, author) {
   return changes.map((change, index) => ({
@@ -49711,17 +49759,17 @@ async function writeProposedChangeset(rootDir, input) {
     atomic: input.atomic
   });
   const text2 = serializeChangeset(document);
-  const changesDir = (0, import_node_path19.join)(rootDir, "changes");
-  await (0, import_promises12.mkdir)(changesDir, { recursive: true });
+  const changesDir = (0, import_node_path20.join)(rootDir, "changes");
+  await (0, import_promises13.mkdir)(changesDir, { recursive: true });
   const stamp = formatUtcStamp(input.now ?? /* @__PURE__ */ new Date());
   const prefix = `${fileSegment(workspaceId, "domain")}_${fileSegment(author, "agent")}_${stamp}`;
   const suffix = changesetIdSuffix(text2);
   for (let seq = 1; seq <= MAX_CHANGESETS_PER_SECOND; seq++) {
     const tail = `${suffix}${seq > 1 ? `-${seq}` : ""}`;
     const fileName = `${prefix}${tail}_changes_NN.md`;
-    const absolutePath = (0, import_node_path19.join)(changesDir, fileName);
+    const absolutePath = (0, import_node_path20.join)(changesDir, fileName);
     try {
-      await (0, import_promises12.writeFile)(absolutePath, text2, { encoding: "utf-8", flag: "wx" });
+      await (0, import_promises13.writeFile)(absolutePath, text2, { encoding: "utf-8", flag: "wx" });
       return { path: `changes/${fileName}`, absolutePath, document };
     } catch (err) {
       if (err?.code !== "EEXIST") throw err;
@@ -49730,17 +49778,16 @@ async function writeProposedChangeset(rootDir, input) {
   throw new Error("Could not allocate a unique changeset file name in changes/");
 }
 function changesetIdSuffix(text2) {
-  return (0, import_node_crypto5.createHash)("sha256").update(text2, "utf8").digest("hex").slice(0, 8);
+  return sha256Hex(text2).slice(0, 8);
 }
-var import_node_child_process, import_node_crypto5, import_promises12, import_node_os3, import_node_path19, CHANGES_SPEC_URL, CHANGESET_SPEC_VERSION, MAX_CHANGESETS_PER_SECOND;
+var import_node_child_process, import_promises13, import_node_os3, import_node_path20, CHANGES_SPEC_URL, CHANGESET_SPEC_VERSION, MAX_CHANGESETS_PER_SECOND;
 var init_propose_changeset = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/propose-changeset.ts"() {
     "use strict";
     import_node_child_process = require("node:child_process");
-    import_node_crypto5 = require("node:crypto");
-    import_promises12 = require("node:fs/promises");
+    import_promises13 = require("node:fs/promises");
     import_node_os3 = require("node:os");
-    import_node_path19 = require("node:path");
+    import_node_path20 = require("node:path");
     init_index();
     init_spec();
     init_knowledge_io();
@@ -49751,6 +49798,7 @@ var init_propose_changeset = __esm({
     init_domain_index();
     init_model_citation();
     init_change_args();
+    init_sha256();
     CHANGES_SPEC_URL = "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/changes/spec_NN.md";
     CHANGESET_SPEC_VERSION = "V_0-4-0";
     MAX_CHANGESETS_PER_SECOND = 1e4;
@@ -49769,7 +49817,7 @@ var init_safe_fetch = __esm({
 // iNNfo/packages/nn-core/src/changeset/engine/provenance-models.ts
 async function parseLevel3(path4) {
   try {
-    const parsed = parseKnowledge(await (0, import_promises13.readFile)(path4, "utf-8"));
+    const parsed = parseKnowledge(await (0, import_promises14.readFile)(path4, "utf-8"));
     return parsed.frontmatter.level === 3 ? parsed : null;
   } catch {
     return null;
@@ -49798,11 +49846,11 @@ async function collectProvenanceModels(rootDir, log, call = {}) {
   }
   return models;
 }
-var import_promises13;
+var import_promises14;
 var init_provenance_models = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/provenance-models.ts"() {
     "use strict";
-    import_promises13 = require("node:fs/promises");
+    import_promises14 = require("node:fs/promises");
     init_index();
     init_list_read();
     init_spec();
@@ -49823,6 +49871,7 @@ var init_validate = __esm({
     init_resolver_node();
     init_knowledge_io();
     init_provenance_models();
+    init_sha256();
     DEFAULT_WORKSPACE_IGNORE = /* @__PURE__ */ new Set([
       "node_modules",
       ".git",
@@ -49879,7 +49928,7 @@ function blueprintBaseName(name) {
 }
 async function carriesBlueprint(rootDir, name, url) {
   if (typeof url === "string" && url !== "" && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
-    const local = (0, import_node_path20.isAbsolute)(url) ? url : (0, import_node_path20.join)(rootDir, url);
+    const local = (0, import_node_path21.isAbsolute)(url) ? url : (0, import_node_path21.join)(rootDir, url);
     if (isInsideRoot(rootDir, local) && (0, import_node_fs11.existsSync)(local)) return true;
   }
   const full = String(name ?? "");
@@ -49996,7 +50045,7 @@ async function planAddModels(ctx) {
       );
     }
     if (placed.folder === "kNNowledge/") continue;
-    const filePath = (0, import_node_path20.join)(rootDir, placed.folder, placed.file);
+    const filePath = (0, import_node_path21.join)(rootDir, placed.folder, placed.file);
     if (!isInsideRoot(rootDir, filePath)) {
       return rejectProposal(
         "ADD_MODEL_INVALID_TARGET",
@@ -50047,12 +50096,12 @@ async function planAddModels(ctx) {
     plannedConcepts.set(change.target.toLowerCase(), concept);
   }
 }
-var import_node_fs11, import_node_path20, SIMPLE_BLUEPRINT_NAME;
+var import_node_fs11, import_node_path21, SIMPLE_BLUEPRINT_NAME;
 var init_add_model_checks = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/add-model-checks.ts"() {
     "use strict";
     import_node_fs11 = require("node:fs");
-    import_node_path20 = require("node:path");
+    import_node_path21 = require("node:path");
     init_index();
     init_spec();
     init_resolver();
@@ -50089,7 +50138,7 @@ async function checkAddModelTargets(ctx) {
       else throw err;
     }
     if (!exists && plan) {
-      exists = await (0, import_promises14.stat)(plan.path).then(
+      exists = await (0, import_promises15.stat)(plan.path).then(
         (s) => s.isFile(),
         () => false
       );
@@ -50114,7 +50163,7 @@ async function checkAddModelTargets(ctx) {
     }
   }
   if (needsKnowledgeDir) {
-    const kDir = await (0, import_promises14.stat)((0, import_node_path21.join)(rootDir, "kNNowledge")).catch(() => null);
+    const kDir = await (0, import_promises15.stat)((0, import_node_path22.join)(rootDir, "kNNowledge")).catch(() => null);
     if (!kDir || !kDir.isDirectory()) {
       return rejectPhase1(
         "DOMAIN_LAYOUT_INVALID",
@@ -50124,12 +50173,12 @@ async function checkAddModelTargets(ctx) {
     }
   }
 }
-var import_promises14, import_node_path21;
+var import_promises15, import_node_path22;
 var init_add_model_existence = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/add-model-existence.ts"() {
     "use strict";
-    import_promises14 = require("node:fs/promises");
-    import_node_path21 = require("node:path");
+    import_promises15 = require("node:fs/promises");
+    import_node_path22 = require("node:path");
     init_spec();
     init_change_args();
     init_non_mutating();
@@ -50138,7 +50187,7 @@ var init_add_model_existence = __esm({
 
 // iNNfo/packages/nn-core/src/changeset/engine/apply/artifact-checks.ts
 async function artifactAlreadyRecorded(rootDir, rel) {
-  for (const { name, doc } of readChangesDir((0, import_node_path22.join)(rootDir, "changes"), isNNName)) {
+  for (const { name, doc } of readChangesDir((0, import_node_path23.join)(rootDir, "changes"), isNNName)) {
     if (doc === null) continue;
     const changeset = changesetLikeOf(`changes/${name}`, doc);
     for (const change of doc.changes) {
@@ -50155,7 +50204,7 @@ async function checkArtifacts(ctx) {
     if (change.op !== "produce_artifact") continue;
     const rel = change.target.replace(/\\/g, "/");
     const segments = rel.split("/");
-    if (!isSafeRelativeId(rel) || (0, import_node_path22.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path22.join)(rootDir, rel))) {
+    if (!isSafeRelativeId(rel) || (0, import_node_path23.isAbsolute)(rel) || segments.includes("..") || !isInsideRoot(rootDir, (0, import_node_path23.join)(rootDir, rel))) {
       return rejectProposal(
         "ARTIFACT_INVALID_PATH",
         rel,
@@ -50188,11 +50237,11 @@ async function checkArtifacts(ctx) {
     }
   }
 }
-var import_node_path22;
+var import_node_path23;
 var init_artifact_checks = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/artifact-checks.ts"() {
     "use strict";
-    import_node_path22 = require("node:path");
+    import_node_path23 = require("node:path");
     init_index();
     init_produce_artifact();
     init_path_guard2();
@@ -50352,7 +50401,7 @@ async function resolveConflicts(ctx) {
         ]
       };
     }
-    if (!dryRun) await (0, import_promises15.writeFile)(resolvedChangesetPath, serializedCs, "utf-8");
+    if (!dryRun) await (0, import_promises16.writeFile)(resolvedChangesetPath, serializedCs, "utf-8");
     return {
       success: false,
       changesetPath: relChangesetPath,
@@ -50374,11 +50423,11 @@ async function resolveConflicts(ctx) {
     change.resolution = diag ? diag.message : change.resolution || "Precondition failed";
   }
 }
-var import_promises15;
+var import_promises16;
 var init_conflicts2 = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/conflicts.ts"() {
     "use strict";
-    import_promises15 = require("node:fs/promises");
+    import_promises16 = require("node:fs/promises");
     init_non_mutating();
     init_immutability();
     init_set_fields();
@@ -50408,7 +50457,7 @@ function createApplyContext(input) {
       }
       const text2 = writeBack(fresh);
       if (!altersNormativeLines(rawChangeset, text2)) {
-        await (0, import_promises16.writeFile)(resolvedChangesetPath, text2, "utf-8");
+        await (0, import_promises17.writeFile)(resolvedChangesetPath, text2, "utf-8");
       }
     } catch (err) {
       if (persist && !dryRun)
@@ -50440,7 +50489,7 @@ function createApplyContext(input) {
   const nodeIndex = async () => nodeIndexCache ??= await buildNodeDomainIndex(rootDir);
   return {
     ...input,
-    changesDir: (0, import_node_path23.join)(rootDir, "changes"),
+    changesDir: (0, import_node_path24.join)(rootDir, "changes"),
     recordedTargets,
     writeBack,
     parentOf: parentOf2,
@@ -50474,12 +50523,12 @@ function createApplyContext(input) {
     removalLeftovers: []
   };
 }
-var import_promises16, import_node_path23;
+var import_promises17, import_node_path24;
 var init_context = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/context.ts"() {
     "use strict";
-    import_promises16 = require("node:fs/promises");
-    import_node_path23 = require("node:path");
+    import_promises17 = require("node:fs/promises");
+    import_node_path24 = require("node:path");
     init_index();
     init_domain_index();
     init_immutability();
@@ -50487,25 +50536,15 @@ var init_context = __esm({
 });
 
 // iNNfo/packages/nn-core/src/changeset/engine/apply/delete-impact.ts
-async function findAllWorkspaceModelFiles(dir, ignore, rootDir) {
-  const results = [];
-  const entries = await (0, import_promises17.readdir)(dir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      const lowerDir = entry.name.toLowerCase();
-      if (entry.name.startsWith(".") || ignore.has(lowerDir) || lowerDir === "changes" || lowerDir === "archive")
-        continue;
-      const sub = await findAllWorkspaceModelFiles((0, import_node_path24.join)(dir, entry.name), ignore, rootDir);
-      results.push(...sub);
-    } else if (entry.isFile() && isNNName(entry.name) && entry.name.toLowerCase() !== "index.md" && !entry.name.endsWith("_changes_NN.md")) {
-      const filePath = (0, import_node_path24.join)(dir, entry.name);
-      const relPath = (0, import_node_path24.relative)(rootDir, filePath).split("\\").join("/");
-      if (isExcludedPath(relPath) || relPath.startsWith("changes/") || relPath.includes("/archive/") || relPath.startsWith("archive/"))
-        continue;
-      results.push(filePath);
+async function findAllWorkspaceModelFiles(rootDir) {
+  return (await walkFiles(rootDir, PEER_SCAN_SKIP)).filter((filePath) => {
+    const name = (0, import_node_path25.basename)(filePath);
+    if (!isNNName(name) || name.toLowerCase() === "index.md" || name.endsWith("_changes_NN.md")) {
+      return false;
     }
-  }
-  return results;
+    const relPath = (0, import_node_path25.relative)(rootDir, filePath).split("\\").join("/");
+    return !(isExcludedPath(relPath) || relPath.startsWith("changes/") || relPath.includes("/archive/") || relPath.startsWith("archive/"));
+  });
 }
 async function collectWorkspaceModels(ctx) {
   const { rootDir, csDoc, blockedChanges, loadedModels } = ctx;
@@ -50517,10 +50556,10 @@ async function collectWorkspaceModels(ctx) {
     }
   }
   if (csDoc.changes.some((c) => c.op === "remove_element")) {
-    const allFiles = await findAllWorkspaceModelFiles(rootDir, DEFAULT_WORKSPACE_IGNORE, rootDir);
+    const allFiles = await findAllWorkspaceModelFiles(rootDir);
     const unreadableCandidates = [];
     for (const f of allFiles) {
-      const fStem = displayStem((0, import_node_path24.basename)(f)).toLowerCase();
+      const fStem = displayStem((0, import_node_path25.basename)(f)).toLowerCase();
       if (workspaceModels.has(fStem)) continue;
       try {
         const m = await loadKnowledge(f);
@@ -50530,7 +50569,7 @@ async function collectWorkspaceModels(ctx) {
         }
       } catch (err) {
         unreadableCandidates.push({
-          path: (0, import_node_path24.relative)(rootDir, f).split("\\").join("/"),
+          path: (0, import_node_path25.relative)(rootDir, f).split("\\").join("/"),
           detail: err instanceof Error ? err.message : String(err)
         });
       }
@@ -50549,15 +50588,20 @@ async function collectWorkspaceModels(ctx) {
   }
   ctx.workspaceModels = workspaceModels;
 }
-var import_promises17, import_node_path24;
+var import_node_path25, PEER_SCAN_SKIP;
 var init_delete_impact = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/delete-impact.ts"() {
     "use strict";
-    import_promises17 = require("node:fs/promises");
-    import_node_path24 = require("node:path");
+    import_node_path25 = require("node:path");
+    init_fs_walk();
     init_index();
     init_knowledge_io();
     init_validate();
+    PEER_SCAN_SKIP = {
+      names: [...DEFAULT_WORKSPACE_IGNORE, "changes", "archive"],
+      ignoreCase: true,
+      hidden: true
+    };
   }
 });
 
@@ -50778,7 +50822,7 @@ async function planExtractions(ctx) {
         change.id
       );
     }
-    const path4 = (0, import_node_path25.join)(rootDir, placed.folder, placed.file);
+    const path4 = (0, import_node_path26.join)(rootDir, placed.folder, placed.file);
     if (!isInsideRoot(rootDir, path4)) {
       return rejectProposal(
         "EXTRACT_INVALID_TARGET",
@@ -50791,12 +50835,12 @@ async function planExtractions(ctx) {
       (s) => s.isFile(),
       () => false
     );
-    const occupiedFolder = await (0, import_promises18.stat)((0, import_node_path25.dirname)(path4)).then(
+    const occupiedFolder = await (0, import_promises18.stat)((0, import_node_path26.dirname)(path4)).then(
       (s) => s.isDirectory(),
       () => false
     );
     if (occupiedById || occupiedFolder) {
-      const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path25.relative)(rootDir, (0, import_node_path25.dirname)(path4)).replace(/\\/g, "/")}/" already exists`;
+      const where = occupiedById ? `instance "${toId}" already exists` : `"${(0, import_node_path26.relative)(rootDir, (0, import_node_path26.dirname)(path4)).replace(/\\/g, "/")}/" already exists`;
       blockedChanges.set(change.id, {
         code: occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED",
         message: `${occupiedById ? "MODEL_EXISTS" : "EXTRACT_DESTINATION_OCCUPIED"}: ${where}, so extracting into "${toId}" would write into it; remove the registry copy with remove_element instead`
@@ -50825,12 +50869,12 @@ async function planExtractions(ctx) {
     plannedConcepts.set(toId.toLowerCase(), subtree.concept);
   }
 }
-var import_promises18, import_node_path25;
+var import_promises18, import_node_path26;
 var init_extract_plans = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/extract-plans.ts"() {
     "use strict";
     import_promises18 = require("node:fs/promises");
-    import_node_path25 = require("node:path");
+    import_node_path26 = require("node:path");
     init_index();
     init_domain_index();
     init_change_args();
@@ -51110,7 +51154,7 @@ async function loadTouchedModels(ctx) {
         ...plan?.root ? { root: plan.root } : {},
         ...compactConcept ? { concept: compactConcept } : {}
       });
-      const filePath = plan ? plan.path : (0, import_node_path26.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
+      const filePath = plan ? plan.path : (0, import_node_path27.join)(rootDir, "kNNowledge", `${cleanId}_NN.md`);
       if (!isInsideRoot(rootDir, filePath)) {
         return rejectPhase1(
           "ADD_MODEL_INVALID_TARGET",
@@ -51151,7 +51195,7 @@ async function loadTouchedModels(ctx) {
       }
       if (!modelFile) {
         const { index: di } = await nodeIndex();
-        const stem = di.models.find((m) => displayStem((0, import_node_path26.basename)(m.path)) === modelSlug);
+        const stem = di.models.find((m) => displayStem((0, import_node_path27.basename)(m.path)) === modelSlug);
         if (stem) {
           return {
             success: false,
@@ -51220,11 +51264,11 @@ async function loadTouchedModels(ctx) {
     }
   }
 }
-var import_node_path26;
+var import_node_path27;
 var init_load_models = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/load-models.ts"() {
     "use strict";
-    import_node_path26 = require("node:path");
+    import_node_path27 = require("node:path");
     init_index();
     init_spec();
     init_change_args();
@@ -51341,7 +51385,7 @@ async function planMoves(ctx) {
         change.id
       );
     }
-    const toPath = (0, import_node_path27.join)(rootDir, placed.folder, placed.file);
+    const toPath = (0, import_node_path28.join)(rootDir, placed.folder, placed.file);
     if (!isInsideRoot(rootDir, toPath)) {
       return rejectProposal(
         "MOVE_INVALID_TARGET",
@@ -51350,8 +51394,8 @@ async function planMoves(ctx) {
         change.id
       );
     }
-    const fromDir = (0, import_node_path27.dirname)(fromPath);
-    const toDir = (0, import_node_path27.dirname)(toPath);
+    const fromDir = (0, import_node_path28.dirname)(fromPath);
+    const toDir = (0, import_node_path28.dirname)(toPath);
     if (toDir !== fromDir) {
       if (await (0, import_promises20.stat)(toDir).then(
         () => true,
@@ -51360,7 +51404,7 @@ async function planMoves(ctx) {
         return rejectPhase1(
           "MOVE_DESTINATION_OCCUPIED",
           toId,
-          `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path27.relative)(rootDir, toDir)}", which already exists`
+          `moving "${fromId}" to "${toId}" would write into "${(0, import_node_path28.relative)(rootDir, toDir)}", which already exists`
         );
       }
     } else if (toPath !== fromPath && await (0, import_promises20.stat)(toPath).then(
@@ -51380,12 +51424,12 @@ async function planMoves(ctx) {
     });
   }
 }
-var import_promises20, import_node_path27;
+var import_promises20, import_node_path28;
 var init_move_plans = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/move-plans.ts"() {
     "use strict";
     import_promises20 = require("node:fs/promises");
-    import_node_path27 = require("node:path");
+    import_node_path28 = require("node:path");
     init_domain_index();
     init_path_guard2();
     init_knowledge_io();
@@ -51915,7 +51959,7 @@ function createPersistenceJournal(loadedModels) {
       );
       if (present) break;
       missing.push(current);
-      const parent = (0, import_node_path28.dirname)(current);
+      const parent = (0, import_node_path29.dirname)(current);
       if (parent === current) break;
       current = parent;
     }
@@ -51941,11 +51985,11 @@ function createPersistenceJournal(loadedModels) {
   };
   const rollback = async () => {
     for (const move of [...performedMoves].reverse()) {
-      const oldDir = (0, import_node_path28.dirname)(move.fromPath);
-      const newDir = (0, import_node_path28.dirname)(move.toPath);
+      const oldDir = (0, import_node_path29.dirname)(move.fromPath);
+      const newDir = (0, import_node_path29.dirname)(move.toPath);
       try {
         if (oldDir !== newDir) await (0, import_promises21.rename)(newDir, oldDir);
-        const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path28.join)(oldDir, (0, import_node_path28.basename)(move.toPath));
+        const movedFile = oldDir === newDir ? move.toPath : (0, import_node_path29.join)(oldDir, (0, import_node_path29.basename)(move.toPath));
         if (movedFile !== move.fromPath) await (0, import_promises21.rename)(movedFile, move.fromPath);
       } catch (rollbackErr) {
         console.warn(
@@ -51964,17 +52008,17 @@ function createPersistenceJournal(loadedModels) {
     }
     for (const [, entry] of loadedModels) {
       if (!entry.created) continue;
-      const stem = displayStem((0, import_node_path28.basename)(entry.filePath));
+      const stem = displayStem((0, import_node_path29.basename)(entry.filePath));
       await (0, import_promises21.rm)(entry.filePath, { force: true }).catch(() => {
       });
-      await (0, import_promises21.rm)((0, import_node_path28.join)((0, import_node_path28.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
+      await (0, import_promises21.rm)((0, import_node_path29.join)((0, import_node_path29.dirname)(entry.filePath), `${stem}.tmp`), { force: true }).catch(() => {
       });
     }
     for (const [filePath, originalText] of originalModelsBackup) {
       if (!persistedFiles.has(filePath)) continue;
       try {
-        const stem = displayStem((0, import_node_path28.basename)(filePath));
-        const stagingPath = (0, import_node_path28.join)((0, import_node_path28.dirname)(filePath), `${stem}.rollback.tmp`);
+        const stem = displayStem((0, import_node_path29.basename)(filePath));
+        const stagingPath = (0, import_node_path29.join)((0, import_node_path29.dirname)(filePath), `${stem}.rollback.tmp`);
         await writeAndSync(stagingPath, originalText);
         await persistAtomic(stagingPath, filePath);
       } catch (rollbackErr) {
@@ -51984,10 +52028,10 @@ function createPersistenceJournal(loadedModels) {
     for (const [, entry] of loadedModels) {
       for (const filePath of [entry.filePath, entry.movedFrom, entry.plannedPath]) {
         if (!filePath) continue;
-        const stem = displayStem((0, import_node_path28.basename)(filePath));
-        await (0, import_promises21.rm)((0, import_node_path28.join)((0, import_node_path28.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
+        const stem = displayStem((0, import_node_path29.basename)(filePath));
+        await (0, import_promises21.rm)((0, import_node_path29.join)((0, import_node_path29.dirname)(filePath), `${stem}.tmp`), { force: true }).catch(() => {
         });
-        await (0, import_promises21.rm)((0, import_node_path28.join)((0, import_node_path28.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
+        await (0, import_promises21.rm)((0, import_node_path29.join)((0, import_node_path29.dirname)(filePath), `${stem}.rollback.tmp`), { force: true }).catch(() => {
         });
       }
     }
@@ -52005,12 +52049,12 @@ function createPersistenceJournal(loadedModels) {
     rollback
   };
 }
-var import_promises21, import_node_path28;
+var import_promises21, import_node_path29;
 var init_apply_change_persistence = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply-change-persistence.ts"() {
     "use strict";
     import_promises21 = require("node:fs/promises");
-    import_node_path28 = require("node:path");
+    import_node_path29 = require("node:path");
     init_index();
   }
 });
@@ -52038,10 +52082,10 @@ async function buildProvenanceSnapshot(ctx) {
     const combinedLog = buildChangeLogFromChangesets(priorChangesets);
     const models = await collectProvenanceModels(rootDir, combinedLog);
     const shaResolver = (refPath) => {
-      const abs = (0, import_node_path29.join)(rootDir, refPath);
+      const abs = (0, import_node_path30.join)(rootDir, refPath);
       if (!isInsideRoot(rootDir, abs)) return void 0;
       try {
-        return (0, import_node_crypto6.createHash)("sha256").update((0, import_node_fs12.readFileSync)(abs)).digest("hex");
+        return sha256Hex((0, import_node_fs12.readFileSync)(abs));
       } catch {
         return void 0;
       }
@@ -52087,16 +52131,16 @@ function stampProvenanceAccepted(ctx, change, provenanceSnapshot, appliedAt) {
   };
   change.provenance_accepted = fact;
 }
-var import_node_fs12, import_node_crypto6, import_node_path29;
+var import_node_fs12, import_node_path30;
 var init_provenance_accept = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/provenance-accept.ts"() {
     "use strict";
     import_node_fs12 = require("node:fs");
-    import_node_crypto6 = require("node:crypto");
-    import_node_path29 = require("node:path");
+    import_node_path30 = require("node:path");
     init_index();
     init_path_guard2();
     init_provenance_models();
+    init_sha256();
   }
 });
 
@@ -52178,8 +52222,8 @@ async function evidenceShas(rootDir, evidence, modelFiles = /* @__PURE__ */ new 
     if (!modelFile && (!isSafeRelativeId(filePath) || !isInsideRoot(rootDir, filePath)))
       return void 0;
     try {
-      const bytes = await (0, import_promises22.readFile)(modelFile ?? (0, import_node_path30.join)(rootDir, filePath));
-      shas.push((0, import_node_crypto7.createHash)("sha256").update(bytes).digest("hex"));
+      const bytes = await (0, import_promises22.readFile)(modelFile ?? (0, import_node_path31.join)(rootDir, filePath));
+      shas.push(sha256Hex(bytes));
     } catch {
       return void 0;
     }
@@ -52222,8 +52266,8 @@ async function stampExecutionFacts(ctx, appliedAt) {
       const artifactRel = resolvedTarget.artifact(change.target);
       change.resolved_target = artifactRel;
       try {
-        const bytes = await (0, import_promises22.readFile)((0, import_node_path30.join)(rootDir, artifactRel));
-        const sha256 = (0, import_node_crypto7.createHash)("sha256").update(bytes).digest("hex");
+        const bytes = await (0, import_promises22.readFile)((0, import_node_path31.join)(rootDir, artifactRel));
+        const sha256 = sha256Hex(bytes);
         change.artifact_sha256 = sha256;
         producedArtifacts.push({ path: artifactRel, sha256 });
       } catch {
@@ -52252,17 +52296,17 @@ async function stampExecutionFacts(ctx, appliedAt) {
   else delete csDoc.frontmatter.evidence_sha256;
   return producedArtifacts;
 }
-var import_promises22, import_node_crypto7, import_node_path30;
+var import_promises22, import_node_path31;
 var init_execution_facts2 = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/execution-facts.ts"() {
     "use strict";
     import_promises22 = require("node:fs/promises");
-    import_node_crypto7 = require("node:crypto");
-    import_node_path30 = require("node:path");
+    import_node_path31 = require("node:path");
     init_index();
     init_change_args();
     init_path_guard2();
     init_provenance_accept();
+    init_sha256();
   }
 });
 
@@ -52301,7 +52345,7 @@ async function recordApply(ctx) {
       message: diag?.message ?? change?.resolution ?? "CONFLICT: the change was dropped"
     };
   });
-  const batchId = displayStem((0, import_node_path31.basename)(resolvedChangesetPath));
+  const batchId = displayStem((0, import_node_path32.basename)(resolvedChangesetPath));
   csDoc.frontmatter.status = overallStatus;
   csDoc.frontmatter.models = modelsTransitionMap;
   const latest = await latestAppliedAt(changesDir);
@@ -52313,7 +52357,7 @@ async function recordApply(ctx) {
   const producedArtifacts = await stampExecutionFacts(ctx, appliedAt);
   const serializedCs = writeBack(recordedDocument(ctx));
   try {
-    const csStaging = (0, import_node_path31.join)((0, import_node_path31.dirname)(resolvedChangesetPath), `${(0, import_node_path31.basename)(resolvedChangesetPath)}.tmp`);
+    const csStaging = (0, import_node_path32.join)((0, import_node_path32.dirname)(resolvedChangesetPath), `${(0, import_node_path32.basename)(resolvedChangesetPath)}.tmp`);
     await writeAndSync(csStaging, serializedCs);
     await persistAtomic(csStaging, resolvedChangesetPath);
   } catch (err) {
@@ -52349,11 +52393,11 @@ async function recordApply(ctx) {
     ...removalLeftovers.length > 0 ? { warnings: removalLeftovers } : {}
   };
 }
-var import_node_path31;
+var import_node_path32;
 var init_record = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/record.ts"() {
     "use strict";
-    import_node_path31 = require("node:path");
+    import_node_path32 = require("node:path");
     init_index();
     init_apply_change_persistence();
     init_non_mutating();
@@ -52444,10 +52488,10 @@ async function planRemovals(ctx) {
     if (!path4) {
       return rejectPhase1("MODEL_NOT_FOUND", id, `remove_model target "${id}" has no file`);
     }
-    const folder = (0, import_node_path32.resolve)(rootDir, (0, import_node_path32.dirname)(target.path));
+    const folder = (0, import_node_path33.resolve)(rootDir, (0, import_node_path33.dirname)(target.path));
     const children = domainIndex.models.filter((m) => {
       if (m.id === id) return false;
-      return isInsideRoot(folder, (0, import_node_path32.resolve)(rootDir, m.path));
+      return isInsideRoot(folder, (0, import_node_path33.resolve)(rootDir, m.path));
     }).map((m) => m.id);
     if (children.length > 0) {
       return rejectProposal(
@@ -52460,11 +52504,11 @@ async function planRemovals(ctx) {
     removePlans.set(change.id, { changeId: change.id, id, path: path4 });
   }
 }
-var import_node_path32;
+var import_node_path33;
 var init_remove_plans = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/remove-plans.ts"() {
     "use strict";
-    import_node_path32 = require("node:path");
+    import_node_path33 = require("node:path");
     init_path_guard2();
   }
 });
@@ -52672,8 +52716,8 @@ async function planSourceMoves(ctx) {
     }
     const from = change.target.trim();
     const to = String(change.to ?? "").trim();
-    const fromPath = (0, import_node_path33.join)(rootDir, from);
-    const toPath = (0, import_node_path33.join)(rootDir, to);
+    const fromPath = (0, import_node_path34.join)(rootDir, from);
+    const toPath = (0, import_node_path34.join)(rootDir, to);
     if (!isInsideRoot(rootDir, fromPath) || !isInsideRoot(rootDir, toPath)) {
       return rejectProposal(
         "MOVE_SOURCE_INVALID_TARGET",
@@ -52716,12 +52760,12 @@ async function planSourceMoves(ctx) {
     sourceMovePlans.set(change.id, { changeId: change.id, from, to, fromPath, toPath });
   }
 }
-var import_promises24, import_node_path33;
+var import_promises24, import_node_path34;
 var init_source_moves = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/source-moves.ts"() {
     "use strict";
     import_promises24 = require("node:fs/promises");
-    import_node_path33 = require("node:path");
+    import_node_path34 = require("node:path");
     init_index();
     init_path_guard2();
   }
@@ -52792,7 +52836,7 @@ async function checkPlacement(ctx) {
     for (const [concept, nodes] of entry.model.elements) {
       for (const node of nodes) if (node.slug) elements.push({ concept, slug: node.slug });
     }
-    const rel = (0, import_node_path34.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
+    const rel = (0, import_node_path35.relative)(rootDir, entry.plannedPath ?? entry.filePath).replace(/\\/g, "/");
     const findings = fileLocalDiagnostics(
       { path: rel, frontmatter: entry.model.frontmatter, elements },
       declarations
@@ -52807,11 +52851,11 @@ async function checkPlacement(ctx) {
     }
   }
 }
-var import_node_path34;
+var import_node_path35;
 var init_validate_models = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/validate-models.ts"() {
     "use strict";
-    import_node_path34 = require("node:path");
+    import_node_path35 = require("node:path");
     init_index();
     init_domain_index();
     init_knowledge_io();
@@ -52835,7 +52879,7 @@ async function resolveReviewOrigins(rootDir, changes) {
       const { modelSlug } = parseTargetAddress(change.target);
       const file = await findKnowledgeFile(rootDir, modelSlug);
       if (!file) return void 0;
-      const path4 = ((0, import_node_path35.isAbsolute)(file) ? (0, import_node_path35.relative)(rootDir, file) : file).replace(/\\/g, "/");
+      const path4 = ((0, import_node_path36.isAbsolute)(file) ? (0, import_node_path36.relative)(rootDir, file) : file).replace(/\\/g, "/");
       const r = await resolveEffective(rootDir, {
         path: path4,
         key: REVIEW_ORIGINS_KEY,
@@ -52859,11 +52903,11 @@ async function isDelegatedVerdictOrigin(rootDir, doc) {
   const allowed = await resolveReviewOrigins(rootDir, doc.changes);
   return allowed?.includes(origin) ?? false;
 }
-var import_node_path35, REVIEW_ORIGINS_KEY;
+var import_node_path36, REVIEW_ORIGINS_KEY;
 var init_review_origins = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/review-origins.ts"() {
     "use strict";
-    import_node_path35 = require("node:path");
+    import_node_path36 = require("node:path");
     init_spec();
     init_change_args();
     init_resolve_effective();
@@ -52941,7 +52985,7 @@ async function checkVerdictPolicy(ctx) {
     );
   }
   if (claimsConsoleOrigin(csDoc) && !await isDelegatedVerdictOrigin(rootDir, csDoc)) {
-    const consoleSecret = await (0, import_promises25.readFile)((0, import_node_path36.join)(rootDir, CONSOLE_SECRET_FILE), "utf-8").catch(
+    const consoleSecret = await (0, import_promises25.readFile)((0, import_node_path37.join)(rootDir, CONSOLE_SECRET_FILE), "utf-8").catch(
       () => void 0
     );
     const consoleVerdict = verifyConsoleChangesetProvenance(csDoc, relChangesetPath, {
@@ -52958,12 +53002,12 @@ async function checkVerdictPolicy(ctx) {
     }
   }
 }
-var import_promises25, import_node_path36;
+var import_promises25, import_node_path37;
 var init_verdict = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/verdict.ts"() {
     "use strict";
     import_promises25 = require("node:fs/promises");
-    import_node_path36 = require("node:path");
+    import_node_path37 = require("node:path");
     init_index();
     init_review_origins();
   }
@@ -53058,20 +53102,20 @@ async function persistModels(ctx) {
       const entry = loadedModels.get(plan.fromId.toLowerCase());
       if (!entry || entry.filePath === plan.toPath) continue;
       const oldPath = entry.filePath;
-      const oldDir = (0, import_node_path37.dirname)(oldPath);
-      const newDir = (0, import_node_path37.dirname)(plan.toPath);
+      const oldDir = (0, import_node_path38.dirname)(oldPath);
+      const newDir = (0, import_node_path38.dirname)(plan.toPath);
       if (oldDir !== newDir) {
-        await journal.ensureDirectory((0, import_node_path37.dirname)(newDir));
+        await journal.ensureDirectory((0, import_node_path38.dirname)(newDir));
         await (0, import_promises26.rename)(oldDir, newDir);
       }
-      const relocated = oldDir === newDir ? oldPath : (0, import_node_path37.join)(newDir, (0, import_node_path37.basename)(oldPath));
+      const relocated = oldDir === newDir ? oldPath : (0, import_node_path38.join)(newDir, (0, import_node_path38.basename)(oldPath));
       if (relocated !== plan.toPath) await (0, import_promises26.rename)(relocated, plan.toPath);
       journal.recordMove({ fromPath: oldPath, toPath: plan.toPath });
       entry.filePath = plan.toPath;
       entry.movedFrom = oldPath;
     }
     for (const plan of sourceMovePlans.values()) {
-      await journal.ensureDirectory((0, import_node_path37.dirname)(plan.toPath));
+      await journal.ensureDirectory((0, import_node_path38.dirname)(plan.toPath));
       await (0, import_promises26.rename)(plan.fromPath, plan.toPath);
       journal.recordSourceMove({ fromPath: plan.fromPath, toPath: plan.toPath });
     }
@@ -53079,9 +53123,9 @@ async function persistModels(ctx) {
       if (!entry.mutated) continue;
       modelsTransitionMap[entry.movedTo ?? entry.modelSlug] = entry.created ? { result_version: entry.nextVersion } : { base_version: entry.baseVersion, result_version: entry.nextVersion };
       const modelFile = entry.filePath;
-      const modelStem = displayStem((0, import_node_path37.basename)(modelFile));
-      const stagingPath = (0, import_node_path37.join)((0, import_node_path37.dirname)(modelFile), `${modelStem}.tmp`);
-      await journal.ensureDirectory((0, import_node_path37.dirname)(modelFile));
+      const modelStem = displayStem((0, import_node_path38.basename)(modelFile));
+      const stagingPath = (0, import_node_path38.join)((0, import_node_path38.dirname)(modelFile), `${modelStem}.tmp`);
+      await journal.ensureDirectory((0, import_node_path38.dirname)(modelFile));
       const serialized = serializeKnowledge(entry.model);
       await writeAndSync(stagingPath, serialized);
       await persistAtomic(stagingPath, modelFile);
@@ -53092,13 +53136,13 @@ async function persistModels(ctx) {
       if (!entry.removed) continue;
       await (0, import_promises26.rm)(entry.filePath, { force: true });
       journal.markPersisted(entry.filePath);
-      const knowledgeRoot = (0, import_node_path37.join)(rootDir, "kNNowledge");
-      let dir = (0, import_node_path37.dirname)(entry.filePath);
+      const knowledgeRoot = (0, import_node_path38.join)(rootDir, "kNNowledge");
+      let dir = (0, import_node_path38.dirname)(entry.filePath);
       const ownFolder = dir;
       while (dir !== rootDir && dir !== knowledgeRoot && isInsideRoot(rootDir, dir)) {
         const left = await (0, import_promises26.readdir)(dir).catch(() => null);
         if (left && left.length > 0 && dir === ownFolder) {
-          const rel = (0, import_node_path37.relative)(rootDir, dir).replace(/\\/g, "/");
+          const rel = (0, import_node_path38.relative)(rootDir, dir).replace(/\\/g, "/");
           removalLeftovers.push({
             path: entry.modelSlug,
             message: `remove_model left ${left.length} file(s) in ${rel}/: ${left.slice(0, 10).join(", ")}${left.length > 10 ? ", ..." : ""}; the folder is kept, delete them if they are not needed`
@@ -53110,7 +53154,7 @@ async function persistModels(ctx) {
           () => false
         ))
           break;
-        dir = (0, import_node_path37.dirname)(dir);
+        dir = (0, import_node_path38.dirname)(dir);
       }
     }
   } catch (err) {
@@ -53118,12 +53162,12 @@ async function persistModels(ctx) {
     throw err;
   }
 }
-var import_promises26, import_node_path37;
+var import_promises26, import_node_path38;
 var init_write = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply/write.ts"() {
     "use strict";
     import_promises26 = require("node:fs/promises");
-    import_node_path37 = require("node:path");
+    import_node_path38 = require("node:path");
     init_index();
     init_path_guard2();
     init_apply_change_persistence();
@@ -53133,7 +53177,7 @@ var init_write = __esm({
 // iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts
 async function executeChangesetApply(rootDir, changesetPathInput, options = {}) {
   const dryRun = options.dryRun === true;
-  const resolvedChangesetPath = (0, import_node_path38.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path38.join)(rootDir, changesetPathInput);
+  const resolvedChangesetPath = (0, import_node_path39.isAbsolute)(changesetPathInput) ? changesetPathInput : (0, import_node_path39.join)(rootDir, changesetPathInput);
   if (!isInsideRoot(rootDir, resolvedChangesetPath)) {
     return {
       success: false,
@@ -53149,8 +53193,8 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
       ]
     };
   }
-  const changesetStem = displayStem((0, import_node_path38.basename)(resolvedChangesetPath));
-  const relChangesetPath = (0, import_node_path38.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
+  const changesetStem = displayStem((0, import_node_path39.basename)(resolvedChangesetPath));
+  const relChangesetPath = (0, import_node_path39.relative)(rootDir, resolvedChangesetPath).replace(/\\/g, "/");
   const lockHandle = await acquireLock(rootDir, changesetStem);
   try {
     const loaded = await readChangeset(resolvedChangesetPath, relChangesetPath);
@@ -53172,11 +53216,11 @@ async function executeChangesetApply(rootDir, changesetPathInput, options = {}) 
     await lockHandle.release();
   }
 }
-var import_node_path38, APPLY_PHASES;
+var import_node_path39, APPLY_PHASES;
 var init_apply_change = __esm({
   "iNNfo/packages/nn-core/src/changeset/engine/apply-change.ts"() {
     "use strict";
-    import_node_path38 = require("node:path");
+    import_node_path39 = require("node:path");
     init_index();
     init_spec();
     init_propose_changeset();
