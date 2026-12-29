@@ -459,7 +459,7 @@ describe('Canonical Template Registry & Offline Fallback', () => {
       expect(block).toContain('options_source::')
       expect(block).toContain('iNNfo/specs/bluepriNNts/console/nn-icons.js')
       expect(block).toContain('INVALID_ICON')
-      expect(v10()).toContain('scripts/generate/generate-nn-icons.mjs')
+      expect(v10()).toContain('scripts/generate-nn-icons.mjs')
       expect(v10()).toContain('#### Icon')
     })
 
