@@ -27,7 +27,7 @@ const fs = require('fs')
 const path = require('path')
 const { parseFrontmatter, parseFocusedYaml } = require('./lib/yaml-lite')
 // Single classifier for the whole ecosystem: the primitives are bundled from
-// nn-core (AD-2) by scripts/build-preflight-primitives.mjs and drift-guarded
+// nn-core (AD-2) by scripts/build/build-preflight-primitives.mjs and drift-guarded
 // by scripts/verify.js step 11. No private copy may live here.
 const {
   parseSemVer,

@@ -57,7 +57,7 @@ const PATTERNS = [
  */
 const ALLOWLIST = [
   {
-    pattern: 'scripts/check-spec-version.mjs',
+    pattern: 'scripts/check/check-spec-version.mjs',
     reason:
       'published-spec URL tooling: identifies the published L0-L2 spec files, not workspace files',
   },

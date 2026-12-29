@@ -25,7 +25,7 @@ description: |
 
 1. **Activation Gate**: Execute the canonical activation gate defined in `nn-preflight` (session greeting + deterministic preflight integrity check). If already executed by `nn` in the current session, skip duplicate preflight execution.
 
-<!-- generated:shared-rules (source: scripts/skill-shared-rules.md; run node scripts/build-skill-shared-rules.mjs) -->
+<!-- generated:shared-rules (source: scripts/skill-shared-rules.md; run node scripts/build/build-skill-shared-rules.mjs) -->
 ### Shared Rules (generated — do not edit)
 
 **System Governance & UX Protocol (MANDATORY)**
@@ -381,7 +381,7 @@ as its very first output — before any questions, analysis, or tool calls. Sess
 
 The `nn-mcp` server exposes a deterministic tool set built on `@cognnitive/nn-core`.
 
-<!-- generated:mcp-tools (source: nn-mcp TOOL_REGISTRY; run node scripts/generate-docs-facts.mjs) -->
+<!-- generated:mcp-tools (source: nn-mcp TOOL_REGISTRY; run node scripts/generate/generate-docs-facts.mjs) -->
 **33** tools
 
 | Tool | Description |

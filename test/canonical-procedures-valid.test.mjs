@@ -69,7 +69,7 @@ test('all canonical procedures validate without errors or prose/folder warnings'
       results.push({ path, ...JSON.parse(response.content[0].text) })
     }
     // A `<package>/<slug>` call resolves against the packages a domaiNN installs, and `iNNfo/` is
-    // no domaiNN, so this file cannot judge it. scripts/check-procedures-runnable.mjs checks every
+    // no domaiNN, so this file cannot judge it. scripts/check/check-procedures-runnable.mjs checks every
     // such call against the shipped tree.
     const needsInstalledPackages = (diagnostic) =>
       ['CALL_PACKAGE_NOT_INSTALLED', 'CALL_TARGET_NOT_FOUND'].includes(diagnostic.code) &&

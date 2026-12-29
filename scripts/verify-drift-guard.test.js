@@ -21,10 +21,10 @@ const { execFileSync } = require('node:child_process')
 const { checkDocsFactsDriftAtRef } = require('./verify.js')
 
 const SCRIPTS_DIR = __dirname
-const GENERATE_DOCS_FACTS = path.join(SCRIPTS_DIR, 'generate-docs-facts.mjs')
+const GENERATE_DOCS_FACTS = path.join(SCRIPTS_DIR, 'generate', 'generate-docs-facts.mjs')
 
 const OPEN_MCP =
-  '<!-- generated:mcp-tools (source: nn-mcp TOOL_REGISTRY; run node scripts/generate-docs-facts.mjs) -->'
+  '<!-- generated:mcp-tools (source: nn-mcp TOOL_REGISTRY; run node scripts/generate/generate-docs-facts.mjs) -->'
 const CLOSE_MCP = '<!-- /generated:mcp-tools -->'
 
 function git(cwd, args) {

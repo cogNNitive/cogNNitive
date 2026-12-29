@@ -3,7 +3,7 @@
 /**
  * scripts/release/nn-core-api-cdn.js
  *
- * Publishes the nn-core public-API bundle (`scripts/build-nn-core-api.mjs`, #1255) to the CDN
+ * Publishes the nn-core public-API bundle (`scripts/build/build-nn-core-api.mjs`, #1255) to the CDN
  * folder, beside `nn-mcp-v<version>.bundle.js`. It rides the existing `nn-mcp` release key, so
  * it shares that tag's version and introduces no key and no credential.
  *
@@ -54,7 +54,7 @@ function stageNnCoreApi(repoRoot, cdnDir, version) {
   if (present.length !== Object.keys(SOURCE).length) {
     throw new Error(
       `nn-core API bundle is incomplete in ${SOURCE_DIR.join('/')}: found ${present.join(', ')}. ` +
-        'Rebuild it with `node scripts/build-nn-core-api.mjs`.',
+        'Rebuild it with `node scripts/build/build-nn-core-api.mjs`.',
     )
   }
 

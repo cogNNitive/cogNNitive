@@ -8,7 +8,7 @@ import { applyMutation, parseKnowledge } from '../../src/index.js'
 /**
  * `icon::` names a glyph the console can draw. The accepted set is the generated
  * Lucide catalog: `nn-icons.js` carries it and `icon-names.generated.ts` lists the
- * same names, both written by `scripts/generate-nn-icons.mjs`. There is no second
+ * same names, both written by `scripts/generate/generate-nn-icons.mjs`. There is no second
  * list and no placeholder, so an unknown name is refused rather than drawn.
  */
 
@@ -68,7 +68,7 @@ describe('validateIcons', () => {
   it('points at the catalog instead of printing its thousands of names', () => {
     const [diagnostic] = validateIcons([{ name: 'Work', icon: 'made-up-glyph' }])
     expect(diagnostic.message).toContain('nn-icons.js')
-    expect(diagnostic.message).toContain('node scripts/generate-nn-icons.mjs')
+    expect(diagnostic.message).toContain('node scripts/generate/generate-nn-icons.mjs')
     expect(diagnostic.message).not.toContain('a-arrow-down')
   })
 

@@ -65,7 +65,7 @@ function makeRepo(bundleText, version = '1.2.3') {
 
 // 4. build-docs.mjs no longer stages the CDN bundle.
 {
-  const src = fs.readFileSync(path.join(here, 'build-docs.mjs'), 'utf8')
+  const src = fs.readFileSync(path.join(here, 'build', 'build-docs.mjs'), 'utf8')
   assert.ok(!src.includes('nn-mcp.bundle.js'), 'build-docs.mjs must not reference the MCP bundle')
   assert.ok(!/cdnDir|cdn\/manifest\.json/.test(src), 'build-docs.mjs must not stage the CDN dir')
   console.log('✔ build-docs.mjs does not stage the CDN bundle')

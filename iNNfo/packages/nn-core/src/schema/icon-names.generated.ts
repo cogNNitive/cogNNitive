@@ -1,7 +1,7 @@
 /**
  * GENERATED FILE - DO NOT EDIT BY HAND.
  * Source: lucide-static 1.96.0, every icons/*.svg (aliases included).
- * Regenerate: node scripts/generate-nn-icons.mjs
+ * Regenerate: node scripts/generate/generate-nn-icons.mjs
  *
  * The names the console map (iNNfo/specs/bluepriNNts/console/nn-icons.js)
  * carries, which is exactly the `icon::` set `validateIcons` accepts.

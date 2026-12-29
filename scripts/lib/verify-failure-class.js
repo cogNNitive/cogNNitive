@@ -25,7 +25,7 @@
  * reads does not reproduce, and that failure arrives as a TEST step, which used to land in
  * `other` and leave `main` red (measured 2026-12-01 on b3ec197ea: a green `chore/regen`
  * write-back merged with a green feature PR, and the merge failed
- * `scripts/build-preflight-primitives.test.mjs` with
+ * `scripts/build/build-preflight-primitives.test.mjs` with
  * `build-preflight-primitives: DRIFT - skills/nn-update/scripts/lib/nn-core.generated.cjs
  * is stale`). The guard prints a marker (`scripts/lib/artifact-staleness.js`) that this
  * classifier reads from the failing step's log, so a genuine broken test — which never

@@ -10,7 +10,7 @@
  * 15, the three `package.json` files in 14, 14 and 13.
  *
  * Two callers depend on this list:
- *   - `scripts/pr-overlap.mjs` reports a shared path as mechanical instead of
+ *   - `scripts/pr/pr-overlap.mjs` reports a shared path as mechanical instead of
  *     blocking, because a rebase and a regenerated artifact is the whole fix;
  *   - the pre-commit and post-merge regeneration lane needs the same set to know
  *     what may move without a human.

@@ -33,7 +33,7 @@ Eight steps, in order.
    present in a consumer copy does not prove it has reached its owner.
 3. **Classify the lane (§2) and check live collisions (§1a).** Heavy (public contract,
    stored-data migration, security, major bump) adds one delta spec; everything else is
-   light. Run `node scripts/nn-session.mjs status`, then `node scripts/pr-overlap.mjs`.
+   light. Run `node scripts/nn-session.mjs status`, then `node scripts/pr/pr-overlap.mjs`.
    A `BLOCKING` line means wait or join that branch.
 4. **Implement test-first and fail fast.** Observe RED, then GREEN. A missing import,
    a renamed path or a linker error that aborts the file is not a RED. If the work needs
@@ -49,7 +49,7 @@ Eight steps, in order.
 6. **Commit in reviewable units** with a Conventional Commit subject and no AI
    attribution. The pre-commit hook only guards the primary checkout; it does not
    regenerate artifacts.
-7. **Run `node scripts/pr-overlap.mjs` once after committing**, push, and open the PR to
+7. **Run `node scripts/pr/pr-overlap.mjs` once after committing**, push, and open the PR to
    `main` without asking (Draft while WIP, Ready when final; record `owner-thread:
    <threadId>` in the PR body).
 8. **Land or hand off (§4).**
@@ -109,7 +109,7 @@ worktrees or PRs merged minutes ago:
 
 ```powershell
 node scripts/nn-session.mjs status
-node scripts/pr-overlap.mjs
+node scripts/pr/pr-overlap.mjs
 ```
 
 - Run `pr-overlap` once **after committing** (uncommitted edits read as empty), before
@@ -184,7 +184,7 @@ session.
   `ui-smoke`), pull requests only, merge commits only (`--merge`, never `--squash` or
   `--rebase`), `bypass_actors: []` (`--admin` is always refused), `allow_update_branch:
   false` (sync by merging `origin/main` in your worktree).
-- **Gate:** `node scripts/pr-ready.mjs --pr <n>` checks `not-draft`, `checks-on-head` (on
+- **Gate:** `node scripts/pr/pr-ready.mjs --pr <n>` checks `not-draft`, `checks-on-head` (on
   the exact remote head SHA), and `disjoint-from-main`. Exit `0` ready / `1` not ready /
   `2` unverified.
 - **Merge command:** `gh pr merge <n> --merge --match-head-commit <40-char sha>` (or
@@ -227,7 +227,7 @@ versions from Conventional Commits into a single `chore/regen` PR (opened under
 ## 6. UI console feedback from screenshots
 
 1. Summarize every change read from the images and **wait for confirmation**.
-2. Edit in the worktree, then run `node scripts/build-console-bundle.mjs` and
+2. Edit in the worktree, then run `node scripts/build/build-console-bundle.mjs` and
    `node scripts/export-console.mjs test/fixtures/testlab --domain --no-open` (inline CSP
    hashes are regenerated, never hand-edited).
 3. Commit the regenerated `test/fixtures/testlab/domaiNN_console.html` with the source,

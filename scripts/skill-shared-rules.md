@@ -3,11 +3,11 @@
 Single source of truth for the governance, conversation-lifecycle, citation and
 Informative Grace rules that used to be hand-copied into each end-user skill.
 Rendered into a `generated:shared-rules` region inside each target `SKILL.md` by
-`scripts/build-skill-shared-rules.mjs`, and drift-guarded by
+`scripts/build/build-skill-shared-rules.mjs`, and drift-guarded by
 `scripts/verify.js` (step `skill-shared-rules`).
 
 Sections are delimited by `## rule: <id>`. Edit a section here, then run
-`node scripts/build-skill-shared-rules.mjs` to refresh the skills. Do NOT edit
+`node scripts/build/build-skill-shared-rules.mjs` to refresh the skills. Do NOT edit
 the generated block inside a `SKILL.md` by hand — the drift check will reject it.
 
 ## rule: governance

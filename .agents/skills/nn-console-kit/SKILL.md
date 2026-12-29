@@ -96,7 +96,7 @@ Make your changes in the individual source files (e.g., `ui-kit.js`, `runtime/20
 ```bash
 npm run build:console
 ```
-*(Runs `node scripts/build-console-bundle.mjs`)*
+*(Runs `node scripts/build/build-console-bundle.mjs`)*
 
 ### Step 3: Drift Check
 ```bash

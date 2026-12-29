@@ -4,6 +4,8 @@ node_modules/
 # Production & Build outputs
 dist/
 build/
+# `scripts/build/` is source, not build output.
+!scripts/build/
 # coNNtent engine project: regenerable, holds hardlinks to the provider cache.
 **/hyperframes/
 # Console export output root at the repo root (scripts/export-console.mjs).

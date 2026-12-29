@@ -61,7 +61,7 @@ test('a stale must-commit artifact is its own class, even when a test reported i
     // reproduces and embeds the guard's stderr, marker included, in its assertion message.
     const step = failingStep(
       logDir,
-      'test-scripts-build-preflight-primitives-test-mjs',
+      'test-scripts-build-build-preflight-primitives-test-mjs',
       [
         'Test failure: AssertionError: build-preflight-primitives: DRIFT - skills/nn-update/scripts/lib/nn-core.generated.cjs is stale.',
         artifactStaleLine('skills/nn-update/scripts/lib/nn-core.generated.cjs'),
@@ -78,7 +78,7 @@ test('a broken test is still other — the lane must never repair it', () => {
   try {
     const broken = failingStep(
       logDir,
-      'test-scripts-build-preflight-primitives-test-mjs',
+      'test-scripts-build-build-preflight-primitives-test-mjs',
       'AssertionError [ERR_ASSERTION]: exports planDomainScaffold\n1 !== 0',
     )
     assert.equal(classifyVerifyFailures([broken]), FAILURE_CLASS.other)

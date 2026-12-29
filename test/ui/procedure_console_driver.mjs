@@ -34,7 +34,7 @@ async function tools(domain) {
   const bundle = join(BUILD_DIR, 'nn-mcp.bundle.js')
   if (!existsSync(bundle) || process.env.NN_E2E_REBUILD !== '0') {
     const { buildBundle } = await import(
-      pathToFileURL(join(REPO, 'scripts', 'build-mcp-bundle.mjs')).href
+      pathToFileURL(join(REPO, 'scripts', 'build', 'build-mcp-bundle.mjs')).href
     )
     mkdirSync(BUILD_DIR, { recursive: true })
     buildBundle(REPO, BUILD_DIR)

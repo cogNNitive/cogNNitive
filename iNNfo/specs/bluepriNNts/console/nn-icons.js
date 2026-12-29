@@ -4,7 +4,7 @@
  *
  * GENERATED FILE - DO NOT EDIT BY HAND.
  * Source: lucide-static 1.96.0, every icons/*.svg (aliases included).
- * Regenerate: node scripts/generate-nn-icons.mjs
+ * Regenerate: node scripts/generate/generate-nn-icons.mjs
  * Runtime half: scripts/lib/nn-icons.template.txt
  *
  * Icon data: Lucide (ISC) - https://lucide.dev - see THIRD_PARTY.md.

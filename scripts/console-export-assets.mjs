@@ -98,7 +98,7 @@ function loadPayloadHelper(consoleDir) {
   }
   throw new ConsoleExportError(
     `Console payload mirror not found at ${candidates[0]}.\n` +
-      'Build it with "node scripts/build-console-payload.mjs" or install console assets.',
+      'Build it with "node scripts/build/build-console-payload.mjs" or install console assets.',
     'CONSOLE_ASSETS_NOT_FOUND',
   )
 }

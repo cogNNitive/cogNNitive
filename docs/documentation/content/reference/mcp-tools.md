@@ -9,7 +9,7 @@
 
 The table below is generated from the `nn-mcp` tool registry, so it always reflects the tools the built server actually exposes.
 
-<!-- generated:mcp-tools (source: nn-mcp tool registry; run node scripts/generate-docs-facts.mjs) -->
+<!-- generated:mcp-tools (source: nn-mcp tool registry; run node scripts/generate/generate-docs-facts.mjs) -->
 **33** tools
 
 | Tool | Description |

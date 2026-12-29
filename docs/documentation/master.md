@@ -2,7 +2,7 @@
 
 Every page of this documentation suite in one file, in the order the sidebar shows them.
 Generated from the DocSite model (`documentation_NN.md`) by
-`node scripts/generate-docs-master.mjs`, which `npm run regen` runs: do not edit it by hand,
+`node scripts/generate/generate-docs-master.mjs`, which `npm run regen` runs: do not edit it by hand,
 and do not copy it back into the pages below it.
 
 43 pages.
@@ -115,7 +115,7 @@ the full hand-off map.
 
 The catalog below is generated from `manifest/source.yaml`, so it lists exactly the skills the ecosystem distributes, with their pinned versions.
 
-<!-- generated:skills-catalog (source: manifest/source.yaml; run node scripts/generate-docs-facts.mjs) -->
+<!-- generated:skills-catalog (source: manifest/source.yaml; run node scripts/generate/generate-docs-facts.mjs) -->
 **6** skills
 
 | Skill | Version | Description |
@@ -2405,7 +2405,7 @@ this page is the human-readable rendering of it.
 | Ecosystem / Role | **collection** | *(none)* | The domaiNN-wide set of instances of one concept, ordered by id and identical whatever the storage form: instance models and compact elements are members alike. Same word and one meaning as the `members` collection of the `changes` bluepriNNt: the set of units of one kind, grouped by the concept or document that defines them. A kNNowledge-level concept, not a new level. |
 | Ecosystem / Role | **placement rule** | *(none)* | The `placement::` path pattern a distributed concept declares: where each of its instance models lives relative to the domaiNN root, with exactly one `{slug}` and an optional leading `{container}`. It says where an instance lives, never what it inherits. A kNNowledge-level declaration, not a new level. |
 | Ecosystem / Role | **write policy** | *(none)* | The `write_policy` a concept declares: which kinds of write its instances accept. `mutable` accepts adding, updating and removing; `append-only` accepts adding instances and filling values that are still empty, never overwriting or removing; `read-only` accepts none. Declared on the Concept Definition or as a bluepriNNt default, and only tightened by the domaiNN scope chain. A kNNowledge-level rule, not a new level. |
-| Ecosystem / Role | **icon catalog** | *(none)* | The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release. |
+| Ecosystem / Role | **icon catalog** | *(none)* | The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release. |
 | Ecosystem / Role | **concept extension** | *(none)* | A Level-1 primitive (`## NN Concept Extension: <Concept>`, iNNfo V_0-11-0) by which a composite bluepriNNt adds Field Definitions to a Concept in its `includes` closure. It only adds fields: it never removes, renames or redefines one, nor changes storage, placement, write policy or icon. Instances stay instances of the original Concept, and upstream tools ignore extension fields they do not know. |
 | Ecosystem / Role | **synchronization** | *(none)* | A concept of the sources catalog that declares an origin (a file, a folder or a URL) landed into a domaiNN on demand by `nn-sources --sync [alias]`. Models land as mirrors, other files as sources. A kNNowledge-level concept, not a new level. |
 | Ecosystem / Role | **mirror** | *(none)* | A read-only copy of an origin's kNNowledge document under `sources/sync/<alias>/`, replaced in place on each synchronization. A consumer addresses its elements with a `reference` path such as `sources/sync/org/organization_NN.md@manager`. Never a model of the consumer domaiNN. |
@@ -2525,7 +2525,7 @@ this page is the human-readable rendering of it.
 
 ### **icon catalog**
 
-- **Sense**: The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release.
+- **Sense**: The closed set of names a Concept Definition's `icon::` may take: the generated console catalog at `iNNfo/specs/bluepriNNts/console/nn-icons.js`, written from the pinned `lucide-static` package by `scripts/generate/generate-nn-icons.mjs` together with the name list the engine validates against. A member is lowercase kebab-case; a name it does not carry is `INVALID_ICON`. Declared on the Field Definition with `options_source::`, because inlining 2,490 names into the meta-spec would version the specification on every upstream icon release.
 - **Excluded Senses** (not renamed): `emoji-icon`, `font-awesome`, `custom-svg-icon`
 
 ### **concept extension**
@@ -4046,7 +4046,7 @@ workflow:
 
 The table below is generated from the `nn-mcp` tool registry, so it always reflects the tools the built server actually exposes.
 
-<!-- generated:mcp-tools (source: nn-mcp tool registry; run node scripts/generate-docs-facts.mjs) -->
+<!-- generated:mcp-tools (source: nn-mcp tool registry; run node scripts/generate/generate-docs-facts.mjs) -->
 **33** tools
 
 | Tool | Description |
@@ -4275,11 +4275,11 @@ node skills/nn-sources/scripts/extract.js "<file>" [--format pdf|docx|xlsx|doc|t
 
 | Script | Purpose | Invocation |
 |---|---|---|
-| `scripts/generate-docsify-suite.mjs` | Generate the Docsify navigation and index artifacts (`_sidebar.md`, `_navbar.md`, `llms.txt`, `ai-index.yaml`) from a domain model. | `node scripts/generate-docsify-suite.mjs <model-path> [--output-dir <dir>] [--dry-run]` |
-| `scripts/generate-docs-facts.mjs` | Regenerate the generated documentation regions (the `mcp-tools` inventory and the `skills-catalog`) from their canonical sources. | `node scripts/generate-docs-facts.mjs [--check] [--against <git-ref>]` |
+| `scripts/generate/generate-docsify-suite.mjs` | Generate the Docsify navigation and index artifacts (`_sidebar.md`, `_navbar.md`, `llms.txt`, `ai-index.yaml`) from a domain model. | `node scripts/generate/generate-docsify-suite.mjs <model-path> [--output-dir <dir>] [--dry-run]` |
+| `scripts/generate/generate-docs-facts.mjs` | Regenerate the generated documentation regions (the `mcp-tools` inventory and the `skills-catalog`) from their canonical sources. | `node scripts/generate/generate-docs-facts.mjs [--check] [--against <git-ref>]` |
 | `scripts/export-console.mjs` | Compile the self-contained domain console (`domaiNN_console.html`) from a workspace's Level-3 kNNowledge documents. A domain may raise or lower its own size ceiling with `console_size_budget_warn` / `console_size_budget_fail` (bytes) in the `domaiNN_NN.md` frontmatter; above the fail threshold the export drops resolved citations, then per-element provenance, instead of aborting. | `node scripts/export-console.mjs <workspaceRoot> --domain [--no-open]` |
 | `scripts/verify.js` | Deterministic, offline verification runner: inventory parity, static type checks, and generated-manifest freshness. | `node scripts/verify.js [--fast] [--only=<substring>] [--jobs=N] [--verbose]` |
-| `scripts/build-docs.mjs` | Build orchestration for the docs site: build `@cognnitive/nn-core` and `@cognnitive/nn-mcp`, then stage the blueprint catalog. | `node scripts/build-docs.mjs` (honors `INNFO_DOCS_OUT`) |
+| `scripts/build/build-docs.mjs` | Build orchestration for the docs site: build `@cognnitive/nn-core` and `@cognnitive/nn-mcp`, then stage the blueprint catalog. | `node scripts/build/build-docs.mjs` (honors `INNFO_DOCS_OUT`) |
 | `scripts/nn-session.mjs` | Manage per-session git worktrees cut from `main` for isolated development. | `node scripts/nn-session.mjs start\|list\|status\|stop\|sweep [--id <id>] [--no-install]` |
 
 ## See also

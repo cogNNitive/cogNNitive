@@ -1,7 +1,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT.
  * Source: iNNfo/packages/nn-core/src/naming/index.ts
- * Regenerate: node scripts/build-preflight-primitives.mjs
+ * Regenerate: node scripts/build/build-preflight-primitives.mjs
  * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).
  */
 // @ts-nocheck

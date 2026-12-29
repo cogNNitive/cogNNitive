@@ -22,7 +22,7 @@
  */
 import { resolve } from 'node:path'
 // Resolved next to this file, so it is the same commit's copy in every checkout.
-import { isPrimaryCheckout } from '../../scripts/guard-primary-checkout.mjs'
+import { isPrimaryCheckout } from '../../scripts/check/guard-primary-checkout.mjs'
 
 const WRITE_TOOLS = new Set([
   'Edit',

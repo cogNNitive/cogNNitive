@@ -10,7 +10,7 @@
  * The rewrite is surgical — only the version token changes, so each shell keeps
  * its own CDN path (repo, `/templates/` vs `/bluepriNNts/`). A release bump
  * changes the console version, so every generated shell MUST be regenerated
- * (`node scripts/build-console-shells.mjs`); the shell guard fails a stale one.
+ * (`node scripts/build/build-console-shells.mjs`); the shell guard fails a stale one.
  */
 
 const fs = require('node:fs')

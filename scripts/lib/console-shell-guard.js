@@ -158,7 +158,7 @@ function discoverConsoleShells(repoRoot) {
 
 /**
  * A generated console shell carries the `nn:console-shell` provenance marker
- * (written by scripts/build-console-shells.mjs). Authored shells do not.
+ * (written by scripts/build/build-console-shells.mjs). Authored shells do not.
  * @param {string} content
  * @returns {boolean}
  */
@@ -360,7 +360,7 @@ function checkConsoleShellIntegrity(repoRoot, options = {}) {
     if (!canonicalPin) {
       errors.push(
         'Generated console shell(s) carry no "#nn:console-shell pin=..." marker; ' +
-          'regenerate with `node scripts/build-console-shells.mjs`.',
+          'regenerate with `node scripts/build/build-console-shells.mjs`.',
       )
     } else {
       const drifted = generatedPins.filter((s) => getGeneratedPin(s.content) !== canonicalPin)
@@ -368,7 +368,7 @@ function checkConsoleShellIntegrity(repoRoot, options = {}) {
         errors.push(
           `Generated console shells disagree on the CDN pin (${canonicalPin} vs ` +
             `${getGeneratedPin(drifted[0].content)}); regenerate with ` +
-            '`node scripts/build-console-shells.mjs`.',
+            '`node scripts/build/build-console-shells.mjs`.',
         )
       }
     }

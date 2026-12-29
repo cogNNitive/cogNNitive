@@ -30,7 +30,7 @@ the full hand-off map.
 
 The catalog below is generated from `manifest/source.yaml`, so it lists exactly the skills the ecosystem distributes, with their pinned versions.
 
-<!-- generated:skills-catalog (source: manifest/source.yaml; run node scripts/generate-docs-facts.mjs) -->
+<!-- generated:skills-catalog (source: manifest/source.yaml; run node scripts/generate/generate-docs-facts.mjs) -->
 **6** skills
 
 | Skill | Version | Description |

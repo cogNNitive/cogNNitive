@@ -11,7 +11,7 @@
  * plants a self-reference loop in the installed skill.
  *
  * Nothing in the skill imports the bare `cognnitive` package: nn-core arrives as
- * scripts/lib/nn-core.generated.cjs, rendered by scripts/build-core-mirrors.mjs.
+ * scripts/lib/nn-core.generated.cjs, rendered by scripts/build/build-core-mirrors.mjs.
  */
 
 const assert = require('assert')

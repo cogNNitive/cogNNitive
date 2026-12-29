@@ -32,12 +32,13 @@ const LIBS = [
 function makeRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'regen-missing-'))
   fs.mkdirSync(path.join(root, 'scripts', 'lib'), { recursive: true })
+  fs.mkdirSync(path.join(root, 'scripts', 'check'), { recursive: true })
   fs.copyFileSync(path.join(__dirname, 'regen.js'), path.join(root, 'scripts', 'regen.js'))
   // regen.js asks the primary-checkout guard before doing anything; the fixture has to
   // carry it too, or the copy exits on a missing sibling instead of reaching its own work.
   fs.copyFileSync(
-    path.join(__dirname, 'guard-primary-checkout.mjs'),
-    path.join(root, 'scripts', 'guard-primary-checkout.mjs'),
+    path.join(__dirname, 'check', 'guard-primary-checkout.mjs'),
+    path.join(root, 'scripts', 'check', 'guard-primary-checkout.mjs'),
   )
   for (const lib of LIBS) {
     fs.copyFileSync(path.join(__dirname, 'lib', lib), path.join(root, 'scripts', 'lib', lib))
@@ -65,7 +66,10 @@ test('a missing freshness-guard generator fails before any build and names the p
 
   assert.equal(res.status, 1, res.output)
   assert.match(res.output, /regen: missing freshness-guard script/)
-  assert.ok(res.output.includes(path.join(root, 'scripts', 'build-core-mirrors.mjs')), res.output)
+  assert.ok(
+    res.output.includes(path.join(root, 'scripts', 'build', 'build-core-mirrors.mjs')),
+    res.output,
+  )
   assert.doesNotMatch(res.output, /nn-core build/)
 })
 
