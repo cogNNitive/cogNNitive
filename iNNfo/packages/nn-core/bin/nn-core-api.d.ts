@@ -1,6 +1,6 @@
 /**
- * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.127.8).
- * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build-nn-core-api.mjs
+ * nn-core-api.d.ts: declarations for nn-core-api.cjs (nn-core 0.127.9).
+ * GENERATED FILE, DO NOT EDIT. Regenerate: node scripts/build/build-nn-core-api.mjs
  */
 /**
  * Derive a URL-safe slug from a name string:

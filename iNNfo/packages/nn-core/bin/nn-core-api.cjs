@@ -1,8 +1,8 @@
 /**
  * nn-core-api.cjs: the public nn-core surface for bluepriNNts that vendor the engine.
- * Version: 0.127.8
+ * Version: 0.127.9
  * GENERATED FILE, DO NOT EDIT. Source: iNNfo/packages/nn-core/src/public.ts
- * Regenerate: node scripts/build-nn-core-api.mjs
+ * Regenerate: node scripts/build/build-nn-core-api.mjs
  *
  * Includes third-party code:
  *   - yaml (ISC - Copyright (c) Eemeli Aro <eemeli@gmail.com>)
@@ -12083,7 +12083,7 @@ var init_icons = __esm({
     "use strict";
     init_icon_names_generated();
     VALID_ICONS = new Set(CONSOLE_ICONS);
-    ICON_CATALOG_HINT = "the icon catalog is the Lucide set carried by iNNfo/specs/bluepriNNts/console/nn-icons.js (regenerate it with node scripts/generate-nn-icons.mjs)";
+    ICON_CATALOG_HINT = "the icon catalog is the Lucide set carried by iNNfo/specs/bluepriNNts/console/nn-icons.js (regenerate it with node scripts/generate/generate-nn-icons.mjs)";
   }
 });
 
