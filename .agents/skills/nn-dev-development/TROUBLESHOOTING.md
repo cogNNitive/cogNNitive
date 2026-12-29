@@ -36,7 +36,7 @@ its first edit, checked by nothing. It got 2 adoptions in 30 PRs and was deleted
   `iNNfo/packages/nn-core` and `iNNfo/packages/nn-mcp` while sessions were live (`687
   dirty`). Tracked content is recoverable via `git checkout -- <path>`, but the checkout
   is unusable until repaired. `scripts/verify.js` and `scripts/regen.js` now call
-  `scripts/guard-primary-checkout.mjs` before mutating the tree; give any new mutating
+  `scripts/check/guard-primary-checkout.mjs` before mutating the tree; give any new mutating
   script the same guard.
 - **Shell cwd resets leak writes into primary (2026-12-04):** sessions that ran
   `Set-Location <worktree>` and then edited by relative path wrote into the primary
@@ -135,7 +135,7 @@ Measured 2026-11-30 on #1141: #1117 changed `scripts/lib/blueprint-channels.js` 
 rebuild its vendored mirror `skills/nn-preflight/scripts/lib/blueprint-channels.generated.cjs`;
 `build-preflight-primitives --check` failed with class `other`, and the repair was manual.
 Before you push a change under `scripts/lib/`, grep its filename under
-`skills/*/scripts/lib/*.generated.cjs` and run the matching `scripts/build-*.mjs`.
+`skills/*/scripts/lib/*.generated.cjs` and run the matching `scripts/build/build-*.mjs`.
 
 ## A stale must-commit artifact
 
@@ -150,7 +150,7 @@ Three must-commit outputs also have their own tests:
 - `test/fixtures/testlab/domaiNN_console.html` (`test/console-export.test.mjs`,
   `node scripts/export-console.mjs test/fixtures/testlab --domain --no-open`);
 - `skills/nn-skills-lifecycle/scripts/skills-manager.js`
-  (`scripts/build-skills-manager-bundle.test.mjs`, `node scripts/build-skills-manager-bundle.mjs`).
+  (`scripts/build/build-skills-manager-bundle.test.mjs`, `node scripts/build/build-skills-manager-bundle.mjs`).
 
 A fixture that differs only in `generated` / `citationsResolvedAt` timestamps (measured
 2026-11-28, 4-byte diff) needs no commit if `node --test test/console-export.test.mjs

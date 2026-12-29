@@ -24,7 +24,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { migrateProcedureText } = require('./lib/procedure-branches.js')
 
-// Bundled core primitives (scripts/build-preflight-primitives.mjs), so the skill runs
+// Bundled core primitives (scripts/build/build-preflight-primitives.mjs), so the skill runs
 // from an installed ~/.agents/skills/nn-update without the iNNfo/ source tree.
 async function loadInnfoCore() {
   return require('./lib/nn-core.generated.cjs')

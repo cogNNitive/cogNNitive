@@ -141,7 +141,7 @@ existing domaiNN, run `hydrate_blueprint`, and open the console.
 
 ## 4. System Governance & UX Protocol (MANDATORY)
 
-<!-- generated:shared-rules (source: scripts/skill-shared-rules.md; run node scripts/build-skill-shared-rules.mjs) -->
+<!-- generated:shared-rules (source: scripts/skill-shared-rules.md; run node scripts/build/build-skill-shared-rules.mjs) -->
 ### Shared Rules (generated — do not edit)
 
 **System Governance & UX Protocol (MANDATORY)**

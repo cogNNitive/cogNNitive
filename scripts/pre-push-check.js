@@ -319,10 +319,11 @@ function runHeavyPrerequisites() {
   }
   npmStep(['--workspace=@cognnitive/nn-mcp', 'run', 'build:dist'])
   if (
-    nodeStep([path.join(repoRoot, 'scripts', 'generate-docs-facts.mjs'), '--check']).status !== 0
+    nodeStep([path.join(repoRoot, 'scripts', 'generate', 'generate-docs-facts.mjs'), '--check'])
+      .status !== 0
   ) {
     failures.push(
-      'generated docs facts are stale.\n    fix: npm run regen (or node scripts/generate-docs-facts.mjs) and commit the result',
+      'generated docs facts are stale.\n    fix: npm run regen (or node scripts/generate/generate-docs-facts.mjs) and commit the result',
     )
   }
   return { failures, unverified: [] }

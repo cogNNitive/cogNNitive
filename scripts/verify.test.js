@@ -173,7 +173,7 @@ test('read-only guards are pool-eligible; mutating and in-process steps stay ser
 test('SLOW_SUITES covers the suites that exceed 7s', () => {
   for (const suite of [
     'scripts/check-licenses.test.mjs',
-    'scripts/generate-docs-facts.test.mjs',
+    'scripts/generate/generate-docs-facts.test.mjs',
     'scripts/pre-push-check.test.js',
     'scripts/skills-manager.test.js',
     'scripts/verify.test.js',

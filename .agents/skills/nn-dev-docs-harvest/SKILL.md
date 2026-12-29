@@ -143,11 +143,11 @@ description:: <one line>
 3. Regenerate the suite — never hand-edit generated files. The docs-only command is:
 
 ```powershell
-node scripts/generate-docsify-suite.mjs docs/documentation/documentation_NN.md
+node scripts/generate/generate-docsify-suite.mjs docs/documentation/documentation_NN.md
 ```
 
    Sidebar-only refresh (the model path is required):
-   `node scripts/generate-docsify-suite.mjs docs/documentation/documentation_NN.md --sidebar-only`.
+   `node scripts/generate/generate-docsify-suite.mjs docs/documentation/documentation_NN.md --sidebar-only`.
    `npm run build:docs` also regenerates the suite, but it is a **heavier full build**: it
    first builds nn-core / nn-mcp and restages the CDN bundle and
    template catalog before running the generator. Use it only when those artifacts need
@@ -178,7 +178,7 @@ Completion criterion: the generator exits 0, `npm run check:docs-links` passes w
 3. **Every published claim verified** — cite the file/symbol that proves it; drop what you
    cannot verify.
 4. **Generated artifacts are never hand-edited** — regenerate via
-   `node scripts/generate-docsify-suite.mjs docs/documentation/documentation_NN.md`.
+   `node scripts/generate/generate-docsify-suite.mjs docs/documentation/documentation_NN.md`.
 5. **Scratch under `temp/`** — throwaway notes/fixtures live in the gitignored repo-root
    `temp/`, never beside source.
 6. **Monorepo scope** — cogNNitive repository root only.

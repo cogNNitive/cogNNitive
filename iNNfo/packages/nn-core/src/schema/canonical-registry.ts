@@ -6,7 +6,7 @@
  * addressed by its own name or by its current spec file.
  *
  * The spec literals, `version` and `aliases` are written by
- * `scripts/generate-canonical-registry.mjs`.
+ * `scripts/generate/generate-canonical-registry.mjs`.
  */
 
 export interface CanonicalBlueprint {

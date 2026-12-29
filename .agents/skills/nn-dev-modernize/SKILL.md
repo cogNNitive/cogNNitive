@@ -37,7 +37,7 @@ removed behaviour or add a second way to do one thing. Decide first, push second
 1. `git fetch origin`; record the **pre-update head SHA** (full 40 characters).
 2. Read the PR goal, its reviews, and the full diff against `git merge-base origin/main <head>`.
 3. Read what landed on `main` since that merge-base (`git log <base>..origin/main -- <touched paths>`)
-   and which open PRs touch the same files (`node scripts/pr-overlap.mjs`). Ask:
+   and which open PRs touch the same files (`node scripts/pr/pr-overlap.mjs`). Ask:
    - Was the problem already solved or replaced?
    - Did an API, schema or ownership boundary change under this diff?
    - Was the touched code deleted, moved or deliberately simplified?

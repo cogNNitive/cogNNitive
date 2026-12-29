@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT.
  * Source: scripts/skills-manager.js (+ scripts/lib/*)
- * Regenerate: node scripts/build-skills-manager-bundle.mjs
+ * Regenerate: node scripts/build/build-skills-manager-bundle.mjs
  * Drift-guarded by scripts/verify.js (build-skills-manager-bundle --check).
  *
  * Includes third-party code:

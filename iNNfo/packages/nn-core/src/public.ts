@@ -1,12 +1,12 @@
 /**
  * The public, versioned `nn-core` surface for bluepriNNts that vendor the engine.
  *
- * Build `scripts/build-nn-core-api.mjs` bundles this entry into the release artifact
+ * Build `scripts/build/build-nn-core-api.mjs` bundles this entry into the release artifact
  * `bin/nn-core-api.cjs` (+ `.d.ts` + `.sha256`), published beside `nn-mcp.bundle.js` under
  * the `nn-mcp` release key. A bluepriNNt skill vendors that single file instead of
  * downloading the engine source and reaching into internal paths.
  *
- * Every name below is a promise. `scripts/check-nn-core-public-api.mjs` compares the names
+ * Every name below is a promise. `scripts/check/check-nn-core-public-api.mjs` compares the names
  * exported here with the committed snapshot `public-api.json` and fails on any difference,
  * so adding or removing an export is always a deliberate, reviewed act (`--update`).
  * Anything not listed here is internal and may move without notice.

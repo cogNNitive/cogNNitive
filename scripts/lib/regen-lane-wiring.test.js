@@ -22,7 +22,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { evaluateCondition } = require('./workflow-condition.js')
-const { jobField, splitJobs } = require('../check-workflow-reachability.mjs')
+const { jobField, splitJobs } = require('../check/check-workflow-reachability.mjs')
 
 const CI_FILE = path.join(__dirname, '..', '..', '.github', 'workflows', 'ci.yml')
 const jobs = splitJobs(fs.readFileSync(CI_FILE, 'utf8'))

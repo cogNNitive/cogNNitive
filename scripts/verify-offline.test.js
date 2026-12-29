@@ -274,7 +274,7 @@ async function testRunner() {
 // 6. check-integrity no longer gates on the staged CDN bundle (release owns it)
 //    and fails when the verify.js child exits non-zero.
 {
-  const ci = fs.readFileSync(path.join(__dirname, 'check-integrity.js'), 'utf8')
+  const ci = fs.readFileSync(path.join(__dirname, 'check', 'check-integrity.js'), 'utf8')
   assert.ok(
     !/cdn-bundle-staged|checkCdnBundleStaged/.test(ci),
     'check-integrity must not check CDN staging',

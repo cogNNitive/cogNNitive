@@ -75,7 +75,7 @@ function runTests() {
     const root = makeRepo({
       a: {
         skillMd:
-          '<!-- run node scripts/build-skill-shared-rules.mjs to regenerate -->\nRun `node scripts/tool.js`.\n',
+          '<!-- run node scripts/build/build-skill-shared-rules.mjs to regenerate -->\nRun `node scripts/tool.js`.\n',
         files: ['scripts/tool.js'],
       },
     })

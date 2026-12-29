@@ -64,7 +64,7 @@ const repoRoot = path.join(__dirname, '..')
 // OpenCode as well; GitHub Actions steps aside inside it.
 const guardRun = spawnSync(
   process.execPath,
-  [path.join(__dirname, 'guard-primary-checkout.mjs'), 'regen'],
+  [path.join(__dirname, 'check', 'guard-primary-checkout.mjs'), 'regen'],
   { stdio: 'inherit' },
 )
 if (guardRun.status !== 0) process.exit(1)
@@ -163,16 +163,16 @@ if (missingScripts.length > 0) {
 const guards = FRESHNESS_GUARDS.filter((g) => !WRITE_SKIPS.has(g.id))
 const generate = [
   ...guards.map((g) => [g.script]),
-  ['scripts/generate-docs-facts.mjs'],
-  ['scripts/generate-vocabulary-doc.mjs'],
+  ['scripts/generate/generate-docs-facts.mjs'],
+  ['scripts/generate/generate-vocabulary-doc.mjs'],
   // Last: it concatenates the pages those generators just rewrote.
-  ['scripts/generate-docs-master.mjs'],
+  ['scripts/generate/generate-docs-master.mjs'],
 ]
 const check = [
   ...guards.map((g) => [g.script, ...g.args]),
-  ['scripts/generate-docs-facts.mjs', '--check'],
-  ['scripts/generate-vocabulary-doc.mjs', '--check'],
-  ['scripts/generate-docs-master.mjs', '--check'],
+  ['scripts/generate/generate-docs-facts.mjs', '--check'],
+  ['scripts/generate/generate-vocabulary-doc.mjs', '--check'],
+  ['scripts/generate/generate-docs-master.mjs', '--check'],
 ]
 
 /**

@@ -4,7 +4,7 @@
  * The one frontmatter reader for tooling: block extraction plus the focused YAML
  * subset parser. Zero dependencies, because it also ships inside distributed skills
  * (bundled to `skills/nn-preflight/scripts/lib/frontmatter.generated.cjs` by
- * `scripts/build-preflight-primitives.mjs`).
+ * `scripts/build/build-preflight-primitives.mjs`).
  */
 
 // Same block rule as nn-core's YAML_BLOCK_RE.

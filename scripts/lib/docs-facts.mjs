@@ -2,14 +2,14 @@
  * scripts/lib/docs-facts.mjs
  *
  * Pure functions shared by the docs-derived-facts generators
- * (scripts/generate-docs-facts.mjs and, from Unit 3 onward, the skills-catalog
+ * (scripts/generate/generate-docs-facts.mjs and, from Unit 3 onward, the skills-catalog
  * render). Everything here is a pure function of its inputs — no filesystem,
  * no git, no network — so it is unit-testable against fixture strings alone.
  *
  * Region contract (design D4): generated facts live inside HTML-comment
  * marker pairs already present in a hand-authored doc page:
  *
- *   <!-- generated:<name> (source: ...; run node scripts/generate-docs-facts.mjs) -->
+ *   <!-- generated:<name> (source: ...; run node scripts/generate/generate-docs-facts.mjs) -->
  *   ...rendered body...
  *   <!-- /generated:<name> -->
  *

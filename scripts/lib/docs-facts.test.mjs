@@ -31,7 +31,7 @@ function testReplaceRegion() {
     '',
     '## Tools',
     '',
-    '<!-- generated:mcp-tools (source: innfo-mcp TOOL_REGISTRY; run node scripts/generate-docs-facts.mjs) -->',
+    '<!-- generated:mcp-tools (source: innfo-mcp TOOL_REGISTRY; run node scripts/generate/generate-docs-facts.mjs) -->',
     'STALE BODY',
     '<!-- /generated:mcp-tools -->',
     '',
@@ -47,7 +47,7 @@ function testReplaceRegion() {
     )
     assert.ok(
       result.includes(
-        '<!-- generated:mcp-tools (source: innfo-mcp TOOL_REGISTRY; run node scripts/generate-docs-facts.mjs) -->',
+        '<!-- generated:mcp-tools (source: innfo-mcp TOOL_REGISTRY; run node scripts/generate/generate-docs-facts.mjs) -->',
       ),
       'open marker preserved verbatim',
     )

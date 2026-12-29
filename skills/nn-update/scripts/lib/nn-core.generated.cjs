@@ -1,7 +1,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT.
  * Source: iNNfo/packages/nn-core (planDomainScaffold, parseKnowledge, serializeKnowledge, freeze_slugs)
- * Regenerate: node scripts/build-preflight-primitives.mjs
+ * Regenerate: node scripts/build/build-preflight-primitives.mjs
  * Drift-guarded by scripts/verify.js (build-preflight-primitives --check).
  *
  * Includes third-party code:
@@ -11950,7 +11950,7 @@ var CONSOLE_ICONS = [
 
 // iNNfo/packages/nn-core/src/schema/icons.ts
 var VALID_ICONS = new Set(CONSOLE_ICONS);
-var ICON_CATALOG_HINT = "the icon catalog is the Lucide set carried by iNNfo/specs/bluepriNNts/console/nn-icons.js (regenerate it with node scripts/generate-nn-icons.mjs)";
+var ICON_CATALOG_HINT = "the icon catalog is the Lucide set carried by iNNfo/specs/bluepriNNts/console/nn-icons.js (regenerate it with node scripts/generate/generate-nn-icons.mjs)";
 function normalizeIcon(name) {
   return name.trim().toLowerCase();
 }

@@ -155,7 +155,7 @@ they share:
 | Regen-only metadata (`catalog.json`, `package.json` versions, manifest render) | **MECHANICAL** | Ignore. `regen` handles it after the merge |
 | Repo-wide mechanical change (formatter, EOL, mass rename) | **EXCLUSIVE** | Only with 0 other open PRs and no live writer. Land it last, alone |
 
-`node scripts/pr-overlap.mjs --branch <head>` answers the question
+`node scripts/pr/pr-overlap.mjs --branch <head>` answers the question
 for one PR against the others (exit 1 = BLOCKING). Plans have no diff yet, so classify
 them by hand from the files the thread names.
 
@@ -264,7 +264,7 @@ with the square of the number of landings. Each release is cut by merging the
    release. Measured 2026-12-10 (#1445): merging `chore/regen` (#1444) immediately after
    #1441 while #1440 and #1437 were still open shipped partial work, forced both open PRs
    to pay a second rebase of the same generated artifacts, and skewed `nn-console.bundle.js`
-   between `0.88.1` (#1440) and `0.96.0` (#1437). `scripts/pr-ready.mjs` enforces this as
+   between `0.88.1` (#1440) and `0.96.0` (#1437). `scripts/pr/pr-ready.mjs` enforces this as
    the `wave-clear` assertion on `chore/regen`.
 4. **Contracts first.** When two sessions must agree on a contract, land the contract PR
    first and start both sides from that commit.
@@ -306,7 +306,7 @@ gh pr view <n> --json state,mergeCommit
 - Always use `--merge`, never `--squash` or `--rebase`. The ruleset allows only merge, and
   `nn-session sweep` needs the branch to be an ancestor of `main`.
 - `chore/regen` is opened with `REGEN_PR_TOKEN` and gets a real `pull_request` run; run
-  `node scripts/pr-ready.mjs --pr <n>` and merge it only once its five required checks pass
+  `node scripts/pr/pr-ready.mjs --pr <n>` and merge it only once its five required checks pass
   on its exact head **and** `wave-clear` passes (no open feature PR still touches a gated
   artifact; §4.3). If a legacy bot-authored write-back PR exists, close it once — never push
   an empty `ci:` commit.

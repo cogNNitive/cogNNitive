@@ -3,7 +3,7 @@
  *
  * The console draws a Concept's icon from the catalog in
  * `iNNfo/specs/bluepriNNts/console/nn-icons.js`. That file is generated from the
- * upstream Lucide set (`lucide-static`) by `scripts/generate-nn-icons.mjs`, and the
+ * upstream Lucide set (`lucide-static`) by `scripts/generate/generate-nn-icons.mjs`, and the
  * same run emits `CONSOLE_ICONS` here as `icon-names.generated.ts`, so the accepted
  * set and the rendered map cannot drift apart.
  *
@@ -43,7 +43,7 @@ export interface IconConcept {
  */
 export const ICON_CATALOG_HINT =
   'the icon catalog is the Lucide set carried by iNNfo/specs/bluepriNNts/console/nn-icons.js ' +
-  '(regenerate it with node scripts/generate-nn-icons.mjs)'
+  '(regenerate it with node scripts/generate/generate-nn-icons.mjs)'
 
 /** The console lowercases a name before looking it up, so validation does too. */
 export function normalizeIcon(name: string): string {

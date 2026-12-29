@@ -9,7 +9,7 @@
  * Why a marker and not a step id. A stale generated artifact can surface two ways in
  * `verify`: as the `regen-gate` step (the pass runs the guard and fails) or as a test
  * that asserts the live repository reproduces (measured 2026-12-01 on b3ec197ea:
- * `scripts/build-preflight-primitives.test.mjs` reported
+ * `scripts/build/build-preflight-primitives.test.mjs` reported
  * `build-preflight-primitives: DRIFT - skills/nn-update/scripts/lib/nn-core.generated.cjs
  * is stale`). A test step is `other`, so the repair lane refused it and `main` stayed red
  * until a human fixed it forward. The step id cannot tell those apart from a genuine test

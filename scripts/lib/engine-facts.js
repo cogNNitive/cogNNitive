@@ -8,7 +8,7 @@
  * against.
  *
  * The distributed skills-manager bundle runs without a repo checkout, so
- * scripts/build-skills-manager-bundle.mjs reads these facts at build time and inlines
+ * scripts/build/build-skills-manager-bundle.mjs reads these facts at build time and inlines
  * them through esbuild `define` (`__NN_ENGINE_FACTS__`), the same way the nn-mcp build
  * injects `__INNFO_MCP_VERSION__`. Unbundled, the source reads them from its own repo
  * and throws when either source is missing: there is no hardcoded fallback.
@@ -51,7 +51,7 @@ function readEngineFacts(repoRoot) {
 /** @returns {{ engineVersion: string, formatVersions: string[] }} */
 function engineFacts() {
   /* global __NN_ENGINE_FACTS__ */
-  // @ts-expect-error -- defined by scripts/build-skills-manager-bundle.mjs in the bundle only
+  // @ts-expect-error -- defined by scripts/build/build-skills-manager-bundle.mjs in the bundle only
   if (typeof __NN_ENGINE_FACTS__ !== 'undefined') return __NN_ENGINE_FACTS__
   return readEngineFacts(path.resolve(__dirname, '..', '..'))
 }

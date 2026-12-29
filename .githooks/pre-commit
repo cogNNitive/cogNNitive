@@ -10,4 +10,4 @@
 # declared surface.
 #
 # The primary checkout is read-only, and the guard runs before anything else.
-node scripts/guard-primary-checkout.mjs "commit" || exit 1
+node scripts/check/guard-primary-checkout.mjs "commit" || exit 1

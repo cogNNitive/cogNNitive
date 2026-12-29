@@ -5,7 +5,7 @@
  * off disk and hands it to the shared linking rule.
  *
  * The rule itself lives in `nn-core/src/workspace/integrity/provenanceLink.ts` and is
- * bundled here from that source (`scripts/build-preflight-primitives.mjs`), so the
+ * bundled here from that source (`scripts/build/build-preflight-primitives.mjs`), so the
  * preflight CLI, the skills bundle and `nn-mcp` `check_domain` answer "what is installed
  * and where does it come from?" the same way. This module adds only what a pure module
  * cannot do: `fs`, and the two lock locations.

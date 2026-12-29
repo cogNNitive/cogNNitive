@@ -14,14 +14,14 @@
  * Why the classification exists at all: `SHARED_ARTIFACTS` in
  * `scripts/lib/shared-artifacts.js` is a closed list of seven path shapes that nobody is
  * forced to extend. `iNNfo/packages/nn-core/src/schema/canonical-registry.ts` was the
- * output of `scripts/generate-canonical-registry.mjs` for months and matched none of
+ * output of `scripts/generate/generate-canonical-registry.mjs` for months and matched none of
  * them, so it was neither lane-owned nor declared as something a PR must commit. On
  * 2026-11-29 that gap turned `main` red five times: the file embeds the text of every spec
- * body `scripts/generate-canonical-registry.mjs` maps, so a PR that moves any one of those
+ * body `scripts/generate/generate-canonical-registry.mjs` maps, so a PR that moves any one of those
  * specs produces a registry the branch must carry, no PR did, and the merge composed the
  * drift.
  *
- * `scripts/check-artifact-exhaustiveness.mjs` walks every generator in the repository and
+ * `scripts/check/check-artifact-exhaustiveness.mjs` walks every generator in the repository and
  * fails when a generator's output lands in neither category below. That guard is the
  * teeth: a new generator, or a new output added to an existing one, reddens the gate
  * until somebody classifies it here.
@@ -89,7 +89,7 @@ const MUST_COMMIT_ARTIFACTS = [
   {
     glob: 'iNNfo/packages/nn-core/src/schema/canonical-registry.ts',
     reason:
-      'embeds the text of every spec body its generator maps, so any PR that edits a spec must commit the regenerated registry (scripts/generate-canonical-registry.mjs)',
+      'embeds the text of every spec body its generator maps, so any PR that edits a spec must commit the regenerated registry (scripts/generate/generate-canonical-registry.mjs)',
   },
   {
     glob: 'skills/*/SKILL.md',
@@ -98,7 +98,7 @@ const MUST_COMMIT_ARTIFACTS = [
   },
   {
     glob: 'skills/nn-skills-lifecycle/scripts/skills-manager.js',
-    reason: 'test-gated: scripts/build-skills-manager-bundle.test.mjs fails on a stale copy',
+    reason: 'test-gated: scripts/build/build-skills-manager-bundle.test.mjs fails on a stale copy',
   },
   {
     glob: 'skills/*/scripts/lib/*.generated.cjs',
@@ -112,12 +112,12 @@ const MUST_COMMIT_ARTIFACTS = [
   {
     glob: 'iNNfo/specs/bluepriNNts/console/nn-icons.js',
     reason:
-      'generated Lucide catalog (scripts/generate-nn-icons.mjs): the bundle, the console export and tests/schema/icons.test.ts read the committed bytes',
+      'generated Lucide catalog (scripts/generate/generate-nn-icons.mjs): the bundle, the console export and tests/schema/icons.test.ts read the committed bytes',
   },
   {
     glob: 'iNNfo/packages/nn-core/src/schema/icon-names.generated.ts',
     reason:
-      'generated Lucide name list (scripts/generate-nn-icons.mjs): nn-core imports it, so a branch that moves the catalog must carry it',
+      'generated Lucide name list (scripts/generate/generate-nn-icons.mjs): nn-core imports it, so a branch that moves the catalog must carry it',
   },
   {
     glob: 'test/fixtures/testlab/domaiNN_console.html',
@@ -165,7 +165,7 @@ const MUST_COMMIT_MATCHERS = MUST_COMMIT_ARTIFACTS.map((entry) => ({
 const GENERATORS = [
   {
     id: 'preflight-primitives',
-    script: 'scripts/build-preflight-primitives.mjs',
+    script: 'scripts/build/build-preflight-primitives.mjs',
     outputs: [
       'skills/nn-preflight/scripts/lib/version-status.generated.cjs',
       'skills/nn-preflight/scripts/lib/provenance-link.generated.cjs',
@@ -180,12 +180,12 @@ const GENERATORS = [
   },
   {
     id: 'skills-manager-bundle',
-    script: 'scripts/build-skills-manager-bundle.mjs',
+    script: 'scripts/build/build-skills-manager-bundle.mjs',
     outputs: ['skills/nn-skills-lifecycle/scripts/skills-manager.js'],
   },
   {
     id: 'skill-shared-rules',
-    script: 'scripts/build-skill-shared-rules.mjs',
+    script: 'scripts/build/build-skill-shared-rules.mjs',
     outputs: ['skills/*/SKILL.md'],
   },
   {
@@ -195,12 +195,12 @@ const GENERATORS = [
   },
   {
     id: 'blueprint-manifests',
-    script: 'scripts/generate-blueprint-manifests.mjs',
+    script: 'scripts/generate/generate-blueprint-manifests.mjs',
     outputs: ['iNNfo/specs/bluepriNNts/*/blueprint.json'],
   },
   {
     id: 'core-mirror',
-    script: 'scripts/build-core-mirrors.mjs',
+    script: 'scripts/build/build-core-mirrors.mjs',
     outputs: [
       'skills/nn-sources/scripts/lib/nn-core.generated.cjs',
       'skills/nn-update/scripts/lib/nn-core.generated.cjs',
@@ -208,7 +208,7 @@ const GENERATORS = [
   },
   {
     id: 'canonical-registry',
-    script: 'scripts/generate-canonical-registry.mjs',
+    script: 'scripts/generate/generate-canonical-registry.mjs',
     outputs: ['iNNfo/packages/nn-core/src/schema/canonical-registry.ts'],
   },
   {
@@ -223,7 +223,7 @@ const GENERATORS = [
   },
   {
     id: 'console-payload',
-    script: 'scripts/build-console-payload.mjs',
+    script: 'scripts/build/build-console-payload.mjs',
     outputs: [
       'iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs',
       'iNNfo/specs/bluepriNNts/console/nn-slug.generated.js',
@@ -231,12 +231,12 @@ const GENERATORS = [
   },
   {
     id: 'console-bundle',
-    script: 'scripts/build-console-bundle.mjs',
+    script: 'scripts/build/build-console-bundle.mjs',
     outputs: ['iNNfo/specs/bluepriNNts/console/nn-console.bundle.js'],
   },
   {
     id: 'nn-icons',
-    script: 'scripts/generate-nn-icons.mjs',
+    script: 'scripts/generate/generate-nn-icons.mjs',
     outputs: [
       'iNNfo/specs/bluepriNNts/console/nn-icons.js',
       'iNNfo/packages/nn-core/src/schema/icon-names.generated.ts',
@@ -244,12 +244,12 @@ const GENERATORS = [
   },
   {
     id: 'mcp-bundle',
-    script: 'scripts/build-mcp-bundle.mjs',
+    script: 'scripts/build/build-mcp-bundle.mjs',
     outputs: ['iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js'],
   },
   {
     id: 'nn-core-api',
-    script: 'scripts/build-nn-core-api.mjs',
+    script: 'scripts/build/build-nn-core-api.mjs',
     outputs: [
       'iNNfo/packages/nn-core/bin/nn-core-api.cjs',
       'iNNfo/packages/nn-core/bin/nn-core-api.d.ts',
@@ -268,7 +268,7 @@ const GENERATORS = [
   },
   {
     id: 'console-shells-fresh',
-    script: 'scripts/build-console-shells.mjs',
+    script: 'scripts/build/build-console-shells.mjs',
     outputs: ['**/artifact_shell.html'],
   },
   {
@@ -278,32 +278,32 @@ const GENERATORS = [
   },
   {
     id: 'docs-facts',
-    script: 'scripts/generate-docs-facts.mjs',
+    script: 'scripts/generate/generate-docs-facts.mjs',
     outputs: ['skills/nn-innfo/SKILL.md', 'docs/documentation/content/reference/mcp-tools.md'],
   },
   {
     id: 'vocabulary-doc',
-    script: 'scripts/generate-vocabulary-doc.mjs',
+    script: 'scripts/generate/generate-vocabulary-doc.mjs',
     outputs: ['docs/documentation/content/vocabulary.md'],
   },
   {
     id: 'docs-master',
-    script: 'scripts/generate-docs-master.mjs',
+    script: 'scripts/generate/generate-docs-master.mjs',
     outputs: ['docs/documentation/master.md'],
   },
   {
     id: 'docsify-suite',
-    script: 'scripts/generate-docsify-suite.mjs',
+    script: 'scripts/generate/generate-docsify-suite.mjs',
     outputs: ['docs/llms.txt', 'docs/ai-index.yaml', 'docs/documentation/**/*.md'],
   },
   {
     id: 'package-verifier-mirror',
-    script: 'scripts/build-package-verifier-mirror.mjs',
+    script: 'scripts/build/build-package-verifier-mirror.mjs',
     outputs: ['scripts/lib/package-verifier.generated.cjs'],
   },
   {
     id: 'docs-site',
-    script: 'scripts/build-docs.mjs',
+    script: 'scripts/build/build-docs.mjs',
     driver: true,
     note: 'builds the packages and invokes blueprint-catalog, generate-docs-facts, generate-docsify-suite and generate-docs-master; it writes no artifact of its own',
   },

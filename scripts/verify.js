@@ -286,7 +286,7 @@ function checkDocsFactsDriftAtRef(repoRoot, ref, deps = {}) {
   const failures = []
   const workspace = deps.workspace === true
 
-  const generatorChecks = [['generate-docs-facts.mjs', 'MCP tool facts region']]
+  const generatorChecks = [['generate/generate-docs-facts.mjs', 'MCP tool facts region']]
 
   const prWorkspaceDerived = workspace
 
@@ -352,11 +352,11 @@ function collectTestSuites(dir, found = []) {
  */
 const SLOW_SUITES = new Set([
   // 8s: five real tsup builds, two of them in checkouts at different paths.
-  'scripts/build-mcp-bundle.test.mjs',
+  'scripts/build/build-mcp-bundle.test.mjs',
   'scripts/check-licenses.test.mjs',
   'scripts/export-console.test.mjs',
-  'scripts/generate-docs-facts.test.mjs',
-  'scripts/guard-template-immutability.test.js',
+  'scripts/generate/generate-docs-facts.test.mjs',
+  'scripts/check/guard-template-immutability.test.js',
   'scripts/nn-session.test.mjs',
   'scripts/pre-push-check.test.js',
   'scripts/release/run-release.test.js',
@@ -561,7 +561,7 @@ function buildSteps(repoRoot, options = {}) {
     ro(
       'vocabulary-doc',
       'Check Canonical Vocabulary Doc Fresh',
-      'scripts/generate-vocabulary-doc.mjs',
+      'scripts/generate/generate-vocabulary-doc.mjs',
       '--check',
     ),
   )
@@ -654,7 +654,12 @@ function buildSteps(repoRoot, options = {}) {
   // 4b. Third-party license gate (offline, reads installed node_modules): no denied/unknown
   //     license, vendored assets unchanged, THIRD_PARTY.md fresh.
   steps.push(
-    ro('check-licenses', 'Check Third-Party Licenses', 'scripts/check-licenses.mjs', '--check'),
+    ro(
+      'check-licenses',
+      'Check Third-Party Licenses',
+      'scripts/check/check-licenses.mjs',
+      '--check',
+    ),
   )
 
   // 4c. Referenced external skills guard: every external `skills:` entry a bluepriNNt
@@ -719,7 +724,7 @@ function buildSteps(repoRoot, options = {}) {
     id: 'artifact-lanes',
     desc: 'Generator Outputs Are Classified (artifact lanes)',
     run: inline(() => {
-      const { checkArtifactExhaustiveness } = require('./check-artifact-exhaustiveness.mjs')
+      const { checkArtifactExhaustiveness } = require('./check/check-artifact-exhaustiveness.mjs')
       const res = checkArtifactExhaustiveness({ repoRoot })
       if (res.ok) {
         const { generators, outputs, mustCommit } = res.checked
@@ -740,7 +745,7 @@ function buildSteps(repoRoot, options = {}) {
     ro(
       'nn-core-public-api',
       'Check nn-core Public API Snapshot',
-      'scripts/check-nn-core-public-api.mjs',
+      'scripts/check/check-nn-core-public-api.mjs',
     ),
   )
   // 5d. Workflow reachability: a gate can be correct and unreachable. On 2026-11-29 the
@@ -751,7 +756,7 @@ function buildSteps(repoRoot, options = {}) {
     id: 'workflow-reachability',
     desc: 'Workflow Reachability Guard',
     run: inline(() => {
-      const { checkWorkflowReachability } = require('./check-workflow-reachability.mjs')
+      const { checkWorkflowReachability } = require('./check/check-workflow-reachability.mjs')
       return checkWorkflowReachability(repoRoot)
     }),
   })
@@ -792,26 +797,30 @@ function buildSteps(repoRoot, options = {}) {
     ro(
       'procedures-version',
       'Check Procedures Version Coherence',
-      'scripts/check-procedures-version.mjs',
+      'scripts/check/check-procedures-version.mjs',
     ),
   )
   // 7c-quater. Usage procedure convention: every procedure-bearing blueprint declares a `usage` procedure.
   steps.push(
-    ro('usage-procedure', 'Check Usage Procedure Convention', 'scripts/check-usage-procedure.mjs'),
+    ro(
+      'usage-procedure',
+      'Check Usage Procedure Convention',
+      'scripts/check/check-usage-procedure.mjs',
+    ),
   )
   // 7c-quinquies. Runnable procedures: nn-core's procedureGraph reports no error for any shipped procedure.
   steps.push(
     ro(
       'procedures-runnable',
       'Check Shipped Procedures Runnable',
-      'scripts/check-procedures-runnable.mjs',
+      'scripts/check/check-procedures-runnable.mjs',
     ),
   )
   // 4d. OpenSpec delta guard: offline mirror of the `openspec validate` delta rules.
   //     The CLI is a global tool, not a CI gate, so an invalid delta used to commit
   //     silently and only fail when a maintainer ran validate by hand.
   steps.push(
-    ro('openspec-deltas', 'Check OpenSpec Delta Specs', 'scripts/check-openspec-deltas.mjs'),
+    ro('openspec-deltas', 'Check OpenSpec Delta Specs', 'scripts/check/check-openspec-deltas.mjs'),
   )
 
   // 7e. Docs-Derived Facts Drift Guard, checked against HEAD, never the working tree (design D5).
@@ -830,13 +839,19 @@ function buildSteps(repoRoot, options = {}) {
     ro(
       'template-immutability',
       'Template Immutability Guard',
-      'scripts/guard-template-immutability.js',
+      'scripts/check/guard-template-immutability.js',
     ),
   )
   steps.push(
-    ro('skill-package-paths', 'Skill Package Path Guard', 'scripts/guard-skill-package-paths.js'),
+    ro(
+      'skill-package-paths',
+      'Skill Package Path Guard',
+      'scripts/check/guard-skill-package-paths.js',
+    ),
   )
-  steps.push(ro('text-encoding', 'Guard Tracked Text Encoding', 'scripts/guard-text-encoding.js'))
+  steps.push(
+    ro('text-encoding', 'Guard Tracked Text Encoding', 'scripts/check/guard-text-encoding.js'),
+  )
   steps.push(ro('nn-name-regex', 'NN Name Regex Guard', 'scripts/lib/nn-name-regex-guard.js'))
   steps.push(
     ro('nn-name-invariant', 'NN Name Invariant Guard', 'scripts/lib/nn-name-invariant-guard.js'),
@@ -984,9 +999,13 @@ if (require.main === module) {
   // under OpenCode too, which reads neither PreToolUse hook config. GitHub Actions steps
   // aside inside the guard: a CI runner's only checkout IS a primary checkout.
   try {
-    execFileSync(process.execPath, [path.join(__dirname, 'guard-primary-checkout.mjs'), 'verify'], {
-      stdio: 'inherit',
-    })
+    execFileSync(
+      process.execPath,
+      [path.join(__dirname, 'check', 'guard-primary-checkout.mjs'), 'verify'],
+      {
+        stdio: 'inherit',
+      },
+    )
   } catch {
     process.exit(1)
   }

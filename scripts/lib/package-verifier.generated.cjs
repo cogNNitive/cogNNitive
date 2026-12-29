@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  * Source: iNNfo/packages/nn-core/src/validator/packageManifest.ts
- * Regenerate: node scripts/build-package-verifier-mirror.mjs
+ * Regenerate: node scripts/build/build-package-verifier-mirror.mjs
  */
 "use strict";
 var __create = Object.create;

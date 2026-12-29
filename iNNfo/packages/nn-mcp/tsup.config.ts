@@ -50,7 +50,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 }
 const MCP_VERSION = JSON.stringify(pkg.version)
 
-// scripts/build-mcp-bundle.mjs builds the bin entry alone, into a throwaway
+// scripts/build/build-mcp-bundle.mjs builds the bin entry alone, into a throwaway
 // directory when it checks the committed bytes, so a check never touches the tree.
 const BUNDLE_ONLY = process.env.INNFO_MCP_BUNDLE_ONLY === '1'
 const BUNDLE_OUT_DIR = process.env.INNFO_MCP_BUNDLE_OUT_DIR || 'bin'

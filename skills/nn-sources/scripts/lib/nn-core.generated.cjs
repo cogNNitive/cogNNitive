@@ -1,7 +1,7 @@
 /**
  * GENERATED FILE — DO NOT EDIT.
  * Source: iNNfo/packages/nn-core/src/trannsformPrimitives.ts
- * Regenerate: node scripts/build-core-mirrors.mjs
+ * Regenerate: node scripts/build/build-core-mirrors.mjs
  * Drift-guarded by scripts/verify.js (core-mirror --check).
  *
  * Includes third-party code:
