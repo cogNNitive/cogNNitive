@@ -29553,6 +29553,7 @@ __export(index_exports, {
   unitHome: () => unitHome,
   verifyConsoleChangesetProvenance: () => verifyConsoleChangesetProvenance,
   verifyConsoleSnapshotProvenance: () => verifyConsoleSnapshotProvenance,
+  walkFiles: () => walkFiles,
   writeOnce: () => writeOnce
 });
 module.exports = __toCommonJS(index_exports);
@@ -34736,8 +34737,8 @@ function compareDottedVersions(a, b) {
 }
 async function matchSpecPath(reqParsed, filePath) {
   const { readFile: readFile3 } = await import("node:fs/promises");
-  const { basename: basename7 } = await import("node:path");
-  const fileParsed = parseSpecName(basename7(filePath));
+  const { basename: basename8 } = await import("node:path");
+  const fileParsed = parseSpecName(basename8(filePath));
   if (fileParsed.base !== reqParsed.base) return false;
   if (!reqParsed.version) return true;
   if (fileParsed.version) return fileParsed.version === reqParsed.version;
@@ -34755,11 +34756,11 @@ async function matchSpecPath(reqParsed, filePath) {
 async function preferHighestVersion(matches) {
   if (matches.length === 0) return null;
   const { readFile: readFile3 } = await import("node:fs/promises");
-  const { basename: basename7 } = await import("node:path");
+  const { basename: basename8 } = await import("node:path");
   let best = matches[0];
   let bestVersion;
   for (const m of matches) {
-    const nameVersion = parseSpecName(basename7(m)).version;
+    const nameVersion = parseSpecName(basename8(m)).version;
     const v = nameVersion ?? versionFromFrontmatter(await readFile3(m, "utf-8").catch(() => ""));
     if (!bestVersion && v) {
       best = m;
@@ -34952,21 +34953,21 @@ function baseOf(path4) {
   const i = Math.max(path4.lastIndexOf("/"), path4.lastIndexOf("\\"));
   return i < 0 ? path4 : path4.slice(i + 1);
 }
-function parseName(basename7) {
-  if (NN_SUFFIX_RE.test(basename7)) {
-    const stem2 = basename7.replace(NN_SUFFIX_RE, "");
-    const sidecar = SIDECAR_PATH_RE.exec(basename7);
-    return sidecar ? { kind: "nn", basename: basename7, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename7, stem: stem2 };
+function parseName(basename8) {
+  if (NN_SUFFIX_RE.test(basename8)) {
+    const stem2 = basename8.replace(NN_SUFFIX_RE, "");
+    const sidecar = SIDECAR_PATH_RE.exec(basename8);
+    return sidecar ? { kind: "nn", basename: basename8, stem: stem2, sidecarOf: sidecar[1] } : { kind: "nn", basename: basename8, stem: stem2 };
   }
-  const dot = basename7.lastIndexOf(".");
+  const dot = basename8.lastIndexOf(".");
   const hasExt = dot > 0;
-  const stem = hasExt ? basename7.slice(0, dot) : basename7;
-  const ext = hasExt ? basename7.slice(dot + 1) : "";
+  const stem = hasExt ? basename8.slice(0, dot) : basename8;
+  const ext = hasExt ? basename8.slice(dot + 1) : "";
   const m = STAMP_SUFFIX_RE.exec(stem);
-  if (!m) return { kind: "file", basename: basename7, key: stem, ext };
+  if (!m) return { kind: "file", basename: basename8, key: stem, ext };
   return {
     kind: "file",
-    basename: basename7,
+    basename: basename8,
     key: m[1],
     ext,
     stamp: { stamp: m[2], seq: m[3] ? Number(m[3]) : 1 }
@@ -34996,16 +34997,16 @@ function rawPathOfSidecar(sidecarPath) {
   const m = SIDECAR_PATH_RE.exec(sidecarPath);
   return m ? m[1] : null;
 }
-function displayStem(basename7) {
-  if (NN_SUFFIX_RE.test(basename7)) return basename7.replace(NN_SUFFIX_RE, "");
-  return basename7.replace(/\.md$/i, "");
+function displayStem(basename8) {
+  if (NN_SUFFIX_RE.test(basename8)) return basename8.replace(NN_SUFFIX_RE, "");
+  return basename8.replace(/\.md$/i, "");
 }
 var BLUEPRINT_SCOPE_PREFIX = "bluepriNNt:";
-function procedureIdOf(basename7) {
-  return displayStem(baseOf(basename7)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
+function procedureIdOf(basename8) {
+  return displayStem(baseOf(basename8)).replace(/_procedures$/i, "").toLowerCase().replace(/_/g, "-");
 }
-function procedureIdInScope(basename7, scope) {
-  const id = procedureIdOf(basename7);
+function procedureIdInScope(basename8, scope) {
+  const id = procedureIdOf(basename8);
   return id === "usage" && scope.startsWith(BLUEPRINT_SCOPE_PREFIX) ? `${scope.slice(BLUEPRINT_SCOPE_PREFIX.length)}-usage` : id;
 }
 var IGNORED_DIRECTORIES = /* @__PURE__ */ new Set(["backups", "archive", "specs"]);
@@ -36054,8 +36055,8 @@ function matrixHygieneDiagnostics(input) {
 
 // iNNfo/packages/nn-core/src/workspace/integrity/versionStatus.ts
 function parsePinnedUrl(url) {
-  const basename7 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
-  const flat = basename7.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
+  const basename8 = String(url).split("/").pop()?.replace(/\.md$/i, "") ?? "";
+  const flat = basename8.match(/^(.+?)_V_(\d+)-(\d+)-(\d+)(?:_spec)?_NN$/i);
   if (flat) return { name: flat[1], version: `V_${flat[2]}-${flat[3]}-${flat[4]}` };
   const pkg = String(url).match(/bluepriNNts\/([^/]+)\/V_(\d+)-(\d+)-(\d+)\/spec_NN\.md/i);
   if (pkg) return { name: pkg[1], version: `V_${pkg[2]}-${pkg[3]}-${pkg[4]}` };
@@ -36669,9 +36670,6 @@ function sectionOwnLines(content, slug) {
   }
   return owned;
 }
-
-// iNNfo/packages/nn-core/src/lineage/project.ts
-var import_node_crypto = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/changeset/types.ts
 var CHANGE_OPS = [
@@ -38618,6 +38616,12 @@ function buildChangeLog(files, parses) {
   return buildChangeLogFromChangesets(parseChangesetSnapshots(files, parses));
 }
 
+// iNNfo/packages/nn-core/src/sha256.ts
+var import_node_crypto = require("node:crypto");
+function sha256Hex(bytes) {
+  return (0, import_node_crypto.createHash)("sha256").update(bytes).digest("hex");
+}
+
 // iNNfo/packages/nn-core/src/lineage/project.ts
 var VERSIONED_DELIVERABLE_RE = /_V_\d+-\d+-\d+\.[A-Za-z0-9]+$/;
 var SOURCE_FORMAT_OPTIONS = /* @__PURE__ */ new Set(["txt", "md", "csv", "json", "docx", "pdf", "xlsx"]);
@@ -38698,7 +38702,7 @@ function familyKey(path4) {
   return family ? `${family.dir}\0${family.key}\0${family.ext}` : null;
 }
 function sha256OfContent(content) {
-  return content === "" ? void 0 : (0, import_node_crypto.createHash)("sha256").update(content, "utf8").digest("hex");
+  return content === "" ? void 0 : sha256Hex(content);
 }
 function producerOf(run) {
   const at = run.indexOf("@");
@@ -39021,7 +39025,6 @@ function projectLineage(files, log = buildChangeLog(files), options = {}) {
 // iNNfo/packages/nn-core/src/writeOnce/fs.ts
 var import_node_fs = require("node:fs");
 var path = __toESM(require("node:path"), 1);
-var import_node_crypto2 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cognitivize/sidecar.ts
 var import_yaml8 = __toESM(require_dist(), 1);
@@ -39060,9 +39063,6 @@ var WriteOnceError = class extends Error {
     this.path = offending;
   }
 };
-function sha256Hex(bytes) {
-  return (0, import_node_crypto2.createHash)("sha256").update(bytes).digest("hex");
-}
 var toPosix = (p) => p.replace(/\\/g, "/");
 function resolveInside(root, rel) {
   const rootAbs = path.resolve(root);
@@ -39170,6 +39170,10 @@ async function writeOnce(root, t, bytes, o = {}) {
 }
 
 // iNNfo/packages/nn-core/src/helpers.ts
+var import_promises2 = require("node:fs/promises");
+var import_node_path4 = require("node:path");
+
+// iNNfo/packages/nn-core/src/fs-walk.ts
 var import_promises = require("node:fs/promises");
 var import_node_path3 = require("node:path");
 
@@ -39197,20 +39201,41 @@ function findDomainRoot(path4) {
   }
 }
 
+// iNNfo/packages/nn-core/src/fs-walk.ts
+async function walkFiles(rootDir, policy, onReadError) {
+  const names = new Set(policy.names);
+  const rootNames = new Set(policy.rootNames);
+  const files = [];
+  const skips = (name, path4, atRoot) => policy.hidden === true && name.startsWith(".") || names.has(policy.ignoreCase ? name.toLowerCase() : name) || atRoot && rootNames.has(name.toLowerCase()) || policy.nestedDomains === true && isDomainRoot(path4);
+  async function walk(dir, atRoot) {
+    let entries;
+    try {
+      entries = await (0, import_promises.readdir)(dir, { withFileTypes: true });
+    } catch (err) {
+      onReadError?.(dir, err);
+      return;
+    }
+    for (const entry of entries) {
+      const path4 = (0, import_node_path3.join)(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!skips(entry.name, path4, atRoot)) await walk(path4, false);
+      } else if (entry.isFile()) {
+        files.push(path4);
+      }
+    }
+  }
+  await walk(rootDir, true);
+  return files;
+}
+
 // iNNfo/packages/nn-core/src/helpers.ts
 function resolveKnowledgeVersion(frontmatter) {
   const v = frontmatter.knowledge_version;
   return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 }
 var MD_FILE_RE = /\.md$/i;
-var IGNORED_DIRS = /* @__PURE__ */ new Set(["backups", "archive", "specs", "node_modules", ".git"]);
-function isIgnoredDir(name) {
-  return name.startsWith(".") || IGNORED_DIRS.has(name.toLowerCase());
-}
+var IGNORED_DIRS = ["backups", "archive", "specs", "node_modules", ".git"];
 var DOMAIN_CHANGES_DIR = "changes";
-function isDomainChangesDir(name) {
-  return name.toLowerCase() === DOMAIN_CHANGES_DIR;
-}
 function elementsOf(content) {
   try {
     const out = [];
@@ -39255,28 +39280,25 @@ function statusesOf(content) {
     return void 0;
   }
 }
-async function collectModels(dir, rootDir, candidates) {
-  const entries = await (0, import_promises.readdir)(dir, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (isIgnoredDir(entry.name)) continue;
-      if (dir === rootDir && isDomainChangesDir(entry.name)) continue;
-      const child = (0, import_node_path3.join)(dir, entry.name);
-      if (isDomainRoot(child)) continue;
-      await collectModels(child, rootDir, candidates);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    if (!MD_FILE_RE.test(entry.name)) continue;
-    if (entry.name.toLowerCase() === "index.md") continue;
-    if (parseName(entry.name).kind !== "nn") continue;
-    const filePath = (0, import_node_path3.join)(dir, entry.name);
-    const relPath = (0, import_node_path3.relative)(rootDir, filePath).split("\\").join("/");
+var DOMAIN_MODEL_SKIP = {
+  names: IGNORED_DIRS,
+  ignoreCase: true,
+  hidden: true,
+  rootNames: [DOMAIN_CHANGES_DIR],
+  nestedDomains: true
+};
+async function collectModels(rootDir, candidates) {
+  for (const filePath of await walkFiles(rootDir, DOMAIN_MODEL_SKIP)) {
+    const name = (0, import_node_path4.basename)(filePath);
+    if (!MD_FILE_RE.test(name)) continue;
+    if (name.toLowerCase() === "index.md") continue;
+    if (parseName(name).kind !== "nn") continue;
+    const relPath = (0, import_node_path4.relative)(rootDir, filePath).split("\\").join("/");
     if (isExcludedPath(relPath)) continue;
     let frontmatter = null;
     let content = "";
     try {
-      content = await (0, import_promises.readFile)(filePath, "utf-8");
+      content = await (0, import_promises2.readFile)(filePath, "utf-8");
       frontmatter = parseFrontmatter(content);
     } catch (err) {
       if (err?.code !== "ENOENT") {
@@ -39306,7 +39328,7 @@ async function collectModels(dir, rootDir, candidates) {
 }
 async function discoverDomainModels(rootDir) {
   const candidates = [];
-  await collectModels(rootDir, rootDir, candidates);
+  await collectModels(rootDir, candidates);
   return candidates.map((c) => ({ input: c.input, path: c.path, version: c.version }));
 }
 
@@ -39317,18 +39339,18 @@ var path3 = __toESM(require("node:path"), 1);
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var fs = __toESM(require("node:fs"), 1);
 var path2 = __toESM(require("node:path"), 1);
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto2 = require("node:crypto");
 
 // iNNfo/packages/nn-core/src/cache-dir.ts
 var import_node_os = require("node:os");
-var import_node_path4 = require("node:path");
+var import_node_path5 = require("node:path");
 function defaultCacheDir() {
-  return process.env.INNFO_CACHE_DIR ?? (0, import_node_path4.join)((0, import_node_os.tmpdir)(), "innfo-specs");
+  return process.env.INNFO_CACHE_DIR ?? (0, import_node_path5.join)((0, import_node_os.tmpdir)(), "innfo-specs");
 }
 
 // iNNfo/packages/nn-core/src/changeset/changeset-index.ts
 var INDEX_FORMAT = 1;
-var INDEX_VERSION = `${INDEX_FORMAT}-${(0, import_node_crypto3.createHash)("sha256").update(String(parseChangeset)).digest("hex").slice(0, 12)}`;
+var INDEX_VERSION = `${INDEX_FORMAT}-${sha256Hex(String(parseChangeset)).slice(0, 12)}`;
 function canonicalRoot(rootDir) {
   const resolved = path2.resolve(rootDir);
   let real = resolved;
@@ -39339,7 +39361,7 @@ function canonicalRoot(rootDir) {
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
 function changesetIndexFile(rootDir) {
-  const key = (0, import_node_crypto3.createHash)("sha256").update(canonicalRoot(rootDir)).digest("hex").slice(0, 32);
+  const key = sha256Hex(canonicalRoot(rootDir)).slice(0, 32);
   return path2.join(defaultCacheDir(), "changeset-index", `${key}-${INDEX_VERSION}.json`);
 }
 function isEntry(value) {
@@ -39366,7 +39388,7 @@ function readIndex(file, root) {
 }
 function writeIndex(file, root, entries) {
   const body = { version: INDEX_VERSION, root, entries: Object.fromEntries(entries) };
-  const tmp = `${file}.${process.pid}.${(0, import_node_crypto3.randomBytes)(6).toString("hex")}.tmp`;
+  const tmp = `${file}.${process.pid}.${(0, import_node_crypto2.randomBytes)(6).toString("hex")}.tmp`;
   try {
     fs.mkdirSync(path2.dirname(file), { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify(body));
@@ -39802,18 +39824,18 @@ function buildScopeChain(startDir, probe, parentOf2) {
 
 // iNNfo/packages/nn-core/src/scope/fs-chain.ts
 var import_node_fs3 = require("node:fs");
-var import_node_path5 = require("node:path");
+var import_node_path6 = require("node:path");
 var NO_MARKERS = { hasEntrypoint: false, scopeMarkers: [] };
 function startDirOf(path4) {
-  const abs = (0, import_node_path5.resolve)(path4);
+  const abs = (0, import_node_path6.resolve)(path4);
   try {
-    return (0, import_node_fs3.statSync)(abs).isFile() ? (0, import_node_path5.dirname)(abs) : abs;
+    return (0, import_node_fs3.statSync)(abs).isFile() ? (0, import_node_path6.dirname)(abs) : abs;
   } catch {
     return abs;
   }
 }
 function parentOf(dir) {
-  const parent = (0, import_node_path5.dirname)(dir);
+  const parent = (0, import_node_path6.dirname)(dir);
   return parent === dir ? null : parent;
 }
 function knowledgeDocsOf(dir) {
@@ -39830,12 +39852,12 @@ function knowledgeDocsOf(dir) {
   }).sort();
 }
 function posix(root, path4) {
-  return (0, import_node_path5.relative)(root, path4).split(import_node_path5.sep).join("/");
+  return (0, import_node_path6.relative)(root, path4).split(import_node_path6.sep).join("/");
 }
 function probeDir(dir, root, failures) {
   const scopeMarkers = [];
   for (const name of knowledgeDocsOf(dir)) {
-    const path4 = (0, import_node_path5.join)(dir, name);
+    const path4 = (0, import_node_path6.join)(dir, name);
     let text2;
     try {
       text2 = (0, import_node_fs3.readFileSync)(path4, "utf-8");
@@ -39896,7 +39918,7 @@ function findScopeChain(path4) {
 
 // iNNfo/packages/nn-core/src/scope/fs-layers.ts
 var import_node_fs4 = require("node:fs");
-var import_node_path6 = require("node:path");
+var import_node_path7 = require("node:path");
 
 // iNNfo/packages/nn-core/src/scope/json.ts
 function asJson(value) {
@@ -39957,7 +39979,7 @@ function loadChain(chain, opts = {}) {
   for (const link of chain.links) {
     const node = nodeOf(
       { id: link.dir, kind: link.kind, doc: link.valuesDoc, isolate: link.isolate },
-      link.valuesDoc === null ? null : (0, import_node_path6.join)(chain.root, link.valuesDoc),
+      link.valuesDoc === null ? null : (0, import_node_path7.join)(chain.root, link.valuesDoc),
       link.valuesDoc ?? link.dir
     );
     if (failed(node)) return node;
@@ -39969,11 +39991,11 @@ function loadChain(chain, opts = {}) {
     {
       id: `bluepriNNt:${floorDoc.label}`,
       kind: "floor",
-      doc: (0, import_node_path6.basename)(floorDoc.path),
+      doc: (0, import_node_path7.basename)(floorDoc.path),
       isolate: false
     },
     floorDoc.path,
-    (0, import_node_path6.basename)(floorDoc.path)
+    (0, import_node_path7.basename)(floorDoc.path)
   );
   if (failed(floor)) return floor;
   return { ok: true, loaded: { floor, nodes } };
@@ -39981,7 +40003,7 @@ function loadChain(chain, opts = {}) {
 
 // iNNfo/packages/nn-core/src/scope/fs-procedures.ts
 var import_node_fs5 = require("node:fs");
-var import_node_path7 = require("node:path");
+var import_node_path8 = require("node:path");
 var SLOT_KINDS = /* @__PURE__ */ new Set(["value", "reference", "address", "procedure"]);
 var PROCEDURES_DIR = "procedures";
 var isPlainObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -40099,7 +40121,7 @@ function loadDirProcedures(dir, scope, docPrefix) {
     names = [];
   }
   const procedures = names.map(
-    (name) => readProcedureDoc((0, import_node_path7.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)
+    (name) => readProcedureDoc((0, import_node_path8.join)(dir, name), name, scope, `${docPrefix}/${name}`, diagnostics)
   ).filter((def) => def !== null);
   return { procedures, diagnostics };
 }
@@ -40108,10 +40130,10 @@ function loadScopeProcedures(chain, loaded) {
   const nodes = loaded.nodes.map((node) => {
     const link = chain.links.find((l) => l.dir === node.id);
     if (!link) return node;
-    const dir = (0, import_node_path7.join)(chain.root, link.dir, PROCEDURES_DIR);
+    const dir = (0, import_node_path8.join)(chain.root, link.dir, PROCEDURES_DIR);
     const procedures = procedureDocsOf(dir).map(
       (name) => readProcedureDoc(
-        (0, import_node_path7.join)(dir, name),
+        (0, import_node_path8.join)(dir, name),
         name,
         node.id,
         [link.dir, PROCEDURES_DIR, name].filter(Boolean).join("/"),
@@ -41732,7 +41754,7 @@ function citationFieldsFor(conceptName, fields, schema) {
 }
 
 // iNNfo/packages/nn-core/src/console/element-history.ts
-var import_node_path8 = require("node:path");
+var import_node_path9 = require("node:path");
 function hopOf(change) {
   return {
     changeId: change.id,
@@ -41769,7 +41791,7 @@ function parseChangesetTarget(target) {
   };
 }
 async function loadChangesetRecords(rootDir) {
-  const read = readChangesDir((0, import_node_path8.join)(rootDir, "changes"), isChangesetFile).sort(
+  const read = readChangesDir((0, import_node_path9.join)(rootDir, "changes"), isChangesetFile).sort(
     (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0
   );
   const records = [];
@@ -41893,7 +41915,6 @@ function buildArtifactView(rootDir, inventory = []) {
 }
 
 // iNNfo/packages/nn-core/src/console/files-inventory.ts
-var import_node_crypto4 = require("node:crypto");
 function isSourceLike(category) {
   return category === "source";
 }
@@ -41911,7 +41932,7 @@ function classifyFileCategory(relPath) {
   return "unclassified";
 }
 function computeFileSha256(content) {
-  return (0, import_node_crypto4.createHash)("sha256").update(content).digest("hex");
+  return sha256Hex(content);
 }
 function mimeTypeFromPath(filePath) {
   const lower = filePath.toLowerCase();
@@ -42162,7 +42183,7 @@ function calculateFilesStats(inventory) {
 
 // iNNfo/packages/nn-core/src/console/fs-source-resolver.ts
 var import_node_fs6 = require("node:fs");
-var import_node_path9 = require("node:path");
+var import_node_path10 = require("node:path");
 function resolveRecordedSourceMove(path4, moves) {
   let current = path4;
   let moved = false;
@@ -42174,23 +42195,23 @@ function resolveRecordedSourceMove(path4, moves) {
   return moved ? current : void 0;
 }
 function candidateDirsOf(rootDir, referringPath) {
-  const rootResolved = (0, import_node_path9.resolve)(rootDir);
+  const rootResolved = (0, import_node_path10.resolve)(rootDir);
   const candidateDirs = [];
   if (referringPath) {
-    const absReferring = (0, import_node_path9.isAbsolute)(referringPath) ? referringPath : (0, import_node_path9.resolve)(rootDir, referringPath);
-    let cur = (0, import_node_path9.dirname)(absReferring);
+    const absReferring = (0, import_node_path10.isAbsolute)(referringPath) ? referringPath : (0, import_node_path10.resolve)(rootDir, referringPath);
+    let cur = (0, import_node_path10.dirname)(absReferring);
     while (true) {
-      const sourcesDir = (0, import_node_path9.join)(cur, "sources");
+      const sourcesDir = (0, import_node_path10.join)(cur, "sources");
       if ((0, import_node_fs6.existsSync)(sourcesDir)) {
         candidateDirs.push(cur);
       }
-      if (cur === rootResolved || (0, import_node_path9.dirname)(cur) === cur) {
+      if (cur === rootResolved || (0, import_node_path10.dirname)(cur) === cur) {
         break;
       }
       if (!isInsideRoot(rootResolved, cur)) {
         break;
       }
-      cur = (0, import_node_path9.dirname)(cur);
+      cur = (0, import_node_path10.dirname)(cur);
     }
   }
   if (!candidateDirs.includes(rootResolved)) {
@@ -42199,11 +42220,11 @@ function candidateDirsOf(rootDir, referringPath) {
   return candidateDirs;
 }
 function createFsSourceResolver(rootDir, options = {}) {
-  const rootResolved = (0, import_node_path9.resolve)(rootDir);
+  const rootResolved = (0, import_node_path10.resolve)(rootDir);
   const moves = options.moves ?? [];
   const readUnder = (candidateDirs, refPath) => {
     for (const dir of candidateDirs) {
-      const abs = (0, import_node_path9.resolve)(dir, refPath);
+      const abs = (0, import_node_path10.resolve)(dir, refPath);
       if (!isInsideRoot(dir, abs)) continue;
       if (!(0, import_node_fs6.existsSync)(abs)) continue;
       try {
@@ -42237,8 +42258,8 @@ function createFsSourceResolver(rootDir, options = {}) {
       };
     }
     const primaryDir = candidateDirs[0] ?? rootResolved;
-    const targetAbs = (0, import_node_path9.resolve)(primaryDir, refPath);
-    const targetParent = (0, import_node_path9.dirname)(targetAbs);
+    const targetAbs = (0, import_node_path10.resolve)(primaryDir, refPath);
+    const targetParent = (0, import_node_path10.dirname)(targetAbs);
     const parentExists = (0, import_node_fs6.existsSync)(targetParent);
     if (!parentExists) {
       return { exists: false, parentExists: false };
@@ -42246,7 +42267,7 @@ function createFsSourceResolver(rootDir, options = {}) {
     let suggestions;
     try {
       const entries = (0, import_node_fs6.readdirSync)(targetParent, { withFileTypes: true });
-      const targetBase = (0, import_node_path9.basename)(refPath);
+      const targetBase = (0, import_node_path10.basename)(refPath);
       const targetStem = targetBase.replace(/\.[^.]+$/, "");
       const files = entries.filter((e) => e.isFile()).map((e) => e.name);
       const maxAllowed = Math.max(1, Math.min(3, Math.floor(targetStem.length / 3)));
@@ -42269,7 +42290,7 @@ function createFsSourceResolver(rootDir, options = {}) {
 function createFsSourceLocator(rootDir, options = {}) {
   const moves = options.moves ?? [];
   const present = (dirs, path4) => dirs.some((dir) => {
-    const abs = (0, import_node_path9.resolve)(dir, path4);
+    const abs = (0, import_node_path10.resolve)(dir, path4);
     return isInsideRoot(dir, abs) && (0, import_node_fs6.existsSync)(abs);
   });
   return (refPath, referringPath) => {
@@ -42283,9 +42304,9 @@ function createFsSourceLocator(rootDir, options = {}) {
 // iNNfo/packages/nn-core/src/console/locate-writer.ts
 var import_node_fs7 = require("node:fs");
 var import_node_os2 = require("node:os");
-var import_node_path10 = require("node:path");
+var import_node_path11 = require("node:path");
 var import_node_url = require("node:url");
-var DEV_ROOT_MARKER = (0, import_node_path10.join)(
+var DEV_ROOT_MARKER = (0, import_node_path11.join)(
   "iNNfo",
   "specs",
   "bluepriNNts",
@@ -42296,11 +42317,11 @@ var EXPORT_MODULE = "export-console.mjs";
 var NO_OPEN_ENV = "INNFO_CONSOLE_NO_OPEN";
 function devCheckoutRoot(opts = {}) {
   const requires = opts.requires ?? [];
-  let dir = opts.startDir ?? (0, import_node_path10.dirname)((0, import_node_url.fileURLToPath)(__nnImportMetaUrl));
+  let dir = opts.startDir ?? (0, import_node_path11.dirname)((0, import_node_url.fileURLToPath)(__nnImportMetaUrl));
   for (; ; ) {
-    if ((0, import_node_fs7.existsSync)((0, import_node_path10.join)(dir, DEV_ROOT_MARKER)) && requires.every((rel) => (0, import_node_fs7.existsSync)((0, import_node_path10.join)(dir, rel))))
+    if ((0, import_node_fs7.existsSync)((0, import_node_path11.join)(dir, DEV_ROOT_MARKER)) && requires.every((rel) => (0, import_node_fs7.existsSync)((0, import_node_path11.join)(dir, rel))))
       return dir;
-    const parent = (0, import_node_path10.dirname)(dir);
+    const parent = (0, import_node_path11.dirname)(dir);
     if (parent === dir) return null;
     dir = parent;
   }
@@ -42308,23 +42329,23 @@ function devCheckoutRoot(opts = {}) {
 function resolveConsoleModulePath(opts = {}) {
   const env = opts.env ?? process.env;
   const candidates = [];
-  if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path10.join)(env.INNFO_CONSOLE_DIR, EXPORT_MODULE));
-  const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path10.join)("scripts", EXPORT_MODULE)] }) : opts.devRoot;
-  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path10.join)(devRoot, DEV_ROOT_MARKER)))
-    candidates.push((0, import_node_path10.join)(devRoot, "scripts", EXPORT_MODULE));
-  candidates.push((0, import_node_path10.join)(opts.home ?? (0, import_node_os2.homedir)(), ".agents", "console", EXPORT_MODULE));
+  if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path11.join)(env.INNFO_CONSOLE_DIR, EXPORT_MODULE));
+  const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path11.join)("scripts", EXPORT_MODULE)] }) : opts.devRoot;
+  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path11.join)(devRoot, DEV_ROOT_MARKER)))
+    candidates.push((0, import_node_path11.join)(devRoot, "scripts", EXPORT_MODULE));
+  candidates.push((0, import_node_path11.join)(opts.home ?? (0, import_node_os2.homedir)(), ".agents", "console", EXPORT_MODULE));
   return candidates.find((candidate) => (0, import_node_fs7.existsSync)(candidate)) ?? null;
 }
 var CONSOLE_BUNDLE = "nn-console.bundle.js";
-var DEV_CONSOLE_DIR = (0, import_node_path10.join)("iNNfo", "specs", "bluepriNNts", "console");
+var DEV_CONSOLE_DIR = (0, import_node_path11.join)("iNNfo", "specs", "bluepriNNts", "console");
 function resolveConsoleBundlePath(opts = {}) {
   const env = opts.env ?? process.env;
   const candidates = [];
-  if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path10.join)(env.INNFO_CONSOLE_DIR, CONSOLE_BUNDLE));
-  const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path10.join)(DEV_CONSOLE_DIR, CONSOLE_BUNDLE)] }) : opts.devRoot;
-  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path10.join)(devRoot, DEV_ROOT_MARKER)))
-    candidates.push((0, import_node_path10.join)(devRoot, DEV_CONSOLE_DIR, CONSOLE_BUNDLE));
-  candidates.push((0, import_node_path10.join)(opts.home ?? (0, import_node_os2.homedir)(), ".agents", "console", CONSOLE_BUNDLE));
+  if (env.INNFO_CONSOLE_DIR) candidates.push((0, import_node_path11.join)(env.INNFO_CONSOLE_DIR, CONSOLE_BUNDLE));
+  const devRoot = opts.devRoot === void 0 ? devCheckoutRoot({ requires: [(0, import_node_path11.join)(DEV_CONSOLE_DIR, CONSOLE_BUNDLE)] }) : opts.devRoot;
+  if (devRoot && (0, import_node_fs7.existsSync)((0, import_node_path11.join)(devRoot, DEV_ROOT_MARKER)))
+    candidates.push((0, import_node_path11.join)(devRoot, DEV_CONSOLE_DIR, CONSOLE_BUNDLE));
+  candidates.push((0, import_node_path11.join)(opts.home ?? (0, import_node_os2.homedir)(), ".agents", "console", CONSOLE_BUNDLE));
   return candidates.find((candidate) => (0, import_node_fs7.existsSync)(candidate)) ?? null;
 }
 
@@ -42984,31 +43005,31 @@ function verifyConsoleSnapshotProvenance(input) {
 }
 
 // iNNfo/packages/nn-core/src/console/schema-resolution.ts
-var import_node_path11 = require("node:path");
+var import_node_path12 = require("node:path");
 var import_node_fs8 = require("node:fs");
-var import_promises2 = require("node:fs/promises");
+var import_promises3 = require("node:fs/promises");
 function notCarried(name) {
   const { base } = parseSpecName(name);
   return `this domaiNN does not carry it (hydrate it into specs/bluepriNNts/${base}/)`;
 }
 async function resolveLocalSpecPath(rootDir, url) {
   if (!url || /^(?:https?|data|file):/i.test(url)) return null;
-  const absolute = (0, import_node_path11.isAbsolute)(url) ? url : (0, import_node_path11.resolve)(rootDir, url);
+  const absolute = (0, import_node_path12.isAbsolute)(url) ? url : (0, import_node_path12.resolve)(rootDir, url);
   if (!isInsideRoot(rootDir, absolute)) return null;
   return (0, import_node_fs8.existsSync)(absolute) ? absolute : null;
 }
 async function resolveBlueprintContent(rootDir, name, url, warnings) {
   const local = await resolveLocalSpecPath(rootDir, url);
   if (local !== null) {
-    const content = await (0, import_promises2.readFile)(local, "utf-8").catch(() => null);
-    if (content !== null) return { content, dir: (0, import_node_path11.dirname)(local) };
+    const content = await (0, import_promises3.readFile)(local, "utf-8").catch(() => null);
+    if (content !== null) return { content, dir: (0, import_node_path12.dirname)(local) };
   }
-  const version = url ? parseSpecName((0, import_node_path11.basename)(url)).version : void 0;
+  const version = url ? parseSpecName((0, import_node_path12.basename)(url)).version : void 0;
   const resolveOnce = async (refName) => {
     const pkg = await resolveBlueprintPackage(rootDir, refName, version);
     if (!pkg) return null;
-    const content = await (0, import_promises2.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
-    return content === null ? null : { content, dir: (0, import_node_path11.dirname)(pkg.specFilePath) };
+    const content = await (0, import_promises3.readFile)(pkg.specFilePath, "utf-8").catch(() => null);
+    return content === null ? null : { content, dir: (0, import_node_path12.dirname)(pkg.specFilePath) };
   };
   const parsed = parseSpecName(name);
   let resolved = await resolveOnce(name);
@@ -43028,7 +43049,7 @@ async function resolveBlueprintContent(rootDir, name, url, warnings) {
 }
 function procedureNameOf(floorDir, fileName) {
   try {
-    const procFm = parseFrontmatter((0, import_node_fs8.readFileSync)((0, import_node_path11.join)(floorDir, fileName), "utf-8"));
+    const procFm = parseFrontmatter((0, import_node_fs8.readFileSync)((0, import_node_path12.join)(floorDir, fileName), "utf-8"));
     if (typeof procFm?.title === "string" && procFm.title) return procFm.title;
     if (typeof procFm?.name === "string" && procFm.name) return procFm.name;
   } catch {
@@ -43037,9 +43058,9 @@ function procedureNameOf(floorDir, fileName) {
 }
 function proceduresOf(res) {
   const fm = parseFrontmatter(res.content);
-  const blueprintKey = typeof fm?.blueprint_name === "string" && fm.blueprint_name ? fm.blueprint_name : res.dir ? (0, import_node_path11.basename)(res.dir) : "";
+  const blueprintKey = typeof fm?.blueprint_name === "string" && fm.blueprint_name ? fm.blueprint_name : res.dir ? (0, import_node_path12.basename)(res.dir) : "";
   const list = Array.isArray(fm?.procedures) ? fm.procedures.filter((p) => p && p.id && p.path).map((p) => ({ id: String(p.id), name: String(p.name ?? p.id), path: String(p.path) })) : [];
-  if (res.dir && (0, import_node_fs8.existsSync)((0, import_node_path11.join)(res.dir, "procedures", "usage_procedures_NN.md"))) {
+  if (res.dir && (0, import_node_fs8.existsSync)((0, import_node_path12.join)(res.dir, "procedures", "usage_procedures_NN.md"))) {
     const guidePath = "procedures/usage_procedures_NN.md";
     if (!list.some((p) => p.id === "usage" || p.path === guidePath)) {
       list.unshift({
@@ -43051,7 +43072,7 @@ function proceduresOf(res) {
     }
   }
   if (res.dir) {
-    const floorDir = (0, import_node_path11.join)(res.dir, "procedures");
+    const floorDir = (0, import_node_path12.join)(res.dir, "procedures");
     if ((0, import_node_fs8.existsSync)(floorDir)) {
       try {
         const { procedures } = loadDirProcedures(
@@ -43089,8 +43110,8 @@ function proceduresOf(res) {
         list.push(...undeclared);
         for (const entry of list) {
           if (entry.def) continue;
-          const stem = (0, import_node_path11.basename)(entry.path).replace(/\.[^.]+$/, "");
-          const def = byDoc.get(entry.path) ?? procedures.find((d) => (0, import_node_path11.basename)(d.doc) === (0, import_node_path11.basename)(entry.path)) ?? procedures.find((d) => d.id === entry.id) ?? procedures.find((d) => (0, import_node_path11.basename)(d.doc).startsWith(stem));
+          const stem = (0, import_node_path12.basename)(entry.path).replace(/\.[^.]+$/, "");
+          const def = byDoc.get(entry.path) ?? procedures.find((d) => (0, import_node_path12.basename)(d.doc) === (0, import_node_path12.basename)(entry.path)) ?? procedures.find((d) => d.id === entry.id) ?? procedures.find((d) => (0, import_node_path12.basename)(d.doc).startsWith(stem));
           if (def) entry.def = { scope: def.scope, doc: def.doc, slots: def.slots };
         }
       } catch {
@@ -43138,13 +43159,13 @@ async function resolveCatalog(parent, warnings) {
     warnings.push(`Blueprint declares catalog '${catalogRel}' but has no on-disk directory.`);
     return null;
   }
-  const catalogPath = (0, import_node_path11.isAbsolute)(catalogRel) ? catalogRel : (0, import_node_path11.resolve)(parent.dir, catalogRel);
+  const catalogPath = (0, import_node_path12.isAbsolute)(catalogRel) ? catalogRel : (0, import_node_path12.resolve)(parent.dir, catalogRel);
   if (!(0, import_node_fs8.existsSync)(catalogPath)) {
     warnings.push(`Blueprint catalog '${catalogRel}' not found at '${catalogPath}'.`);
     return null;
   }
   try {
-    const text2 = await (0, import_promises2.readFile)(catalogPath, "utf-8");
+    const text2 = await (0, import_promises3.readFile)(catalogPath, "utf-8");
     const parsed = parseKnowledge(text2);
     const collect = (concept) => {
       const out = {};
@@ -43613,6 +43634,7 @@ function auditModelRecords(log, models) {
   unitHome,
   verifyConsoleChangesetProvenance,
   verifyConsoleSnapshotProvenance,
+  walkFiles,
   writeOnce
 });
 /*! Bundled license information:
