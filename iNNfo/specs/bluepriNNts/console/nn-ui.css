@@ -14460,6 +14460,31 @@ button.proc-artifact-link {
   align-items: center;
   gap: 6px;
 }
+.nn-explorer-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.nn-explorer-info-btn:hover {
+  color: var(--text, #0f172a);
+  background: var(--surface-2, #f1f5f9);
+}
+.nn-explorer-info-btn.active {
+  color: var(--primary, #4d0e4e);
+  background: color-mix(in srgb, var(--primary, #4d0e4e) 10%, transparent);
+}
+.nn-explorer-info-btn:focus-visible {
+  outline: 2px solid var(--primary, #4d0e4e);
+  outline-offset: 1px;
+}
 .nn-explorer-body {
   display: flex;
   flex-direction: column;

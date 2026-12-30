@@ -192,7 +192,8 @@ function inlineListOf(value) {
  *
  * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
  *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
- *   helper: any, compare: (a: string, b: string) => number, changesets?: any[] }} input
+ *   helper: any, compare: (a: string, b: string) => number, changesets?: any[],
+ *   catalogProcedures?: any[] }} input
  */
 export function collectProcedureRuns({
   root,
@@ -202,6 +203,7 @@ export function collectProcedureRuns({
   helper,
   compare,
   changesets,
+  catalogProcedures,
 }) {
   const pauseLog =
     Array.isArray(changesets) &&
@@ -264,6 +266,33 @@ export function collectProcedureRuns({
       return null
     }
   }
+  // Resolve a blueprint procedure of the catalog scope `bluepriNNt:<pkg>` to its document
+  // inside specs/bluepriNNts/<pkg>/ (a hydrated or installed package folder).
+  const blueprintDocPath = (scopeKey, doc) => {
+    if (!scopeKey || !doc || doc.includes('\\') || isAbsolute(doc)) return null
+    const parts = doc.split('/').filter((part) => part && part !== '.')
+    if (!parts.length || parts.some((part) => part === '..')) return null
+    const name = [...packages.keys()].find((key) => key.toLowerCase() === scopeKey.toLowerCase())
+    if (!name) return null
+    try {
+      const base = realpathSync(join(root, 'specs', 'bluepriNNts'))
+      const pkg = realpathSync(join(base, name))
+      const file = realpathSync(join(pkg, ...parts))
+      const packageRel = relative(base, pkg)
+      const fileRel = relative(pkg, file)
+      return packageRel &&
+        !packageRel.startsWith('..') &&
+        !isAbsolute(packageRel) &&
+        fileRel &&
+        !fileRel.startsWith('..') &&
+        !isAbsolute(fileRel) &&
+        statSync(file).isFile()
+        ? file
+        : null
+    } catch {
+      return null
+    }
+  }
   const addEntry = (file, content) => {
     let graph = null
     let title = file
@@ -291,6 +320,22 @@ export function collectProcedureRuns({
       helper.roleOf({ path: file, parentSpecName: helper.parentSpecNameOf(m.fm) }) === 'procedure'
     )
       addEntry(file, m.content)
+  }
+  // Blueprint procedures reach the Procedures view through the model's parent_spec catalog
+  // (schema.procedures) even when the blueprint package is hydrated rather than a console
+  // model of the domaiNN. Carry their document graph under the same blueprint-addressed file
+  // the catalog resolves them by, so clicking one opens the Procedure sheet.
+  for (const p of Array.isArray(catalogProcedures) ? catalogProcedures : []) {
+    if (!p || p.status === 'shadowed') continue
+    const scope = String((p.def && p.def.scope) || '')
+    if (!scope.startsWith('bluepriNNt:')) continue
+    const doc = String((p.def && p.def.doc) || p.path || '').replace(/^\.\//, '')
+    if (!doc) continue
+    const file = scope + '/' + doc
+    if (entries.has(file)) continue
+    const abs = blueprintDocPath(scope.slice('bluepriNNt:'.length), doc)
+    if (!abs) continue
+    addEntry(file, readFileSync(abs, 'utf-8'))
   }
   const runs = models
     .filter((m) => blueprintOf(m) === 'runs')

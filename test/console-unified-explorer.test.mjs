@@ -375,27 +375,56 @@ describe('Unified Explorer view', () => {
     dom.window.close()
   })
 
-  it('provides dismissible onboarding and clickable search syntax tips', () => {
+  it('toggles both help sections from one borderless info button', () => {
     const { dom, document } = bootConsole({
       model: samplePayload(),
       schema: SCHEMA,
       url: 'http://localhost/#navigator',
     })
     const panel = document.querySelector('#nn-tab-navigator')
-    const onboard = panel.querySelector('[data-explorer-onboarding]')
-    assert.ok(onboard, 'shows quick-start onboarding at root')
+    const controls = panel.querySelector('.nn-explorer-subcontrols')
+    const trigger = controls.querySelector('[data-explorer-info-btn]')
+    assert.ok(trigger, 'renders one info trigger')
+    assert.ok(trigger.classList.contains('nn-explorer-info-btn'))
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+    assert.equal(
+      panel.querySelector('[data-explorer-help-menu]'),
+      null,
+      'no dropdown menu of options',
+    )
+    assert.equal(
+      panel.querySelector('[data-explorer-onboarding]'),
+      null,
+      'sections start collapsed',
+    )
+    assert.equal(panel.querySelector('[data-explorer-help-panel]'), null)
 
-    panel.querySelector('[data-explorer-help-btn]').click()
+    trigger.click()
+    assert.equal(
+      panel.querySelector('[data-explorer-info-btn]').getAttribute('aria-expanded'),
+      'true',
+    )
+    assert.ok(
+      panel.querySelector('[data-explorer-onboarding]'),
+      'expands the complete onboarding guide section',
+    )
     const help = panel.querySelector('[data-explorer-help-panel]')
-    assert.ok(help, 'opens search tips help panel')
-    const tip = help.querySelector('[data-explorer-help-query]')
+    assert.ok(help, 'expands the complete search tips section')
+    assert.equal(panel.querySelectorAll('[data-explorer-help-panel]').length, 1)
+
+    panel.querySelector('[data-explorer-info-btn]').click()
+    assert.equal(
+      panel.querySelector('[data-explorer-info-btn]').getAttribute('aria-expanded'),
+      'false',
+    )
+    assert.equal(panel.querySelector('[data-explorer-onboarding]'), null)
+    assert.equal(panel.querySelector('[data-explorer-help-panel]'), null)
+
+    panel.querySelector('[data-explorer-info-btn]').click()
+    const tip = panel.querySelector('[data-explorer-help-panel] [data-explorer-help-query]')
     assert.ok(tip, 'includes clickable example query')
     tip.click()
     assert.ok(document.getElementById('nn-search').value.length > 0, 'populates search input')
-
-    // Hide onboarding
-    panel.querySelector('[data-explorer-onboarding-toggle]').click()
-    assert.equal(panel.querySelector('[data-explorer-onboarding]'), null)
     dom.window.close()
   })
 

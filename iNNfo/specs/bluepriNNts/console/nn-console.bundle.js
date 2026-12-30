@@ -25381,7 +25381,6 @@ if (typeof window !== 'undefined') {
     var VALID_SUBS = ['browse', 'files', 'matrices']
 
     var openGroups = {}
-    var onboardVisible = true
     var helpOpen = false
     var isRendering = false
     var current = {
@@ -25445,6 +25444,13 @@ if (typeof window !== 'undefined') {
       b.type = 'button'
       b.addEventListener('click', fn)
       return b
+    }
+
+    function iconMarkup(name, size) {
+      if (typeof nnIcons === 'undefined' || !nnIcons || typeof nnIcons.getSvg !== 'function') {
+        return ''
+      }
+      return nnIcons.getSvg(name, { size: size || 14 }) || ''
     }
 
     function levelBadge(kind, core) {
@@ -26074,7 +26080,7 @@ if (typeof window !== 'undefined') {
     }
 
     function renderOnboarding(bodyHost) {
-      if (!onboardVisible || current.sub !== 'browse' || current.focus || current.q) return
+      if (!helpOpen || current.sub !== 'browse' || current.focus || current.q) return
       var box = el('section', 'nn-explorer-onboarding')
       box.setAttribute('data-explorer-onboarding', 'true')
       var contentModels = models.filter(function (m) {
@@ -26143,7 +26149,7 @@ if (typeof window !== 'undefined') {
       box.appendChild(left)
       box.appendChild(
         button('Hide', function () {
-          onboardVisible = false
+          helpOpen = false
           render()
         }, 'nn-explorer-onboarding-hide'),
       )
@@ -26970,20 +26976,23 @@ if (typeof window !== 'undefined') {
         subBar.appendChild(subNav)
 
         var subControls = el('div', 'nn-explorer-subcontrols')
-        var helpBtn = button('Search tips ?', function () {
+        var helpBtn = el(
+          'button',
+          'nn-explorer-info-btn' + (helpOpen ? ' active' : ''),
+        )
+        helpBtn.type = 'button'
+        helpBtn.setAttribute('data-explorer-info-btn', 'true')
+        helpBtn.setAttribute('aria-expanded', helpOpen ? 'true' : 'false')
+        helpBtn.setAttribute('aria-label', helpOpen ? 'Hide help' : 'Show help')
+        helpBtn.setAttribute('title', helpOpen ? 'Hide help' : 'Show help')
+        helpBtn.innerHTML = iconMarkup('info', 16) || '<span aria-hidden="true">i</span>'
+        helpBtn.addEventListener('click', function (e) {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
           helpOpen = !helpOpen
-          if (current.sub !== 'browse') go({ sub: 'browse' })
+          if (helpOpen && current.sub !== 'browse') go({ sub: 'browse' })
           else render()
-        }, 'nn-explorer-help-btn' + (helpOpen ? ' active' : ''))
-        helpBtn.setAttribute('data-explorer-help-btn', 'true')
+        })
         subControls.appendChild(helpBtn)
-
-        var guideBtn = button(onboardVisible ? 'Hide guide' : 'Show guide', function () {
-          onboardVisible = !onboardVisible
-          render()
-        }, 'nn-explorer-guide-btn')
-        guideBtn.setAttribute('data-explorer-onboarding-toggle', 'true')
-        subControls.appendChild(guideBtn)
         subBar.appendChild(subControls)
         host.appendChild(subBar)
 

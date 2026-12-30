@@ -42,16 +42,26 @@ registerView({
     // model) even when the export carries no `procedureGraphs` yet. They join the Definition
     // table as ordinary rows (Blueprint column names the blueprint), so the view has one list.
     function blueprintNameOf(p) {
-      var by = String((p && p.source) || '')
+      var by = String((p && (p.source || (p.def && p.def.scope))) || '')
       if (by.indexOf('bluepriNNt:') === 0) by = by.slice('bluepriNNt:'.length)
       return by || 'blueprint'
+    }
+
+    // The blueprint-addressed file the exporter uses for a catalog procedure
+    // (`bluepriNNt:<pkg>/procedures/<doc>`), so two blueprints may share a doc path.
+    function blueprintProcedureFileOf(p) {
+      var scope = String((p && ((p.def && p.def.scope) || p.source)) || '')
+      var doc = String((p && ((p.def && p.def.doc) || p.path)) || '').replace(/^\.\//, '')
+      if (scope.indexOf('bluepriNNt:') === 0 && doc) return scope + '/' + doc
+      return String((p && (p.path || doc)) || '')
     }
 
     function listedBlueprintProcedures() {
       return (Array.isArray(schema.procedures) ? schema.procedures : []).filter(function (p) {
         if (!p || p.status === 'shadowed') return false
+        var files = [String((p && p.path) || ''), blueprintProcedureFileOf(p)]
         for (var i = 0; i < entries.length; i++) {
-          if (entries[i] && entries[i].file === p.path) return false
+          if (entries[i] && files.indexOf(String(entries[i].file || '')) >= 0) return false
         }
         return true
       })
@@ -400,12 +410,24 @@ registerView({
     function openProcedureTarget(entry) {
       if (entry && entry.path && !entry.file) {
         // A blueprint procedure from `schema.procedures` has no model element in this
-        // export: open its document card inline instead of navigating to a missing unit.
-        inlineDetail = { kind: 'blueprint', entry: entry }
-        render()
-        return
+        // export: resolve the graph entry the exporter addressed for it, or keep the
+        // lightweight summary card when the export carries no graph at all.
+        var stored = entries.find(function (candidate) {
+          return (
+            candidate &&
+            (String(candidate.file || '') === String(entry.path || '') ||
+              String(candidate.file || '') === blueprintProcedureFileOf(entry))
+          )
+        })
+        if (!stored) {
+          inlineDetail = { kind: 'blueprint', entry: entry }
+          render()
+          return
+        }
+        entry = stored
       }
-      var procEl = procedureElementOf(entry) || {
+      var existing = procedureElementOf(entry)
+      var procEl = existing || {
         id: 'procedure@' + (entry.file || 'proc'),
         slug: (entry.file || 'proc').replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
         name: procDisplayName(entry),
@@ -415,6 +437,7 @@ registerView({
       }
       var stepper = getStepper()
       if (
+        existing &&
         stepper &&
         typeof stepper.navigateToElementInConsole === 'function' &&
         stepper.navigateToElementInConsole(doc, model, procEl)
@@ -426,7 +449,8 @@ registerView({
     }
 
     function openRunTarget(entry, run, stepSlug) {
-      var runEl = runElementOf(run) || {
+      var existingRun = runElementOf(run)
+      var runEl = existingRun || {
         id: String(run.id) + '@' + String(run.id),
         slug: String(run.id),
         name: String(run.id),
@@ -437,6 +461,7 @@ registerView({
       }
       var stepper = getStepper()
       if (
+        existingRun &&
         stepper &&
         typeof stepper.navigateToElementInConsole === 'function' &&
         stepper.navigateToElementInConsole(
@@ -511,7 +536,7 @@ registerView({
     function renderBlueprintProcedureDetail(detail) {
       var bp = detail.entry
       var bar = makeEl('div', 'ptv-stage-bar')
-      var backBtn = makeEl('button', 'ptv-back-btn', '? All procedures')
+      var backBtn = makeEl('button', 'ptv-back-btn', '\u2190 All procedures')
       backBtn.type = 'button'
       backBtn.setAttribute('data-def-back', '')
       backBtn.addEventListener('click', function () {

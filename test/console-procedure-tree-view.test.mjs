@@ -319,6 +319,69 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     )
   })
 
+  it('opens the canonical Procedure sheet for a blueprint procedure with no Procedure element', () => {
+    const PLAN = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Plan an Episode"
+---
+
+# NN Procedure
+
+## NN Procedure: Plan an Episode
+slug:: plan-an-episode
+summary:: Turns an idea into a sealed scene draft.
+
+# NN Step
+
+### NN Step: State the idea
+slug:: state-the-idea
+step_type:: task
+executor:: human
+Write the idea.`
+    const BLUEPRINT_FILE = 'bluepriNNt:innovation/procedures/plan_an_episode_procedures_NN.md'
+    const plan = elementsFrom(PLAN, BLUEPRINT_FILE, 'plan')
+    const p = payload()
+    delete p.schema.procedures
+    p.schema.procedures = [
+      {
+        id: 'plan-an-episode',
+        name: 'Plan an Episode',
+        path: 'procedures/plan_an_episode_procedures_NN.md',
+        def: {
+          scope: 'bluepriNNt:innovation',
+          doc: 'procedures/plan_an_episode_procedures_NN.md',
+          slots: [],
+        },
+        status: 'selected',
+        slots: [],
+      },
+    ]
+    p.model.procedureGraphs.push({
+      file: BLUEPRINT_FILE,
+      title: 'Plan an Episode',
+      graph: core.procedureGraph(plan.parsed),
+      slots: [],
+      runs: [],
+      origin: { kind: 'blueprint', blueprint: 'innovation' },
+    })
+    // The real console accepts a Navigator jump, but this procedure has no
+    // Procedure element in model.elements: opening it must render the sheet
+    // inline instead of landing on "Element not found in this model".
+    dom.window.nnConsole.openInNavigator = () => true
+    mountView(p)
+    container.querySelector('[data-proc-file="' + BLUEPRINT_FILE + '"]').click()
+    const sheet = container.querySelector('.ptv-outer-sheet-card')
+    assert.ok(sheet, 'renders the Procedure sheet inline')
+    assert.match(container.textContent, /Plan an Episode/)
+    assert.match(container.textContent, /State the idea/)
+    assert.ok(container.querySelector('[data-ptv-run]'), 'offers the Run action')
+    assert.doesNotMatch(container.textContent, /Run a procedure with the agent/)
+  })
+
   it('opens a Procedure sheet with Flow, Runs (N), Overview sections and a right-aligned Generic info icon', () => {
     openFirstProcedure(payload({ runs: [AT_REVIEW] }))
     const outerCard = container.querySelector('.ptv-outer-sheet-card')
