@@ -79,6 +79,31 @@ slug:: draft-doc
 verify:: file:draft.md
 `
 
+const SPINE = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-8-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Spine"
+---
+
+# NN Procedure
+
+## NN Procedure: Spine
+
+### NN Step: Later
+slug:: later
+step_type:: task
+executor:: agent
+
+### NN Step: First
+slug:: first
+step_type:: task
+executor:: agent
+next:: @later
+`
+
 const graphOf = (text) => core.procedureGraph(core.parseKnowledge(text))
 
 /** Payload elements of the review model, as the exporter flattens them (modelFile + slug). */
@@ -226,12 +251,39 @@ describe('procedure stepper', () => {
       'current',
       'off_path',
     ])
+    const meta = container.querySelector('.ptv-sheet-meta').textContent
+    assert.match(meta, /Step 3 of 4 · Publish/)
+    assert.match(meta, /2 done · 1 in progress · 0 remaining/)
     row('review').click()
     assert.match(container.querySelector('.ptv-facts').textContent, /Outcome.*Approve/)
     const artifact = container.querySelector('.ptv-run-artifacts [data-proc-artifact]')
     assert.ok(artifact, 'the artifact has a chip')
     assert.match(artifact.textContent, /Draft Doc/)
     assert.match(artifact.querySelector('.proc-artifact-state').textContent, /validated/)
+  })
+
+  it('follows the spine order and counts step X of Y with done, in progress and remaining', () => {
+    mountOnRun(
+      payload({
+        text: SPINE,
+        runs: [
+          (g) =>
+            runOf('r1', g, [
+              { kind: 'started', actor: 'ana' },
+              { kind: 'step_started', step: 'first', attempt: 1 },
+            ]),
+        ],
+      }),
+    )
+    const meta = container.querySelector('.ptv-sheet-meta').textContent
+    assert.match(meta, /Step 1 of 2 · First/)
+    assert.match(meta, /0 done · 1 in progress · 1 remaining/)
+    assert.doesNotMatch(container.textContent, /walked/)
+    assert.deepEqual(
+      [...container.querySelectorAll('.ptv-row')].map((r) => r.getAttribute('data-step')),
+      ['first', 'later'],
+      'the step list follows the spine, not document order',
+    )
   })
 
   it('shows the drift of a run pinned to another definition revision', () => {

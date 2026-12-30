@@ -544,6 +544,25 @@ describe('procedure spine view', () => {
     })
   })
 
+  describe('run progress (procedure UX)', () => {
+    it('says step X of Y with the step name and done, current and remaining counts', () => {
+      mountRun(TRIAGE)
+      const meta = container.querySelector('.ptv-sheet-meta').textContent
+      assert.match(meta, /Step 2 of 5 · Fast/)
+      assert.match(meta, /1 done · 1 in progress · 1 remaining/)
+      const rows = [...container.querySelectorAll('.ptv-row')]
+      assert.deepEqual(
+        rows.map((r) => r.getAttribute('data-step')),
+        ['triage', 'fast', 'slow', 'check', 'merge'],
+        'the step list follows the spine',
+      )
+      assert.equal(
+        container.querySelector('.ptv-row[data-step="fast"]').getAttribute('data-status'),
+        'current',
+      )
+    })
+  })
+
   describe('legend (procedure UX)', () => {
     it('explains the actor icons and the decision diamond once, above the diagram', () => {
       mountDefinition(TRIAGE)

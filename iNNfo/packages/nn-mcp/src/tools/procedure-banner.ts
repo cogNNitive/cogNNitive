@@ -11,22 +11,38 @@ import type { ProcedureGraph, RunState } from '@cognnitive/nn-core'
 const CLOSED_STATUSES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
 
 /**
- * The order the console's procedure spine lists the steps in: a depth-first walk from the
- * start step along `next`, then the steps the walk never reached, in document order. It is the
- * same walk as `spineOrderOf` in `render-procedure-stepper.js`, so `step n/total` matches what
- * the person reads in the console.
+ * The order the console's procedure spine lists the steps in: a topological order of the
+ * steps the start reaches, so every forward edge points down, then the steps the walk never
+ * reached in document order. It is the same algorithm as `spineOrderOf` in
+ * `render-procedure-stepper.js`, so `step n/total` matches what the person reads in the console.
  */
 export function spineOrder(graph: Pick<ProcedureGraph, 'steps' | 'start'>): string[] {
+  const steps = graph.steps
+  const back = new Set<string>()
+  const state: Record<string, 'open' | 'done'> = {}
+  const visit = (slug: string): void => {
+    state[slug] = 'open'
+    for (const target of steps[slug]?.next ?? []) {
+      if (!steps[target]) continue
+      if (state[target] === 'open') back.add(`${slug}>${target}`)
+      else if (state[target] === undefined) visit(target)
+    }
+    state[slug] = 'done'
+  }
+  for (const slug of Object.keys(steps)) if (state[slug] === undefined) visit(slug)
   const seen = new Set<string>()
-  const out: string[] = []
-  const walk = (slug: string | null): void => {
-    if (!slug || seen.has(slug) || !graph.steps[slug]) return
+  const post: string[] = []
+  const walk = (slug: string | null | undefined): void => {
+    if (!slug || seen.has(slug) || !steps[slug]) return
     seen.add(slug)
-    out.push(slug)
-    for (const target of graph.steps[slug]!.next) walk(target)
+    for (const target of [...(steps[slug]!.next ?? [])].reverse()) {
+      if (!back.has(`${slug}>${target}`)) walk(target)
+    }
+    post.push(slug)
   }
   walk(graph.start)
-  for (const slug of Object.keys(graph.steps)) if (!seen.has(slug)) out.push(slug)
+  const out = post.reverse()
+  for (const slug of Object.keys(steps)) if (!seen.has(slug)) out.push(slug)
   return out
 }
 
