@@ -1,4 +1,4 @@
-/***** Procedures View: Top tabs (Definition / Runs / Pending) + Generic tables *****/
+/***** Procedures View: top tabs (Definitions / Runs / Pending) + generic tables *****/
 .nn-procedure-tree-view {
   --ptv-row: 44px;
   --ptv-rail: 168px;
@@ -13,7 +13,7 @@
   gap: 14px;
 }
 
-/* ---------- Top horizontal tabs (Definition / Runs / Pending) ---------- */
+/* ---------- Top horizontal tabs (Definitions / Runs / Pending) ---------- */
 .nn-procedure-tree-view .nn-tab.has-pending .nn-tab-count {
   color: #fff;
   background: var(--nn-concept-7, #f97316);
@@ -105,14 +105,40 @@
 
 .nn-procedure-tree-view .ptv-exec-table-host {
   min-width: 0;
-  overflow-x: auto;
 }
 
-.nn-procedure-tree-view .ptv-pending-inbox {
+.nn-procedure-tree-view .ptv-modes {
+  align-self: flex-start;
+}
+
+.nn-procedure-tree-view .ptv-pending-list {
+  list-style: none;
   margin: 0;
+  padding: 0;
 }
 
-/* Blueprint procedure opened from the unified Definition table. */
+.nn-procedure-tree-view .ptv-pending-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nn-procedure-tree-view .ptv-pending-item .nn-nav-row {
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+}
+
+.nn-procedure-tree-view .ptv-pending-item .nn-ku-wrap {
+  flex: none;
+  max-width: 100%;
+}
+
+.nn-procedure-tree-view .ptv-pending-item .nn-nav-row-meta {
+  flex: 1 1 220px;
+}
+
+/* Blueprint procedure opened from Definitions. */
 .nn-procedure-tree-view .ptv-blueprint-detail {
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: var(--nn-radius, 8px);
@@ -147,7 +173,7 @@
 }
 
 
-/* ---------- Home: Graph and Tree tabs (procedure call hierarchy) ---------- */
+/* ---------- Tree and Graph (procedure call hierarchy) ---------- */
 .nn-procedure-tree-view .ptv-home-section {
   min-width: 0;
 }

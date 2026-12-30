@@ -23862,6 +23862,14 @@ if (typeof window !== 'undefined') {
     var actionLabel = options && options.actionLabel ? String(options.actionLabel) : 'Open'
     var actionClass = options && options.actionClass ? String(options.actionClass) : ''
     var actionAttributes = options && options.actionAttributes
+    // Opens the row from its name, without the Open button column.
+    var onName = options && typeof options.onName === 'function' ? options.onName : null
+    var openFromName = onPick || onName
+    // `plain` rows are a view's own facts, not element fields: plain headers and text,
+    // and no mirrored scrollbar. `columns` names and sizes them, `renderCell` replaces one.
+    var plain = !!(options && options.plain)
+    var columnSpecs = (options && options.columns) || {}
+    var renderCell = options && options.renderCell
     var selectedId = options && options.selectedId != null ? String(options.selectedId) : null
     var hierarchyDeclaration = options && options.hierarchy && typeof options.hierarchy === 'object' ? options.hierarchy : null
     var hierarchy = hierarchyDeclaration
@@ -23901,9 +23909,14 @@ if (typeof window !== 'undefined') {
     })
     if (mixedConcepts) columns.push({ key: 'concept', label: 'Concept' })
     fieldCols.forEach(function (k) {
-      columns.push({ key: k, label: k })
+      columns.push({ key: k, label: (columnSpecs[k] && columnSpecs[k].label) || k })
     })
-    columns.push({ key: 'tags', label: 'Tags' })
+    var tagged =
+      !plain ||
+      projected.some(function (e) {
+        return getElementEffectiveTags(e).length
+      })
+    if (tagged) columns.push({ key: 'tags', label: 'Tags' })
 
     var schemaFields = schema && Array.isArray(schema.fields) ? schema.fields : []
     function fieldDefOf(name) {
@@ -23928,7 +23941,7 @@ if (typeof window !== 'undefined') {
       if (col.key === 'name') return 240
       if (col.key === 'concept') return 150
       if (col.key === 'tags') return 160
-      return 200
+      return (columnSpecs[col.key] && columnSpecs[col.key].width) || 200
     }
     columns.forEach(function (col) {
       var colEl = el('col')
@@ -24002,7 +24015,7 @@ if (typeof window !== 'undefined') {
       // Every header is a knowledge unit too: a `field` badge, like the cells below.
       // The plain label stays only as the no-kit / unblessable fallback.
       var headerBadge = null
-      if (UI && typeof UI.Ku === 'function') {
+      if (!plain && UI && typeof UI.Ku === 'function') {
         try {
           var declaredBy = fieldDef && fieldDef.declaredBy ? fieldDef.declaredBy : {}
           headerBadge = UI.Ku(
@@ -24175,11 +24188,23 @@ if (typeof window !== 'undefined') {
               { doc: doc },
             )
           : el('span', null, element.name || element.id || '')
-      if (onPick && elBadge) {
-        elBadge.style.cursor = 'pointer'
-        elBadge.addEventListener('click', function (ev) {
+      if (openFromName && elBadge) {
+        // The name pill itself: its details button beside it keeps its own click.
+        var pill = elBadge.querySelector('[data-nn-component="ku-unit"]') || elBadge
+        pill.style.cursor = 'pointer'
+        pill.setAttribute('tabindex', '0')
+        var named = typeof actionAttributes === 'function' && !onPick ? actionAttributes(element) : null
+        Object.keys(named || {}).forEach(function (key) {
+          if (named[key] != null) pill.setAttribute(key, String(named[key]))
+        })
+        pill.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault()
-          onPick(element)
+          openFromName(element)
+        })
+        pill.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return
+          ev.preventDefault()
+          openFromName(element)
         })
       }
       nameTd.appendChild(elBadge)
@@ -24236,7 +24261,10 @@ if (typeof window !== 'undefined') {
         }
         var val = displayCellText(rawVal)
         var td = el('td', 'nn-element-table-cell')
-        if (val && UI && typeof UI.Ku === 'function') {
+        var custom = renderCell ? renderCell(k, element) : null
+        if (custom) {
+          td.appendChild(custom)
+        } else if (val && !plain && UI && typeof UI.Ku === 'function') {
           td.appendChild(
             UI.Ku(
               'value',
@@ -24255,6 +24283,7 @@ if (typeof window !== 'undefined') {
         }
         if (val) td.setAttribute('title', val)
         td.addEventListener('dblclick', function () {
+          if (plain) return
           renderFieldDetailDialog(doc, {
             name: k,
             value: rawVal,
@@ -24287,7 +24316,7 @@ if (typeof window !== 'undefined') {
         tagsTd.appendChild(doc.createTextNode(tags))
       }
       if (tags) tagsTd.setAttribute('title', tags)
-      tr.appendChild(tagsTd)
+      if (tagged) tr.appendChild(tagsTd)
 
       if (hierarchy) rowRecords.set(element, tr)
 
@@ -24305,7 +24334,7 @@ if (typeof window !== 'undefined') {
     wrap.addEventListener('scroll', function () {
       if (topScroll.scrollLeft !== wrap.scrollLeft) topScroll.scrollLeft = wrap.scrollLeft
     })
-    content.appendChild(topScroll)
+    if (!plain) content.appendChild(topScroll)
     content.appendChild(wrap)
 
     chunked(
@@ -36113,6 +36142,7 @@ if (typeof window !== 'undefined') {
         baseSeq: fields.base_seq,
         outcome: fields.requested_outcome,
         value: fields.requested_value,
+        outputs: fields.requested_outputs,
         isDraft: true,
       })
     })
@@ -37780,7 +37810,7 @@ if (typeof window !== 'undefined') {
     var rail = makeNode(doc, 'div', 'ptv-rail')
     var list = makeNode(doc, 'div', 'ptv-list')
     var panel = makeNode(doc, 'div', 'ptv-panel')
-    body.style.gridTemplateColumns = SPINE_RAIL_W + 'px minmax(0,1fr) minmax(0,1fr)'
+    body.style.setProperty('--ptv-rail', SPINE_RAIL_W + 'px')
 
     var yOf = {}
     var rowOf = {}
@@ -38433,6 +38463,50 @@ if (typeof window !== 'undefined') {
     return labels[code] || code
   }
 
+  /** Who recorded a run or a step of it, from the unit, its history or the run; '' if unknown. */
+  function runActorOf(ctx) {
+    var unit = ctx.unitData || {}
+    var said = function (value) {
+      return value === undefined || value === null ? '' : String(value).trim()
+    }
+    var latest = function (list, key) {
+      for (var i = (Array.isArray(list) ? list.length : 0) - 1; i >= 0; i--) {
+        if (list[i] && said(list[i][key])) return said(list[i][key])
+      }
+      return ''
+    }
+    var run = (ctx.viewData && ctx.viewData.run) || {}
+    return (
+      said((unit.fields || {}).actor) ||
+      said(unit.actor) ||
+      latest(unit.history, 'author') ||
+      said(run.actor) ||
+      latest(run.events, 'actor')
+    )
+  }
+
+  /** The "Recorded by" row of a run sheet, or null when nobody is named. */
+  function runActorNode(ctx) {
+    var actor = runActorOf(ctx)
+    if (!actor) return null
+    var doc = ctx.doc || ctx.container.ownerDocument
+    var wrap = makeNode(doc, 'div', 'nn-run-actor')
+    wrap.setAttribute('data-nn-run-actor', '')
+    wrap.appendChild(makeNode(doc, 'span', 'nn-section-label nn-run-actor-label', 'Recorded by'))
+    var party = makeNode(doc, 'span', 'nn-change-party')
+    var api = (doc.defaultView && doc.defaultView.nnConsole) || GLOBAL.nnConsole
+    var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null
+    var name = actor
+    if (user && typeof api.renderAvatar === 'function') {
+      party.setAttribute('data-nn-user', String(user.username || ''))
+      party.appendChild(api.renderAvatar(doc, user, 16))
+      name = String(user.name || user.username || actor)
+    }
+    party.appendChild(makeNode(doc, 'span', 'nn-change-party-name', name))
+    wrap.appendChild(party)
+    return wrap
+  }
+
   /**
    * Custom sheet for `Procedure` (`procedures/assets/console-sheet-procedure-card.js`).
    * Main tab: Flow (spine diagram + step list + selected Step + Run).
@@ -38485,12 +38559,15 @@ if (typeof window !== 'undefined') {
           form.appendChild(label)
           inputs[slot.name] = input
         })
+        var refusal = makeNode(doc, 'p', 'proc-action-error')
+        refusal.setAttribute('role', 'alert')
+        form.appendChild(refusal)
         var submit = makeNode(doc, 'button', 'proc-start-submit', 'Start procedure')
         submit.type = 'button'
         submit.addEventListener('click', function () {
           var incomplete = missingSlots.some(function (slot) { return !inputs[slot.name].value.trim() })
           if (incomplete) {
-            noticeText = 'Fill in all required start values.'
+            refusal.textContent = 'Fill in all required start values.'
             return
           }
           missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
@@ -39463,6 +39540,23 @@ if (typeof window !== 'undefined') {
       saveTyped()
     }
 
+    /** Puts the deliverables a drafted request carried back into what the person typed. */
+    function restoreTyped(request) {
+      if (!request.outputs) return
+      var items
+      try {
+        items = JSON.parse(request.outputs)
+      } catch {
+        return
+      }
+      Object.keys(items).forEach(function (artifact) {
+        setOutputDraft(request.step, artifact, {
+          text: items[artifact].text || '',
+          name: items[artifact].name || '',
+        })
+      })
+    }
+
     function missingOutputsOf(state, step) {
       return pendingOutputsOf(state, step).filter(function (a) {
         var def = outputDefOf(a)
@@ -39694,7 +39788,9 @@ if (typeof window !== 'undefined') {
           undo.addEventListener('click', function () {
             // Remove both complete and paired start draft on this step if drafted together.
             draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
-              if (d.step === slug && d.draftId) store.remove(d.draftId)
+              if (d.step !== slug || !d.draftId) return
+              restoreTyped(d)
+              store.remove(d.draftId)
             })
             render()
           })
@@ -40520,7 +40616,9 @@ if (typeof window !== 'undefined') {
           clearBtn.type = 'button'
           clearBtn.addEventListener('click', function () {
             draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
-              if (d.draftId) store.remove(d.draftId)
+              if (!d.draftId) return
+              restoreTyped(d)
+              store.remove(d.draftId)
             })
             render()
           })
@@ -40879,6 +40977,7 @@ if (typeof window !== 'undefined') {
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
     mountRunSheet: mountRunSheet,
+    runActorNode: runActorNode,
     navigateToElementInConsole: navigateToElementInConsole,
     fillSlots: fillSlots,
     slotValuesOf: slotValuesOf,

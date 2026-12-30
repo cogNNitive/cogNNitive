@@ -361,7 +361,7 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
   it('opens Definition in the shared searchable, hierarchical Navigator table', () => {
     mountView(payload({ extraProcedure: true }))
     assert.equal(
-      container.querySelector('[data-proc-tab="definition"]').getAttribute('aria-selected'),
+      container.querySelector('[data-proc-tab="definitions"]').getAttribute('aria-selected'),
       'true',
     )
     const pendingTab = container.querySelector('[data-proc-tab="pending"]')
@@ -638,6 +638,21 @@ Write the idea.`
     const selected = () =>
       container.querySelector('[data-proc-tab][aria-selected="true"]').getAttribute('data-proc-tab')
     assert.equal(selected(), 'pending')
+    for (const [named, mode] of [
+      ['graph', 'graph'],
+      ['tree', 'tree'],
+      ['definition', 'table'],
+    ]) {
+      dom.reconfigure({ url: 'https://console.invalid/#procedure&tab=' + named })
+      dom.window.dispatchEvent(new dom.window.Event('nn:hashchange'))
+      assert.equal(
+        container
+          .querySelector('[data-proc-mode][aria-selected="true"]')
+          .getAttribute('data-proc-mode'),
+        mode,
+        'the address tab=' + named + ' still lands',
+      )
+    }
     dom.reconfigure({ url: 'https://console.invalid/#procedure&tab=runs' })
     dom.window.dispatchEvent(new dom.window.Event('nn:hashchange'))
     assert.equal(selected(), 'runs')
@@ -646,12 +661,15 @@ Write the idea.`
   it('opens Pending tab when a turn waits on the user, jumps straight to the Execution sheet, and answers a decision', () => {
     mountView(payload({ runs: [AT_REVIEW] }))
     // No floating Your Turn banner over Definition
-    assert.equal(container.querySelector('.proc-inbox'), null)
+    assert.equal(container.querySelector('[data-proc-inbox-item]'), null)
 
     const pendingTab = container.querySelector('[data-proc-tab="pending"]')
     assert.equal(pendingTab.disabled, false, 'Pending (1) is active')
     pendingTab.click()
-    const openTurn = container.querySelector('.proc-inbox-open')
+    const turn = container.querySelector('[data-proc-inbox-item]')
+    assert.ok(turn.querySelector('[data-nn-component="nav-row"] [data-nn-component="ku-unit"]'))
+    assert.equal(turn.querySelector('[data-nn-component="status-badge"]').textContent, 'Your turn')
+    const openTurn = turn.querySelector('.nn-nav-row-open')
     assert.ok(openTurn, 'Pending lists the waiting turn')
     openTurn.click()
 
@@ -737,7 +755,17 @@ Write the idea.`
       1,
       'only the matching procedure stays',
     )
-    assert.ok(container.querySelector('[data-proc-file="' + FILE_2 + '"]'))
+    const shown = () =>
+      [...container.querySelectorAll('.ptv-stage [data-proc-file]')].map((n) =>
+        n.getAttribute('data-proc-file'),
+      )
+    for (const mode of ['tree', 'graph']) {
+      container.querySelector('[data-proc-mode="' + mode + '"]').click()
+      assert.deepEqual(shown(), [FILE_2], mode + ' shows the same matches')
+      const scoped = [...calls].reverse().find((c) => c.op === 'setScope')
+      assert.equal(scoped.patch.active, true, 'the filter bar stays in ' + mode)
+    }
+    container.querySelector('[data-proc-mode="table"]').click()
 
     // Switching to Runs tab scopes ScopeFilterBar to Procedure Run with promoted facets & lifecycle
     currentQuery = ''
@@ -858,7 +886,7 @@ Write the idea.`
     )
   })
 
-  it('opens Graph and Tree tabs left of Definition and navigates a call to the Navigator', () => {
+  it('shows definitions as Table, Tree or Graph and navigates a call to the Navigator', () => {
     const CALLER = `---
 level: 3
 parent_spec:
@@ -912,15 +940,35 @@ step_type:: task
     const tabIds = [...container.querySelectorAll('[data-proc-tab]')].map((t) =>
       t.getAttribute('data-proc-tab'),
     )
-    assert.deepEqual(tabIds, ['graph', 'tree', 'definition', 'runs', 'pending'])
+    assert.deepEqual(tabIds, ['definitions', 'runs', 'pending'])
     assert.deepEqual(
       [...container.querySelectorAll('.ptv-top-tabs .nn-tab-label')].map((s) => s.textContent),
-      ['Graph', 'Tree', 'Definition', 'Runs', 'Pending'],
+      ['Definitions', 'Runs', 'Pending'],
+    )
+    assert.deepEqual(
+      [...container.querySelectorAll('[data-proc-mode]')].map((t) => t.textContent),
+      ['Table', 'Tree', 'Graph'],
     )
     assert.equal(
-      container.querySelector('[data-proc-tab="definition"]').getAttribute('aria-selected'),
+      container.querySelector('[data-proc-mode="table"]').getAttribute('aria-selected'),
       'true',
-      'Definition stays the default tab',
+      'the table is the default representation',
+    )
+    const table = container.querySelector('.ptv-definition-browser table')
+    assert.equal(table.querySelector('.nn-element-table-open'), null, 'no Open button')
+    assert.deepEqual(
+      [...table.querySelectorAll('tbody [data-ku-kind]')].map((k) =>
+        k.getAttribute('data-ku-kind'),
+      ),
+      ['element', 'element', 'element'],
+      'only the procedures are knowledge units',
+    )
+    assert.equal(table.querySelector('thead [data-ku-kind]'), null, 'plain column headers')
+    assert.equal(container.querySelector('.nn-element-table-topscroll'), null, 'one scrollbar')
+    assert.equal(
+      table.querySelector('tbody [data-ku-kind="element"]').getAttribute('tabindex'),
+      '0',
+      'the name opens the row by keyboard too',
     )
 
     const definitionRows = [
@@ -943,9 +991,9 @@ step_type:: task
     )
 
     // Graph: one SVG node per procedure, an edge per call, clicks open the Navigator.
-    container.querySelector('[data-proc-tab="graph"]').click()
+    container.querySelector('[data-proc-mode="graph"]').click()
     const graphHost = container.querySelector('[data-proc-graph]')
-    assert.ok(graphHost, 'Graph tab renders a graph host')
+    assert.ok(graphHost, 'the Graph representation renders a graph host')
     assert.equal(graphHost.querySelectorAll('svg .nn-graph-node').length, 3)
     const callerNode = [...graphHost.querySelectorAll('.nn-graph-node')].find(
       (n) => n.getAttribute('data-proc-file') === CALLER_FILE,
@@ -964,9 +1012,9 @@ step_type:: task
 
     // Tree: roots and calls nested under them, clicks open the Navigator too.
     opened.length = 0
-    container.querySelector('[data-proc-tab="tree"]').click()
+    container.querySelector('[data-proc-mode="tree"]').click()
     const treeHost = container.querySelector('[data-proc-tree]')
-    assert.ok(treeHost, 'Tree tab renders a tree host')
+    assert.ok(treeHost, 'the Tree representation renders a tree host')
     const callRow = treeHost.querySelector('[data-proc-call="review-procedure"]')
     assert.ok(callRow, 'the call appears nested in the tree')
     assert.equal(
@@ -1024,7 +1072,7 @@ call:: shipper/review-procedure
     })
 
     mountView(base)
-    container.querySelector('[data-proc-tab="tree"]').click()
+    container.querySelector('[data-proc-mode="tree"]').click()
     const callRow = container.querySelector(
       '[data-proc-tree] [data-proc-call="shipper/review-procedure"]',
     )

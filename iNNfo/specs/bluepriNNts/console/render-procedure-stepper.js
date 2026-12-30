@@ -223,6 +223,7 @@
         baseSeq: fields.base_seq,
         outcome: fields.requested_outcome,
         value: fields.requested_value,
+        outputs: fields.requested_outputs,
         isDraft: true,
       })
     })
@@ -1890,7 +1891,7 @@
     var rail = makeNode(doc, 'div', 'ptv-rail')
     var list = makeNode(doc, 'div', 'ptv-list')
     var panel = makeNode(doc, 'div', 'ptv-panel')
-    body.style.gridTemplateColumns = SPINE_RAIL_W + 'px minmax(0,1fr) minmax(0,1fr)'
+    body.style.setProperty('--ptv-rail', SPINE_RAIL_W + 'px')
 
     var yOf = {}
     var rowOf = {}
@@ -2543,6 +2544,50 @@
     return labels[code] || code
   }
 
+  /** Who recorded a run or a step of it, from the unit, its history or the run; '' if unknown. */
+  function runActorOf(ctx) {
+    var unit = ctx.unitData || {}
+    var said = function (value) {
+      return value === undefined || value === null ? '' : String(value).trim()
+    }
+    var latest = function (list, key) {
+      for (var i = (Array.isArray(list) ? list.length : 0) - 1; i >= 0; i--) {
+        if (list[i] && said(list[i][key])) return said(list[i][key])
+      }
+      return ''
+    }
+    var run = (ctx.viewData && ctx.viewData.run) || {}
+    return (
+      said((unit.fields || {}).actor) ||
+      said(unit.actor) ||
+      latest(unit.history, 'author') ||
+      said(run.actor) ||
+      latest(run.events, 'actor')
+    )
+  }
+
+  /** The "Recorded by" row of a run sheet, or null when nobody is named. */
+  function runActorNode(ctx) {
+    var actor = runActorOf(ctx)
+    if (!actor) return null
+    var doc = ctx.doc || ctx.container.ownerDocument
+    var wrap = makeNode(doc, 'div', 'nn-run-actor')
+    wrap.setAttribute('data-nn-run-actor', '')
+    wrap.appendChild(makeNode(doc, 'span', 'nn-section-label nn-run-actor-label', 'Recorded by'))
+    var party = makeNode(doc, 'span', 'nn-change-party')
+    var api = (doc.defaultView && doc.defaultView.nnConsole) || GLOBAL.nnConsole
+    var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null
+    var name = actor
+    if (user && typeof api.renderAvatar === 'function') {
+      party.setAttribute('data-nn-user', String(user.username || ''))
+      party.appendChild(api.renderAvatar(doc, user, 16))
+      name = String(user.name || user.username || actor)
+    }
+    party.appendChild(makeNode(doc, 'span', 'nn-change-party-name', name))
+    wrap.appendChild(party)
+    return wrap
+  }
+
   /**
    * Custom sheet for `Procedure` (`procedures/assets/console-sheet-procedure-card.js`).
    * Main tab: Flow (spine diagram + step list + selected Step + Run).
@@ -2595,12 +2640,15 @@
           form.appendChild(label)
           inputs[slot.name] = input
         })
+        var refusal = makeNode(doc, 'p', 'proc-action-error')
+        refusal.setAttribute('role', 'alert')
+        form.appendChild(refusal)
         var submit = makeNode(doc, 'button', 'proc-start-submit', 'Start procedure')
         submit.type = 'button'
         submit.addEventListener('click', function () {
           var incomplete = missingSlots.some(function (slot) { return !inputs[slot.name].value.trim() })
           if (incomplete) {
-            noticeText = 'Fill in all required start values.'
+            refusal.textContent = 'Fill in all required start values.'
             return
           }
           missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
@@ -3573,6 +3621,23 @@
       saveTyped()
     }
 
+    /** Puts the deliverables a drafted request carried back into what the person typed. */
+    function restoreTyped(request) {
+      if (!request.outputs) return
+      var items
+      try {
+        items = JSON.parse(request.outputs)
+      } catch {
+        return
+      }
+      Object.keys(items).forEach(function (artifact) {
+        setOutputDraft(request.step, artifact, {
+          text: items[artifact].text || '',
+          name: items[artifact].name || '',
+        })
+      })
+    }
+
     function missingOutputsOf(state, step) {
       return pendingOutputsOf(state, step).filter(function (a) {
         var def = outputDefOf(a)
@@ -3804,7 +3869,9 @@
           undo.addEventListener('click', function () {
             // Remove both complete and paired start draft on this step if drafted together.
             draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
-              if (d.step === slug && d.draftId) store.remove(d.draftId)
+              if (d.step !== slug || !d.draftId) return
+              restoreTyped(d)
+              store.remove(d.draftId)
             })
             render()
           })
@@ -4630,7 +4697,9 @@
           clearBtn.type = 'button'
           clearBtn.addEventListener('click', function () {
             draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
-              if (d.draftId) store.remove(d.draftId)
+              if (!d.draftId) return
+              restoreTyped(d)
+              store.remove(d.draftId)
             })
             render()
           })
@@ -4989,6 +5058,7 @@
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
     mountRunSheet: mountRunSheet,
+    runActorNode: runActorNode,
     navigateToElementInConsole: navigateToElementInConsole,
     fillSlots: fillSlots,
     slotValuesOf: slotValuesOf,

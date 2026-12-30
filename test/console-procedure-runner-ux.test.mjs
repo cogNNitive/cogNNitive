@@ -541,6 +541,11 @@ describe('procedure runner UX (standalone console)', () => {
     )
     click(dialog.querySelector('.proc-start-submit'))
     assert.equal(spy.drafts.length, 0, 'a required slot left empty refuses the request')
+    assert.match(
+      dialog.querySelector('[role="alert"]').textContent,
+      /Fill in all required start values/,
+      'the refusal is said in the dialog',
+    )
     dialog.querySelector('input[name="batch"]').value = 'b2'
     click(dialog.querySelector('.proc-start-submit'))
     const start = spy.drafts.find((d) => d.kind === 'run_start')
@@ -737,8 +742,8 @@ describe('procedure runner UX (standalone console)', () => {
       click(row('write-sop'))
       click(container.querySelector('[data-proc-undo]'))
       assert.equal(spy.drafts.length, 0, 'undo removes the request and its deliverable')
-      assert.equal(editorOf('sop').value, '', 'recording the answer cleared what was typed')
-      typeInto(editorOf('sop'), '# SOP\nStep one.')
+      assert.equal(editorOf('sop').value, '# SOP\nStep one.', 'what was typed comes back')
+      assert.equal(container.querySelector('[data-proc-output-name="sop"]').value, 'sop-v1.md')
       typeInto(editorOf('notes'), 'a note')
       typeInto(container.querySelector('[data-proc-output-name="sop"]'), '')
       click(doneButton())

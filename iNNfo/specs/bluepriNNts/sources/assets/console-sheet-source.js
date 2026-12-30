@@ -28,16 +28,28 @@ registerSheet({
       if (content !== undefined) node.textContent = content
       return node
     }
-    function badge(value, extra) {
-      return el('span', 'nn-badge ' + (extra || ''), text(value))
-    }
     function grid(keys) {
-      var list = el('dl', 'nn-params-grid')
+      var list = el('dl', 'nn-scene-sheet-grid')
       keys.forEach(function (key) {
         list.appendChild(el('dt', 'nn-section-label', key))
-        var value = el('dd', 'nn-cascade-value', text(fields[key]))
-        if (/[/\\]|^https?:/.test(text(fields[key])) || text(fields[key]).length > 50) {
-          value.classList.add('nn-scene-sheet-token')
+        var value = el('dd', 'nn-cascade-value')
+        if (key === 'tags') {
+          var tags = Array.isArray(fields.tags) ? fields.tags : text(fields.tags).split(',')
+          value.appendChild(
+            ctx.ui.TagRow(
+              {
+                tags: tags.map(function (t) {
+                  return text(t).trim()
+                }),
+              },
+              { doc: doc },
+            ),
+          )
+        } else {
+          value.textContent = text(fields[key])
+          if (/[/\\]|^https?:/.test(text(fields[key]))) {
+            value.classList.add('nn-scene-sheet-token')
+          }
         }
         list.appendChild(value)
       })
@@ -48,21 +60,6 @@ registerSheet({
         return text(fields[key]).trim() !== ''
       })
     }
-
-    var head = el('div', 'nn-scene-sheet-headbar')
-    var titleGroup = el('div', 'nn-scene-title-group')
-    titleGroup.appendChild(el('span', 'nn-scene-title', text(unit.name || unit.slug)))
-    titleGroup.appendChild(
-      el(
-        'span',
-        'nn-scene-summary',
-        text(fields.summary).slice(0, 140) ||
-          text(fields.source_knowledge).slice(0, 110) ||
-          'No summary',
-      ),
-    )
-    head.appendChild(titleGroup)
-    root.appendChild(head)
 
     var sourcePanel = el('section', 'nn-scene-panel')
     var sourceKeys = nonEmpty(['source_knowledge', 'summary', 'tags'])
@@ -82,7 +79,6 @@ registerSheet({
     }
 
     root.appendChild(sourcePanel)
-    if (text(unit.location)) root.appendChild(el('p', 'nn-source-from', text(unit.location)))
     return { onShow: function () {} }
   },
 })

@@ -10428,6 +10428,10 @@ button.proc-artifact-link {
   gap: 8px;
 }
 @media (max-width: 720px) {
+  /* One column on a phone: the spine drawing gives way to the named step list. */
+  .ptv-body { grid-template-columns: minmax(0, 1fr); }
+  .ptv-rail { display: none; }
+  .ptv-list { border-right: 0; border-bottom: 1px solid var(--nn-border, #e5e5e5); }
   .ptv-overview-io { grid-template-columns: 1fr; }
   .ptv-overview-io-arrow { transform: rotate(90deg); justify-self: center; }
 }
@@ -11351,71 +11355,6 @@ textarea {
   font-family: inherit;
 }
 
-.proc-inbox {
-  margin: 10px 0 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-.proc-inbox-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-.proc-inbox-title {
-  font-weight: 700;
-}
-.proc-inbox-count {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  background: var(--primary);
-  color: #ffffff;
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-.proc-inbox-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.proc-inbox-item + .proc-inbox-item {
-  border-top: 1px solid var(--border);
-}
-button.proc-inbox-open {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  padding: 10px 14px;
-  cursor: pointer;
-}
-button.proc-inbox-open:hover {
-  background: var(--surface-2);
-}
-.proc-inbox-item.active button.proc-inbox-open {
-  box-shadow: inset 3px 0 0 var(--primary);
-}
-.proc-inbox-step {
-  font-weight: 700;
-}
-.proc-inbox-run {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-.proc-inbox-question {
-  font-size: var(--nn-text-small);
-}
 
 /* ── Navigator: the concepts and fields of a level, one row each ──── */
 .nn-explorer-rows {

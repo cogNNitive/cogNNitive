@@ -149,7 +149,12 @@ async function openConsoleElsewhere(consolePath) {
           'the Pending tab',
         ),
       )
-      click(await until(() => document.querySelector('.proc-inbox-open'), 'the Your turn entry'))
+      click(
+        await until(
+          () => document.querySelector('[data-proc-inbox-item] .nn-nav-row-open'),
+          'the Your turn entry',
+        ),
+      )
       await until(() => document.querySelector('.exec-step-card'), 'the step card')
     },
     /** The legacy name prompt is retired; the reviewer field is in the shared dialog. */
