@@ -79,7 +79,7 @@
   // Widths the user dragged, per model and column; a remount (sort, filter) reads them back.
   var elementTableColWidths = {}
   var TABLE_MIN_COL_WIDTH = 48
-  var TABLE_ACTION_COL_WIDTH = 72
+  var TABLE_ACTION_COL_WIDTH = 88
 
   function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId, options) {
     var target =

@@ -866,17 +866,21 @@
         var used = list.filter(function (el) {
           return el && String(el.concept || '') === String(desc.label || '')
         }).length
-        if (used) facts['Used by'] = used + (used === 1 ? ' element' : ' elements')
+        if (used) facts['Used by'] = plural(used, 'element')
       } else if (kind === 'field') {
         var withField = list.filter(function (el) {
           return el && el.fields && el.fields[desc.label] != null
         }).length
-        if (withField) facts['Used by'] = withField + (withField === 1 ? ' element' : ' elements')
+        if (withField) facts['Used by'] = plural(withField, 'element')
       } else if (kind === 'document') {
-        facts['Elements'] = String(list.length)
+        facts['Elements'] = String(
+          list.filter(function (el) {
+            return el && String(el.modelId || (meta && meta.modelId) || '') === desc.address
+          }).length,
+        )
       } else if (kind === 'domain') {
-        var models = meta && Array.isArray(meta.models) ? meta.models.length : 0
-        if (models > 1) facts['Models'] = String(models)
+        var documents = summaryModels(meta).length
+        if (documents > 1) facts['Documents'] = String(documents)
       } else if (kind === 'matrix') {
         var defs = schema && Array.isArray(schema.matrices) ? schema.matrices : []
         var mdef = defs.filter(function (m) {
@@ -889,6 +893,38 @@
         }
       }
       return facts
+    }
+
+    // The changes the payload records against a unit, as changesets ChangeHistory reads;
+    // null for a unit kind the ledger cannot address (a matrix, a source).
+    function unitChanges(desc) {
+      var label = String(desc.label || '')
+      var ledger = model && Array.isArray(model.changes) ? model.changes : []
+      if (desc.kind === 'domain') return ledger
+      if (desc.kind === 'document') {
+        return ledger.map(function (cs) {
+          return Object.assign({}, cs, {
+            changes: ((cs && cs.changes) || []).filter(function (c) {
+              return modelKey(String((c && c.target) || '').split('@')[0]) === modelKey(desc.address)
+            }),
+          })
+        })
+      }
+      if (desc.kind !== 'concept' && desc.kind !== 'section' && desc.kind !== 'field') return null
+      // A field address ends in `@concept:<slug>&<field>`; its label is the field name.
+      var conceptSlug = String(desc.address || '').split('@concept:')[1]
+      if (desc.kind === 'field') conceptSlug = String(conceptSlug || '').split('&')[0]
+      var entries = []
+      ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+        if (!e || !Array.isArray(e.history)) return
+        var wanted = conceptSlug || slugify(label)
+        if (slugify(e.concept) !== wanted) return
+        e.history.forEach(function (entry) {
+          var field = String((entry && (entry.field || String(entry.target || '').split('&')[1])) || '')
+          if (desc.kind !== 'field' || field === label) entries.push(entry)
+        })
+      })
+      return [{ changes: entries }]
     }
 
     // Ku actions are delegated once per document, never per component.
@@ -914,6 +950,8 @@
               ),
             })
             var panel = UI.KuInfoPanel(withFacts, {
+              changes: unitChanges(withFacts) || undefined,
+              historyOmitted: !!(meta && meta.changesOmitted),
               onReveal: function () {
                 revealUnit(descriptor)
               },

@@ -521,9 +521,7 @@
     })
   }
 
-  function drawEdgeLabel(doc, parent, edge, a, b) {
-    var mx = (a.x + b.x) / 2
-    var my = (a.y + b.y) / 2
+  function drawEdgeLabel(doc, parent, edge, mx, my) {
     var g = svgEl(doc, 'g', { class: 'nn-graph-edge-label' })
     var len = edge.label.length * 6 + 12
     g.appendChild(
@@ -638,6 +636,15 @@
     svg.style.height = '100%'
     svg.style.overflow = 'visible'
     var edgesG = svgEl(doc, 'g', { class: 'nn-graph-links' })
+    // Labels sit above the nodes, and the labels of edges between the same two nodes
+    // stack instead of covering each other.
+    var labelsG = svgEl(doc, 'g', { class: 'nn-graph-edge-labels' })
+    var labelled = {}
+    var labels = []
+    var halfHeight = {}
+    nodes.forEach(function (n) {
+      halfHeight[n.id] = n.height ? n.height / 2 : 20
+    })
     ;(Array.isArray(s.edges) ? s.edges : []).forEach(function (edge) {
       var a = pos[edge.source]
       var b = pos[edge.target]
@@ -669,7 +676,40 @@
         }),
       )
       edgesG.appendChild(arrowHead(doc, back, to, edge))
-      if (edge.label) drawEdgeLabel(doc, edgesG, edge, a, b)
+      if (edge.label) {
+        var pair = [edge.source, edge.target].sort().join('\u0000')
+        labelled[pair] = labelled[pair] || []
+        var item = { edge: edge, a: a, b: b, pair: pair, index: labelled[pair].length }
+        labelled[pair].push(item)
+        labels.push(item)
+      }
+    })
+    // A line may cross a third box: its label moves along the line to a free stretch.
+    var covered = function (x, y) {
+      return nodes.some(function (n) {
+        var p = pos[n.id]
+        return (
+          p && n.width && Math.abs(x - p.x) < n.width / 2 && Math.abs(y - p.y) < n.height / 2
+        )
+      })
+    }
+    labels.forEach(function (item) {
+      var at = function (t) {
+        return {
+          x: item.a.x + (item.b.x - item.a.x) * t,
+          y: item.a.y + (item.b.y - item.a.y) * t,
+        }
+      }
+      var spot =
+        [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
+          return !covered(p.x, p.y)
+        })[0] || at(0.5)
+      var x = spot.x
+      var y = spot.y
+      y += (item.index - (labelled[item.pair].length - 1) / 2) * 18
+      // A node pointing at itself: the label goes above it, not across its content.
+      if (item.edge.source === item.edge.target) y -= halfHeight[item.edge.source] + 9
+      drawEdgeLabel(doc, labelsG, item.edge, x, y)
     })
     svg.appendChild(edgesG)
 
@@ -698,6 +738,7 @@
       nodesG.appendChild(g)
     })
     svg.appendChild(nodesG)
+    svg.appendChild(labelsG)
     ;(Array.isArray(s.marks) ? s.marks : []).forEach(function (mark) {
       drawMark(doc, svg, mark)
     })

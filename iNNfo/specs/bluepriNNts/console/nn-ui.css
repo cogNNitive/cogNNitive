@@ -7975,7 +7975,7 @@ button.btn-primary:hover:not(:disabled) {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px 8px;
-  align-items: center;
+  align-items: start;
   margin: 0;
 }
 .nn-guide-field-dt,
@@ -8779,6 +8779,7 @@ select {
   gap: 2px;
   width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   white-space: nowrap;
   padding: 0 24px;
   margin: 0 0 12px;
@@ -14669,4 +14670,14 @@ button.proc-run.proc-run-table-open {
 }
 .proc-status-mark[data-status-tone='success'] {
   color: var(--success);
+}
+
+/* Form controls take the console font instead of the browser default. Family only, so
+   every control keeps the size its own rule gives it. */
+button,
+input,
+select,
+optgroup,
+textarea {
+  font-family: inherit;
 }

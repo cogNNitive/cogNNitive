@@ -155,7 +155,7 @@
     var count = counts && counts[name] != null ? counts[name] : null
     if (count != null) {
       head.appendChild(
-        el('span', 'nn-guide-meta', count + ' ' + (count === 1 ? 'element' : 'elements')),
+        el('span', 'nn-guide-meta', plural(count, 'element')),
       )
     }
     // Collapsible: the toggle lives in the head and survives re-renders because

@@ -82,6 +82,28 @@
     return null
   }
 
+  function plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many || one + 's')
+  }
+
+  // A model id as any record spells it: a ledger may name a document by its path.
+  function modelKey(id) {
+    return String(id || '')
+      .replace(/\\/g, '/')
+      .replace(/^(?:\.\/)?kNNowledge\//, '')
+      .replace(/(?:_NN)?\.md$/, '')
+  }
+
+  // How many elements each concept has, anywhere in the payload: the one count behind
+  // "this concept has no elements" and the schema's box headers.
+  function conceptElementCounts(elements) {
+    var counts = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
+    })
+    return counts
+  }
+
   function canonicalElementAddress(element, fallbackModelId) {
     if (!element) return ''
     if (element.canonicalUnit) return String(element.canonicalUnit)

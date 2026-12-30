@@ -735,7 +735,7 @@
           return {
             id: 'origin:' + o.id,
             name: o.alias || o.id,
-            sub: (o.files || []).length + ' files · ' + (o.state || 'adhoc'),
+            sub: plural((o.files || []).length, 'file') + ' · ' + (o.state || 'adhoc'),
           }
         }),
         sources: sourcesStage.map(function (f) {
@@ -1092,7 +1092,7 @@
       if (statPill) {
         statPill.textContent =
           state.mode === 'explorer'
-            ? String(inventory.length) + ' files'
+            ? plural(inventory.length, 'file')
             : String(FILES_PIPELINE_STAGES.length) + ' stages'
       }
     }

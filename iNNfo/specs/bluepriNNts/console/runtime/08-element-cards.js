@@ -199,6 +199,34 @@
     return def ? def.type || def.widget || '' : ''
   }
 
+  // The runtime side of UI.elementCardData: references, types, stewards, tags and address
+  // come from the console's own payload.
+  function elementCardData(element, ctx) {
+    var refs = ctx.refs || {}
+    var byId = UI.elementLookup(consoleElements.concat(ctx.elements || []))
+    var lookup = function (key) {
+      return isObject(refs[key]) ? refs[key] : byId(key)
+    }
+    return UI.elementCardData(element, {
+      lookup: lookup,
+      concept: function (target) {
+        return conceptMetaOf(ctx.concepts || [], target.concept)
+      },
+      fieldType: function (name) {
+        return fieldTypeOf(ctx.schema, element.concept, name)
+      },
+      declaredFields: ctx.declaredFields,
+      stewards: stewardsOf(element, consoleUsers, ctx.elements || consoleElements).map(
+        function (name) {
+          return userNamed(name)
+        },
+      ),
+      tags: getElementEffectiveTags(element),
+      path: canonicalElementAddress(element, ctx.modelId) || null,
+      incoming: ctx.incoming,
+    })
+  }
+
   // Shared empty state for the non-table explorer views (the table renders its own row).
   // When the filter names something this payload cannot answer at all (a field no element
   // declares, a target no element reaches) say so: that is not the same "nothing here" as
@@ -904,107 +932,15 @@
       },
     }
     var buildElementCard = function (element) {
-      var fields = []
-      if (isObject(element.fields)) {
-        Object.keys(element.fields).forEach(function (k) {
-          if (k === 'sources' || k === 'source') return
-          var val = element.fields[k]
-          var cleanKey =
-            typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
-          var target =
-            refs && isObject(refs[String(val)])
-              ? refs[String(val)]
-              : refs && isObject(refs[cleanKey])
-                ? refs[cleanKey]
-                : null
-          if (!target && Array.isArray(element.relations)) {
-            var relMatch = element.relations.find(function (r) {
-              return r && r.field === k && r.target
-            })
-            if (relMatch) {
-              target =
-                refs && isObject(refs[relMatch.target])
-                  ? refs[relMatch.target]
-                  : {
-                      id: relMatch.target,
-                      name: relMatch.targetLabel || cleanKey || relMatch.target,
-                    }
-            }
-          }
-          var targetCMeta =
-            target && target.concept ? conceptMetaOf(concepts, target.concept) : null
-          fields.push({
-            name: k,
-            value: val,
-            type: fieldTypeOf(schema, element.concept, k),
-            // Per-field citations drive the row's citation icon. The header still
-            // shows the `sources::` group even though that field is never a row.
-            citations:
-              element.citations && Array.isArray(element.citations[k])
-                ? element.citations[k]
-                : undefined,
-            ref: target
-              ? {
-                  id: target.id || String(val),
-                  label: target.name || cleanKey || String(val),
-                  concept: target.concept,
-                  color: targetCMeta && targetCMeta.color,
-                  hexColor: targetCMeta && targetCMeta.hexColor,
-                  slot: targetCMeta && targetCMeta.slot,
-                  index: targetCMeta && targetCMeta.index,
-                }
-              : undefined,
-          })
-        })
-      }
-
-      var cardStewards = stewardsOf(element, consoleUsers, elements)
-        .map(function (name) {
-          return userNamed(name)
-        })
-        .filter(Boolean)
-      if (cardStewards.length) {
-        fields.push({
-          name: 'Steward',
-          value: cardStewards
-            .map(function (u) {
-              return String(u.name || u.username || '')
-            })
-            .join(', '),
-          type: 'party',
-          party: { users: cardStewards },
-        })
-      }
-
       var card = UI.ElementCard(
-        {
-          id: element.id,
-          name: element.name || element.id || '',
-          conceptId: element.concept,
-          avatarData: element.avatarData,
-          description: element.description,
-          fields: fields,
-          citations:
-            element.citations && typeof element.citations === 'object'
-              ? element.citations
-              : undefined,
-          history:
-            Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          qud: {
-            id: element.id,
-            concept: element.concept,
-            hash: element.hash,
-            path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
-          },
-          path: canonicalElementAddress(element, modelId) || null,
-          tags: getElementEffectiveTags(element),
-          relations:
-            Array.isArray(element.relations) && element.relations.length ? element.relations : null,
-          incomingRelations:
-            incomingById && incomingById[element.id] && incomingById[element.id].length
-              ? incomingById[element.id]
-              : null,
-        },
+        elementCardData(element, {
+          refs: refs,
+          concepts: concepts,
+          schema: schema,
+          incoming: incomingById && incomingById[element.id],
+          modelId: modelId,
+          elements: elements,
+        }),
         {
           domId: 'el-' + String(element.id || ''),
           modelId: (element && element.modelId) || modelId || '',

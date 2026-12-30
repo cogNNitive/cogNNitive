@@ -601,19 +601,10 @@ registerView({
           payload: { schema: schema, model: model, meta: meta, viewData: viewData },
         })
         if (sheet) {
-          var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
           var card = ui.ElementCard(
-            {
-              id: el.id,
-              name: el.name,
-              conceptId: el.concept,
-              description: el.description,
-              fields: Object.keys(fields).map(function (k) {
-                return { name: k, value: fields[k] }
-              }),
-              relations: el.relations || [],
-              citations: el.citations,
-            },
+          ui.elementCardData(el, {
+            lookup: ui.elementLookup(model.elements),
+          }),
             { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, sheet: sheet },
           )
           card.classList.add('ptv-outer-sheet-card')

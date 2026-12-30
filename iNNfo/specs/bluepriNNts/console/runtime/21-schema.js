@@ -4,9 +4,9 @@
   // The same schema is also told in words below the chart, so it reads without it.
 
   var SCHEMA_BOX_WIDTH = 230
-  var SCHEMA_GAP_X = 100
+  var SCHEMA_GAP_X = 180
   var SCHEMA_GAP_Y = 110
-  var SCHEMA_MAX_COLS = 4
+  var SCHEMA_MAX_COLS = 3
   var SCHEMA_MAX_FIELDS = 8
   var SCHEMA_LINE = 17
   var SCHEMA_HEADER = 34
@@ -123,19 +123,12 @@
     var host = doc.getElementById('nn-tab-metamodel')
     if (!host) return
     host.innerHTML = ''
-    // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat; the
-    // diagram shows it once (graph nodes are keyed by name).
-    var conceptNames = metamodelConceptNames(schema, elements).filter(function (c, i, all) {
-      return all.indexOf(c) === i
-    })
+    var conceptNames = metamodelConceptNames(schema, elements)
     if (!conceptNames.length) {
       host.appendChild(el('p', 'empty-state', 'No concepts to map.'))
       return
     }
-    var counts = {}
-    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
-      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var counts = conceptElementCounts(elements)
     var fieldsOf = {}
     ;(schema && Array.isArray(schema.fields) ? schema.fields : []).forEach(function (f) {
       if (f && f.concept && f.name) (fieldsOf[f.concept] = fieldsOf[f.concept] || []).push(f)

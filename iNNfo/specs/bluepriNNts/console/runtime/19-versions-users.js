@@ -101,7 +101,7 @@
       )
       var how = el('ul', 'nn-users-how')
       ;[
-        'Add a document of the users bluepriNNt to this domaiNN (kNNNowledge/users_NN.md) with one User element per person.',
+        'Add a document of the users bluepriNNt to this domaiNN (kNNowledge/users_NN.md) with one User element per person.',
         'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
         'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
         'Export the console again to see the users here and pick one in the top bar.',
@@ -124,7 +124,7 @@
       return
     }
     root.appendChild(
-      el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.'),
+      el('p', 'nn-users-hint', plural(users.length, 'user') + ' in this domaiNN.'),
     )
     var listedUsers = {}
     users.forEach(function (user) {

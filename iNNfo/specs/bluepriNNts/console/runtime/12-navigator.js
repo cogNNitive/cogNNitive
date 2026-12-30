@@ -801,8 +801,8 @@
             ' structure & records · ' +
             String(elements.length) +
             ' knowledge units' +
-            (hasFiles ? ' · ' + String(filesPayload.inventory.length) + ' files' : '') +
-            (hasMatrices ? ' · ' + String(matrices.length) + ' matrices' : ''),
+            (hasFiles ? ' · ' + plural(filesPayload.inventory.length, 'file') : '') +
+            (hasMatrices ? ' · ' + plural(matrices.length, 'matrix', 'matrices') : ''),
         ),
       )
       var actions = el('div', 'nn-explorer-onboarding-actions')
@@ -1010,8 +1010,7 @@
           var li = el('li', 'nn-navigator-tree-item')
           var detail =
             (m.storage && m.storage.concept ? m.storage.concept + ' · ' : '') +
-            String(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length) +
-            ' elements'
+            plural(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length, 'element')
           var row = navRow(
             'document',
             m.title || m.id,
@@ -1070,7 +1069,7 @@
               if (open) shown = shown.concat(hiddenRows)
             }
           }
-          head.appendChild(el('span', 'nn-navigator-group-count', String(shown.length)))
+          head.appendChild(el('span', 'nn-navigator-group-count', shown.length + (shown.length < members.length ? ' of ' + members.length : '')))
           section.appendChild(head)
           var ul = el('ul', 'nn-navigator-tree')
           shown.forEach(function (m) {
@@ -1406,19 +1405,9 @@
         bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
         return
       }
-      var fields = Object.keys(item.fields || {}).map(function (key) {
-        return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) }
-      })
       var itemConceptDef = (schema.concepts || []).find(function (c) {
         return c.name === item.concept
       })
-      ;(itemConceptDef && Array.isArray(itemConceptDef.fields) ? itemConceptDef.fields : []).forEach(
-        function (def) {
-          if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
-          if (Object.prototype.hasOwnProperty.call(item.fields || {}, def.name)) return
-          fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
-        },
-      )
       var sheetOpts = current.step
         ? {
             payload: {
@@ -1431,18 +1420,14 @@
         : undefined
       var cardActions = buildCardActions()
       var card = UI.ElementCard(
-        {
-          id: item.id,
-          name: item.name,
-          conceptId: item.concept,
-          description: item.description,
-          fields: fields,
-          relations: item.relations || [],
-          incomingRelations: incoming[item.id] || [],
-          citations: item.citations,
-          tags: getElementEffectiveTags(item),
-          path: canonicalElementAddress(item, chosen.id) || null,
-        },
+        elementCardData(item, {
+          refs: refs,
+          concepts: schema.concepts,
+          schema: schema,
+          incoming: incoming[item.id],
+          modelId: chosen.id,
+          declaredFields: itemConceptDef && itemConceptDef.fields,
+        }),
         {
           doc: doc,
           domId: 'el-' + String(item.id || ''),

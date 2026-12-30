@@ -4238,7 +4238,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
     // ElementMini (collection item): accent stripe + small thumb + name + optional meta. No fields.
     '.nn-mini{display:flex;align-items:center;gap:.5em;background:var(--nn-surface);border:1px solid var(--nn-border);border-left:1px solid var(--nn-border);border-radius:8px;padding:.32em .55em .32em .45em;min-width:0;max-width:100%;text-align:left}',
-    'button.nn-mini,a.nn-mini{font:inherit;color:inherit;cursor:pointer;text-decoration:none}',
+    '.nn-mini{position:relative}',
+    '.nn-mini-open{position:absolute;inset:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}',
+    '.nn-mini-open:focus-visible{outline:2px solid var(--nn-focus)}',
+    '.nn-mini .nn-ku-wrap{z-index:1}',
     '.nn-mini:hover{border-color:var(--nn-mini-accent,var(--nn-focus))}',
     '.nn-mini-thumb{width:20px;height:20px;border-radius:5px;flex:0 0 auto}',
     '.nn-mini-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}',
@@ -5696,8 +5699,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   function ElementMini(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.ElementMini: data required')
     var doc = resolveDoc(opts)
-    var tag = opts && opts.href ? 'a' : opts && opts.onSelect ? 'button' : 'div'
-    var mini = makeEl(doc, tag, 'nn-mini')
+    var mini = makeEl(doc, 'div', 'nn-mini')
     mini.setAttribute('data-nn-component', 'element-mini')
     mini.setAttribute('data-element-id', String(data.id == null ? '' : data.id))
     if (data.conceptId) mini.setAttribute('data-concept-id', String(data.conceptId))
@@ -5709,11 +5711,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     mini.setAttribute('data-concept-slot', String(slot))
     mini.style.setProperty('--nn-mini-accent', 'var(--nn-concept-' + slot + ')')
     if (opts && opts.domId) mini.setAttribute('id', String(opts.domId))
-    if (tag === 'a' && opts && opts.href) mini.setAttribute('href', String(opts.href))
-    if (tag === 'button') {
-      mini.setAttribute('type', 'button')
-      mini.addEventListener('click', function () {
-        if (opts && opts.onSelect) opts.onSelect(data)
+    // The primary target covers the card as a sibling of the unit badges, which are
+    // buttons themselves and may not sit inside another button or link.
+    var open = null
+    if (opts && (opts.href || opts.onSelect)) {
+      open = makeEl(doc, opts.href ? 'a' : 'button', 'nn-mini-open')
+      if (opts.href) open.setAttribute('href', String(opts.href))
+      else open.setAttribute('type', 'button')
+      open.setAttribute('aria-label', 'Open ' + String(data.name || data.id))
+      mini.appendChild(open)
+    }
+    if (opts && opts.onSelect) {
+      mini.addEventListener('click', function (ev) {
+        var t = ev && ev.target
+        if (t && t.closest && t.closest('.nn-ku-wrap')) return
+        opts.onSelect(data)
       })
     }
     var iconName = resolveConceptIconName(data.conceptId, conceptOpts)
@@ -5765,9 +5777,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         content: previewOpts.content,
         openDelay: previewOpts.openDelay,
       })
-      // Info affordance for touch/keyboard. Only on a non-interactive container:
-      // nesting a button inside a link/button is invalid.
-      if (previewOpts.affordance !== false && tag === 'div') {
+      // Info affordance for touch/keyboard, on a card with no primary target of its own.
+      if (previewOpts.affordance !== false && !open) {
         var info = makeEl(doc, 'button', 'nn-mini-info')
         info.setAttribute('type', 'button')
         info.setAttribute('data-nn-component', 'mini-info')
@@ -5784,6 +5795,124 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
     }
     return mini
+  }
+
+  // Finds an element by its id or its `<model>@<slug>` address.
+  function elementLookup(elements) {
+    var index = null
+    return function (key) {
+      if (!index) {
+        index = {}
+        ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+          if (!e) return
+          index[e.id] = e
+          if (e.modelId && e.slug) index[e.modelId + '@' + e.slug] = e
+        })
+      }
+      return index[key]
+    }
+  }
+
+  // The card data of an element, the same wherever an element is shown: reference values
+  // resolved to the element they name, per-field citations, and no `sources` row (the card
+  // header carries the citations).
+  // ctx: { lookup(key) -> element, concept(element) -> meta, fieldType(name), declaredFields,
+  //        stewards: [user], tags, path, incoming }
+  function elementCardData(element, ctx) {
+    var c = ctx || {}
+    var lookup = typeof c.lookup === 'function' ? c.lookup : function () {}
+    var relations = Array.isArray(element.relations) ? element.relations : []
+    var values = element.fields && typeof element.fields === 'object' ? element.fields : {}
+    var model = String(element.modelId || '')
+    var find = function (key) {
+      var bare = String(key || '').replace(/^@/, '')
+      return lookup(key) || lookup(bare) || (model ? lookup(model + '@' + bare) : null) || null
+    }
+    var fieldType = function (name) {
+      return typeof c.fieldType === 'function' ? c.fieldType(name) : ''
+    }
+    var fields = []
+    Object.keys(values).forEach(function (k) {
+      if (k === 'sources' || k === 'source') return
+      var val = values[k]
+      var clean = typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
+      var relation = relations.find(function (r) {
+        return r && r.field === k && r.target
+      })
+      var target =
+        typeof val === 'string' ? lookup(val) || lookup(clean) || null : null
+      if (!target && relation) {
+        target = lookup(relation.target) || {
+          id: relation.target,
+          name: relation.targetLabel || clean || relation.target,
+          concept: relation.targetConcept,
+        }
+      }
+      if (!target && clean.charAt(0) === '@') target = find(clean)
+      var meta = target && target.concept && c.concept ? c.concept(target) : null
+      fields.push({
+        name: k,
+        value: val,
+        type: fieldType(k),
+        citations:
+          element.citations && Array.isArray(element.citations[k])
+            ? element.citations[k]
+            : undefined,
+        ref: target
+          ? {
+              id: target.id || String(val),
+              label: target.name || clean || String(val),
+              concept: target.concept,
+              color: meta && meta.color,
+              hexColor: meta && meta.hexColor,
+              slot: meta && meta.slot,
+              index: meta && meta.index,
+            }
+          : undefined,
+      })
+    })
+    ;(Array.isArray(c.declaredFields) ? c.declaredFields : []).forEach(function (def) {
+      if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
+      if (Object.prototype.hasOwnProperty.call(values, def.name)) return
+      fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
+    })
+    var stewards = Array.isArray(c.stewards) ? c.stewards.filter(Boolean) : []
+    if (stewards.length) {
+      fields.push({
+        name: 'Steward',
+        value: stewards
+          .map(function (u) {
+            return String(u.name || u.username || '')
+          })
+          .join(', '),
+        type: 'party',
+        party: { users: stewards },
+      })
+    }
+    var list = function (v) {
+      return Array.isArray(v) && v.length ? v : null
+    }
+    return {
+      id: element.id,
+      name: element.name || element.id || '',
+      conceptId: element.concept,
+      avatarData: element.avatarData,
+      description: element.description,
+      fields: fields,
+      citations:
+        element.citations && typeof element.citations === 'object' ? element.citations : undefined,
+      history: list(element.history) || undefined,
+      qud: {
+        id: element.id,
+        concept: element.concept,
+        hash: element.hash,
+        path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
+      },
+      path: c.path || null,
+      tags: c.tags || element.tags,
+      relations: list(element.relations),
+      incomingRelations: list(c.incoming) || list(element.incomingRelations),
+    }
   }
 
   function ElementCard(data, opts) {
@@ -7527,96 +7656,35 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     var el = data.element
     if (el && !data.fieldName) {
-      var cardFields = []
-      var fieldsSource = Array.isArray(el.fields) ? el.fields.slice() : []
-      if (!fieldsSource.length && el.fields && typeof el.fields === 'object') {
-        Object.keys(el.fields).forEach(function (k) {
-          if (k === 'sources' || k === 'source') return
-          var val = el.fields[k]
-          var cleanKey =
-            typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
-          var target = null
-          if (Array.isArray(el.relations)) {
-            var relMatch = el.relations.find(function (r) {
-              return r && r.field === k && r.target
-            })
-            if (relMatch) {
-              var tRec = (opts && opts.byId && opts.byId[relMatch.target]) || null
-              target = {
-                id: relMatch.target,
-                label: relMatch.targetLabel || (tRec && tRec.name) || cleanKey || relMatch.target,
-                concept: relMatch.targetConcept || (tRec && tRec.concept),
-                slot: relMatch.targetSlot || (tRec && tRec._conceptSlot),
-                color: relMatch.targetColor || (tRec && tRec._conceptColor),
-                hexColor: relMatch.targetHexColor || (tRec && tRec._conceptHexColor),
-              }
-            }
-          }
-          if (!target && typeof val === 'string' && val.startsWith('@')) {
-            var slug = val.slice(1)
-            var tRec = (opts && opts.byId && (opts.byId[slug] || opts.byId[val])) || null
-            target = {
-              id: slug,
-              label: tRec && tRec.name ? tRec.name : val,
-              concept: tRec && tRec.concept,
-              slot: tRec && tRec._conceptSlot,
-              color: tRec && tRec._conceptColor,
-              hexColor: tRec && tRec._conceptHexColor,
-            }
-          }
-          cardFields.push({
-            name: k,
-            value: val,
-            ref: target || undefined,
-          })
-        })
-      } else {
-        cardFields = fieldsSource.filter(function (f) {
-          return f && f.name !== 'sources' && f.name !== 'source'
-        })
-      }
-      if (el && typeof (opts && opts.stewardsOf) === 'function') {
-        var stewardNames = opts.stewardsOf(el) || []
-        var stewardUsers = stewardNames
-          .map(function (name) {
-            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
-          })
-          .filter(Boolean)
-        if (stewardUsers.length) {
-          cardFields = cardFields.concat([
-            {
-              name: 'Steward',
-              value: stewardUsers
-                .map(function (u) {
-                  return String(u.name || u.username || '')
-                })
-                .join(', '),
-              type: 'party',
-              party: { users: stewardUsers },
-            },
-          ])
-        }
-      }
-
-      var card = ElementCard(
-        {
-          id: el.id,
-          name: el.name || el.id || '',
-          conceptId: el.concept,
-          description: el.description,
-          fields: cardFields,
-          history: el.history,
-          tags: el.tags,
-          relations: el.relations,
-          incomingRelations: el.incomingRelations,
-          path: el.path || el.location,
+      var byId = (opts && opts.byId) || {}
+      var cardData = elementCardData(el, {
+        lookup: function (key) {
+          return byId[key]
         },
+        concept: function (target) {
+          return {
+            color: target._conceptColor,
+            hexColor: target._conceptHexColor,
+            slot: target._conceptSlot,
+          }
+        },
+        fieldType: data.fieldType,
+        stewards:
+          opts && typeof opts.stewardsOf === 'function'
+            ? opts.stewardsOf(el).map(function (name) {
+                return (opts.userOf && opts.userOf(name)) || { username: name }
+              })
+            : [],
+        path: el.path || el.location,
+      })
+      var card = ElementCard(
+        cardData,
         {
           doc: doc,
           collapsible: false,
           open: true,
           modelId: data.modelId || el.modelId || '',
-          byId: (opts && opts.byId) || {},
+          byId: byId,
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
@@ -10147,26 +10215,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     head.appendChild(closeBtn)
     dlg.appendChild(head)
 
-    // Navigation Tabs (View, Edit, Changes, Connections)
-    var navTabs = makeEl(doc, 'div', 'nn-modal-tabs')
-    var tabBtnView = makeEl(doc, 'button', 'nn-modal-tab-btn active', 'View')
-    tabBtnView.setAttribute('type', 'button')
-    var tabBtnEdit = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Edit')
-    tabBtnEdit.setAttribute('type', 'button')
-    var tabBtnHistory = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Changes')
-    tabBtnHistory.setAttribute('type', 'button')
-    var tabBtnConnections = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Connections')
-    tabBtnConnections.setAttribute('type', 'button')
-    tabBtnView.setAttribute('data-nn-tab', 'view')
-    tabBtnEdit.setAttribute('data-nn-tab', 'edit')
-    tabBtnHistory.setAttribute('data-nn-tab', 'history')
-    tabBtnConnections.setAttribute('data-nn-tab', 'connections')
-    navTabs.appendChild(tabBtnView)
-    navTabs.appendChild(tabBtnEdit)
-    navTabs.appendChild(tabBtnHistory)
-    navTabs.appendChild(tabBtnConnections)
-    dlg.appendChild(navTabs)
-
     // Panel 0: View (Sheet definition & facts)
     var panelView = makeEl(doc, 'div', 'nn-modal-tab-panel nn-view-modal-body')
     panelView.setAttribute('data-tab', 'view')
@@ -10196,82 +10244,58 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     panelView.appendChild(dl)
     dlg.appendChild(panelView)
 
-    // Panel 1: Edit
-    var panelEdit = makeEl(doc, 'div', 'nn-modal-tab-panel nn-edit-modal-body')
-    panelEdit.setAttribute('data-tab', 'edit')
-    panelEdit.style.display = 'none'
-    if (descriptor.editability === 'structure') {
-      var warn = makeEl(doc, 'div', 'nn-edit-warn')
-      warn.innerHTML =
-        '<strong>Structural BluepriNNt Unit:</strong> Changes to this unit affect schema contracts across the domain.'
-      panelEdit.appendChild(warn)
-    } else if (descriptor.editability === 'none') {
-      panelEdit.appendChild(
-        makeEl(doc, 'p', 'nn-edit-note', 'This unit is read-only (evidence source or container).'),
-      )
-    } else {
-      panelEdit.appendChild(
-        makeEl(doc, 'p', 'nn-edit-note', 'Use review mode or edit controls to propose changes.'),
-      )
-    }
-    dlg.appendChild(panelEdit)
-
-    // Panel 2: Changes
-    var panelHistory = makeEl(doc, 'div', 'nn-modal-tab-panel nn-history-modal-body')
-    panelHistory.setAttribute('data-tab', 'history')
-    panelHistory.style.display = 'none'
-    panelHistory.appendChild(
-      makeEl(doc, 'div', 'nn-history-empty', 'No recorded changes targeting this unit.'),
-    )
-    dlg.appendChild(panelHistory)
-
-    // Panel 3: Connections
-    var panelConnections = makeEl(doc, 'div', 'nn-modal-tab-panel nn-connections-modal-body')
-    panelConnections.setAttribute('data-tab', 'connections')
-    panelConnections.style.display = 'none'
-    panelConnections.appendChild(
-      makeEl(
-        doc,
-        'p',
-        'nn-ku-info-sub',
-        'Connections and usages for ' + (descriptor.label || descriptor.address),
-      ),
-    )
-    dlg.appendChild(panelConnections)
-
-    // Tab switcher events
-    var tabButtons = {
-      view: tabBtnView,
-      edit: tabBtnEdit,
-      history: tabBtnHistory,
-      connections: tabBtnConnections,
-    }
-    var tabPanels = {
-      view: panelView,
-      edit: panelEdit,
-      history: panelHistory,
-      connections: panelConnections,
-    }
-    function showTab(name) {
-      Object.keys(tabButtons).forEach(function (k) {
-        tabButtons[k].className = 'nn-modal-tab-btn' + (k === name ? ' active' : '')
-        tabButtons[k].setAttribute('aria-selected', k === name ? 'true' : 'false')
-        tabPanels[k].style.display = k === name ? 'block' : 'none'
+    // opts.changes: the changesets recorded against this unit (absent when the unit kind
+    // has no ledger address). opts.connections: { incoming, outgoing } relations.
+    var panels = [{ key: 'view', label: 'View', node: panelView }]
+    if (Array.isArray(opts.changes)) {
+      var panelHistory = makeEl(doc, 'div', 'nn-modal-tab-panel nn-history-modal-body')
+      var recorded = opts.changes.some(function (cs) {
+        return cs && Array.isArray(cs.changes) && cs.changes.length
       })
+      panelHistory.appendChild(
+        recorded
+          ? ChangeHistory({ changes: opts.changes }, { doc: doc })
+          : makeEl(
+              doc,
+              'div',
+              'nn-history-empty',
+              opts.historyOmitted
+                ? 'The change history of this domaiNN is too large to be embedded in the console.'
+                : 'No recorded changes target this unit.',
+            ),
+      )
+      panels.push({ key: 'history', label: 'Changes', node: panelHistory })
     }
-    showTab('view')
-    tabBtnView.addEventListener('click', function () {
+    var connections = opts.connections
+    if (connections && (connections.incoming.length || connections.outgoing.length)) {
+      var panelConnections = makeEl(doc, 'div', 'nn-modal-tab-panel nn-connections-modal-body')
+      panelConnections.appendChild(SankeyFlow(connections, { doc: doc }))
+      panels.push({ key: 'connections', label: 'Connections', node: panelConnections })
+    }
+    if (panels.length > 1) {
+      var navTabs = makeEl(doc, 'div', 'nn-modal-tabs')
+      var showTab = function (key) {
+        panels.forEach(function (p) {
+          var on = p.key === key
+          p.button.className = 'nn-modal-tab-btn' + (on ? ' active' : '')
+          p.button.setAttribute('aria-selected', on ? 'true' : 'false')
+          p.node.style.display = on ? 'block' : 'none'
+        })
+      }
+      panels.forEach(function (p) {
+        p.button = makeEl(doc, 'button', 'nn-modal-tab-btn', p.label)
+        p.button.setAttribute('type', 'button')
+        p.button.setAttribute('data-nn-tab', p.key)
+        p.button.addEventListener('click', function () {
+          showTab(p.key)
+        })
+        p.node.setAttribute('data-tab', p.key)
+        navTabs.appendChild(p.button)
+        dlg.appendChild(p.node)
+      })
+      dlg.insertBefore(navTabs, panelView)
       showTab('view')
-    })
-    tabBtnEdit.addEventListener('click', function () {
-      showTab('edit')
-    })
-    tabBtnHistory.addEventListener('click', function () {
-      showTab('history')
-    })
-    tabBtnConnections.addEventListener('click', function () {
-      showTab('connections')
-    })
+    }
 
     // The same action bar as the other two dialogs. `nn-edit-modal-foot` had no rule at
     // all, so this footer rendered unstyled.
@@ -10337,6 +10361,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     safeHref: safeHref,
     ElementCard: ElementCard,
     ElementMini: ElementMini,
+    elementCardData: elementCardData,
+    elementLookup: elementLookup,
     ElementPreview: ElementPreview,
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
@@ -13064,9 +13090,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     })
   }
 
-  function drawEdgeLabel(doc, parent, edge, a, b) {
-    var mx = (a.x + b.x) / 2
-    var my = (a.y + b.y) / 2
+  function drawEdgeLabel(doc, parent, edge, mx, my) {
     var g = svgEl(doc, 'g', { class: 'nn-graph-edge-label' })
     var len = edge.label.length * 6 + 12
     g.appendChild(
@@ -13181,6 +13205,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     svg.style.height = '100%'
     svg.style.overflow = 'visible'
     var edgesG = svgEl(doc, 'g', { class: 'nn-graph-links' })
+    // Labels sit above the nodes, and the labels of edges between the same two nodes
+    // stack instead of covering each other.
+    var labelsG = svgEl(doc, 'g', { class: 'nn-graph-edge-labels' })
+    var labelled = {}
+    var labels = []
+    var halfHeight = {}
+    nodes.forEach(function (n) {
+      halfHeight[n.id] = n.height ? n.height / 2 : 20
+    })
     ;(Array.isArray(s.edges) ? s.edges : []).forEach(function (edge) {
       var a = pos[edge.source]
       var b = pos[edge.target]
@@ -13212,7 +13245,40 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         }),
       )
       edgesG.appendChild(arrowHead(doc, back, to, edge))
-      if (edge.label) drawEdgeLabel(doc, edgesG, edge, a, b)
+      if (edge.label) {
+        var pair = [edge.source, edge.target].sort().join('\u0000')
+        labelled[pair] = labelled[pair] || []
+        var item = { edge: edge, a: a, b: b, pair: pair, index: labelled[pair].length }
+        labelled[pair].push(item)
+        labels.push(item)
+      }
+    })
+    // A line may cross a third box: its label moves along the line to a free stretch.
+    var covered = function (x, y) {
+      return nodes.some(function (n) {
+        var p = pos[n.id]
+        return (
+          p && n.width && Math.abs(x - p.x) < n.width / 2 && Math.abs(y - p.y) < n.height / 2
+        )
+      })
+    }
+    labels.forEach(function (item) {
+      var at = function (t) {
+        return {
+          x: item.a.x + (item.b.x - item.a.x) * t,
+          y: item.a.y + (item.b.y - item.a.y) * t,
+        }
+      }
+      var spot =
+        [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
+          return !covered(p.x, p.y)
+        })[0] || at(0.5)
+      var x = spot.x
+      var y = spot.y
+      y += (item.index - (labelled[item.pair].length - 1) / 2) * 18
+      // A node pointing at itself: the label goes above it, not across its content.
+      if (item.edge.source === item.edge.target) y -= halfHeight[item.edge.source] + 9
+      drawEdgeLabel(doc, labelsG, item.edge, x, y)
     })
     svg.appendChild(edgesG)
 
@@ -13241,6 +13307,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       nodesG.appendChild(g)
     })
     svg.appendChild(nodesG)
+    svg.appendChild(labelsG)
     ;(Array.isArray(s.marks) ? s.marks : []).forEach(function (mark) {
       drawMark(doc, svg, mark)
     })
@@ -17133,6 +17200,28 @@ if (typeof window !== 'undefined') {
       }
     }
     return null
+  }
+
+  function plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many || one + 's')
+  }
+
+  // A model id as any record spells it: a ledger may name a document by its path.
+  function modelKey(id) {
+    return String(id || '')
+      .replace(/\\/g, '/')
+      .replace(/^(?:\.\/)?kNNowledge\//, '')
+      .replace(/(?:_NN)?\.md$/, '')
+  }
+
+  // How many elements each concept has, anywhere in the payload: the one count behind
+  // "this concept has no elements" and the schema's box headers.
+  function conceptElementCounts(elements) {
+    var counts = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
+    })
+    return counts
   }
 
   function canonicalElementAddress(element, fallbackModelId) {
@@ -22675,7 +22764,7 @@ if (typeof window !== 'undefined') {
     var count = counts && counts[name] != null ? counts[name] : null
     if (count != null) {
       head.appendChild(
-        el('span', 'nn-guide-meta', count + ' ' + (count === 1 ? 'element' : 'elements')),
+        el('span', 'nn-guide-meta', plural(count, 'element')),
       )
     }
     // Collapsible: the toggle lives in the head and survives re-renders because
@@ -23064,6 +23153,34 @@ if (typeof window !== 'undefined') {
   function fieldTypeOf(schema, concept, name) {
     var def = fieldDefOf(schema, concept, name)
     return def ? def.type || def.widget || '' : ''
+  }
+
+  // The runtime side of UI.elementCardData: references, types, stewards, tags and address
+  // come from the console's own payload.
+  function elementCardData(element, ctx) {
+    var refs = ctx.refs || {}
+    var byId = UI.elementLookup(consoleElements.concat(ctx.elements || []))
+    var lookup = function (key) {
+      return isObject(refs[key]) ? refs[key] : byId(key)
+    }
+    return UI.elementCardData(element, {
+      lookup: lookup,
+      concept: function (target) {
+        return conceptMetaOf(ctx.concepts || [], target.concept)
+      },
+      fieldType: function (name) {
+        return fieldTypeOf(ctx.schema, element.concept, name)
+      },
+      declaredFields: ctx.declaredFields,
+      stewards: stewardsOf(element, consoleUsers, ctx.elements || consoleElements).map(
+        function (name) {
+          return userNamed(name)
+        },
+      ),
+      tags: getElementEffectiveTags(element),
+      path: canonicalElementAddress(element, ctx.modelId) || null,
+      incoming: ctx.incoming,
+    })
   }
 
   // Shared empty state for the non-table explorer views (the table renders its own row).
@@ -23771,107 +23888,15 @@ if (typeof window !== 'undefined') {
       },
     }
     var buildElementCard = function (element) {
-      var fields = []
-      if (isObject(element.fields)) {
-        Object.keys(element.fields).forEach(function (k) {
-          if (k === 'sources' || k === 'source') return
-          var val = element.fields[k]
-          var cleanKey =
-            typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
-          var target =
-            refs && isObject(refs[String(val)])
-              ? refs[String(val)]
-              : refs && isObject(refs[cleanKey])
-                ? refs[cleanKey]
-                : null
-          if (!target && Array.isArray(element.relations)) {
-            var relMatch = element.relations.find(function (r) {
-              return r && r.field === k && r.target
-            })
-            if (relMatch) {
-              target =
-                refs && isObject(refs[relMatch.target])
-                  ? refs[relMatch.target]
-                  : {
-                      id: relMatch.target,
-                      name: relMatch.targetLabel || cleanKey || relMatch.target,
-                    }
-            }
-          }
-          var targetCMeta =
-            target && target.concept ? conceptMetaOf(concepts, target.concept) : null
-          fields.push({
-            name: k,
-            value: val,
-            type: fieldTypeOf(schema, element.concept, k),
-            // Per-field citations drive the row's citation icon. The header still
-            // shows the `sources::` group even though that field is never a row.
-            citations:
-              element.citations && Array.isArray(element.citations[k])
-                ? element.citations[k]
-                : undefined,
-            ref: target
-              ? {
-                  id: target.id || String(val),
-                  label: target.name || cleanKey || String(val),
-                  concept: target.concept,
-                  color: targetCMeta && targetCMeta.color,
-                  hexColor: targetCMeta && targetCMeta.hexColor,
-                  slot: targetCMeta && targetCMeta.slot,
-                  index: targetCMeta && targetCMeta.index,
-                }
-              : undefined,
-          })
-        })
-      }
-
-      var cardStewards = stewardsOf(element, consoleUsers, elements)
-        .map(function (name) {
-          return userNamed(name)
-        })
-        .filter(Boolean)
-      if (cardStewards.length) {
-        fields.push({
-          name: 'Steward',
-          value: cardStewards
-            .map(function (u) {
-              return String(u.name || u.username || '')
-            })
-            .join(', '),
-          type: 'party',
-          party: { users: cardStewards },
-        })
-      }
-
       var card = UI.ElementCard(
-        {
-          id: element.id,
-          name: element.name || element.id || '',
-          conceptId: element.concept,
-          avatarData: element.avatarData,
-          description: element.description,
-          fields: fields,
-          citations:
-            element.citations && typeof element.citations === 'object'
-              ? element.citations
-              : undefined,
-          history:
-            Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          qud: {
-            id: element.id,
-            concept: element.concept,
-            hash: element.hash,
-            path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
-          },
-          path: canonicalElementAddress(element, modelId) || null,
-          tags: getElementEffectiveTags(element),
-          relations:
-            Array.isArray(element.relations) && element.relations.length ? element.relations : null,
-          incomingRelations:
-            incomingById && incomingById[element.id] && incomingById[element.id].length
-              ? incomingById[element.id]
-              : null,
-        },
+        elementCardData(element, {
+          refs: refs,
+          concepts: concepts,
+          schema: schema,
+          incoming: incomingById && incomingById[element.id],
+          modelId: modelId,
+          elements: elements,
+        }),
         {
           domId: 'el-' + String(element.id || ''),
           modelId: (element && element.modelId) || modelId || '',
@@ -24173,7 +24198,7 @@ if (typeof window !== 'undefined') {
   // Widths the user dragged, per model and column; a remount (sort, filter) reads them back.
   var elementTableColWidths = {}
   var TABLE_MIN_COL_WIDTH = 48
-  var TABLE_ACTION_COL_WIDTH = 72
+  var TABLE_ACTION_COL_WIDTH = 88
 
   function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId, options) {
     var target =
@@ -26367,8 +26392,8 @@ if (typeof window !== 'undefined') {
             ' structure & records · ' +
             String(elements.length) +
             ' knowledge units' +
-            (hasFiles ? ' · ' + String(filesPayload.inventory.length) + ' files' : '') +
-            (hasMatrices ? ' · ' + String(matrices.length) + ' matrices' : ''),
+            (hasFiles ? ' · ' + plural(filesPayload.inventory.length, 'file') : '') +
+            (hasMatrices ? ' · ' + plural(matrices.length, 'matrix', 'matrices') : ''),
         ),
       )
       var actions = el('div', 'nn-explorer-onboarding-actions')
@@ -26576,8 +26601,7 @@ if (typeof window !== 'undefined') {
           var li = el('li', 'nn-navigator-tree-item')
           var detail =
             (m.storage && m.storage.concept ? m.storage.concept + ' · ' : '') +
-            String(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length) +
-            ' elements'
+            plural(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length, 'element')
           var row = navRow(
             'document',
             m.title || m.id,
@@ -26636,7 +26660,7 @@ if (typeof window !== 'undefined') {
               if (open) shown = shown.concat(hiddenRows)
             }
           }
-          head.appendChild(el('span', 'nn-navigator-group-count', String(shown.length)))
+          head.appendChild(el('span', 'nn-navigator-group-count', shown.length + (shown.length < members.length ? ' of ' + members.length : '')))
           section.appendChild(head)
           var ul = el('ul', 'nn-navigator-tree')
           shown.forEach(function (m) {
@@ -26972,19 +26996,9 @@ if (typeof window !== 'undefined') {
         bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
         return
       }
-      var fields = Object.keys(item.fields || {}).map(function (key) {
-        return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) }
-      })
       var itemConceptDef = (schema.concepts || []).find(function (c) {
         return c.name === item.concept
       })
-      ;(itemConceptDef && Array.isArray(itemConceptDef.fields) ? itemConceptDef.fields : []).forEach(
-        function (def) {
-          if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
-          if (Object.prototype.hasOwnProperty.call(item.fields || {}, def.name)) return
-          fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
-        },
-      )
       var sheetOpts = current.step
         ? {
             payload: {
@@ -26997,18 +27011,14 @@ if (typeof window !== 'undefined') {
         : undefined
       var cardActions = buildCardActions()
       var card = UI.ElementCard(
-        {
-          id: item.id,
-          name: item.name,
-          conceptId: item.concept,
-          description: item.description,
-          fields: fields,
-          relations: item.relations || [],
-          incomingRelations: incoming[item.id] || [],
-          citations: item.citations,
-          tags: getElementEffectiveTags(item),
-          path: canonicalElementAddress(item, chosen.id) || null,
-        },
+        elementCardData(item, {
+          refs: refs,
+          concepts: schema.concepts,
+          schema: schema,
+          incoming: incoming[item.id],
+          modelId: chosen.id,
+          declaredFields: itemConceptDef && itemConceptDef.fields,
+        }),
         {
           doc: doc,
           domId: 'el-' + String(item.id || ''),
@@ -27589,7 +27599,7 @@ if (typeof window !== 'undefined') {
             acceptBtn.setAttribute('type', 'button')
             acceptBtn.setAttribute('data-nn-action', 'accept-warnings')
             acceptBtn.addEventListener('click', function () {
-              openAcceptWarningsModal(doc, meta, item)
+              openAcceptWarningsModal(doc, meta, item, render)
             })
             li.appendChild(acceptBtn)
           } else {
@@ -29506,7 +29516,7 @@ if (typeof window !== 'undefined') {
           return {
             id: 'origin:' + o.id,
             name: o.alias || o.id,
-            sub: (o.files || []).length + ' files · ' + (o.state || 'adhoc'),
+            sub: plural((o.files || []).length, 'file') + ' · ' + (o.state || 'adhoc'),
           }
         }),
         sources: sourcesStage.map(function (f) {
@@ -29863,7 +29873,7 @@ if (typeof window !== 'undefined') {
       if (statPill) {
         statPill.textContent =
           state.mode === 'explorer'
-            ? String(inventory.length) + ' files'
+            ? plural(inventory.length, 'file')
             : String(FILES_PIPELINE_STAGES.length) + ' stages'
       }
     }
@@ -30505,7 +30515,10 @@ if (typeof window !== 'undefined') {
         .map(function (c) {
           return typeof c === 'string' ? c : c && c.name
         })
-        .filter(Boolean)
+        .filter(function (name, i, all) {
+          // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat.
+          return name && all.indexOf(name) === i
+        })
     }
     var seen = {}
     var out = []
@@ -30529,10 +30542,6 @@ if (typeof window !== 'undefined') {
 
   function pct(part, whole) {
     return whole > 0 ? Math.round((part / whole) * 100) : 0
-  }
-
-  function plural(n, one, many) {
-    return n + ' ' + (n === 1 ? one : many)
   }
 
   // Declared vs filled fields over a set of elements. A field counts as declared
@@ -30659,7 +30668,39 @@ if (typeof window !== 'undefined') {
     return null
   }
 
-  function openAcceptWarningsModal(doc, meta, item) {
+  // The open lineage warnings of one model card or row: the export's summary entries that
+  // name the model, however they spell its id.
+  function lineageWarningsOf(meta, m) {
+    var summary = meta && meta.lineageSummary && meta.lineageSummary.models
+    var key = modelKey(m.id)
+    var found = (Array.isArray(summary) ? summary : []).filter(function (item) {
+      return item && item.total > 0 && modelKey(item.id) === key
+    })
+    if (found.length) return found
+    var own = m.lineageWarnings
+    return own && own.total > 0 ? [{ id: m.id, total: own.total, codes: own.codes }] : []
+  }
+
+  function acceptWarningsButton(doc, meta, m, item, cls) {
+    var btn = el(
+      'button',
+      cls,
+      queuedAcceptDraftFor(doc, item.id) ? 'Acceptance queued' : 'Accept warnings',
+    )
+    btn.setAttribute('type', 'button')
+    btn.setAttribute('data-nn-action', 'accept-warnings')
+    btn.setAttribute('data-model-id', item.id)
+    btn.addEventListener('click', function () {
+      openAcceptWarningsModal(doc, meta, {
+        id: item.id,
+        title: m.title || m.id,
+        codes: item.codes || {},
+      })
+    })
+    return btn
+  }
+
+  function openAcceptWarningsModal(doc, meta, item, onQueued) {
     if (!doc || !doc.body || !item) return
     var st = (doc && doc.__nnConsoleState) || activeState
     if (!st || !st.store || typeof st.store.addDraft !== 'function') return
@@ -30779,6 +30820,7 @@ if (typeof window !== 'undefined') {
       var ctrl = st.controller || null
       if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh()
       renderSummaryView(doc, st.model, st.schema, meta)
+      if (onQueued) onQueued()
     })
 
     if (typeof dialog.showModal === 'function') dialog.showModal()
@@ -30805,7 +30847,7 @@ if (typeof window !== 'undefined') {
 
     var metaCol = el('div', 'nn-summary-instance-meta-col')
     metaCol.appendChild(
-      el('span', 'nn-summary-instance-elements', plural(ownCount, 'element', 'elements')),
+      el('span', 'nn-summary-instance-elements', plural(ownCount, 'element')),
     )
     if (status) {
       var statusBadge = el('span', 'nn-summary-instance-status', String(status))
@@ -30816,37 +30858,30 @@ if (typeof window !== 'undefined') {
       var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
       metaCol.appendChild(placementWarn)
     }
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
-      var lwBadge = el(
-        'span',
-        'nn-summary-instance-warning-badge nn-lineage-badge',
-        String(m.lineageWarnings.total) +
-          (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
+    var warnings = lineageWarningsOf(meta, m)
+    warnings.forEach(function (item) {
+      metaCol.appendChild(
+        el(
+          'span',
+          'nn-summary-instance-warning-badge nn-lineage-badge',
+          plural(item.total, 'lineage warning'),
+        ),
       )
-      metaCol.appendChild(lwBadge)
-    }
+    })
     row.appendChild(metaCol)
 
     var actionsCol = el('div', 'nn-summary-instance-actions')
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
-      var queuedInst = queuedAcceptDraftFor(doc, m.id)
-      var acceptInstBtn = el(
-        'button',
-        'nn-summary-instance-open nn-accept-warnings-btn',
-        queuedInst ? 'Acceptance queued' : 'Accept warnings',
+    warnings.forEach(function (item) {
+      actionsCol.appendChild(
+        acceptWarningsButton(
+          doc,
+          meta,
+          m,
+          item,
+          'nn-summary-instance-open nn-accept-warnings-btn',
+        ),
       )
-      acceptInstBtn.setAttribute('type', 'button')
-      acceptInstBtn.setAttribute('data-nn-action', 'accept-warnings')
-      acceptInstBtn.setAttribute('data-model-id', m.id)
-      acceptInstBtn.addEventListener('click', function () {
-        openAcceptWarningsModal(doc, meta, {
-          id: m.id,
-          title: m.title || m.id,
-          codes: m.lineageWarnings.codes || {},
-        })
-      })
-      actionsCol.appendChild(acceptInstBtn)
-    }
+    })
     var openBtn = el('button', 'nn-summary-instance-open', 'Knowledge')
     openBtn.setAttribute('type', 'button')
     openBtn.setAttribute('title', 'Open in Knowledge')
@@ -30901,44 +30936,31 @@ if (typeof window !== 'undefined') {
       warnBox.appendChild(el('span', 'nn-summary-warning-text', 'Holds distributed elements (mixed storage)'))
       body.appendChild(warnBox)
     }
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+    lineageWarningsOf(meta, m).forEach(function (item) {
       var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
       lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       lineageWarnBox.appendChild(
-        el(
-          'span',
-          'nn-summary-warning-text',
-          String(m.lineageWarnings.total) +
-            (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
+        el('span', 'nn-summary-warning-text', plural(item.total, 'lineage warning')),
+      )
+      lineageWarnBox.appendChild(
+        acceptWarningsButton(
+          doc,
+          meta,
+          m,
+          item,
+          'nn-summary-instance-open nn-accept-warnings-btn nn-summary-warning-action',
         ),
       )
-      var queuedCard = queuedAcceptDraftFor(doc, m.id)
-      var acceptCardBtn = el(
-        'button',
-        'nn-summary-instance-open nn-accept-warnings-btn nn-summary-warning-action',
-        queuedCard ? 'Acceptance queued' : 'Accept warnings',
-      )
-      acceptCardBtn.setAttribute('type', 'button')
-      acceptCardBtn.setAttribute('data-nn-action', 'accept-warnings')
-      acceptCardBtn.setAttribute('data-model-id', m.id)
-      acceptCardBtn.addEventListener('click', function () {
-        openAcceptWarningsModal(doc, meta, {
-          id: m.id,
-          title: m.title || m.id,
-          codes: m.lineageWarnings.codes || {},
-        })
-      })
-      lineageWarnBox.appendChild(acceptCardBtn)
       body.appendChild(lineageWarnBox)
-    }
+    })
 
     body.appendChild(
       el(
         'p',
         'nn-summary-model-stats',
-        plural(own.length, 'element', 'elements') +
+        plural(own.length, 'element') +
           ' · ' +
-          plural(concepts.length, 'concept', 'concepts') +
+          plural(concepts.length, 'concept') +
           ' · ' +
           pct(fill.filled, fill.total) +
           '% fields filled',
@@ -31056,7 +31078,15 @@ if (typeof window !== 'undefined') {
     // where 5 are. The same split the Navigator uses, so the numbers finally agree.
     var split = classifyModels(models)
     var records = split.records
-    var instanceModels = records.concat(split.collections)
+    // An instance is a document stored as one instance of a distributed concept. The other
+    // records (procedure and artifact catalogs) are derived documents, not instances.
+    var isInstance = function (m) {
+      return !!(m.storage && m.storage.kind === 'instance')
+    }
+    var instanceModels = records.concat(split.collections).filter(isInstance)
+    var derivedDocuments = records.filter(function (m) {
+      return !isInstance(m)
+    })
     var compactModels = split.content
 
     // Distributed concepts declared in schema or present on instance models
@@ -31114,11 +31144,20 @@ if (typeof window !== 'undefined') {
     if (domain.title) root.appendChild(el('h2', 'nn-summary-title', domain.title))
 
     var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
-    kpis.appendChild(kpiCard('Models', String(compactModels.length), 'structural documents'))
+    kpis.appendChild(
+      kpiCard(
+        'Models',
+        String(compactModels.length),
+        'structural documents' +
+          (derivedDocuments.length
+            ? ' · ' + plural(derivedDocuments.length, 'derived document')
+            : ''),
+      ),
+    )
 
     var instanceCounts = {}
     instanceModels.forEach(function (m) {
-      var c = (m.storage && m.storage.concept) || 'Unknown'
+      var c = m.storage.concept || m.blueprint || m.id
       instanceCounts[c] = (instanceCounts[c] || 0) + 1
     })
     var instanceSubParts = []
@@ -31143,8 +31182,16 @@ if (typeof window !== 'undefined') {
         derivedElements > 0 ? derivedElements + ' in derived documents' : 'cards of content models',
       ),
     )
+    var inventory = model && model.files && model.files.inventory
     kpis.appendChild(
-      kpiCard('Sources', String(Number(domain.sourceCount) || 0), 'documents the models cite'),
+      kpiCard(
+        'Sources',
+        String(Number(domain.sourceCount) || 0),
+        'distinct sources the models cite' +
+          (Array.isArray(inventory) && inventory.length
+            ? ' · ' + plural(inventory.length, 'file') + ' indexed'
+            : ''),
+      ),
     )
     kpis.appendChild(kpiCard('Pending changes', String(pending), 'proposed, not yet applied'))
     kpis.appendChild(
@@ -31158,12 +31205,10 @@ if (typeof window !== 'undefined') {
 
     // What to look at: the gaps a newcomer should know about, each a link.
     var hints = []
-    var counts = {}
-    elements.forEach(function (e) {
-      counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var counts = conceptElementCounts(elements)
+    var usage = conceptElementCounts(allElements)
     var empty = conceptNames.filter(function (c) {
-      return !counts[c]
+      return !usage[c]
     })
     if (empty.length === 1) hints.push({ concepts: empty, text: ' has no elements yet.' })
     else if (empty.length > 1) hints.push({ concepts: empty, text: ' have no elements yet.' })
@@ -31216,11 +31261,11 @@ if (typeof window !== 'undefined') {
         compactModels.forEach(function (m) {
           grid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
-      } else if (instanceModels.length > 0) {
+      } else if (records.length > 0) {
         var instContainer = el('div', 'nn-summary-instances')
         root.appendChild(instContainer)
-        instanceModels.forEach(function (m) {
-          instContainer.appendChild(renderInstanceRow(doc, m, elements, schema))
+        records.forEach(function (m) {
+          instContainer.appendChild(renderInstanceRow(doc, m, elements, schema, meta))
         })
       }
     } else {
@@ -31232,7 +31277,7 @@ if (typeof window !== 'undefined') {
           el(
             'span',
             'nn-summary-section-meta',
-            plural(compactModels.length, 'structural document', 'structural documents'),
+            plural(compactModels.length, 'structural document'),
           ),
         )
         root.appendChild(modelsHead)
@@ -31250,9 +31295,9 @@ if (typeof window !== 'undefined') {
         el(
           'span',
           'nn-summary-section-meta',
-          plural(instanceModels.length, 'document', 'documents') +
+          plural(instanceModels.length, 'document') +
             ' · ' +
-            plural(allDistConceptNames.length, 'distributed concept', 'distributed concepts'),
+            plural(allDistConceptNames.length, 'distributed concept'),
         ),
       )
       root.appendChild(instHead)
@@ -31307,7 +31352,7 @@ if (typeof window !== 'undefined') {
         var summary = el('summary', 'nn-summary-instance-group-head')
         summary.appendChild(groupConceptBadge(rcName))
         summary.appendChild(
-          el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance', 'instances')),
+          el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance')),
         )
         if (bpName) summary.appendChild(el('span', 'nn-summary-group-blueprint', bpName))
         group.appendChild(summary)
@@ -31343,7 +31388,7 @@ if (typeof window !== 'undefined') {
                   el(
                     'span',
                     'nn-summary-group-count',
-                    plural(childInstances.length, 'instance', 'instances'),
+                    plural(childInstances.length, 'instance'),
                   ),
                 )
                 childGroup.appendChild(childSummary)
@@ -31371,7 +31416,7 @@ if (typeof window !== 'undefined') {
         warnSummary.appendChild(el('span', 'nn-summary-group-warning-icon', '⚠'))
         warnSummary.appendChild(el('span', 'nn-summary-group-title', 'Unplaced instances'))
         warnSummary.appendChild(
-          el('span', 'nn-summary-group-count', plural(unplaced.length, 'instance', 'instances')),
+          el('span', 'nn-summary-group-count', plural(unplaced.length, 'instance')),
         )
         warnGroup.appendChild(warnSummary)
         unplaced.forEach(function (uInst) {
@@ -31523,7 +31568,7 @@ if (typeof window !== 'undefined') {
       )
       var how = el('ul', 'nn-users-how')
       ;[
-        'Add a document of the users bluepriNNt to this domaiNN (kNNNowledge/users_NN.md) with one User element per person.',
+        'Add a document of the users bluepriNNt to this domaiNN (kNNowledge/users_NN.md) with one User element per person.',
         'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
         'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
         'Export the console again to see the users here and pick one in the top bar.',
@@ -31546,7 +31591,7 @@ if (typeof window !== 'undefined') {
       return
     }
     root.appendChild(
-      el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.'),
+      el('p', 'nn-users-hint', plural(users.length, 'user') + ' in this domaiNN.'),
     )
     var listedUsers = {}
     users.forEach(function (user) {
@@ -32151,9 +32196,9 @@ if (typeof window !== 'undefined') {
   // The same schema is also told in words below the chart, so it reads without it.
 
   var SCHEMA_BOX_WIDTH = 230
-  var SCHEMA_GAP_X = 100
+  var SCHEMA_GAP_X = 180
   var SCHEMA_GAP_Y = 110
-  var SCHEMA_MAX_COLS = 4
+  var SCHEMA_MAX_COLS = 3
   var SCHEMA_MAX_FIELDS = 8
   var SCHEMA_LINE = 17
   var SCHEMA_HEADER = 34
@@ -32270,19 +32315,12 @@ if (typeof window !== 'undefined') {
     var host = doc.getElementById('nn-tab-metamodel')
     if (!host) return
     host.innerHTML = ''
-    // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat; the
-    // diagram shows it once (graph nodes are keyed by name).
-    var conceptNames = metamodelConceptNames(schema, elements).filter(function (c, i, all) {
-      return all.indexOf(c) === i
-    })
+    var conceptNames = metamodelConceptNames(schema, elements)
     if (!conceptNames.length) {
       host.appendChild(el('p', 'empty-state', 'No concepts to map.'))
       return
     }
-    var counts = {}
-    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
-      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var counts = conceptElementCounts(elements)
     var fieldsOf = {}
     ;(schema && Array.isArray(schema.fields) ? schema.fields : []).forEach(function (f) {
       if (f && f.concept && f.name) (fieldsOf[f.concept] = fieldsOf[f.concept] || []).push(f)
@@ -36971,17 +37009,21 @@ if (typeof window !== 'undefined') {
         var used = list.filter(function (el) {
           return el && String(el.concept || '') === String(desc.label || '')
         }).length
-        if (used) facts['Used by'] = used + (used === 1 ? ' element' : ' elements')
+        if (used) facts['Used by'] = plural(used, 'element')
       } else if (kind === 'field') {
         var withField = list.filter(function (el) {
           return el && el.fields && el.fields[desc.label] != null
         }).length
-        if (withField) facts['Used by'] = withField + (withField === 1 ? ' element' : ' elements')
+        if (withField) facts['Used by'] = plural(withField, 'element')
       } else if (kind === 'document') {
-        facts['Elements'] = String(list.length)
+        facts['Elements'] = String(
+          list.filter(function (el) {
+            return el && String(el.modelId || (meta && meta.modelId) || '') === desc.address
+          }).length,
+        )
       } else if (kind === 'domain') {
-        var models = meta && Array.isArray(meta.models) ? meta.models.length : 0
-        if (models > 1) facts['Models'] = String(models)
+        var documents = summaryModels(meta).length
+        if (documents > 1) facts['Documents'] = String(documents)
       } else if (kind === 'matrix') {
         var defs = schema && Array.isArray(schema.matrices) ? schema.matrices : []
         var mdef = defs.filter(function (m) {
@@ -36994,6 +37036,38 @@ if (typeof window !== 'undefined') {
         }
       }
       return facts
+    }
+
+    // The changes the payload records against a unit, as changesets ChangeHistory reads;
+    // null for a unit kind the ledger cannot address (a matrix, a source).
+    function unitChanges(desc) {
+      var label = String(desc.label || '')
+      var ledger = model && Array.isArray(model.changes) ? model.changes : []
+      if (desc.kind === 'domain') return ledger
+      if (desc.kind === 'document') {
+        return ledger.map(function (cs) {
+          return Object.assign({}, cs, {
+            changes: ((cs && cs.changes) || []).filter(function (c) {
+              return modelKey(String((c && c.target) || '').split('@')[0]) === modelKey(desc.address)
+            }),
+          })
+        })
+      }
+      if (desc.kind !== 'concept' && desc.kind !== 'section' && desc.kind !== 'field') return null
+      // A field address ends in `@concept:<slug>&<field>`; its label is the field name.
+      var conceptSlug = String(desc.address || '').split('@concept:')[1]
+      if (desc.kind === 'field') conceptSlug = String(conceptSlug || '').split('&')[0]
+      var entries = []
+      ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+        if (!e || !Array.isArray(e.history)) return
+        var wanted = conceptSlug || slugify(label)
+        if (slugify(e.concept) !== wanted) return
+        e.history.forEach(function (entry) {
+          var field = String((entry && (entry.field || String(entry.target || '').split('&')[1])) || '')
+          if (desc.kind !== 'field' || field === label) entries.push(entry)
+        })
+      })
+      return [{ changes: entries }]
     }
 
     // Ku actions are delegated once per document, never per component.
@@ -37019,6 +37093,8 @@ if (typeof window !== 'undefined') {
               ),
             })
             var panel = UI.KuInfoPanel(withFacts, {
+              changes: unitChanges(withFacts) || undefined,
+              historyOmitted: !!(meta && meta.changesOmitted),
               onReveal: function () {
                 revealUnit(descriptor)
               },
@@ -41057,19 +41133,10 @@ if (typeof window !== 'undefined') {
         payload: { schema: schema, model: model, viewData: viewData },
       })
       if (!sheet) return null
-      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
       var card = UI.ElementCard(
-        {
-          id: el.id,
-          name: el.name,
-          conceptId: el.concept,
-          description: el.description,
-          fields: Object.keys(fields).map(function (k) {
-            return { name: k, value: fields[k] }
+          UI.elementCardData(el, {
+            lookup: UI.elementLookup(model.elements),
           }),
-          relations: el.relations || [],
-          citations: el.citations,
-        },
         {
           doc: document,
           modelId: el.modelId || meta.modelId || '',
@@ -43788,19 +43855,10 @@ if (typeof window !== 'undefined') {
         },
       })
       if (!sheet) return null
-      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
       return ui.ElementCard(
-        {
-          id: el.id,
-          name: el.name,
-          conceptId: el.concept,
-          description: el.description,
-          fields: Object.keys(fields).map(function (k) {
-            return { name: k, value: fields[k] }
+          ui.elementCardData(el, {
+            lookup: ui.elementLookup(model.elements),
           }),
-          relations: el.relations || [],
-          citations: el.citations,
-        },
         { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, head: [], sheet: sheet },
       )
     }

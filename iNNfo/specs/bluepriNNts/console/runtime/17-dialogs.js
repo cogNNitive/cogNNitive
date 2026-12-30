@@ -244,7 +244,10 @@
         .map(function (c) {
           return typeof c === 'string' ? c : c && c.name
         })
-        .filter(Boolean)
+        .filter(function (name, i, all) {
+          // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat.
+          return name && all.indexOf(name) === i
+        })
     }
     var seen = {}
     var out = []

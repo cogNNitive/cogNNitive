@@ -11,10 +11,6 @@
     return whole > 0 ? Math.round((part / whole) * 100) : 0
   }
 
-  function plural(n, one, many) {
-    return n + ' ' + (n === 1 ? one : many)
-  }
-
   // Declared vs filled fields over a set of elements. A field counts as declared
   // when the schema lists it for the element's concept.
   function fieldFill(elements, schema) {
@@ -139,7 +135,39 @@
     return null
   }
 
-  function openAcceptWarningsModal(doc, meta, item) {
+  // The open lineage warnings of one model card or row: the export's summary entries that
+  // name the model, however they spell its id.
+  function lineageWarningsOf(meta, m) {
+    var summary = meta && meta.lineageSummary && meta.lineageSummary.models
+    var key = modelKey(m.id)
+    var found = (Array.isArray(summary) ? summary : []).filter(function (item) {
+      return item && item.total > 0 && modelKey(item.id) === key
+    })
+    if (found.length) return found
+    var own = m.lineageWarnings
+    return own && own.total > 0 ? [{ id: m.id, total: own.total, codes: own.codes }] : []
+  }
+
+  function acceptWarningsButton(doc, meta, m, item, cls) {
+    var btn = el(
+      'button',
+      cls,
+      queuedAcceptDraftFor(doc, item.id) ? 'Acceptance queued' : 'Accept warnings',
+    )
+    btn.setAttribute('type', 'button')
+    btn.setAttribute('data-nn-action', 'accept-warnings')
+    btn.setAttribute('data-model-id', item.id)
+    btn.addEventListener('click', function () {
+      openAcceptWarningsModal(doc, meta, {
+        id: item.id,
+        title: m.title || m.id,
+        codes: item.codes || {},
+      })
+    })
+    return btn
+  }
+
+  function openAcceptWarningsModal(doc, meta, item, onQueued) {
     if (!doc || !doc.body || !item) return
     var st = (doc && doc.__nnConsoleState) || activeState
     if (!st || !st.store || typeof st.store.addDraft !== 'function') return
@@ -259,6 +287,7 @@
       var ctrl = st.controller || null
       if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh()
       renderSummaryView(doc, st.model, st.schema, meta)
+      if (onQueued) onQueued()
     })
 
     if (typeof dialog.showModal === 'function') dialog.showModal()
@@ -285,7 +314,7 @@
 
     var metaCol = el('div', 'nn-summary-instance-meta-col')
     metaCol.appendChild(
-      el('span', 'nn-summary-instance-elements', plural(ownCount, 'element', 'elements')),
+      el('span', 'nn-summary-instance-elements', plural(ownCount, 'element')),
     )
     if (status) {
       var statusBadge = el('span', 'nn-summary-instance-status', String(status))
@@ -296,37 +325,30 @@
       var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
       metaCol.appendChild(placementWarn)
     }
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
-      var lwBadge = el(
-        'span',
-        'nn-summary-instance-warning-badge nn-lineage-badge',
-        String(m.lineageWarnings.total) +
-          (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
+    var warnings = lineageWarningsOf(meta, m)
+    warnings.forEach(function (item) {
+      metaCol.appendChild(
+        el(
+          'span',
+          'nn-summary-instance-warning-badge nn-lineage-badge',
+          plural(item.total, 'lineage warning'),
+        ),
       )
-      metaCol.appendChild(lwBadge)
-    }
+    })
     row.appendChild(metaCol)
 
     var actionsCol = el('div', 'nn-summary-instance-actions')
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
-      var queuedInst = queuedAcceptDraftFor(doc, m.id)
-      var acceptInstBtn = el(
-        'button',
-        'nn-summary-instance-open nn-accept-warnings-btn',
-        queuedInst ? 'Acceptance queued' : 'Accept warnings',
+    warnings.forEach(function (item) {
+      actionsCol.appendChild(
+        acceptWarningsButton(
+          doc,
+          meta,
+          m,
+          item,
+          'nn-summary-instance-open nn-accept-warnings-btn',
+        ),
       )
-      acceptInstBtn.setAttribute('type', 'button')
-      acceptInstBtn.setAttribute('data-nn-action', 'accept-warnings')
-      acceptInstBtn.setAttribute('data-model-id', m.id)
-      acceptInstBtn.addEventListener('click', function () {
-        openAcceptWarningsModal(doc, meta, {
-          id: m.id,
-          title: m.title || m.id,
-          codes: m.lineageWarnings.codes || {},
-        })
-      })
-      actionsCol.appendChild(acceptInstBtn)
-    }
+    })
     var openBtn = el('button', 'nn-summary-instance-open', 'Knowledge')
     openBtn.setAttribute('type', 'button')
     openBtn.setAttribute('title', 'Open in Knowledge')
@@ -381,44 +403,31 @@
       warnBox.appendChild(el('span', 'nn-summary-warning-text', 'Holds distributed elements (mixed storage)'))
       body.appendChild(warnBox)
     }
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+    lineageWarningsOf(meta, m).forEach(function (item) {
       var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
       lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       lineageWarnBox.appendChild(
-        el(
-          'span',
-          'nn-summary-warning-text',
-          String(m.lineageWarnings.total) +
-            (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
+        el('span', 'nn-summary-warning-text', plural(item.total, 'lineage warning')),
+      )
+      lineageWarnBox.appendChild(
+        acceptWarningsButton(
+          doc,
+          meta,
+          m,
+          item,
+          'nn-summary-instance-open nn-accept-warnings-btn nn-summary-warning-action',
         ),
       )
-      var queuedCard = queuedAcceptDraftFor(doc, m.id)
-      var acceptCardBtn = el(
-        'button',
-        'nn-summary-instance-open nn-accept-warnings-btn nn-summary-warning-action',
-        queuedCard ? 'Acceptance queued' : 'Accept warnings',
-      )
-      acceptCardBtn.setAttribute('type', 'button')
-      acceptCardBtn.setAttribute('data-nn-action', 'accept-warnings')
-      acceptCardBtn.setAttribute('data-model-id', m.id)
-      acceptCardBtn.addEventListener('click', function () {
-        openAcceptWarningsModal(doc, meta, {
-          id: m.id,
-          title: m.title || m.id,
-          codes: m.lineageWarnings.codes || {},
-        })
-      })
-      lineageWarnBox.appendChild(acceptCardBtn)
       body.appendChild(lineageWarnBox)
-    }
+    })
 
     body.appendChild(
       el(
         'p',
         'nn-summary-model-stats',
-        plural(own.length, 'element', 'elements') +
+        plural(own.length, 'element') +
           ' · ' +
-          plural(concepts.length, 'concept', 'concepts') +
+          plural(concepts.length, 'concept') +
           ' · ' +
           pct(fill.filled, fill.total) +
           '% fields filled',
@@ -536,7 +545,15 @@
     // where 5 are. The same split the Navigator uses, so the numbers finally agree.
     var split = classifyModels(models)
     var records = split.records
-    var instanceModels = records.concat(split.collections)
+    // An instance is a document stored as one instance of a distributed concept. The other
+    // records (procedure and artifact catalogs) are derived documents, not instances.
+    var isInstance = function (m) {
+      return !!(m.storage && m.storage.kind === 'instance')
+    }
+    var instanceModels = records.concat(split.collections).filter(isInstance)
+    var derivedDocuments = records.filter(function (m) {
+      return !isInstance(m)
+    })
     var compactModels = split.content
 
     // Distributed concepts declared in schema or present on instance models
@@ -594,11 +611,20 @@
     if (domain.title) root.appendChild(el('h2', 'nn-summary-title', domain.title))
 
     var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
-    kpis.appendChild(kpiCard('Models', String(compactModels.length), 'structural documents'))
+    kpis.appendChild(
+      kpiCard(
+        'Models',
+        String(compactModels.length),
+        'structural documents' +
+          (derivedDocuments.length
+            ? ' · ' + plural(derivedDocuments.length, 'derived document')
+            : ''),
+      ),
+    )
 
     var instanceCounts = {}
     instanceModels.forEach(function (m) {
-      var c = (m.storage && m.storage.concept) || 'Unknown'
+      var c = m.storage.concept || m.blueprint || m.id
       instanceCounts[c] = (instanceCounts[c] || 0) + 1
     })
     var instanceSubParts = []
@@ -623,8 +649,16 @@
         derivedElements > 0 ? derivedElements + ' in derived documents' : 'cards of content models',
       ),
     )
+    var inventory = model && model.files && model.files.inventory
     kpis.appendChild(
-      kpiCard('Sources', String(Number(domain.sourceCount) || 0), 'documents the models cite'),
+      kpiCard(
+        'Sources',
+        String(Number(domain.sourceCount) || 0),
+        'distinct sources the models cite' +
+          (Array.isArray(inventory) && inventory.length
+            ? ' · ' + plural(inventory.length, 'file') + ' indexed'
+            : ''),
+      ),
     )
     kpis.appendChild(kpiCard('Pending changes', String(pending), 'proposed, not yet applied'))
     kpis.appendChild(
@@ -638,12 +672,10 @@
 
     // What to look at: the gaps a newcomer should know about, each a link.
     var hints = []
-    var counts = {}
-    elements.forEach(function (e) {
-      counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var counts = conceptElementCounts(elements)
+    var usage = conceptElementCounts(allElements)
     var empty = conceptNames.filter(function (c) {
-      return !counts[c]
+      return !usage[c]
     })
     if (empty.length === 1) hints.push({ concepts: empty, text: ' has no elements yet.' })
     else if (empty.length > 1) hints.push({ concepts: empty, text: ' have no elements yet.' })
@@ -696,11 +728,11 @@
         compactModels.forEach(function (m) {
           grid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
-      } else if (instanceModels.length > 0) {
+      } else if (records.length > 0) {
         var instContainer = el('div', 'nn-summary-instances')
         root.appendChild(instContainer)
-        instanceModels.forEach(function (m) {
-          instContainer.appendChild(renderInstanceRow(doc, m, elements, schema))
+        records.forEach(function (m) {
+          instContainer.appendChild(renderInstanceRow(doc, m, elements, schema, meta))
         })
       }
     } else {
@@ -712,7 +744,7 @@
           el(
             'span',
             'nn-summary-section-meta',
-            plural(compactModels.length, 'structural document', 'structural documents'),
+            plural(compactModels.length, 'structural document'),
           ),
         )
         root.appendChild(modelsHead)
@@ -730,9 +762,9 @@
         el(
           'span',
           'nn-summary-section-meta',
-          plural(instanceModels.length, 'document', 'documents') +
+          plural(instanceModels.length, 'document') +
             ' · ' +
-            plural(allDistConceptNames.length, 'distributed concept', 'distributed concepts'),
+            plural(allDistConceptNames.length, 'distributed concept'),
         ),
       )
       root.appendChild(instHead)
@@ -787,7 +819,7 @@
         var summary = el('summary', 'nn-summary-instance-group-head')
         summary.appendChild(groupConceptBadge(rcName))
         summary.appendChild(
-          el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance', 'instances')),
+          el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance')),
         )
         if (bpName) summary.appendChild(el('span', 'nn-summary-group-blueprint', bpName))
         group.appendChild(summary)
@@ -823,7 +855,7 @@
                   el(
                     'span',
                     'nn-summary-group-count',
-                    plural(childInstances.length, 'instance', 'instances'),
+                    plural(childInstances.length, 'instance'),
                   ),
                 )
                 childGroup.appendChild(childSummary)
@@ -851,7 +883,7 @@
         warnSummary.appendChild(el('span', 'nn-summary-group-warning-icon', '⚠'))
         warnSummary.appendChild(el('span', 'nn-summary-group-title', 'Unplaced instances'))
         warnSummary.appendChild(
-          el('span', 'nn-summary-group-count', plural(unplaced.length, 'instance', 'instances')),
+          el('span', 'nn-summary-group-count', plural(unplaced.length, 'instance')),
         )
         warnGroup.appendChild(warnSummary)
         unplaced.forEach(function (uInst) {

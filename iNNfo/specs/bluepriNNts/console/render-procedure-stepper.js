@@ -3711,19 +3711,10 @@
         payload: { schema: schema, model: model, viewData: viewData },
       })
       if (!sheet) return null
-      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
       var card = UI.ElementCard(
-        {
-          id: el.id,
-          name: el.name,
-          conceptId: el.concept,
-          description: el.description,
-          fields: Object.keys(fields).map(function (k) {
-            return { name: k, value: fields[k] }
+          UI.elementCardData(el, {
+            lookup: UI.elementLookup(model.elements),
           }),
-          relations: el.relations || [],
-          citations: el.citations,
-        },
         {
           doc: document,
           modelId: el.modelId || meta.modelId || '',
@@ -6442,19 +6433,10 @@
         },
       })
       if (!sheet) return null
-      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
       return ui.ElementCard(
-        {
-          id: el.id,
-          name: el.name,
-          conceptId: el.concept,
-          description: el.description,
-          fields: Object.keys(fields).map(function (k) {
-            return { name: k, value: fields[k] }
+          ui.elementCardData(el, {
+            lookup: ui.elementLookup(model.elements),
           }),
-          relations: el.relations || [],
-          citations: el.citations,
-        },
         { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, head: [], sheet: sheet },
       )
     }
