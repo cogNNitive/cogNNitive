@@ -64,39 +64,10 @@ registerSheet({
     head.appendChild(titleGroup)
     root.appendChild(head)
 
-    var tabList = el('div', 'nn-scene-tabs')
-    tabList.setAttribute('role', 'tablist')
-    tabList.setAttribute('aria-label', 'Source details for ' + (unit.name || unit.slug))
-    var panels = []
-    var tabs = []
-    function addTab(label, hint) {
-      var panel = el('section', 'nn-scene-panel')
-      panel.setAttribute('role', 'tabpanel')
-      var tab = el('button', 'nn-scene-tab', label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      if (hint) tab.title = hint
-      var index = tabs.length
-      tab.addEventListener('click', function () {
-        show(index)
-      })
-      tabList.appendChild(tab)
-      tabs.push(tab)
-      panels.push(panel)
-      return panel
-    }
-    function show(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        panels[i].hidden = !on
-      })
-    }
-
-    var sourcePanel = addTab('Source', 'Summary and linked kNNowledge sidecar')
+    var sourcePanel = el('section', 'nn-scene-panel')
     var sourceKeys = nonEmpty(['source_knowledge', 'summary', 'tags'])
     if (sourceKeys.length) sourcePanel.appendChild(grid(sourceKeys))
-    else sourcePanel.appendChild(el('p', 'empty-state', 'No source details recorded.'))
+    else sourcePanel.appendChild(ctx.ui.EmptyState({ message: 'No source details recorded.' }, { doc: doc }))
 
     var placed = {}
     sourceKeys.forEach(function (k) {
@@ -110,11 +81,7 @@ registerSheet({
       sourcePanel.appendChild(grid(rest))
     }
 
-    root.appendChild(tabList)
-    panels.forEach(function (panel) {
-      root.appendChild(panel)
-    })
-    show(0)
+    root.appendChild(sourcePanel)
     if (text(unit.location)) root.appendChild(el('p', 'nn-source-from', text(unit.location)))
     return { onShow: function () {} }
   },

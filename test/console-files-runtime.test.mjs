@@ -152,7 +152,7 @@ function bootFromShell(model) {
 
 // Files is a sub-tab of Navigator: it has no top-level tab of its own.
 const subtab = (document, label) =>
-  [...document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+  [...document.querySelectorAll('#nn-tab-navigator .nn-tab')].find((b) =>
     b.textContent.startsWith(label),
   )
 const openFiles = (document) => subtab(document, 'Files').click()
@@ -160,11 +160,11 @@ const openFiles = (document) => subtab(document, 'Files').click()
 describe('Files tab runtime', () => {
   it('registers the sub-tab after Browse and before Matrices', () => {
     const document = bootFromShell({ ...FILES_MODEL, matrices: MODEL.matrices })
-    const order = [...document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].map(
-      (b) => b.textContent.split(' ')[0],
+    const order = [...document.querySelectorAll('#nn-tab-navigator .nn-tab')].map(
+      (b) => b.querySelector('.nn-tab-label').textContent,
     )
     assert.deepEqual(order, ['Browse', 'Files', 'Matrices'])
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="files"]'), null, 'no top-level tab')
+    assert.equal(document.querySelector('.nn-tab[data-tab="files"]'), null, 'no top-level tab')
   })
 
   it('is suppressed when the payload carries no files', () => {
@@ -178,9 +178,9 @@ describe('Files tab runtime', () => {
     const panel = document.getElementById('nn-tab-navigator')
     assert.ok(panel.classList.contains('active'))
     assert.equal(panel.hasAttribute('hidden'), false, 'the hidden attribute is cleared')
-    const kpis = panel.querySelectorAll('.nn-kpi-card')
+    const kpis = panel.querySelectorAll('.nn-stat-card')
     assert.equal(kpis.length, 4, 'four KPI cards')
-    assert.ok(panel.querySelector('.nn-storage-bar'), 'storage distribution renders')
+    assert.ok(panel.querySelector('.nn-stacked-bar'), 'storage distribution renders')
     assert.ok(panel.querySelector('.nn-origins-table'), 'origins table renders')
     assert.ok(panel.querySelector('.nn-origins-table').textContent.includes('org'))
     assert.equal(panel.querySelector('.nn-watch-table'), null, 'no watch roots table')

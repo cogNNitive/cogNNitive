@@ -30,33 +30,26 @@
   }
 
   function versionsTable(cls, headers, rows) {
-    var table = el('table', 'nn-versions-table ' + cls)
+    var table = UI.DataTable(
+      {
+        columns: headers.map(function (header, i) {
+          return {
+            key: String(i),
+            label: header,
+            value: function (cells) {
+              var cell = cells[i]
+              if (cell && cell.nodeType) return cell
+              var text = cell == null || cell === '' ? '—' : String(cell)
+              return VERSION_COLUMNS[header] ? versionText(text) : text
+            },
+          }
+        }),
+        rows: rows,
+      },
+    )
+    table.classList.add(cls)
     // Software versions, not kNNowledge: no cell is an addressable unit.
     table.setAttribute('data-ku-exempt', '1')
-    var thead = el('thead')
-    var htr = el('tr')
-    headers.forEach(function (h) {
-      htr.appendChild(el('th', null, h))
-    })
-    thead.appendChild(htr)
-    table.appendChild(thead)
-    var tbody = el('tbody')
-    rows.forEach(function (cells) {
-      var tr = el('tr')
-      cells.forEach(function (cell, i) {
-        if (cell && cell.nodeType) {
-          var td = el('td')
-          td.appendChild(cell)
-          tr.appendChild(td)
-        } else {
-          var text = cell == null || cell === '' ? '—' : String(cell)
-          if (VERSION_COLUMNS[headers[i]]) text = versionText(text)
-          tr.appendChild(el('td', null, text))
-        }
-      })
-      tbody.appendChild(tr)
-    })
-    table.appendChild(tbody)
     return table
   }
 
@@ -193,7 +186,7 @@
         ['BluepriNNt', 'Used by', 'Pinned', 'Latest', 'Status', 'Origin'],
         blueprints.map(function (row) {
           var label = versionStatusLabel(row)
-          var badge = el('span', 'nn-versions-status nn-versions-status--' + label.tone, label.text)
+          var badge = UI.StatusBadge({ status: row.status, label: label.text, tone: label.tone })
           var usedBy = (row.models || []).map(function (id) {
             return titleById[id] || id
           })

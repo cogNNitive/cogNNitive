@@ -97,7 +97,7 @@
   }
 
   function updateAlertBadge(doc, meta, payload) {
-    var button = doc.querySelector('#nn-domain-subtabs .nn-view-tab[data-tab="alerts"]')
+    var button = doc.querySelector('#nn-domain-subtabs .nn-tab[data-tab="alerts"]')
     if (!button) return
     var existing = button.querySelector('.nn-alert-badge')
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
@@ -198,7 +198,7 @@
         })
         localSection.appendChild(activeList)
       } else {
-        localSection.appendChild(el('p', 'nn-alerts-empty', 'No unacknowledged local diagnostics.'))
+        localSection.appendChild(UI.EmptyState({ message: 'No unacknowledged local diagnostics.' }, { doc: doc }))
       }
       if (seenLocal.length) {
         var seenDetails = el('details', 'nn-alerts-acknowledged')
@@ -232,7 +232,7 @@
       var lineageSection = el('section', 'nn-alerts-section')
       lineageSection.appendChild(el('h3', 'nn-summary-section', 'Lineage warnings'))
       if (!lineageModels.length) {
-        lineageSection.appendChild(el('p', 'nn-alerts-empty', 'No lineage warnings in this export.'))
+        lineageSection.appendChild(UI.EmptyState({ message: 'No lineage warnings in this export.' }, { doc: doc }))
       } else {
         var lineageList = el('ul', 'nn-alerts-list')
         lineageModels.forEach(function (item) {

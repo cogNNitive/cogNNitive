@@ -112,10 +112,6 @@ describe('Navigator Content shows content, Structure shows the declared collecti
     const { document } = bootOnFixture('#navigator&q=scope:structure')
     const panel = document.getElementById('nn-tab-navigator')
     assert.ok(panel.classList.contains('active'), 'Structure shows the Navigator panel')
-    assert.equal(
-      document.querySelector('.nn-view-tab[data-tab="structure"]'),
-      null,
-      'no tab of its own',
-    )
+    assert.equal(document.querySelector('.nn-tab[data-tab="structure"]'), null, 'no tab of its own')
   })
 })

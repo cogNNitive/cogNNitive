@@ -6139,71 +6139,7 @@ table.matrix td:empty::after {
   color: var(--border);
 }
 
-.empty-state {
-  color: var(--muted);
-  font-size: var(--nn-text-small);
-  padding: 40px 0;
-}
-
 /* Shared Console Dialogs (Reference, Field Detail, Media, Citations) */
-#nn-ref-dialog,
-#nn-field-dialog,
-#nn-media-dialog,
-#nn-citation-dialog {
-  border: 1px solid var(--nn-border, var(--border));
-  border-radius: var(--nn-radius-lg, 10px);
-  padding: 0;
-  max-width: 560px;
-  width: 100%;
-  background: var(--nn-surface, var(--surface));
-  color: var(--nn-text, var(--text));
-  box-shadow: var(--nn-shadow, 0 10px 25px rgba(0, 0, 0, 0.18));
-}
-#nn-media-dialog {
-  max-width: min(880px, 92vw);
-}
-#nn-field-dialog {
-  max-width: min(720px, 92vw);
-}
-#nn-ref-dialog::backdrop,
-#nn-field-dialog::backdrop,
-#nn-media-dialog::backdrop,
-#nn-citation-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(2px);
-}
-.nn-ref-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--nn-border, var(--border));
-}
-.nn-ref-head h2 {
-  margin: 0;
-  font-size: var(--nn-text-body);
-  font-weight: 700;
-}
-.nn-ref-close {
-  appearance: none;
-  border: 1px solid var(--nn-border, var(--border));
-  background: var(--nn-surface, var(--surface));
-  color: var(--nn-muted, var(--muted));
-  border-radius: var(--nn-radius-sm, 6px);
-  width: 28px;
-  height: 28px;
-  cursor: pointer;
-  font-size: var(--nn-text-small);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.nn-ref-close:hover {
-  background: var(--nn-surface-2, var(--surface-2));
-  color: var(--nn-text, var(--text));
-}
 .nn-ref-body,
 .nn-field-detail-body {
   padding: 16px 20px 20px;
@@ -7366,7 +7302,6 @@ button.cite-icon,
 [data-nn-component='ku-badge'][data-ku-kind='concept'],
 .nn-element-pill,
 [data-nn-component='element-pill'],
-.nn-card-status-pill,
 .nn-marker-chip,
 .nn-active-filter-pill,
 .nn-card-count,
@@ -7660,33 +7595,25 @@ select {
   border-bottom: 1px solid var(--border, #e2e8f0);
   background: var(--surface, #ffffff);
 }
-.nn-domain-subtabs .nn-view-subtab {
-  font-size: var(--nn-text-small) !important;
-  padding: 8px 12px !important;
-  min-height: auto !important;
-  height: auto !important;
-  border: none !important;
-  border-bottom: 2px solid transparent !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--muted, #475569) !important;
-  margin-bottom: -1px !important;
-}
-.nn-domain-subtabs .nn-view-subtab:hover {
-  color: var(--text, #0f172a) !important;
-}
-.nn-domain-subtabs .nn-view-subtab.active {
-  border-bottom-color: currentColor !important;
-  color: var(--text, #0f172a) !important;
-  font-weight: 600 !important;
-}
-
 /* 17b. Sheet tabs inside an opened unit: a custom sheet is the default face of an
    element and the generic card is its last tab, so the strip sits at the top of the
    card with the same underline language as the knowledge sub-tabs. A card with no
    matching sheet keeps its own layout untouched. */
 .nn-sheet { display: block; }
+/* A tab strip inside a bar that already draws the rule underneath. */
+#nn-view-tabs > .nn-tabs,
+.nn-explorer-subbar .nn-tabs {
+  border-bottom: 0;
+}
+.nn-tabs.nn-domain-subtabs {
+  flex-wrap: nowrap;
+}
+#nn-file-preview-dialog {
+  width: min(960px, 94vw);
+}
+[data-nn='reviewer-prompt'] {
+  max-width: 440px;
+}
 .nn-sheet-tabs {
   display: flex;
   align-items: center;
@@ -7697,18 +7624,6 @@ select {
   padding: 0 2px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
-.nn-sheet-tab {
-  font-size: var(--nn-text-small);
-  padding: 6px 10px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted, #475569);
-  cursor: pointer;
-  margin-bottom: -1px;
-  white-space: nowrap;
-}
 .nn-sheet-tab-generic {
   margin-left: auto;
   display: inline-flex;
@@ -7716,13 +7631,6 @@ select {
   justify-content: center;
   padding: 6px 8px;
 }
-.nn-sheet-tab:hover { color: var(--text, #0f172a); }
-.nn-sheet-tab.active {
-  border-bottom-color: currentColor;
-  color: var(--text, #0f172a);
-  font-weight: 600;
-}
-.nn-sheet-tab:focus-visible { outline: 2px solid var(--nn-accent, #171717); outline-offset: -2px; }
 .nn-sheet-panel[hidden] { display: none; }
 .nn-element-table-th-action,
 .nn-element-table-action {
@@ -7883,49 +7791,11 @@ select {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  border: 1px solid var(--nn-border, var(--border, #e5e5e5));
-  border-radius: var(--nn-radius-lg, 10px);
-  padding: 0;
   max-width: 760px;
   width: 92%;
   max-height: 94vh;
   margin: 0 auto;
   overflow: hidden;
-  background: var(--nn-surface, var(--surface, #fff));
-  color: var(--nn-text, var(--text, #0a0a0a));
-  box-shadow: var(--nn-shadow, 0 12px 40px rgba(0, 0, 0, 0.15));
-}
-.nn-export-modal::backdrop {
-  background: rgba(0, 0, 0, 0.35);
-}
-.nn-export-head {
-  gap: 10px;
-}
-.nn-export-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface, #fff);
-}
-.nn-export-tab {
-  padding: 10px 12px 9px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--nn-muted, #71717a);
-  font: inherit;
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  cursor: pointer;
-}
-.nn-export-tab[aria-selected='true'] {
-  border-bottom-color: var(--nn-accent, #2563eb);
-  color: var(--nn-text, #0a0a0a);
-}
-.nn-export-tab:focus-visible {
-  outline: 2px solid var(--nn-focus, #2563eb);
-  outline-offset: -2px;
 }
 .nn-export-panel {
   display: flex;
@@ -8121,9 +7991,6 @@ select {
   border: 1px solid #fecaca;
   border-radius: var(--nn-radius-sm, 6px);
 }
-[data-nn='reviewer-prompt'].nn-export-modal[open] {
-  max-width: 440px;
-}
 [data-nn='reviewer-error'] {
   margin: 0;
   color: var(--nn-status-rejected, #dc2626);
@@ -8229,40 +8096,6 @@ select {
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-}
-
-.nn-files-view-toggle {
-  display: inline-flex;
-  gap: 4px;
-  background: var(--surface-2);
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-}
-
-.nn-files-view-toggle button {
-  appearance: none;
-  background: transparent;
-  border: none;
-  padding: 4px 12px;
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  font-weight: 500;
-  color: var(--muted);
-  border-radius: calc(var(--radius-sm) - 2px);
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.nn-files-view-toggle button:hover {
-  color: var(--text);
-}
-
-.nn-files-view-toggle button.active {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .nn-files-stat-pill {
@@ -8449,34 +8282,6 @@ select {
   gap: 22px;
 }
 
-.nn-files-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px;
-}
-
-.nn-kpi-card .kpi-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-
-.nn-kpi-card .kpi-value {
-  font-size: var(--nn-text-display);
-  font-weight: 800;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.nn-kpi-card .kpi-sub {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  margin-top: 4px;
-}
-
 /* ---- Vocabulary legend (inside the Versions tab) ---- */
 .nn-vocab-legend {
   margin: 0;
@@ -8650,33 +8455,6 @@ select {
   margin: 0;
   font-size: var(--nn-text-micro);
   color: var(--muted);
-}
-
-.nn-summary-model-chart {
-  height: 26px;
-}
-
-.nn-summary-model-legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: var(--nn-text-micro);
-}
-
-.nn-summary-model-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.nn-summary-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  flex: none;
 }
 
 .nn-concept-link {
@@ -8853,32 +8631,6 @@ select {
   font-size: var(--nn-text-micro);
 }
 
-.nn-summary-instance-status {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.nn-summary-instance-status[data-status='delivered'],
-.nn-summary-instance-status[data-status='done'],
-.nn-summary-instance-status[data-status='completed'] {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #a7f3d0;
-}
-
-.nn-summary-instance-status[data-status='draft'],
-.nn-summary-instance-status[data-status='open'],
-.nn-summary-instance-status[data-status='active'] {
-  background: #eff6ff;
-  color: #1e40af;
-  border-color: #bfdbfe;
-}
-
 .nn-summary-instance-warning-badge {
   display: inline-flex;
   align-items: center;
@@ -9001,8 +8753,7 @@ select {
 }
 
 .nn-alerts-summary,
-.nn-alerts-note,
-.nn-alerts-empty {
+.nn-alerts-note {
   margin: 0;
   color: var(--muted);
   font-size: var(--nn-text-small);
@@ -9087,25 +8838,9 @@ select {
   gap: 8px;
 }
 
-.nn-storage-bar {
-  display: flex;
-  height: 12px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--surface-2);
-}
-
 .nn-storage-segment {
   height: 100%;
   transition: width 0.3s ease;
-}
-
-.nn-storage-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
 }
 
 .nn-storage-legend-item {
@@ -9386,87 +9121,10 @@ select {
 }
 
 /* Native Modal File Preview Dialog */
-#nn-file-preview-dialog {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 0;
-  max-width: min(960px, 94vw);
-  width: 100%;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-}
-
-#nn-file-preview-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(3px);
-}
-
-#nn-file-preview-dialog .nn-modal-content {
-  display: flex;
-  flex-direction: column;
-  max-height: 88vh;
-}
-
-#nn-file-preview-dialog .nn-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-#nn-file-preview-dialog .nn-modal-header-main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-#nn-file-preview-dialog .nn-modal-header h2 {
-  margin: 0;
-  font-size: var(--nn-text-title-sm);
-  font-weight: 700;
-}
-
 #nn-file-preview-dialog .nn-file-preview-size {
   font-size: var(--nn-text-micro);
   font-family: var(--mono);
   color: var(--muted);
-}
-
-#nn-file-preview-dialog .nn-modal-close {
-  appearance: none;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  width: 28px;
-  height: 28px;
-  font-size: var(--nn-text-title-sm);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#nn-file-preview-dialog .nn-modal-close:hover {
-  color: var(--text);
-  border-color: var(--muted);
-}
-
-#nn-file-preview-dialog .nn-modal-body {
-  padding: 16px 20px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-#nn-file-preview-dialog .nn-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
 }
 
 pre.nn-file-preview-code {
@@ -9921,43 +9579,6 @@ button.proc-undo {
   color: var(--muted);
 }
 
-.nn-versions-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--nn-text-small);
-}
-
-.nn-versions-table th {
-  text-align: left;
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  padding: 6px 8px;
-}
-
-.nn-versions-table td {
-  border-bottom: 1px solid var(--border);
-  padding: 7px 8px;
-  color: var(--text);
-  vertical-align: top;
-}
-
-.nn-versions-table td:first-child {
-  font-weight: 600;
-}
-
-.nn-versions-status {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 1px 9px;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .nn-versions-status--ok {
   background: #dcfce7;
   color: #166534;
@@ -10140,20 +9761,6 @@ button.proc-undo {
 }
 
 /* Files sidebar: the same field, icons and quiet type as the rest of the console. */
-.nn-files-sidebar .nn-input {
-  width: 100%;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-small);
-}
-.nn-files-sidebar .nn-input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
 .nn-category-header .chevron,
 .nn-file-icon {
   display: inline-flex;
@@ -10415,7 +10022,6 @@ button.proc-undo {
 .nn-navigator-tree { list-style: none; margin: 10px 0 0; padding: 0; }
 .nn-navigator-tree .nn-navigator-tree { margin-left: 20px; padding-left: 12px; border-left: 1px solid var(--nn-border); }
 .nn-navigator-tree-item + .nn-navigator-tree-item { margin-top: 8px; }
-.nn-navigator-empty { color: var(--nn-muted); }
 .nn-navigator-sheet {
   border: 1px solid var(--nn-border);
   border-radius: var(--nn-radius, 10px);
@@ -10585,27 +10191,8 @@ button.proc-undo {
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
-.nn-navigator-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-top: 8px;
-  padding: 10px 12px;
-  text-align: left;
-  color: var(--nn-text);
-  background: var(--nn-surface-2);
-  border: 1px solid var(--nn-border);
-  border-radius: var(--nn-radius-sm, 6px);
-  cursor: pointer;
-}
-.nn-navigator-row:hover { border-color: var(--nn-accent); background: var(--nn-surface); }
-.nn-navigator-row:focus-visible { outline: 2px solid var(--nn-accent); outline-offset: 2px; }
-.nn-navigator-row-label { font-weight: 600; }
 .nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small); }
 .nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
-.nn-navigator-sheet-heading + .nn-navigator-row { margin-top: 16px; }
-
 /* ---------- Shared Procedure & Run Custom Sheets (spine + list + step panel) ---------- */
 .nn-proc-sheet {
   --ptv-row: 44px;
@@ -10695,21 +10282,6 @@ button.proc-undo {
 }
 .ptv-io-val {
   color: var(--nn-text, #0a0a0a);
-}
-.ptv-status-pill {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface-2, #f4f4f5);
-  color: var(--nn-text, #0a0a0a);
-}
-.ptv-status-pill .proc-status-mark {
-  margin-right: 5px;
-  vertical-align: -2px;
 }
 .ptv-secondary-btn {
   font: inherit;
@@ -11057,16 +10629,6 @@ button.proc-artifact-link {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.ptv-proc-runs-section .ptv-search {
-  font: inherit;
-  font-size: var(--nn-text-small);
-  padding: 6px 10px;
-  max-width: 300px;
-  border-radius: 7px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface, #fff);
-  color: var(--nn-text, #0a0a0a);
 }
 .ptv-empty-runs {
   display: flex;
@@ -11593,15 +11155,6 @@ button.proc-artifact-link {
   padding: 4px 6px 6px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
-.nn-facet-search-input {
-  width: 100%;
-  padding: 4px 8px;
-  font-size: var(--nn-text-micro);
-  border: 1px solid var(--border, #cbd5e1);
-  border-radius: 5px;
-  background: var(--surface, #ffffff);
-  color: var(--text, #0f172a);
-}
 .nn-tags-popover-head {
   display: flex;
   align-items: center;
@@ -11677,20 +11230,6 @@ button.proc-artifact-link {
   letter-spacing: 0.05em;
   color: var(--muted, #64748b);
   margin: 10px 0 4px;
-}
-.nn-toast-action {
-  margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  cursor: pointer;
-}
-.nn-toast-action:hover {
-  background: rgba(255, 255, 255, 0.26);
 }
 .nn-export-inspect-btn {
   margin-right: auto;
@@ -11876,44 +11415,11 @@ button.proc-artifact-link {
   border-bottom: 1px solid var(--border, #e2e8f0);
   padding: 0;
 }
-.nn-explorer-subtabs {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-}
 .nn-explorer-subtabs-list {
   display: flex;
   align-items: center;
   gap: 2px;
   flex-wrap: wrap;
-}
-.nn-explorer-subtab {
-  min-height: auto;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--muted, #475569);
-  background: transparent;
-  font: inherit;
-  font-size: var(--nn-text-small);
-  margin-bottom: -1px;
-  transition: color .15s ease, border-color .15s ease;
-}
-.nn-explorer-subtab:hover {
-  color: var(--text, #0f172a);
-}
-.nn-explorer-subtab.active {
-  border-bottom-color: currentColor;
-  color: var(--text, #0f172a);
-  font-weight: 600;
-}
-.nn-explorer-subtab:focus-visible {
-  outline: 2px solid var(--nn-focus);
-  outline-offset: 2px;
 }
 .nn-explorer-subcontrols {
   display: flex;

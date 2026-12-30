@@ -211,17 +211,8 @@
         search.dispatchEvent(new CustomEvent('input', { bubbles: true }))
       }
     }
-    var expBtn = doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    var expBtn = doc.querySelector('.nn-tab[data-tab="navigator"]')
     if (expBtn && typeof expBtn.click === 'function') expBtn.click()
-  }
-
-  // A dashboard number: label, value and an optional line of context.
-  function kpiCard(label, value, sub) {
-    var card = el('div', 'nn-kpi-card')
-    card.appendChild(el('div', 'kpi-label', label))
-    card.appendChild(el('div', 'kpi-value', value))
-    if (sub) card.appendChild(el('div', 'kpi-sub', sub))
-    return card
   }
 
 
@@ -326,7 +317,7 @@
   // custom view and sheet one uniform breadcrumb, hash URL and element sheet experience.
   function openInNavigator(doc, target) {
     if (!doc || !target) return false
-    var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    var navBtn = doc.querySelector && doc.querySelector('.nn-tab[data-tab="navigator"]')
     var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
     var canSelect = !!(tabsApi && typeof tabsApi.select === 'function')
     // The tabs API is the authority that switches the panel and mounts the view; a console

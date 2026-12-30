@@ -172,22 +172,7 @@
     if (!doc || !doc.body || !item) return
     var st = (doc && doc.__nnConsoleState) || activeState
     if (!st || !st.store || typeof st.store.addDraft !== 'function') return
-    var prev = doc.getElementById('nn-accept-warnings-modal')
-    if (prev && prev.parentNode) prev.parentNode.removeChild(prev)
-
-    var dialog = el('dialog', 'nn-export-modal nn-accept-warnings-modal')
-    dialog.id = 'nn-accept-warnings-modal'
-    dialog.setAttribute('aria-modal', 'true')
-    var content = el('div', 'nn-modal-content')
-    var header = el('div', 'nn-modal-header')
-    header.appendChild(el('h2', '', 'Accept lineage warnings — ' + (item.title || item.id)))
-    var closeBtn = el('button', 'nn-modal-close', '×')
-    closeBtn.setAttribute('type', 'button')
-    closeBtn.setAttribute('aria-label', 'Close')
-    header.appendChild(closeBtn)
-    content.appendChild(header)
-
-    var body = el('div', 'nn-modal-body')
+    var body = el('div', 'nn-dialog-pane')
     body.appendChild(
       el(
         'p',
@@ -241,25 +226,23 @@
     errorEl.style.color = '#b91c1c'
     errorEl.style.display = 'none'
     body.appendChild(errorEl)
-    content.appendChild(body)
 
-    var footer = el('div', 'nn-modal-footer flex justify-end gap-2')
     var cancelBtn = el('button', 'nn-btn btn btn-ghost btn-sm', 'Cancel')
     cancelBtn.setAttribute('type', 'button')
     var confirmBtn = el('button', 'nn-btn btn btn-primary btn-sm', 'Record acceptance')
     confirmBtn.setAttribute('type', 'button')
     confirmBtn.setAttribute('data-nn-action', 'confirm-accept-warnings')
-    footer.appendChild(cancelBtn)
-    footer.appendChild(confirmBtn)
-    content.appendChild(footer)
-    dialog.appendChild(content)
-    doc.body.appendChild(dialog)
+    var dialog = openDialog(doc, 'nn-accept-warnings-modal', {
+      title: 'Accept lineage warnings — ' + (item.title || item.id),
+      className: 'nn-accept-warnings-modal',
+      sticky: true,
+      body: [body],
+      footer: [cancelBtn, confirmBtn],
+    })
 
     function closeDialog() {
-      if (typeof dialog.close === 'function' && dialog.open) dialog.close()
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+      dialog.dismiss()
     }
-    closeBtn.addEventListener('click', closeDialog)
     cancelBtn.addEventListener('click', closeDialog)
     confirmBtn.addEventListener('click', function () {
       var chosen = codeList.filter(function (c) {
@@ -291,8 +274,6 @@
       if (onQueued) onQueued()
     })
 
-    if (typeof dialog.showModal === 'function') dialog.showModal()
-    else dialog.setAttribute('open', 'open')
   }
 
   function renderInstanceRow(doc, m, elements, schema, meta) {
@@ -318,9 +299,7 @@
       el('span', 'nn-summary-instance-elements', plural(ownCount, 'element')),
     )
     if (status) {
-      var statusBadge = el('span', 'nn-summary-instance-status', String(status))
-      statusBadge.setAttribute('data-status', String(status).toLowerCase())
-      metaCol.appendChild(statusBadge)
+      metaCol.appendChild(UI.StatusBadge({ status: String(status) }, { doc: doc }))
     }
     if (m.storage && m.storage.placement === 'PLACEMENT_MISMATCH') {
       var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
@@ -434,63 +413,39 @@
           '% fields filled',
       ),
     )
-    var chartHost = el('div', 'nn-summary-model-chart')
-    body.appendChild(chartHost)
-    // Every concept the model's bluepriNNt declares, the empty ones too, then any
-    // concept that only appears in the data.
-    var listed = (Array.isArray(m.declaredConcepts) ? m.declaredConcepts.slice() : []).filter(
-      function (c, i, all) {
+    // One segment per concept that has elements, the bluepriNNt's order first.
+    var listed = (Array.isArray(m.declaredConcepts) ? m.declaredConcepts : [])
+      .concat(concepts)
+      .filter(function (c, i, all) {
         return all.indexOf(c) === i
-      },
-    )
-    concepts.forEach(function (c) {
-      if (listed.indexOf(c) < 0) listed.push(c)
-    })
-    var legend = el('ul', 'nn-summary-model-legend')
-    listed.forEach(function (c) {
-      var li = el('li')
-      li.setAttribute('data-concept', c)
-      var dot = el('span', 'nn-summary-dot')
-      dot.style.background = conceptMetaOf(schema && schema.concepts, c).hexColor
-      li.appendChild(dot)
-      li.appendChild(conceptBadge(doc, m.id, c, schema))
-      li.appendChild(el('span', 'nn-summary-count', String(byConcept[c] || 0)))
-      legend.appendChild(li)
-    })
-    body.appendChild(legend)
+      })
+    if (own.length) {
+      body.appendChild(
+        UI.StackedBar(
+          {
+            ariaLabel: 'Elements by concept',
+            segments: listed.map(function (c) {
+              return {
+                label: c,
+                value: byConcept[c] || 0,
+                color: conceptMetaOf(schema && schema.concepts, c).hexColor,
+                legend: conceptBadge(doc, m.id, c, schema),
+              }
+            }),
+            onPick: function (segment, row) {
+              openConceptWindow(row)
+            },
+          },
+          { doc: doc },
+        ),
+      )
+    }
     var open = el('button', 'nn-summary-model-open', 'Open in Navigator')
     open.setAttribute('type', 'button')
     open.addEventListener('click', function () {
       revealInNavigator(doc, formatFacetToken('model', m.id))
     })
     body.appendChild(open)
-    if (concepts.length && own.length) {
-      chartHost.innerHTML = ''
-      var barWrap = el('div', 'nn-summary-bar-track')
-      barWrap.style.display = 'flex'
-      barWrap.style.height = '18px'
-      barWrap.style.borderRadius = '4px'
-      barWrap.style.overflow = 'hidden'
-      barWrap.style.margin = '4px 0'
-      concepts.forEach(function (c) {
-        var count = byConcept[c] || 0
-        if (!count) return
-        var pct = (count / own.length) * 100
-        var seg = el('span', 'nn-summary-bar-seg')
-        seg.style.width = pct + '%'
-        seg.style.height = '100%'
-        seg.style.background = conceptMetaOf(schema && schema.concepts, c).hexColor
-        seg.style.cursor = 'pointer'
-        seg.setAttribute('title', c + ': ' + count)
-        seg.setAttribute('data-concept', c)
-        seg.addEventListener('click', function () {
-          var row = legend.querySelector('li[data-concept="' + String(c).replace(/"/g, '') + '"]')
-          openConceptWindow(row)
-        })
-        barWrap.appendChild(seg)
-      })
-      chartHost.appendChild(barWrap)
-    }
     var sheetMount =
       typeof modelSheetMount === 'function'
         ? modelSheetMount(doc, m, {
@@ -611,16 +566,17 @@
     var root = el('div', 'nn-summary')
     if (domain.title) root.appendChild(el('h2', 'nn-summary-title', domain.title))
 
-    var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
-    kpis.appendChild(
-      kpiCard(
-        'Models',
-        String(compactModels.length),
-        'structural documents' +
-          (derivedDocuments.length
-            ? ' · ' + plural(derivedDocuments.length, 'derived document')
-            : ''),
-      ),
+    var stats = []
+    function addStat(label, value, hint) {
+      stats.push({ label: label, value: value, hint: hint })
+    }
+    addStat(
+      'Models',
+      String(compactModels.length),
+      'structural documents' +
+        (derivedDocuments.length
+          ? ' · ' + plural(derivedDocuments.length, 'derived document')
+          : ''),
     )
 
     var instanceCounts = {}
@@ -640,36 +596,30 @@
       }
     })
     var instanceSub = instanceSubParts.length ? instanceSubParts.join(' · ') : '0 instances'
-    kpis.appendChild(kpiCard('Instances', String(instanceModels.length), instanceSub))
+    addStat('Instances', String(instanceModels.length), instanceSub)
 
-    kpis.appendChild(kpiCard('Concepts', String(conceptNames.length), 'types of card'))
-    kpis.appendChild(
-      kpiCard(
+    addStat('Concepts', String(conceptNames.length), 'types of card')
+    addStat(
         'Elements',
         String(elements.length),
         derivedElements > 0 ? derivedElements + ' in derived documents' : 'cards of content models',
-      ),
     )
     var inventory = model && model.files && model.files.inventory
-    kpis.appendChild(
-      kpiCard(
+    addStat(
         'Sources',
         String(Number(domain.sourceCount) || 0),
         'distinct sources the models cite' +
           (Array.isArray(inventory) && inventory.length
             ? ' · ' + plural(inventory.length, 'file') + ' indexed'
             : ''),
-      ),
     )
-    kpis.appendChild(kpiCard('Pending changes', String(pending), 'proposed, not yet applied'))
-    kpis.appendChild(
-      kpiCard(
+    addStat('Pending changes', String(pending), 'proposed, not yet applied')
+    addStat(
         'Fields filled',
         pct(fill.filled, fill.total) + '%',
         fill.filled + ' of ' + fill.total,
-      ),
     )
-    root.appendChild(kpis)
+    root.appendChild(UI.StatGrid(stats, { doc: doc }))
 
     // What to look at: the gaps a newcomer should know about, each a link.
     var hints = []

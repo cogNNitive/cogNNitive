@@ -196,18 +196,21 @@
     return input && input.value ? String(input.value) : ''
   }
 
-  function fallbackCopy(doc, textarea, text) {
-    try {
-      if (textarea) {
-        textarea.value = text
-        if (typeof textarea.select === 'function') textarea.select()
-      }
-      var ok = typeof doc.execCommand === 'function' ? doc.execCommand('copy') : false
-      if (ok) return 'Copied changeset to clipboard.'
-      return 'Select the changeset and press Ctrl+C to copy.'
-    } catch {
-      return 'Copy failed. Select the changeset and press Ctrl+C.'
+  /** Where the clipboard is unavailable: the changeset, selected in its box, for Ctrl+C. */
+  function selectForManualCopy(textarea, text) {
+    if (textarea) {
+      textarea.value = text
+      if (typeof textarea.select === 'function') textarea.select()
     }
+    return 'Select the changeset and press Ctrl+C to copy.'
+  }
+
+  /** Shows one tab of the hand-off dialog and its panel. */
+  function selectExportTab(modal, value) {
+    modal.querySelector('[role="tablist"]').select(value)
+    modal.querySelectorAll('[data-nn="export-panel"]').forEach(function (panel) {
+      panel.hidden = panel.id !== 'nn-export-panel-' + value
+    })
   }
 
   function openExportModal(doc, state, options) {
@@ -243,36 +246,7 @@
 
     updateExportPreview(doc, state)
 
-    function selectExportTab(value) {
-      var tabs = modal.querySelectorAll('[data-nn="export-tab"]')
-      var panels = modal.querySelectorAll('[data-nn="export-panel"]')
-      tabs.forEach(function (tab) {
-        var selected = tab.getAttribute('data-nn-tab-value') === value
-        tab.setAttribute('aria-selected', selected ? 'true' : 'false')
-        tab.tabIndex = selected ? 0 : -1
-      })
-      panels.forEach(function (panel) {
-        var selected = panel.id === 'nn-export-panel-' + value
-        panel.hidden = !selected
-      })
-    }
-    var exportTabs = modal.querySelectorAll('[data-nn="export-tab"]')
-    exportTabs.forEach(function (tab) {
-      if (tab.getAttribute('data-nn-bound')) return
-      tab.setAttribute('data-nn-bound', '1')
-      tab.addEventListener('click', function () {
-        selectExportTab(tab.getAttribute('data-nn-tab-value'))
-      })
-      tab.addEventListener('keydown', function (ev) {
-        if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return
-        ev.preventDefault()
-        var next = tab.getAttribute('data-nn-tab-value') === 'send' ? 'review' : 'send'
-        selectExportTab(next)
-        var nextTab = modal.querySelector('[data-nn-tab-value="' + next + '"]')
-        if (nextTab) nextTab.focus()
-      })
-    })
-    selectExportTab(opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
+    selectExportTab(modal, opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
     modal.querySelectorAll('[data-nn-export-option]').forEach(function (button) {
       if (button.getAttribute('data-nn-bound')) return
       button.setAttribute('data-nn-bound', '1')
@@ -287,41 +261,7 @@
       })
     })
 
-    function closeModal() {
-      if (typeof modal.close === 'function') {
-        try {
-          if (modal.open) modal.close()
-          else modal.removeAttribute('open')
-        } catch {
-          modal.removeAttribute('open')
-        }
-      } else modal.removeAttribute('open')
-    }
-
-    if (typeof modal.showModal === 'function') {
-      if (!modal.open) modal.showModal()
-    } else {
-      modal.setAttribute('open', 'open')
-    }
-
-    var closeBtn = modal.querySelector('[data-nn="close"]')
-    if (closeBtn && !closeBtn.getAttribute('data-nn-bound')) {
-      closeBtn.setAttribute('data-nn-bound', '1')
-      closeBtn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation()
-        closeModal()
-      })
-    }
-    if (!modal.getAttribute('data-nn-dismiss-bound')) {
-      modal.setAttribute('data-nn-dismiss-bound', '1')
-      modal.addEventListener('click', function (ev) {
-        if (ev && ev.target === modal) closeModal()
-      })
-      modal.addEventListener('cancel', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault()
-        closeModal()
-      })
-    }
+    modal.present()
 
     if (identifierInput && !identifierInput.getAttribute('data-nn-bound')) {
       identifierInput.setAttribute('data-nn-bound', '1')
@@ -343,12 +283,12 @@
         var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
         if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
           // The name field lives on the Copy tab: show it, or the press looks ignored.
-          selectExportTab('send')
+          selectExportTab(modal, 'send')
           showReviewerRequired(modal, identifierInput)
           return
         }
         if (named) setReviewerName(identifier)
-        closeModal()
+        modal.dismiss()
         // The dialog closes with the press, so the result is said where the person still is:
         // the console's own toast.
         Promise.resolve(

@@ -711,7 +711,7 @@
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
         copyText: function (text) {
-          return copyTextToClipboard(active, text)
+          return UI.copyText(text, active)
         },
         userOf: userNamed,
         renderAvatar: renderAvatar,
@@ -856,13 +856,13 @@
             var panel = UI.KuInfoPanel(withFacts, {
               changes: unitChanges(withFacts) || undefined,
               historyOmitted: !!(meta && meta.changesOmitted),
+              userOf: userNamed,
+              renderAvatar: renderAvatar,
               onReveal: function () {
                 revealUnit(descriptor)
               },
             })
-            if (active.body) active.body.appendChild(panel)
-            if (panel && typeof panel.showModal === 'function') panel.showModal()
-            else if (panel) panel.setAttribute('open', 'true')
+            panel.present()
           }
         },
       })
@@ -1112,7 +1112,6 @@
     composePendingChangeset: composePendingChangeset,
     copyPendingChangeset: copyPendingChangeset,
     downloadPendingChangeset: downloadPendingChangeset,
-    copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,
     changeGroupsOf: changeGroupsOf,

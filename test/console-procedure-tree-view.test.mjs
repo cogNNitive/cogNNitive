@@ -231,7 +231,7 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
   }
 
   function mountView(p, ctx = { store }) {
-    loadView().mount({ container, payload: p, ...ctx })
+    loadView().mount({ ui, container, payload: p, ...ctx })
   }
 
   function openFirstProcedure(p, ctx = { store }) {
@@ -277,7 +277,7 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
       },
       model: { meta: { title: 'Review Domain' }, elements: [], matrices: [] },
     }
-    loadView().mount({ container, payload: page })
+    loadView().mount({ ui, container, payload: page })
     assert.equal(
       container.querySelectorAll('.nn-element-table tbody tr[data-element-id]').length,
       2,
@@ -354,7 +354,7 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
   })
 
   it('shows an empty state when the export carries no procedure graph', () => {
-    loadView().mount({ container, payload: { schema: {}, model: { elements: [] } } })
+    loadView().mount({ ui, container, payload: { schema: {}, model: { elements: [] } } })
     assert.match(container.textContent, /No procedures in this export/)
   })
 
@@ -367,7 +367,7 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     const pendingTab = container.querySelector('[data-proc-tab="pending"]')
     assert.ok(pendingTab, 'Pending tab is always visible')
     assert.equal(pendingTab.disabled, true, 'Pending (0) is visually inactive/disabled')
-    assert.ok(pendingTab.classList.contains('is-inactive'))
+    assert.equal(pendingTab.getAttribute('aria-disabled'), 'true')
 
     assert.ok(
       container.querySelector('.nn-element-table'),
@@ -460,7 +460,7 @@ Write the idea.`
     assert.equal(container.querySelectorAll('.ptv-row').length, 4)
     assert.equal(card().getAttribute('data-step'), 'draft')
     assert.deepEqual(
-      [...card().querySelectorAll('.nn-sheet-tab')].map(
+      [...card().querySelectorAll('.nn-tab')].map(
         (tab) => tab.getAttribute('aria-label') || tab.textContent,
       ),
       ['Step', 'Generic'],
@@ -903,7 +903,7 @@ step_type:: task
     )
     assert.deepEqual(tabIds, ['graph', 'tree', 'definition', 'runs', 'pending'])
     assert.deepEqual(
-      [...container.querySelectorAll('.ptv-top-tab-label')].map((s) => s.textContent),
+      [...container.querySelectorAll('.ptv-top-tabs .nn-tab-label')].map((s) => s.textContent),
       ['Graph', 'Tree', 'Definition', 'Runs', 'Pending'],
     )
     assert.equal(
@@ -1176,6 +1176,7 @@ describe('canonical custom sheets', () => {
       try {
         def.mount({
           doc,
+          ui,
           container: host,
           unitData: { id: 'x@unit', slug: 'unit', name: 'A Unit', concept, fields: {} },
           payload: {},

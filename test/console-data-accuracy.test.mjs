@@ -102,12 +102,12 @@ function boot(url) {
 }
 
 function kpi(document, label) {
-  const card = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
-    (c) => c.querySelector('.kpi-label').textContent === label,
+  const card = [...document.querySelectorAll('#nn-tab-domain .nn-stat-card')].find(
+    (c) => c.querySelector('.nn-stat-label').textContent === label,
   )
   return {
-    value: card.querySelector('.kpi-value').textContent,
-    sub: card.querySelector('.kpi-sub').textContent,
+    value: card.querySelector('.nn-stat-value').textContent,
+    sub: card.querySelector('.nn-stat-hint').textContent,
   }
 }
 

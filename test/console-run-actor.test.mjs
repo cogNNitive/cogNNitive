@@ -59,7 +59,7 @@ describe('run sheets show the run actor (#1637)', () => {
   function mountSheet(concept, unitData) {
     const [def] = sheets.forUnit('element', concept)
     assert.ok(def, `a sheet is registered for ${concept}`)
-    def.mount({ doc, container, unitData, payload: {}, viewData: {} })
+    def.mount({ doc, ui, container, unitData, payload: {}, viewData: {} })
     return container
   }
 
@@ -68,6 +68,7 @@ describe('run sheets show the run actor (#1637)', () => {
       const host = doc.createElement('div')
       const ctx = {
         doc,
+        ui,
         container: host,
         unitData: {
           id: 'r1@x',
@@ -98,6 +99,7 @@ describe('run sheets show the run actor (#1637)', () => {
       const host = doc.createElement('div')
       const ctx = {
         doc,
+        ui,
         container: host,
         unitData: {
           id: 'r1@x',

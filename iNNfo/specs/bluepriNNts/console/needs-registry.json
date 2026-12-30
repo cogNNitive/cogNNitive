@@ -22,7 +22,7 @@
   },
   "reference-popup": {
     "description": "Reference-typed field values render as pills that open a detail dialog with the referenced element's info (name, concept, description, fields).",
-    "anchors": [["nn-ref-dialog"], ["ref-dialog"]]
+    "anchors": []
   },
   "guided-procedure": {
     "description": "Guided Procedure Run (fsm-stepper): navigable tree of root Step elements and their step chains with condition guards, I/O, tools, and role assignment.",

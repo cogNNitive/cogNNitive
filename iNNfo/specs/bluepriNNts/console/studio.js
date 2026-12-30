@@ -19,22 +19,8 @@
     return (n < 10 ? '0' : '') + n
   }
 
-  function escapeHtml(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-  }
-
-  function el(tag, cls, text) {
-    var node = typeof document !== 'undefined' ? document.createElement(tag) : null
-    if (!node) return null
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var escapeHtml = UI.escapeHtml
+  var el = UI.el
 
   function domainModelVersion(meta) {
     var models = Array.isArray(meta && meta.models) ? meta.models : []

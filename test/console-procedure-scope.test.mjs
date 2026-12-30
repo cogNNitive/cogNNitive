@@ -205,7 +205,7 @@ describe('procedure runner scope: definition vs run', () => {
       assert.equal(chip.getAttribute('data-proc-scope-chip'), 'run')
       assert.equal(chip.getAttribute('data-scope-icon'), 'circle-play')
       assert.match(chip.textContent, /r1/)
-      assert.ok(container.querySelector('.ptv-sheet-head .ptv-status-pill [data-status-mark]'))
+      assert.ok(container.querySelector('.ptv-sheet-head .nn-status-badge [data-status-mark]'))
       assert.equal(container.querySelector('.ptv-card').getAttribute('data-proc-scope'), 'run')
     })
   })

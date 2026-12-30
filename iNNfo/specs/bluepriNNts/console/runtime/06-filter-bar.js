@@ -988,18 +988,21 @@
       }
       if (listForMenu.length > 12) {
         var sWrap = el('div', 'nn-facet-search-wrap')
-        var sInput = el('input', 'nn-facet-search-input')
-        sInput.type = 'search'
-        sInput.placeholder = 'Filter models\u2026'
+        var sInput = UI.SearchInput(
+          {
+            placeholder: 'Filter models\u2026',
+            onInput: function (value) {
+              var needle = value.trim().toLowerCase()
+              menu.querySelectorAll('[data-model-title]').forEach(function (row) {
+                var title = row.getAttribute('data-model-title') || ''
+                row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
+              })
+            },
+          },
+          { doc: doc },
+        )
         sInput.addEventListener('click', function (e) {
           e.stopPropagation()
-        })
-        sInput.addEventListener('input', function () {
-          var needle = String(sInput.value || '').trim().toLowerCase()
-          menu.querySelectorAll('[data-model-title]').forEach(function (row) {
-            var title = row.getAttribute('data-model-title') || ''
-            row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
-          })
         })
         sWrap.appendChild(sInput)
         menu.appendChild(sWrap)
@@ -1394,7 +1397,7 @@
         var url =
           String(loc.href).split('#')[0] +
           buildViewHash(tab, activeQuery || '', loc.hash, sortUpdates)
-        copyTextToClipboard(doc, url).then(function (copied) {
+        UI.copyText(url, doc).then(function (copied) {
           showToast(
             doc,
             copied ? 'Link copied.' : 'Could not copy link.',
@@ -1644,27 +1647,26 @@
       scopeSection = el('div', 'nn-filter-hub-section')
       scopeSection.setAttribute('data-hub-section', 'model-scope')
       scopeSection.appendChild(el('div', 'nn-filter-hub-title', 'Model scope'))
-      var scopeSegment = el('div', 'nn-viewmode nn-filter-scope-segment')
-      scopeSegment.setAttribute('role', 'group')
-      scopeSegment.setAttribute('aria-label', 'Model scope')
-      ;[
-        ['all', 'All'],
-        ['content', 'Content'],
-        ['structure', 'Structure'],
-      ].forEach(function (pair) {
-        var sb = el(
-          'button',
-          'nn-viewmode-btn' + (activeScopeChoice === pair[0] ? ' active' : ''),
-          pair[1],
-        )
-        sb.type = 'button'
-        sb.setAttribute('data-nn-scope-option', pair[0])
-        sb.setAttribute('aria-pressed', activeScopeChoice === pair[0] ? 'true' : 'false')
-        sb.addEventListener('click', function (e) {
-          if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
-          setModelScope(pair[0])
-        })
-        scopeSegment.appendChild(sb)
+      var scopeSegment = UI.Tabs(
+        {
+          variant: 'segmented',
+          ariaLabel: 'Model scope',
+          active: activeScopeChoice,
+          items: [
+            ['all', 'All'],
+            ['content', 'Content'],
+            ['structure', 'Structure'],
+          ].map(function (pair) {
+            return { id: pair[0], label: pair[1], attrs: { 'data-nn-scope-option': pair[0] } }
+          }),
+          onSelect: setModelScope,
+        },
+        { doc: doc },
+      )
+      scopeSegment.classList.add('nn-filter-scope-segment')
+      // The strip sits in a popover: a click on it must not reach the outside-click closer.
+      scopeSegment.addEventListener('click', function (e) {
+        e.stopPropagation()
       })
       scopeSection.appendChild(scopeSegment)
     }
@@ -1765,9 +1767,19 @@
       function renderTagsPopoverBody() {
         tMenu.innerHTML = ''
         var tHead = el('div', 'nn-tags-popover-head')
-        var tSearch = el('input', 'nn-facet-search-input')
-        tSearch.type = 'search'
-        tSearch.placeholder = 'Search tags\u2026'
+        var tSearch = UI.SearchInput(
+          {
+            placeholder: 'Search tags\u2026',
+            onInput: function (value) {
+              var needle = value.trim().toLowerCase()
+              chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
+                var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
+                chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
+              })
+            },
+          },
+          { doc: doc },
+        )
         tHead.appendChild(tSearch)
 
         var modeGroup = el('span', 'nn-op-toggle')
@@ -1821,13 +1833,6 @@
             rewriteTagsQuery(next, doc.__nnTagsMode || tagsMode)
           })
           chipGrid.appendChild(chip)
-        })
-        tSearch.addEventListener('input', function () {
-          var needle = String(tSearch.value || '').trim().toLowerCase()
-          chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
-            var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
-            chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
-          })
         })
         tMenu.appendChild(chipGrid)
       }

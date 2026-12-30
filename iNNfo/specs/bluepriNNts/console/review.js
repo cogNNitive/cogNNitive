@@ -678,12 +678,7 @@
 
   // ---- Review controller (Slice 2) ----
 
-  function makeEl(doc, tag, cls, text) {
-    var node = doc.createElement(tag)
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var makeEl = UI.makeEl
 
   /** The elements of a payload by id, by slug and by the bare id after `<model>@`. */
   function indexElementsById(elements) {
@@ -1251,13 +1246,8 @@
         modal.classList.add('nn-modal-nested')
         modal.setAttribute('data-nested-modal', 'true')
       }
-      doc.body.appendChild(modal)
       openPopover = modal
-      if (typeof modal.showModal === 'function') {
-        modal.showModal()
-      } else {
-        modal.setAttribute('open', 'open')
-      }
+      modal.present()
     }
 
     // Entry point for registered views: opens the one shared edit modal. With
@@ -1584,10 +1574,8 @@
           },
         },
       )
-      doc.body.appendChild(modal)
       openPopover = modal
-      if (typeof modal.showModal === 'function') modal.showModal()
-      else modal.setAttribute('open', 'open')
+      modal.present()
       return true
     }
 
@@ -1854,7 +1842,7 @@
           var badge = UI.StatusBadge({
             status: 'local',
             count: count,
-            label: typeof UI.statusLabel === 'function' ? UI.statusLabel('local') : 'Unsent',
+            label: UI.COPY.unsent,
             title: count + ' unsent',
           })
           badge.classList.add('nn-change-state')

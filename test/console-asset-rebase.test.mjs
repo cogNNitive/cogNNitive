@@ -147,7 +147,7 @@ describe('export-console asset rebasing (S3b review follow-ups)', () => {
     })
     const booted = bootConsole({ registry, model: deep, schema })
     const { document } = booted
-    document.querySelector('.nn-view-tab[data-tab="probe"]').click()
+    document.querySelector('.nn-tab[data-tab="probe"]').click()
     const window = document.defaultView
     const id = el(deep, 'Plain').id
     assert.equal(ctx.modal, undefined, 'views cannot reach the modal slot')

@@ -727,7 +727,7 @@ scenarioMonths:: 12
       )
       assert.equal(doc.getElementById('nn-view-errors'), null, 'no registration errors')
       // The whole-domaiNN console lands on Domain (maintainer decision, 2026-11-24).
-      assert.equal(doc.querySelector('#nn-view-tabs .nn-view-tab.active').dataset.tab, 'domain')
+      assert.equal(doc.querySelector('#nn-view-tabs .nn-tab.active').dataset.tab, 'domain')
       doc.querySelector('#nn-view-tabs [data-tab="pipeline"]').click()
       assert.match(
         doc.getElementById('nn-tab-pipeline').textContent,

@@ -50,7 +50,7 @@ function bootView() {
     },
   })
   const booted = bootConsole({ registry, model: MODEL })
-  booted.document.querySelector('.nn-view-tab[data-tab="probe"]').click()
+  booted.document.querySelector('.nn-tab[data-tab="probe"]').click()
   return { ...booted, ctx, state: booted.res.state }
 }
 

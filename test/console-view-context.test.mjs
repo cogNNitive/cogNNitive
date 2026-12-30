@@ -36,7 +36,7 @@ function bootViews(defs, opts = {}) {
     })
   })
   const booted = bootConsole({ registry, ...opts })
-  defs.forEach((d) => booted.document.querySelector(`.nn-view-tab[data-tab="${d.id}"]`).click())
+  defs.forEach((d) => booted.document.querySelector(`.nn-tab[data-tab="${d.id}"]`).click())
   const controller = booted.res.controller
   // Views no longer receive ctx.modal; the shared modal slot is the controller's.
   const editSlot = {
@@ -695,14 +695,14 @@ describe('global filter and view reactivity', () => {
     ])
     const toolbar = document.querySelector('.nn-toolbar')
     for (const id of ['beta', 'gamma']) {
-      document.querySelector(`.nn-view-tab[data-tab="${id}"]`).click()
+      document.querySelector(`.nn-tab[data-tab="${id}"]`).click()
       assert.notEqual(toolbar.style.display, 'none', `toolbar is visible in ${id}`)
 
       const search = document.getElementById('nn-search')
       search.value = 'role:Interceptor'
       search.dispatchEvent(new dom.window.Event('input'))
 
-      const activeTab = document.querySelector('.nn-view-tab.active')
+      const activeTab = document.querySelector('.nn-tab.active')
       assert.equal(activeTab.dataset.tab, id, 'typing in omnibar preserves the active tab')
     }
   })
@@ -710,9 +710,9 @@ describe('global filter and view reactivity', () => {
   it('hides the toolbar on a tab whose view ignores the filter, and shows it again on Navigator', () => {
     const { document } = bootViews([def('alpha'), def('beta')])
     const toolbar = document.querySelector('.nn-toolbar')
-    document.querySelector('.nn-view-tab[data-tab="beta"]').click()
+    document.querySelector('.nn-tab[data-tab="beta"]').click()
     assert.equal(toolbar.style.display, 'none', 'nothing on beta reads the filter')
-    document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
+    document.querySelector('.nn-tab[data-tab="navigator"]').click()
     assert.notEqual(toolbar.style.display, 'none', 'Navigator is what the filter drives')
   })
 })

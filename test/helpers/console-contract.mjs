@@ -2,7 +2,7 @@
 //
 // Tests that go through this file ask "which unit is this modal for, what tabs does
 // it offer, which change entries does it list". They never ask "what is the third
-// .nn-modal-tab-btn" or "which .nn-edit-modal is first in the document". When the UI
+// .nn-tab" or "which .nn-edit-modal is first in the document". When the UI
 // is refactored, the selectors below are the only place that has to follow.
 //
 // This module reads a document and a review controller; it does not boot anything,

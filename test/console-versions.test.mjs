@@ -228,7 +228,7 @@ function bootWith(versions) {
 describe('Versions tab', () => {
   it('lists each bluepriNNt with plain-language status', () => {
     const { document } = bootWith(VERSIONS)
-    assert.ok(document.querySelector('.nn-view-tab[data-tab="versions"]'))
+    assert.ok(document.querySelector('.nn-tab[data-tab="versions"]'))
     const rows = [
       ...document.querySelectorAll('#nn-tab-versions .nn-versions-blueprints tbody tr'),
     ].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
@@ -285,6 +285,6 @@ describe('Versions tab', () => {
 
   it('is absent when the payload carries no version data', () => {
     const { document } = bootWith(null)
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="versions"]'), null)
+    assert.equal(document.querySelector('.nn-tab[data-tab="versions"]'), null)
   })
 })

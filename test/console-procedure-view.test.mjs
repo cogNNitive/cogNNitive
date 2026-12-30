@@ -347,7 +347,7 @@ describe('procedure stepper', () => {
     const card = container.querySelector('[data-nn-component=element-card][data-step="draft"]')
     assert.ok(card, 'the open step is an element card')
     assert.deepEqual(
-      [...card.querySelectorAll('.nn-sheet-tab')].map(
+      [...card.querySelectorAll('.nn-tab')].map(
         (tab) => tab.getAttribute('aria-label') || tab.textContent,
       ),
       ['Step', 'Generic'],

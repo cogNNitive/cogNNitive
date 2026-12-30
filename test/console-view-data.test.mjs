@@ -120,7 +120,7 @@ describe('ctx.viewData', () => {
       },
     })
     const booted = bootConsole(viewData === undefined ? { registry } : { registry, viewData })
-    booted.document.querySelector('.nn-view-tab[data-tab="probe"]').click()
+    booted.document.querySelector('.nn-tab[data-tab="probe"]').click()
     return seen
   }
 

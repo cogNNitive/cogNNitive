@@ -204,7 +204,7 @@ describe('Unified Explorer view', () => {
       const panel = document.querySelector('#nn-tab-navigator')
       assert.ok(panel.classList.contains('active'))
       const active = panel.querySelector('[data-explorer-subtab="' + subtab + '"]')
-      assert.equal(active?.getAttribute('aria-current'), 'page')
+      assert.equal(active?.getAttribute('aria-selected'), 'true')
       dom.window.close()
     })
   }
@@ -254,14 +254,12 @@ describe('Unified Explorer view', () => {
   })
   it('registers Explorer alongside existing Navigator, Knowledge, and Structure tabs', () => {
     const { dom, document } = bootConsole({ model: samplePayload(), schema: SCHEMA })
-    const tabs = [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
-      (b) => b.dataset.tab,
-    )
+    const tabs = [...document.querySelectorAll('#nn-view-tabs .nn-tab')].map((b) => b.dataset.tab)
     assert.ok(!tabs.includes('unified-explorer'), 'only the unified Navigator is visible')
     assert.ok(tabs.includes('navigator'), 'Navigator remains intact')
     assert.ok(!tabs.includes('explorer'), 'Knowledge tab is retired')
     assert.equal(
-      document.querySelector('.nn-view-tab[data-tab="navigator"]').textContent.trim(),
+      document.querySelector('.nn-tab[data-tab="navigator"]').textContent.trim(),
       'Navigator',
     )
     dom.window.close()

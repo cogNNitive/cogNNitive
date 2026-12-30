@@ -90,11 +90,9 @@ describe('Map tab', () => {
 
   it('is a Domain sub-tab between Schema and Versions, not a top-level tab', () => {
     const { document } = boot()
-    const top = [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
-      (b) => b.dataset.tab,
-    )
+    const top = [...document.querySelectorAll('#nn-view-tabs .nn-tab')].map((b) => b.dataset.tab)
     assert.equal(top.indexOf('map'), -1, top.join(','))
-    const sub = [...document.querySelectorAll('#nn-domain-subtabs .nn-view-tab')].map(
+    const sub = [...document.querySelectorAll('#nn-domain-subtabs .nn-tab')].map(
       (b) => b.dataset.tab,
     )
     assert.ok(sub.indexOf('map') === sub.indexOf('metamodel') + 1, sub.join(','))
@@ -225,6 +223,6 @@ describe('Map tab', () => {
         matrices: [],
       },
     })
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="map"]'), null)
+    assert.equal(document.querySelector('.nn-tab[data-tab="map"]'), null)
   })
 })

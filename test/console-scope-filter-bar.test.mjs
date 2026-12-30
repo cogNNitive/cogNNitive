@@ -632,7 +632,7 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
     const { dom, document } = bootConsole({ model, schema, registry })
 
     // Switch to custom-board
-    click(document.querySelector('.nn-view-tab[data-tab="custom-board"]'))
+    click(document.querySelector('.nn-tab[data-tab="custom-board"]'))
     assert.ok(
       document.querySelector('#nn-filter-facets [data-promoted-field="status"]'),
       'promoted field rendered as direct facet dropdown',
@@ -648,7 +648,7 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
     )
 
     // Switch to legacy-view: receives Knowledge universe (5) with additive 3rd arg meta
-    click(document.querySelector('.nn-view-tab[data-tab="legacy-view"]'))
+    click(document.querySelector('.nn-tab[data-tab="legacy-view"]'))
     const search = document.getElementById('nn-search')
     search.value = 'tags:cloud'
     search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))

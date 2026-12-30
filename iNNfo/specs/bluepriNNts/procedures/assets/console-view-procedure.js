@@ -313,7 +313,7 @@ registerView({
       var built = buildDefinitionRows()
       var rt = host && host.nnConsole
       if (!rt || typeof rt.mountElementTable !== 'function') {
-        tableHost.appendChild(makeEl('div', 'empty-state', 'The shared Navigator is unavailable.'))
+        tableHost.appendChild(ctx.ui.EmptyState({ message: 'The shared Navigator is unavailable.' }, { doc: doc }))
         return
       }
       var rows = definitionHierarchy(built.rows)
@@ -387,7 +387,7 @@ registerView({
     var root = makeEl('div', 'ptv-root')
     var bpCount = listedBlueprintProcedures().length
     if (!entries.length && !bpCount) {
-      container.appendChild(makeEl('div', 'empty-state', 'No procedures in this export.'))
+      container.appendChild(ctx.ui.EmptyState({ message: 'No procedures in this export.' }, { doc: doc }))
       return {
         ok: true,
         procedures: 0,
@@ -397,8 +397,6 @@ registerView({
       }
     }
     var topTabs = makeEl('nav', 'ptv-top-tabs')
-    topTabs.setAttribute('role', 'tablist')
-    topTabs.setAttribute('aria-label', 'Procedures sections')
     var stage = makeEl('div', 'ptv-stage')
     root.appendChild(topTabs)
     root.appendChild(stage)
@@ -498,35 +496,33 @@ registerView({
           accent: inbox.length > 0,
         },
       ]
-      defs.forEach(function (t) {
-        var isActive = activeTab === t.id && !inlineDetail
-        var btn = makeEl(
-          'button',
-          'ptv-top-tab' +
-            (isActive ? ' active' : '') +
-            (t.inactive ? ' is-inactive' : '') +
-            (t.accent ? ' has-pending' : ''),
-        )
-        btn.type = 'button'
-        btn.setAttribute('role', 'tab')
-        btn.setAttribute('aria-selected', isActive ? 'true' : 'false')
-        btn.setAttribute('data-proc-tab', t.id)
-        if (t.inactive) {
-          btn.disabled = true
-          btn.setAttribute('aria-disabled', 'true')
-          btn.title = 'No pending actions waiting on you'
-        }
-        btn.appendChild(makeEl('span', 'ptv-top-tab-label', t.label))
-        btn.appendChild(makeEl('span', 'ptv-top-tab-count', String(t.count)))
-        if (!t.inactive) {
-          btn.addEventListener('click', function () {
-            activeTab = t.id
-            inlineDetail = null
-            render()
-          })
-        }
-        topTabs.appendChild(btn)
-      })
+      topTabs.appendChild(
+        ctx.ui.Tabs(
+          {
+            ariaLabel: 'Procedures sections',
+            active: inlineDetail ? '' : activeTab,
+            items: defs.map(function (t) {
+              return {
+                id: t.id,
+                label: t.label,
+                count: t.count,
+                disabled: t.inactive,
+                className: t.accent ? 'has-pending' : '',
+                attrs: {
+                  'data-proc-tab': t.id,
+                  title: t.inactive ? 'No pending actions waiting on you' : null,
+                },
+              }
+            }),
+            onSelect: function (id) {
+              activeTab = id
+              inlineDetail = null
+              render()
+            },
+          },
+          { doc: doc },
+        ),
+      )
     }
 
     function renderBlueprintProcedureDetail(detail) {
@@ -645,11 +641,10 @@ registerView({
         })
       } else {
         var filters = makeEl('div', 'ptv-exec-filters')
-        var search = makeEl('input', 'ptv-search')
-        search.type = 'search'
-        search.value = execSearch
-        search.placeholder = 'Search runs...'
-        search.setAttribute('aria-label', 'Search all runs')
+        var search = ctx.ui.SearchInput(
+          { value: execSearch, placeholder: 'Search runs...', ariaLabel: 'Search all runs' },
+          { doc: doc },
+        )
         search.setAttribute('data-all-runs-search', '')
         filters.appendChild(search)
 
@@ -729,13 +724,9 @@ registerView({
             filterApi.renderEmptyState(tableHost, rows)
           } else {
             tableHost.appendChild(
-              makeEl(
-                'div',
-                'empty-state',
-                runs.length
+              ctx.ui.EmptyState({ message: runs.length
                   ? 'No runs match the current filter.'
-                  : 'No runs recorded yet. Open a procedure in Definition to request a run.',
-              ),
+                  : 'No runs recorded yet. Open a procedure in Definition to request a run.' }, { doc: doc }),
             )
           }
           return
@@ -965,16 +956,20 @@ registerView({
       var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
       wrap.setAttribute('data-proc-tree', '')
       if (withSearch) {
-        var search = makeEl('input', 'ptv-search ptv-definition-tree-search')
-        search.type = 'search'
-        search.value = defTreeSearch || shellQuery
-        search.placeholder = 'Search procedures...'
-        search.setAttribute('aria-label', 'Search procedures')
+        var search = ctx.ui.SearchInput(
+          {
+            value: defTreeSearch || shellQuery,
+            placeholder: 'Search procedures...',
+            ariaLabel: 'Search procedures',
+            onInput: function (value) {
+              defTreeSearch = value
+              render()
+            },
+          },
+          { doc: doc },
+        )
+        search.classList.add('ptv-definition-tree-search')
         search.setAttribute('data-definition-tree-search', '')
-        search.addEventListener('input', function () {
-          defTreeSearch = search.value
-          render()
-        })
         wrap.appendChild(search)
       }
       stage.appendChild(wrap)
@@ -1143,13 +1138,13 @@ registerView({
         }
       }
       if (!tree.children.length && !blueprintEntries.length)
-        wrap.appendChild(makeEl('div', 'empty-state', 'No matching procedures.'))
+        wrap.appendChild(ctx.ui.EmptyState({ message: 'No matching procedures.' }, { doc: doc }))
     }
     function renderPendingList(inbox) {
       var wrap = makeEl('section', 'ptv-index-section ptv-pending-section')
       wrap.setAttribute('data-proc-pending', '')
       if (!inbox.length) {
-        wrap.appendChild(makeEl('div', 'empty-state', 'Nothing is waiting on your turn right now.'))
+        wrap.appendChild(ctx.ui.EmptyState({ message: 'Nothing is waiting on your turn right now.' }, { doc: doc }))
         stage.appendChild(wrap)
         return
       }

@@ -296,31 +296,39 @@
       if (old && old.parentNode) old.parentNode.removeChild(old)
     })
 
-    function tabButton(t, title, extraClass) {
-      var btn = el(
-        'button',
-        'nn-view-tab tab flex items-center gap-2' + (extraClass ? ' ' + extraClass : ''),
+    function tabStrip(list, ariaLabel, titleOf) {
+      return UI.Tabs(
+        {
+          ariaLabel: ariaLabel,
+          items: list.map(function (t) {
+            return {
+              id: t.id,
+              label: titleOf(t),
+              icon: TAB_ICONS[t.icon] || t.icon,
+              attrs: { 'data-tab': t.id },
+            }
+          }),
+          onSelect: function (id) {
+            select(id, false)
+          },
+        },
+        { doc: doc },
       )
-      btn.setAttribute('type', 'button')
-      btn.dataset.tab = t.id
-      btn.classList.add('tone-' + (t.tone || 'custom'))
-      var label = el('span', null, title)
-      btn.innerHTML = UI.icon(TAB_ICONS[t.icon] || t.icon, 15)
-      btn.appendChild(label)
-      btn.addEventListener('click', function () {
-        select(t.id, false)
-      })
-      return btn
     }
 
     nav.innerHTML = ''
     nav.style.display = 'flex'
-    nav.className = 'nn-view-tabs gap-1 mb-4 inline-flex'
-    tabs.forEach(function (t) {
-      if (t.id === 'changes') return
-      if (inGroup(t.id)) return
-      nav.appendChild(tabButton(t, t.title))
-    })
+    nav.className = 'nn-view-tabs'
+    var mainStrip = tabStrip(
+      tabs.filter(function (t) {
+        return t.id !== 'changes' && !inGroup(t.id)
+      }),
+      'Console views',
+      function (t) {
+        return t.title
+      },
+    )
+    nav.appendChild(mainStrip)
     VIEW_GROUPS.forEach(function (g) {
       if (!g.active) return
       var grouped = g.subviews
@@ -331,13 +339,12 @@
         })
         .filter(Boolean)
       if (grouped.length < 2) return
-      var strip = el('nav', g.css + ' tabs tabs-bordered gap-1 mb-3')
-      strip.id = g.navId
-      strip.setAttribute('aria-label', g.aria)
-      strip.style.display = 'none'
-      grouped.forEach(function (t) {
-        strip.appendChild(tabButton(t, t.id === g.owner ? g.ownerTitle : t.title, 'nn-view-subtab'))
+      var strip = tabStrip(grouped, g.aria, function (t) {
+        return t.id === g.owner ? g.ownerTitle : t.title
       })
+      strip.classList.add(g.css)
+      strip.id = g.navId
+      strip.style.display = 'none'
       subnavs[g.owner] = strip
       // Above the group's own content, not in the header next to the main tabs.
       var firstPanel = shell.main && shell.main.querySelector('.nn-tab-panel')
@@ -939,26 +946,14 @@
       VIEW_GROUPS.forEach(function (g) {
         if (g.active && g.subviews.indexOf(tabId) >= 0) openGroup = g.owner
       })
+      // A group owner stays lit while one of its sub-tabs is showing; a sub-view lives in
+      // its group's strip, so every strip is repainted.
+      mainStrip.select(openGroup || tabId)
+      Object.keys(subnavs).forEach(function (owner) {
+        subnavs[owner].select(tabId)
+      })
       tabs.forEach(function (t) {
-        var btn = nav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
         var panel = doc.getElementById(t.panelId)
-        // A group owner stays lit while one of its sub-tabs is showing.
-        var lit = t.id === tabId || (openGroup !== '' && t.id === openGroup)
-        if (btn) {
-          btn.classList.toggle('active', lit)
-          btn.classList.toggle('tab-active', lit)
-          btn.setAttribute('aria-current', lit ? 'page' : 'false')
-        }
-        // A sub-view lives in its group's strip, not in a strip keyed by its own id: look
-        // across every strip.
-        Object.keys(subnavs).forEach(function (owner) {
-          var sub = subnavs[owner].querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
-          if (!sub) return
-          var on = t.id === tabId
-          sub.classList.toggle('active', on)
-          sub.classList.toggle('tab-active', on)
-          sub.setAttribute('aria-current', on ? 'page' : 'false')
-        })
         if (panel) panel.classList.toggle('active', t.id === tabId)
       })
       // A strip is drawn only while its group owns the active view.

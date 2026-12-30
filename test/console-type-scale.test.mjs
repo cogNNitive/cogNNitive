@@ -88,6 +88,8 @@ const UI_KIT_EXCEPTIONS = new Map([
   ['.nn-ku .nn-ku-value-chip', '.85em'],
   ['.nn-file-pill-path', 'inherit'],
   ['.nn-markdown code', '.82em'],
+  // The number of a StatCard is the one hero figure the kit draws.
+  ['.nn-stat-value', 'var(--nn-text-display,28px)'],
 ])
 
 function uiKitFontSizes() {

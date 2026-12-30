@@ -21,30 +21,6 @@
 
   function renderCitationDialog(doc, fieldName, entries, subject) {
     if (!doc || !Array.isArray(entries)) return
-    var dialog = doc.getElementById('nn-citation-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-citation-dialog'
-      dialog.setAttribute('aria-label', 'Citation details')
-      var host = doc.body
-      if (host) host.appendChild(dialog)
-    }
-    if (typeof dialog.showModal !== 'function') return
-    dialog.innerHTML = ''
-
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, 'Citations: ' + String(fieldName || ''))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
-
     var body = el('div', 'nn-ref-body')
     entries.forEach(function (entry) {
       if (!entry || !body) return
@@ -127,7 +103,7 @@
           copy.setAttribute('type', 'button')
           copy.setAttribute('title', 'Copy a prompt that asks the agent to read this source')
           copy.addEventListener('click', function () {
-            copyTextToClipboard(doc, citationPrompt(entry, subject)).then(function () {
+            UI.copyText(citationPrompt(entry, subject), doc).then(function () {
               copy.textContent = 'Copied'
             })
           })
@@ -136,9 +112,10 @@
       }
     })
 
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    dialog.showModal()
+    openDialog(doc, 'nn-citation-dialog', {
+      title: 'Citations: ' + String(fieldName || ''),
+      body: [body],
+    })
   }
 
   function ensureFeedbackUi(doc, state) {
@@ -153,31 +130,15 @@
     var root = active.createElement('div')
     root.setAttribute('data-nn-feedback-root', '')
 
-    // The modal shell and its list are styled by nn-ui.css (the stylesheet of
-    // record) and by the shared dialog classes in the kit: no per-render <style>
-    // and no second visual language to keep in sync.
-
-    // Modal: shared dialog chrome (head/body/actions) + one change sheet per
-    // unsent draft inside it. The root keeps its OWN class, never .nn-edit-modal:
-    // that class identifies the element edit dialog, and the export dialog is in
-    // the DOM from boot, so sharing it would hijack every global
+    // The dialog's inner list is styled by nn-ui.css. The root keeps its OWN class, never
+    // .nn-edit-modal: that class identifies the element edit dialog, and the export dialog
+    // is in the DOM from boot, so sharing it would hijack every global
     // querySelector('.nn-edit-modal').
-    var modal = active.createElement('dialog')
-    modal.id = 'nn-feedback-modal'
-    modal.className = 'nn-export-modal'
-    modal.setAttribute('aria-label', 'Changes')
-    modal.innerHTML =
-      '<header class="nn-export-head">' +
-      '<h2>Copy changes</h2>' +
+    var holder = active.createElement('div')
+    holder.innerHTML =
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
-      '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
-      '</header>' +
-      '<div class="nn-export-tabs" role="tablist" aria-label="Copy and review">' +
-      '<button class="nn-export-tab" id="nn-export-tab-send" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="send" aria-controls="nn-export-panel-send">Copy</button>' +
-      '<button class="nn-export-tab" id="nn-export-tab-review" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="review" aria-controls="nn-export-panel-review">Review what you copy</button>' +
-      '</div>' +
       '<div class="nn-export-body">' +
-      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
+      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" data-nn="export-panel">' +
       '<p class="nn-export-flow" data-nn="export-flow"><span data-nn="handoff-context"></span>' + UI.COPY.exportFlow + '</p>' +
       '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
       '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
@@ -191,7 +152,7 @@
       '</div>' +
       '</details>' +
       '</section>' +
-      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" aria-labelledby="nn-export-tab-review" data-nn="export-panel">' +
+      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" data-nn="export-panel">' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -205,15 +166,54 @@
       '</details>' +
       '</section>' +
       '</div>' +
-      '<footer class="nn-export-actions">' +
       '<button class="nn-export-btn nn-export-inspect-btn" data-nn="inspect-drafts" type="button" style="display: none;">Review changes</button>' +
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
       '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Copy the pending changes and save this console file to attach to your AI agent">' +
       '<span data-nn="send-label">Copy changes</span>' +
-      '</button>' +
-      '</footer>'
+      '</button>'
+    var badge = holder.firstChild
+    var body = badge.nextSibling
+    var footer = []
+    while (body.nextSibling) footer.push(holder.removeChild(body.nextSibling))
+    var exportTabs = UI.Tabs(
+      {
+        ariaLabel: 'Copy and review',
+        items: [
+          ['send', 'Copy'],
+          ['review', 'Review what you copy'],
+        ].map(function (pair) {
+          return {
+            id: pair[0],
+            label: pair[1],
+            attrs: {
+              id: 'nn-export-tab-' + pair[0],
+              'data-nn': 'export-tab',
+              'data-nn-tab-value': pair[0],
+              'aria-controls': 'nn-export-panel-' + pair[0],
+            },
+          }
+        }),
+        onSelect: function (value) {
+          selectExportTab(modal, value)
+        },
+      },
+      { doc: active },
+    )
+    var modal = UI.Dialog(
+      {
+        title: 'Copy changes',
+        head: [badge],
+        body: [exportTabs, body],
+        footer: footer,
+        className: 'nn-export-modal',
+        keep: true,
+      },
+      { doc: active },
+    )
+    modal.id = 'nn-feedback-modal'
+    modal.querySelector('.nn-dialog-close').setAttribute('data-nn', 'close')
 
     var reviewerSlot = modal.querySelector('[data-nn="reviewer-slot"]')
     var reviewerChip = buildReviewerChip(active)
@@ -227,15 +227,7 @@
     var inspectDraftsBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectDraftsBtn) {
       inspectDraftsBtn.addEventListener('click', function () {
-        if (typeof modal.close === 'function') {
-          try {
-            modal.close()
-          } catch {
-            modal.removeAttribute('open')
-          }
-        } else {
-          modal.removeAttribute('open')
-        }
+        modal.dismiss()
         var currentState = active.__nnConsoleState || state
         if (currentState && currentState.tabs && typeof currentState.tabs.select === 'function') {
           currentState.tabs.select('navigator', true)

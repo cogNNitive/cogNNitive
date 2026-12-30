@@ -165,16 +165,12 @@
     }
 
     function navRow(kind, label, detail, action, core) {
-      var row = button('', action)
-      row.className = 'nn-navigator-row'
+      var row = UI.NavRow(
+        { label: label, meta: detail, level: levelBadge(kind, core), onSelect: action },
+        { doc: doc },
+      )
       row.setAttribute('data-navigator-nature', natureOf(kind))
       if (core) row.setAttribute('data-navigator-core', 'true')
-      row.appendChild(levelBadge(kind, core))
-      row.appendChild(el('span', 'nn-navigator-row-label', label))
-      if (detail) row.appendChild(el('span', 'nn-navigator-row-detail', detail))
-      var arrow = el('span', 'nn-navigator-row-arrow', '→')
-      arrow.setAttribute('aria-hidden', 'true')
-      row.appendChild(arrow)
       return row
     }
 
@@ -538,25 +534,26 @@
 
     function renderModeToolbar(parent, activeMode, onModeChange) {
       var bar = el('div', 'nn-explorer-mode-bar')
-      var group = el('div', 'nn-viewmode')
-      group.setAttribute('role', 'group')
-      group.setAttribute('aria-label', 'Presentation mode')
-      ;[
-        ['sheets', 'Sheets'],
-        ['cards', 'Cards'],
-        ['badges', 'Badges'],
-        ['table', 'Table'],
-      ].forEach(function (pair) {
-        var b = el('button', 'nn-viewmode-btn' + (activeMode === pair[0] ? ' active' : ''), pair[1])
-        b.type = 'button'
-        b.setAttribute('data-explorer-mode', pair[0])
-        b.setAttribute('aria-pressed', activeMode === pair[0] ? 'true' : 'false')
-        b.addEventListener('click', function () {
-          if (pair[0] !== activeMode) onModeChange(pair[0])
-        })
-        group.appendChild(b)
-      })
-      bar.appendChild(group)
+      bar.appendChild(
+        UI.Tabs(
+          {
+            variant: 'segmented',
+            ariaLabel: 'Presentation mode',
+            active: activeMode,
+            items: ['sheets', 'cards', 'badges', 'table'].map(function (mode) {
+              return {
+                id: mode,
+                label: mode.charAt(0).toUpperCase() + mode.slice(1),
+                attrs: { 'data-explorer-mode': mode },
+              }
+            }),
+            onSelect: function (mode) {
+              if (mode !== activeMode) onModeChange(mode)
+            },
+          },
+          { doc: doc },
+        ),
+      )
       parent.appendChild(bar)
     }
 
@@ -1085,7 +1082,7 @@
           hidden: isCollapsedRecord,
         })
         if (!groupsWrap.children.length) {
-          groupsWrap.appendChild(el('p', 'nn-navigator-empty', 'No models in this scope.'))
+          groupsWrap.appendChild(UI.EmptyState({ message: 'No models in this scope.' }, { doc: doc }))
         }
         return
       }
@@ -1579,43 +1576,31 @@
       try {
         host.innerHTML = ''
         var subBar = el('div', 'nn-explorer-subbar')
-        var subNav = el('nav', 'nn-explorer-subtabs tabs tabs-bordered gap-1')
-        subNav.setAttribute('aria-label', 'Navigator views')
-        var subNavList = el('div', 'nn-explorer-subtabs-list')
-        ;[
-          { id: 'browse', label: 'Browse', show: true },
-          {
-            id: 'files',
-            label:
-              'Files' +
-              (filesPayload && Array.isArray(filesPayload.inventory)
-                ? ' (' + String(filesPayload.inventory.length) + ')'
-                : ''),
-            show: hasFiles,
-          },
-          {
-            id: 'matrices',
-            label: 'Matrices (' + String(matrices.length) + ')',
-            show: hasMatrices,
-          },
-        ].forEach(function (tabDef) {
-          if (!tabDef.show) return
-          var on = current.sub === tabDef.id
-          var btn = el(
-            'button',
-            'nn-view-tab nn-view-subtab nn-explorer-subtab' + (on ? ' active' : ''),
-            tabDef.label,
-          )
-          btn.type = 'button'
-          btn.setAttribute('data-explorer-subtab', tabDef.id)
-          btn.setAttribute('aria-current', on ? 'page' : 'false')
-          btn.addEventListener('click', function () {
-            go({ sub: tabDef.id })
-          })
-          subNavList.appendChild(btn)
-        })
-        subNav.appendChild(subNavList)
-        subBar.appendChild(subNav)
+        var inventory = filesPayload && Array.isArray(filesPayload.inventory) ? filesPayload.inventory : null
+        subBar.appendChild(
+          UI.Tabs(
+            {
+              ariaLabel: 'Navigator views',
+              active: current.sub,
+              items: [
+                { id: 'browse', label: 'Browse', show: true },
+                { id: 'files', label: 'Files', count: inventory && inventory.length, show: hasFiles },
+                { id: 'matrices', label: 'Matrices', count: matrices.length, show: hasMatrices },
+              ]
+                .filter(function (tab) {
+                  return tab.show
+                })
+                .map(function (tab) {
+                  tab.attrs = { 'data-explorer-subtab': tab.id }
+                  return tab
+                }),
+              onSelect: function (id) {
+                go({ sub: id })
+              },
+            },
+            { doc: doc },
+          ),
+        )
 
         var subControls = el('div', 'nn-explorer-subcontrols')
         var helpBtn = el(
@@ -1646,10 +1631,7 @@
           var filesHost = el('section', 'nn-explorer-files-host')
           filesHost.innerHTML =
             '<div class="nn-files-toolbar">' +
-            '<div class="nn-files-view-toggle">' +
-            '<button type="button" class="nn-btn nn-btn-sm active" data-mode="explorer">Browse files</button>' +
-            '<button type="button" class="nn-btn nn-btn-sm" data-mode="pipeline">Processing stages</button>' +
-            '</div>' +
+            '<div class="nn-files-view-toggle"></div>' +
             '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
             '</div>' +
             '<div class="nn-files-view-container view-mode-explorer">' +

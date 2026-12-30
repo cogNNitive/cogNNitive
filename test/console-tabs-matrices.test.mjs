@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { bootConsole, bootConsoleFromShell } from './helpers/console-boot.mjs'
 
 const matricesSubtab = (document) =>
-  [...document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+  [...document.querySelectorAll('#nn-tab-navigator .nn-tab')].find((b) =>
     b.textContent.startsWith('Matrices'),
   )
 
@@ -11,7 +11,7 @@ describe('Matrices is a sub-tab of Navigator', () => {
   it('offers the sub-tab and renders the matrices in the Navigator panel', () => {
     const { document } = bootConsole()
     assert.equal(
-      document.querySelector('.nn-view-tab[data-tab="matrices"]'),
+      document.querySelector('.nn-tab[data-tab="matrices"]'),
       null,
       'Matrices has no top-level tab',
     )

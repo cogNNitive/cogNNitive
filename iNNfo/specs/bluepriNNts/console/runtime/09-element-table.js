@@ -108,7 +108,6 @@
     var content = target
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var projected = projectElements(elements, drafts, options && options.scopeConcepts)
     var table = el('table', 'nn-element-table')
     if (!table) return
@@ -411,18 +410,17 @@
       nameTd.appendChild(elBadge)
       if (element._draft) {
         // The local change reads with the same word as the card badge: "Unsent".
-        if (UI && typeof UI.StatusBadge === 'function') {
-          var draftState = UI.StatusBadge({
+        var draftState = UI.StatusBadge(
+          {
             status: 'local',
-            label: 'Unsent',
+            label: UI.COPY.unsent,
             title:
               'This element has a change recorded in this console that has not been exported yet.',
-          })
-          draftState.classList.add('ml-2')
-          nameTd.appendChild(draftState)
-        } else {
-          nameTd.appendChild(el('span', 'badge badge-sm badge-info ml-2', 'Unsent'))
-        }
+          },
+          { doc: doc },
+        )
+        draftState.classList.add('ml-2')
+        nameTd.appendChild(draftState)
       }
       nameTd.setAttribute('title', String(element.name || element.id || ''))
       tr.appendChild(nameTd)

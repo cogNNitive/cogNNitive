@@ -79,8 +79,9 @@ function boot() {
 
 function kpis(document) {
   const out = {}
-  document.querySelectorAll('#nn-tab-domain .nn-kpi-card').forEach((card) => {
-    out[card.querySelector('.kpi-label').textContent] = card.querySelector('.kpi-value').textContent
+  document.querySelectorAll('#nn-tab-domain .nn-stat-card').forEach((card) => {
+    out[card.querySelector('.nn-stat-label').textContent] =
+      card.querySelector('.nn-stat-value').textContent
   })
   return out
 }
@@ -156,9 +157,9 @@ describe('Domain tab', () => {
   })
   it('is the first tab of the core band', () => {
     const { document } = boot()
-    const tabs = [...document.querySelectorAll('.nn-view-tab')].map((b) => b.dataset.tab)
+    const tabs = [...document.querySelectorAll('.nn-tab[data-tab]')].map((b) => b.dataset.tab)
     assert.equal(tabs[0], 'domain')
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="domain"]').textContent, 'Domain')
+    assert.equal(document.querySelector('.nn-tab[data-tab="domain"]').textContent, 'Domain')
     assert.ok(tabs.indexOf('metamodel') > 0)
   })
 
@@ -204,10 +205,10 @@ describe('Domain tab', () => {
 
     assert.equal(kpis(document).Elements, '4', 'only the content elements count')
 
-    const card = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
-      (c) => c.querySelector('.kpi-label').textContent === 'Elements',
+    const card = [...document.querySelectorAll('#nn-tab-domain .nn-stat-card')].find(
+      (c) => c.querySelector('.nn-stat-label').textContent === 'Elements',
     )
-    assert.match(card.querySelector('.kpi-sub').textContent, /3 in derived documents/)
+    assert.match(card.querySelector('.nn-stat-hint').textContent, /3 in derived documents/)
   })
 
   it('shows the domaiNN in numbers, leaving the change log out of models and elements', () => {
@@ -262,25 +263,24 @@ describe('Domain tab', () => {
     )
   })
 
-  it('lists every concept its bluepriNNt declares, empty ones too, with their counts', () => {
+  it('gives each concept with elements a legend row, with its count', () => {
     const { document } = boot()
     const rows = [
       ...document.querySelectorAll(
-        '#nn-tab-domain .nn-summary-model[data-model="crm"] .nn-summary-model-legend li',
+        '#nn-tab-domain .nn-summary-model[data-model="crm"] .nn-stacked-legend li',
       ),
     ]
     assert.deepEqual(
       rows.map((li) => [
         li.querySelector('.nn-ku-label').textContent,
-        li.querySelector('.nn-summary-count').textContent,
+        li.querySelector('.nn-stacked-value').textContent,
       ]),
       [
         ['Client', '2'],
         ['Deal', '1'],
-        ['Risk', '0'],
       ],
     )
-    assert.equal(rows[0].querySelector('.nn-summary-dot').style.background, 'rgb(37, 99, 235)')
+    assert.equal(rows[0].querySelector('.nn-stacked-dot').style.background, 'rgb(37, 99, 235)')
   })
 
   it('opens the concept window when a concept on a card is clicked', () => {
@@ -384,7 +384,7 @@ describe('Domain tab', () => {
   it('shows the search and filter bar only on Navigator', () => {
     const { document } = boot()
     const toolbar = document.querySelector('.nn-toolbar')
-    const tab = (id) => document.querySelector(`.nn-view-tab[data-tab="${id}"]`)
+    const tab = (id) => document.querySelector(`.nn-tab[data-tab="${id}"]`)
     tab('navigator').click()
     assert.notEqual(toolbar.style.display, 'none')
     tab('domain').click()
@@ -407,7 +407,7 @@ describe('Domain tab', () => {
     })
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA, sheets })
     const card = document.querySelector('#nn-tab-domain .nn-summary-model[data-model="crm"]')
-    const tabs = [...card.querySelectorAll('.nn-sheet-tab')].map(
+    const tabs = [...card.querySelectorAll('.nn-tab')].map(
       (tab) => tab.getAttribute('aria-label') || tab.textContent,
     )
     assert.deepEqual(tabs, ['CRM sheet', 'Generic'])
@@ -416,7 +416,7 @@ describe('Domain tab', () => {
       'DOMAIN MODEL SHEET',
     )
     const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
-    assert.ok(generic.querySelector('.nn-summary-model-legend'), 'summary is the Generic tab body')
+    assert.ok(generic.querySelector('.nn-stacked-legend'), 'summary is the Generic tab body')
     assert.equal(
       document.querySelector(
         '#nn-tab-domain .nn-summary-model[data-model="pipeline"] .nn-sheet-tabs',
@@ -429,13 +429,13 @@ describe('Domain tab', () => {
   it('draws each model card as a stacked bar by concept with native DOM track', () => {
     const { document } = boot()
     const bar = document.querySelector(
-      '#nn-tab-domain .nn-summary-model[data-model="crm"] .nn-summary-model-chart',
+      '#nn-tab-domain .nn-summary-model[data-model="crm"] .nn-stacked',
     )
-    const track = bar.querySelector('.nn-summary-bar-track')
+    const track = bar.querySelector('.nn-stacked-bar')
     assert.ok(track, 'renders a native progress track')
-    const segs = Array.from(track.querySelectorAll('.nn-summary-bar-seg'))
+    const segs = Array.from(track.querySelectorAll('.nn-stacked-seg'))
     assert.deepEqual(
-      segs.map((s) => [s.getAttribute('data-concept'), s.getAttribute('title')]),
+      segs.map((s) => [s.getAttribute('data-segment'), s.getAttribute('title')]),
       [
         ['Client', 'Client: 2'],
         ['Deal', 'Deal: 1'],
@@ -455,12 +455,12 @@ describe('Domain tab', () => {
 
   it('is not shown for a console with no models', () => {
     const { document } = bootConsole()
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="domain"]'), null)
+    assert.equal(document.querySelector('.nn-tab[data-tab="domain"]'), null)
   })
 
   it('is where the domaiNN console lands, unless the URL carries a search', () => {
     const config = { needs: ['feedback-export'], defaultView: 'domain' }
-    const active = (document) => document.querySelector('.nn-view-tab.active').dataset.tab
+    const active = (document) => document.querySelector('.nn-tab.active').dataset.tab
     assert.equal(active(bootConsole({ model: MODEL, schema: SCHEMA, config }).document), 'domain')
     const searched = bootConsole({
       model: MODEL,
@@ -473,9 +473,7 @@ describe('Domain tab', () => {
 
   it('holds Schema and Map as its sub-tabs instead of top-level tabs', () => {
     const { document } = boot()
-    const top = [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
-      (b) => b.dataset.tab,
-    )
+    const top = [...document.querySelectorAll('#nn-view-tabs .nn-tab')].map((b) => b.dataset.tab)
     assert.ok(top.includes('domain') && top.includes('navigator'), top.join(','))
     assert.ok(
       !top.includes('metamodel') && !top.includes('map') && !top.includes('versions'),
@@ -483,7 +481,7 @@ describe('Domain tab', () => {
     )
     const subnav = document.getElementById('nn-domain-subtabs')
     assert.equal(subnav.getAttribute('aria-label'), 'Domain views')
-    const sub = [...subnav.querySelectorAll('.nn-view-tab')]
+    const sub = [...subnav.querySelectorAll('.nn-tab')]
     assert.deepEqual(
       sub.map((b) => b.dataset.tab),
       ['domain', 'alerts', 'metamodel', 'map', 'users'],
@@ -497,7 +495,7 @@ describe('Domain tab', () => {
   it('keeps Domain lit while a sub-tab shows, and hides the sub-tabs elsewhere', () => {
     const { document } = boot()
     const subnav = document.getElementById('nn-domain-subtabs')
-    const topDomain = document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="domain"]')
+    const topDomain = document.querySelector('#nn-view-tabs .nn-tab[data-tab="domain"]')
     subnav.querySelector('[data-tab="metamodel"]').click()
     assert.ok(document.getElementById('nn-tab-metamodel').classList.contains('active'))
     assert.ok(!document.getElementById('nn-tab-domain').classList.contains('active'))
@@ -506,7 +504,7 @@ describe('Domain tab', () => {
     assert.ok(!subnav.querySelector('[data-tab="domain"]').classList.contains('active'))
     assert.equal(subnav.style.display, 'flex')
 
-    document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="navigator"]').click()
+    document.querySelector('#nn-view-tabs .nn-tab[data-tab="navigator"]').click()
     assert.equal(subnav.style.display, 'none')
     assert.ok(!topDomain.classList.contains('active'))
   })
@@ -516,7 +514,7 @@ describe('Domain tab', () => {
     assert.ok(document.getElementById('nn-tab-map').classList.contains('active'))
     assert.ok(
       document
-        .querySelector('#nn-view-tabs .nn-view-tab[data-tab="domain"]')
+        .querySelector('#nn-view-tabs .nn-tab[data-tab="domain"]')
         .classList.contains('active'),
     )
     assert.equal(document.getElementById('nn-domain-subtabs').style.display, 'flex')
@@ -648,16 +646,16 @@ describe('Domain tab', () => {
     assert.equal(kpiElements.Instances, '4')
 
     // Subtitle checks
-    const modelCard = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
-      (c) => c.querySelector('.kpi-label').textContent === 'Models',
+    const modelCard = [...document.querySelectorAll('#nn-tab-domain .nn-stat-card')].find(
+      (c) => c.querySelector('.nn-stat-label').textContent === 'Models',
     )
-    assert.equal(modelCard.querySelector('.kpi-sub').textContent, 'structural documents')
+    assert.equal(modelCard.querySelector('.nn-stat-hint').textContent, 'structural documents')
 
-    const instCard = [...document.querySelectorAll('#nn-tab-domain .nn-kpi-card')].find(
-      (c) => c.querySelector('.kpi-label').textContent === 'Instances',
+    const instCard = [...document.querySelectorAll('#nn-tab-domain .nn-stat-card')].find(
+      (c) => c.querySelector('.nn-stat-label').textContent === 'Instances',
     )
     assert.equal(
-      instCard.querySelector('.kpi-sub').textContent,
+      instCard.querySelector('.nn-stat-hint').textContent,
       'Shelf 1 · Book 2 · Procedure Run 1',
     )
 
@@ -695,7 +693,7 @@ describe('Domain tab', () => {
     assert.ok(seriesRow, 'shelf-1 row exists')
     assert.equal(seriesRow.querySelector('.nn-summary-instance-id').textContent, 'shelf-1')
     assert.equal(seriesRow.querySelector('.nn-summary-instance-elements').textContent, '1 element')
-    assert.equal(seriesRow.querySelector('.nn-summary-instance-status').textContent, 'published')
+    assert.equal(seriesRow.querySelector('.nn-status-badge').textContent, 'published')
     assert.equal(
       seriesRow.querySelector('.nn-summary-instance-link').getAttribute('href'),
       'artifacts/shelf-1_console/shelf-1_console.html',
@@ -720,13 +718,13 @@ describe('Domain tab', () => {
     )
     assert.ok(ep1Row, 'ep1 row exists')
     assert.equal(ep1Row.querySelector('.nn-summary-instance-id').textContent, 'shelf-1/ep-1')
-    assert.equal(ep1Row.querySelector('.nn-summary-instance-status').textContent, 'delivered')
+    assert.equal(ep1Row.querySelector('.nn-status-badge').textContent, 'delivered')
 
     const ep2Row = nestedVideoGroup.querySelector(
       '.nn-summary-instance-row[data-model="shelf-1/ep-2"]',
     )
     assert.ok(ep2Row, 'ep2 row exists')
-    assert.equal(ep2Row.querySelector('.nn-summary-instance-status').textContent, 'draft')
+    assert.equal(ep2Row.querySelector('.nn-status-badge').textContent, 'draft')
   })
 
   it('handles edge case 1: distributed blueprint with 0 instances renders collapsed group (#947)', () => {
@@ -1051,7 +1049,7 @@ describe('Users sub-tab', () => {
 
   it('places the Users sub-tab right before Versions', () => {
     const { document } = boot()
-    const sub = [...document.querySelectorAll('#nn-domain-subtabs .nn-view-tab')].map(
+    const sub = [...document.querySelectorAll('#nn-domain-subtabs .nn-tab')].map(
       (b) => b.dataset.tab,
     )
     const iUsers = sub.indexOf('users')

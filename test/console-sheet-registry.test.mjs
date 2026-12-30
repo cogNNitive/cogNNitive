@@ -299,11 +299,11 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map(
+    const tabs = [...sheet.querySelectorAll('.nn-tab')].map(
       (t) => t.getAttribute('aria-label') || t.textContent,
     )
     assert.deepEqual(tabs, ['Fleet sheet', 'Generic'])
-    const genericTab = sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]')
+    const genericTab = sheet.querySelector('.nn-tab[data-sheet-id="generic"]')
     assert.ok(genericTab.classList.contains('nn-sheet-tab-generic'))
     assert.ok(genericTab.querySelector('svg'), 'Generic tab renders as an info icon')
     const custom = sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]')
@@ -330,7 +330,7 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').click()
+    sheet.querySelector('.nn-tab[data-sheet-id="generic"]').click()
     const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
     assert.equal(generic.hidden, false)
     assert.equal(
@@ -401,7 +401,7 @@ describe('element sheet tabs', () => {
     card.__mountBody()
     const panel = card.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
     assert.match(panel.textContent, /failed to mount: boom/)
-    const genericTab = card.querySelector('.nn-sheet-tab[data-sheet-id="generic"]')
+    const genericTab = card.querySelector('.nn-tab[data-sheet-id="generic"]')
     assert.equal(genericTab.getAttribute('aria-label'), 'Generic')
     assert.ok(genericTab.querySelector('svg'))
   })
@@ -458,7 +458,7 @@ describe('element sheet tabs', () => {
       const card = document.querySelector('#nn-tab-navigator [data-nn-model-card="series-a"]')
       assert.ok(card, 'renders the model as a shared card')
       assert.ok(card.querySelector('[data-navigator-blueprint-chip]'))
-      const tabs = [...card.querySelectorAll('.nn-sheet-tab')].map(
+      const tabs = [...card.querySelectorAll('.nn-tab')].map(
         (tab) => tab.getAttribute('aria-label') || tab.textContent,
       )
       assert.deepEqual(tabs, ['Insight', 'Generic'])
@@ -467,7 +467,7 @@ describe('element sheet tabs', () => {
       assert.equal(seen.unitData.id, 'series-a')
       assert.equal(seen.concept, 'content')
       assert.equal(card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]').hidden, true)
-      card.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').click()
+      card.querySelector('.nn-tab[data-sheet-id="generic"]').click()
       const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
       assert.equal(generic.hidden, false)
       assert.match(generic.textContent, /Blueprint/)
@@ -524,12 +524,12 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map(
+    const tabs = [...sheet.querySelectorAll('.nn-tab')].map(
       (t) => t.getAttribute('aria-label') || t.textContent,
     )
     assert.deepEqual(tabs, ['Fleet sheet', 'History (2)', 'Generic'])
     assert.equal(mountedSecond, 0, 'section mounts lazily on first open')
-    sheet.querySelector('.nn-sheet-tab[data-sheet-id="fleet:history"]').click()
+    sheet.querySelector('.nn-tab[data-sheet-id="fleet:history"]').click()
     assert.equal(mountedSecond, 1)
     assert.equal(
       sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet:history"]').textContent,

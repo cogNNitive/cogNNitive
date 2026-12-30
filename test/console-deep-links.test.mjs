@@ -230,10 +230,10 @@ describe('#navigator&…&element=<full qualified id> opens the element in the Na
     const { document, dom } = open('#domain')
     // Some regenerated consoles ship without the Navigator tab button in the DOM; the tabs
     // API is still the authority that switches the panel and mounts the view (#1614).
-    const navBtn = document.querySelector('.nn-view-tab[data-tab="navigator"]')
+    const navBtn = document.querySelector('.nn-tab[data-tab="navigator"]')
     assert.ok(navBtn, 'the console boots with a Navigator tab button')
     navBtn.remove()
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="navigator"]'), null)
+    assert.equal(document.querySelector('.nn-tab[data-tab="navigator"]'), null)
     assert.equal(typeof document.__nnConsoleState.tabs.select, 'function')
     assert.equal(document.__nnConsoleState.tabs.current(), 'domain', 'still on the previous tab')
     const ok = nnConsole.openInNavigator(document, {
@@ -252,7 +252,7 @@ describe('#navigator&…&element=<full qualified id> opens the element in the Na
 
   it('openInNavigator returns false only when neither a tab button nor the tabs API can open Navigator', () => {
     const { document } = open('#domain')
-    document.querySelector('.nn-view-tab[data-tab="navigator"]').remove()
+    document.querySelector('.nn-tab[data-tab="navigator"]').remove()
     const tabs = document.__nnConsoleState.tabs
     const saved = tabs.select
     tabs.select = undefined

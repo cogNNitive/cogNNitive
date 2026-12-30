@@ -57,9 +57,9 @@ describe('Model Explorer element table view', () => {
   it('defaults to cards and offers a Cards/Table toggle', () => {
     const { document } = bootConsole({ model: MODEL })
     openModelSheets(document, { mode: 'cards' })
-    const group = document.querySelector('#nn-tab-navigator .nn-viewmode')
+    const group = document.querySelector('#nn-tab-navigator [aria-label="Presentation mode"]')
     assert.ok(group, 'toolbar rendered')
-    const btns = group.querySelectorAll('.nn-viewmode-btn')
+    const btns = group.querySelectorAll('.nn-tab')
     assert.equal(btns.length, 4)
     assert.equal(
       [...btns].find((b) => b.classList.contains('active')).getAttribute('data-explorer-mode'),

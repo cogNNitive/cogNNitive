@@ -1,6 +1,6 @@
 ---
 name: nn-console
-description: "Author, scaffold, customize, and regenerate iNNfo domain consoles and custom views. Guides reusable InnfoUI component usage (KuBadge, Table, KpiGrid, ElementCard) for Knowledge Units, DaisyUI styling patterns, the registerView contract, shared draft store mutation, and console compilation. Triggers: console, custom view, add view, new view, domaiNN_console, regenerate console, innfo-ui, triage view"
+description: "Author, scaffold, customize, and regenerate iNNfo domain consoles and custom views. Guides reusable InnfoUI component usage (Ku, DataTable, StatGrid, ElementCard) for Knowledge Units, DaisyUI styling patterns, the registerView contract, shared draft store mutation, and console compilation. Triggers: console, custom view, add view, new view, domaiNN_console, regenerate console, innfo-ui, triage view"
 version: "V_1-0-1"
 last_updated: 2026-12-17
 empty_sections_mode: "ask-per-section"
@@ -86,11 +86,31 @@ for the approved user-facing meanings and copy patterns.
 
 ### 2b. Knowledge Unit Presentation (Mandatory Component Reuse)
 Whenever displaying, citing, or referencing a **Knowledge Unit** (element, concept, field, cell, marker, citation, status), the agent **MUST** reuse canonical `ctx.ui` (`InnfoUI`) components rather than crafting custom markup:
-- **Entities & Badges**: Represent entities with `ctx.ui.KuBadge({ kind, id, name, value, ... })` or `ctx.ui.ElementPill(...)`.
-- **Tabular Data**: Use `ctx.ui.Table({ columns, rows }, { onEdit, onSelect })`. It automatically renders proper `KuBadge` elements and handles styling.
-- **Metrics & KPIs**: Use `ctx.ui.KpiGrid({ items: [...] })`.
+- **Entities & Badges**: Draw any unit with `ctx.ui.Ku(kind, ref, { doc })`.
+- **Tabular Data**: Use `ctx.ui.DataTable({ columns, rows, emptyText }, { doc, onEdit })`; a column with `kind: 'element'` draws its cells as units.
+- **Metrics & KPIs**: Use `ctx.ui.StatGrid([{ label, value, hint }], { doc })`, and `ctx.ui.StackedBar` for shares of a total.
 - **Card Presentations**: Use `ctx.ui.ElementCard(...)`.
-- **Action Triggers**: Use `ctx.ui.KuActions(...)` or `ctx.ui.icon(name, size)`.
+- **Structure**: Use `ctx.ui.Tabs`, `ctx.ui.Dialog`, `ctx.ui.StatusBadge`, `ctx.ui.SearchInput`, `ctx.ui.EmptyState` and `ctx.ui.NavRow`; icons come from `ctx.ui.icon(name, size)`.
+
+```js
+mount: function (ctx) {
+  var doc = ctx.container.ownerDocument
+  var elements = ctx.payload.model.elements
+  if (!elements.length) {
+    ctx.container.appendChild(ctx.ui.EmptyState({ message: 'No elements yet.' }, { doc: doc }))
+    return
+  }
+  ctx.container.appendChild(
+    ctx.ui.StatGrid([{ label: 'Elements', value: elements.length }], { doc: doc }),
+  )
+  ctx.container.appendChild(
+    ctx.ui.DataTable(
+      { columns: [{ key: 'name', label: 'Name', kind: 'element' }], rows: elements },
+      { doc: doc },
+    ),
+  )
+}
+```
 
 ### 2c. Custom UI & Styling (DaisyUI First)
 When custom UI elements, panels, cards, filters, or layout controls are needed:

@@ -73,7 +73,7 @@ registerSheet({
     function actorNode(actor) {
       var wrap = el('div', 'nn-run-actor', null)
       wrap.setAttribute('data-nn-run-actor', '')
-      wrap.appendChild(el('span', 'nn-section-label nn-run-actor-label', 'Actor'))
+      wrap.appendChild(el('span', 'nn-section-label nn-run-actor-label', 'Recorded by'))
       var party = el('span', 'nn-change-party', null)
       var api = typeof nnConsole !== 'undefined' ? nnConsole : null
       var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null
@@ -89,7 +89,6 @@ registerSheet({
     }
 
     var status = text(fields.status).trim()
-    var failed = status === 'failed'
 
     var head = el('div', 'nn-scene-sheet-headbar')
     var titleGroup = el('div', 'nn-scene-title-group')
@@ -97,37 +96,23 @@ registerSheet({
     var sub = [text(fields.procedure), text(fields.step)].filter(Boolean).join(' · ')
     titleGroup.appendChild(el('span', 'nn-scene-summary', sub || 'No procedure recorded'))
     head.appendChild(titleGroup)
-    if (status) head.appendChild(badge(status, failed ? 'nn-stale-badge' : 'nn-verdict-pill'))
+    if (status) head.appendChild(ctx.ui.StatusBadge({ status: status }, { doc: doc }))
     if (text(fields.attempt)) head.appendChild(badge('attempt ' + fields.attempt, 'nn-src-badge'))
     if (text(fields.seq)) head.appendChild(badge('seq ' + fields.seq))
     root.appendChild(head)
 
-    var tabList = el('div', 'nn-scene-tabs')
-    tabList.setAttribute('role', 'tablist')
-    tabList.setAttribute('aria-label', 'Run details for ' + (unit.name || unit.slug))
     var panels = []
-    var tabs = []
+    var items = []
     function addTab(label, hint) {
       var panel = el('section', 'nn-scene-panel')
       panel.setAttribute('role', 'tabpanel')
-      var tab = el('button', 'nn-scene-tab', label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      if (hint) tab.title = hint
-      var index = tabs.length
-      tab.addEventListener('click', function () {
-        show(index)
-      })
-      tabList.appendChild(tab)
-      tabs.push(tab)
+      items.push({ id: String(panels.length), label: label, attrs: { title: hint } })
       panels.push(panel)
       return panel
     }
-    function show(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        panels[i].hidden = !on
+    function show(id) {
+      panels.forEach(function (panel, i) {
+        panel.hidden = String(i) !== id
       })
     }
 
@@ -137,13 +122,13 @@ registerSheet({
     var actor = runActorOf()
     if (actor) statePanel.appendChild(actorNode(actor))
     if (stateKeys.length) statePanel.appendChild(grid(stateKeys))
-    else statePanel.appendChild(el('p', 'empty-state', 'No state recorded.'))
+    else statePanel.appendChild(ctx.ui.EmptyState({ message: 'No state recorded.' }, { doc: doc }))
 
     // Output: what the step produced, and where it landed.
     var outputPanel = addTab('Output', 'Artifacts, revisions and the outcome')
     var outputKeys = nonEmpty(['output', 'output_status', 'outcome', 'artifacts', 'rev', 'value'])
     if (outputKeys.length) outputPanel.appendChild(grid(outputKeys))
-    else outputPanel.appendChild(el('p', 'empty-state', 'No output recorded yet.'))
+    else outputPanel.appendChild(ctx.ui.EmptyState({ message: 'No output recorded yet.' }, { doc: doc }))
 
     // Failure: the reason, only when there is one.
     if (text(fields.failure).trim() || text(fields.failure_reason).trim()) {
@@ -165,11 +150,21 @@ registerSheet({
       outputPanel.appendChild(grid(rest))
     }
 
-    root.appendChild(tabList)
+    root.appendChild(
+      ctx.ui.Tabs(
+        {
+          ariaLabel: 'Run details for ' + (unit.name || unit.slug),
+          items: items,
+          active: '0',
+          onSelect: show,
+        },
+        { doc: doc },
+      ),
+    )
     panels.forEach(function (panel) {
       root.appendChild(panel)
     })
-    show(0)
+    show('0')
     if (text(unit.location)) root.appendChild(el('p', 'nn-source-from', text(unit.location)))
     return { onShow: function () {} }
   },

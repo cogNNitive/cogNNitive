@@ -5,7 +5,7 @@ import { bootConsole } from './helpers/console-boot.mjs'
 // Matrices are a Navigator sub-tab, so the cells exist once it is open.
 function bootWithMatrices(options) {
   const env = bootConsole(options)
-  const subtab = [...env.document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+  const subtab = [...env.document.querySelectorAll('#nn-tab-navigator .nn-tab')].find((b) =>
     b.textContent.startsWith('Matrices'),
   )
   if (subtab) subtab.click()

@@ -125,7 +125,7 @@
     host.innerHTML = ''
     var conceptNames = metamodelConceptNames(schema, elements)
     if (!conceptNames.length) {
-      host.appendChild(el('p', 'empty-state', 'No concepts to map.'))
+      host.appendChild(UI.EmptyState({ message: 'No concepts to map.' }, { doc: doc }))
       return
     }
     var counts = conceptElementCounts(elements)

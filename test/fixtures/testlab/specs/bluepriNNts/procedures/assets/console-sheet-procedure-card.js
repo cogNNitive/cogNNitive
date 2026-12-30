@@ -13,11 +13,7 @@ registerSheet({
   mount: function (ctx) {
     var stepper = typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null
     if (!stepper || typeof stepper.mountProcedureSheet !== 'function') {
-      var doc = ctx.doc || ctx.container.ownerDocument
-      var empty = doc.createElement('p')
-      empty.className = 'empty-state'
-      empty.textContent = 'Procedure runtime is not available.'
-      ctx.container.appendChild(empty)
+      ctx.container.appendChild(ctx.ui.EmptyState({ message: 'Procedure runtime is not available.' }, { doc: ctx.container.ownerDocument }))
       return { onShow: function () {} }
     }
     return stepper.mountProcedureSheet(ctx) || { onShow: function () {} }

@@ -239,9 +239,10 @@
       typeof options.onQueryChange === 'function' ? options.onQueryChange : emptyStateOnChange
     var filterCtx = options.filterCtx || emptyStateFilterCtx
 
-    var empty = el('div', 'nn-element-empty')
+    var empty = UI.EmptyState({ message: EMPTY_FILTER_MESSAGE }, {})
+    empty.classList.add('nn-element-empty')
     empty.setAttribute('data-nn-component', 'element-empty')
-    empty.appendChild(el('div', 'nn-element-empty-title', EMPTY_FILTER_MESSAGE))
+    empty.firstChild.classList.add('nn-element-empty-title')
     if (q && universe.length > 0) {
       empty.appendChild(
         el('div', 'nn-element-empty-count', '0 of ' + universe.length + ' match active filters.'),
@@ -741,21 +742,13 @@
     var customs = sheetRegistry.forUnit(unit, concept)
     if (!customs.length) return false
     host.classList.add('nn-sheet')
-    var tabRow = doc.createElement('div')
-    tabRow.className = 'nn-sheet-tabs'
-    tabRow.setAttribute('role', 'tablist')
     var panels = []
-    var tabs = []
+    var entries = []
     var panelHooks = []
     function activate(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        if (on) tab.classList.add('active')
-        else tab.classList.remove('active')
-        if (on) panels[i].classList.add('active')
-        else panels[i].classList.remove('active')
-        panels[i].hidden = !on
+      panels.forEach(function (panel, i) {
+        panel.classList.toggle('active', i === index)
+        panel.hidden = i !== index
       })
       var hook = panelHooks[index]
       if (hook) {
@@ -781,26 +774,12 @@
         }
       }
     }
-    function appendTabEntry(id, label, panel, hook, extraClass, attrs) {
-      var idx = tabs.length
-      var tab = doc.createElement('button')
-      tab.className = 'nn-sheet-tab' + (extraClass ? ' ' + extraClass : '')
-      if (label !== null && label !== undefined) tab.textContent = String(label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      tab.setAttribute('data-sheet-id', id)
-      Object.keys(attrs || {}).forEach(function (k) {
-        if (attrs[k] !== undefined && attrs[k] !== null) tab.setAttribute(k, String(attrs[k]))
-      })
-      tab.addEventListener('click', function () {
-        activate(idx)
-      })
+    function appendTabEntry(item, panel, hook) {
       host.appendChild(panel)
       panels.push(panel)
       panelHooks.push(hook || null)
-      tabRow.appendChild(tab)
-      tabs.push(tab)
-      return tab
+      item.attrs = Object.assign({ 'data-sheet-id': item.id }, item.attrs)
+      entries.push(item)
     }
     customs.forEach(function (def) {
       var panel = doc.createElement('div')
@@ -818,7 +797,7 @@
         failureNode.textContent = failure
         panel.appendChild(failureNode)
       }
-      appendTabEntry(def.id, def.title, panel, null)
+      appendTabEntry({ id: def.id, label: def.title }, panel, null)
       pendingSections.forEach(function (sec) {
         var secId = def.id + ':' + String(sec.id)
         var secPanel = doc.createElement('div')
@@ -827,12 +806,14 @@
         secPanel.setAttribute('data-sheet-section', String(sec.id))
         secPanel.setAttribute('role', 'tabpanel')
         appendTabEntry(
-          secId,
-          sec.title,
+          {
+            id: secId,
+            label: sec.title,
+            className: 'nn-sheet-tab-section',
+            attrs: sec.hint ? { title: sec.hint } : null,
+          },
           secPanel,
           { title: sec.title, mount: sec.mount, onShow: sec.onShow, mounted: false },
-          'nn-sheet-tab-section',
-          sec.hint ? { title: sec.hint } : null,
         )
       })
     })
@@ -843,20 +824,35 @@
     if (buildGeneric) genericPanel.appendChild(buildGeneric)
     // When a custom sheet leads, Generic sits on the right as a discreet info icon (ⓘ)
     // so domain tabs own the strip without competing with raw schema fields.
-    var genericTab = appendTabEntry(
-      GENERIC_SHEET_ID,
-      null,
+    appendTabEntry(
+      {
+        id: GENERIC_SHEET_ID,
+        icon: 'info',
+        className: 'nn-tab-end nn-sheet-tab-generic',
+        attrs: { 'aria-label': 'Generic', title: 'Generic fields' },
+      },
       genericPanel,
       null,
-      'nn-sheet-tab-generic',
-      { 'aria-label': 'Generic', title: 'Generic fields' },
     )
-    genericTab.innerHTML =
-      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>'
     // The strip leads, before every panel, whatever order the panels were built in: a
     // reader picks the tab and then reads what it shows.
-    host.insertBefore(tabRow, host.firstChild)
+    var strip = UI.Tabs(
+      {
+        ariaLabel: 'Unit sheets',
+        items: entries,
+        active: entries[0].id,
+        onSelect: function (id) {
+          activate(
+            entries.findIndex(function (entry) {
+              return entry.id === id
+            }),
+          )
+        },
+      },
+      { doc: doc },
+    )
+    strip.classList.add('nn-sheet-tabs')
+    host.insertBefore(strip, host.firstChild)
     // A custom sheet is the default face of the unit; the generic one is always one click
     // away.
     activate(0)
@@ -884,9 +880,6 @@
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    // Any view that replaces #nn-content drops the previous card window first, so a
-    // stale window can never paint cards into a table or a badge list.
-    content.__nnCardWindow = null
 
     var projectedElements = sortElements(
       projectElements(elements, drafts, options && options.scopeConcepts),
@@ -1010,7 +1003,7 @@
       }
     }
 
-    var cardWindow = chunked(
+    chunked(
       content,
       projectedElements,
       function (pageElements) {
@@ -1024,18 +1017,7 @@
       undefined,
       focusIndex,
     )
-    // Published so `focusElementCard` can mount the page of a card this window has
-    // not reached yet, then focus and scroll it.
-    content.__nnCardWindow = {
-      revealElement: function (id) {
-        for (var i = 0; i < projectedElements.length; i++) {
-          if (String(projectedElements[i] && projectedElements[i].id) === String(id)) {
-            return cardWindow.reveal(i)
-          }
-        }
-        return false
-      },
-    }
+
   }
 
   function mountElementBadges(doc, elements, drafts, concepts, refs, modelId, sortState, options) {
@@ -1045,7 +1027,6 @@
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var wrap = el('div', 'nn-element-badges-wrap')
     wrap.setAttribute('data-nn-component', 'element-badges-view')
@@ -1111,7 +1092,6 @@
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var grid = el('div', 'nn-element-minicards-grid')
     grid.setAttribute('data-nn-component', 'element-minicards-view')

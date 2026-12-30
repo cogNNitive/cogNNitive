@@ -87,13 +87,12 @@
         var note = el('p', 'nn-changes-banner-note text-sm opacity-70 mb-3', UI.COPY.bannerShort)
         if (note) note.setAttribute('data-nn', 'publication-note')
         unsent.appendChild(note)
-        unsent.appendChild(
-          el(
-            'div',
-            'empty-state nn-review-empty text-sm p-4 rounded-lg',
-            'No unsent changes. Edit an element to record one.',
-          ),
+        var none = UI.EmptyState(
+          { message: 'No unsent changes. Edit an element to record one.' },
+          { doc: doc },
         )
+        none.classList.add('nn-review-empty')
+        unsent.appendChild(none)
       }
       root.appendChild(unsent)
     }
@@ -108,8 +107,8 @@
     // 1. Open the Navigator on the element: its canonical address is the one link form.
     var tabsNav = doc.getElementById('nn-view-tabs')
     if (tabsNav) {
-      var navigatorBtn = tabsNav.querySelector('.nn-view-tab[data-tab="navigator"]')
-      var openTab = navigatorBtn || tabsNav.querySelector('.nn-view-tab')
+      var navigatorBtn = tabsNav.querySelector('.nn-tab[data-tab="navigator"]')
+      var openTab = navigatorBtn || tabsNav.querySelector('.nn-tab')
       if (openTab && typeof openTab.click === 'function') openTab.click()
     }
     var state = doc.__nnConsoleState
@@ -129,20 +128,6 @@
     }
     // 2. Find card by id (cards carry the `el-` prefixed domId, matching `#el-` hrefs)
     var card = doc.getElementById('el-' + String(elementId))
-    // The card can sit in a page the progressive render window has not mounted yet:
-    // mount that one page first, then focus and scroll it. A card the current view
-    // does not carry at all leaves the DOM untouched (stale link, wrong view).
-    if (!card) {
-      var content = doc.getElementById('nn-content')
-      var cardWindow = content && content.__nnCardWindow
-      if (
-        cardWindow &&
-        typeof cardWindow.revealElement === 'function' &&
-        cardWindow.revealElement(elementId)
-      ) {
-        card = doc.getElementById('el-' + String(elementId))
-      }
-    }
     if (card) {
       if (typeof card.setOpen === 'function' && card.getAttribute('data-open') === 'false') {
         card.setOpen(true)
@@ -169,21 +154,6 @@
 
   function renderRefDialog(doc, element) {
     if (!doc || !element) return
-    var dialog = doc.getElementById('nn-ref-dialog')
-    if (!dialog || typeof dialog.showModal !== 'function') return
-    dialog.innerHTML = ''
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, String(element.name || 'Element'))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
     var body = el('div', 'nn-ref-body')
     var refModel = element.modelId || ''
     var tag =
@@ -236,8 +206,9 @@
       })
       if (dl.children.length) body.appendChild(dl)
     }
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    dialog.showModal()
+    openDialog(doc, 'nn-ref-dialog', {
+      title: String(element.name || 'Element'),
+      body: [body],
+    })
   }
 

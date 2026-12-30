@@ -252,7 +252,7 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
 
   it('mounts the Schema tab with one entry per concept and its matrix and element-reference relations', () => {
     const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-    const tab = document.querySelector('.nn-view-tab[data-tab="metamodel"]')
+    const tab = document.querySelector('.nn-tab[data-tab="metamodel"]')
     assert.ok(tab, 'metamodel tab exists')
     const panel = document.getElementById('nn-tab-metamodel')
     assert.ok(panel, 'metamodel panel exists')

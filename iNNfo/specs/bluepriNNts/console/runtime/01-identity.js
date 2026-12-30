@@ -706,32 +706,45 @@
       return Promise.resolve(null)
     }
     return new Promise(function (resolve) {
-      var dialog = doc.createElement('dialog')
-      dialog.className = 'nn-export-modal'
-      dialog.setAttribute('data-nn', 'reviewer-prompt')
-      dialog.setAttribute('aria-label', 'Who is sending this?')
-      dialog.innerHTML =
-        '<header class="nn-export-head"><h2>Who is sending this?</h2></header>' +
-        '<div class="nn-export-body">' +
+      var form = doc.createElement('div')
+      form.className = 'nn-dialog-pane nn-export-body'
+      form.innerHTML =
         '<p>Your name goes into the file so the agent knows who answered. This browser keeps it, so you are asked only once.</p>' +
         '<label class="nn-edit-field-label">Your name ' +
         '<input class="nn-edit-input" data-nn="reviewer-name" type="text" autocomplete="name" />' +
         '</label>' +
-        '<p class="nn-edit-error" data-nn="reviewer-error" role="alert" hidden></p>' +
-        '</div>' +
-        '<footer class="nn-export-actions">' +
-        '<span class="nn-export-spacer"></span>' +
-        '<button class="nn-export-btn" data-nn="reviewer-cancel" type="button">Cancel</button>' +
-        '<button class="nn-export-btn nn-export-primary" data-nn="reviewer-confirm" type="button">Send</button>' +
-        '</footer>'
+        '<p class="nn-edit-error" data-nn="reviewer-error" role="alert" hidden></p>'
+      var no = doc.createElement('button')
+      no.className = 'nn-export-btn'
+      no.type = 'button'
+      no.setAttribute('data-nn', 'reviewer-cancel')
+      no.textContent = 'Cancel'
+      var yes = doc.createElement('button')
+      yes.className = 'nn-export-btn nn-export-primary'
+      yes.type = 'button'
+      yes.setAttribute('data-nn', 'reviewer-confirm')
+      yes.textContent = 'Send'
+      var dialog = UI.Dialog(
+        {
+          title: 'Who is sending this?',
+          body: [form],
+          footer: [no, yes],
+          sticky: true,
+          // Escape and the close button cancel the send.
+          onClose: function () {
+            finish(null)
+          },
+        },
+        { doc: doc },
+      )
+      dialog.setAttribute('data-nn', 'reviewer-prompt')
       var input = offerUsers(dialog.querySelector('[data-nn="reviewer-name"]'))
       var error = dialog.querySelector('[data-nn="reviewer-error"]')
       var settled = false
       function finish(result) {
         if (settled) return
         settled = true
-        if (typeof dialog.close === 'function' && dialog.open) dialog.close()
-        if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+        dialog.dismiss()
         resolve(result)
       }
       function confirm() {
@@ -748,17 +761,10 @@
       dialog.querySelector('[data-nn="reviewer-cancel"]').addEventListener('click', function () {
         finish(null)
       })
-      // Escape closes a modal dialog: that is a cancel, not a send.
-      dialog.addEventListener('cancel', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault()
-        finish(null)
-      })
       input.addEventListener('keydown', function (ev) {
         if (ev && ev.key === 'Enter') confirm()
       })
-      ;(doc.body || doc.documentElement).appendChild(dialog)
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'true')
+      dialog.present()
       if (typeof input.focus === 'function') input.focus()
     })
   }

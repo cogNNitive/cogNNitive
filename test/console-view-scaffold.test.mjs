@@ -101,7 +101,7 @@ describe('scaffoldConsoleView (--new-view)', () => {
     )
     assert.equal(existsSync(targetFile), true)
     const code = await readFile(targetFile, 'utf8')
-    assert.match(code, /nnUI\.KpiGrid/)
+    assert.match(code, /nnUI\.StatGrid/)
   })
 
   it('scaffolds a reusable concept sheet in blueprint assets', async () => {

@@ -1,11 +1,11 @@
 /* global module: writable */
 ;(function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory()
+    module.exports = factory(require('./ui-kit.js'))
   } else {
-    root.nnProcedureStepper = factory()
+    root.nnProcedureStepper = factory(root.nnUI)
   }
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (KIT) {
   'use strict'
 
   /*
@@ -355,12 +355,7 @@
   // without that sheet both draw a step with `renderStepDefinition`. What a run adds (the
   // state, the answer, the request) is the view's, and never part of the definition.
 
-  function makeNode(doc, tag, className, text) {
-    var n = doc.createElement(tag)
-    if (className) n.className = className
-    if (text !== undefined && text !== null) n.textContent = String(text)
-    return n
-  }
+  var makeNode = KIT.makeEl
 
   /**
    * The label of the edge `from -> to`, written on the step that branches (`next:: [bind → @x]`):
@@ -1195,25 +1190,10 @@
     // (not inside the console chrome) the drafts come from the sheet's own store, passed in.
     if (Array.isArray(opts.drafts) && doc) doc.__nnSheetDrafts = opts.drafts.slice()
     var composedState = doc
-    var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
-    dialog.setAttribute('data-proc-send-handoff', '')
-    dialog.setAttribute('role', 'dialog')
-    dialog.setAttribute('aria-modal', 'true')
-    dialog.setAttribute('aria-label', 'Copy your changes to continue')
-    var titleId = 'proc-send-dialog-title'
-    var head = makeNode(doc, 'div', 'nn-edit-modal-head')
-    var title = makeNode(doc, 'h2', null, 'Copy your changes to continue')
-    title.id = titleId
-    dialog.setAttribute('aria-labelledby', titleId)
-    head.appendChild(title)
-    var x = makeNode(doc, 'button', 'nn-edit-modal-close', '\u00d7')
-    x.type = 'button'
-    x.setAttribute('aria-label', 'Close dialog')
-    x.addEventListener('click', function () { dismiss() })
-    head.appendChild(x)
-    dialog.appendChild(head)
+    var composedState = doc
+    var ui = (host && host.nnUI) || KIT
 
-    var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
+    var body = makeNode(doc, 'div', 'nn-dialog-pane proc-send-handoff-body')
     var lead =
       opts.lead ||
       'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
@@ -1229,17 +1209,14 @@
       copyPrompt.type = 'button'
       copyPrompt.setAttribute('data-proc-agent-prompt-copy', '')
       copyPrompt.addEventListener('click', function () {
-        var clipboard = host && host.navigator && host.navigator.clipboard
-        if (clipboard && typeof clipboard.writeText === 'function') {
-          clipboard.writeText(prompt.value).then(
-            function () { status.textContent = 'Copied the agent prompt.' },
-            function () { prompt.focus(); prompt.select(); status.textContent = 'Select the prompt and press Ctrl+C.' },
-          )
-        } else {
-          prompt.focus()
-          prompt.select()
-          status.textContent = 'Select the prompt and press Ctrl+C.'
-        }
+        ui.copyText(prompt.value, doc).then(function (ok) {
+          if (ok) status.textContent = 'Copied the agent prompt.'
+          else {
+            prompt.focus()
+            prompt.select()
+            status.textContent = 'Select the prompt and press Ctrl+C.'
+          }
+        })
       })
       body.appendChild(copyPrompt)
     }
@@ -1269,9 +1246,8 @@
     status.setAttribute('aria-live', 'polite')
     status.setAttribute('data-proc-send-status', '')
     body.appendChild(status)
-    dialog.appendChild(body)
 
-    var actions = makeNode(doc, 'div', 'nn-edit-modal-actions proc-send-actions')
+    var actions = []
     var copy = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Copy changeset')
     copy.type = 'button'
     copy.setAttribute('data-proc-send-copy', '')
@@ -1302,7 +1278,7 @@
         status.textContent = 'Copied the changeset to the clipboard.'
       }
     })
-    actions.appendChild(copy)
+    actions.push(copy)
 
     var download = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Download .md')
     download.type = 'button'
@@ -1334,7 +1310,7 @@
         status.textContent = 'Downloaded ' + ((res && res.filename) || 'the changeset') + '.'
       }
     })
-    actions.appendChild(download)
+    actions.push(download)
 
     var discard = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Discard changes')
     discard.type = 'button'
@@ -1354,7 +1330,7 @@
       dismiss()
       if (typeof state.refreshUi === 'function') state.refreshUi()
     })
-    actions.appendChild(discard)
+    actions.push(discard)
 
     if (rt && typeof rt.sendPending === 'function') {
       var sendFile = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Send console file')
@@ -1369,7 +1345,7 @@
           /* ignore */
         }
       })
-      actions.appendChild(sendFile)
+      actions.push(sendFile)
     }
     if (rt && typeof rt.openExportReview === 'function') {
       var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review changes')
@@ -1384,44 +1360,28 @@
           /* ignore */
         }
       })
-      actions.appendChild(review)
+      actions.push(review)
     }
     var close = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Close')
     close.type = 'button'
     close.setAttribute('data-proc-send-close', '')
     close.addEventListener('click', function () { dismiss() })
-    actions.appendChild(close)
-    dialog.appendChild(actions)
+    actions.push(close)
 
+    var dialog = ui.Dialog(
+      {
+        title: 'Copy your changes to continue',
+        className: 'nn-edit-modal proc-send-handoff',
+        body: [body],
+        footer: actions,
+      },
+      { doc: doc },
+    )
+    dialog.setAttribute('data-proc-send-handoff', '')
     function dismiss() {
-      if (typeof dialog.close === 'function') {
-        try {
-          if (dialog.open) dialog.close()
-          else dialog.removeAttribute('open')
-        } catch (e) {
-          dialog.removeAttribute('open')
-        }
-      } else dialog.removeAttribute('open')
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+      dialog.dismiss()
     }
-    dialog.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape') return
-      ev.preventDefault()
-      dismiss()
-    })
-    dialog.addEventListener('click', function (ev) {
-      if (ev.target === dialog) dismiss()
-    })
-    dialog.addEventListener('close', function () {
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
-    })
-    ;(doc.body || doc.documentElement).appendChild(dialog)
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    } catch (e) {
-      dialog.setAttribute('open', 'open')
-    }
+    dialog.present()
     if (typeof copy.focus === 'function') {
       try {
         copy.focus()
@@ -1894,17 +1854,12 @@
 
     if (!graph) {
       body.appendChild(
-        makeNode(
-          doc,
-          'div',
-          'empty-state',
-          'The definition of ' + ((entry && entry.file) || 'this procedure') + ' is not in this export.',
-        ),
+        (host.nnUI || KIT).EmptyState({ message: 'The definition of ' + ((entry && entry.file) || 'this procedure') + ' is not in this export.' }, { doc: doc }),
       )
       return card
     }
     if (!order.length) {
-      body.appendChild(makeNode(doc, 'div', 'empty-state', 'This procedure has no steps.'))
+      body.appendChild((host.nnUI || KIT).EmptyState({ message: 'This procedure has no steps.' }, { doc: doc }))
       return card
     }
 
@@ -2628,9 +2583,7 @@
       var missingSlots = start.missing
       var params = start.params
       if (missingSlots.length) {
-        var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-start-dialog')
-        dialog.setAttribute('data-proc-sheet-start', '')
-        dialog.appendChild(makeNode(doc, 'h2', null, 'Start ' + (unit.name || 'procedure')))
+        var form = makeNode(doc, 'div', 'nn-dialog-pane')
         var inputs = Object.create(null)
         missingSlots.forEach(function (slot) {
           var label = makeNode(doc, 'label', 'proc-start-field', slot.label || slot.name)
@@ -2639,7 +2592,7 @@
           input.required = true
           input.name = slot.name
           label.appendChild(input)
-          dialog.appendChild(label)
+          form.appendChild(label)
           inputs[slot.name] = input
         })
         var submit = makeNode(doc, 'button', 'proc-start-submit', 'Start procedure')
@@ -2651,17 +2604,24 @@
             return
           }
           missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
-          if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+          dialog.dismiss()
           submitRun(params, path, caller)
         })
-        dialog.appendChild(submit)
         var cancel = makeNode(doc, 'button', 'proc-start-cancel', 'Cancel')
         cancel.type = 'button'
-        cancel.addEventListener('click', function () { if (dialog.parentNode) dialog.parentNode.removeChild(dialog) })
-        dialog.appendChild(cancel)
-        doc.body.appendChild(dialog)
-        if (typeof dialog.showModal === 'function') dialog.showModal()
-        else dialog.setAttribute('open', '')
+        var dialog = (host.nnUI || KIT).Dialog(
+          {
+            title: 'Start ' + (unit.name || 'procedure'),
+            className: 'proc-start-dialog',
+            sticky: true,
+            body: [form],
+            footer: [submit, cancel],
+          },
+          { doc: doc },
+        )
+        dialog.setAttribute('data-proc-sheet-start', '')
+        cancel.addEventListener('click', dialog.cancel)
+        dialog.present()
         return
       }
       submitRun(params, path, caller)
@@ -2842,7 +2802,7 @@
       }
 
       if (!wrap.children.length) {
-        wrap.appendChild(makeNode(doc, 'p', 'empty-state', 'No overview fields recorded.'))
+        wrap.appendChild((host.nnUI || KIT).EmptyState({ message: 'No overview fields recorded.' }, { doc: doc }))
       }
       target.appendChild(wrap)
     }
@@ -2853,17 +2813,15 @@
       var wrap = makeNode(doc, 'section', 'ptv-proc-runs-section')
       wrap.setAttribute('data-procedure-runs', '')
       if (!runs.length) {
-        var emptyBox = makeNode(doc, 'div', 'empty-state ptv-empty-runs')
-        emptyBox.appendChild(
-          makeNode(
-            doc,
-            'p',
-            null,
-            unsentRuns
+        var emptyBox = (host.nnUI || KIT).EmptyState(
+          {
+            message: unsentRuns
               ? unsentRuns + (unsentRuns === 1 ? ' run is' : ' runs are') + ' prepared here and not sent yet.'
               : 'No runs recorded for this procedure yet.',
-          ),
+          },
+          { doc: doc },
         )
+        emptyBox.classList.add('ptv-empty-runs')
         emptyBox.appendChild(makeRunButton())
         wrap.appendChild(emptyBox)
         target.appendChild(wrap)
@@ -4611,7 +4569,7 @@
         stateBlock.appendChild(renderUiFieldRows(doc, host, unit, schema, fields, stateKeys))
         wrap.appendChild(stateBlock)
       } else {
-        wrap.appendChild(makeNode(doc, 'p', 'empty-state', 'No state recorded.'))
+        wrap.appendChild((host.nnUI || KIT).EmptyState({ message: 'No state recorded.' }, { doc: doc }))
       }
       var outputKeys = sheetNonEmpty(fields, [
         'output',
@@ -4921,9 +4879,10 @@
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
       heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
-      var statusPill = makeNode(doc, 'span', 'ptv-status-pill status-' + status, status)
-      var pillMark = buildStatusMark(doc, status, sheetRunStatusLabel(run))
-      if (pillMark) statusPill.insertBefore(pillMark, statusPill.firstChild)
+      var statusPill = (host.nnUI || KIT).StatusBadge(
+        { status: status, mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)) },
+        { doc: doc },
+      )
       heading.appendChild(statusPill)
       if (procLabel && !embedded) {
         var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)

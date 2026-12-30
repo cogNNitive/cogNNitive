@@ -1,11 +1,12 @@
-  // Escape untrusted text before it is concatenated into an innerHTML string.
-  function escapeHtml(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
+  var escapeHtml = UI.escapeHtml
+
+  /** Shows a console dialog under a fixed id, replacing the one already there. */
+  function openDialog(doc, id, data) {
+    var previous = doc.getElementById(id)
+    if (previous && previous.parentNode) previous.parentNode.removeChild(previous)
+    var dialog = UI.Dialog(data, { doc: doc })
+    dialog.id = id
+    return dialog.present()
   }
 
   // Transient message for feedback and notifications.
@@ -14,33 +15,19 @@
     if (!doc || !doc.body || typeof doc.createElement !== 'function') return null
     var old = doc.querySelector('[data-nn="toast"]')
     if (old && old.parentNode) old.parentNode.removeChild(old)
-    var toast = doc.createElement('div')
+    var toast = UI.Toast(
+      {
+        body: String(message),
+        tone: tone,
+        action:
+          action && typeof action.onClick === 'function'
+            ? { label: action.label, onClick: action.onClick }
+            : null,
+      },
+      { doc: doc },
+    )
     toast.setAttribute('data-nn', 'toast')
-    toast.setAttribute('role', tone === 'error' ? 'alert' : 'status')
-    toast.className = 'nn-toast'
-    var bg = tone === 'error' ? '#7f1d1d' : '#171717'
-    toast.style.cssText =
-      'position:fixed;right:16px;bottom:16px;z-index:10000;max-width:380px;padding:10px 16px;' +
-      'border-radius:6px;background:' +
-      bg +
-      ';color:#ffffff;font-size:13px;font-weight:500;' +
-      'box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;align-items:center;gap:8px;' +
-      'font-family:var(--nn-font, sans-serif);line-height:1.4;'
-    var msgSpan = doc.createElement('span')
-    msgSpan.textContent = String(message)
-    toast.appendChild(msgSpan)
-    if (action && typeof action.onClick === 'function') {
-      var btn = doc.createElement('button')
-      btn.type = 'button'
-      btn.className = 'nn-toast-action'
-      btn.textContent = String(action.label || 'Undo')
-      btn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation()
-        if (toast.parentNode) toast.parentNode.removeChild(toast)
-        action.onClick()
-      })
-      toast.appendChild(btn)
-    }
+    toast.classList.add('nn-toast')
     doc.body.appendChild(toast)
     setTimeout(function () {
       if (toast.parentNode) toast.parentNode.removeChild(toast)
@@ -56,13 +43,7 @@
     )
   }
 
-  function el(tag, cls, text) {
-    var node = typeof document !== 'undefined' ? document.createElement(tag) : null
-    if (!node) return null
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var el = UI.el
 
   // Only http(s) and relative source URLs become links; any other scheme
   // (javascript:, data:, ...) is rejected. Returns '' when unsafe. Delegates to

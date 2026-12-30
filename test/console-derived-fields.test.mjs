@@ -42,7 +42,7 @@ function boot() {
     model: MODEL,
     schema: { concepts: [{ name: 'Procedure Run' }] },
   })
-  booted.document.querySelector('.nn-view-tab[data-tab="probe"]').click()
+  booted.document.querySelector('.nn-tab[data-tab="probe"]').click()
   return { ...booted, controller: booted.res.controller }
 }
 

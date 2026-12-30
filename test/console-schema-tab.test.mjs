@@ -53,7 +53,7 @@ function boxesOf(document) {
 describe('Schema tab', () => {
   it('replaces the concept circles under the same tab id, titled Schema', () => {
     const { document } = boot()
-    const tab = document.querySelector('.nn-view-tab[data-tab="metamodel"]')
+    const tab = document.querySelector('.nn-tab[data-tab="metamodel"]')
     assert.equal(tab.textContent, 'Schema')
     assert.equal(document.querySelector('#nn-tab-metamodel .nn-metamodel-svg'), null)
   })

@@ -154,7 +154,7 @@ describe('P0-1 declared field types reach the console (end to end)', () => {
       },
     })
     const booted = bootConsole({ registry, model: model_, schema })
-    booted.document.querySelector('.nn-view-tab[data-tab="probe"]').click()
+    booted.document.querySelector('.nn-tab[data-tab="probe"]').click()
     const idOf = (name) => model_.elements.find((e) => e.name === name).id
     return { ...booted, ctx, idOf, controller: booted.res.controller }
   }

@@ -275,7 +275,7 @@
         'flex:none;padding:4px 10px;border-radius:4px;border:1px solid #ffffff55;' +
         'background:transparent;color:#ffffff;font:inherit;cursor:pointer;'
       btn.addEventListener('click', function () {
-        copyTextToClipboard(doc, text).then(function (ok) {
+        UI.copyText(text, doc).then(function (ok) {
           showToast(doc, ok ? 'Copied!' : 'Copy failed. Select the text and copy manually.', ok ? 'success' : 'error')
         })
       })

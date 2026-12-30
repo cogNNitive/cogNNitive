@@ -24,7 +24,7 @@ function boot(url) {
   return {
     ...booted,
     hash: () => dom.window.location.hash,
-    tab: (id) => document.querySelector(`.nn-view-tab[data-tab="${id}"]`),
+    tab: (id) => document.querySelector(`.nn-tab[data-tab="${id}"]`),
     active: (id) => document.getElementById(`nn-tab-${id}`).classList.contains('active'),
     search(value) {
       const box = document.getElementById('nn-search')

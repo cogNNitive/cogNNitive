@@ -205,7 +205,7 @@ describe('S3b parity (groups 9-12) on a real export', () => {
       },
     })
     const booted = bootConsole({ registry, model: model_, schema, ...extra })
-    booted.document.querySelector('.nn-view-tab[data-tab="probe"]').click()
+    booted.document.querySelector('.nn-tab[data-tab="probe"]').click()
     const idOf = (name) => model_.elements.find((e) => e.name === name).id
     if (view === 'card') {
       openElementCard(
