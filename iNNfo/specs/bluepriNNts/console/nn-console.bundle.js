@@ -9377,11 +9377,14 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return card
   }
 
-  /** A responsive row of StatCards. */
-  function StatGrid(items, opts) {
+  /** A responsive row of StatCards. Custom views call it as `ctx.ui.KpiGrid({ items }, { doc })`. */
+  function KpiGrid(data, opts) {
+    if (!data || !Array.isArray(data.items)) {
+      throw new TypeError('nnUI.KpiGrid: data.items must be an array')
+    }
     var grid = makeEl(resolveDoc(opts), 'div', 'nn-stat-grid')
-    grid.setAttribute('data-nn-component', 'stat-grid')
-    ;(items || []).forEach(function (item) {
+    grid.setAttribute('data-nn-component', 'kpi-grid')
+    data.items.forEach(function (item) {
       if (item) grid.appendChild(StatCard(item, opts))
     })
     return grid
@@ -10404,7 +10407,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     relativeAddress: relativeAddress,
     FieldMarkdownWidget: FieldMarkdownWidget,
     Tabs: Tabs,
-    StatGrid: StatGrid,
+    KpiGrid: KpiGrid,
     StackedBar: StackedBar,
     Dialog: Dialog,
     SearchInput: SearchInput,
@@ -28805,7 +28808,7 @@ if (typeof window !== 'undefined') {
         ),
         'missing, invalid or stale',
       )
-      dash.appendChild(UI.StatGrid(items, { doc: doc }))
+      dash.appendChild(UI.KpiGrid({ items: items }, { doc: doc }))
 
       var byCategory = stats.storageByCategory || {}
       var palette = ['#3b82f6', '#8b5cf6', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444']
@@ -30653,7 +30656,7 @@ if (typeof window !== 'undefined') {
         pct(fill.filled, fill.total) + '%',
         fill.filled + ' of ' + fill.total,
     )
-    root.appendChild(UI.StatGrid(stats, { doc: doc }))
+    root.appendChild(UI.KpiGrid({ items: stats }, { doc: doc }))
 
     // What to look at: the gaps a newcomer should know about, each a link.
     var hints = []

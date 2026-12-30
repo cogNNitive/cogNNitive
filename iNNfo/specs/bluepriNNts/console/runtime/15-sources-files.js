@@ -373,7 +373,7 @@
         ),
         'missing, invalid or stale',
       )
-      dash.appendChild(UI.StatGrid(items, { doc: doc }))
+      dash.appendChild(UI.KpiGrid({ items: items }, { doc: doc }))
 
       var byCategory = stats.storageByCategory || {}
       var palette = ['#3b82f6', '#8b5cf6', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444']

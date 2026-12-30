@@ -5559,11 +5559,14 @@
     return card
   }
 
-  /** A responsive row of StatCards. */
-  function StatGrid(items, opts) {
+  /** A responsive row of StatCards. Custom views call it as `ctx.ui.KpiGrid({ items }, { doc })`. */
+  function KpiGrid(data, opts) {
+    if (!data || !Array.isArray(data.items)) {
+      throw new TypeError('nnUI.KpiGrid: data.items must be an array')
+    }
     var grid = makeEl(resolveDoc(opts), 'div', 'nn-stat-grid')
-    grid.setAttribute('data-nn-component', 'stat-grid')
-    ;(items || []).forEach(function (item) {
+    grid.setAttribute('data-nn-component', 'kpi-grid')
+    data.items.forEach(function (item) {
       if (item) grid.appendChild(StatCard(item, opts))
     })
     return grid
@@ -6586,7 +6589,7 @@
     relativeAddress: relativeAddress,
     FieldMarkdownWidget: FieldMarkdownWidget,
     Tabs: Tabs,
-    StatGrid: StatGrid,
+    KpiGrid: KpiGrid,
     StackedBar: StackedBar,
     Dialog: Dialog,
     SearchInput: SearchInput,

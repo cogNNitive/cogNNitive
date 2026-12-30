@@ -88,7 +88,7 @@ for the approved user-facing meanings and copy patterns.
 Whenever displaying, citing, or referencing a **Knowledge Unit** (element, concept, field, cell, marker, citation, status), the agent **MUST** reuse canonical `ctx.ui` (`InnfoUI`) components rather than crafting custom markup:
 - **Entities & Badges**: Draw any unit with `ctx.ui.Ku(kind, ref, { doc })`.
 - **Tabular Data**: Use `ctx.ui.DataTable({ columns, rows, emptyText }, { doc, onEdit })`; a column with `kind: 'element'` draws its cells as units.
-- **Metrics & KPIs**: Use `ctx.ui.StatGrid([{ label, value, hint }], { doc })`, and `ctx.ui.StackedBar` for shares of a total.
+- **Metrics & KPIs**: Use `ctx.ui.KpiGrid({ items: [{ label, value, hint }] }, { doc })`, and `ctx.ui.StackedBar` for shares of a total.
 - **Card Presentations**: Use `ctx.ui.ElementCard(...)`.
 - **Structure**: Use `ctx.ui.Tabs`, `ctx.ui.Dialog`, `ctx.ui.StatusBadge`, `ctx.ui.SearchInput`, `ctx.ui.EmptyState` and `ctx.ui.NavRow`; icons come from `ctx.ui.icon(name, size)`.
 
@@ -101,7 +101,7 @@ mount: function (ctx) {
     return
   }
   ctx.container.appendChild(
-    ctx.ui.StatGrid([{ label: 'Elements', value: elements.length }], { doc: doc }),
+    ctx.ui.KpiGrid({ items: [{ label: 'Elements', value: elements.length }] }, { doc: doc }),
   )
   ctx.container.appendChild(
     ctx.ui.DataTable(

@@ -619,7 +619,7 @@
         pct(fill.filled, fill.total) + '%',
         fill.filled + ' of ' + fill.total,
     )
-    root.appendChild(UI.StatGrid(stats, { doc: doc }))
+    root.appendChild(UI.KpiGrid({ items: stats }, { doc: doc }))
 
     // What to look at: the gaps a newcomer should know about, each a link.
     var hints = []

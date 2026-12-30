@@ -75,20 +75,25 @@ describe('Tabs', () => {
   })
 })
 
-describe('StatGrid', () => {
+describe('KpiGrid', () => {
   it('shows one card per item, with a text or node label', () => {
     const unit = document.createElement('em')
     unit.textContent = 'Unit'
     const grid = mount(
-      UI.StatGrid([{ label: 'Files', value: 3, hint: 'on disk' }, { label: unit }], {
-        doc: document,
-      }),
+      UI.KpiGrid(
+        { items: [{ label: 'Files', value: 3, hint: 'on disk' }, { label: unit }] },
+        { doc: document },
+      ),
     )
     const cards = [...grid.querySelectorAll('.nn-stat-card')]
     assert.equal(cards.length, 2)
     assert.equal(cards[0].querySelector('.nn-stat-value').textContent, '3')
     assert.equal(cards[0].querySelector('.nn-stat-hint').textContent, 'on disk')
     assert.equal(cards[1].querySelector('.nn-stat-label em'), unit)
+  })
+
+  it('rejects a bare array: custom views call it with { items }', () => {
+    assert.throws(() => UI.KpiGrid([{ label: 'Files' }], { doc: document }), TypeError)
   })
 })
 
