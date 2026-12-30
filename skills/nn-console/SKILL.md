@@ -1,6 +1,6 @@
 ---
 name: nn-console
-description: "Author, scaffold, customize, and regenerate iNNfo domain consoles and custom views. Guides reusable InnfoUI component usage (Ku, DataTable, StatGrid, ElementCard) for Knowledge Units, DaisyUI styling patterns, the registerView contract, shared draft store mutation, and console compilation. Triggers: console, custom view, add view, new view, domaiNN_console, regenerate console, innfo-ui, triage view"
+description: "Author, scaffold, customize, and regenerate iNNfo domain consoles and custom views. Guides reusable InnfoUI component usage (Ku, DataTable, KpiGrid, ElementCard) for Knowledge Units, DaisyUI styling patterns, the registerView contract, shared draft store mutation, and console compilation. Triggers: console, custom view, add view, new view, domaiNN_console, regenerate console, innfo-ui, triage view"
 version: "V_1-0-1"
 last_updated: 2026-12-17
 empty_sections_mode: "ask-per-section"

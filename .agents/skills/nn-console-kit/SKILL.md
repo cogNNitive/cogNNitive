@@ -33,7 +33,7 @@ The console runtime does NOT compile JSX at runtime or during development.
 
 ### Rule D: One Chart Library (Chart.js) and One Diagram Renderer (SVG)
 * Every quantitative chart (built-in tabs and custom views) is a native Chart.js config `{ type, data, options }` drawn with `nnConsole.renderChart(host, config, opts?)`. It sizes the canvas (`opts.width`/`opts.height`, else the host, else 960x400), gives uncoloured datasets the console palette, calls `opts.onPick(item, hit)` with the data item of a clicked element, and returns the Chart, or `null` with a warning when Chart.js is missing. A type Chart.js has not registered (the registered set includes `treemap`) is shown as an error in the host and thrown, never drawn as another type. Never pass an ECharts-shaped option, and never patch `Chart` or add a `window.echarts` shim.
-* Every node-and-edge diagram that needs geometry (the Schema tab, the Map tab's neighbourhood) is drawn as SVG with `nnConsole.renderGraph(host, spec, opts?)` from the console's own spec (nodes, edges, marks in px; documented on `renderGraph` in `studio.js`). `opts.onPick(node)` gets the clicked spec node.
+* Every node-and-edge diagram that needs geometry (the Schema tab, an element's Connections) is drawn as SVG with `nnConsole.renderGraph(host, spec, opts?)` from the console's own spec (nodes, edges, marks in px; documented on `renderGraph` in `studio.js`). `opts.onPick(node)` gets the clicked spec node.
 * The procedure flow is the exception: `render-procedure-stepper.js` draws it as the DOM spine of the procedure and run sheets (rows of `.ptv-row[data-step]` carrying `data-status`), and never calls `renderGraph`. It is the only flow renderer; there is no chart or SVG path behind it. Do not add a second one.
 * Production code carries no test-only seams: tests read the real Chart (`Chart.getChart(canvas)`) and the real SVG, and click through the DOM.
 * Never render a whole element graph: a force layout with ~2000 nodes blocks the page for ~18 s. Show concepts, or a one-hop neighbourhood of one element.
@@ -80,7 +80,7 @@ The console bundle is composed strictly in dependency order:
 13. `nn-fsa.js` (`nnFsa`) — File System Access writer for a connected domaiNN folder
 14. `nn-procedure-fold.generated.js` (`nnProcedureFold`) — Generated procedure fold (see Rule E)
 15. `nn-procedure-core.js` (`nnProcedureCore`) — Procedure projection over the fold
-16. `nn-runtime.js` (`nnConsole`) — Application state, router, and view switcher. Its source is `runtime/*.js`, one fragment per area (identity, query, filter bar, navigator, sources and files, summary, versions and users, map, schema, export, boot, ...), concatenated in the order of `runtime/compose.js` inside one closure. `nn-runtime.js` itself is only the Node entry that compiles that concatenation
+16. `nn-runtime.js` (`nnConsole`) — Application state, router, and view switcher. Its source is `runtime/*.js`, one fragment per area (identity, query, filter bar, navigator, sources and files, summary, about, neighbourhood, schema, export, boot, ...), concatenated in the order of `runtime/compose.js` inside one closure. `nn-runtime.js` itself is only the Node entry that compiles that concatenation
 17. `render-procedure-stepper.js` (`nnProcedureStepper`) — Interactive step-by-step procedure runner
 
 ---
@@ -90,7 +90,7 @@ The console bundle is composed strictly in dependency order:
 When modifying any console source file under `iNNfo/specs/bluepriNNts/console/`:
 
 ### Step 1: Edit Sources
-Make your changes in the individual source files (e.g., `ui-kit.js`, `runtime/20-map.js`), NEVER by editing `nn-console.bundle.js` directly.
+Make your changes in the individual source files (e.g., `ui-kit.js`, `runtime/20-neighbourhood.js`), NEVER by editing `nn-console.bundle.js` directly.
 
 ### Step 2: Regenerate Bundle
 ```bash

@@ -110,8 +110,8 @@ layout a release retired is a task to review, not a silent rewrite. You can alwa
 
 ## Where this contract appears
 
-The domain console states it in one line, in the Versions tab beside the versions it applies
-to, with a link back to this page: open a `domaiNN_console.html`, then the Versions tab. Nobody
+The domain console states it in one line, in the About dialog beside the versions it applies
+to, with a link back to this page: open a `domaiNN_console.html`, then the info button in the header. Nobody
 has to read this page to learn that their files survive an upgrade; the console says so where
 someone is already looking at a domain, and this page is the full statement behind that line.
 
