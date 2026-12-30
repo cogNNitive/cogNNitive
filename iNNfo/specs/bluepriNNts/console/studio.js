@@ -670,32 +670,40 @@
         labels.push(item)
       }
     })
-    // A line may cross a third box: its label moves along the line to a free stretch.
-    var covered = function (x, y) {
-      return nodes.some(function (n) {
-        var p = pos[n.id]
-        return (
-          p && n.width && Math.abs(x - p.x) < n.width / 2 && Math.abs(y - p.y) < n.height / 2
-        )
-      })
+    // A label never covers a box or another label: it slides along its line, and out of
+    // the way of the lines' midpoint, to the first free spot.
+    var placed = []
+    var covers = function (box, x, y, halfWidth) {
+      return Math.abs(x - box.x) < box.width / 2 + halfWidth && Math.abs(y - box.y) < box.height / 2 + 8
+    }
+    var taken = function (x, y, halfWidth) {
+      return (
+        nodes.some(function (n) {
+          var p = pos[n.id]
+          return p && n.width && covers({ x: p.x, y: p.y, width: n.width, height: n.height }, x, y, halfWidth)
+        }) ||
+        placed.some(function (box) {
+          return covers(box, x, y, halfWidth)
+        })
+      )
     }
     labels.forEach(function (item) {
+      var halfWidth = (item.edge.label.length * 6 + 12) / 2
+      var stack = (item.index - (labelled[item.pair].length - 1) / 2) * 18
+      // A node pointing at itself: the label goes above it, not across its content.
+      if (item.edge.source === item.edge.target) stack -= halfHeight[item.edge.source] + 9
       var at = function (t) {
         return {
           x: item.a.x + (item.b.x - item.a.x) * t,
-          y: item.a.y + (item.b.y - item.a.y) * t,
+          y: item.a.y + (item.b.y - item.a.y) * t + stack,
         }
       }
       var spot =
         [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
-          return !covered(p.x, p.y)
+          return !taken(p.x, p.y, halfWidth)
         })[0] || at(0.5)
-      var x = spot.x
-      var y = spot.y
-      y += (item.index - (labelled[item.pair].length - 1) / 2) * 18
-      // A node pointing at itself: the label goes above it, not across its content.
-      if (item.edge.source === item.edge.target) y -= halfHeight[item.edge.source] + 9
-      drawEdgeLabel(doc, labelsG, item.edge, x, y)
+      placed.push({ x: spot.x, y: spot.y, width: halfWidth * 2, height: 16 })
+      drawEdgeLabel(doc, labelsG, item.edge, spot.x, spot.y)
     })
     svg.appendChild(edgesG)
 

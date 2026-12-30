@@ -4355,6 +4355,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // showed nothing. Same ring as the rest of the kit.
   COMPONENT_CSS.push(
     '.nn-dialog-close:focus-visible,.nn-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
+    // The heading takes focus when a dialog opens; it is not a control, so it draws no ring.
+    '.nn-dialog-title:focus{outline:none}',
   )
   // Breadcrumb: quiet text, not badges. Links are muted, the current item is the only
   // strong one, and the separator is a CSS pseudo-element so a screen reader never reads it.
@@ -9894,10 +9896,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     actions.appendChild(
       actionButton('reveal', 'arrow-up-right', 'Reveal in context', opts.onReveal),
     )
-    if (desc.editability !== 'none') {
-      var editBtn = actionButton('edit', 'pencil', 'Edit unit', opts.onEdit)
-      if (desc.editability === 'structure') editBtn.setAttribute('data-ku-structure', 'true')
-      actions.appendChild(editBtn)
+    // Structure is owned by the bluepriNNt: only content units are edited here.
+    if (desc.editability !== 'none' && desc.editability !== 'structure') {
+      actions.appendChild(actionButton('edit', 'pencil', 'Edit unit', opts.onEdit))
     }
     wrap.appendChild(actions)
 
@@ -11409,7 +11410,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           history: target.history,
           historyOmitted: !!(meta && meta.changesOmitted),
           isComment: !!target.isComment,
-          structure: !!target.structure,
           reviewer: typeof options.getReviewer === 'function' ? String(options.getReviewer() || '') : '',
           warning: (function () {
             var hasHash = !!(targetEl && typeof targetEl.hash === 'string' && BASE_HASH_PATTERN.test(targetEl.hash))
@@ -11528,7 +11528,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         // comment-only. A field comment keeps the Propose/Comment toggle.
         if (!target.fieldName) target = Object.assign({}, target, { commentOnly: true })
       }
-      if (anchorData.structure) target = Object.assign({}, target, { structure: true })
       openModalFor(anchorData, target)
       return true
     }
@@ -12198,7 +12197,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (doc.removeEventListener) doc.removeEventListener('keydown', onKeydown)
       if (html()) {
         html().removeAttribute('data-nn-review')
-        html().removeAttribute('data-nn-structure')
       }
       Array.prototype.forEach.call(doc.querySelectorAll('[data-nn-review-ctl]'), function (n) {
         if (n.parentNode) n.parentNode.removeChild(n)
@@ -12248,11 +12246,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
       if (action !== 'edit') return false
       if (!enabled) return false
-      if (descriptor.editability === 'structure') {
-        if (!html() || html().getAttribute('data-nn-structure') !== 'on') return false
-        return openEdit(Object.assign({}, anchorData, { comment: true, structure: true }))
-      }
-      if (descriptor.editability === 'none') return false
+      if (descriptor.editability === 'none' || descriptor.editability === 'structure') return false
       return openEdit(anchorData)
     }
 
@@ -12979,32 +12973,40 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         labels.push(item)
       }
     })
-    // A line may cross a third box: its label moves along the line to a free stretch.
-    var covered = function (x, y) {
-      return nodes.some(function (n) {
-        var p = pos[n.id]
-        return (
-          p && n.width && Math.abs(x - p.x) < n.width / 2 && Math.abs(y - p.y) < n.height / 2
-        )
-      })
+    // A label never covers a box or another label: it slides along its line, and out of
+    // the way of the lines' midpoint, to the first free spot.
+    var placed = []
+    var covers = function (box, x, y, halfWidth) {
+      return Math.abs(x - box.x) < box.width / 2 + halfWidth && Math.abs(y - box.y) < box.height / 2 + 8
+    }
+    var taken = function (x, y, halfWidth) {
+      return (
+        nodes.some(function (n) {
+          var p = pos[n.id]
+          return p && n.width && covers({ x: p.x, y: p.y, width: n.width, height: n.height }, x, y, halfWidth)
+        }) ||
+        placed.some(function (box) {
+          return covers(box, x, y, halfWidth)
+        })
+      )
     }
     labels.forEach(function (item) {
+      var halfWidth = (item.edge.label.length * 6 + 12) / 2
+      var stack = (item.index - (labelled[item.pair].length - 1) / 2) * 18
+      // A node pointing at itself: the label goes above it, not across its content.
+      if (item.edge.source === item.edge.target) stack -= halfHeight[item.edge.source] + 9
       var at = function (t) {
         return {
           x: item.a.x + (item.b.x - item.a.x) * t,
-          y: item.a.y + (item.b.y - item.a.y) * t,
+          y: item.a.y + (item.b.y - item.a.y) * t + stack,
         }
       }
       var spot =
         [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
-          return !covered(p.x, p.y)
+          return !taken(p.x, p.y, halfWidth)
         })[0] || at(0.5)
-      var x = spot.x
-      var y = spot.y
-      y += (item.index - (labelled[item.pair].length - 1) / 2) * 18
-      // A node pointing at itself: the label goes above it, not across its content.
-      if (item.edge.source === item.edge.target) y -= halfHeight[item.edge.source] + 9
-      drawEdgeLabel(doc, labelsG, item.edge, x, y)
+      placed.push({ x: spot.x, y: spot.y, width: halfWidth * 2, height: 16 })
+      drawEdgeLabel(doc, labelsG, item.edge, spot.x, spot.y)
     })
     svg.appendChild(edgesG)
 
@@ -19588,6 +19590,8 @@ if (typeof window !== 'undefined') {
     var activeBlueprints = []
     var activeModels = []
     var activeConcepts = []
+    // A concept no element or schema declares reads as it was typed, not lowercased.
+    var typedConcepts = {}
     parsed.operators.forEach(function (op) {
       if (op.key === 'blueprint') {
         splitPipeValues(op.val).forEach(function (v) {
@@ -19600,12 +19604,21 @@ if (typeof window !== 'undefined') {
           if (activeModels.indexOf(lv) === -1) activeModels.push(lv)
         })
       } else if (op.key === 'concept') {
+        splitPipeValues(typedValueOf(op)).forEach(function (v) {
+          typedConcepts[v.toLowerCase()] = v
+        })
         splitPipeValues(op.val).forEach(function (v) {
           var lv = v.toLowerCase()
           if (activeConcepts.indexOf(lv) === -1) activeConcepts.push(lv)
         })
       }
     })
+
+    function typedValueOf(atom) {
+      var raw = String(atom.raw || '')
+      var at = raw.indexOf(':')
+      return at < 0 ? String(atom.val || '') : raw.slice(at + 1).replace(/^"|"$/g, '')
+    }
 
     function stripOperatorValue(groups, key, lowerVal) {
       var out = []
@@ -20647,7 +20660,7 @@ if (typeof window !== 'undefined') {
         activeConcepts.length === 1
           ? ((allConcepts.find(function (c) {
               return c.name.toLowerCase() === activeConcepts[0]
-            }) || { name: activeConcepts[0] }).name)
+            }) || { name: typedConcepts[activeConcepts[0]] || activeConcepts[0] }).name)
           : activeConcepts.length > 1
             ? 'Concepts (' + activeConcepts.length + ')'
             : 'Concepts'
@@ -20950,7 +20963,7 @@ if (typeof window !== 'undefined') {
             var hit = allConcepts.find(function (c) {
               return c.name.toLowerCase() === String(v).toLowerCase()
             })
-            return (hit && hit.name) || v
+            return (hit && hit.name) || typedConcepts[String(v).toLowerCase()] || v
           }),
         },
       ]
@@ -21883,7 +21896,7 @@ if (typeof window !== 'undefined') {
             pill.style.backgroundColor = 'color-mix(in srgb, ' + cMeta.hexColor + ' 10%, #ffffff)'
           }
           var matchedConcept = conceptByName(schemaConcepts, op.val)
-          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || op.val
+          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || typedValueOf(op)
           pill.appendChild(
             UI.Ku(
               'section',
@@ -26972,7 +26985,7 @@ if (typeof window !== 'undefined') {
     var settled = []
     var seenKeys = Object.create(null)
     function add(list, row) {
-      var key = [row.severity, row.message, row.modelId || row.path || ''].join('\u0000')
+      var key = [row.severity, row.code, row.message, row.modelId || row.path || ''].join('\u0000')
       if (seenKeys[key]) return
       seenKeys[key] = true
       row.key = key
@@ -26987,7 +27000,7 @@ if (typeof window !== 'undefined') {
     var local = localAlertRows(meta)
     var acks = readAlertAcks(payload, local)
     local.forEach(function (row) {
-      var message = [row.status, row.name, row.detail].filter(Boolean).join(' — ')
+      var message = row.detail || row.name || row.status
       var path = inventory
         .map(function (entry) {
           return String((entry && entry.path) || '')
@@ -26996,10 +27009,15 @@ if (typeof window !== 'undefined') {
           return candidate && (row.name === candidate || row.detail.indexOf(candidate) !== -1)
         })[0]
       if (path && /sidecar/i.test(row.detail)) diagnosed[path] = true
+      // The file is named by its link; a subject that is no indexed file stays beside the code.
+      var code = [row.status, path || row.name === message ? '' : row.name]
+        .filter(Boolean)
+        .join(' · ')
       if (!acks[row.id]) {
         add(open, {
           severity: diagnosticSeverity(row.status),
           message: message,
+          code: code,
           diagnostic: row,
           path: path,
         })
@@ -27008,7 +27026,7 @@ if (typeof window !== 'undefined') {
       var note = 'Acknowledged in changeset ' + String(acks[row.id].changeId || '')
       var at = new Date(acks[row.id].acknowledgedAt || '')
       if (!isNaN(at.getTime())) note += ' · ' + at.toLocaleString()
-      add(settled, { severity: 'info', message: message, seen: note })
+      add(settled, { severity: 'info', message: message, code: code, path: path, seen: note })
     })
 
     var lineage =
@@ -27037,6 +27055,14 @@ if (typeof window !== 'undefined') {
           .join(' · '),
         modelId: item.id,
         title: item.title,
+      }
+      // A ledger may name a document by its path: show the model it is.
+      var named = summaryModels(meta).filter(function (m) {
+        return modelKey(m.id) === modelKey(item.id)
+      })[0]
+      if (named) {
+        row.modelId = named.id
+        row.title = named.title
       }
       if (total) {
         row.lineage = item
@@ -27272,6 +27298,7 @@ if (typeof window !== 'undefined') {
         )
         var text = el('div', 'nn-alert-body')
         text.appendChild(el('span', 'nn-alert-item-text', row.message))
+        if (row.code) text.appendChild(el('span', 'nn-alert-code', row.code))
         text.appendChild(subjectOf(row))
         li.appendChild(text)
         li.appendChild(actionOf(row))
@@ -31195,7 +31222,7 @@ if (typeof window !== 'undefined') {
 
   var SCHEMA_BOX_WIDTH = 230
   var SCHEMA_GAP_X = 140
-  var SCHEMA_GAP_Y = 110
+  var SCHEMA_GAP_Y = 56
   var SCHEMA_MAX_COLS = 2
   var SCHEMA_MAX_FIELDS = 8
   var SCHEMA_LINE = 17
@@ -31357,6 +31384,10 @@ if (typeof window !== 'undefined') {
     var nodes = []
     var y = 0
     var cols = 1
+    // The column gap holds the longest relation name, so it never lands on a box.
+    var gapX = edges.reduce(function (most, e) {
+      return Math.max(most, String(e.label || '').length * 6 + 36)
+    }, SCHEMA_GAP_X)
     groups.forEach(function (g) {
       for (var i = 0; i < g.concepts.length; i += SCHEMA_MAX_COLS) {
         var row = g.concepts.slice(i, i + SCHEMA_MAX_COLS)
@@ -31371,14 +31402,14 @@ if (typeof window !== 'undefined') {
           nodes.push({
             name: c,
             h: heights[k],
-            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + SCHEMA_GAP_X),
+            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + gapX),
             y: SCHEMA_PAD + y + heights[k] / 2,
           })
         })
         y += rowHeight + SCHEMA_GAP_Y
       }
     })
-    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * SCHEMA_GAP_X + 2 * SCHEMA_PAD
+    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * gapX + 2 * SCHEMA_PAD
     var height = Math.max(200, y - SCHEMA_GAP_Y + 2 * SCHEMA_PAD)
     chartHost.style.height = height + 'px'
     chartHost.style.width = width + 'px'
@@ -34481,6 +34512,8 @@ if (typeof window !== 'undefined') {
       else sendBtn.textContent = summary.label
       sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
+    var discardBtn = modal.querySelector('[data-nn="discard-all"]')
+    if (discardBtn) discardBtn.style.display = drafts.length ? '' : 'none'
     var inspectBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectBtn) {
       var hasElementDrafts = drafts.some(function (d) {

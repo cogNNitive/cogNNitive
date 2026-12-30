@@ -111,6 +111,8 @@
       else sendBtn.textContent = summary.label
       sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
+    var discardBtn = modal.querySelector('[data-nn="discard-all"]')
+    if (discardBtn) discardBtn.style.display = drafts.length ? '' : 'none'
     var inspectBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectBtn) {
       var hasElementDrafts = drafts.some(function (d) {

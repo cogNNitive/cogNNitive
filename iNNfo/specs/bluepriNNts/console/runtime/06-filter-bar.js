@@ -147,6 +147,8 @@
     var activeBlueprints = []
     var activeModels = []
     var activeConcepts = []
+    // A concept no element or schema declares reads as it was typed, not lowercased.
+    var typedConcepts = {}
     parsed.operators.forEach(function (op) {
       if (op.key === 'blueprint') {
         splitPipeValues(op.val).forEach(function (v) {
@@ -159,12 +161,21 @@
           if (activeModels.indexOf(lv) === -1) activeModels.push(lv)
         })
       } else if (op.key === 'concept') {
+        splitPipeValues(typedValueOf(op)).forEach(function (v) {
+          typedConcepts[v.toLowerCase()] = v
+        })
         splitPipeValues(op.val).forEach(function (v) {
           var lv = v.toLowerCase()
           if (activeConcepts.indexOf(lv) === -1) activeConcepts.push(lv)
         })
       }
     })
+
+    function typedValueOf(atom) {
+      var raw = String(atom.raw || '')
+      var at = raw.indexOf(':')
+      return at < 0 ? String(atom.val || '') : raw.slice(at + 1).replace(/^"|"$/g, '')
+    }
 
     function stripOperatorValue(groups, key, lowerVal) {
       var out = []
@@ -1206,7 +1217,7 @@
         activeConcepts.length === 1
           ? ((allConcepts.find(function (c) {
               return c.name.toLowerCase() === activeConcepts[0]
-            }) || { name: activeConcepts[0] }).name)
+            }) || { name: typedConcepts[activeConcepts[0]] || activeConcepts[0] }).name)
           : activeConcepts.length > 1
             ? 'Concepts (' + activeConcepts.length + ')'
             : 'Concepts'
@@ -1509,7 +1520,7 @@
             var hit = allConcepts.find(function (c) {
               return c.name.toLowerCase() === String(v).toLowerCase()
             })
-            return (hit && hit.name) || v
+            return (hit && hit.name) || typedConcepts[String(v).toLowerCase()] || v
           }),
         },
       ]
@@ -2442,7 +2453,7 @@
             pill.style.backgroundColor = 'color-mix(in srgb, ' + cMeta.hexColor + ' 10%, #ffffff)'
           }
           var matchedConcept = conceptByName(schemaConcepts, op.val)
-          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || op.val
+          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || typedValueOf(op)
           pill.appendChild(
             UI.Ku(
               'section',

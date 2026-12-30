@@ -131,7 +131,7 @@
     var settled = []
     var seenKeys = Object.create(null)
     function add(list, row) {
-      var key = [row.severity, row.message, row.modelId || row.path || ''].join('\u0000')
+      var key = [row.severity, row.code, row.message, row.modelId || row.path || ''].join('\u0000')
       if (seenKeys[key]) return
       seenKeys[key] = true
       row.key = key
@@ -146,7 +146,7 @@
     var local = localAlertRows(meta)
     var acks = readAlertAcks(payload, local)
     local.forEach(function (row) {
-      var message = [row.status, row.name, row.detail].filter(Boolean).join(' — ')
+      var message = row.detail || row.name || row.status
       var path = inventory
         .map(function (entry) {
           return String((entry && entry.path) || '')
@@ -155,10 +155,15 @@
           return candidate && (row.name === candidate || row.detail.indexOf(candidate) !== -1)
         })[0]
       if (path && /sidecar/i.test(row.detail)) diagnosed[path] = true
+      // The file is named by its link; a subject that is no indexed file stays beside the code.
+      var code = [row.status, path || row.name === message ? '' : row.name]
+        .filter(Boolean)
+        .join(' · ')
       if (!acks[row.id]) {
         add(open, {
           severity: diagnosticSeverity(row.status),
           message: message,
+          code: code,
           diagnostic: row,
           path: path,
         })
@@ -167,7 +172,7 @@
       var note = 'Acknowledged in changeset ' + String(acks[row.id].changeId || '')
       var at = new Date(acks[row.id].acknowledgedAt || '')
       if (!isNaN(at.getTime())) note += ' · ' + at.toLocaleString()
-      add(settled, { severity: 'info', message: message, seen: note })
+      add(settled, { severity: 'info', message: message, code: code, path: path, seen: note })
     })
 
     var lineage =
@@ -196,6 +201,14 @@
           .join(' · '),
         modelId: item.id,
         title: item.title,
+      }
+      // A ledger may name a document by its path: show the model it is.
+      var named = summaryModels(meta).filter(function (m) {
+        return modelKey(m.id) === modelKey(item.id)
+      })[0]
+      if (named) {
+        row.modelId = named.id
+        row.title = named.title
       }
       if (total) {
         row.lineage = item
@@ -431,6 +444,7 @@
         )
         var text = el('div', 'nn-alert-body')
         text.appendChild(el('span', 'nn-alert-item-text', row.message))
+        if (row.code) text.appendChild(el('span', 'nn-alert-code', row.code))
         text.appendChild(subjectOf(row))
         li.appendChild(text)
         li.appendChild(actionOf(row))

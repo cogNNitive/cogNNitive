@@ -8794,6 +8794,12 @@ select {
   overflow-wrap: anywhere;
   font-size: var(--nn-text-small);
 }
+.nn-alert-code {
+  font-family: var(--mono);
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .nn-alert-subject {
   max-width: 100%;
 }

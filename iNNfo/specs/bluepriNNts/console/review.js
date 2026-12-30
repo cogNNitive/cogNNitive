@@ -1183,7 +1183,6 @@
           history: target.history,
           historyOmitted: !!(meta && meta.changesOmitted),
           isComment: !!target.isComment,
-          structure: !!target.structure,
           reviewer: typeof options.getReviewer === 'function' ? String(options.getReviewer() || '') : '',
           warning: (function () {
             var hasHash = !!(targetEl && typeof targetEl.hash === 'string' && BASE_HASH_PATTERN.test(targetEl.hash))
@@ -1302,7 +1301,6 @@
         // comment-only. A field comment keeps the Propose/Comment toggle.
         if (!target.fieldName) target = Object.assign({}, target, { commentOnly: true })
       }
-      if (anchorData.structure) target = Object.assign({}, target, { structure: true })
       openModalFor(anchorData, target)
       return true
     }
@@ -1972,7 +1970,6 @@
       if (doc.removeEventListener) doc.removeEventListener('keydown', onKeydown)
       if (html()) {
         html().removeAttribute('data-nn-review')
-        html().removeAttribute('data-nn-structure')
       }
       Array.prototype.forEach.call(doc.querySelectorAll('[data-nn-review-ctl]'), function (n) {
         if (n.parentNode) n.parentNode.removeChild(n)
@@ -2022,11 +2019,7 @@
       }
       if (action !== 'edit') return false
       if (!enabled) return false
-      if (descriptor.editability === 'structure') {
-        if (!html() || html().getAttribute('data-nn-structure') !== 'on') return false
-        return openEdit(Object.assign({}, anchorData, { comment: true, structure: true }))
-      }
-      if (descriptor.editability === 'none') return false
+      if (descriptor.editability === 'none' || descriptor.editability === 'structure') return false
       return openEdit(anchorData)
     }
 

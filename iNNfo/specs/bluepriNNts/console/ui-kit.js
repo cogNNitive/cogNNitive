@@ -537,6 +537,8 @@
   // showed nothing. Same ring as the rest of the kit.
   COMPONENT_CSS.push(
     '.nn-dialog-close:focus-visible,.nn-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
+    // The heading takes focus when a dialog opens; it is not a control, so it draws no ring.
+    '.nn-dialog-title:focus{outline:none}',
   )
   // Breadcrumb: quiet text, not badges. Links are muted, the current item is the only
   // strong one, and the separator is a CSS pseudo-element so a screen reader never reads it.
@@ -6076,10 +6078,9 @@
     actions.appendChild(
       actionButton('reveal', 'arrow-up-right', 'Reveal in context', opts.onReveal),
     )
-    if (desc.editability !== 'none') {
-      var editBtn = actionButton('edit', 'pencil', 'Edit unit', opts.onEdit)
-      if (desc.editability === 'structure') editBtn.setAttribute('data-ku-structure', 'true')
-      actions.appendChild(editBtn)
+    // Structure is owned by the bluepriNNt: only content units are edited here.
+    if (desc.editability !== 'none' && desc.editability !== 'structure') {
+      actions.appendChild(actionButton('edit', 'pencil', 'Edit unit', opts.onEdit))
     }
     wrap.appendChild(actions)
 

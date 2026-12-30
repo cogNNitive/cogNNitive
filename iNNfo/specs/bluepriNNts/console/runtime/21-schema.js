@@ -5,7 +5,7 @@
 
   var SCHEMA_BOX_WIDTH = 230
   var SCHEMA_GAP_X = 140
-  var SCHEMA_GAP_Y = 110
+  var SCHEMA_GAP_Y = 56
   var SCHEMA_MAX_COLS = 2
   var SCHEMA_MAX_FIELDS = 8
   var SCHEMA_LINE = 17
@@ -167,6 +167,10 @@
     var nodes = []
     var y = 0
     var cols = 1
+    // The column gap holds the longest relation name, so it never lands on a box.
+    var gapX = edges.reduce(function (most, e) {
+      return Math.max(most, String(e.label || '').length * 6 + 36)
+    }, SCHEMA_GAP_X)
     groups.forEach(function (g) {
       for (var i = 0; i < g.concepts.length; i += SCHEMA_MAX_COLS) {
         var row = g.concepts.slice(i, i + SCHEMA_MAX_COLS)
@@ -181,14 +185,14 @@
           nodes.push({
             name: c,
             h: heights[k],
-            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + SCHEMA_GAP_X),
+            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + gapX),
             y: SCHEMA_PAD + y + heights[k] / 2,
           })
         })
         y += rowHeight + SCHEMA_GAP_Y
       }
     })
-    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * SCHEMA_GAP_X + 2 * SCHEMA_PAD
+    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * gapX + 2 * SCHEMA_PAD
     var height = Math.max(200, y - SCHEMA_GAP_Y + 2 * SCHEMA_PAD)
     chartHost.style.height = height + 'px'
     chartHost.style.width = width + 'px'

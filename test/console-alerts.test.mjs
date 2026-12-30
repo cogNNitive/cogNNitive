@@ -56,3 +56,32 @@ describe('Alerts', () => {
     )
   })
 })
+
+describe('Alerts wording', () => {
+  const MODEL_BY_PATH = {
+    ...structuredClone(MODEL),
+    meta: {
+      ...structuredClone(MODEL.meta),
+      lineageSummary: {
+        models: [{ id: 'kNNowledge/crm', title: 'kNNowledge/crm', total: 1, codes: { X: 1 } }],
+      },
+    },
+  }
+
+  it('names a ledger path by the model title', () => {
+    const { document } = bootConsole({ model: structuredClone(MODEL_BY_PATH) })
+    const row = rows(document).find((li) => li.textContent.includes('lineage warning'))
+    assert.equal(row.querySelector('[data-nn-component="ku-unit"]').textContent.trim(), 'CRM')
+  })
+
+  it('says the message, keeps the code apart and the path only as the link', () => {
+    const { document } = bootConsole({ model: structuredClone(MODEL) })
+    const row = rows(document).find((li) => li.textContent.includes('co-located'))
+    assert.equal(
+      row.querySelector('.nn-alert-item-text').textContent,
+      'Source has no co-located sidecar.',
+    )
+    assert.equal(row.querySelector('.nn-alert-code').textContent, 'unnormalized')
+    assert.equal(row.textContent.split('sources/a.csv').length, 2)
+  })
+})
