@@ -12120,6 +12120,9 @@ table.proc-artifacts-table tbody tr:hover {
 .proc-timeline-marker.active .proc-timeline-dot {
   border-color: var(--primary);
 }
+.proc-timeline-marker.current .proc-timeline-dot {
+  border-color: var(--primary);
+}
 .proc-timeline-marker.waiting .proc-timeline-dot {
   border-color: var(--warning);
 }
@@ -12636,6 +12639,11 @@ button.proc-run.active {
 .proc-flow-note {
   font-size: var(--nn-text-micro);
   color: var(--muted);
+}
+.proc-flow-progress {
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Details modal, inline tag input, Files sidebar, empty matrix cells (2026-11-27 feedback) ---- */

@@ -14,6 +14,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { procedureState } from '../src/tools/procedure-state.js'
 import { procedureRecord, procedureStart } from '../src/tools/procedure-record.js'
+import { createRequire } from 'node:module'
+import { spineOrder } from '../src/tools/procedure-banner.js'
 import { carryMetaSpecs } from './helpers/core-blueprints'
 
 /**
@@ -71,6 +73,28 @@ const consoleUrlOf = (run: string, step?: string): string =>
 
 const startReview = () =>
   procedureStart(root, { procedure: 'review', params: { doc: 'spec' }, run: 'r1' })
+
+describe('spine order', () => {
+  it('matches the console spine order on a branching graph', () => {
+    const graph = {
+      start: 'a',
+      steps: {
+        a: { next: ['b', 'c'] },
+        b: { next: ['d'] },
+        c: { next: ['d', 'e'] },
+        d: { next: [] },
+        e: { next: [] },
+      },
+    }
+    const repo = join(import.meta.dirname!, '..', '..', '..', '..')
+    const req = createRequire(import.meta.url)
+    const stepper = req(
+      join(repo, 'iNNfo', 'specs', 'bluepriNNts', 'console', 'render-procedure-stepper.js'),
+    )
+    expect(spineOrder(graph as never)).toEqual(stepper.spineOrderOf(graph))
+    expect(spineOrder(graph as never)).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+})
 
 describe('banner and console_url', () => {
   it(

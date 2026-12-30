@@ -5326,11 +5326,12 @@
       if (barMark) statusBadge.insertBefore(barMark, statusBadge.firstChild)
       bar.appendChild(statusBadge)
       bar.appendChild(make('span', 'sep'))
+      var progress = runProgressOf(active.graph, state)
       bar.appendChild(
         make(
           'span',
           'proc-run-current',
-          'Current step: ' + (state.currentStep ? stepName(state.currentStep) : 'none'),
+          progress.line + (progress.counts ? ' · ' + progress.counts : ''),
         ),
       )
       bar.appendChild(make('span', 'sep'))
@@ -5450,15 +5451,23 @@
             : 'A straight chain with no branches, in the order of progress.',
       )
       padFlow.appendChild(noteFlow)
+      if (activeRun && state) {
+        var flowProgress = runProgressOf(graph, state)
+        if (flowProgress.counts) {
+          var progressLine = make('div', 'proc-flow-progress', flowProgress.counts)
+          progressLine.setAttribute('data-proc-progress', '')
+          padFlow.appendChild(progressLine)
+        }
+      }
 
       var stepperBox = make('div', 'proc-stepper')
       // One row per step: a marker, a toggle and, for the open step, its card in place. The
       // accordion keeps a single step open so the graph, the timeline and the card agree.
       var shown = selectedStep || (state ? state.currentStep : null) || graph.start || stepKeys[0]
       if (!shown || !steps[shown]) shown = stepKeys[0]
-      stepKeys.forEach(function (slug, index) {
+      spineOrderOf(graph).forEach(function (slug, index) {
         var s = steps[slug]
-        var st = def ? 'definition' : stepStatus(slug)
+        var st = def || !state ? 'definition' : progressStatusOf(slug, state)
         var expanded = slug === shown
         var row = make('div', 'doc-step' + (expanded ? ' on' : ''))
         row.setAttribute('data-step', slug)
@@ -5726,6 +5735,82 @@
       if (!seen[k]) out.push(k)
     })
     return out
+  }
+
+  /**
+   * The status of one step as a person reads it: the current step shows as `current` unless
+   * it is waiting on a person or failed. One derivation for the timeline, the run bar and the
+   * run sheet header, so they never disagree about where the run stands.
+   */
+  function progressStatusOf(slug, state) {
+    if (!state) return 'pending'
+    var row = state.steps && state.steps[slug]
+    var raw = row ? row.status : 'pending'
+    if (!TERMINAL_RUN[state.status] && state.currentStep === slug) {
+      return raw === 'waiting' || raw === 'failed' ? raw : 'current'
+    }
+    return raw
+  }
+
+  /**
+   * The progress of a run along the procedure spine: the 1-based position of the current step,
+   * its name, and how many steps are done, in progress and still pending. The same derivation
+   * the agent banner uses (`step n/total` in `procedure-banner.ts`), so the chat and the console
+   * count the steps the same way.
+   */
+  function runProgressOf(graph, state) {
+    var order = graph ? spineOrderOf(graph) : []
+    var steps = (graph && graph.steps) || {}
+    var total = order.length
+    if (!state) {
+      return {
+        order: order,
+        total: total,
+        index: 0,
+        current: '',
+        currentName: '',
+        done: 0,
+        inProgress: 0,
+        remaining: 0,
+        offPath: 0,
+        line: '',
+        counts: '',
+      }
+    }
+    var terminal = !!TERMINAL_RUN[state.status]
+    var current = !terminal && state.currentStep && steps[state.currentStep] ? state.currentStep : ''
+    var done = 0
+    var inProgress = 0
+    var remaining = 0
+    var offPath = 0
+    order.forEach(function (slug) {
+      var st = progressStatusOf(slug, state)
+      if (st === 'done') done++
+      else if (st === 'pending') remaining++
+      else if (st === 'off_path') offPath++
+      else if (st === 'current' || st === 'active' || st === 'waiting' || st === 'failed')
+        inProgress++
+    })
+    var index = current ? order.indexOf(current) + 1 : 0
+    var name = current ? steps[current].name || current : ''
+    var line = current
+      ? 'Step ' + index + ' of ' + total + ' · ' + name
+      : terminal
+        ? done + ' of ' + total + ' done'
+        : 'No current step'
+    return {
+      order: order,
+      total: total,
+      index: index,
+      current: current,
+      currentName: name,
+      done: done,
+      inProgress: inProgress,
+      remaining: remaining,
+      offPath: offPath,
+      line: line,
+      counts: done + ' done · ' + inProgress + ' in progress · ' + remaining + ' remaining',
+    }
   }
 
   function spineBackEdges(graph) {
@@ -9117,8 +9202,7 @@
         renderSummaryFields(root, state)
         return
       }
-      var totalSteps = Object.keys(entry.graph.steps || {}).length
-      var walkedCount = state && Array.isArray(state.path) ? state.path.length : 0
+      var progress = runProgressOf(entry.graph, state)
       var procLabel = procedureNameOf(model, entry) || String(fields.procedure || '')
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
@@ -9141,7 +9225,8 @@
       var metaParts = []
       var startStamp = runStartStampOf(run)
       if (startStamp) metaParts.push('started ' + startStamp)
-      if (totalSteps) metaParts.push(walkedCount + ' of ' + totalSteps + ' walked')
+      if (progress.line) metaParts.push(progress.line)
+      if (progress.counts) metaParts.push(progress.counts)
       var seq = runSeqOf()
       if (seq) metaParts.push('seq ' + seq)
       if (metaParts.length) titleWrap.appendChild(makeNode(doc, 'div', 'ptv-sheet-meta', metaParts.join(' · ')))
@@ -9242,5 +9327,7 @@
     inboxOf: inboxOf,
     projectRun: projectRun,
     openSendHandoff: openSendHandoff,
+    spineOrderOf: spineOrderOf,
+    runProgressOf: runProgressOf,
   }
 })
