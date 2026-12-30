@@ -8215,6 +8215,22 @@ select {
   padding: 20px 24px;
   background: var(--surface);
 }
+/* Narrow screens: the file list above, the file or dashboard under it, both full width. */
+@media (max-width: 700px) {
+  .nn-files-split {
+    flex-direction: column;
+  }
+  .nn-files-sidebar {
+    width: auto;
+    min-width: 0;
+    max-height: 320px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .nn-files-detail {
+    padding: 16px;
+  }
+}
 
 /* Category Tree */
 .nn-category-group {
@@ -8902,23 +8918,7 @@ select {
   background: #94a3b8;
 }
 
-.nn-files-alerts {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
-.nn-integrity-alert {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--surface));
-  font-size: var(--nn-text-small);
-  color: var(--text);
-}
 
 /* File Detail Card */
 .nn-file-detail-card {
@@ -8927,23 +8927,8 @@ select {
   gap: 18px;
 }
 
-.nn-file-detail-breadcrumb {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
-.nn-file-detail-breadcrumb a {
-  color: var(--link);
-  cursor: pointer;
-  text-decoration: none;
-}
 
-.nn-file-detail-breadcrumb a:hover {
-  text-decoration: underline;
-}
 
 .nn-file-detail-header {
   display: flex;
@@ -9868,50 +9853,17 @@ button.proc-undo {
   background: var(--nn-surface);
   margin-bottom: 10px;
 }
-.nn-navigator-sheet--collapsed { background: var(--nn-surface-2); }
 .nn-navigator-sheet-body { padding: 14px 16px; }
-.nn-navigator-sheet--collapsed .nn-navigator-sheet-body { padding: 9px 16px; }
 .nn-navigator-sheet-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.nn-navigator-level {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  padding: 2px 7px;
-  border: 1px solid var(--nn-border);
-  border-radius: var(--nn-radius-sm, 6px);
-  color: var(--nn-muted);
-  background: var(--nn-surface);
-  font-family: var(--nn-mono, monospace);
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .03em;
-}
-.nn-navigator-level[data-navigator-level='concept'],
-.nn-navigator-level[data-navigator-level='field'],
-.nn-navigator-level[data-navigator-level='matrix'] { border-style: dashed; }
 
 /* Nature is the console-wide KU vocabulary (KU_NATURE in ui-kit): a thick solid
-   border is a container, a thin mono border is structure, no border is content.
-   Navigator reuses it so a level reads the same here as in every other view. */
-.nn-navigator-level[data-navigator-nature='container'] {
+   border is a container,
+   a thin mono border is structure {
   border: 2px solid var(--nn-accent, #171717);
   color: var(--nn-text);
 }
-.nn-navigator-level[data-navigator-nature='structure'] {
-  border-width: 1.5px;
-  border-color: var(--nn-concept-2, #8b5cf6);
-  color: var(--nn-text);
-}
-.nn-navigator-level[data-navigator-nature='content'] { border: 0; }
 
 /* Core is provenance, not nature: a core blueprint ships with cogNNitive, so the
-   mark is an independent pip that never overrides the nature border. */
-.nn-navigator-level[data-navigator-core='true']::before {
-  content: '\25cf';
-  margin-right: 3px;
-  color: var(--nn-concept-2, #8b5cf6);
-}
 
 /* Relations are a graph, not the tree: they never join the breadcrumb. */
 .nn-navigator-relations { margin-top: 16px; }
@@ -9920,21 +9872,6 @@ button.proc-undo {
   font-size: var(--nn-text-micro);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--nn-muted);
-}
-.nn-navigator-relations-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.nn-navigator-relations-item { display: flex; align-items: center; gap: 8px; }
-.nn-navigator-relations-arrow { color: var(--nn-muted); font-family: var(--nn-mono, monospace); }
-.nn-navigator-relations-field {
-  font-family: var(--nn-mono, monospace);
-  font-size: var(--nn-text-small);
   color: var(--nn-muted);
 }
 .nn-navigator-breadcrumb { margin-bottom: 10px; }
@@ -9947,69 +9884,14 @@ button.proc-undo {
   padding: 0;
   list-style: none;
 }
-.nn-navigator-crumb {
-  max-width: 100%;
-  border: none;
-  border-radius: var(--nn-radius-sm, 6px);
-  background: transparent;
-  opacity: 0.72;
-  transition: opacity 140ms ease;
-}
-.nn-navigator-crumb:hover { opacity: 1; }
 .nn-navigator-crumb-body { padding: 2px 0; }
-.nn-navigator-crumb .nn-navigator-sheet-heading { gap: 5px; }
-.nn-navigator-crumb .nn-navigator-level {
-  font-size: var(--nn-text-micro);
-  padding: 1px 5px;
-  line-height: 1.3;
-}
 /* Breadcrumb ancestors read as quiet text: no unit borders or fills, smaller type. */
-#nn-tab-navigator .nn-navigator-crumb .nn-ku,
-#nn-tab-navigator .nn-navigator-crumb .nn-navigator-level {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-#nn-tab-navigator .nn-navigator-crumb .nn-ku {
-  font-size: var(--nn-text-small);
-  font-weight: 500;
-  padding: 1px 2px;
-  color: var(--nn-text, #0a0a0a);
-}
-#nn-tab-navigator .nn-navigator-crumb .nn-navigator-level {
-  font-size: var(--nn-text-micro);
-  padding: 0;
-  color: var(--nn-muted, #71717a);
-  letter-spacing: 0.05em;
-}
-#nn-tab-navigator .nn-navigator-crumb .nn-ku-more,
-#nn-tab-navigator .nn-navigator-crumb .nn-navigator-parent-action {
-  opacity: 0.4;
-  transition: opacity 140ms ease;
-}
-#nn-tab-navigator .nn-navigator-crumb:hover .nn-ku-more,
-#nn-tab-navigator .nn-navigator-crumb:hover .nn-navigator-parent-action,
-#nn-tab-navigator .nn-navigator-crumb:focus-within .nn-ku-more,
-#nn-tab-navigator .nn-navigator-crumb:focus-within .nn-navigator-parent-action {
-  opacity: 1;
-}
 .nn-navigator-separator {
   color: var(--nn-muted);
   font-size: var(--nn-text-micro);
   opacity: 0.55;
   padding: 0 2px;
 }
-.nn-navigator-parent-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  padding: 0;
-  color: var(--nn-muted);
-}
-.nn-navigator-crumb:hover .nn-navigator-parent-action { color: var(--nn-accent); }
 
 /* Element sheets inside Navigator: distinct subtle header bar + bolder, larger title */
 #nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) {
@@ -11384,12 +11266,6 @@ button.proc-artifact-link {
   font-size: var(--nn-text-body);
   font-weight: 700;
 }
-.nn-explorer-component-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
 .nn-explorer-units-host {
   margin-top: 10px;
 }
@@ -11541,3 +11417,36 @@ button.proc-inbox-open:hover {
   font-size: var(--nn-text-small);
 }
 
+/* ── Navigator: the concepts and fields of a level, one row each ──── */
+.nn-explorer-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.nn-explorer-empty-concepts {
+  margin-top: 8px;
+}
+.nn-explorer-empty-concepts > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--nn-text-small);
+}
+.nn-explorer-value-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nn-explorer-value {
+  max-width: min(100%, 48ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: var(--nn-text-micro);
+  cursor: pointer;
+}

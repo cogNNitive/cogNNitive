@@ -2388,7 +2388,19 @@
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
-    if (activeHost && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
+    // A lone concept filter is already named by the scope crumb and by the search box; its
+    // chip would be the third time. It stays when it matches nothing, to say so.
+    var lone =
+      !!scopeHost &&
+      !named.activeHost &&
+      parsed.operators.length === 1 &&
+      !parsed.textTokens.length &&
+      parsed.operators[0].key === 'concept' &&
+      activeConcepts.length === 1 &&
+      elements.some(function (e) {
+        return String((e && e.concept) || '').toLowerCase() === activeConcepts[0]
+      })
+    if (activeHost && !lone && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
       var schemaConcepts =
         (state && state.concepts && state.concepts.length
           ? state.concepts

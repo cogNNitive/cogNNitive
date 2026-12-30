@@ -1106,6 +1106,9 @@
         options && options.query !== undefined ? options.query : emptyStateQuery,
       )
     }
+    var oneConcept = projectedElements.every(function (e) {
+      return e.concept === projectedElements[0].concept
+    })
     chunked(grid, projectedElements, function (pageElements) {
       var frag = doc.createDocumentFragment()
       pageElements.forEach(function (element) {
@@ -1122,6 +1125,7 @@
             doc: doc,
             modelId: (element && element.modelId) || modelId || '',
             concept: cMeta,
+            hideConcept: oneConcept,
             onSelect: onPick
               ? function () {
                   onPick(element)

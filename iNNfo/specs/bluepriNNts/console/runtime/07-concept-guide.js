@@ -181,6 +181,52 @@
     )
   }
 
+  /** One field as the schema declares it: its unit (`dt`) and its definition (`dd`). */
+  function conceptFieldNodes(doc, f, conceptName, schema, modelId) {
+    var label = String(f.label || f.name)
+    var declaredBy = f.declaredBy || {}
+    var dt = el('dt', 'nn-guide-field-dt')
+    dt.appendChild(
+      UI.Ku(
+        'field',
+        {
+          family: declaredBy.family || modelId || '',
+          concept: f.concept || conceptName,
+          name: f.name || label,
+          label: label,
+          vtype: f.type || f.widget,
+        },
+        { doc: doc },
+      ),
+    )
+    var dd = el('dd', 'nn-guide-field-dd')
+    dd.setAttribute('data-ku-exempt', '1')
+    dd.appendChild(el('span', 'nn-ku-field-type', String(f.type || f.widget || 'string')))
+    if (f.multiple) dd.appendChild(el('span', 'nn-ku-field-multi', 'multi'))
+    var targetC = f.target || f.targetConcept || null
+    if (targetC) {
+      var tcMeta = conceptMetaOf(schema && schema.concepts, targetC)
+      dd.appendChild(
+        UI.Ku(
+          'section',
+          {
+            model: modelId || '',
+            concept: targetC,
+            label: targetC,
+            index: tcMeta.index,
+            color: tcMeta.color,
+          },
+          { doc: doc },
+        ),
+      )
+    }
+    if (f.description) dd.appendChild(el('p', 'nn-guide-field-desc', String(f.description)))
+    var options = Array.isArray(f.options) ? f.options : []
+    if (options.length)
+      dd.appendChild(el('p', 'nn-guide-field-desc', 'Options: ' + options.join(', ')))
+    return { dt: dt, dd: dd }
+  }
+
   /**
    * What the schema says about one concept: description, fields, concept values, matrices and
    * references. The concept guide of the Navigator and the Schema tab both show these nodes.
@@ -197,50 +243,10 @@
       fs.appendChild(el('h4', 'nn-guide-title', 'Fields (' + fields.length + ')'))
       var fdl = el('dl', 'nn-guide-list nn-guide-field-list')
       fields.forEach(function (f) {
-        if (!f) return
-        var label = f.label || f.name
-        if (label == null) return
-        var dt = el('dt', 'nn-guide-field-dt')
-        var declaredBy = f.declaredBy || {}
-        dt.appendChild(
-          UI.Ku(
-            'field',
-            {
-              family: declaredBy.family || modelId || '',
-              concept: f.concept || name,
-              name: f.name || label,
-              label: String(label),
-              vtype: f.type || f.widget,
-            },
-            { doc: doc },
-          ),
-        )
-        var dd = el('dd', 'nn-guide-field-dd')
-        dd.setAttribute('data-ku-exempt', '1')
-        var fTypeStr = String(f.type || f.widget || 'string')
-        var tBadge = el('span', 'nn-ku-field-type', fTypeStr)
-        dd.appendChild(tBadge)
-        if (f.multiple) dd.appendChild(el('span', 'nn-ku-field-multi', 'multi'))
-        var targetC = f.target || f.targetConcept || null
-        if (targetC) {
-          var tcMeta = conceptMetaOf(schema && schema.concepts, targetC)
-          dd.appendChild(
-            UI.Ku(
-              'section',
-              {
-                model: modelId || '',
-                concept: targetC,
-                label: targetC,
-                index: tcMeta.index,
-                color: tcMeta.color,
-              },
-              { doc: doc },
-            ),
-          )
-        }
-        if (f.description) dd.appendChild(el('p', 'nn-guide-field-desc', String(f.description)))
-        fdl.appendChild(dt)
-        fdl.appendChild(dd)
+        if (!f || (f.label || f.name) == null) return
+        var nodes = conceptFieldNodes(doc, f, name, schema, modelId)
+        fdl.appendChild(nodes.dt)
+        fdl.appendChild(nodes.dd)
       })
       fs.appendChild(fdl)
       out.push(fs)

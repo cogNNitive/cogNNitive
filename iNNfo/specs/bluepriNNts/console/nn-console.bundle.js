@@ -4273,6 +4273,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-mini .nn-ku-wrap{z-index:1}',
     '.nn-mini:hover{border-color:var(--nn-mini-accent,var(--nn-focus))}',
     '.nn-mini-thumb{width:20px;height:20px;border-radius:5px;flex:0 0 auto}',
+    // The thumbnail carries the one concept icon of a mini card.
+    '.nn-mini-thumb.nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--nn-mini-accent,var(--nn-accent));background:color-mix(in srgb,var(--nn-mini-accent,var(--nn-accent)) 12%,#fff)}',
+    '.nn-mini .nn-card-badges .nn-ku-icon{display:none}',
     '.nn-mini-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}',
     '.nn-mini-name{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.nn-mini-meta{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -4718,20 +4721,31 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var targetRec = r.target && byId[r.target] ? byId[r.target] : null
       var label = r.targetLabel || (targetRec && targetRec.name) || r.target || '?'
       if (r.target) {
-        li.appendChild(
-          Ku(
-            'element',
-            {
-              model: relModel,
-              id: r.target,
-              label: label,
-              concept: r.targetConcept || (targetRec && targetRec.concept),
-              color: r.targetColor || (targetRec && targetRec._conceptColor),
-              index: targetRec && targetRec._conceptIndex,
-            },
-            { doc: doc },
-          ),
+        var unit = Ku(
+          'element',
+          {
+            model: relModel,
+            id: r.target,
+            label: label,
+            concept: r.targetConcept || (targetRec && targetRec.concept),
+            color: r.targetColor || (targetRec && targetRec._conceptColor),
+            index: targetRec && targetRec._conceptIndex,
+          },
+          { doc: doc },
         )
+        var badge = unit.querySelector('[data-nn-component="ku-unit"]')
+        if (badge && opts && opts.onRelation) {
+          badge.setAttribute('role', 'button')
+          badge.setAttribute('tabindex', '0')
+          var open = function (ev) {
+            if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return
+            ev.preventDefault()
+            opts.onRelation(r.target)
+          }
+          badge.addEventListener('click', open)
+          badge.addEventListener('keydown', open)
+        }
+        li.appendChild(unit)
       } else {
         li.appendChild(doc.createTextNode(String(label)))
       }
@@ -5728,7 +5742,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var badgesWrap = makeEl(doc, 'div', 'nn-card-badges')
     var miniModel = (opts && (opts.modelId || opts.model)) || data.modelId || data.model || 'model'
     var conceptId = data.concept || data.conceptId
-    if (conceptId) {
+    if (conceptId && !(opts && opts.hideConcept)) {
       badgesWrap.appendChild(
         Ku('section', {
           model: miniModel,
@@ -5796,7 +5810,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
           if (!e) return
           index[e.id] = e
-          if (e.modelId && e.slug) index[e.modelId + '@' + e.slug] = e
+          if (e.modelId) index[e.modelId + '@' + (e.slug || e.id)] = e
         })
       }
       return index[key]
@@ -5900,7 +5914,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       },
       path: c.path || null,
       tags: c.tags || element.tags,
-      relations: list(element.relations),
+      // Each relation is named after the element it reaches, in this model or another.
+      relations: list(
+        relations.map(function (r) {
+          var target = r && !r.targetLabel && r.target ? find(r.target) : null
+          return target
+            ? Object.assign({}, r, { targetLabel: target.name, targetConcept: target.concept })
+            : r
+        }),
+      ),
       incomingRelations: list(c.incoming) || list(element.incomingRelations),
     }
   }
@@ -6256,7 +6278,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           ),
         )
         outWrap.appendChild(
-          RelList({ relations: relations, byId: byId, model: unitModel }, { doc: doc }),
+          RelList(
+            { relations: relations, byId: byId, model: unitModel },
+            { doc: doc, onRelation: opts && opts.onRelation },
+          ),
         )
         body.appendChild(outWrap)
       }
@@ -6275,7 +6300,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           ),
         )
         incWrap.appendChild(
-          RelList({ relations: incoming, byId: byId, model: unitModel }, { doc: doc }),
+          RelList(
+            { relations: incoming, byId: byId, model: unitModel },
+            { doc: doc, onRelation: opts && opts.onRelation },
+          ),
         )
         body.appendChild(incWrap)
       }
@@ -9419,8 +9447,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
 
   /**
-   * A row that opens one unit: level badge, label (text or a Ku), meta and a chevron. The
-   * whole row is the click target; a Ku inside it keeps its own.
+   * A row that opens one unit: label (text or a Ku), meta and a chevron, after an optional
+   * `level` node. The whole row is the click target; the controls of a Ku inside it keep their own.
    */
   function NavRow(data, opts) {
     var doc = resolveDoc(opts)
@@ -9443,7 +9471,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     row.appendChild(chevron)
     row.addEventListener('click', function (ev) {
       var target = ev.target
-      if (target && target.closest && target.closest('.nn-ku-wrap')) return
+      // A Ku in the label keeps its own controls; its name opens the row like the rest.
+      if (target && target.closest && target.closest('.nn-ku-more,.nn-ku-change-pip,.nn-ku-actions'))
+        return
       data.onSelect()
     })
     return row
@@ -21831,7 +21861,19 @@ if (typeof window !== 'undefined') {
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
-    if (activeHost && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
+    // A lone concept filter is already named by the scope crumb and by the search box; its
+    // chip would be the third time. It stays when it matches nothing, to say so.
+    var lone =
+      !!scopeHost &&
+      !named.activeHost &&
+      parsed.operators.length === 1 &&
+      !parsed.textTokens.length &&
+      parsed.operators[0].key === 'concept' &&
+      activeConcepts.length === 1 &&
+      elements.some(function (e) {
+        return String((e && e.concept) || '').toLowerCase() === activeConcepts[0]
+      })
+    if (activeHost && !lone && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
       var schemaConcepts =
         (state && state.concepts && state.concepts.length
           ? state.concepts
@@ -22366,6 +22408,52 @@ if (typeof window !== 'undefined') {
     )
   }
 
+  /** One field as the schema declares it: its unit (`dt`) and its definition (`dd`). */
+  function conceptFieldNodes(doc, f, conceptName, schema, modelId) {
+    var label = String(f.label || f.name)
+    var declaredBy = f.declaredBy || {}
+    var dt = el('dt', 'nn-guide-field-dt')
+    dt.appendChild(
+      UI.Ku(
+        'field',
+        {
+          family: declaredBy.family || modelId || '',
+          concept: f.concept || conceptName,
+          name: f.name || label,
+          label: label,
+          vtype: f.type || f.widget,
+        },
+        { doc: doc },
+      ),
+    )
+    var dd = el('dd', 'nn-guide-field-dd')
+    dd.setAttribute('data-ku-exempt', '1')
+    dd.appendChild(el('span', 'nn-ku-field-type', String(f.type || f.widget || 'string')))
+    if (f.multiple) dd.appendChild(el('span', 'nn-ku-field-multi', 'multi'))
+    var targetC = f.target || f.targetConcept || null
+    if (targetC) {
+      var tcMeta = conceptMetaOf(schema && schema.concepts, targetC)
+      dd.appendChild(
+        UI.Ku(
+          'section',
+          {
+            model: modelId || '',
+            concept: targetC,
+            label: targetC,
+            index: tcMeta.index,
+            color: tcMeta.color,
+          },
+          { doc: doc },
+        ),
+      )
+    }
+    if (f.description) dd.appendChild(el('p', 'nn-guide-field-desc', String(f.description)))
+    var options = Array.isArray(f.options) ? f.options : []
+    if (options.length)
+      dd.appendChild(el('p', 'nn-guide-field-desc', 'Options: ' + options.join(', ')))
+    return { dt: dt, dd: dd }
+  }
+
   /**
    * What the schema says about one concept: description, fields, concept values, matrices and
    * references. The concept guide of the Navigator and the Schema tab both show these nodes.
@@ -22382,50 +22470,10 @@ if (typeof window !== 'undefined') {
       fs.appendChild(el('h4', 'nn-guide-title', 'Fields (' + fields.length + ')'))
       var fdl = el('dl', 'nn-guide-list nn-guide-field-list')
       fields.forEach(function (f) {
-        if (!f) return
-        var label = f.label || f.name
-        if (label == null) return
-        var dt = el('dt', 'nn-guide-field-dt')
-        var declaredBy = f.declaredBy || {}
-        dt.appendChild(
-          UI.Ku(
-            'field',
-            {
-              family: declaredBy.family || modelId || '',
-              concept: f.concept || name,
-              name: f.name || label,
-              label: String(label),
-              vtype: f.type || f.widget,
-            },
-            { doc: doc },
-          ),
-        )
-        var dd = el('dd', 'nn-guide-field-dd')
-        dd.setAttribute('data-ku-exempt', '1')
-        var fTypeStr = String(f.type || f.widget || 'string')
-        var tBadge = el('span', 'nn-ku-field-type', fTypeStr)
-        dd.appendChild(tBadge)
-        if (f.multiple) dd.appendChild(el('span', 'nn-ku-field-multi', 'multi'))
-        var targetC = f.target || f.targetConcept || null
-        if (targetC) {
-          var tcMeta = conceptMetaOf(schema && schema.concepts, targetC)
-          dd.appendChild(
-            UI.Ku(
-              'section',
-              {
-                model: modelId || '',
-                concept: targetC,
-                label: targetC,
-                index: tcMeta.index,
-                color: tcMeta.color,
-              },
-              { doc: doc },
-            ),
-          )
-        }
-        if (f.description) dd.appendChild(el('p', 'nn-guide-field-desc', String(f.description)))
-        fdl.appendChild(dt)
-        fdl.appendChild(dd)
+        if (!f || (f.label || f.name) == null) return
+        var nodes = conceptFieldNodes(doc, f, name, schema, modelId)
+        fdl.appendChild(nodes.dt)
+        fdl.appendChild(nodes.dd)
       })
       fs.appendChild(fdl)
       out.push(fs)
@@ -23683,6 +23731,9 @@ if (typeof window !== 'undefined') {
         options && options.query !== undefined ? options.query : emptyStateQuery,
       )
     }
+    var oneConcept = projectedElements.every(function (e) {
+      return e.concept === projectedElements[0].concept
+    })
     chunked(grid, projectedElements, function (pageElements) {
       var frag = doc.createDocumentFragment()
       pageElements.forEach(function (element) {
@@ -23699,6 +23750,7 @@ if (typeof window !== 'undefined') {
             doc: doc,
             modelId: (element && element.modelId) || modelId || '',
             concept: cMeta,
+            hideConcept: oneConcept,
             onSelect: onPick
               ? function () {
                   onPick(element)
@@ -23844,7 +23896,10 @@ if (typeof window !== 'undefined') {
     // Open sits in the first column on the left so it stays visible even in wide tables.
     if (onPick) columns.push({ key: '__action', label: '' })
     columns.push({ key: 'name', label: 'Name' })
-    columns.push({ key: 'concept', label: 'Concept' })
+    var mixedConcepts = projected.some(function (e) {
+      return e.concept !== projected[0].concept
+    })
+    if (mixedConcepts) columns.push({ key: 'concept', label: 'Concept' })
     fieldCols.forEach(function (k) {
       columns.push({ key: k, label: k })
     })
@@ -24145,24 +24200,26 @@ if (typeof window !== 'undefined') {
       nameTd.setAttribute('title', String(element.name || element.id || ''))
       tr.appendChild(nameTd)
 
-      var conceptTd = el('td')
-      if (element.concept) conceptTd.setAttribute('title', String(element.concept))
-      var cBadge =
-        UI && typeof UI.Ku === 'function'
-          ? UI.Ku(
-              'section',
-              {
-                model: rowModel,
-                concept: element.concept || '',
-                label: element.concept || '',
-                index: rowCMeta.index,
-                color: rowCMeta.color,
-              },
-              { doc: doc },
-            )
-          : el('span', null, element.concept || '')
-      conceptTd.appendChild(cBadge)
-      tr.appendChild(conceptTd)
+      if (mixedConcepts) {
+        var conceptTd = el('td')
+        if (element.concept) conceptTd.setAttribute('title', String(element.concept))
+        var cBadge =
+          UI && typeof UI.Ku === 'function'
+            ? UI.Ku(
+                'section',
+                {
+                  model: rowModel,
+                  concept: element.concept || '',
+                  label: element.concept || '',
+                  index: rowCMeta.index,
+                  color: rowCMeta.color,
+                },
+                { doc: doc },
+              )
+            : el('span', null, element.concept || '')
+        conceptTd.appendChild(cBadge)
+        tr.appendChild(conceptTd)
+      }
 
       fieldCols.forEach(function (k) {
         var rawVal = element.fields && element.fields[k] !== undefined ? element.fields[k] : ''
@@ -25262,30 +25319,38 @@ if (typeof window !== 'undefined') {
       return nnIcons.getSvg(name, { size: size || 14 }) || ''
     }
 
-    function levelBadge(kind, core) {
-      var names = {
-        domain: 'Domain',
-        document: 'Model',
-        section: 'Concept',
-        field: 'Field',
-        matrix: 'Matrix',
-        element: 'Element',
-      }
-      var badge = el('span', 'nn-navigator-level', names[kind] || kind)
-      var level = kind === 'document' ? 'model' : kind === 'section' ? 'concept' : kind
-      badge.setAttribute('data-navigator-level', level)
-      badge.setAttribute('data-navigator-nature', natureOf(kind))
-      if (core) badge.setAttribute('data-navigator-core', 'true')
-      return badge
-    }
-
-    function navRow(kind, label, detail, action, core) {
+    function navRow(kind, ref, meta, action, core) {
       var row = UI.NavRow(
-        { label: label, meta: detail, level: levelBadge(kind, core), onSelect: action },
+        { label: UI.Ku(kind, ref, { doc: doc }), meta: meta, onSelect: action },
         { doc: doc },
       )
       row.setAttribute('data-navigator-nature', natureOf(kind))
       if (core) row.setAttribute('data-navigator-core', 'true')
+      return row
+    }
+
+    function conceptRef(model, name) {
+      var cMeta = conceptMetaOf(schema.concepts, name)
+      return { model: String(model.id), concept: name, label: name, index: cMeta.index, color: cMeta.color }
+    }
+
+    function matrixRow(model, mx, concept) {
+      var slug = String(mx.slug || mx.name || 'matrix')
+      var row = navRow(
+        'matrix',
+        { model: String(model.id), name: slug, label: mx.name || slug },
+        (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
+        function () {
+          go({
+            focus: String(model.id),
+            concept: concept || mx.source || mx.target || '',
+            matrix: slug,
+            element: '',
+            field: '',
+          })
+        },
+      )
+      row.setAttribute('data-explorer-matrix', slug)
       return row
     }
 
@@ -25788,33 +25853,23 @@ if (typeof window !== 'undefined') {
       )
     }
 
-    function sheetSection(kind, label, core) {
+    function sheetSection(kind, label) {
       var section = el('section', 'nn-navigator-sheet nn-navigator-sheet--open')
       section.setAttribute('data-navigator-nature', natureOf(kind))
-      if (core) section.setAttribute('data-navigator-core', 'true')
       var head = el('div', 'nn-navigator-sheet-body')
       var title = el('div', 'nn-navigator-sheet-heading')
-      title.appendChild(levelBadge(kind, core))
-      if (UI && typeof UI.Ku === 'function') {
-        try {
-          title.appendChild(
-            UI.Ku(
-              kind,
-              {
-                label: label,
-                name: label,
-                concept: kind === 'section' ? label : undefined,
-                model: kind === 'domain' ? fallbackModelId : current.focus || '',
-              },
-              { doc: doc },
-            ),
-          )
-        } catch {
-          title.appendChild(el('strong', null, label))
-        }
-      } else {
-        title.appendChild(el('strong', null, label))
-      }
+      title.appendChild(
+        UI.Ku(
+          kind,
+          {
+            label: label,
+            name: label,
+            concept: kind === 'section' ? label : current.concept || undefined,
+            model: current.focus || '',
+          },
+          { doc: doc },
+        ),
+      )
       head.appendChild(title)
       section.appendChild(head)
       return { section: section, body: head }
@@ -26004,6 +26059,43 @@ if (typeof window !== 'undefined') {
       bodyHost.appendChild(panel)
     }
 
+    // The values the concept's elements hold in one field; each opens the elements holding it.
+    function fieldValues(model, concept, field) {
+      var counts = new Map()
+      inModelOf(model).forEach(function (e) {
+        if (!e || e.concept !== concept) return
+        var raw = e.fields ? e.fields[field] : null
+        ;(Array.isArray(raw) ? raw : [raw]).forEach(function (v) {
+          var text = v == null || typeof v === 'object' ? '' : String(v).trim()
+          if (text) counts.set(text, (counts.get(text) || 0) + 1)
+        })
+      })
+      var box = el('section', 'nn-explorer-values')
+      box.appendChild(el('h3', 'font-semibold mt-4', 'Values in use (' + counts.size + ')'))
+      if (!counts.size) {
+        box.appendChild(el('p', 'text-sm muted', 'No element fills this field.'))
+        return box
+      }
+      var list = el('div', 'nn-explorer-value-list')
+      var sorted = Array.from(counts).sort(function (a, b) {
+        return b[1] - a[1]
+      })
+      sorted.slice(0, 30).forEach(function (pair) {
+        var chip = el('button', 'nn-explorer-value', pair[0] + ' · ' + pair[1])
+        chip.type = 'button'
+        chip.title = pair[0]
+        chip.setAttribute('data-explorer-value', pair[0])
+        chip.addEventListener('click', function () {
+          go({ field: '', q: formatFacetToken(field, pair[0]) })
+        })
+        list.appendChild(chip)
+      })
+      box.appendChild(list)
+      if (sorted.length > 30)
+        box.appendChild(el('p', 'text-sm muted', sorted.length - 30 + ' more values not listed.'))
+      return box
+    }
+
     function renderBrowse(bodyHost) {
       if (current.from) {
         bodyHost.appendChild(
@@ -26132,7 +26224,7 @@ if (typeof window !== 'undefined') {
             plural(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length, 'element')
           var row = navRow(
             'document',
-            m.title || m.id,
+            { id: String(m.id), model: String(m.id), label: m.title || m.id },
             detail,
             function () {
               go({ focus: String(m.id), concept: '', element: '', field: '', matrix: '' })
@@ -26289,7 +26381,7 @@ if (typeof window !== 'undefined') {
           children.forEach(function (child) {
             var crow = navRow(
               'document',
-              child.title || child.id,
+              { id: String(child.id), model: String(child.id), label: child.title || child.id },
               (child.storage && child.storage.concept) || '',
               function () {
                 go({ focus: String(child.id), concept: '', element: '', field: '', matrix: '' })
@@ -26317,19 +26409,33 @@ if (typeof window !== 'undefined') {
         if (current.q) conceptNames = conceptNames.filter(function (c) { return conceptCounts[c] > 0 })
         if (conceptNames.length) {
           mBody.appendChild(el('h3', 'font-semibold mt-4', 'Concepts'))
-          var cWrap = el('div', 'nn-explorer-component-pills')
+          var conceptRow = function (cName) {
+            var count = conceptCounts[cName] || 0
+            var row = navRow('section', conceptRef(chosen, cName), plural(count, 'element'), function () {
+              go({ focus: String(chosen.id), concept: cName, element: '', field: '', matrix: '' })
+            })
+            row.setAttribute('data-explorer-concept', cName)
+            return row
+          }
+          var cWrap = el('div', 'nn-explorer-rows nn-explorer-concepts')
+          var emptyNames = []
           conceptNames.forEach(function (cName) {
-            var cBtn = button(
-              cName + ' (' + String(conceptCounts[cName] || 0) + ')',
-              function () {
-                go({ focus: String(chosen.id), concept: cName, element: '', field: '', matrix: '' })
-              },
-              'nn-explorer-component-pill',
-            )
-            cBtn.setAttribute('data-explorer-concept', cName)
-            cWrap.appendChild(cBtn)
+            if (conceptCounts[cName]) cWrap.appendChild(conceptRow(cName))
+            else emptyNames.push(cName)
           })
           mBody.appendChild(cWrap)
+          if (emptyNames.length) {
+            var emptyBox = el('details', 'nn-explorer-empty-concepts')
+            emptyBox.appendChild(
+              el('summary', null, plural(emptyNames.length, 'concept') + ' without elements'),
+            )
+            var emptyRows = el('div', 'nn-explorer-rows')
+            emptyNames.forEach(function (cName) {
+              emptyRows.appendChild(conceptRow(cName))
+            })
+            emptyBox.appendChild(emptyRows)
+            mBody.appendChild(emptyBox)
+          }
         }
 
         // Matrix components of this model
@@ -26339,23 +26445,7 @@ if (typeof window !== 'undefined') {
         if (modelMatrices.length) {
           mBody.appendChild(el('h3', 'font-semibold mt-4', 'Matrices'))
           modelMatrices.forEach(function (mx) {
-            var slug = String(mx.slug || mx.name || 'matrix')
-            var mxRow = navRow(
-              'matrix',
-              mx.name || slug,
-              (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
-              function () {
-                go({
-                  focus: String(chosen.id),
-                  concept: mx.source || mx.target || '',
-                  matrix: slug,
-                  element: '',
-                  field: '',
-                })
-              },
-            )
-            mxRow.setAttribute('data-explorer-matrix', slug)
-            mBody.appendChild(mxRow)
+            mBody.appendChild(matrixRow(chosen, mx))
           })
         }
 
@@ -26389,15 +26479,15 @@ if (typeof window !== 'undefined') {
           return f && f.name === current.field
         })
         var fObj = sheetSection('field', current.field)
-        fObj.body.appendChild(
-          el(
-            'p',
-            'text-sm mt-2',
-            fDef
-              ? (fDef.type || 'text') + (fDef.description ? ' · ' + fDef.description : '')
-              : 'Field definition not available.',
-          ),
-        )
+        if (fDef) {
+          fObj.body.appendChild(
+            conceptFieldNodes(doc, fDef, concept, schema, String(chosen.id)).dd,
+          )
+          fObj.body.appendChild(fieldValues(chosen, concept, current.field))
+        } else {
+          fObj.body.appendChild(el('p', 'text-sm mt-2', 'Field definition not available.'))
+        }
+        fObj.section.classList.add('nn-explorer-field')
         bodyHost.appendChild(fObj.section)
         return
       }
@@ -26469,13 +26559,18 @@ if (typeof window !== 'undefined') {
 
         if (fieldDefs.length) {
           cBody.appendChild(el('h3', 'font-semibold mt-4', 'Fields'))
-          var fWrap = el('div', 'nn-explorer-component-pills')
+          var fWrap = el('div', 'nn-explorer-rows')
           fieldDefs.forEach(function (fd) {
-            var fb = button(fd.name + (fd.type ? ' (' + fd.type + ')' : ''), function () {
-              go({ focus: String(chosen.id), concept: concept, field: fd.name, element: '', matrix: '' })
-            })
-            fb.setAttribute('data-explorer-field', fd.name)
-            fWrap.appendChild(fb)
+            var row = navRow(
+              'field',
+              { model: String(chosen.id), concept: concept, name: fd.name, label: fd.name },
+              fd.type || '',
+              function () {
+                go({ focus: String(chosen.id), concept: concept, field: fd.name, element: '', matrix: '' })
+              },
+            )
+            row.setAttribute('data-explorer-field', fd.name)
+            fWrap.appendChild(row)
           })
           cBody.appendChild(fWrap)
         }
@@ -26489,16 +26584,7 @@ if (typeof window !== 'undefined') {
         if (cMatrices.length) {
           cBody.appendChild(el('h3', 'font-semibold mt-4', 'Matrices'))
           cMatrices.forEach(function (mx) {
-            var slug = String(mx.slug || mx.name || 'matrix')
-            var mr = navRow(
-              'matrix',
-              mx.name || slug,
-              (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
-              function () {
-                go({ focus: String(chosen.id), concept: concept, matrix: slug, element: '', field: '' })
-              },
-            )
-            cBody.appendChild(mr)
+            cBody.appendChild(matrixRow(chosen, mx, concept))
           })
         }
 
@@ -26561,6 +26647,24 @@ if (typeof window !== 'undefined') {
           isKnowledgeBound: cardActions.isKnowledgeBound,
           referenceIndex: (doc.__nnConsoleState && doc.__nnConsoleState.referenceIndex) || null,
           onReference: cardActions.onReference,
+          // A relation row opens its target, with the way back in the address.
+          onRelation: function (target) {
+            var address = String(target)
+            var hit =
+              elements.find(function (e) {
+                return (
+                  String(e.id) === address ||
+                  (e.modelId && e.modelId + '@' + (e.slug || e.id) === address)
+                )
+              }) || findElementByAddress(String(chosen.id), address)
+            if (hit)
+              go({
+                focus: String(hit.modelId || fallbackModelId),
+                concept: hit.concept,
+                element: String(hit.id),
+                from: hashOf(current),
+              })
+          },
           onRef: function (refId) {
             var target = refs && isObject(refs[String(refId)]) ? refs[String(refId)] : null
             if (target) renderRefDialog(doc, target)
@@ -26578,8 +26682,6 @@ if (typeof window !== 'undefined') {
         },
       )
       wireCardMedia(doc, card, item, conceptMetaOf(schema.concepts || [], item.concept).hexColor)
-      var cardHead = card.querySelector('.nn-card-head')
-      if (cardHead) cardHead.insertBefore(levelBadge('element', isStructuralModel(chosen)), cardHead.firstChild)
       bodyHost.appendChild(card)
       var connections = connectionsSection(doc, String(item.id), elements, schema)
       if (connections) bodyHost.appendChild(connections)
@@ -26605,15 +26707,25 @@ if (typeof window !== 'undefined') {
           containment.appendChild(el('h3', 'nn-navigator-relations-title', 'Containment'))
           if (parentM) {
             containment.appendChild(
-              navRow('document', parentM.title || parentM.id, 'Contained by', function () {
-                go({ focus: String(parentM.id), concept: '', element: '', field: '', matrix: '' })
-              }),
+              navRow(
+                'document',
+                { id: String(parentM.id), model: String(parentM.id), label: parentM.title || parentM.id },
+                'Contained by',
+                function () {
+                  go({ focus: String(parentM.id), concept: '', element: '', field: '', matrix: '' })
+                },
+              ),
             )
           }
           children.forEach(function (ch) {
-            var containedRow = navRow('document', ch.title || ch.id, 'Contains', function () {
+            var containedRow = navRow(
+              'document',
+              { id: String(ch.id), model: String(ch.id), label: ch.title || ch.id },
+              'Contains',
+              function () {
                 go({ focus: String(ch.id), concept: '', element: '', field: '', matrix: '' })
-              })
+              },
+            )
             containedRow.setAttribute('data-navigator-contained', String(ch.id))
             containment.appendChild(containedRow)
           })
@@ -26621,78 +26733,6 @@ if (typeof window !== 'undefined') {
         }
       }
 
-      // 1-hop Relations
-      var outgoing = []
-      var seenRel = {}
-      var atChar = String.fromCharCode(64)
-      ;(item.relations || []).forEach(function (edge) {
-        if (!edge || !edge.target) return
-        var tgt = String(edge.target)
-        var fullTgt = tgt.indexOf(atChar) >= 0 ? tgt : String(chosen.id) + atChar + tgt
-        var key = String(edge.field || '') + '\0' + fullTgt
-        if (seenRel[key]) return
-        seenRel[key] = true
-        outgoing.push({ field: edge.field || '', target: fullTgt })
-      })
-      Object.keys(item.fields || {}).forEach(function (key) {
-        var vals = Array.isArray(item.fields[key]) ? item.fields[key] : [item.fields[key]]
-        vals.forEach(function (v) {
-          if (typeof v !== 'string') return
-          var tr = v.trim()
-          if (tr.charAt(0) !== '@') return
-          var ref = tr.slice(1)
-          var fullRef = ref.indexOf(atChar) >= 0 ? ref : String(chosen.id) + atChar + ref
-          var k2 = key + '\0' + fullRef
-          if (!seenRel[k2]) {
-            seenRel[k2] = true
-            outgoing.push({ field: key, target: fullRef })
-          }
-        })
-      })
-      var incEdges = (incoming[item.id] || []).map(function (e) {
-        return { direction: 'in', field: e.field || 'link', address: e.target }
-      })
-      var relItems = outgoing
-        .map(function (e) {
-          return { direction: 'out', field: e.field || 'link', address: e.target }
-        })
-        .concat(incEdges)
-      if (relItems.length) {
-        var relBlock = el('section', 'nn-navigator-relations')
-        relBlock.setAttribute('data-navigator-graph', 'true')
-        relBlock.appendChild(el('h3', 'nn-navigator-relations-title', 'Relations'))
-        var rList = el('ul', 'nn-navigator-relations-list')
-        relItems.forEach(function (rel) {
-          var li = el('li', 'nn-navigator-relations-item')
-          li.setAttribute('data-navigator-direction', rel.direction)
-          li.appendChild(
-            el('span', 'nn-navigator-relations-dir', rel.direction === 'out' ? 'Points to' : 'Pointed to by'),
-          )
-          li.appendChild(el('span', 'nn-navigator-relations-field', rel.field))
-          var tgtEl = elements.find(function (e) {
-            var address = String(rel.address || '')
-            return String(e.id) === address ||
-              (e.modelId && String(e.modelId) + '@' + String(e.slug || e.id) === address)
-          })
-          if (tgtEl) {
-            var rb = button(tgtEl.name || tgtEl.id, function () {
-              go({
-                focus: String(tgtEl.modelId || fallbackModelId),
-                concept: tgtEl.concept,
-                element: String(tgtEl.id),
-                from: hashOf(current),
-              })
-            })
-            rb.classList.add('nn-navigator-relations-target')
-            li.appendChild(rb)
-          } else {
-            li.appendChild(el('span', 'nn-navigator-relations-target', rel.address || '(unresolved)'))
-          }
-          rList.appendChild(li)
-        })
-        relBlock.appendChild(rList)
-        bodyHost.appendChild(relBlock)
-      }
     }
 
     function render() {
@@ -26726,25 +26766,23 @@ if (typeof window !== 'undefined') {
           ),
         )
 
-        var subControls = el('div', 'nn-explorer-subcontrols')
-        var helpBtn = el(
-          'button',
-          'nn-explorer-info-btn' + (helpOpen ? ' active' : ''),
-        )
-        helpBtn.type = 'button'
-        helpBtn.setAttribute('data-explorer-info-btn', 'true')
-        helpBtn.setAttribute('aria-expanded', helpOpen ? 'true' : 'false')
-        helpBtn.setAttribute('aria-label', helpOpen ? 'Hide help' : 'Show help')
-        helpBtn.setAttribute('title', helpOpen ? 'Hide help' : 'Show help')
-        helpBtn.innerHTML = iconMarkup('info', 16) || '<span aria-hidden="true">i</span>'
-        helpBtn.addEventListener('click', function (e) {
-          if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
-          helpOpen = !helpOpen
-          if (helpOpen && current.sub !== 'browse') go({ sub: 'browse' })
-          else render()
-        })
-        subControls.appendChild(helpBtn)
-        subBar.appendChild(subControls)
+        if (current.sub === 'browse') {
+          var helpBtn = el('button', 'nn-explorer-info-btn' + (helpOpen ? ' active' : ''))
+          helpBtn.type = 'button'
+          helpBtn.setAttribute('data-explorer-info-btn', 'true')
+          helpBtn.setAttribute('aria-expanded', helpOpen ? 'true' : 'false')
+          helpBtn.setAttribute('aria-label', helpOpen ? 'Hide help' : 'Show help')
+          helpBtn.setAttribute('title', helpOpen ? 'Hide help' : 'Show help')
+          helpBtn.innerHTML = iconMarkup('info', 16) || '<span aria-hidden="true">i</span>'
+          helpBtn.addEventListener('click', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+            helpOpen = !helpOpen
+            render()
+          })
+          var subControls = el('div', 'nn-explorer-subcontrols')
+          subControls.appendChild(helpBtn)
+          subBar.appendChild(subControls)
+        }
         host.appendChild(subBar)
 
         var bodyHost = el('div', 'nn-explorer-body')
@@ -26753,18 +26791,6 @@ if (typeof window !== 'undefined') {
         if (current.sub === 'files' && hasFiles) {
           applyFilterScope({ active: false })
           var filesHost = el('section', 'nn-explorer-files-host')
-          filesHost.innerHTML =
-            '<div class="nn-files-toolbar">' +
-            '<div class="nn-files-view-toggle"></div>' +
-            '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
-            '</div>' +
-            '<div class="nn-files-view-container view-mode-explorer">' +
-            '<div class="nn-files-split">' +
-            '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
-            '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
-            '</div>' +
-            '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
-            '</div>'
           bodyHost.appendChild(filesHost)
           renderFilesTab(doc, filesPayload, {
             host: filesHost,
@@ -28506,20 +28532,33 @@ if (typeof window !== 'undefined') {
     return Math.round((Number(rate) || 0) * 100) + '%'
   }
 
+  // The Files view's frame, the same inside the Navigator and in a standalone Files console.
+  var FILES_FRAME =
+    '<div class="nn-files-toolbar">' +
+    '<div class="nn-files-view-toggle"></div>' +
+    '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
+    '</div>' +
+    '<div class="nn-files-view-container view-mode-explorer">' +
+    '<div class="nn-files-split">' +
+    '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
+    '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
+    '</div>' +
+    '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
+    '</div>'
+
   function renderFilesTab(doc, files, opts) {
     opts = opts || {}
     var customHost = opts.host && opts.host.nodeType === 1 ? opts.host : null
     var host = customHost || doc.getElementById('nn-tab-files')
     if (!host || !files || !Array.isArray(files.inventory)) return
     host.removeAttribute('hidden')
+    host.innerHTML = FILES_FRAME
 
-    var sidebar = customHost ? customHost.querySelector('.nn-files-sidebar') : doc.getElementById('nn-files-sidebar')
-    var detail = customHost ? customHost.querySelector('.nn-files-detail') : doc.getElementById('nn-files-detail')
-    var pipeline = customHost ? customHost.querySelector('.nn-files-pipeline') : doc.getElementById('nn-files-pipeline')
+    var sidebar = host.querySelector('.nn-files-sidebar')
+    var detail = host.querySelector('.nn-files-detail')
+    var pipeline = host.querySelector('.nn-files-pipeline')
     var split = host.querySelector('.nn-files-split')
-    var statPill = customHost
-      ? customHost.querySelector('.nn-files-stat-pill')
-      : doc.getElementById('nn-files-active-stat')
+    var statPill = host.querySelector('.nn-files-stat-pill')
     var toggle = host.querySelector('.nn-files-view-toggle')
 
     var inventory = files.inventory
@@ -28894,35 +28933,22 @@ if (typeof window !== 'undefined') {
         dash.appendChild(originsWrap)
       }
 
-      var alerts = el('div', 'nn-files-alerts')
-      function alert(count, one, many) {
-        if (!count) return
-        var card = el('div', 'nn-integrity-alert')
-        card.appendChild(el('strong', null, String(count)))
-        card.appendChild(el('span', null, ' ' + (count === 1 ? one : many)))
-        alerts.appendChild(card)
-      }
-      alert(
-        stats.uncitedSourceCount,
-        'source file is never cited by a knowledge unit or a change',
-        'source files are never cited by a knowledge unit or a change',
+      // Alerts holds what is wrong with each file; here is only how many there are.
+      var flagged = {}
+      alertsOf(consoleMeta || {}, { files: files, changes: opts.changes }).open.forEach(
+        function (row) {
+          if (row.path) flagged[row.path] = true
+        },
       )
-      alert(stats.sidecarMissingCount, 'file has no sidecar', 'files have no sidecar')
-      alert(
-        stats.sidecarInvalidCount,
-        'sidecar has an invalid frontmatter',
-        'sidecars have an invalid frontmatter',
-      )
-      alert(
-        stats.sidecarMismatchCount,
-        'sidecar digest no longer matches its file',
-        'sidecar digests no longer match their file',
-      )
-      if (alerts.childNodes.length) {
-        var alertsWrap = el('div', 'nn-files-section')
-        alertsWrap.appendChild(el('h3', 'nn-files-section-title', 'Integrity signals'))
-        alertsWrap.appendChild(alerts)
-        dash.appendChild(alertsWrap)
+      var flaggedCount = Object.keys(flagged).length
+      if (flaggedCount) {
+        var text =
+          plural(flaggedCount, 'file has', 'files have') + ' an integrity alert.'
+        // A standalone Files console has no Alerts view to open.
+        var note = doc.documentElement.hasAttribute('data-nn-scope')
+          ? el('p', 'nn-files-hint', text)
+          : hashLink('#alerts', text, 'nn-summary-warning-link')
+        dash.appendChild(note)
       }
 
       detail.appendChild(dash)
@@ -28935,17 +28961,23 @@ if (typeof window !== 'undefined') {
       detail.innerHTML = ''
       var card = el('div', 'nn-file-detail-card')
 
-      var crumb = el('div', 'nn-file-detail-breadcrumb')
-      var back = doc.createElement('a')
-      back.setAttribute('href', '#files')
-      back.textContent = 'Workspace overview'
-      back.addEventListener('click', function (ev) {
-        ev.preventDefault()
-        selectFile('')
-      })
-      crumb.appendChild(back)
-      crumb.appendChild(el('span', null, ' / ' + entry.path))
-      card.appendChild(crumb)
+      card.appendChild(
+        UI.Breadcrumb(
+          {
+            items: [
+              {
+                label: 'Workspace overview',
+                href: '#files',
+                onSelect: function () {
+                  selectFile('')
+                },
+              },
+              { label: entry.path },
+            ],
+          },
+          { doc: doc },
+        ),
+      )
 
       var header = el('div', 'nn-file-detail-header')
       header.appendChild(el('h2', 'nn-file-detail-title', filesBaseName(entry.path)))
@@ -29097,24 +29129,47 @@ if (typeof window !== 'undefined') {
         card.appendChild(changeSection)
       }
 
+      // The lineage repeats nothing already listed above.
       var line = lineage[entry.path]
       if (line) {
-        var tiers = el('div', 'nn-lineage-tier')
-        tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
-        var chain = el('div', 'nn-lineage-units')
-        ;(line.unitIds || []).forEach(function (uid) {
-          chain.appendChild(kuBadge(uid))
+        var canonical = function (id) {
+          return (elementsById[id] && elementsById[id].id) || id
+        }
+        var listed = {}
+        citedUnits.forEach(function (uid) {
+          listed[canonical(uid)] = true
         })
-        tiers.appendChild(chain)
-        if ((line.changesetIds || []).length) {
-          tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + line.changesetIds.join(', ')))
+        var units = line.unitIds || []
+        var moreUnits = units.some(function (uid) {
+          return !listed[canonical(uid)]
+        })
+        var changeIds = line.changesetIds || []
+        var moreChanges = changeIds.some(function (id) {
+          return citedChanges.indexOf(id) === -1
+        })
+        var sourcePaths = (line.sourcePaths || []).filter(function (p) {
+          return p !== entry.path
+        })
+        if (moreUnits || moreChanges || sourcePaths.length) {
+          var tiers = el('div', 'nn-lineage-tier')
+          tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
+          if (moreUnits) {
+            var chain = el('div', 'nn-lineage-units')
+            units.forEach(function (uid) {
+              chain.appendChild(kuBadge(uid))
+            })
+            tiers.appendChild(chain)
+          }
+          if (moreChanges) {
+            tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + changeIds.join(', ')))
+          }
+          if (sourcePaths.length) {
+            tiers.appendChild(
+              el('p', 'nn-lineage-sub', 'Original files: ' + sourcePaths.join(', ')),
+            )
+          }
+          card.appendChild(tiers)
         }
-        if ((line.sourcePaths || []).length) {
-          tiers.appendChild(
-            el('p', 'nn-lineage-sub', 'Original files: ' + line.sourcePaths.join(', ')),
-          )
-        }
-        card.appendChild(tiers)
       }
 
       var actions = el('div', 'nn-file-actions')

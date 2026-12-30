@@ -124,7 +124,10 @@
     // Open sits in the first column on the left so it stays visible even in wide tables.
     if (onPick) columns.push({ key: '__action', label: '' })
     columns.push({ key: 'name', label: 'Name' })
-    columns.push({ key: 'concept', label: 'Concept' })
+    var mixedConcepts = projected.some(function (e) {
+      return e.concept !== projected[0].concept
+    })
+    if (mixedConcepts) columns.push({ key: 'concept', label: 'Concept' })
     fieldCols.forEach(function (k) {
       columns.push({ key: k, label: k })
     })
@@ -425,24 +428,26 @@
       nameTd.setAttribute('title', String(element.name || element.id || ''))
       tr.appendChild(nameTd)
 
-      var conceptTd = el('td')
-      if (element.concept) conceptTd.setAttribute('title', String(element.concept))
-      var cBadge =
-        UI && typeof UI.Ku === 'function'
-          ? UI.Ku(
-              'section',
-              {
-                model: rowModel,
-                concept: element.concept || '',
-                label: element.concept || '',
-                index: rowCMeta.index,
-                color: rowCMeta.color,
-              },
-              { doc: doc },
-            )
-          : el('span', null, element.concept || '')
-      conceptTd.appendChild(cBadge)
-      tr.appendChild(conceptTd)
+      if (mixedConcepts) {
+        var conceptTd = el('td')
+        if (element.concept) conceptTd.setAttribute('title', String(element.concept))
+        var cBadge =
+          UI && typeof UI.Ku === 'function'
+            ? UI.Ku(
+                'section',
+                {
+                  model: rowModel,
+                  concept: element.concept || '',
+                  label: element.concept || '',
+                  index: rowCMeta.index,
+                  color: rowCMeta.color,
+                },
+                { doc: doc },
+              )
+            : el('span', null, element.concept || '')
+        conceptTd.appendChild(cBadge)
+        tr.appendChild(conceptTd)
+      }
 
       fieldCols.forEach(function (k) {
         var rawVal = element.fields && element.fields[k] !== undefined ? element.fields[k] : ''

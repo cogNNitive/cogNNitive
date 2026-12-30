@@ -792,8 +792,8 @@ describe('Navigator model sheet lists only the concepts the filter keeps', () =>
     })
 
     const panel = document.getElementById('nn-tab-navigator')
-    const conceptRows = [...panel.querySelectorAll('.nn-explorer-component-pill')].map((n) =>
-      n.textContent.replace(/\s*\(\d+\)$/, '').trim(),
+    const conceptRows = [...panel.querySelectorAll('[data-explorer-concept]')].map((n) =>
+      n.getAttribute('data-explorer-concept'),
     )
     assert.deepEqual(
       conceptRows.sort(),

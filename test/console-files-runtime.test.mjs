@@ -188,7 +188,11 @@ describe('Files tab runtime', () => {
       !/Watch roots|Watch Folders|Imported Domains/.test(panel.textContent),
       'no legacy wording',
     )
-    assert.ok(panel.querySelector('.nn-integrity-alert'), 'integrity signals render')
+    assert.equal(
+      panel.querySelector('.nn-files-dashboard a[href="#alerts"]')?.textContent.includes('alert'),
+      true,
+      'integrity signals are counted as a way to Alerts',
+    )
   })
 
   it('lists files by category and opens a per-file detail card', () => {
@@ -209,7 +213,7 @@ describe('Files tab runtime', () => {
     assert.equal(detail.querySelector('input, textarea, [contenteditable="true"]'), null)
 
     // Back to the dashboard.
-    detail.querySelector('.nn-file-detail-breadcrumb a').click()
+    detail.querySelector('.nn-breadcrumb a').click()
     assert.ok(
       document
         .querySelector('#nn-tab-navigator .nn-files-detail')

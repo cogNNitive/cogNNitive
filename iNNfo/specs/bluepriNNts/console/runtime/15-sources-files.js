@@ -64,20 +64,33 @@
     return Math.round((Number(rate) || 0) * 100) + '%'
   }
 
+  // The Files view's frame, the same inside the Navigator and in a standalone Files console.
+  var FILES_FRAME =
+    '<div class="nn-files-toolbar">' +
+    '<div class="nn-files-view-toggle"></div>' +
+    '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
+    '</div>' +
+    '<div class="nn-files-view-container view-mode-explorer">' +
+    '<div class="nn-files-split">' +
+    '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
+    '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
+    '</div>' +
+    '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
+    '</div>'
+
   function renderFilesTab(doc, files, opts) {
     opts = opts || {}
     var customHost = opts.host && opts.host.nodeType === 1 ? opts.host : null
     var host = customHost || doc.getElementById('nn-tab-files')
     if (!host || !files || !Array.isArray(files.inventory)) return
     host.removeAttribute('hidden')
+    host.innerHTML = FILES_FRAME
 
-    var sidebar = customHost ? customHost.querySelector('.nn-files-sidebar') : doc.getElementById('nn-files-sidebar')
-    var detail = customHost ? customHost.querySelector('.nn-files-detail') : doc.getElementById('nn-files-detail')
-    var pipeline = customHost ? customHost.querySelector('.nn-files-pipeline') : doc.getElementById('nn-files-pipeline')
+    var sidebar = host.querySelector('.nn-files-sidebar')
+    var detail = host.querySelector('.nn-files-detail')
+    var pipeline = host.querySelector('.nn-files-pipeline')
     var split = host.querySelector('.nn-files-split')
-    var statPill = customHost
-      ? customHost.querySelector('.nn-files-stat-pill')
-      : doc.getElementById('nn-files-active-stat')
+    var statPill = host.querySelector('.nn-files-stat-pill')
     var toggle = host.querySelector('.nn-files-view-toggle')
 
     var inventory = files.inventory
@@ -452,35 +465,22 @@
         dash.appendChild(originsWrap)
       }
 
-      var alerts = el('div', 'nn-files-alerts')
-      function alert(count, one, many) {
-        if (!count) return
-        var card = el('div', 'nn-integrity-alert')
-        card.appendChild(el('strong', null, String(count)))
-        card.appendChild(el('span', null, ' ' + (count === 1 ? one : many)))
-        alerts.appendChild(card)
-      }
-      alert(
-        stats.uncitedSourceCount,
-        'source file is never cited by a knowledge unit or a change',
-        'source files are never cited by a knowledge unit or a change',
+      // Alerts holds what is wrong with each file; here is only how many there are.
+      var flagged = {}
+      alertsOf(consoleMeta || {}, { files: files, changes: opts.changes }).open.forEach(
+        function (row) {
+          if (row.path) flagged[row.path] = true
+        },
       )
-      alert(stats.sidecarMissingCount, 'file has no sidecar', 'files have no sidecar')
-      alert(
-        stats.sidecarInvalidCount,
-        'sidecar has an invalid frontmatter',
-        'sidecars have an invalid frontmatter',
-      )
-      alert(
-        stats.sidecarMismatchCount,
-        'sidecar digest no longer matches its file',
-        'sidecar digests no longer match their file',
-      )
-      if (alerts.childNodes.length) {
-        var alertsWrap = el('div', 'nn-files-section')
-        alertsWrap.appendChild(el('h3', 'nn-files-section-title', 'Integrity signals'))
-        alertsWrap.appendChild(alerts)
-        dash.appendChild(alertsWrap)
+      var flaggedCount = Object.keys(flagged).length
+      if (flaggedCount) {
+        var text =
+          plural(flaggedCount, 'file has', 'files have') + ' an integrity alert.'
+        // A standalone Files console has no Alerts view to open.
+        var note = doc.documentElement.hasAttribute('data-nn-scope')
+          ? el('p', 'nn-files-hint', text)
+          : hashLink('#alerts', text, 'nn-summary-warning-link')
+        dash.appendChild(note)
       }
 
       detail.appendChild(dash)
@@ -493,17 +493,23 @@
       detail.innerHTML = ''
       var card = el('div', 'nn-file-detail-card')
 
-      var crumb = el('div', 'nn-file-detail-breadcrumb')
-      var back = doc.createElement('a')
-      back.setAttribute('href', '#files')
-      back.textContent = 'Workspace overview'
-      back.addEventListener('click', function (ev) {
-        ev.preventDefault()
-        selectFile('')
-      })
-      crumb.appendChild(back)
-      crumb.appendChild(el('span', null, ' / ' + entry.path))
-      card.appendChild(crumb)
+      card.appendChild(
+        UI.Breadcrumb(
+          {
+            items: [
+              {
+                label: 'Workspace overview',
+                href: '#files',
+                onSelect: function () {
+                  selectFile('')
+                },
+              },
+              { label: entry.path },
+            ],
+          },
+          { doc: doc },
+        ),
+      )
 
       var header = el('div', 'nn-file-detail-header')
       header.appendChild(el('h2', 'nn-file-detail-title', filesBaseName(entry.path)))
@@ -655,24 +661,47 @@
         card.appendChild(changeSection)
       }
 
+      // The lineage repeats nothing already listed above.
       var line = lineage[entry.path]
       if (line) {
-        var tiers = el('div', 'nn-lineage-tier')
-        tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
-        var chain = el('div', 'nn-lineage-units')
-        ;(line.unitIds || []).forEach(function (uid) {
-          chain.appendChild(kuBadge(uid))
+        var canonical = function (id) {
+          return (elementsById[id] && elementsById[id].id) || id
+        }
+        var listed = {}
+        citedUnits.forEach(function (uid) {
+          listed[canonical(uid)] = true
         })
-        tiers.appendChild(chain)
-        if ((line.changesetIds || []).length) {
-          tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + line.changesetIds.join(', ')))
+        var units = line.unitIds || []
+        var moreUnits = units.some(function (uid) {
+          return !listed[canonical(uid)]
+        })
+        var changeIds = line.changesetIds || []
+        var moreChanges = changeIds.some(function (id) {
+          return citedChanges.indexOf(id) === -1
+        })
+        var sourcePaths = (line.sourcePaths || []).filter(function (p) {
+          return p !== entry.path
+        })
+        if (moreUnits || moreChanges || sourcePaths.length) {
+          var tiers = el('div', 'nn-lineage-tier')
+          tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
+          if (moreUnits) {
+            var chain = el('div', 'nn-lineage-units')
+            units.forEach(function (uid) {
+              chain.appendChild(kuBadge(uid))
+            })
+            tiers.appendChild(chain)
+          }
+          if (moreChanges) {
+            tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + changeIds.join(', ')))
+          }
+          if (sourcePaths.length) {
+            tiers.appendChild(
+              el('p', 'nn-lineage-sub', 'Original files: ' + sourcePaths.join(', ')),
+            )
+          }
+          card.appendChild(tiers)
         }
-        if ((line.sourcePaths || []).length) {
-          tiers.appendChild(
-            el('p', 'nn-lineage-sub', 'Original files: ' + line.sourcePaths.join(', ')),
-          )
-        }
-        card.appendChild(tiers)
       }
 
       var actions = el('div', 'nn-file-actions')

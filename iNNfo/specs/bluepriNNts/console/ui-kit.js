@@ -455,6 +455,9 @@
     '.nn-mini .nn-ku-wrap{z-index:1}',
     '.nn-mini:hover{border-color:var(--nn-mini-accent,var(--nn-focus))}',
     '.nn-mini-thumb{width:20px;height:20px;border-radius:5px;flex:0 0 auto}',
+    // The thumbnail carries the one concept icon of a mini card.
+    '.nn-mini-thumb.nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--nn-mini-accent,var(--nn-accent));background:color-mix(in srgb,var(--nn-mini-accent,var(--nn-accent)) 12%,#fff)}',
+    '.nn-mini .nn-card-badges .nn-ku-icon{display:none}',
     '.nn-mini-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}',
     '.nn-mini-name{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.nn-mini-meta{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -900,20 +903,31 @@
       var targetRec = r.target && byId[r.target] ? byId[r.target] : null
       var label = r.targetLabel || (targetRec && targetRec.name) || r.target || '?'
       if (r.target) {
-        li.appendChild(
-          Ku(
-            'element',
-            {
-              model: relModel,
-              id: r.target,
-              label: label,
-              concept: r.targetConcept || (targetRec && targetRec.concept),
-              color: r.targetColor || (targetRec && targetRec._conceptColor),
-              index: targetRec && targetRec._conceptIndex,
-            },
-            { doc: doc },
-          ),
+        var unit = Ku(
+          'element',
+          {
+            model: relModel,
+            id: r.target,
+            label: label,
+            concept: r.targetConcept || (targetRec && targetRec.concept),
+            color: r.targetColor || (targetRec && targetRec._conceptColor),
+            index: targetRec && targetRec._conceptIndex,
+          },
+          { doc: doc },
         )
+        var badge = unit.querySelector('[data-nn-component="ku-unit"]')
+        if (badge && opts && opts.onRelation) {
+          badge.setAttribute('role', 'button')
+          badge.setAttribute('tabindex', '0')
+          var open = function (ev) {
+            if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return
+            ev.preventDefault()
+            opts.onRelation(r.target)
+          }
+          badge.addEventListener('click', open)
+          badge.addEventListener('keydown', open)
+        }
+        li.appendChild(unit)
       } else {
         li.appendChild(doc.createTextNode(String(label)))
       }
@@ -1910,7 +1924,7 @@
     var badgesWrap = makeEl(doc, 'div', 'nn-card-badges')
     var miniModel = (opts && (opts.modelId || opts.model)) || data.modelId || data.model || 'model'
     var conceptId = data.concept || data.conceptId
-    if (conceptId) {
+    if (conceptId && !(opts && opts.hideConcept)) {
       badgesWrap.appendChild(
         Ku('section', {
           model: miniModel,
@@ -1978,7 +1992,7 @@
         ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
           if (!e) return
           index[e.id] = e
-          if (e.modelId && e.slug) index[e.modelId + '@' + e.slug] = e
+          if (e.modelId) index[e.modelId + '@' + (e.slug || e.id)] = e
         })
       }
       return index[key]
@@ -2082,7 +2096,15 @@
       },
       path: c.path || null,
       tags: c.tags || element.tags,
-      relations: list(element.relations),
+      // Each relation is named after the element it reaches, in this model or another.
+      relations: list(
+        relations.map(function (r) {
+          var target = r && !r.targetLabel && r.target ? find(r.target) : null
+          return target
+            ? Object.assign({}, r, { targetLabel: target.name, targetConcept: target.concept })
+            : r
+        }),
+      ),
       incomingRelations: list(c.incoming) || list(element.incomingRelations),
     }
   }
@@ -2438,7 +2460,10 @@
           ),
         )
         outWrap.appendChild(
-          RelList({ relations: relations, byId: byId, model: unitModel }, { doc: doc }),
+          RelList(
+            { relations: relations, byId: byId, model: unitModel },
+            { doc: doc, onRelation: opts && opts.onRelation },
+          ),
         )
         body.appendChild(outWrap)
       }
@@ -2457,7 +2482,10 @@
           ),
         )
         incWrap.appendChild(
-          RelList({ relations: incoming, byId: byId, model: unitModel }, { doc: doc }),
+          RelList(
+            { relations: incoming, byId: byId, model: unitModel },
+            { doc: doc, onRelation: opts && opts.onRelation },
+          ),
         )
         body.appendChild(incWrap)
       }
@@ -5601,8 +5629,8 @@
   }
 
   /**
-   * A row that opens one unit: level badge, label (text or a Ku), meta and a chevron. The
-   * whole row is the click target; a Ku inside it keeps its own.
+   * A row that opens one unit: label (text or a Ku), meta and a chevron, after an optional
+   * `level` node. The whole row is the click target; the controls of a Ku inside it keep their own.
    */
   function NavRow(data, opts) {
     var doc = resolveDoc(opts)
@@ -5625,7 +5653,9 @@
     row.appendChild(chevron)
     row.addEventListener('click', function (ev) {
       var target = ev.target
-      if (target && target.closest && target.closest('.nn-ku-wrap')) return
+      // A Ku in the label keeps its own controls; its name opens the row like the rest.
+      if (target && target.closest && target.closest('.nn-ku-more,.nn-ku-change-pip,.nn-ku-actions'))
+        return
       data.onSelect()
     })
     return row

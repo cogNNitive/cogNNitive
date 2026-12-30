@@ -161,7 +161,9 @@ describe('canonical #<address> routing replaces legacy #el- links', () => {
       ],
     }
     const ctx = bootConsole({ model: relModel, schema, url: `http://localhost/#${ID}` })
-    const target = ctx.document.querySelector('#nn-tab-navigator .nn-navigator-relations-target')
+    const target = ctx.document.querySelector(
+      '#nn-tab-navigator .nn-card-outgoing [data-ku-kind="element"]',
+    )
     assert.match(target?.textContent ?? '', /Call 60/, 'the relation target is a clickable control')
     target.click()
     await until(
