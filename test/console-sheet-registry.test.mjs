@@ -302,7 +302,8 @@ describe('element sheet tabs', () => {
     const tabs = [...sheet.querySelectorAll('.nn-tab')].map(
       (t) => t.getAttribute('aria-label') || t.textContent,
     )
-    assert.deepEqual(tabs, ['Fleet sheet', 'Generic'])
+    assert.deepEqual(tabs, ['Generic'], 'one sheet needs no tab of its own')
+    assert.equal(sheet.querySelector('[role="tablist"]'), null, 'no tab strip for one sheet')
     const genericTab = sheet.querySelector('.nn-tab[data-sheet-id="generic"]')
     assert.ok(genericTab.classList.contains('nn-sheet-tab-generic'))
     assert.ok(genericTab.querySelector('svg'), 'Generic tab renders as an info icon')
@@ -312,6 +313,15 @@ describe('element sheet tabs', () => {
     const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
     assert.equal(generic.hidden, true)
     assert.equal(generic.querySelectorAll('.nn-card-desc').length, 1)
+    // The info control shows the fields and, pressed again, the sheet.
+    assert.equal(genericTab.getAttribute('aria-pressed'), 'false')
+    genericTab.click()
+    assert.equal(genericTab.getAttribute('aria-pressed'), 'true')
+    assert.equal(generic.hidden, false)
+    assert.equal(custom.hidden, true)
+    genericTab.click()
+    assert.equal(genericTab.getAttribute('aria-pressed'), 'false')
+    assert.equal(custom.hidden, false)
   })
 
   it('switches to the generic rows through their tab', () => {
@@ -461,7 +471,7 @@ describe('element sheet tabs', () => {
       const tabs = [...card.querySelectorAll('.nn-tab')].map(
         (tab) => tab.getAttribute('aria-label') || tab.textContent,
       )
-      assert.deepEqual(tabs, ['Insight', 'Generic'])
+      assert.deepEqual(tabs, ['Generic'])
       const custom = card.querySelector('.nn-sheet-panel[data-sheet-id="model-insight"]')
       assert.equal(custom.textContent, 'MODEL SHEET series-a')
       assert.equal(seen.unitData.id, 'series-a')

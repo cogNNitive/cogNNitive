@@ -118,6 +118,14 @@ describe('Navigator levels', () => {
 })
 
 describe('Navigator element page', () => {
+  it('puts Back at the start of the breadcrumb row', () => {
+    const { host } = boot('#navigator&focus=crm&element=crm%40acme&from=%23domain')
+    const trail = host.querySelector('.nn-breadcrumb')
+    const back = trail.parentElement.firstElementChild
+    assert.equal(back.textContent, '\u2190 Back')
+    assert.ok(trail.parentElement.classList.contains('nn-trail-row'))
+  })
+
   it('has Connections and no second list of relations', () => {
     const { host } = boot('#crm@acme')
     assert.ok(host.querySelector('details.nn-connections'))

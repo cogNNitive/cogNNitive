@@ -179,30 +179,28 @@
 }
 
 .nn-procedure-tree-view .ptv-graph-host {
-  position: relative;
   width: 100%;
-  min-height: 200px;
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: var(--nn-radius, 8px);
   background: var(--nn-surface, #fff);
   overflow: auto;
 }
 
-.nn-procedure-tree-view .ptv-graph-host svg {
-  display: block;
-  width: 100%;
+/* The drawing keeps its own size: a wide call tree scrolls instead of shrinking. */
+.nn-procedure-tree-view .ptv-graph-canvas {
+  margin: 0 auto;
 }
 
-.nn-procedure-tree-view .ptv-graph-fallback-node {
-  font: inherit;
-  font-size: 13px;
-  padding: 8px 12px;
-  margin: 6px;
-  border-radius: 7px;
-  border: 1px solid var(--nn-concept-8, #6366f1);
-  background: var(--nn-surface, #fff);
-  color: var(--nn-text, #0a0a0a);
-  cursor: pointer;
+.nn-procedure-tree-view .ptv-graph-lone {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+
+.nn-procedure-tree-view .ptv-graph-lone > * {
+  min-width: 0;
+  justify-self: start;
+  max-width: 100%;
 }
 
 .nn-procedure-tree-view .ptv-tree {

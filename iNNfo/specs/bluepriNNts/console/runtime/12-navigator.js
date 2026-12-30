@@ -925,12 +925,15 @@
     }
 
     function renderBrowse(bodyHost) {
+      var backButton = null
       if (current.from) {
-        bodyHost.appendChild(
-          button('← Back', function () {
+        backButton = button(
+          '← Back',
+          function () {
             var back = String(current.from)
             doc.location.hash = back.charAt(0) === '#' ? back : '#' + back
-          }),
+          },
+          'nn-back',
         )
       }
       var chosen = models.find(function (m) {
@@ -939,6 +942,7 @@
 
       // 1. Domain Root
       if (!chosen) {
+        if (backButton) bodyHost.appendChild(backButton)
         if (current.element) {
           applyFilterScope({ active: false })
           bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
@@ -1129,8 +1133,11 @@
         return
       }
 
-      // Breadcrumb for all inner levels
-      bodyHost.appendChild(renderTrail(chosen))
+      // Breadcrumb for all inner levels, with the way back at its start.
+      var trailRow = el('div', 'nn-trail-row')
+      if (backButton) trailRow.appendChild(backButton)
+      trailRow.appendChild(renderTrail(chosen))
+      bodyHost.appendChild(trailRow)
       renderHelpPanel(bodyHost)
 
       var rawInModel = inModelOf(chosen)

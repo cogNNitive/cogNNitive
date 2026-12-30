@@ -12834,6 +12834,26 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     })
   }
 
+  /** The point a share `t` of the way along a polyline. */
+  function pointAlong(points, t) {
+    var lengths = []
+    var total = 0
+    for (var i = 1; i < points.length; i++) {
+      var dx = points[i].x - points[i - 1].x
+      var dy = points[i].y - points[i - 1].y
+      lengths.push(Math.sqrt(dx * dx + dy * dy))
+      total += lengths[i - 1]
+    }
+    var left = total * t
+    var k = 0
+    while (k < lengths.length - 1 && left > lengths[k]) left -= lengths[k++]
+    var share = lengths[k] ? left / lengths[k] : 0
+    return {
+      x: points[k].x + (points[k + 1].x - points[k].x) * share,
+      y: points[k].y + (points[k + 1].y - points[k].y) * share,
+    }
+  }
+
   function drawEdgeLabel(doc, parent, edge, mx, my) {
     var g = svgEl(doc, 'g', { class: 'nn-graph-edge-label' })
     var len = edge.label.length * 6 + 12
@@ -12917,8 +12937,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
    *           label?   (a circle's caption), tooltip?, ring?, className?, attrs? }
    *     Under layout 'circular' the `center` node sits in the middle and the rest around it.
    *   edge: { source, target, from?: [x, y], to?: [x, y], color?, width?, dash?, opacity?,
-   *           curveness?, label?, labelColor?, labelBackground? }
-   *     Drawn between the node centres unless `from` and `to` are given.
+   *           via?: [x, y][], curveness?, label?, labelColor?, labelBackground?,
+   *           tooltip?, hideWhenCrowded? }
+   *     Drawn between the node centres unless `from` and `to` are given; `via` makes it a
+   *     polyline through those points. A label with no free spot is dropped when
+   *     `hideWhenCrowded` is set, leaving the edge's tooltip.
    *   mark: { kind: 'ring' | 'badge', x, y, width?, height?, color?, strokeWidth?, text? }
    * opts.onPick(node) is called with the spec node that was clicked.
    */
@@ -12964,10 +12987,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (!a || !b) return
       var from = edge.from ? { x: edge.from[0], y: edge.from[1] } : a
       var to = edge.to ? { x: edge.to[0], y: edge.to[1] } : b
-      var d = 'M ' + from.x + ' ' + from.y + ' L ' + to.x + ' ' + to.y
+      var points = [from]
+        .concat(
+          (edge.via || []).map(function (p) {
+            return { x: p[0], y: p[1] }
+          }),
+        )
+        .concat([to])
+      var d = points
+        .map(function (p, i) {
+          return (i ? 'L ' : 'M ') + p.x + ' ' + p.y
+        })
+        .join(' ')
       // The arrowhead points along the last stretch of the line: from the curve's control
-      // point, or from the start of a straight one.
-      var back = from
+      // point, or from the last point before the end.
+      var back = points[points.length - 2]
       if (edge.curveness) {
         back = {
           x: (from.x + to.x) / 2 - (to.y - from.y) * edge.curveness,
@@ -12975,8 +13009,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         }
         d = 'M ' + from.x + ' ' + from.y + ' Q ' + back.x + ' ' + back.y + ' ' + to.x + ' ' + to.y
       }
-      edgesG.appendChild(
-        svgEl(doc, 'path', {
+      var path = svgEl(doc, 'path', {
           class: 'nn-graph-edge',
           'data-source': edge.source,
           'data-target': edge.target,
@@ -12986,13 +13019,19 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           'stroke-width': edge.width || 1.5,
           'stroke-dasharray': dashOf(edge.dash),
           opacity: edge.opacity !== undefined && edge.opacity !== 1 ? edge.opacity : undefined,
-        }),
-      )
+        })
+      if (edge.tooltip) {
+        var edgeTip = svgEl(doc, 'title')
+        edgeTip.textContent = edge.tooltip
+        path.appendChild(edgeTip)
+      }
+      edgesG.appendChild(path)
       edgesG.appendChild(arrowHead(doc, back, to, edge))
       if (edge.label) {
         var pair = [edge.source, edge.target].sort().join('\u0000')
         labelled[pair] = labelled[pair] || []
-        var item = { edge: edge, a: a, b: b, pair: pair, index: labelled[pair].length }
+        var line = edge.via ? points : [a, b]
+        var item = { edge: edge, line: line, pair: pair, index: labelled[pair].length }
         labelled[pair].push(item)
         labels.push(item)
       }
@@ -13020,15 +13059,16 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       // A node pointing at itself: the label goes above it, not across its content.
       if (item.edge.source === item.edge.target) stack -= halfHeight[item.edge.source] + 9
       var at = function (t) {
-        return {
-          x: item.a.x + (item.b.x - item.a.x) * t,
-          y: item.a.y + (item.b.y - item.a.y) * t + stack,
-        }
+        var p = pointAlong(item.line, t)
+        return { x: p.x, y: p.y + stack }
       }
-      var spot =
-        [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
-          return !taken(p.x, p.y, halfWidth)
-        })[0] || at(0.5)
+      var spot = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
+        return !taken(p.x, p.y, halfWidth)
+      })[0]
+      if (!spot) {
+        if (item.edge.hideWhenCrowded) return
+        spot = at(0.5)
+      }
       placed.push({ x: spot.x, y: spot.y, width: halfWidth * 2, height: 16 })
       drawEdgeLabel(doc, labelsG, item.edge, spot.x, spot.y)
     })
@@ -23353,6 +23393,29 @@ if (typeof window !== 'undefined') {
   // The tabs of one opened unit: its custom sheets (the nearest scope first) and, last,
   // the built-in generic sheet, which `buildGeneric` builds lazily so a card with no
   // custom sheet never pays for a wrapper.
+  /** The info control of a unit with one sheet: it swaps the sheet for the fields and back. */
+  function infoToggle(doc, entry, panels, activate) {
+    var bar = doc.createElement('div')
+    var button = doc.createElement('button')
+    button.type = 'button'
+    button.className = 'nn-tab ' + entry.className
+    button.innerHTML = UI.icon(entry.icon, 15)
+    Object.keys(entry.attrs).forEach(function (name) {
+      button.setAttribute(name, entry.attrs[name])
+    })
+    button.setAttribute('aria-pressed', 'false')
+    button.addEventListener('click', function () {
+      var on = button.getAttribute('aria-pressed') !== 'true'
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+      activate(on ? 1 : 0)
+    })
+    panels.forEach(function (panel) {
+      panel.removeAttribute('role')
+    })
+    bar.appendChild(button)
+    return bar
+  }
+
   function sheetTabs(doc, host, buildGeneric, reference, ctx) {
     var unit = ctx.sheetUnit || 'element'
     var concept = ctx.sheetConcept
@@ -23454,21 +23517,25 @@ if (typeof window !== 'undefined') {
     )
     // The strip leads, before every panel, whatever order the panels were built in: a
     // reader picks the tab and then reads what it shows.
-    var strip = UI.Tabs(
-      {
-        ariaLabel: 'Unit sheets',
-        items: entries,
-        active: entries[0].id,
-        onSelect: function (id) {
-          activate(
-            entries.findIndex(function (entry) {
-              return entry.id === id
-            }),
+    // One sheet needs no tab of its own: only the control that shows the raw fields.
+    var strip =
+      entries.length > 2
+        ? UI.Tabs(
+            {
+              ariaLabel: 'Unit sheets',
+              items: entries,
+              active: entries[0].id,
+              onSelect: function (id) {
+                activate(
+                  entries.findIndex(function (entry) {
+                    return entry.id === id
+                  }),
+                )
+              },
+            },
+            { doc: doc },
           )
-        },
-      },
-      { doc: doc },
-    )
+        : infoToggle(doc, entries[1], panels, activate)
     strip.classList.add('nn-sheet-tabs')
     host.insertBefore(strip, host.firstChild)
     // A custom sheet is the default face of the unit; the generic one is always one click
@@ -24142,7 +24209,8 @@ if (typeof window !== 'undefined') {
       var rowCMeta = conceptMetaOf(conceptList, element.concept)
       var rowModel = (element && element.modelId) || modelId || ''
       var nameTd = el('td', 'nn-element-table-name')
-      if (hierarchy) nameTd.style.paddingInlineStart = String(depth * 1.25) + 'em'
+      // Nesting adds to the normal cell padding: a top row keeps it untouched.
+      if (hierarchy && depth) nameTd.style.paddingInlineStart = 'calc(0.75rem + ' + depth * 1.25 + 'em)'
       if (hierarchy && childNodes && childNodes.length) {
         var toggle = el('button', 'nn-treegrid-toggle', '−')
         toggle.type = 'button'
@@ -26115,12 +26183,15 @@ if (typeof window !== 'undefined') {
     }
 
     function renderBrowse(bodyHost) {
+      var backButton = null
       if (current.from) {
-        bodyHost.appendChild(
-          button('← Back', function () {
+        backButton = button(
+          '← Back',
+          function () {
             var back = String(current.from)
             doc.location.hash = back.charAt(0) === '#' ? back : '#' + back
-          }),
+          },
+          'nn-back',
         )
       }
       var chosen = models.find(function (m) {
@@ -26129,6 +26200,7 @@ if (typeof window !== 'undefined') {
 
       // 1. Domain Root
       if (!chosen) {
+        if (backButton) bodyHost.appendChild(backButton)
         if (current.element) {
           applyFilterScope({ active: false })
           bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
@@ -26319,8 +26391,11 @@ if (typeof window !== 'undefined') {
         return
       }
 
-      // Breadcrumb for all inner levels
-      bodyHost.appendChild(renderTrail(chosen))
+      // Breadcrumb for all inner levels, with the way back at its start.
+      var trailRow = el('div', 'nn-trail-row')
+      if (backButton) trailRow.appendChild(backButton)
+      trailRow.appendChild(renderTrail(chosen))
+      bodyHost.appendChild(trailRow)
       renderHelpPanel(bodyHost)
 
       var rawInModel = inModelOf(chosen)
@@ -38245,6 +38320,12 @@ if (typeof window !== 'undefined') {
         stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
+        // The card shows the step's text with its references as units, so the answer box
+        // above it does not print the instructions again.
+        var copy = stepCardEl.querySelector('.exec-step-desc')
+          ? panel.querySelector('.proc-actions [data-proc-instructions]')
+          : null
+        if (copy) copy.remove()
       } else if (!panel.querySelector('[data-proc-instructions]')) {
         if (focusStep.instructions) {
           panel.appendChild(
@@ -38520,6 +38601,7 @@ if (typeof window !== 'undefined') {
     var code = sheetRunStatusCode(run)
     var labels = {
       open: 'Open',
+      waiting: 'Waiting',
       completed: 'Completed',
       failed: 'Failed',
       cancelled: 'Cancelled',
@@ -40935,7 +41017,11 @@ if (typeof window !== 'undefined') {
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
       heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
       var statusPill = (host.nnUI || KIT).StatusBadge(
-        { status: status, mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)) },
+        {
+          status: status,
+          label: sheetRunStatusLabel(run),
+          mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)),
+        },
         { doc: doc },
       )
       heading.appendChild(statusPill)

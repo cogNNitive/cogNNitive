@@ -7680,6 +7680,18 @@ select {
   padding: 0 2px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
+.nn-sheet-tab-generic[aria-pressed='true'] {
+  color: var(--text, #0a0a0a);
+}
+.nn-back {
+  align-self: flex-start;
+}
+.nn-trail-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
 .nn-sheet-tab-generic {
   margin-left: auto;
   display: inline-flex;
@@ -10159,6 +10171,7 @@ button.proc-artifact-link {
 }
 .ptv-turn-head {
   display: flex;
+  flex-basis: 100%;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;

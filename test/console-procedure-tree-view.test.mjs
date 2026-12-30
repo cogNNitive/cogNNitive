@@ -463,7 +463,7 @@ Write the idea.`
       [...card().querySelectorAll('.nn-tab')].map(
         (tab) => tab.getAttribute('aria-label') || tab.textContent,
       ),
-      ['Step', 'Generic'],
+      ['Generic'],
     )
     assert.equal(stepPanel().hidden, false)
     assert.equal(stepPanel().querySelector('.exec-step-desc strong').textContent, 'Publish')
@@ -970,6 +970,9 @@ step_type:: task
       '0',
       'the name opens the row by keyboard too',
     )
+    for (const cell of table.querySelectorAll('tbody tr[aria-level="1"] td:first-child')) {
+      assert.equal(cell.style.paddingInlineStart, '', 'top rows keep the normal cell padding')
+    }
 
     const definitionRows = [
       ...container.querySelectorAll('.ptv-definition-browser tbody tr[data-element-id]'),
@@ -1025,6 +1028,120 @@ step_type:: task
     callRow.querySelector('.ptv-tree-call').click()
     assert.equal(opened.length, 1)
     assert.equal(opened[0].element, 'review@review-procedure')
+  })
+
+  it('draws call trees in layers, with no label or line across an unrelated box', () => {
+    const base = payload()
+    base.model.procedureGraphs.length = 0
+    const add = (name, calls) => {
+      const steps = (calls.length ? calls : ['']).map(
+        (callee, i) =>
+          `### NN Step: Hand the draft over to ${callee || 'nobody'} ${i}\nslug:: s${i}\nstep_type:: task\n` +
+          (callee ? `call:: ${callee}-procedure\n` : ''),
+      )
+      const text =
+        REVIEW.split('# NN Procedure')[0] +
+        `# NN Procedure\n\n## NN Procedure: ${name}\nslug:: ${name}-procedure\n\n# NN Step\n\n${steps.join('\n')}`
+      const file = `kNNowledge/procedures/${name}_procedures_NN.md`
+      const parsed = elementsFrom(text, file, name)
+      base.model.elements.push(...parsed.elements)
+      base.model.procedureGraphs.push({
+        file,
+        title: name,
+        graph: core.procedureGraph(parsed.parsed),
+        runs: [],
+      })
+    }
+    // A fan, a call that skips a layer (a -> d), a cycle and a procedure with no calls.
+    add('a', ['b', 'c', 'd'])
+    add('b', ['d', 'e'])
+    add('c', ['e'])
+    add('d', ['f'])
+    add('e', [])
+    add('f', ['a'])
+    add('g', ['h'])
+    add('h', [])
+    add('lone', [])
+
+    mountView(base)
+    container.querySelector('[data-proc-mode="graph"]').click()
+
+    const boxOf = (rect) => {
+      const n = (k) => Number(rect.getAttribute(k))
+      return { x1: n('x'), y1: n('y'), x2: n('x') + n('width'), y2: n('y') + n('height') }
+    }
+    const overlap = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2
+    // Whether the segment passes through the inside of the box (Liang-Barsky).
+    const crosses = (p, q, box) => {
+      let lo = 0
+      let hi = 1
+      for (const [start, delta, min, max] of [
+        [p[0], q[0] - p[0], box.x1 + 1, box.x2 - 1],
+        [p[1], q[1] - p[1], box.y1 + 1, box.y2 - 1],
+      ]) {
+        if (!delta) {
+          if (start <= min || start >= max) return false
+          continue
+        }
+        const a = (min - start) / delta
+        const b = (max - start) / delta
+        lo = Math.max(lo, Math.min(a, b))
+        hi = Math.min(hi, Math.max(a, b))
+      }
+      return lo < hi
+    }
+    const nodes = new Map(
+      [...container.querySelectorAll('.nn-graph-node')].map((g) => [
+        g.getAttribute('data-node-id'),
+        boxOf(g.querySelector('rect')),
+      ]),
+    )
+    const labels = [...container.querySelectorAll('.nn-graph-edge-label rect')].map(boxOf)
+    const edges = [...container.querySelectorAll('.nn-graph-edge')]
+    assert.equal(nodes.size, 8, 'every procedure with a call is a node')
+    assert.equal(edges.length, 9)
+    assert.ok(labels.length >= 5, 'step names are drawn where there is room')
+    const boxes = [...nodes.values()]
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1)) assert.ok(!overlap(a, b), 'two boxes overlap')
+    for (const [i, label] of labels.entries()) {
+      assert.ok(!boxes.some((box) => overlap(label, box)), 'a label covers a box')
+      assert.ok(!labels.slice(i + 1).some((other) => overlap(label, other)), 'labels overlap')
+    }
+    for (const edge of edges) {
+      const ends = [edge.getAttribute('data-source'), edge.getAttribute('data-target')]
+      const points = [...edge.getAttribute('d').matchAll(/[ML] (\S+) (\S+)/g)].map((m) => [
+        Number(m[1]),
+        Number(m[2]),
+      ])
+      for (const [id, box] of nodes) {
+        for (let k = 1; k < points.length; k++)
+          assert.ok(
+            !crosses(points[k - 1], points[k], box),
+            `${ends.join(' -> ')} runs through ${id}`,
+          )
+      }
+      assert.ok(edge.querySelector('title').textContent, 'the step name is on the line too')
+    }
+    const top = (name) => nodes.get(`kNNowledge/procedures/${name}_procedures_NN.md`).y1
+    assert.ok(top('a') < top('b') && top('b') < top('d') && top('d') < top('f'), 'caller above')
+
+    const lone = container.querySelector('.ptv-graph-lone')
+    assert.equal(lone.previousElementSibling.textContent, 'No calls')
+    assert.deepEqual(
+      [...lone.querySelectorAll('[data-proc-file]')].map((n) => n.textContent),
+      ['lone'],
+    )
+  })
+
+  it('words a waiting run like every other status', () => {
+    const waiting = { ...AT_REVIEW, state: { ...AT_REVIEW.state, status: 'waiting' } }
+    mountView(payload({ runs: [waiting] }))
+    container.querySelector('[data-proc-tab="runs"]').click()
+    assert.equal(
+      container.querySelector('tbody [data-nn-component="status-badge"]').textContent,
+      'Waiting',
+    )
   })
 
   it('resolves a call into another package written <package>/<slug>', () => {

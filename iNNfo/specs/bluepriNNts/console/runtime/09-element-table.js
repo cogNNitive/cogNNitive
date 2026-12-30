@@ -377,7 +377,8 @@
       var rowCMeta = conceptMetaOf(conceptList, element.concept)
       var rowModel = (element && element.modelId) || modelId || ''
       var nameTd = el('td', 'nn-element-table-name')
-      if (hierarchy) nameTd.style.paddingInlineStart = String(depth * 1.25) + 'em'
+      // Nesting adds to the normal cell padding: a top row keeps it untouched.
+      if (hierarchy && depth) nameTd.style.paddingInlineStart = 'calc(0.75rem + ' + depth * 1.25 + 'em)'
       if (hierarchy && childNodes && childNodes.length) {
         var toggle = el('button', 'nn-treegrid-toggle', '−')
         toggle.type = 'button'

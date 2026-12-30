@@ -393,6 +393,23 @@ describe('procedure stepper', () => {
     })
   }
 
+  it('asks a person to answer without printing the instructions twice', (context) => {
+    withStepSheet(context)
+    const store = { drafts: () => [], propose: (p) => p }
+    const edges = 'next:: [approve → @publish, decline → @rework]\n'
+    const text = REVIEW.replace(edges, edges + 'Check the draft twice.\n')
+    mountRunSheet(
+      stepper,
+      container,
+      payload({ text, runs: [(g) => runOf('r1', g, APPROVED.slice(0, 5))] }),
+      { store },
+    )
+    const panel = container.querySelector('.ptv-panel')
+    assert.ok(panel.querySelector('.proc-actions'), 'the person has an answer to give')
+    assert.doesNotMatch(panel.querySelector('.proc-actions').textContent, /Check the draft twice/)
+    assert.match(panel.querySelector('.exec-step-desc').textContent, /Check the draft twice/)
+  })
+
   it('opens the step as its Work element card, with the step sheet first and the fields one tab away', (context) => {
     withStepSheet(context)
     mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED.slice(0, 2))] }))
@@ -402,7 +419,7 @@ describe('procedure stepper', () => {
       [...card.querySelectorAll('.nn-tab')].map(
         (tab) => tab.getAttribute('aria-label') || tab.textContent,
       ),
-      ['Step', 'Generic'],
+      ['Generic'],
     )
     const sheet = card.querySelector('.nn-sheet-panel[data-sheet-id="step"]')
     assert.equal(sheet.hidden, false, 'the step sheet is the face the card opens on')

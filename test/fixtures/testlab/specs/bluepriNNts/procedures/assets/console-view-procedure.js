@@ -154,6 +154,7 @@ registerView({
       var code = runStatusCode(run)
       var labels = {
         open: 'Open',
+        waiting: 'Waiting',
         completed: 'Completed',
         failed: 'Failed',
         cancelled: 'Cancelled',
@@ -877,8 +878,6 @@ registerView({
     // way the stepper resolves a call (`procedureEntryForCall`: same folder + Procedure
     // slug); an unresolved call (slot, unknown slug, ambiguous) is listed as a call that
     // names no procedure. A blueprint procedure with no graph here is a node of its own.
-    var graphHeight = 320
-
     function graphKeyOf(entry) {
       return String((entry && entry.file) || '')
     }
@@ -950,18 +949,275 @@ registerView({
       return p.name || p.id || shortProcName(p.path) || p.path || 'Procedure'
     }
 
+    // ---- Graph layout -----------------------------------------------------
+    // Each connected call tree is drawn in layers, callers above callees. An edge that skips
+    // layers gets a free slot in every layer it passes, and every edge runs through the gaps
+    // between layers, so no line crosses a box.
+    var GRAPH = { node: 190, height: 60, pad: 12, slot: 24, gap: 24, layer: 96, margin: 20 }
+
+    /** Call edges merged per caller and callee, each with the names of the calling steps. */
+    function graphLinksOf(list) {
+      var links = []
+      var byPair = {}
+      callEdgesOf(list).forEach(function (e) {
+        if (!e.to || list.indexOf(e.to) < 0) return
+        var from = graphKeyOf(e.from)
+        var to = graphKeyOf(e.to)
+        if (from === to) return
+        var pair = from + '\u0000' + to
+        if (!byPair[pair]) links.push((byPair[pair] = { from: from, to: to, steps: [] }))
+        byPair[pair].steps.push(e.stepName)
+      })
+      return links
+    }
+
+    /** The groups of procedures joined by calls, in list order. */
+    function callTreesOf(ids, links) {
+      var group = {}
+      function find(id) {
+        return group[id] === id ? id : (group[id] = find(group[id]))
+      }
+      ids.forEach(function (id) {
+        group[id] = id
+      })
+      links.forEach(function (l) {
+        group[find(l.from)] = find(l.to)
+      })
+      var trees = {}
+      var order = []
+      ids.forEach(function (id) {
+        var root = find(id)
+        if (!trees[root]) order.push((trees[root] = []))
+        trees[root].push(id)
+      })
+      return order.filter(function (tree) {
+        return tree.length > 1
+      })
+    }
+
+    /**
+     * Places one call tree: `{ width, height, at: { id: {x, y} }, routes: [{ link, points }] }`
+     * relative to its own corner.
+     */
+    function layoutCallTree(ids, links) {
+      var inside = links.filter(function (l) {
+        return ids.indexOf(l.from) >= 0
+      })
+      // A call that closes a cycle is laid out reversed, and drawn back up.
+      var state = {}
+      var down = []
+      function walk(id) {
+        state[id] = 1
+        inside.forEach(function (l) {
+          if (l.from !== id) return
+          if (state[l.to] === 1) down.push({ link: l, a: l.to, b: l.from, reversed: true })
+          else {
+            down.push({ link: l, a: l.from, b: l.to, reversed: false })
+            if (!state[l.to]) walk(l.to)
+          }
+        })
+        state[id] = 2
+      }
+      var called = {}
+      inside.forEach(function (l) {
+        called[l.to] = true
+      })
+      ids
+        .filter(function (id) {
+          return !called[id]
+        })
+        .concat(ids)
+        .forEach(function (id) {
+          if (!state[id]) walk(id)
+        })
+
+      var layer = {}
+      ids.forEach(function (id) {
+        layer[id] = 0
+      })
+      for (var pass = 0; pass < ids.length; pass++) {
+        down.forEach(function (d) {
+          layer[d.b] = Math.max(layer[d.b], layer[d.a] + 1)
+        })
+      }
+
+      var rows = []
+      var cells = {}
+      var order = []
+      function addCell(id, depth, real) {
+        cells[id] = { id: id, real: real, up: [], below: [], x: 0 }
+        ;(rows[depth] = rows[depth] || []).push(cells[id])
+      }
+      ids.forEach(function (id) {
+        addCell(id, layer[id], true)
+      })
+      down.forEach(function (d, i) {
+        var chain = [d.a]
+        for (var k = layer[d.a] + 1; k < layer[d.b]; k++) {
+          addCell('\u0000' + i + ':' + k, k, false)
+          chain.push('\u0000' + i + ':' + k)
+        }
+        chain.push(d.b)
+        for (var j = 1; j < chain.length; j++) {
+          cells[chain[j - 1]].below.push(cells[chain[j]])
+          cells[chain[j]].up.push(cells[chain[j - 1]])
+        }
+        order.push(chain)
+      })
+
+      // Fewer crossings: order each layer by the mean position of its neighbours.
+      function reorder(row, side) {
+        row
+          .map(function (cell, i) {
+            var near = cell[side]
+            var mean = near.reduce(function (sum, n) {
+              return sum + n.index
+            }, 0)
+            return { cell: cell, key: near.length ? mean / near.length : i, i: i }
+          })
+          .sort(function (p, q) {
+            return p.key - q.key || p.i - q.i
+          })
+          .forEach(function (entry, i) {
+            row[i] = entry.cell
+            entry.cell.index = i
+          })
+      }
+      rows.forEach(function (row) {
+        row.forEach(function (cell, i) {
+          cell.index = i
+        })
+      })
+      for (var sweep = 0; sweep < 2; sweep++) {
+        for (var r = 1; r < rows.length; r++) reorder(rows[r], 'up')
+        for (var s = rows.length - 2; s >= 0; s--) reorder(rows[s], 'below')
+      }
+
+      var widthOf = function (cell) {
+        return cell.real ? GRAPH.node : GRAPH.slot
+      }
+      var rowWidths = rows.map(function (row) {
+        return row.reduce(function (sum, cell) {
+          return sum + widthOf(cell) + GRAPH.gap
+        }, -GRAPH.gap)
+      })
+      var width = Math.max.apply(null, rowWidths)
+      var at = {}
+      rows.forEach(function (row, depth) {
+        var x = (width - rowWidths[depth]) / 2
+        row.forEach(function (cell) {
+          at[cell.id] = {
+            x: x + widthOf(cell) / 2,
+            y: depth * (GRAPH.height + GRAPH.layer) + GRAPH.height / 2,
+          }
+          x += widthOf(cell) + GRAPH.gap
+        })
+      })
+
+      var half = GRAPH.height / 2
+      var routes = order.map(function (chain, i) {
+        var points = [[at[chain[0]].x, at[chain[0]].y + half]]
+        chain.slice(1, -1).forEach(function (id) {
+          points.push([at[id].x, at[id].y - half], [at[id].x, at[id].y + half])
+        })
+        var last = at[chain[chain.length - 1]]
+        points.push([last.x, last.y - half])
+        if (down[i].reversed) points.reverse()
+        return { link: down[i].link, points: points }
+      })
+      return {
+        width: width,
+        height: rows.length * (GRAPH.height + GRAPH.layer) - GRAPH.layer,
+        at: at,
+        routes: routes,
+      }
+    }
+
+    /** The SVG spec of every call tree, side by side while they fit `width`. */
+    function callGraphSpec(trees, links, width, nodeOf) {
+      var nodes = []
+      var edges = []
+      var x = GRAPH.margin
+      var y = GRAPH.margin
+      var shelf = 0
+      var right = 0
+      trees.forEach(function (ids) {
+        var tree = layoutCallTree(ids, links)
+        if (x > GRAPH.margin && x + tree.width + GRAPH.margin > width) {
+          x = GRAPH.margin
+          y += shelf + GRAPH.layer / 2
+          shelf = 0
+        }
+        // A tree alone on the first shelf that is narrower than the canvas sits in its middle.
+        var dx = trees.length === 1 ? Math.max(x, (width - tree.width) / 2) : x
+        ids.forEach(function (id) {
+          nodes.push(nodeOf(id, dx + tree.at[id].x, y + tree.at[id].y))
+        })
+        tree.routes.forEach(function (route) {
+          var points = route.points.map(function (p) {
+            return [p[0] + dx, p[1] + y]
+          })
+          var names = route.link.steps.join(', ')
+          edges.push({
+            source: route.link.from,
+            target: route.link.to,
+            from: points[0],
+            to: points[points.length - 1],
+            via: points.slice(1, -1),
+            label: clippedName(names, Math.floor((GRAPH.node - GRAPH.pad) / 6)),
+            tooltip: names,
+            hideWhenCrowded: true,
+            color: '#94a3b8',
+          })
+        })
+        x += tree.width + GRAPH.gap * 2
+        right = Math.max(right, dx + tree.width + GRAPH.margin)
+        shelf = Math.max(shelf, tree.height)
+      })
+      return {
+        width: Math.max(width, right),
+        height: Math.max(200, y + shelf + GRAPH.margin),
+        nodes: nodes,
+        edges: edges,
+      }
+    }
+
+    function clippedName(name, max) {
+      return name.length > max ? name.slice(0, max - 1) + '\u2026' : name
+    }
+
+    /** One procedure outside every call tree, as a unit that opens on a click. */
+    function loneUnit(item) {
+      var owner = item.owner
+      var element = owner.graph ? procedureElementOf(owner) : null
+      var unit = ctx.ui.Ku(
+        'element',
+        { id: element ? element.id : item.id, concept: 'Procedure', label: item.title },
+        { doc: doc },
+      )
+      var badge = unit.querySelector('[data-nn-component="ku-unit"]')
+      badge.setAttribute('data-proc-file', item.id)
+      badge.setAttribute('role', 'button')
+      badge.setAttribute('tabindex', '0')
+      badge.addEventListener('click', function () {
+        openProcedureTarget(owner)
+      })
+      badge.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return
+        ev.preventDefault()
+        openProcedureTarget(owner)
+      })
+      return unit
+    }
+
     function renderGraphView(list, documentOnly) {
       var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
       wrap.setAttribute('data-proc-graph', '')
-      var host = makeEl('div', 'ptv-graph-host')
-      host.style.height = graphHeight + 'px'
-      wrap.appendChild(host)
       stage.appendChild(wrap)
 
       var page = (win && win.nnConsole) || (typeof nnConsole !== 'undefined' ? nnConsole : null)
       var renderGraphFn = page && typeof page.renderGraph === 'function' ? page.renderGraph : null
 
-      var width = (host && host.clientWidth) || 960
       var items = list
         .map(function (entry) {
           var steps = stepCountOf(entry)
@@ -982,76 +1238,73 @@ registerView({
             }
           }),
         )
-      var fit = Math.max(1, Math.floor((width - 40) / 170))
-      var cols = Math.max(1, Math.min(fit, Math.ceil(Math.sqrt(items.length))))
-      var rows = Math.max(1, Math.ceil(items.length / cols))
-      var colW = Math.floor((width - 40) / cols)
-      var height = Math.max(graphHeight, rows * 96 + 40)
-      var rowH = Math.floor((height - 40) / rows)
-      host.style.height = height + 'px'
-      var nodeWidth = Math.min(200, Math.max(120, colW - 28))
-      var clipped = function (name, max) {
-        return name.length > max ? name.slice(0, max - 1) + '\u2026' : name
-      }
-      var owners = {}
-      var byFile = {}
-      list.forEach(function (entry) {
-        byFile[graphKeyOf(entry)] = entry
+      var byId = {}
+      items.forEach(function (item) {
+        byId[item.id] = item
       })
+      var links = graphLinksOf(list)
+      // With no SVG renderer in this shell (a headless unit test) every procedure is listed.
+      var trees = renderGraphFn
+        ? callTreesOf(
+            items.map(function (item) {
+              return item.id
+            }),
+            links,
+          )
+        : []
+      var drawn = {}
 
-      var nodes = items.map(function (item, i) {
-        owners[item.id] = item.owner
-        return {
-          id: item.id,
-          x: 20 + (i % cols) * colW + colW / 2,
-          y: 24 + Math.floor(i / cols) * rowH + rowH / 2,
-          width: nodeWidth,
-          height: item.sub ? 60 : 44,
-          fill: '#ffffff',
-          stroke: '#6366f1',
-          strokeWidth: 1.5,
-          // A node is one line wide: the tooltip keeps the whole name.
-          title: clipped(item.title, Math.floor((nodeWidth - 16) / 7)),
-          sub: item.sub,
-          tooltip: item.title,
-          attrs: { 'data-proc-file': item.id },
-        }
-      })
-
-      var edges = callEdgesOf(list)
-        .filter(function (e) {
-          return e.to && byFile[graphKeyOf(e.to)]
-        })
-        .map(function (e) {
+      if (trees.length) {
+        var graphHost = makeEl('div', 'ptv-graph-host')
+        wrap.appendChild(graphHost)
+        var spec = callGraphSpec(trees, links, graphHost.clientWidth || 960, function (id, x, y) {
+          drawn[id] = true
+          var item = byId[id]
+          var calls = links
+            .filter(function (l) {
+              return l.from === id
+            })
+            .map(function (l) {
+              return '\ncalls ' + byId[l.to].title + ' (' + l.steps.join(', ') + ')'
+            })
           return {
-            source: graphKeyOf(e.from),
-            target: graphKeyOf(e.to),
-            label: e.stepName,
-            color: '#94a3b8',
+            id: id,
+            x: x,
+            y: y,
+            width: GRAPH.node,
+            height: GRAPH.height,
+            fill: '#ffffff',
+            stroke: '#6366f1',
+            strokeWidth: 1.5,
+            // A node is one line wide: the tooltip keeps the whole name.
+            title: clippedName(item.title, Math.floor((GRAPH.node - GRAPH.pad) / 7)),
+            sub: item.sub,
+            tooltip: item.title + calls.join(''),
+            attrs: { 'data-proc-file': id },
           }
         })
-
-      var spec = { width: width, height: height, nodes: nodes, edges: edges }
-      if (renderGraphFn) {
-        renderGraphFn(host, spec, {
+        var canvas = makeEl('div', 'ptv-graph-canvas')
+        canvas.style.width = spec.width + 'px'
+        canvas.style.height = spec.height + 'px'
+        graphHost.appendChild(canvas)
+        renderGraphFn(canvas, spec, {
           onPick: function (node) {
-            var owner = owners[node && node.id]
-            if (owner) openProcedureTarget(owner)
+            var item = byId[node && node.id]
+            if (item) openProcedureTarget(item.owner)
           },
         })
-      } else {
-        // No SVG renderer in this shell (a headless unit test): keep the same node
-        // list clickable so the entry points stay reachable.
-        nodes.forEach(function (node) {
-          var b = makeEl('button', 'ptv-graph-fallback-node', node.title)
-          b.type = 'button'
-          b.setAttribute('data-proc-file', node.attrs['data-proc-file'])
-          b.addEventListener('click', function () {
-            openProcedureTarget(owners[node.id])
-          })
-          host.appendChild(b)
-        })
       }
+
+      var lone = items.filter(function (item) {
+        return !drawn[item.id]
+      })
+      if (!lone.length) return
+      wrap.appendChild(makeEl('h4', 'nn-section-label', trees.length ? 'No calls' : 'Procedures'))
+      var grid = makeEl('div', 'ptv-graph-lone')
+      lone.forEach(function (item) {
+        grid.appendChild(loneUnit(item))
+      })
+      wrap.appendChild(grid)
     }
 
     function renderTreeView(list, documentOnly) {

@@ -2334,6 +2334,12 @@
         stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
+        // The card shows the step's text with its references as units, so the answer box
+        // above it does not print the instructions again.
+        var copy = stepCardEl.querySelector('.exec-step-desc')
+          ? panel.querySelector('.proc-actions [data-proc-instructions]')
+          : null
+        if (copy) copy.remove()
       } else if (!panel.querySelector('[data-proc-instructions]')) {
         if (focusStep.instructions) {
           panel.appendChild(
@@ -2609,6 +2615,7 @@
     var code = sheetRunStatusCode(run)
     var labels = {
       open: 'Open',
+      waiting: 'Waiting',
       completed: 'Completed',
       failed: 'Failed',
       cancelled: 'Cancelled',
@@ -5024,7 +5031,11 @@
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
       heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
       var statusPill = (host.nnUI || KIT).StatusBadge(
-        { status: status, mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)) },
+        {
+          status: status,
+          label: sheetRunStatusLabel(run),
+          mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)),
+        },
         { doc: doc },
       )
       heading.appendChild(statusPill)

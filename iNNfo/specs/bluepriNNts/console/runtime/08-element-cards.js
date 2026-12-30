@@ -734,6 +734,29 @@
   // The tabs of one opened unit: its custom sheets (the nearest scope first) and, last,
   // the built-in generic sheet, which `buildGeneric` builds lazily so a card with no
   // custom sheet never pays for a wrapper.
+  /** The info control of a unit with one sheet: it swaps the sheet for the fields and back. */
+  function infoToggle(doc, entry, panels, activate) {
+    var bar = doc.createElement('div')
+    var button = doc.createElement('button')
+    button.type = 'button'
+    button.className = 'nn-tab ' + entry.className
+    button.innerHTML = UI.icon(entry.icon, 15)
+    Object.keys(entry.attrs).forEach(function (name) {
+      button.setAttribute(name, entry.attrs[name])
+    })
+    button.setAttribute('aria-pressed', 'false')
+    button.addEventListener('click', function () {
+      var on = button.getAttribute('aria-pressed') !== 'true'
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+      activate(on ? 1 : 0)
+    })
+    panels.forEach(function (panel) {
+      panel.removeAttribute('role')
+    })
+    bar.appendChild(button)
+    return bar
+  }
+
   function sheetTabs(doc, host, buildGeneric, reference, ctx) {
     var unit = ctx.sheetUnit || 'element'
     var concept = ctx.sheetConcept
@@ -835,21 +858,25 @@
     )
     // The strip leads, before every panel, whatever order the panels were built in: a
     // reader picks the tab and then reads what it shows.
-    var strip = UI.Tabs(
-      {
-        ariaLabel: 'Unit sheets',
-        items: entries,
-        active: entries[0].id,
-        onSelect: function (id) {
-          activate(
-            entries.findIndex(function (entry) {
-              return entry.id === id
-            }),
+    // One sheet needs no tab of its own: only the control that shows the raw fields.
+    var strip =
+      entries.length > 2
+        ? UI.Tabs(
+            {
+              ariaLabel: 'Unit sheets',
+              items: entries,
+              active: entries[0].id,
+              onSelect: function (id) {
+                activate(
+                  entries.findIndex(function (entry) {
+                    return entry.id === id
+                  }),
+                )
+              },
+            },
+            { doc: doc },
           )
-        },
-      },
-      { doc: doc },
-    )
+        : infoToggle(doc, entries[1], panels, activate)
     strip.classList.add('nn-sheet-tabs')
     host.insertBefore(strip, host.firstChild)
     // A custom sheet is the default face of the unit; the generic one is always one click

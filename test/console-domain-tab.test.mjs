@@ -405,7 +405,7 @@ describe('Domain tab', () => {
     const tabs = [...card.querySelectorAll('.nn-tab')].map(
       (tab) => tab.getAttribute('aria-label') || tab.textContent,
     )
-    assert.deepEqual(tabs, ['CRM sheet', 'Generic'])
+    assert.deepEqual(tabs, ['Generic'])
     assert.equal(
       card.querySelector('.nn-sheet-panel[data-sheet-id="crm-sheet"]').textContent,
       'DOMAIN MODEL SHEET',
