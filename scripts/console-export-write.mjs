@@ -1039,6 +1039,7 @@ export async function writeConsole(opts = {}) {
     helper: payloadHelper,
     compare: viewsLib.compareCodeUnits,
     changesets,
+    procedures: allProcedures,
   })
   // The whole ledger, not `payloadChangesets`: a console that omits its Changes tab for size
   // still shows when a run started.
