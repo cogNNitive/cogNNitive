@@ -168,7 +168,7 @@ describe('reloadFromDisk', () => {
       before.map((d) => d.id),
     )
     assert.match(s.slot('nn-drafts'), new RegExp(before[0].id))
-    assert.match(s.document.getElementById('nn-feedback-banner').textContent, /1/)
+    assert.match(s.document.querySelector('[data-nn="export-menu"]').textContent, /Copy 1 change/)
   })
 
   it('keeps the search text and the reviewer name', async () => {

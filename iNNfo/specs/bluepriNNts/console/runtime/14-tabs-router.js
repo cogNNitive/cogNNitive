@@ -199,12 +199,6 @@
       bootErrors.push({ id: id, sources: sources, reason: reason })
     }
     var scopedView = consoleScopeOf(opts.meta)
-    // The Knowledge panel is retired with its tab: Navigator is the one place elements are
-    // browsed, so the shell's old explorer panel never stays on screen beside it.
-    if (shell.explorer) {
-      shell.explorer.classList.remove('active')
-      if (shell.explorer.parentNode) shell.explorer.parentNode.removeChild(shell.explorer)
-    }
     registry.list().forEach(function (v) {
       if (scopedView && v.id !== scopedView) return
       if (
@@ -252,7 +246,7 @@
         )
       }
     })
-    // Band order is fixed: core (Domain · Knowledge · Matrices · Procedures) →
+    // Band order is fixed: core (Navigator · Domain · Procedures) →
     // blueprint views → domain custom views; `order` only breaks ties in a band.
     var TONE_RANK = { core: 0, blueprint: 1, custom: 2 }
     tabs.sort(function (a, b) {
@@ -260,17 +254,12 @@
       var rb = TONE_RANK[b.tone] == null ? 2 : TONE_RANK[b.tone]
       return ra - rb || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     })
-    // Change B: the bespoke `Changes` tab is retired — the `changes` collection now
-    // surfaces as an ordinary model (one unit per Change). The shell's review panel
-    // still hosts the changeset bar; it is no longer a tab.
-
     tabs.forEach(function (t) {
-      if (t.id === 'explorer' || t.id === 'review') return
       if (doc.getElementById(t.panelId) || !shell.main) return
       var panel = el('div', 'nn-tab-panel')
       panel.id = t.panelId
       if (t.external) panel.setAttribute('data-nn-view', t.id)
-      shell.main.insertBefore(panel, shell.review)
+      shell.main.appendChild(panel)
     })
 
     // A view group is one top-level button whose children are shown in a sub-tab strip.
@@ -286,15 +275,6 @@
         aria: 'Domain views',
         css: 'nn-domain-subtabs',
         navId: 'nn-domain-subtabs',
-      },
-      {
-        id: 'explorer',
-        owner: 'explorer',
-        subviews: KNOWLEDGE_SUBVIEWS,
-        ownerTitle: 'Elements',
-        aria: 'Knowledge views',
-        css: 'nn-knowledge-subtabs',
-        navId: 'nn-knowledge-subtabs',
       },
     ]
     var hasId = function (id) {
@@ -337,7 +317,7 @@
     nav.style.display = 'flex'
     nav.className = 'nn-view-tabs gap-1 mb-4 inline-flex'
     tabs.forEach(function (t) {
-      if (t.id === 'review' || t.id === 'changes') return
+      if (t.id === 'changes') return
       if (inGroup(t.id)) return
       nav.appendChild(tabButton(t, t.title))
     })
@@ -365,7 +345,6 @@
       else nav.parentNode.insertBefore(strip, nav.nextSibling)
     })
 
-    updateTabBadges(doc, opts.state)
     updateAlertBadge(doc, opts.meta)
 
     var current = ''
@@ -867,7 +846,6 @@
       var toolbar = doc.querySelector('.nn-toolbar')
       if (!toolbar) return
       toolbar.style.display =
-        current === 'explorer' ||
         usesFilter(current)
           ? ''
           : 'none'
@@ -961,17 +939,9 @@
       VIEW_GROUPS.forEach(function (g) {
         if (g.active && g.subviews.indexOf(tabId) >= 0) openGroup = g.owner
       })
-      // Two tabs may own the same panel (Knowledge and Structure share the explorer),
-      // so the lit set is decided first and applied once: toggling per tab would let
-      // the later tab switch the shared panel off again.
-      var litPanels = {}
-      tabs.forEach(function (t) {
-        if (t.id === tabId) litPanels[t.panelId] = true
-      })
       tabs.forEach(function (t) {
         var btn = nav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
         var panel = doc.getElementById(t.panelId)
-        // The Domain button stays lit while one of its sub-tabs is showing.
         // A group owner stays lit while one of its sub-tabs is showing.
         var lit = t.id === tabId || (openGroup !== '' && t.id === openGroup)
         if (btn) {
@@ -980,7 +950,7 @@
           btn.setAttribute('aria-current', lit ? 'page' : 'false')
         }
         // A sub-view lives in its group's strip, not in a strip keyed by its own id: look
-        // across every strip so Schema, Structure, Files and Matrices light up too.
+        // across every strip.
         Object.keys(subnavs).forEach(function (owner) {
           var sub = subnavs[owner].querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
           if (!sub) return
@@ -989,7 +959,7 @@
           sub.classList.toggle('tab-active', on)
           sub.setAttribute('aria-current', on ? 'page' : 'false')
         })
-        if (panel) panel.classList.toggle('active', !!litPanels[t.panelId])
+        if (panel) panel.classList.toggle('active', t.id === tabId)
       })
       // A strip is drawn only while its group owns the active view.
       VIEW_GROUPS.forEach(function (g) {
@@ -997,11 +967,7 @@
         if (!strip) return
         strip.style.display = openGroup === g.owner ? 'flex' : 'none'
       })
-      var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
-      if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
       if (prev) hook(prev, 'onHide')
-      if (tabId === 'review' && opts.state)
-        renderReviewTab(doc, opts.state, opts.config, opts.onRefresh)
       if (next.external) {
         if (mounted[tabId]) hook(tabId, 'onShow')
         else mountView(next)
@@ -1037,7 +1003,7 @@
       return ''
     }
 
-    // First tab shown on a fresh load: the model explorer is the domain
+    // First tab shown on a fresh load: the Navigator is the domain
     // console's primary content, so it wins over the registry order (a
     // blueprint's `procedure` view otherwise lands first and becomes the
     // default). A `config.defaultView` from #nn-config overrides it.
@@ -1048,7 +1014,7 @@
         })
       }
       if (scopedView && has(scopedView)) return scopedView
-      // A search in the URL is a question for the explorer: show its answer there
+      // A search in the URL is a question for the Navigator: show its answer there
       // even when the console lands elsewhere by default.
       if (has('navigator') && parseViewHash(doc.location ? doc.location.hash : '').q)
         return 'navigator'
@@ -1087,26 +1053,6 @@
       activateInitial: function () {
         if (!current) select(tabFromHash() || defaultTabId(), true)
       },
-    }
-  }
-
-  function updateTabBadges(doc, state) {
-    var btn = doc.querySelector('.nn-view-tab[data-tab="review"]')
-    var dockBtn = doc.querySelector('[data-nn="dock-changes"]')
-    var n = state && state.store ? state.store.drafts().length : 0
-    if (btn) {
-      var old = btn.querySelector('.nn-rail-badge')
-      if (old && old.parentNode) old.parentNode.removeChild(old)
-      if (n > 0)
-        btn.appendChild(el('span', 'nn-rail-badge badge badge-sm badge-neutral', String(n)))
-    }
-    if (dockBtn) {
-      var oldDockBadge = dockBtn.querySelector('.nn-dock-badge')
-      if (oldDockBadge && oldDockBadge.parentNode) oldDockBadge.parentNode.removeChild(oldDockBadge)
-      if (n > 0)
-        dockBtn.appendChild(
-          el('span', 'nn-dock-badge badge badge-sm badge-neutral ml-1', String(n)),
-        )
     }
   }
 
@@ -1150,12 +1096,3 @@
     }
     return null
   }
-
-  function targetFieldOf(target) {
-    var t = String(target || '')
-    var at = t.indexOf('@')
-    var rest = at === -1 ? t : t.slice(at + 1)
-    var segs = rest.split('&')
-    return segs.length > 1 ? segs[1].trim() : ''
-  }
-

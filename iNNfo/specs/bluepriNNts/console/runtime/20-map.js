@@ -323,7 +323,7 @@
     root.appendChild(wordsHost)
     var egoHost = el('div', 'nn-map-ego')
     root.appendChild(egoHost)
-    var open = el('button', 'nn-summary-model-open', 'Open in Knowledge')
+    var open = el('button', 'nn-summary-model-open', 'Open in Navigator')
     open.setAttribute('type', 'button')
     root.appendChild(open)
     host.appendChild(root)

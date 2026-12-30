@@ -1,6 +1,6 @@
 /* runs/assets/console-sheet-procedure-run.js - the Procedure Run custom sheet.
    Delegates to nnProcedureStepper.mountRunSheet so opening a run inside the
-   Procedures -> Runs view or opening a Procedure Run card in Knowledge renders
+   Procedures -> Runs view or opening a Procedure Run card in the Navigator renders
    the same interactive walk (spine, step list, Your Turn controls, deliverables, projection). */
 
 /* global registerSheet */
@@ -40,7 +40,7 @@ registerSheet({
       wrap.setAttribute('data-nn-run-actor', '')
       var label = doc.createElement('span')
       label.className = 'nn-section-label nn-run-actor-label'
-      label.textContent = 'Actor'
+      label.textContent = 'Recorded by'
       wrap.appendChild(label)
       var party = doc.createElement('span')
       party.className = 'nn-change-party'

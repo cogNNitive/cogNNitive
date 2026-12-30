@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mountRunSheet } from './helpers/mount-run-sheet.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
@@ -162,7 +163,7 @@ describe('procedure view writes through the console controller (no mock store)',
           ),
       },
     }
-    const view = stepper.mount(container, payload(), viewCtx)
+    const view = mountRunSheet(stepper, container, payload(), viewCtx)
     // A procedure opens on its Definition: these tests are about a run, so open the first one.
     const chip = container.querySelector('button.proc-run[data-run-id]')
     if (chip) chip.dispatchEvent(new doc.defaultView.Event('click'))
@@ -187,13 +188,13 @@ describe('procedure view writes through the console controller (no mock store)',
     assert.equal(fields.status, 'pending')
   })
 
-  it('shows the answer as decided and not sent once the draft really landed', () => {
+  it('shows the answer as a recorded draft once it really landed', () => {
     mount()
     click(container.querySelector('[data-proc-outcome="approve"]'))
-    const decided = container.querySelector('[data-proc-decided]')
-    assert.ok(decided, 'the decision is shown on the step')
-    assert.match(decided.textContent, /Decided: approve/)
-    assert.match(decided.textContent, /not sent yet/)
+    click(container.querySelector('.ptv-row[data-step="review"]'))
+    const recorded = container.querySelector('[data-proc-waiting="complete"]')
+    assert.ok(recorded, 'the decision is shown on the step')
+    assert.match(recorded.textContent, /Decision 'approve' recorded as a draft/)
   })
 
   it('surfaces a refusal instead of silently swallowing it', () => {

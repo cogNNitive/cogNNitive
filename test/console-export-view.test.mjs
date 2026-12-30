@@ -441,7 +441,10 @@ describe('export-console size budget and --view (S2c2)', () => {
         doc.querySelector('#nn-feedback-modal [data-nn="instructions"]').textContent,
         /Review 1 pending item/,
       )
-      assert.match(doc.querySelector('.nn-banner-drafts').textContent, /unsent: 1/)
+      assert.match(
+        doc.querySelector('#nn-feedback-modal .nn-review-count').textContent,
+        /^1 pending change/,
+      )
       assert.equal(scoped.window.__ctx.changeset.compose('tester').ok, true)
     })
 

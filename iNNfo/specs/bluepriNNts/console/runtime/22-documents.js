@@ -141,129 +141,6 @@
     dialog.showModal()
   }
 
-  // Generic readable-document renderer for a chain of elements (concept-agnostic).
-  // `chain` is an array of tree nodes (from buildTree/chainOf) with .el/.fields.
-  // The first element is treated as the root; the rest are rendered as steps.
-  function renderDocument(doc, chain, opts) {
-    if (!doc || !chain) return
-    var host = doc.getElementById('nn-doc')
-    if (!host) return
-    var append = opts && opts.append
-    if (!append) host.innerHTML = ''
-    var colorOf = opts && opts.colorOf ? opts.colorOf : null
-    var iconOf = opts && opts.iconOf ? opts.iconOf : null
-    chain.forEach(function (step, i) {
-      var isRoot = i === 0
-      var block = el(isRoot ? 'article' : 'section', isRoot ? 'doc-root' : 'doc-step')
-      if (!block) return
-      var h = el(isRoot ? 'h2' : 'h3', null, null)
-      var col = colorOf ? colorOf(step.el.concept, step.el) : null
-      var iconName = step.fields && step.fields.step_type ? step.fields.step_type : null
-      var svg = iconOf ? iconOf(iconName) : ''
-      if (col) h.style.color = col
-      var iconSpan = el('span', 'doc-icon', null)
-      if (iconSpan) iconSpan.innerHTML = svg || (isRoot ? '◆' : '·')
-      h.appendChild(iconSpan)
-      var docModel = (opts && opts.modelId) || step.el.modelId || ''
-      if (UI && typeof UI.Ku === 'function') {
-        var docUnit = UI.Ku(
-          'element',
-          {
-            model: docModel,
-            id: step.el.slug || step.el.id,
-            label: String(step.el.name || (isRoot ? 'Root' : 'Step')),
-          },
-          { doc: doc },
-        )
-        h.appendChild(docUnit)
-      } else {
-        h.appendChild(doc.createTextNode(' ' + String(step.el.name || (isRoot ? 'Root' : 'Step'))))
-      }
-      block.appendChild(h)
-      if (step.el.description) {
-        var p = el('p', 'desc', step.el.description)
-        if (p) block.appendChild(p)
-      }
-      if (!isRoot && isObject(step.fields)) {
-        var dl = el('dl', 'doc-fields', null)
-        Object.keys(step.fields).forEach(function (k) {
-          if (k === 'parent' || k === 'next') return
-          var dt = el('dt', null, null)
-          var dd = el('dd', null, null)
-          if (UI && typeof UI.Ku === 'function') {
-            dt.appendChild(
-              UI.Ku(
-                'field',
-                { family: docModel, model: docModel, concept: step.el.concept, name: k, label: k },
-                { doc: doc },
-              ),
-            )
-            dd.appendChild(
-              UI.Ku(
-                'value',
-                {
-                  model: docModel,
-                  element: step.el.slug || step.el.id,
-                  field: k,
-                  label: String(step.fields[k]),
-                },
-                { doc: doc },
-              ),
-            )
-          } else {
-            dt.textContent = k
-            dd.textContent = String(step.fields[k])
-          }
-          dl.appendChild(dt)
-          dl.appendChild(dd)
-        })
-        if (dl && dl.children.length) block.appendChild(dl)
-      }
-      host.appendChild(block)
-    })
-  }
-
-  // Renders the generic document view: builds the tree from all elements,
-  // picks roots that have children (procedures/trees), and renders each chain.
-  function renderDocumentView(doc, elements, concepts, modelId) {
-    var host = doc.getElementById('nn-doc')
-    if (!host) return
-    var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
-    var conceptColorByName = {}
-    ;(Array.isArray(concepts) ? concepts : []).forEach(function (c) {
-      if (c && c.name) conceptColorByName[c.name] = c.color
-    })
-    function colorOf(conceptName) {
-      var colorName = conceptColorByName[conceptName]
-      if (colorName && visuals && typeof visuals.getHexColor === 'function') {
-        return visuals.getHexColor(colorName)
-      }
-      return '#171717'
-    }
-    function iconOf(iconName) {
-      if (iconName && visuals && typeof visuals.iconSvg === 'function') {
-        return visuals.iconSvg(iconName, 14)
-      }
-      return ''
-    }
-    var tree = buildTree(elements)
-    var roots = tree.roots.filter(function (r) {
-      return r.children && r.children.length > 0
-    })
-    if (!roots.length) {
-      host.innerHTML = ''
-      return
-    }
-    roots.forEach(function (root) {
-      renderDocument(doc, chainOf(root), {
-        colorOf: colorOf,
-        iconOf: iconOf,
-        append: true,
-        modelId: modelId || (elements[0] && elements[0].modelId) || '',
-      })
-    })
-  }
-
   function ensureFeedbackUi(doc, state) {
     var active = doc || (typeof document !== 'undefined' ? document : null)
     if (!active) return null
@@ -279,28 +156,6 @@
     // The modal shell and its list are styled by nn-ui.css (the stylesheet of
     // record) and by the shared dialog classes in the kit: no per-render <style>
     // and no second visual language to keep in sync.
-
-    // Banner
-    var banner = active.createElement('header')
-    banner.id = 'nn-feedback-banner'
-    banner.setAttribute('aria-label', 'Console review banner')
-
-    var title = active.createElement('strong')
-    title.textContent = state ? state.modelTitle : 'iNNfo Console'
-    banner.appendChild(title)
-
-    var version = active.createElement('span')
-    version.className = 'nn-banner-version'
-    version.textContent = ' ' + (state ? state.modelVersion : '')
-    banner.appendChild(version)
-
-    var draftsBadge = active.createElement('span')
-    draftsBadge.className = 'nn-banner-drafts'
-    draftsBadge.setAttribute('data-nn', 'draft-count')
-    draftsBadge.textContent = ' unsent: 0'
-    banner.appendChild(draftsBadge)
-
-    root.appendChild(banner)
 
     // Modal: shared dialog chrome (head/body/actions) + one change sheet per
     // unsent draft inside it. The root keeps its OWN class, never .nn-edit-modal:
@@ -390,7 +245,7 @@
         if (currentState && typeof currentState.applyFilterQuery === 'function') {
           currentState.applyFilterQuery('is:draft')
         } else if (active.location) {
-          active.location.hash = '#explorer&q=is%3Adraft'
+          active.location.hash = '#navigator&q=is%3Adraft'
         }
       })
     }

@@ -351,43 +351,6 @@
     }
   }
 
-  function renderBanner(doc, meta, needs, draftCount, onReviewerChange, state) {
-    var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
-    if (!banner) return
-    banner.innerHTML = ''
-    var title = el('span', 'nn-banner-title', null)
-    if (title) {
-      title.appendChild(
-        UI.Ku(
-          'document',
-          {
-            id: meta.modelId || meta.model || 'model',
-            label: String(meta.title || meta.model || 'iNNfo Console'),
-          },
-          { doc: doc },
-        ),
-      )
-    }
-    var version = el('span', 'nn-banner-version', ' ' + domainModelVersion(meta))
-    var draftsBadge = el('span', 'nn-banner-drafts', ' unsent: ' + (draftCount || 0))
-    draftsBadge.setAttribute('data-nn', 'draft-count')
-
-    banner.appendChild(title)
-    banner.appendChild(version)
-    banner.appendChild(draftsBadge)
-
-    // No store-level staleness: staleness is per draft (`base_hash`), surfaced by
-    // the review tab, never by the banner.
-
-    // Reviewer identity: an inline editable field in the header (no emoji, no
-    // separate modal — the input itself signals editability).
-    banner.appendChild(buildReviewerChip(doc))
-
-    // No export control of its own: `Send` in the navbar actions is the one action, and
-    // the pending list behind it is the review dialog's read-only list.
-    applyUnsentSignal(doc, draftCount)
-  }
-
   var FILTER_BAR_COLLAPSE_KEY = 'nn.console.filterBarCollapsed'
 
   function readFilterBarCollapsed(doc) {

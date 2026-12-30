@@ -148,10 +148,10 @@ level: 3
       /<script type="application\/json" id="nn-drafts">\s*\{\}\s*<\/script>/,
       'empty drafts slot',
     )
-    assert.match(htmlContent, /id="nn-tab-review"/)
+    assert.doesNotMatch(htmlContent, /id="nn-tab-(explorer|review)"/, 'no retired panels')
   })
 
-  it('hydrates Level 1 primitives and Review tab offline in JSDOM without remote network requests', async () => {
+  it('hydrates Level 1 primitives offline in JSDOM without remote network requests', async () => {
     await runCli([tempDir, '--all'])
 
     const htmlPath = consoleHtml(tempDir, 'business_V_1-0-0')
@@ -182,16 +182,10 @@ level: 3
     const doc = dom.window.document
     dom.window.nnConsole.boot(doc, { modelText: decodedModelTextOf(doc) })
 
-    // Verify the navbar identity (single model -> the model title) and reviewer chip
+    // Verify the navbar identity (single model -> the model title)
     const titleEl = doc.getElementById('nn-domain-title')
     assert.ok(titleEl, 'navbar identity title rendered')
     assert.equal(titleEl.textContent, 'Offline Business Model')
-    const banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
-    assert.ok(banner)
-    const reviewerChip = banner.querySelector('.nn-reviewer-chip')
-    assert.ok(reviewerChip, 'Reviewer profile chip rendered in banner')
-    assert.match(reviewerChip.textContent, /Reviewer/)
-
     // Verify unified ScopeFilterBar replaced the retired concept rail
     assert.equal(doc.getElementById('nn-rail'), null, '#nn-rail is retired')
     const scopeBar = doc.getElementById('nn-filter-scope')

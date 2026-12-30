@@ -235,7 +235,7 @@
         },
         {
           onPick: function (node) {
-            revealInKnowledge(doc, formatFacetToken('concept', node.id))
+            revealInNavigator(doc, formatFacetToken('concept', node.id))
           },
         },
       )

@@ -201,9 +201,6 @@
       .nn-matrix th, .nn-matrix td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
       .nn-matrix td.nn-matrix-cell-empty .nn-ku-badge { opacity: 0.38; border-style: dotted; }
       .empty-state { color: var(--muted); font-size: 0.9rem; padding: 40px 0; }
-
-      /* Model Explorer cards/table toggle + element table */
-      .nn-explorer-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
       .nn-viewmode { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
       .nn-viewmode-btn { appearance: none; border: none; background: var(--surface); color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 600; padding: 5px 12px; cursor: pointer; }
       .nn-viewmode-btn + .nn-viewmode-btn { border-left: 1px solid var(--border); }
@@ -309,7 +306,7 @@
       /* Metamodel map */
       .nn-reviewer-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
       .nn-reviewer-name { width: 9rem; padding: 4px 8px; font: inherit; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-      .nn-rail-badge, .nn-card-badge { display: inline-flex; align-items: center; justify-content: center; background: var(--danger); color: #fff; font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 1px 6px; min-width: 16px; height: 16px; }
+      .nn-card-badge { display: inline-flex; align-items: center; justify-content: center; background: var(--danger); color: #fff; font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 1px 6px; min-width: 16px; height: 16px; }
       .nn-highlight { animation: nn-pulse-glow 2.5s ease-out; }
       @keyframes nn-pulse-glow { 0% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 50%, transparent); } 100% { box-shadow: var(--shadow-card); } }
       #nn-ref-dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; max-width: 480px; width: 100%; background: var(--surface); color: var(--text); }
@@ -348,12 +345,6 @@
           </div>
           <div id="nn-active-filters"></div>
         </div>
-        <div id="nn-tab-explorer" class="nn-tab-panel active">
-          <div id="nn-doc"></div>
-          <div id="nn-content"></div>
-          <div id="nn-matrices"></div>
-        </div>
-        <div id="nn-tab-review" class="nn-tab-panel"></div>
         <section id="nn-tab-files" class="nn-tab-panel" role="tabpanel" aria-labelledby="nn-tab-btn-files" hidden>
           <div class="nn-files-toolbar">
             <div class="nn-files-view-toggle">
@@ -401,7 +392,6 @@
           "matrix-grids",
           "hash-routing",
           "reference-popup",
-          "document-view",
           "feedback-export"
         ]
       }

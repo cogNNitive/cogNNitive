@@ -36,7 +36,7 @@
       activeTab:
         state && state.tabs && typeof state.tabs.current === 'function'
           ? state.tabs.current()
-          : saved.activeTab || 'explorer',
+          : saved.activeTab || 'navigator',
       searchQuery: searchEl ? searchEl.value : (state && state.activeSearchQuery) || '',
       reviewer: getReviewerName(),
       selectedElementId: (state && state.focusedElementId) || null,

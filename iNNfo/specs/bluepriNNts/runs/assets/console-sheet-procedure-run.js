@@ -1,6 +1,6 @@
 /* runs/assets/console-sheet-procedure-run.js - the Procedure Run custom sheet.
    Delegates to nnProcedureStepper.mountRunSheet so opening a run inside the
-   Procedures -> Runs view or opening a Procedure Run card in Knowledge renders
+   Procedures -> Runs view or opening a Procedure Run card in the Navigator renders
    the same interactive walk (spine, step list, Your Turn controls, deliverables, projection). */
 
 /* global registerSheet */

@@ -395,10 +395,9 @@
     var target = active.getElementById('nn-navbar-actions')
     if (!target) {
       // The artifact shell always carries a navbar; a shell without one still gets the
-      // actions, in the banner the export surface already owns.
+      // actions.
       var host =
         (active.querySelector && active.querySelector('.nn-navbar')) ||
-        active.getElementById('nn-feedback-banner') ||
         active.body
       if (host) {
         target = active.createElement('div')

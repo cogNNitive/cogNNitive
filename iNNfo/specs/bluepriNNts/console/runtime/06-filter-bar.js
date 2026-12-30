@@ -1388,7 +1388,7 @@
       copyLink.addEventListener('click', function () {
         var loc = doc.location
         if (!loc) return
-        var tab = parseViewHash(loc.hash).tab || 'explorer'
+        var tab = parseViewHash(loc.hash).tab || 'navigator'
         var sortUpdates =
           sortState && sortState.key ? { sort: sortState.key, dir: sortState.dir || 'asc' } : null
         var url =
@@ -2047,7 +2047,7 @@
         var location = doc.location
         if (location) {
           var parsedHash = parseViewHash(location.hash)
-          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'explorer'
+          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'navigator'
           var nextHash = buildViewHash(targetTab, parsedHash.q, location.hash, { g: next })
           var history = doc.defaultView && doc.defaultView.history
           if (history && history.replaceState) {

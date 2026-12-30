@@ -108,12 +108,6 @@
     }
     var reviewTab = modal.querySelector('[data-nn-tab-value="review"]')
     if (reviewTab) reviewTab.textContent = 'Review what you copy · ' + drafts.length
-    var countLabel = modal.querySelector('[data-nn="draft-count"]')
-    if (countLabel) {
-      countLabel.textContent = drafts.length
-        ? drafts.length + ' of ' + drafts.length + ' selected'
-        : ''
-    }
     var instructions = modal.querySelector('[data-nn="instructions"]')
     if (instructions) {
       instructions.textContent =
@@ -124,10 +118,9 @@
 
     var preview = modal.querySelector('[data-nn="preview"]')
     if (preview)
-      renderReviewTab(
+      renderPendingList(
         doc,
         state,
-        null,
         function () {
           if (state && typeof state.refreshUi === 'function') state.refreshUi()
           updateExportPreview(doc, state)

@@ -1,9 +1,8 @@
 /* Definition vs run in the procedure runner: the panel and the run bar declare which one is on
    screen, and only a run carries status marks. */
-import { describe, it, beforeEach, afterEach } from 'node:test'
+import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -88,12 +87,6 @@ const DONE_TRANSCRIBE = [
 const AT_REVIEW = [...DONE_TRANSCRIBE, { kind: 'step_started', step: 'review', attempt: 1 }]
 const WAITING_REVIEW = [...AT_REVIEW, { kind: 'step_waiting', step: 'review', value: 'a person' }]
 /** A run a person decided in: approved at the review, normalized, and finished by the agent. */
-const COMPLETED_BY_A_PERSON = [
-  ...AT_REVIEW,
-  { kind: 'step_completed', step: 'review', outcome: 'approve', next: 'normalize' },
-  { kind: 'step_started', step: 'normalize', attempt: 1 },
-  { kind: 'step_completed', step: 'normalize' },
-]
 
 const graph = () => payloadCore.procedureGraph(payloadCore.parseKnowledge(INGEST))
 function runOf(id, events, opts = {}) {
@@ -160,9 +153,6 @@ describe('procedure runner scope: definition vs run', () => {
     global.nnProcedureCore = core
     stepper = require(stepperPath)
   })
-  const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
-  const mount = (runs) => stepper.mount(container, payload(runs), {})
-  const openRun = () => click(container.querySelector('[data-proc-execution-open]'))
 
   it('maps every status to one icon and one tone, and says nothing for a definition', () => {
     const t = stepper.statusTone
@@ -179,60 +169,6 @@ describe('procedure runner scope: definition vs run', () => {
     assert.deepEqual(t('pending'), { icon: 'circle-dashed', tone: 'pending' })
     assert.equal(t('definition'), null)
     assert.equal(t('off_path'), null)
-  })
-
-  it('marks the definition scope: solid panel, Definition chip, no status mark anywhere in it', () => {
-    mount([runOf('r1', WAITING_REVIEW)])
-    const main = container.querySelector('.proc-main')
-    assert.equal(main.getAttribute('data-proc-scope'), 'definition')
-    const chip = container.querySelector('.proc-runbar [data-proc-scope-chip]')
-    assert.equal(chip.getAttribute('data-proc-scope-chip'), 'definition')
-    assert.equal(chip.getAttribute('data-scope-icon'), 'file-text')
-    for (const sel of ['.proc-runbar', '.dag-node', '.proc-artifact']) {
-      for (const el of container.querySelectorAll('.proc-main ' + sel)) {
-        assert.equal(el.querySelector('[data-status-mark]'), null, sel)
-      }
-    }
-  })
-
-  it('marks the run scope: dashed panel, Run chip, and a status mark on the run, its steps and artifacts', () => {
-    mount([runOf('r1', WAITING_REVIEW)])
-    openRun()
-    const main = container.querySelector('.proc-main')
-    assert.equal(main.getAttribute('data-proc-scope'), 'run')
-    const chip = container.querySelector('.proc-runbar [data-proc-scope-chip]')
-    assert.equal(chip.getAttribute('data-proc-scope-chip'), 'run')
-    assert.equal(chip.getAttribute('data-scope-icon'), 'circle-play')
-    assert.match(chip.textContent, /r1/)
-    const barMark = container.querySelector('.proc-runbar [data-status-mark]')
-    assert.equal(barMark.getAttribute('data-status-tone'), 'waiting')
-    assert.ok(barMark.getAttribute('title'))
-    const review = container.querySelector(".dag-node[data-step='review'] [data-status-mark]")
-    assert.equal(review.getAttribute('data-status-tone'), 'waiting')
-    const done = container.querySelector(".dag-node[data-step='transcribe'] [data-status-mark]")
-    assert.equal(done.getAttribute('data-status-tone'), 'success')
-    const art = container.querySelector(
-      ".proc-artifact[data-proc-artifact='raw-transcript'] [data-status-mark]",
-    )
-    assert.equal(art.getAttribute('data-status-tone'), 'success')
-  })
-
-  it('draws the selector with the scope icons and the run row with its status', () => {
-    mount([runOf('r1', WAITING_REVIEW)])
-    const def = container.querySelector('.proc-run-definition')
-    assert.equal(
-      def.querySelector('[data-scope-icon]').getAttribute('data-scope-icon'),
-      'file-text',
-    )
-    const row = container.querySelector('[data-proc-execution-open]')
-    assert.equal(
-      row.querySelector('[data-scope-icon]').getAttribute('data-scope-icon'),
-      'circle-play',
-    )
-    assert.equal(
-      row.querySelector('[data-status-mark]').getAttribute('data-status-tone'),
-      'waiting',
-    )
   })
 
   describe('the sheets the Navigator opens', () => {

@@ -32,14 +32,15 @@
     return { total: total, filled: filled }
   }
 
-  // A concept name that opens Knowledge filtered by that concept.
+  // A concept name that opens the Navigator filtered by that concept.
   function conceptLink(doc, concept, label) {
     var a = el('a', 'nn-concept-link', label || concept)
-    a.setAttribute('href', '#explorer')
+    var token = formatFacetToken('concept', concept)
+    a.setAttribute('href', '#navigator&q=' + encodeURIComponent(token))
     a.setAttribute('data-concept', concept)
     a.addEventListener('click', function (event) {
       if (event && event.preventDefault) event.preventDefault()
-      revealInKnowledge(doc, formatFacetToken('concept', concept))
+      revealInNavigator(doc, token)
     })
     return a
   }
@@ -349,11 +350,11 @@
         ),
       )
     })
-    var openBtn = el('button', 'nn-summary-instance-open', 'Knowledge')
+    var openBtn = el('button', 'nn-summary-instance-open', 'Navigator')
     openBtn.setAttribute('type', 'button')
-    openBtn.setAttribute('title', 'Open in Knowledge')
+    openBtn.setAttribute('title', 'Open in Navigator')
     openBtn.addEventListener('click', function () {
-      revealInKnowledge(doc, formatFacetToken('model', m.id))
+      revealInNavigator(doc, formatFacetToken('model', m.id))
     })
     actionsCol.appendChild(openBtn)
 
@@ -457,10 +458,10 @@
       legend.appendChild(li)
     })
     body.appendChild(legend)
-    var open = el('button', 'nn-summary-model-open', 'Open in Knowledge')
+    var open = el('button', 'nn-summary-model-open', 'Open in Navigator')
     open.setAttribute('type', 'button')
     open.addEventListener('click', function () {
-      revealInKnowledge(doc, formatFacetToken('model', m.id))
+      revealInNavigator(doc, formatFacetToken('model', m.id))
     })
     body.appendChild(open)
     if (concepts.length && own.length) {

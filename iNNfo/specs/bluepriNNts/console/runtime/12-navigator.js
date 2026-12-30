@@ -1684,8 +1684,7 @@
         renderBrowse(bodyHost)
       } finally {
         isRendering = false
-        // Review mode decorates cards (change state, proposal anchors) on this signal; the
-        // shell only emits it for #nn-content, so the view announces its own panel.
+        // Review mode decorates cards (change state, proposal anchors) on this signal.
         var RenderedEvent =
           (doc.defaultView && doc.defaultView.CustomEvent) ||
           (typeof CustomEvent !== 'undefined' ? CustomEvent : null)

@@ -73,7 +73,7 @@ describe('the review list of a pending run answer', () => {
 
   const renderDialogList = () => {
     const host = document.getElementById('host')
-    nnConsole.renderReviewTab(document, state, { needs: [] }, null, host)
+    nnConsole.renderPendingList(document, state, null, host)
     return host
   }
 
@@ -105,16 +105,12 @@ describe('the review list of a pending run answer', () => {
     assert.match(renderDialogList().textContent, /unknown-step: done/)
   })
 
-  it('leaves the applied history out of the dialog and keeps it in the Changes tab', () => {
+  it('leaves the applied history out of the dialog', () => {
     store.addDraft(request('q-001', { action: 'complete', step: 'confirm-facts' }))
     const dialogList = renderDialogList()
     assert.equal(dialogList.querySelector('.nn-changes-applied'), null)
     assert.equal(dialogList.querySelector('[data-nn-component="change-history"]'), null)
     assert.equal(dialogList.querySelector('button[data-nn-revert], .nn-revert'), null)
-
-    document.body.insertAdjacentHTML('beforeend', '<div id="nn-tab-review"></div>')
-    nnConsole.renderReviewTab(document, state, { needs: [] })
-    assert.ok(document.querySelector('#nn-tab-review .nn-changes-applied'))
   })
 
   it('lists the pending items by those labels in the copy summary too', () => {

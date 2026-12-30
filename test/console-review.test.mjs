@@ -29,13 +29,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
           <input id="nn-search" type="search" />
         </div>
         <nav id="nn-view-tabs" class="nn-view-tabs"></nav>
-        <div id="nn-tab-explorer" class="nn-tab-panel active">
-          <div id="nn-doc"></div>
-          <div id="nn-content"></div>
-          <div id="nn-matrices"></div>
-        </div>
         <div id="nn-tab-domain" class="nn-tab-panel"></div>
-        <div id="nn-tab-review" class="nn-tab-panel"></div>
       </main>
     </div>
   </body>
@@ -69,7 +63,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
     })
   })
 
-  describe('Reviewer Identity & Banner Chip', () => {
+  describe('Reviewer Identity', () => {
     it('defaults reviewer name to "reviewer" when localStorage is empty', () => {
       assert.equal(nnConsole.getReviewerName(), 'reviewer')
     })
@@ -86,31 +80,10 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       assert.equal(nnConsole.slugifyReviewer(''), 'reviewer')
       assert.equal(nnConsole.slugifyReviewer(null), 'reviewer')
     })
-
-    it('renders reviewer chip in header banner with inline edit support', () => {
-      nnConsole.setReviewerName('Alice')
-      const banner = document.createElement('header')
-      banner.id = 'nn-feedback-banner'
-      document.body.appendChild(banner)
-
-      nnConsole.renderBanner(
-        document,
-        { title: 'Ghostbusters', modelVersion: 'V_0-2-1' },
-        ['concept-rail'],
-        0,
-      )
-
-      const chip = banner.querySelector('.nn-reviewer-chip')
-      assert.ok(chip, 'Reviewer chip exists in banner')
-      const nameInput = chip.querySelector('.nn-reviewer-name')
-      assert.ok(nameInput, 'Reviewer name field exists in reviewer chip')
-      assert.equal(nameInput.tagName, 'INPUT', 'reviewer field is an inline text input')
-      assert.equal(nameInput.value, 'Alice')
-    })
   })
 
-  describe('Review Tab without Status Select', () => {
-    it('renders Review Tab without any .nn-review-status-select dropdown', () => {
+  describe('Pending list without Status Select', () => {
+    it('renders the pending list without any .nn-review-status-select dropdown', () => {
       const nnReview = require(
         join(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console', 'review.js'),
       )
@@ -139,17 +112,16 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
         base_hash: '0123456789abcdef',
       })
 
-      nnConsole.renderReviewTab(document, state, { needs: [] })
-
-      const reviewTab = document.getElementById('nn-tab-review')
-      assert.ok(reviewTab)
+      const reviewTab = document.createElement('div')
+      document.body.appendChild(reviewTab)
+      nnConsole.renderPendingList(document, state, null, reviewTab)
 
       const statusSelect = reviewTab.querySelector('.nn-review-status-select')
-      assert.equal(statusSelect, null, 'No .nn-review-status-select element rendered in review tab')
+      assert.equal(statusSelect, null, 'No .nn-review-status-select element rendered')
 
       assert.ok(
         reviewTab.querySelector('[data-nn-component="draft-list"]'),
-        'Review tab renders through nnUI.DraftList',
+        'the list renders through nnUI.DraftList',
       )
       const items = reviewTab.querySelectorAll(
         '[data-nn-component="draft-list"] article[data-nn-component="element-card"]',
@@ -158,7 +130,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       assert.match(items[0].textContent, /Updated seat minimum to 50/)
     })
 
-    function reviewTabFor(elementHash) {
+    function pendingListFor(elementHash) {
       const nnReview = require(
         join(here, '..', 'iNNfo', 'specs', 'bluepriNNts', 'console', 'review.js'),
       )
@@ -179,12 +151,14 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
         base_hash: '1111111111111111',
       })
       store.addDraft({ knowledge_id: 'stale-model', concept: 'C', element: 'Fresh', kind: 'new' })
-      nnConsole.renderReviewTab(document, state, { needs: [] })
-      return { tab: document.getElementById('nn-tab-review'), state, store }
+      const tab = document.createElement('div')
+      document.body.appendChild(tab)
+      nnConsole.renderPendingList(document, state, null, tab)
+      return { tab, state, store }
     }
 
     it('flags a draft whose target element hash changed since it was written', () => {
-      const { tab } = reviewTabFor('2222222222222222')
+      const { tab } = pendingListFor('2222222222222222')
       const rows = [
         ...tab.querySelectorAll(
           '[data-nn-component="draft-list"] article[data-nn-component="element-card"]',
@@ -198,7 +172,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
     })
 
     it('does not flag drafts whose target hash still matches', () => {
-      const { tab } = reviewTabFor('1111111111111111')
+      const { tab } = pendingListFor('1111111111111111')
       assert.equal(tab.querySelector('[data-target-changed="true"]'), null)
       assert.equal(tab.querySelector('[data-nn="stale-drafts"]'), null)
     })
@@ -291,13 +265,13 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
         'removal persisted',
       )
       assert.equal(
-        document.querySelector('#nn-tab-review [data-nn="clear-exported"]'),
+        document.querySelector('[data-nn="clear-exported"]'),
         null,
         'no clear-exported control',
       )
     })
 
-    it('deep-links from Review Tab to focus and highlight corresponding Element Card', () => {
+    it('focuses and highlight corresponding Element Card', () => {
       // Cards are now composed by nnUI (mountElementCards is private); this
       // suite only exercises focusElementCard's DOM contract: find by id,
       // scroll, highlight.
@@ -305,7 +279,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       // Cards carry the `el-` prefixed domId (matching `#el-` hrefs); focusElementCard
       // takes the raw element id and resolves the prefixed node.
       card.id = 'el-ent-tier'
-      document.getElementById('nn-content').appendChild(card)
+      document.querySelector('main').appendChild(card)
       let scrolled = false
       card.scrollIntoView = () => {
         scrolled = true

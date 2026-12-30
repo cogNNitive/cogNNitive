@@ -913,7 +913,6 @@
     notApplied: 'Not applied',
     changes: 'Changes',
     discard: 'Discard',
-    revert: 'Revert',
     goToElement: 'Go to element',
     unsentHelp: 'Only in your browser until you press Copy in the top bar.',
     appliedHelp: 'Recorded in the domain.',
@@ -2790,7 +2789,7 @@
   }
 
   // data: { entry, variant, stale }. opts: { open, collapsible, modelId, title,
-  // stateKind, stateLabel, elementId, revertable, onCite, onGoTo, onRevert, onDiscard }.
+  // stateKind, stateLabel, elementId, onCite, onGoTo, onDiscard }.
   // The unsent signal is ONE badge in the sheet head (the same StatusBadge the
   // review tab uses), never a `status` field row duplicating it.
   function changeSheet(data, opts) {
@@ -2861,27 +2860,6 @@
     if (typeof opts.onGoTo === 'function' && opts.elementId) {
       action(COPY.goToElement, 'go-to', function () {
         opts.onGoTo(opts.elementId)
-      })
-    }
-    if (typeof opts.onRevert === 'function' && opts.revertable && op === 'set_fields') {
-      // A set_fields is reverted per field: each Revert hands the host the same
-      // single-field record an update_field would.
-      setFieldsOf(entry).forEach(function (f) {
-        action(COPY.revert + ' ' + f.field, 'revert', function () {
-          var fieldEntry = Object.assign({}, entry, {
-            op: 'update_field',
-            target: String(entry.target || '') + '&' + f.field,
-            field: f.field,
-            to: f.to,
-          })
-          if (f.from !== undefined) fieldEntry.from = f.from
-          else delete fieldEntry.from
-          opts.onRevert(fieldEntry)
-        })
-      })
-    } else if (typeof opts.onRevert === 'function' && opts.revertable) {
-      action(COPY.revert, 'revert', function () {
-        opts.onRevert(entry)
       })
     }
     if (typeof opts.onDiscard === 'function' && entry.id != null) {
@@ -3264,8 +3242,6 @@
             stateKind: item.applied ? 'applied' : 'not-applied',
             stateLabel: item.applied ? COPY.applied : COPY.notApplied,
             elementId: item.elementName || (item.el && item.el.id),
-            revertable: item.applied && (item.op === 'update_field' || item.op === 'set_fields'),
-            onRevert: typeof opts.onRevert === 'function' ? opts.onRevert : null,
             onGoTo: typeof opts.onGoTo === 'function' ? opts.onGoTo : null,
             onCite:
               typeof opts.onCitation === 'function'

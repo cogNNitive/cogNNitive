@@ -42,8 +42,13 @@ function appliedChanges({ author = 'lucas', reviewer = 'ana' } = {}) {
   ]
 }
 
-function openSheet(document, root = '#nn-tab-review') {
-  const sheet = document.querySelector(`${root} [data-nn-change-sheet]`)
+function openSheet(document, changes) {
+  const history = nnUI.ChangeHistory(
+    { changes },
+    { doc: document, userOf: nnConsole.userNamed, renderAvatar: nnConsole.renderAvatar },
+  )
+  document.body.appendChild(history)
+  const sheet = history.querySelector('[data-nn-change-sheet]')
   assert.ok(sheet, 'the change sheet rendered')
   if (sheet.getAttribute('data-open') !== 'true') {
     const toggle = sheet.querySelector('.nn-card-toggle')
@@ -72,7 +77,7 @@ describe('change attribution in the console (#1637)', () => {
       model: modelWithChanges(appliedChanges({ author: 'LUCAS', reviewer: 'ana' })),
       schema,
     })
-    const sheet = openSheet(document)
+    const sheet = openSheet(document, appliedChanges({ author: 'LUCAS', reviewer: 'ana' }))
     const proposed = fieldOf(sheet, 'Proposed by')
     const approved = fieldOf(sheet, 'Approved by')
     assert.ok(proposed, 'the sheet labels the author row "Proposed by"')
@@ -88,7 +93,7 @@ describe('change attribution in the console (#1637)', () => {
       model: modelWithChanges(appliedChanges({ author: 'OpenCode', reviewer: 'Lucás' })),
       schema,
     })
-    const sheet = openSheet(document)
+    const sheet = openSheet(document, appliedChanges({ author: 'OpenCode', reviewer: 'Lucás' }))
     const proposed = fieldOf(sheet, 'Proposed by')
     const approved = fieldOf(sheet, 'Approved by')
     assert.ok(proposed && approved)
@@ -126,7 +131,7 @@ describe('change attribution in the console (#1637)', () => {
       model: modelWithChanges(appliedChanges({ author: 'lucas', reviewer: null })),
       schema,
     })
-    const sheet = openSheet(document)
+    const sheet = openSheet(document, appliedChanges({ author: 'lucas', reviewer: null }))
     assert.ok(fieldOf(sheet, 'Proposed by'))
     assert.equal(fieldOf(sheet, 'Approved by'), undefined)
   })
@@ -136,7 +141,10 @@ describe('change attribution in the console (#1637)', () => {
       model: modelWithChanges(appliedChanges({ author: 'chat:lucas', reviewer: 'chat:ana' })),
       schema,
     })
-    const sheet = openSheet(document)
+    const sheet = openSheet(
+      document,
+      appliedChanges({ author: 'chat:lucas', reviewer: 'chat:ana' }),
+    )
     const proposed = fieldOf(sheet, 'Proposed by')
     const approved = fieldOf(sheet, 'Approved by')
     assert.equal(proposed.querySelector('.nn-change-party')?.getAttribute('data-nn-user'), 'lucas')

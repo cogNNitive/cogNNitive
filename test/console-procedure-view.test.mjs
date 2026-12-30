@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mountRunSheet } from './helpers/mount-run-sheet.mjs'
 import { JSDOM } from 'jsdom'
 import { collectProcedureRuns } from '../scripts/export-console.mjs'
 
@@ -201,164 +202,64 @@ describe('procedure stepper', () => {
     stepper = require(stepperPath)
   })
 
-  const mount = (p, context) => {
-    const handle = stepper.mount(container, p)
-    if (context) context.after(() => handle.unmount())
-    return handle
+  const mountOnRun = (p) => mountRunSheet(stepper, container, p)
+  /** The step card of one step element, as the Navigator draws it. */
+  const mountStep = (p, slug = 'draft') => {
+    const element = p.model.elements.find((e) => e.slug === slug && e.modelFile === FILE)
+    stepper.mountStepSheet({ doc, container, unitData: element, payload: p })
   }
-  // A procedure opens on its Definition: a test about a run opts in by opening the first one.
-  const mountOnRun = (p, context) => {
-    const handle = mount(p, context)
-    const chip = container.querySelector('button.proc-run[data-run-id]')
-    if (chip) chip.click()
-    return handle
-  }
+  const row = (slug) => container.querySelector(`.ptv-row[data-step="${slug}"]`)
   const texts = (selector) => [...container.querySelectorAll(selector)].map((n) => n.textContent)
 
-  it('renders the procedure graph from procedureGraph, decision branches included, when there is no run', (context) => {
-    const handle = mount(payload(), context)
-    assert.equal(handle.ok, true)
-    assert.equal(handle.steps, 4, 'the container-less graph has four steps')
-    assert.deepEqual(texts('.dag-node .node-title'), ['Draft', 'Review', 'Publish', 'Rework'])
-    // A list has no edges: the fork shows as the two targets sharing a layer, and as the one
-    // decision node's own class. The step card below spells both branches out in words.
-    assert.equal(container.querySelectorAll('.dag-node.decision').length, 1)
-    const [publish, rework] = ['publish', 'rework'].map((s) =>
-      container.querySelector(`.dag-node[data-step="${s}"]`),
-    )
-    assert.equal(publish.getAttribute('data-layer'), rework.getAttribute('data-layer'))
-    assert.match(container.querySelector('.proc-run-state').textContent, /No run/)
-    // The decision step lists each branch with its guard.
-    container
-      .querySelector('.dag-node[data-step="review"]')
-      .dispatchEvent(new doc.defaultView.Event('click'))
-    const branches = texts('.exec-step-card .branch-outcome')
-    assert.deepEqual(branches, ['Approve → Publish', 'Decline → Rework'])
-    assert.match(container.querySelector('.exec-step-card').textContent, /Approve the draft\?/)
+  it('spells out both branches of a decision step, with its question', () => {
+    mountStep(payload(), 'review')
+    assert.deepEqual(texts('.branch-outcome'), ['Approve → Publish', 'Decline → Rework'])
+    assert.match(container.textContent, /Approve the draft\?/)
   })
 
-  it('counts procedures and runs on the view tabs, never "1 procedures"', (context) => {
-    mount(payload(), context)
-    // The counts live on the tabs that own the lists now; the summary strip is gone.
-    assert.equal(container.querySelector('.proc-structure-summary'), null)
-    const procedures = container.querySelector(
-      '[data-procedure-mode-count="procedures"]',
-    ).textContent
-    const executions = container.querySelector('[data-procedure-mode-count="runs"]').textContent
-    assert.equal(procedures, '1')
-    assert.match(executions, /^\d+$/)
-    assert.doesNotMatch(container.textContent, /\b1 (procedures|runs)\b/)
-    assert.doesNotMatch(container.textContent, /flow graph shows the same steps/)
-  })
-
-  it('puts the flow graph in the last column and opens one step card inside the timeline', (context) => {
-    mount(payload(), context)
-    const ws = container.querySelector('.exec-workspace')
-    // The runs, the run state and the timeline are the wide left column; the graph is the
-    // narrow one on the right, so it stays visible while the answer form scrolls.
-    assert.match(ws.children[0].className, /proc-main/)
-    assert.match(ws.children[1].className, /proc-rail/)
-    assert.ok(ws.children[0].querySelector('.proc-nav'), 'the runs list lives in the run column')
-    // One toggle per step, the one the view points at open, and its card inside its own row.
-    const toggles = () => [...container.querySelectorAll('[data-proc-step-toggle]')]
-    assert.equal(toggles().length, 4)
-    const open = () => toggles().filter((t) => t.getAttribute('aria-expanded') === 'true')
-    assert.equal(open().length, 1, 'a single step is open')
-    assert.equal(open()[0].getAttribute('data-proc-step-toggle'), 'draft')
-    assert.ok(
-      open()[0].closest('.doc-step').querySelector('.exec-step-card'),
-      'the card opens in place',
-    )
-    // Opening another step moves the card with it.
-    container
-      .querySelector('[data-proc-step-toggle="review"]')
-      .dispatchEvent(new doc.defaultView.Event('click'))
-    assert.equal(open()[0].getAttribute('data-proc-step-toggle'), 'review')
-    assert.ok(
-      open()[0].closest('.doc-step').querySelector('.exec-step-card'),
-      'the card follows the open step',
-    )
-  })
-
-  it('shows the graph diagnostics instead of hiding them', (context) => {
-    const broken = REVIEW.replace(
-      'next:: [approve → @publish, decline → @rework]',
-      'next:: [approve → @publish, decline → @ghost]',
-    )
-    mount(payload({ text: broken }), context)
-    const items = [...container.querySelectorAll('.proc-defect-item')]
-    assert.ok(
-      items.some(
-        (i) => i.getAttribute('data-defect-kind') === 'UNKNOWN_NEXT' && /ghost/.test(i.textContent),
-      ),
-    )
-  })
-
-  it("shows a run's folded state: current step, done steps and the decision outcome taken", (context) => {
-    mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }), context)
-    const run = container.querySelector('.proc-run[data-run-id="r1"]')
-    assert.ok(run, 'the run is listed')
-    const row = container.querySelector('tr[data-element-id="r1"]')
-    assert.ok(row, 'the shared execution table identifies the run')
-    assert.match(row.textContent, /Open/)
-    // The current step is the run bar's job; the panel keeps the reference facts.
-    const bar = container.querySelector('.proc-runbar').textContent
-    assert.match(bar, /Current step: Publish/)
-    const state = container.querySelector('.proc-run-state').textContent
-    assert.match(state, /Path: Draft → Review → Publish/)
-    const statusOf = (s) =>
-      container.querySelector(`.dag-node[data-step="${s}"]`).getAttribute('data-status')
+  it("shows a run's folded state: current step, done steps and the decision outcome taken", () => {
+    mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }))
+    const statusOf = (s) => row(s).getAttribute('data-status')
     assert.deepEqual(['draft', 'review', 'publish', 'rework'].map(statusOf), [
       'done',
       'done',
-      'pending',
+      'current',
       'off_path',
     ])
-    assert.ok(
-      container.querySelector('.dag-node[data-step="publish"]').classList.contains('current'),
-    )
-    container
-      .querySelector('.dag-node[data-step="review"]')
-      .dispatchEvent(new doc.defaultView.Event('click'))
-    assert.match(
-      container.querySelector('.exec-step-card').textContent,
-      /Outcome: approve → Publish/,
-    )
-    // The artifact is a chip now: its name, its state and the file, not one flat string.
-    const artifact = container.querySelector('.proc-run-artifacts [data-proc-artifact]')
+    row('review').click()
+    assert.match(container.querySelector('.ptv-facts').textContent, /Outcome.*Approve/)
+    const artifact = container.querySelector('.ptv-run-artifacts [data-proc-artifact]')
     assert.ok(artifact, 'the artifact has a chip')
-    assert.match(artifact.querySelector('.proc-artifact-name').textContent, /Draft Doc/)
+    assert.match(artifact.textContent, /Draft Doc/)
     assert.match(artifact.querySelector('.proc-artifact-state').textContent, /validated/)
-    // The model is the state, so the view draws no event log: the run's history is its change
-    // log, read from the change files, never rendered as a list of events.
-    assert.equal(container.querySelector('.proc-run-events'), null, 'no event log')
   })
 
-  it('shows the drift of a run pinned to another definition revision', (context) => {
-    mountOnRun(
-      payload({ runs: [(g) => runOf('old', g, APPROVED.slice(0, 2), 'V_0-9-0')] }),
-      context,
-    )
-    const drift = container.querySelector('.proc-run-drift')
-    assert.ok(drift, 'drift rendered')
+  it('shows the drift of a run pinned to another definition revision', () => {
+    mountOnRun(payload({ runs: [(g) => runOf('old', g, APPROVED.slice(0, 2), 'V_0-9-0')] }))
+    const drift = container.querySelector('.ptv-alert')
+    assert.match(drift.textContent, /Definition changed/)
     assert.match(drift.textContent, /V_0-9-0/)
     assert.match(drift.textContent, /V_1-0-0/)
-    assert.ok(container.querySelector('.proc-run[data-run-id="old"]'), 'the run remains listed')
   })
 
-  it('shows the next action as the runner tool call an agent makes, never a CLI', (context) => {
-    mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }), context)
-    const next = container.querySelector('.proc-run-next').textContent
+  it('shows the next action as the runner tool call an agent makes, never a CLI', () => {
+    // The run sits on an agent step, seen through a writable console.
+    const store = { drafts: () => [], propose: (p) => p }
+    mountRunSheet(
+      stepper,
+      container,
+      payload({ runs: [(g) => runOf('r1', g, APPROVED.slice(0, 2))] }),
+      { store },
+    )
+    const next = container.querySelector('.proc-agent-hint-text').textContent
     assert.match(next, /procedure_state \{"run":"r1"\}/)
     assert.match(next, /procedure_record \{"run":"r1"/)
     assert.doesNotMatch(container.textContent, /nn-cli/)
   })
 
-  it('carries no hardcoded decision gate, fake CLI snippet or write controls', (context) => {
-    mount(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }), context)
-    container
-      .querySelector('.dag-node[data-step="review"]')
-      .dispatchEvent(new doc.defaultView.Event('click'))
+  it('carries no hardcoded decision gate, fake CLI snippet or write controls', () => {
+    mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED)] }))
+    row('review').click()
     for (const selector of [
       '.exec-decision-box',
       '.btn-branch',
@@ -366,55 +267,12 @@ describe('procedure stepper', () => {
       '.exec-actions-row',
       '.btn-export-log',
       '[data-nn-timer]',
+      '[data-proc-action]',
     ]) {
       assert.equal(container.querySelector(selector), null, `${selector} must not render`)
     }
     const code = readFileSync(stepperPath, 'utf8')
     assert.doesNotMatch(code, /nn-cli|Decision Gate|Proceed Path|Rework \/ Alternate/)
-  })
-
-  it('lists a run whose procedure definition is not in the export, without state', (context) => {
-    const p = payload()
-    p.model.procedureGraphs.push({
-      file: 'bluepriNNt:procedures/x_procedures_NN.md',
-      title: 'bluepriNNt:procedures/x_procedures_NN.md',
-      graph: null,
-      runs: [
-        {
-          id: 'floor-1',
-          file: 'runs/floor-1/floor-1_runs_NN.md',
-          closed: false,
-          defRev: 'V_1-0-0',
-          params: {},
-          events: [],
-          state: null,
-        },
-      ],
-    })
-    mount(p, context)
-    // The tree lives behind the picker now: open it before choosing.
-    container.querySelector('[data-procedure-picker-trigger]').click()
-    const procedure = container.querySelector('[data-procedure-tree-select*=x_procedures_NN]')
-    procedure.click()
-    assert.match(container.textContent, /not in this export/)
-    assert.ok(container.querySelector('.proc-run[data-run-id="floor-1"]'))
-  })
-
-  it('shows an empty state when the export carries no procedure graph', (context) => {
-    mount({ schema: {}, model: { elements: [], matrices: [] } }, context)
-    assert.match(container.textContent, /No procedures in this export/)
-  })
-
-  it('renders into its own container with no global ids', () => {
-    const handle = stepper.mount(container, payload({ runs: [(g) => runOf('r1', g, APPROVED)] }))
-    assert.ok(container.querySelector('.nn-procedure-view'), 'built inside the container')
-    assert.equal(
-      container.querySelectorAll('[id]').length,
-      0,
-      'no element in the view carries an id',
-    )
-    handle.unmount()
-    assert.equal(container.innerHTML, '')
   })
 
   it('renders Markdown descriptions with references as pills', (context) => {
@@ -424,7 +282,7 @@ describe('procedure stepper', () => {
     })
     const opened = []
     global.nnConsole = { ...runtime, renderRefDialog: (_doc, element) => opened.push(element.id) }
-    mount(payload(), context)
+    mountStep(payload())
     const description = container.querySelector('.exec-step-desc')
     assert.equal(description.querySelector('strong')?.textContent, 'Publish')
     const reference = description.querySelector('[data-nn-component=ku-unit]')
@@ -441,54 +299,11 @@ describe('procedure stepper', () => {
     const p = payload()
     p.model.elements.find((e) => e.slug === 'draft').description =
       '**Safe**\n\n<img src=x onerror=1><script>alert(1)</script>\n\n[bad](javascript:alert)'
-    mount(p, context)
+    mountStep(p)
     const description = container.querySelector('.exec-step-desc')
     assert.equal(description.querySelector('strong')?.textContent, 'Safe')
     assert.equal(description.querySelector('img, script, a'), null)
     assert.match(description.textContent, /<img src=x onerror=1>/)
-  })
-
-  it('lists the blueprint procedures with usage first as "Getting started", never a shadowed one', (context) => {
-    mount(
-      payload({
-        procedures: [
-          { id: 'generate-docsify-suite', name: 'Generate Docsify Suite' },
-          { id: 'usage', name: 'Getting started' },
-          { id: 'check', name: 'Beta check', status: 'shadowed', shadowed_by: 'alpha' },
-        ],
-      }),
-      context,
-    )
-    const items = [
-      ...container.querySelectorAll('[data-nn-procedures="blueprint"] .proc-blueprint-item'),
-    ]
-    assert.deepEqual(
-      items.map((i) => i.getAttribute('data-procedure-id')),
-      ['usage', 'generate-docsify-suite'],
-    )
-    assert.equal(items[0].textContent, 'Getting started')
-  })
-
-  it('derives the procedure contract from the step graph, never from header fields', (context) => {
-    mount(payload(), context)
-    const ficha = container.querySelector('.proc-ficha')
-    assert.equal(
-      ficha.querySelector('.proc-ficha-summary').textContent,
-      'Reviews a draft before it is published.',
-    )
-    assert.equal(ficha.querySelector('.proc-ficha-category').textContent, 'Category: editorial')
-    // The removed header fields never reach the ficha: the step graph is the only source.
-    assert.equal(ficha.querySelector('.proc-ficha-inputs_required'), null)
-    assert.equal(ficha.querySelector('.proc-ficha-outputs_expected'), null)
-    assert.doesNotMatch(container.textContent, /Executed by|No catalog entry linked/)
-  })
-
-  it('renders no ficha for a document without a Procedure header', (context) => {
-    const p = payload()
-    p.model.elements = p.model.elements.filter((e) => e.concept !== 'Procedure')
-    mount(p, context)
-    assert.equal(container.querySelector('.proc-ficha'), null)
-    assert.doesNotMatch(container.textContent, /No catalog entry linked/)
   })
 
   it('shows the RACI roles of a step-roles matrix row named by the step slug', (context) => {
@@ -501,8 +316,8 @@ describe('procedure stepper', () => {
         cells: { draft: { Editor: 'R', Reviewer: 'C' }, Publish: { Editor: 'A' } },
       },
     ]
-    mount(p, context)
-    // The card opens on the start step, `draft`: its row is keyed by slug, not by name.
+    mountStep(p)
+    // The row of the `draft` step is keyed by slug, not by name.
     assert.deepEqual(texts('.exec-raci-box .raci-item'), ['R Editor', 'C Reviewer'])
   })
 
@@ -528,7 +343,7 @@ describe('procedure stepper', () => {
 
   it('opens the step as its Work element card, with the step sheet first and the fields one tab away', (context) => {
     withStepSheet(context)
-    mount(payload(), context)
+    mountOnRun(payload({ runs: [(g) => runOf('r1', g, APPROVED.slice(0, 2))] }))
     const card = container.querySelector('[data-nn-component=element-card][data-step="draft"]')
     assert.ok(card, 'the open step is an element card')
     assert.deepEqual(
@@ -547,19 +362,16 @@ describe('procedure stepper', () => {
     assert.match(generic.textContent, /executor/)
   })
 
-  it('keeps the run controls on the card, outside every sheet tab', (context) => {
+  it('keeps the run controls outside the step card sheet tabs', (context) => {
     withStepSheet(context)
     const AT_REVIEW = APPROVED.slice(0, 5)
-    // A store makes the console editable: without one the view offers no answer at all.
+    // A store makes the console editable: without one the sheet offers no answer at all.
     const store = { drafts: () => [], propose: (p) => p }
-    const handle = stepper.mount(container, payload({ runs: [(g) => runOf('r1', g, AT_REVIEW)] }), {
+    mountRunSheet(stepper, container, payload({ runs: [(g) => runOf('r1', g, AT_REVIEW)] }), {
       store,
     })
-    context.after(() => handle.unmount())
-    container.querySelector('button.proc-run[data-run-id]').click()
     const approve = container.querySelector('[data-proc-outcome="approve"]')
     assert.ok(approve, 'the decision is offered on the open step')
-    assert.ok(approve.closest('[data-nn-component=element-card][data-step="review"]'))
     assert.equal(approve.closest('.nn-sheet-panel'), null, 'a tab switch never hides the answer')
     const sheet = container.querySelector('.nn-sheet-panel[data-sheet-id="step"]')
     assert.equal(sheet.querySelector('.exec-step-question').textContent, 'Approve the draft?')
@@ -571,47 +383,6 @@ describe('procedure stepper', () => {
     stepper.mountStepSheet({ doc, container: host, unitData: element, payload: {} })
     assert.match(host.querySelector('.step-type-pill').textContent, /TASK/)
     assert.match(host.querySelector('.exec-step-desc').textContent, /Write the draft of/)
-  })
-
-  it('opens the called procedure when a call step is clicked', (context) => {
-    const CALLED = 'kNNowledge/publish_procedures_NN.md'
-    const called = `---
-level: 3
-parent_spec:
-  name: "procedures_V_0-8-0"
-  url: "https://example.invalid/procedures/spec_NN.md"
-knowledge_version: "V_1-0-0"
-title: "Publish a Draft"
----
-
-# NN Procedure
-
-## NN Procedure: Publish a Draft
-slug:: publish-a-draft
-summary:: Publishes an approved draft.
-
-### NN Step: Upload
-slug:: upload
-`
-    const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: publish-a-draft\n')
-    const p = payload({ text })
-    p.model.elements = p.model.elements.concat(elementsOf(called, CALLED))
-    p.model.procedureGraphs.push({
-      file: CALLED,
-      title: 'Publish a Draft',
-      graph: graphOf(called),
-      runs: [],
-    })
-    mount(p, context)
-    const link = container.querySelector('.exec-step-call .exec-step-call-link')
-    assert.equal(link.textContent, 'Publish a Draft')
-    link.click()
-    assert.equal(container.querySelector('[data-procedure-title]').textContent, 'Publish a Draft')
-    assert.equal(
-      container.querySelector('.proc-ficha-summary').textContent,
-      'Publishes an approved draft.',
-    )
-    assert.deepEqual(texts('.dag-node .node-title'), ['Upload'])
   })
 
   // Issue #1502: the step definition shows its call as the called Procedure's Knowledge Unit
@@ -660,7 +431,7 @@ slug:: upload
       delete global.nnUI
       global.nnConsole = runtime
     })
-    mount(p, context)
+    mountStep(p)
     const badge = container.querySelector(
       '.exec-step-call-fact [data-proc-call-target="kNNowledge/publish_procedures_NN.md"]',
     )
@@ -706,7 +477,7 @@ slug:: upload
     context.after(() => {
       delete global.nnUI
     })
-    mount(p, context)
+    mountStep(p)
     const fact = container.querySelector('.exec-step-call-fact')
     assert.equal(fact.querySelector('[data-proc-call-target]'), null)
     assert.equal(fact.textContent, 'Calls: publish-a-draft')
@@ -714,10 +485,10 @@ slug:: upload
 
   it('shows the slot name of a call step whose target is a slot', (context) => {
     const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: {publisher}\n')
-    mount(payload({ text }), context)
-    const call = container.querySelector('.exec-step-call')
-    assert.equal(call.querySelector('.exec-step-call-link'), null)
-    assert.equal(call.querySelector('.exec-step-call-target').textContent, 'publisher')
+    mountStep(payload({ text }))
+    const fact = container.querySelector('.exec-step-call-fact')
+    assert.equal(fact.querySelector('[data-proc-call-target]'), null)
+    assert.equal(fact.textContent, 'Calls: publisher')
   })
 
   it('draws the step icon through nnIcons, the sprite the console actually provides', (context) => {
@@ -725,15 +496,10 @@ slug:: upload
     context.after(() => {
       delete global.nnIcons
     })
-    mount(payload(), context)
-    // Before this, the view read `nnVisuals.iconSvg`, which the console no longer sets:
+    mountStep(payload())
+    // Before this, the step card read `nnVisuals.iconSvg`, which the console no longer sets:
     // the pill rendered as a bare " TASK" with no icon at all.
-    const pill = container.querySelector('.step-type-pill')
-    assert.ok(pill.querySelector('svg'), 'the type pill carries an icon')
-    assert.ok(
-      container.querySelector('.exec-col-header svg'),
-      'the workflow header carries one too',
-    )
+    assert.ok(container.querySelector('.step-type-pill svg'), 'the type pill carries an icon')
   })
 
   it('reads the icon module the way nn-runtime does, and never the retired nnVisuals', () => {
@@ -745,25 +511,6 @@ slug:: upload
       .filter((l) => !/^\s*\/\//.test(l))
       .join('\n')
     assert.doesNotMatch(executable, /nnVisuals/, 'the retired global is gone from the code')
-  })
-
-  it('states every class the run panel relies on, so nothing renders unstyled', () => {
-    // The panel is built from these classes; a missing rule leaves it browser-default,
-    // which is what shipped: the run panel had no shape at all.
-    const css = readFileSync(join(consoleDir, 'nn-ui.css'), 'utf8')
-    const missing = [
-      '.proc-runs',
-      '.proc-runs-label',
-      '.proc-ficha',
-      '.proc-ficha-summary',
-      '.proc-run-state',
-      '.proc-run-next',
-      '.proc-run-drift',
-      '.proc-structure-summary',
-      '.dag-node.current',
-      '.dag-node.selected',
-    ].filter((sel) => !css.includes(sel))
-    assert.deepEqual(missing, [], 'every class the panel builds has a rule')
   })
 })
 

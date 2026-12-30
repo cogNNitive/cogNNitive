@@ -1,5 +1,4 @@
-  // Creates the nav, the explorer/matrices/review panels and moves the hosts
-  // into them. Idempotent: existing nodes are reused.
+  // Creates the nav when the shell declares none. Idempotent: an existing one is reused.
   function ensureTabShell(doc, model) {
     var mainEl = doc && typeof doc.querySelector === 'function' ? doc.querySelector('main') : null
     var tabsNav = doc.getElementById('nn-view-tabs')
@@ -14,32 +13,7 @@
     }
     if (!tabsNav) return null
 
-    var explorerPanel = doc.getElementById('nn-tab-explorer')
-    if (!explorerPanel && mainEl) {
-      explorerPanel = el('div', 'nn-tab-panel active')
-      explorerPanel.id = 'nn-tab-explorer'
-      var hosts = ['nn-doc', 'nn-content', 'nn-matrices']
-        .map(function (id) {
-          return doc.getElementById(id)
-        })
-        .filter(Boolean)
-      if (hosts.length && hosts[0].parentNode === mainEl) {
-        mainEl.insertBefore(explorerPanel, hosts[0])
-        hosts.forEach(function (h) {
-          explorerPanel.appendChild(h)
-        })
-      } else {
-        mainEl.appendChild(explorerPanel)
-      }
-    }
-
-    var reviewPanel = doc.getElementById('nn-tab-review')
-    if (!reviewPanel && mainEl) {
-      reviewPanel = el('div', 'nn-tab-panel')
-      reviewPanel.id = 'nn-tab-review'
-      mainEl.appendChild(reviewPanel)
-    }
-    return { nav: tabsNav, main: mainEl, review: reviewPanel, explorer: explorerPanel }
+    return { nav: tabsNav, main: mainEl }
   }
 
   // meta.consoleScope = { view: id } marks a standalone --view export: no built-in
@@ -167,7 +141,6 @@
   /** Read-only consoles never offer an edit control. */
   function applyReadOnlyControls(doc) {
     var selectors = [
-      '#nn-review-dock button',
       '[data-nn-edit]',
       '.nn-card-edit',
       '[data-nn-propose]',
@@ -228,9 +201,9 @@
     )
   }
 
-  // Switches to the Knowledge tab with `token` (a facet such as `concept:Deal`) in
+  // Switches to the Navigator tab with `token` (a facet such as `concept:Deal`) in
   // the search box. Every "show me these" link in the console goes through here.
-  function revealInKnowledge(doc, token) {
+  function revealInNavigator(doc, token) {
     var search = doc.getElementById('nn-search')
     if (search) {
       search.value = token

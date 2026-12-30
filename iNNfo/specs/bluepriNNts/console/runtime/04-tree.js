@@ -267,50 +267,6 @@
     return axes
   }
 
-  // The parent tree of a model's elements, children in document order. Procedure steps are
-  // never walked here: their graph and run state come from nn-core `procedureGraph` /
-  // `foldRun`, computed at export time (`model.procedureGraphs`, render-procedure-stepper.js).
-  function buildTree(elements) {
-    var nodes = {}
-    var roots = []
-    var rawList = Array.isArray(elements) ? elements : []
-    rawList.forEach(function (el, idx) {
-      if (!el || !el.id) return
-      nodes[el.id] = {
-        el: el,
-        docOrder: idx,
-        fields: isObject(el.fields) ? el.fields : {},
-        relations: Array.isArray(el.relations) ? el.relations : [],
-        children: [],
-        parentId: null,
-      }
-    })
-    Object.keys(nodes).forEach(function (id) {
-      var node = nodes[id]
-      var parentId = resolveParentId(node, nodes)
-      node.parentId = parentId
-      if (parentId && nodes[parentId]) nodes[parentId].children.push(node)
-    })
-    Object.keys(nodes).forEach(function (id) {
-      var node = nodes[id]
-      if (!node.parentId || !nodes[node.parentId]) roots.push(node)
-    })
-    roots.sort(function (a, b) {
-      return a.docOrder - b.docOrder
-    })
-    roots.forEach(function (root) {
-      root.children.sort(function (a, b) {
-        return a.docOrder - b.docOrder
-      })
-    })
-    return { nodes: nodes, roots: roots }
-  }
-
-  function chainOf(root) {
-    if (!root) return []
-    return [root].concat(root.children || [])
-  }
-
   // ---- Charts (shared console capability) ----
   // The runtime renders charts from pure-data series only: `compileChartSeries`
   // maps nn-model.series{chartId:number[]} into chart-ready xs/ys arrays and
