@@ -78,6 +78,31 @@ slug:: draft-doc
 verify:: file:draft.md
 `
 
+const SPINE = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-8-0"
+  url: "https://example.invalid/procedures/spec_NN.md"
+knowledge_version: "V_1-0-0"
+title: "Spine"
+---
+
+# NN Procedure
+
+## NN Procedure: Spine
+
+### NN Step: Later
+slug:: later
+step_type:: task
+executor:: agent
+
+### NN Step: First
+slug:: first
+step_type:: task
+executor:: agent
+next:: @later
+`
+
 const graphOf = (text) => core.procedureGraph(core.parseKnowledge(text))
 
 /** Payload elements of the review model, as the exporter flattens them (modelFile + slug). */
@@ -303,7 +328,8 @@ describe('procedure stepper', () => {
     assert.match(row.textContent, /Open/)
     // The current step is the run bar's job; the panel keeps the reference facts.
     const bar = container.querySelector('.proc-runbar').textContent
-    assert.match(bar, /Current step: Publish/)
+    assert.match(bar, /Step 3 of 4 · Publish/)
+    assert.match(bar, /2 done · 1 in progress · 0 remaining/)
     const state = container.querySelector('.proc-run-state').textContent
     assert.match(state, /Path: Draft → Review → Publish/)
     const statusOf = (s) =>
@@ -332,6 +358,41 @@ describe('procedure stepper', () => {
     // The model is the state, so the view draws no event log: the run's history is its change
     // log, read from the change files, never rendered as a list of events.
     assert.equal(container.querySelector('.proc-run-events'), null, 'no event log')
+  })
+
+  it('lists the timeline in spine order and says step X of Y with done, current and remaining counts', (context) => {
+    const p = payload({
+      text: SPINE,
+      runs: [
+        (g) =>
+          runOf('r1', g, [
+            { kind: 'started', actor: 'ana' },
+            { kind: 'step_started', step: 'first', attempt: 1 },
+          ]),
+      ],
+    })
+    mountOnRun(p, context)
+    const bar = container.querySelector('.proc-runbar').textContent
+    assert.match(bar, /Step 1 of 2 · First/)
+    assert.match(bar, /0 done · 1 in progress · 1 remaining/)
+    const rows = [...container.querySelectorAll('.proc-stepper > .doc-step')]
+    assert.deepEqual(
+      rows.map((r) => r.getAttribute('data-step')),
+      ['first', 'later'],
+      'the timeline follows the spine, not document order',
+    )
+    assert.deepEqual(
+      rows.map((r) => r.querySelector('.proc-timeline-number').textContent),
+      ['01', '02'],
+    )
+    assert.deepEqual(
+      rows.map((r) => r.querySelector('.proc-step-toggle .badge').textContent),
+      ['current', 'pending'],
+    )
+    assert.match(
+      container.querySelector('.proc-flow-progress').textContent,
+      /0 done · 1 in progress · 1 remaining/,
+    )
   })
 
   it('shows the drift of a run pinned to another definition revision', (context) => {
