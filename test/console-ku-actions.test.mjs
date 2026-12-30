@@ -34,7 +34,7 @@ function boot() {
 describe('delegated Ku actions', () => {
   it('renders a live edit control with no mode to enter', () => {
     const { document } = boot()
-    const edit = document.querySelector('[data-ku-action="edit"]')
+    const edit = document.querySelector('#nn-tab-navigator [data-ku-action="edit"]')
     assert.ok(edit, 'edit control is emitted')
     assert.equal(
       document.documentElement.getAttribute('data-nn-review'),
@@ -51,7 +51,7 @@ describe('delegated Ku actions', () => {
   it('opens the shared edit modal through one delegated listener when review is on', () => {
     const { document } = boot()
     /* no review mode: edits are live */
-    const edit = document.querySelector('[data-ku-action="edit"]')
+    const edit = document.querySelector('#nn-tab-navigator [data-ku-action="edit"]')
     edit.click()
     assert.ok(document.querySelector('[data-nn-component="edit-modal"]'), 'modal opened')
   })

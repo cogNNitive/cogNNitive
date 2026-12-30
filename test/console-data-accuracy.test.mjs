@@ -123,15 +123,15 @@ describe('Overview counts', () => {
     assert.deepEqual(named, ['Risk'])
   })
 
-  it('counts a concept declared by two bluepriNNts once', () => {
+  it('lists a concept declared by two bluepriNNts once', () => {
     const { document } = boot()
-    assert.equal(kpi(document, 'Concepts').value, '4')
+    assert.equal(document.querySelectorAll('#nn-tab-metamodel .nn-schema-concept').length, 4)
   })
 
   it('counts only instance documents as instances and names the derived ones apart', () => {
     const { document } = boot()
     assert.deepEqual(kpi(document, 'Instances'), { value: '1', sub: 'Procedure Run 1' })
-    assert.equal(kpi(document, 'Models').sub, 'structural documents · 1 derived document')
+    assert.equal(kpi(document, 'Models').sub, '1 derived document aside')
     assert.equal(document.querySelectorAll('#nn-tab-domain .nn-summary-instance-row').length, 1)
     assert.match(
       document.querySelector('#nn-tab-domain .nn-summary-instances').previousSibling.textContent,
@@ -222,10 +222,10 @@ describe('Mini cards', () => {
   })
 })
 
-describe('Users view', () => {
+describe('A domaiNN without users', () => {
   it('names the users document with two capital Ns', () => {
     const { document } = boot('http://localhost/#users')
-    const panel = document.querySelector('#nn-tab-users')
+    const panel = document.querySelector('#nn-tab-navigator')
     assert.match(panel.textContent, /kNNowledge\/users_NN\.md/)
     assert.doesNotMatch(panel.textContent, /kNNNowledge/)
   })

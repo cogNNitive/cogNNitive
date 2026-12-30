@@ -368,7 +368,7 @@
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'map', 'users', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel']
 
   var TAB_ICONS = {
     chart: 'bar-chart-2',

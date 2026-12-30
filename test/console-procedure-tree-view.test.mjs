@@ -632,6 +632,17 @@ Write the idea.`
     )
   })
 
+  it('opens the sub-tab the address names, on mount and when the address changes', () => {
+    dom.reconfigure({ url: 'https://console.invalid/#procedure&tab=pending' })
+    mountView(payload({ runs: [AT_REVIEW] }))
+    const selected = () =>
+      container.querySelector('[data-proc-tab][aria-selected="true"]').getAttribute('data-proc-tab')
+    assert.equal(selected(), 'pending')
+    dom.reconfigure({ url: 'https://console.invalid/#procedure&tab=runs' })
+    dom.window.dispatchEvent(new dom.window.Event('nn:hashchange'))
+    assert.equal(selected(), 'runs')
+  })
+
   it('opens Pending tab when a turn waits on the user, jumps straight to the Execution sheet, and answers a decision', () => {
     mountView(payload({ runs: [AT_REVIEW] }))
     // No floating Your Turn banner over Definition

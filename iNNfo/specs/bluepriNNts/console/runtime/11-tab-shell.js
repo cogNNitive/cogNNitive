@@ -163,9 +163,8 @@
     })
   }
 
-  // Translates the iNNfo vocabulary for a newcomer. It lives in the Versions tab,
-  // beside the upgrade contract: both explain the domain in one place, and the
-  // header's info popover stays focused on the copy that produced this file.
+  // Translates the iNNfo vocabulary for a newcomer. It lives in the About
+  // dialog, beside the upgrade contract: both explain the domaiNN in one place.
   var VOCABULARY_LEGEND = [
     ['bluepriNNt', 'the template a model follows'],
     ['concept', 'a type of card'],
@@ -175,7 +174,7 @@
 
   // The upgrade contract, in one line. Someone looking at a domain is wondering
   // whether their work survives an upgrade; the answer is short enough to sit
-  // under the version it applies to in the Versions tab, and the full page is
+  // under the version it applies to in the About dialog, and the full page is
   // one link away.
   var UPGRADE_CONTRACT_URL =
     'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'

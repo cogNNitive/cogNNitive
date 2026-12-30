@@ -216,11 +216,8 @@ describe('Domain tab', () => {
     assert.deepEqual(kpis(document), {
       Models: '2',
       Instances: '0',
-      Concepts: '3',
       Elements: '4',
       Sources: '4',
-      'Pending changes': '2',
-      'Fields filled': '38%',
     })
   })
 
@@ -246,16 +243,18 @@ describe('Domain tab', () => {
       (li) => li.textContent,
     )
     assert.deepEqual(items, [
+      '2 changes are waiting for review.',
       'Risk has no elements yet.',
       'Deal: only 25% of its fields are filled.',
-      '2 changes are waiting for review.',
     ])
   })
 
   it('names every empty concept in one hint', () => {
     const schema = { ...SCHEMA, concepts: [...SCHEMA.concepts, { name: 'Lead' }, { name: 'Task' }] }
     const { document } = bootConsole({ model: MODEL, schema })
-    const first = document.querySelector('#nn-tab-domain .nn-summary-attention li')
+    const first = [...document.querySelectorAll('#nn-tab-domain .nn-summary-attention li')].find(
+      (li) => /no elements yet/.test(li.textContent),
+    )
     assert.equal(first.textContent, 'Risk, Lead and Task have no elements yet.')
     assert.deepEqual(
       [...first.querySelectorAll('[data-concept]')].map((a) => a.dataset.concept),
@@ -317,7 +316,7 @@ describe('Domain tab', () => {
     assert.equal(document.getElementById('nn-search').value, 'model:pipeline')
   })
 
-  it('explains the vocabulary in the Versions tab, not in the header popover', () => {
+  it('explains the vocabulary in the About dialog', () => {
     const model = {
       ...MODEL,
       meta: {
@@ -334,20 +333,16 @@ describe('Domain tab', () => {
           '<header class="nn-navbar"><div class="nn-brand"><h1 id="nn-domain-title"></h1><div id="nn-navbar-extra"></div></div></header>',
         ),
     })
+    document.querySelector('.nn-navbar-info-btn').click()
     const legends = document.querySelectorAll('.nn-vocab-legend')
     assert.equal(legends.length, 1)
-    assert.ok(legends[0].closest('#nn-tab-versions'), 'legend lives in the Versions tab')
-    assert.equal(
-      document.querySelector('.nn-navbar-info-popover .nn-vocab-legend'),
-      null,
-      'the glossary left the header popover',
-    )
+    assert.ok(legends[0].closest('#nn-about-dialog'), 'legend lives in the About dialog')
     const text = legends[0].textContent
     for (const term of ['bluepriNNt', 'concept', 'element', 'field'])
       assert.ok(text.includes(term), term)
   })
 
-  it('states the upgrade contract once, in the Versions tab, one line and a link', () => {
+  it('states the upgrade contract once, in the About dialog, one line and a link', () => {
     const model = {
       ...MODEL,
       meta: {
@@ -364,10 +359,10 @@ describe('Domain tab', () => {
           '<header class="nn-navbar"><div class="nn-brand"><h1 id="nn-domain-title"></h1><div id="nn-navbar-extra"></div></div></header>',
         ),
     })
+    document.querySelector('.nn-navbar-info-btn').click()
     const notes = document.querySelectorAll('.nn-contract-note')
-    assert.equal(notes.length, 1, 'the contract note appears once, in the Versions tab')
-    assert.ok(notes[0].closest('#nn-tab-versions'), 'the note lives in the Versions tab')
-    assert.equal(document.querySelector('.nn-navbar-info-popover .nn-contract-note'), null)
+    assert.equal(notes.length, 1, 'the contract note appears once, in the About dialog')
+    assert.ok(notes[0].closest('#nn-about-dialog'), 'the note lives in the About dialog')
     const text = notes[0].textContent
     assert.ok(/files are yours/i.test(text), 'names the data guarantee')
     assert.ok(/warn/i.test(text), 'says an upgrade warns, never rewrites silently')
@@ -471,7 +466,7 @@ describe('Domain tab', () => {
     assert.equal(active(searched.document), 'navigator')
   })
 
-  it('holds Schema and Map as its sub-tabs instead of top-level tabs', () => {
+  it('holds Alerts and Schema as its sub-tabs instead of top-level tabs', () => {
     const { document } = boot()
     const top = [...document.querySelectorAll('#nn-view-tabs .nn-tab')].map((b) => b.dataset.tab)
     assert.ok(top.includes('domain') && top.includes('navigator'), top.join(','))
@@ -484,11 +479,11 @@ describe('Domain tab', () => {
     const sub = [...subnav.querySelectorAll('.nn-tab')]
     assert.deepEqual(
       sub.map((b) => b.dataset.tab),
-      ['domain', 'alerts', 'metamodel', 'map', 'users'],
+      ['domain', 'alerts', 'metamodel'],
     )
     assert.deepEqual(
       sub.map((b) => b.textContent),
-      ['Overview', 'Alerts', 'Schema', 'Map', 'Users'],
+      ['Overview', 'Alerts', 'Schema'],
     )
   })
 
@@ -510,8 +505,12 @@ describe('Domain tab', () => {
   })
 
   it('opens a sub-tab from its hash route, with Domain lit', () => {
-    const { document } = bootConsole({ model: MODEL, schema: SCHEMA, url: 'http://localhost/#map' })
-    assert.ok(document.getElementById('nn-tab-map').classList.contains('active'))
+    const { document } = bootConsole({
+      model: MODEL,
+      schema: SCHEMA,
+      url: 'http://localhost/#metamodel',
+    })
+    assert.ok(document.getElementById('nn-tab-metamodel').classList.contains('active'))
     assert.ok(
       document
         .querySelector('#nn-view-tabs .nn-tab[data-tab="domain"]')
@@ -691,7 +690,11 @@ describe('Domain tab', () => {
     // Shelf instance row
     const seriesRow = seriesGroup.querySelector('.nn-summary-instance-row[data-model="shelf-1"]')
     assert.ok(seriesRow, 'shelf-1 row exists')
-    assert.equal(seriesRow.querySelector('.nn-summary-instance-id').textContent, 'shelf-1')
+    assert.equal(
+      seriesRow.querySelector('.nn-summary-instance-id-col [data-nn-component="ku-unit"]').dataset
+        .kuAddress,
+      'shelf-1',
+    )
     assert.equal(seriesRow.querySelector('.nn-summary-instance-elements').textContent, '1 element')
     assert.equal(seriesRow.querySelector('.nn-status-badge').textContent, 'published')
     assert.equal(
@@ -717,7 +720,11 @@ describe('Domain tab', () => {
       '.nn-summary-instance-row[data-model="shelf-1/ep-1"]',
     )
     assert.ok(ep1Row, 'ep1 row exists')
-    assert.equal(ep1Row.querySelector('.nn-summary-instance-id').textContent, 'shelf-1/ep-1')
+    assert.equal(
+      ep1Row.querySelector('.nn-summary-instance-id-col [data-nn-component="ku-unit"]').dataset
+        .kuAddress,
+      'shelf-1/ep-1',
+    )
     assert.equal(ep1Row.querySelector('.nn-status-badge').textContent, 'delivered')
 
     const ep2Row = nestedVideoGroup.querySelector(
@@ -835,10 +842,9 @@ describe('Domain tab', () => {
     assert.equal(warnGroup.querySelector('.nn-summary-group-count').textContent, '1 instance')
     const row = warnGroup.querySelector('.nn-summary-instance-row[data-model="lost-ep"]')
     assert.ok(row, 'lost-ep row is in unplaced group')
-    assert.ok(
-      row.querySelector('.nn-summary-instance-warning-badge'),
-      'row carries placement mismatch badge',
-    )
+    const warning = row.querySelector('.nn-summary-warning-link')
+    assert.equal(warning.textContent, 'PLACEMENT_MISMATCH', 'row names the placement mismatch')
+    assert.equal(warning.getAttribute('href'), '#alerts')
   })
 
   it('handles edge case 3: compact model holding distributed elements renders warning (#947)', () => {
@@ -980,106 +986,125 @@ describe('Domain tab', () => {
   })
 })
 
-describe('Domain tab: blueprint procedures', () => {
-  it('lists the blueprint procedures on the first page the console opens', () => {
-    const schemaWithProcedures = {
+describe('Domain tab: procedures', () => {
+  const schema = {
+    ...SCHEMA,
+    procedures: [
+      { id: 'usage', name: 'Usage', path: 'procedures/usage_procedures_NN.md' },
+      { id: 'score', name: 'Score', path: 'procedures/score_procedures_NN.md' },
+    ],
+  }
+
+  it('links to the Procedures view with the count, once', () => {
+    const registry = nnConsole.createViewRegistry()
+    registry.register({
+      id: 'procedure',
+      title: 'Procedure',
+      icon: 'list',
+      order: 20,
+      kind: 'readonly',
+      mount() {},
+    })
+    const { document } = bootConsole({ model: MODEL, schema, registry })
+    const link = document.querySelector('#nn-tab-domain .nn-summary-procedures a')
+    assert.equal(link.textContent, '2 procedures available')
+    assert.equal(link.getAttribute('href'), '#procedure')
+  })
+
+  it('counts a shipped procedure that has a graph once, as the Procedures view does', () => {
+    const registry = nnConsole.createViewRegistry()
+    registry.register({
+      id: 'procedure',
+      title: 'Procedure',
+      icon: 'list',
+      order: 20,
+      kind: 'readonly',
+      mount() {},
+    })
+    const model = {
+      ...MODEL,
+      procedureGraphs: [{ file: 'bluepriNNt:innovation/procedures/usage_procedures_NN.md' }],
+    }
+    const shipped = {
       ...SCHEMA,
       procedures: [
         {
           id: 'usage',
-          name: 'Using the Innovation Blueprint',
+          name: 'Usage',
+          source: 'bluepriNNt:innovation',
           path: 'procedures/usage_procedures_NN.md',
-          source: 'bluepriNNt:innovation',
-          status: 'selected',
-        },
-        {
-          id: 'score-innovation-pipeline',
-          name: 'Score Innovation Pipeline',
-          path: 'procedures/score_innovation_pipeline_procedures_NN.md',
-          source: 'bluepriNNt:innovation',
-          status: 'selected',
         },
       ],
     }
-    const { document } = bootConsole({ model: MODEL, schema: schemaWithProcedures })
-    const domain = document.querySelector('#nn-tab-domain')
-    assert.ok(domain, 'domain tab is rendered')
-    assert.match(domain.textContent, /Blueprint procedures/)
-    assert.match(domain.textContent, /Using the Innovation Blueprint/)
-    assert.match(domain.textContent, /Score Innovation Pipeline/)
+    const { document } = bootConsole({ model, schema: shipped, registry })
+    assert.equal(
+      document.querySelector('#nn-tab-domain .nn-summary-procedures').textContent,
+      '1 procedure available',
+    )
   })
 
-  it('does not show the blueprint procedures block when the schema carries none', () => {
-    const { document } = bootConsole({ model: MODEL, schema: SCHEMA })
-    const domain = document.querySelector('#nn-tab-domain')
-    assert.doesNotMatch(domain.textContent, /Blueprint procedures/)
+  it('offers no link when the console has no Procedures view', () => {
+    const { document } = bootConsole({ model: MODEL, schema })
+    assert.equal(document.querySelector('#nn-tab-domain .nn-summary-procedures'), null)
   })
 })
 
-describe('Users sub-tab', () => {
+describe('Users in the Navigator', () => {
   const USER_MODEL = {
     meta: {
       title: 'Users Lab',
-      domain: { title: 'Users Lab', models: [{ id: 'users', title: 'Users' }] },
       modelId: 'users',
       models: [{ id: 'users', title: 'Users', blueprint: 'users' }],
     },
     elements: [
-      {
-        id: 'users@lucas',
-        slug: 'lucas',
-        concept: 'User',
-        name: 'Lucas Cervera',
-        modelId: 'users',
-        blueprint: 'users',
-        fields: { role: 'admin', steward_of: ['blueprint:innovation'] },
-      },
-      {
-        id: 'users@ana',
-        slug: 'ana',
-        concept: 'User',
-        name: 'Ana Ruiz',
-        modelId: 'users',
-        blueprint: 'users',
-        fields: { role: 'member' },
-      },
+      { id: 'users@lucas', concept: 'User', name: 'Lucas Cervera', modelId: 'users', fields: {} },
+      { id: 'users@ana', concept: 'User', name: 'Ana Ruiz', modelId: 'users', fields: {} },
     ],
   }
-  const USER_SCHEMA = { concepts: [{ name: 'User' }] }
-
-  it('places the Users sub-tab right before Versions', () => {
-    const { document } = boot()
-    const sub = [...document.querySelectorAll('#nn-domain-subtabs .nn-tab')].map(
-      (b) => b.dataset.tab,
-    )
-    const iUsers = sub.indexOf('users')
-    assert.ok(iUsers >= 0, sub.join(','))
-    const next = sub.slice(iUsers + 1)
-    // Users sits to the right of the other domain sub-tabs, before Versions when present.
-    if (sub.includes('versions')) assert.equal(next[0], 'versions', sub.join(','))
-  })
+  const url = 'http://localhost/#users'
 
   it('explains how to create users and shows the AI prompt when there are none', () => {
-    const { document } = boot()
-    const host = document.getElementById('nn-tab-users')
+    const { document } = bootConsole({ model: MODEL, schema: SCHEMA, url })
+    const host = document.getElementById('nn-tab-navigator')
     assert.match(host.textContent, /No users yet/)
-    assert.match(host.textContent, /users bluepriNNt/)
-    const pre = host.querySelector('[data-nn="users-prompt"]')
-    assert.ok(pre, 'the AI prompt is offered')
-    assert.match(pre.textContent, /users bluepriNNt/)
+    assert.match(host.querySelector('[data-nn="users-prompt"]').textContent, /users bluepriNNt/)
   })
 
-  it('lists the domaiNN users as element sheets with role and curated area', () => {
-    const { document } = bootConsole({ model: USER_MODEL, schema: USER_SCHEMA })
-    const host = document.getElementById('nn-tab-users')
-    const cards = [...host.querySelectorAll('.nn-card[data-nn-user]')]
-    assert.equal(cards.length, 2)
-    const lucas = host.querySelector('.nn-card[data-nn-user="lucas"]')
-    assert.equal(lucas.getAttribute('data-nn-component'), 'element-card')
-    assert.match(lucas.textContent, /Lucas Cervera/)
-    assert.match(lucas.textContent, /admin/)
-    assert.match(lucas.textContent, /blueprint:innovation/)
-    assert.match(host.querySelector('.nn-card[data-nn-user="ana"]').textContent, /Ana Ruiz/)
-    assert.match(host.textContent, /2 users in this domaiNN/)
+  it('lists the users of the domaiNN, with no guidance', () => {
+    const { document } = bootConsole({
+      model: USER_MODEL,
+      schema: { concepts: [{ name: 'User' }] },
+      url,
+    })
+    const host = document.getElementById('nn-tab-navigator')
+    assert.equal(document.getElementById('nn-search').value, 'concept:User')
+    assert.match(host.textContent, /Lucas Cervera/)
+    assert.match(host.textContent, /Ana Ruiz/)
+    assert.equal(host.querySelector('.nn-users-empty'), null)
+  })
+})
+
+describe('Domain tab: what waits', () => {
+  const links = (document) =>
+    [...document.querySelectorAll('#nn-tab-domain .nn-summary-attention a')].map((a) =>
+      a.getAttribute('href'),
+    )
+
+  it('links open alerts to Alerts', () => {
+    const model = {
+      ...MODEL,
+      meta: { ...MODEL.meta, preflight: { items: [{ status: 'invalid', name: 'model' }] } },
+    }
+    const { document } = bootConsole({ model, schema: SCHEMA })
+    assert.ok(links(document).includes('#alerts'))
+  })
+
+  it('makes a count clickable when the console has the list it counts', () => {
+    const { document } = boot()
+    const card = [...document.querySelectorAll('#nn-tab-domain .nn-stat-card')].find(
+      (c) => c.querySelector('.nn-stat-label').textContent === 'Elements',
+    )
+    assert.equal(card.tagName, 'A')
+    assert.equal(card.getAttribute('href'), '#navigator&q=scope%3Acontent')
   })
 })

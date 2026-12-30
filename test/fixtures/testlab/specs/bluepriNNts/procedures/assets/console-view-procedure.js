@@ -179,7 +179,13 @@ registerView({
         : { key: '', dir: 'asc' }
     var shellVisibleIds = null
     var isRendering = false
-    var activeTab = 'definition'
+    var win = container.ownerDocument.defaultView
+    // `#procedure&tab=pending` names the sub-tab to open.
+    function namedTab() {
+      var named = /[&?]tab=(definition|runs|pending)\b/.exec(String((win && win.location.hash) || ''))
+      return named ? named[1] : ''
+    }
+    var activeTab = namedTab() || 'definition'
     var defTreeSearch = ''
     var inlineDetail = null
     var execSearch = ''
@@ -1294,6 +1300,15 @@ registerView({
 
     render()
 
+    function onAddress() {
+      var named = namedTab()
+      if (!named || (named === activeTab && !inlineDetail)) return
+      activeTab = named
+      inlineDetail = null
+      render()
+    }
+    if (win) win.addEventListener('nn:hashchange', onAddress)
+
     var unsubscribe = null
     if (store && typeof store.onChange === 'function') {
       try {
@@ -1314,6 +1329,7 @@ registerView({
       procedures: entries.length + bpCount,
       unmount: function () {
         if (typeof unsubscribe === 'function') unsubscribe()
+        if (win) win.removeEventListener('nn:hashchange', onAddress)
         container.innerHTML = ''
       },
     }

@@ -256,12 +256,15 @@ describe('Console type-aware rendering + field detail + incoming + metamodel', (
     assert.ok(tab, 'metamodel tab exists')
     const panel = document.getElementById('nn-tab-metamodel')
     assert.ok(panel, 'metamodel panel exists')
-    const concepts = [...panel.querySelectorAll('.nn-schema-concept')].map((li) => li.textContent)
+    const concepts = [...panel.querySelectorAll('.nn-schema-concept')]
     assert.equal(concepts.length, 2)
-    // Both relations since 35d4300b: matrix Duty (Fleet→Ghost) + implicit element
-    // relation haunts (Ghost→Fleet).
-    assert.match(panel.textContent, /Matrix with Ghost \(Duty\)/)
-    assert.match(panel.textContent, /Points to Fleet \(haunts\)/)
+    // Both relations: matrix Duty (Fleet, Ghost) and the element reference haunts
+    // (Ghost to Fleet).
+    const detail = () => panel.querySelector('.nn-schema-detail').textContent
+    assert.match(detail(), /Matrices \(1\)Duty/)
+    assert.match(detail(), /← haunts/)
+    concepts[1].click()
+    assert.match(detail(), /→ haunts/)
   })
 
   it('applies distinct concept slot colors to card borders and concept badges even without explicit schema colors', () => {

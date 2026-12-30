@@ -964,6 +964,13 @@
         // A pure model-scope filter still browses the grouped model list (filtered below);
         // any text/unit query shows the matching units at the root like every other filter.
         var onlyScopeFilter = queryIsScopeOnly(current.q)
+        var asksForUsers = parseFilterQuery(current.q || '').operators.some(function (op) {
+          return op.key === 'concept' && String(op.val).toLowerCase() === 'user'
+        })
+        if (asksForUsers && !usersOf(elements).length) {
+          bodyHost.appendChild(usersGuidance())
+          return
+        }
         if (current.q && !onlyScopeFilter) {
           var scopedRootElements = elements
           var matchedRoot = filteredList(scopedRootElements)
@@ -1459,6 +1466,8 @@
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isStructuralModel(chosen)), cardHead.firstChild)
       bodyHost.appendChild(card)
+      var connections = connectionsSection(doc, String(item.id), elements, schema)
+      if (connections) bodyHost.appendChild(connections)
 
       if (item.concept === 'Artifact' && current.run) {
         var recorded = runRecordedForArtifact({ model: model }, item, current.run)

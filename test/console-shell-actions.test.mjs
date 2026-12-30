@@ -17,149 +17,33 @@ describe('console shell actions', () => {
   })
 
   describe('TopBarActions', () => {
-    const ICON =
-      '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M0 0h24v24H0z"/></svg>'
-    const MENU = [
-      {
-        key: 'send',
-        label: 'Copy changes',
-        icon: ICON,
-        help: 'Write this console as the one file the agent imports.',
-        disabled: false,
-      },
-      {
-        key: 'copy-agent-prompt',
-        label: 'Copy prompt',
-        icon: ICON,
-        help: 'Fallback when the file cannot be attached.',
-      },
-      { key: 'review', label: 'Review what you copy · 2', icon: ICON, help: 'Read-only list.' },
-    ]
+    const triggerOf = (group) => group.querySelector('[data-nn="export-menu"]')
 
-    it('is ONE control: the header carries no second button', () => {
+    it('is ONE control that states what is pending and opens a dialog', () => {
+      let opened = 0
       const group = UI.TopBarActions(
-        { draftsCount: 2, sendLabel: 'Copy 2 changes', menuItems: MENU },
-        { doc, onSelect: () => {} },
+        { draftsCount: 2, sendLabel: 'Copy 2 changes' },
+        { doc, onOpen: () => opened++ },
       )
-      const inline = group.querySelector('.nn-navbar-actions-inner')
-      assert.ok(inline, 'the inline row exists')
-      assert.equal(inline.querySelectorAll('.nn-navbar-action-btn').length, 1, 'one control only')
-      assert.equal(group.querySelector('.nn-navbar-actions-toggle'), null, 'no second trigger')
-      assert.equal(group.querySelectorAll('[data-nn="export-menu"]').length, 1)
-
-      const trigger = group.querySelector('[data-nn="export-menu"]')
-      assert.match(trigger.textContent, /Copy 2 changes/, 'the label states what is pending')
-      assert.equal(trigger.getAttribute('aria-haspopup'), 'menu')
-      assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'it starts closed')
-    })
-
-    it('keeps the three ways back in the menu, each with its own explanation', () => {
-      const group = UI.TopBarActions(
-        { draftsCount: 2, menuItems: MENU },
-        { doc, onSelect: () => {} },
-      )
-      const menu = group.querySelector('.nn-navbar-actions-menu')
-      assert.ok(menu, 'the menu exists')
-      assert.equal(menu.getAttribute('role'), 'menu')
-      assert.equal(menu.getAttribute('data-open'), 'false', 'the menu starts closed')
-      assert.deepEqual(
-        Array.from(menu.querySelectorAll('[role="menuitem"]')).map((b) =>
-          b.getAttribute('data-nn-menu'),
-        ),
-        ['send', 'copy-agent-prompt', 'review'],
-        'send, then the prompt fallback, then the read-only review',
-      )
-      for (const item of menu.querySelectorAll('[data-nn-menu]')) {
-        assert.ok(item.querySelector('[data-nn-menu-label]'), 'every item names itself')
-        assert.ok(item.querySelector('[data-nn-menu-help]'), 'every item says what it produces')
-        assert.ok(item.querySelector('[data-nn-menu-icon] svg'), 'every item carries its icon')
-      }
-    })
-
-    it('opens and closes the menu from the one control', () => {
-      const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
-      const trigger = group.querySelector('[data-nn="export-menu"]')
-      const menu = group.querySelector('.nn-navbar-actions-menu')
-      trigger.click()
-      assert.equal(trigger.getAttribute('aria-expanded'), 'true')
-      assert.equal(menu.getAttribute('data-open'), 'true')
-      trigger.click()
+      assert.equal(group.querySelectorAll('button').length, 1, 'one control only')
+      const trigger = triggerOf(group)
+      assert.equal(trigger.querySelector('[data-nn="send-label"]').textContent, 'Copy 2 changes')
+      assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog')
       assert.equal(trigger.getAttribute('aria-expanded'), 'false')
-      assert.equal(menu.getAttribute('data-open'), 'false')
-    })
-
-    it('closes on Escape and on a click outside', () => {
-      const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
-      doc.body.appendChild(group)
-      const trigger = group.querySelector('[data-nn="export-menu"]')
-      const menu = group.querySelector('.nn-navbar-actions-menu')
       trigger.click()
-      trigger.dispatchEvent(
-        new doc.defaultView.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      )
-      assert.equal(menu.getAttribute('data-open'), 'false', 'Escape closes it')
-      trigger.click()
-      assert.equal(menu.getAttribute('data-open'), 'true')
-      doc.body.dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }))
-      assert.equal(menu.getAttribute('data-open'), 'false', 'a click outside closes it')
-    })
-
-    it('reports the chosen key and closes the menu', () => {
-      const calls = []
-      const group = UI.TopBarActions(
-        { draftsCount: 1, menuItems: MENU },
-        { doc, onSelect: (key) => calls.push(key) },
-      )
-      group.querySelector('[data-nn="export-menu"]').click()
-      group.querySelector('[data-nn-menu="review"]').click()
-      assert.deepEqual(calls, ['review'], 'the menu item reports its key')
-      assert.equal(
-        group.querySelector('.nn-navbar-actions-menu').getAttribute('data-open'),
-        'false',
-        'using an item closes the menu',
-      )
-    })
-
-    it('does not run a disabled item', () => {
-      const calls = []
-      const group = UI.TopBarActions(
-        {
-          draftsCount: 0,
-          menuItems: [
-            { key: 'send', label: 'Copy changes', help: 'Nothing is pending.', disabled: true },
-          ],
-        },
-        { doc, onSelect: (key) => calls.push(key) },
-      )
-      group.querySelector('[data-nn-menu="send"]').click()
-      assert.deepEqual(calls, [], 'a disabled item is inert')
-    })
-
-    it('reveals nothing on hover: the menu is the only detail surface', () => {
-      const group = UI.TopBarActions(
-        { draftsCount: 2, sendLabel: 'Copy 1 change + 1 action', menuItems: MENU },
-        { doc },
-      )
-      const trigger = group.querySelector('[data-nn="export-menu"]')
-      assert.equal(group.querySelector('[data-nn="send-preview"]'), null, 'no hover panel exists')
-      trigger.dispatchEvent(new doc.defaultView.Event('mouseenter'))
-      assert.equal(
-        group.querySelector('[role="tooltip"]'),
-        null,
-        'nothing is announced as a tooltip',
-      )
-      assert.equal(
-        group.querySelector('.nn-navbar-actions-menu').getAttribute('data-open'),
-        'false',
-        'hovering does not open the menu either',
-      )
+      assert.equal(opened, 1)
+      assert.equal(trigger.getAttribute('aria-expanded'), 'true')
     })
 
     it('still opens with nothing pending, so the review list stays reachable', () => {
-      const group = UI.TopBarActions({ draftsCount: 0, menuItems: MENU }, { doc })
-      const trigger = group.querySelector('[data-nn="export-menu"]')
-      assert.equal(trigger.disabled, false, 'the control is not disabled by an empty pending set')
+      let opened = 0
+      const trigger = triggerOf(
+        UI.TopBarActions({ draftsCount: 0 }, { doc, onOpen: () => opened++ }),
+      )
+      assert.equal(trigger.disabled, false)
       assert.match(trigger.textContent, /Nothing to copy/)
+      trigger.click()
+      assert.equal(opened, 1)
     })
   })
 

@@ -770,7 +770,7 @@ describe('Console Review Workflow & Feedback Roundtrip Contract', () => {
       assert.ok(alertsTab, 'Alerts is available as a Domain sub-tab')
       alertsTab.click()
       const alertPanel = document.querySelector('#nn-tab-alerts')
-      assert.ok(alertPanel.textContent.includes('Lineage warnings'))
+      assert.ok(alertPanel.textContent.includes('2 lineage warnings'))
       const btn = alertPanel.querySelector('[data-nn-action="accept-warnings"]')
       assert.ok(btn, 'Accept warnings button rendered in the Alerts lineage section')
       btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))

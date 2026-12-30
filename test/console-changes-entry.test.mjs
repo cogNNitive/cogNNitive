@@ -138,12 +138,12 @@ describe('one click sends one file that carries both kinds of pending work', () 
     })
     res.state.refreshUi()
 
-    // The label names both kinds, so the open menu cannot be mistaken for one of them.
+    // The label names both kinds, so it cannot be mistaken for one of them.
     const trigger = menuButton(document)
     assert.match(trigger.textContent, /Copy 1 change \+ 1 action/)
 
-    // The header holds exactly ONE control besides `+ New element`.
-    const inline = document.querySelector('#nn-navbar-actions .nn-navbar-actions-inner')
+    // The header holds exactly ONE hand-back control.
+    const inline = document.querySelector('#nn-navbar-actions [data-nn-component="navbar-actions"]')
     assert.deepEqual(
       [...inline.children].map((node) => node.getAttribute('data-nn')),
       ['export-menu'],

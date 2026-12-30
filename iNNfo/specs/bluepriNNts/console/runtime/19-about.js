@@ -1,4 +1,4 @@
-  // ---- Versions tab: which bluepriNNts, whether they are current, what is installed ----
+  // ---- Versions: which bluepriNNts, whether they are current, what is installed ----
 
   var VERSION_STATUS = {
     current: ['Up to date', 'ok'],
@@ -60,11 +60,7 @@
   }
 
 
-  // ---- Users tab: who curates this domaiNN and how to add them ---------------------
-  // Users are ordinary kNNowledge elements of the core `users` bluepriNNt (concept
-  // `User`: slug = username, name = display name, role, avatar, steward_of). An empty
-  // tab explains the model and hands over a prompt to paste into the AI, because the
-  // console does not create users by itself.
+  // How a domaiNN without users gets them: the console does not create users by itself.
   var USERS_ADD_PROMPT =
     'Create the users of this domaiNN as a kNNowledge document of the users bluepriNNt ' +
     '(one User element per person, slug = username). For each user set role ' +
@@ -73,87 +69,113 @@
     'PNG, JPEG, GIF or WebP image of at most 48 KB. Use the nn-innfo skill and the ' +
     'users blueprint spec; do not edit the console or the tokens by hand.'
 
-  function renderUsersView(doc, meta, model, elements, options) {
-    var host = doc.getElementById('nn-tab-users')
-    if (!host) return
-    host.innerHTML = ''
-    var root = el('div', 'nn-users-view')
-    var users = usersOf(Array.isArray(elements) ? elements : [])
-    if (!users.length) {
-      var empty = el('section', 'nn-users-empty')
-      empty.appendChild(el('h3', null, 'No users yet'))
-      empty.appendChild(
-        el(
-          'p',
-          'nn-users-hint',
-          'A domaiNN declares its users as ordinary kNNowledge: one User element per person in a ' +
-            'document of the core users bluepriNNt. The console uses them for the reviewer identity, ' +
-            'attribution on changes and runs, avatars, stewardship and the My content filter. ' +
-            'Users are declarative only: they grant and enforce nothing.',
-        ),
-      )
-      var how = el('ul', 'nn-users-how')
-      ;[
-        'Add a document of the users bluepriNNt to this domaiNN (kNNowledge/users_NN.md) with one User element per person.',
-        'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
-        'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
-        'Export the console again to see the users here and pick one in the top bar.',
-      ].forEach(function (line) {
-        how.appendChild(el('li', null, line))
-      })
-      empty.appendChild(how)
-      empty.appendChild(
-        el(
-          'p',
-          'nn-users-hint',
-          'Ask the AI to create them for you. Paste this prompt into your AI session:',
-        ),
-      )
-      var pre = el('pre', 'nn-users-prompt', USERS_ADD_PROMPT)
-      pre.setAttribute('data-nn', 'users-prompt')
-      empty.appendChild(pre)
-      root.appendChild(empty)
-      host.appendChild(root)
-      return
-    }
-    root.appendChild(
-      el('p', 'nn-users-hint', plural(users.length, 'user') + ' in this domaiNN.'),
+  /** What the Navigator shows for `concept:User` in a domaiNN that declares none. */
+  function usersGuidance() {
+    var empty = el('section', 'nn-users-empty')
+    empty.appendChild(el('h3', null, 'No users yet'))
+    empty.appendChild(
+      el(
+        'p',
+        'nn-users-hint',
+        'A domaiNN declares its users as ordinary kNNowledge: one User element per person in a ' +
+          'document of the core users bluepriNNt. The console uses them for the reviewer identity, ' +
+          'attribution on changes and runs, avatars, stewardship and the My content filter. ' +
+          'Users are declarative only: they grant and enforce nothing.',
+      ),
     )
-    var listedUsers = {}
-    users.forEach(function (user) {
-      listedUsers[user.username] = true
+    var how = el('ul', 'nn-users-how')
+    ;[
+      'Add a document of the users bluepriNNt to this domaiNN (kNNowledge/users_NN.md) with one User element per person.',
+      'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
+      'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
+      'Export the console again to see the users here and pick one in the header menu.',
+    ].forEach(function (line) {
+      how.appendChild(el('li', null, line))
     })
-    var userElements = (Array.isArray(elements) ? elements : []).filter(function (element) {
-      var username = String((element && (element.slug || element.id)) || '').trim()
-      return element && element.concept === 'User' && listedUsers[username]
-    })
-    var modelId = String((userElements[0] && userElements[0].modelId) || '')
-    var sheets = el('div', 'nn-users-sheets')
-    root.appendChild(sheets)
-    var userOptions = options || {}
-    mountElementCards(
-      doc,
-      userElements,
-      userOptions.drafts || [],
-      userOptions.refs,
-      userOptions.concepts || [],
-      userOptions.schema || {},
-      userOptions.incomingById || {},
-      null,
-      userOptions.actions,
-      modelId,
-      userOptions.referenceIndex,
-      userOptions.sortState || { key: '', dir: 'asc' },
-      { target: sheets, universe: userElements, query: '', scopeConcepts: ['User'] },
+    empty.appendChild(how)
+    empty.appendChild(
+      el(
+        'p',
+        'nn-users-hint',
+        'Ask the AI to create them for you. Paste this prompt into your AI session:',
+      ),
     )
-    host.appendChild(root)
+    var pre = el('pre', 'nn-users-prompt', USERS_ADD_PROMPT)
+    pre.setAttribute('data-nn', 'users-prompt')
+    empty.appendChild(pre)
+    return empty
   }
 
-  function renderVersionsView(doc, meta) {
-    if (!(meta && meta.versions && typeof meta.versions === 'object')) return
-    var host = doc.getElementById('nn-tab-versions')
-    if (!host) return
-    host.innerHTML = ''
+  // ---- About: what this console is, and what its domaiNN runs on -----------------
+
+  function upgradableBlueprints(meta) {
+    var rows = meta && meta.versions && meta.versions.blueprints
+    return (Array.isArray(rows) ? rows : []).filter(function (row) {
+      return row && row.status === 'update-available'
+    })
+  }
+
+  function generatedStamp(meta) {
+    return String((meta && meta.generated) || '')
+      .replace('T', ' ')
+      .replace(/\..*/, '')
+      .replace(/Z$/, '')
+      .trim()
+  }
+
+  /** The facts of this export: domaiNN, bluepriNNt, when and from where. */
+  function aboutFacts(doc, meta) {
+    var list = el('dl', 'nn-about-facts')
+    function fact(term, value) {
+      if (value === undefined || value === null || value === '') return
+      list.appendChild(el('dt', null, term))
+      var dd = el('dd')
+      if (value.nodeType) dd.appendChild(value)
+      else dd.textContent = String(value)
+      list.appendChild(dd)
+    }
+    var models = Array.isArray(meta.models) ? meta.models : []
+    var first = models[0] || null
+    fact('domaiNN', (meta.domain && meta.domain.title) || meta.title || meta.model)
+    fact('bluepriNNt', (first && first.blueprint) || meta.template)
+    fact('Version', first && first.version)
+    if (meta.generated) fact('Generated', generatedStamp(meta) + ' UTC')
+    var origin = originOfDocument(doc)
+    if (origin) {
+      fact('Copy root', origin.root)
+      fact('Worktree', origin.worktree)
+      fact('Branch', origin.branch)
+      fact('HEAD', origin.head)
+      if (typeof origin.dirty === 'number') fact('Uncommitted', origin.dirty)
+    }
+    if (meta.sourceUrl) {
+      var href = safeSourceHref(meta.sourceUrl)
+      if (href) {
+        var link = el('a', 'nn-source-link', 'source')
+        link.setAttribute('href', href)
+        link.setAttribute('target', '_blank')
+        link.setAttribute('rel', 'noopener')
+        fact('Source', link)
+      } else {
+        // Unsafe or absent scheme: shown as plain text, never a link.
+        fact('Source', String(meta.sourceUrl).trim())
+      }
+    }
+    return list
+  }
+
+  /** The documents that follow a bluepriNNt; a long list stays folded. */
+  function usedByCell(titles) {
+    if (titles.length <= 3) return titles.join(', ')
+    var details = el('details', 'nn-versions-used-by')
+    details.appendChild(el('summary', '', titles.length + ' documents'))
+    details.appendChild(el('span', '', titles.join(', ')))
+    return details
+  }
+
+  /** The bluepriNNt and component versions the export recorded; empty when it recorded none. */
+  function versionSections(doc, meta) {
+    if (!(meta.versions && typeof meta.versions === 'object')) return []
     var versions = (meta && meta.versions) || {}
     var root = el('div', 'nn-versions')
     var checked = meta && meta.generated ? String(meta.generated).slice(0, 10) : ''
@@ -190,7 +212,14 @@
           var usedBy = (row.models || []).map(function (id) {
             return titleById[id] || id
           })
-          return [row.name, usedBy.join(', '), row.pinned, row.adopted, badge, versionOrigin(row)]
+          return [
+            row.name,
+            usedByCell(usedBy),
+            row.pinned,
+            row.adopted,
+            badge,
+            versionOrigin(row),
+          ]
         }),
       ),
     )
@@ -252,10 +281,23 @@
     inst.appendChild(check)
     root.appendChild(inst)
 
-    var about = el('section', 'nn-versions-section nn-versions-about')
-    about.appendChild(el('h3', null, 'About this domaiNN'))
-    about.innerHTML += vocabularyLegendHtml() + upgradeContractNoteHtml()
-    root.appendChild(about)
-    host.appendChild(root)
+    return [root]
   }
 
+  function openAboutDialog(doc, meta) {
+    meta = meta || {}
+    var body = el('div', 'nn-dialog-pane')
+    body.appendChild(aboutFacts(doc, meta))
+    versionSections(doc, meta).forEach(function (node) {
+      body.appendChild(node)
+    })
+    var foot = el('div', 'nn-about-terms')
+    foot.innerHTML = vocabularyLegendHtml() + upgradeContractNoteHtml()
+    body.appendChild(foot)
+    var title = (meta.domain && meta.domain.title) || meta.title || meta.model || 'this console'
+    return openDialog(doc, 'nn-about-dialog', {
+      title: 'About ' + title,
+      className: 'nn-about-dialog',
+      body: [body],
+    })
+  }

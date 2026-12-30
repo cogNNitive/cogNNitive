@@ -135,6 +135,9 @@
     '.nn-tab-end{margin-left:auto}',
     '.nn-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}',
     '.nn-stat-card{background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);padding:14px 16px;box-shadow:var(--nn-shadow)}',
+    'a.nn-stat-card,button.nn-stat-card{display:block;font:inherit;text-align:left;text-decoration:none;color:inherit;cursor:pointer}',
+    'a.nn-stat-card:hover,button.nn-stat-card:hover{border-color:var(--nn-focus)}',
+    'a.nn-stat-card:focus-visible,button.nn-stat-card:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
     '.nn-stat-label{font-size:var(--nn-text-micro,12px);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--nn-muted);margin-bottom:6px}',
     '.nn-stat-value{font-size:var(--nn-text-display,28px);font-weight:800;color:var(--nn-text);line-height:1.2}',
     '.nn-stat-hint{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);margin-top:4px}',
@@ -472,17 +475,8 @@
     '.nn-navbar-action-btn .nn-btn-icon{display:inline-flex;align-items:center;color:var(--nn-muted)}',
     '.nn-navbar-action-btn:hover .nn-btn-icon{color:var(--nn-text)}',
     '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:var(--nn-text-micro,12px);background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
-    '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
     // One control: the action button IS the menu trigger, so no second button sits
     // beside it. The menu is wide enough for each item's icon, label and explanation.
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:4px;min-width:27rem;max-width:min(31rem,calc(100vw - 2rem));padding:8px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
-    '.nn-navbar-actions-menu[data-open=true]{display:flex}',
-    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
-    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px}',
-    '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
-    '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
-    '.nn-actions-menu-label{font-weight:700}',
-    '.nn-actions-menu-help{font-size:var(--nn-text-micro,12px);font-weight:400;color:var(--nn-muted);line-height:1.35;white-space:normal;padding-left:22px}',
     // ChipEditor: a generic multi-value (select/chips) field for views.
     '.nn-chip-editor{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2rem}',
     '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:var(--nn-text-micro,12px);line-height:1.4}',
@@ -4806,27 +4800,16 @@
     return toast
   }
 
-  // TopBarActions: ONE control. It always opens a menu, and the menu holds every way to
-  // hand work back, each with its icon and a line saying what it produces:
+  // TopBarActions: the one primary control of the header. Its label is the pending summary
+  // ("Copy 2 changes + 1 action", "Nothing to copy") and the console marks it red while
+  // anything is unsent. Pressing it opens the dialog that defines every way to hand work
+  // back (`opts.onOpen`).
   //
-  //   1. Send          — writes the one console file `import_console` reads (model
-  //                      changes and run requests together).
-  //   2. Copy prompt   — fallback for an environment where the file cannot be attached.
-  //   3. Review        — the read-only list of what will be sent, with per-item discard.
-  //
-  // The button itself carries the state signal and nothing else: its label is the
-  // pending summary ("Copy 2 changes + 1 action", "Nothing to copy") and the console
-  // marks it red while anything is unsent. Hovering reveals nothing; the menu is the
-  // only detail surface.
-  //
-  // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
-  // opts: { doc, onSelect(key), onOpenModal() }
+  // data: { sendLabel, draftsCount }
+  // opts: { doc, onOpen() }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
-    if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
-    var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
-    var onOpenModal = typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
     var d = data || {}
     var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
     var sendLabel =
@@ -4834,230 +4817,40 @@
       (draftsCount
         ? 'Send ' + draftsCount + (draftsCount === 1 ? ' change' : ' changes')
         : 'Nothing to copy')
-    var menuItems = Array.isArray(d.menuItems) ? d.menuItems : []
-
-    var htmlTag =
-      (typeof html !== 'undefined' && html) ||
-      (typeof window !== 'undefined' && window.html) ||
-      (typeof globalThis !== 'undefined' && globalThis.html)
-    var renderFn =
-      (typeof render !== 'undefined' && render) ||
-      (typeof window !== 'undefined' && window.render) ||
-      (typeof globalThis !== 'undefined' && globalThis.render)
-
-    var sendSvg =
-      (typeof icon === 'function' ? icon('upload', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>'
-
-    if (htmlTag && renderFn) {
-      var container = doc.createElement('div')
-      container.className = 'nn-navbar-actions-group'
-      container.setAttribute('data-nn-component', 'navbar-actions')
-
-      var vnode = htmlTag`
-        <div class="nn-navbar-actions-inner">
-          <button
-            type="button"
-            class="nn-navbar-action-btn nn-btn-send"
-            data-nn="export-menu"
-            data-pending=${String(draftsCount)}
-            aria-haspopup=${onOpenModal ? 'dialog' : 'menu'}
-            aria-expanded="false"
-            title="Everything you can hand back, in one place"
-          >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: sendSvg }}></span>
-            <span data-nn="send-label">${sendLabel}</span>
-            <span class="nn-btn-caret" aria-hidden="true">\u25be</span>
-          </button>
-        </div>
-      `
-      renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
-      return container
-    }
 
     var wrap = makeEl(doc, 'div', 'nn-navbar-actions-group')
     wrap.setAttribute('data-nn-component', 'navbar-actions')
-    var inline = makeEl(doc, 'div', 'nn-navbar-actions-inner')
-    wrap.appendChild(inline)
-
     var trigger = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-send')
     trigger.setAttribute('type', 'button')
     trigger.setAttribute('data-nn', 'export-menu')
     trigger.setAttribute('data-pending', String(draftsCount))
-    trigger.setAttribute('aria-haspopup', onOpenModal ? 'dialog' : 'menu')
+    trigger.setAttribute('aria-haspopup', 'dialog')
     trigger.setAttribute('aria-expanded', 'false')
     trigger.setAttribute('title', 'Everything you can hand back, in one place')
-    trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
-    var sendLabelEl = makeEl(doc, 'span', null, sendLabel)
-    sendLabelEl.setAttribute('data-nn', 'send-label')
-    trigger.appendChild(sendLabelEl)
-    var caret = makeEl(doc, 'span', 'nn-btn-caret', '\u25be')
-    caret.setAttribute('aria-hidden', 'true')
-    trigger.appendChild(caret)
-    inline.appendChild(trigger)
-
-    appendActionsMenu(doc, wrap, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
+    var glyph = makeEl(doc, 'span', 'nn-btn-icon')
+    glyph.innerHTML = icon('upload', 14)
+    trigger.appendChild(glyph)
+    var label = makeEl(doc, 'span', null, sendLabel)
+    label.setAttribute('data-nn', 'send-label')
+    trigger.appendChild(label)
+    trigger.addEventListener('click', function () {
+      if (typeof opts.onOpen !== 'function') return
+      trigger.setAttribute('aria-expanded', 'true')
+      var dialog = doc.getElementById('nn-feedback-modal')
+      if (dialog) {
+        dialog.addEventListener(
+          'close',
+          function () {
+            trigger.setAttribute('aria-expanded', 'false')
+          },
+          { once: true },
+        )
+      }
+      opts.onOpen()
+    })
+    wrap.appendChild(trigger)
     return wrap
   }
-
-  /**
-   * The one control's menu. Every way to hand work back lives here, in order — Send,
-   * Copy prompt (the fallback) and Review (the read-only list) — and each item carries
-   * the line that says what it produces, so the choice never depends on knowing an
-   * internal artifact name.
-   *
-﻿   * The trigger opens and closes it; Escape and a click outside close it too. The button
-   * carries the state signal and nothing else appears on hover: the menu is the detail.
-   *
-   * `opts.beforeItems` returns a node the menu renders above the items. A control that
-   * gates an item (the reviewer identifier Save needs) belongs there, not in a dialog the
-   * person only meets after the item refused.
-   */
-  function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
-    var trigger = group.querySelector('[data-nn="export-menu"]')
-    var openModal = opts && typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
-    if (openModal) {
-      // The main Send control opens the shared review dialog directly. Rendering
-      // the action list as a second centered dialog made Send and procedure handoff
-      // feel like two unrelated workflows.
-      if (trigger) {
-        trigger.setAttribute('aria-haspopup', 'dialog')
-        trigger.setAttribute('aria-expanded', 'false')
-        trigger.addEventListener('click', function (e) {
-          if (e && e.preventDefault) e.preventDefault()
-          e.stopPropagation()
-          trigger.setAttribute('aria-expanded', 'true')
-          var dialog = doc.getElementById('nn-feedback-modal')
-          if (dialog) {
-            dialog.addEventListener(
-              'close',
-              function () {
-                trigger.setAttribute('aria-expanded', 'false')
-              },
-              { once: true },
-            )
-          }
-          openModal()
-        })
-      }
-      return
-    }
-    // In modal mode the same list of ways back is a <dialog> shown modally instead of a
-    // dropdown hanging off the control: one surface, the same items, no hover menu.
-    var modal = Boolean(opts && opts.modal)
-    var menu = makeEl(doc, modal ? 'dialog' : 'div', 'nn-navbar-actions-menu')
-    menu.setAttribute('role', modal ? 'dialog' : 'menu')
-    if (modal) menu.setAttribute('aria-modal', 'true')
-    menu.setAttribute('data-nn', 'navbar-actions-menu')
-    menu.setAttribute('data-open', 'false')
-
-    var beforeItems = opts && typeof opts.beforeItems === 'function' ? opts.beforeItems() : null
-    if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
-
-    function setOpen(open) {
-      if (modal) {
-        if (open) {
-          if (typeof menu.showModal === 'function') {
-            if (!menu.open) {
-              try {
-                menu.showModal()
-              } catch (e) {
-                menu.setAttribute('open', 'open')
-              }
-            }
-          } else menu.setAttribute('open', 'open')
-        } else if (menu.open) {
-          if (typeof menu.close === 'function') {
-            try {
-              menu.close()
-            } catch (e) {
-              menu.removeAttribute('open')
-            }
-          } else menu.removeAttribute('open')
-        } else menu.removeAttribute('open')
-      }
-      menu.setAttribute('data-open', open ? 'true' : 'false')
-      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
-    }
-    if (modal) {
-      menu.addEventListener('cancel', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        setOpen(false)
-      })
-      menu.addEventListener('close', function () {
-        setOpen(false)
-      })
-      menu.addEventListener('click', function (e) {
-        if (e && e.target === menu) setOpen(false)
-      })
-    }
-
-    menuItems.forEach(function (entry) {
-      var item = makeEl(doc, 'button', 'nn-navbar-action-btn nn-actions-menu-item')
-      item.setAttribute('type', 'button')
-      item.setAttribute('role', 'menuitem')
-      item.setAttribute('data-nn-menu', entry.key)
-      if (entry.disabled) item.disabled = true
-      var head = makeEl(doc, 'span', 'nn-actions-menu-head')
-      var glyph = makeEl(doc, 'span', 'nn-btn-icon')
-      glyph.setAttribute('data-nn-menu-icon', '')
-      glyph.setAttribute('aria-hidden', 'true')
-      if (entry.icon) glyph.innerHTML = entry.icon
-      head.appendChild(glyph)
-      var label = makeEl(doc, 'span', 'nn-actions-menu-label', entry.label)
-      label.setAttribute('data-nn-menu-label', '')
-      head.appendChild(label)
-      item.appendChild(head)
-      if (entry.help) {
-        var help = makeEl(doc, 'span', 'nn-actions-menu-help', entry.help)
-        help.setAttribute('data-nn-menu-help', '')
-        item.appendChild(help)
-      }
-      item.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        setOpen(false)
-        if (typeof onSelect === 'function') onSelect(entry.key)
-      })
-      menu.appendChild(item)
-    })
-
-    group.appendChild(menu)
-
-    if (trigger) {
-      trigger.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        e.stopPropagation()
-        setOpen(menu.getAttribute('data-open') !== 'true')
-      })
-      trigger.addEventListener('keydown', function (e) {
-        if (e && e.key === 'Escape') setOpen(false)
-      })
-    }
-
-    // One outside-click listener per document, replaced on every mount: the actions
-    // group is re-mounted on each draft change, so a listener per mount would pile up.
-    if (typeof WeakMap === 'function') {
-      var previous = actionsDismissOff.get(doc)
-      if (previous) previous()
-      var off = function (event) {
-        if (
-          event &&
-          event.target &&
-          typeof group.contains === 'function' &&
-          group.contains(event.target)
-        )
-          return
-        setOpen(false)
-      }
-      doc.addEventListener('click', off)
-      actionsDismissOff.set(doc, function () {
-        doc.removeEventListener('click', off)
-      })
-    }
-  }
-
-  var actionsDismissOff = typeof WeakMap === 'function' ? new WeakMap() : null
 
   /**
    * ChipEditor: a generic multi-value field (a `select` declared `multiple`, or
@@ -5546,10 +5339,17 @@
     return list
   }
 
-  /** One dashboard number: a label (text or a Ku), its value and an optional line of context. */
+  /**
+   * One dashboard number: a label (text or a Ku), its value and an optional line of context.
+   * With `href` (a hash) or `onClick` the whole card leads to the place that lists them.
+   */
   function StatCard(data, opts) {
     var doc = resolveDoc(opts)
-    var card = makeEl(doc, 'div', 'nn-stat-card')
+    var tag = data.href ? 'a' : data.onClick ? 'button' : 'div'
+    var card = makeEl(doc, tag, 'nn-stat-card')
+    if (data.href) card.setAttribute('href', data.href)
+    else if (data.onClick) card.setAttribute('type', 'button')
+    if (data.onClick) card.addEventListener('click', data.onClick)
     var label = makeEl(doc, 'div', 'nn-stat-label')
     if (data.label && data.label.nodeType) label.appendChild(data.label)
     else label.textContent = String(data.label || '')

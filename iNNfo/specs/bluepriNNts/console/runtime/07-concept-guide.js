@@ -134,22 +134,8 @@
     host.innerHTML = ''
 
     var name = concept.name || 'Concept'
-    var gMeta = conceptMetaOf(schema && schema.concepts, name)
     var head = el('div', 'nn-guide-head')
-    var badge =
-      UI && typeof UI.Ku === 'function'
-        ? UI.Ku(
-            'section',
-            {
-              model: modelId || '',
-              concept: name,
-              label: name,
-              index: gMeta.index,
-              color: gMeta.color,
-            },
-            { doc: doc },
-          )
-        : el('span', 'nn-card-concept-badge badge badge-sm', name)
+    var badge = conceptHeadBadge(doc, name, schema, modelId)
     head.appendChild(badge)
 
     var count = counts && counts[name] != null ? counts[name] : null
@@ -180,8 +166,30 @@
     head.appendChild(collapseBtn)
     host.appendChild(head)
 
+    conceptDetailSections(doc, concept, schema, matrices, modelId).forEach(function (node) {
+      host.appendChild(node)
+    })
+  }
+
+  /** A concept as a concept badge at the head of its details. */
+  function conceptHeadBadge(doc, name, schema, modelId) {
+    var meta = conceptMetaOf(schema && schema.concepts, name)
+    return UI.Ku(
+      'section',
+      { model: modelId || '', concept: name, label: name, index: meta.index, color: meta.color },
+      { doc: doc },
+    )
+  }
+
+  /**
+   * What the schema says about one concept: description, fields, concept values, matrices and
+   * references. The concept guide of the Navigator and the Schema tab both show these nodes.
+   */
+  function conceptDetailSections(doc, concept, schema, matrices, modelId) {
+    var out = []
+    var name = concept.name || 'Concept'
     var description = concept.description || concept.summary || ''
-    if (description) host.appendChild(el('p', 'nn-guide-desc', String(description)))
+    if (description) out.push(el('p', 'nn-guide-desc', String(description)))
 
     var fields = guideFieldsFor(concept, schema)
     if (fields.length) {
@@ -208,6 +216,7 @@
           ),
         )
         var dd = el('dd', 'nn-guide-field-dd')
+        dd.setAttribute('data-ku-exempt', '1')
         var fTypeStr = String(f.type || f.widget || 'string')
         var tBadge = el('span', 'nn-ku-field-type', fTypeStr)
         dd.appendChild(tBadge)
@@ -234,7 +243,7 @@
         fdl.appendChild(dd)
       })
       fs.appendChild(fdl)
-      host.appendChild(fs)
+      out.push(fs)
     }
 
     var conceptVals =
@@ -279,7 +288,7 @@
           cvl.appendChild(cvDd)
         })
         cvs.appendChild(cvl)
-        host.appendChild(cvs)
+        out.push(cvs)
       }
     }
 
@@ -341,7 +350,43 @@
         mtl.appendChild(mli)
       })
       mts.appendChild(mtl)
-      host.appendChild(mts)
+      out.push(mts)
     }
+
+    var names = metamodelConceptNames(schema, consoleElements || [])
+    var edges = schemaEdges(schema, matrices, consoleElements || [], names).filter(function (e) {
+      return e.kind === 'reference' && (e.source === name || e.target === name)
+    })
+    if (edges.length) {
+      var rels = el('section', 'nn-guide-section')
+      rels.appendChild(el('h4', 'nn-guide-title', 'Relations (' + edges.length + ')'))
+      var relList = el('ul', 'nn-guide-list nn-guide-relation-list')
+      edges.forEach(function (edge) {
+        var li = el('li', 'nn-guide-relation')
+        var outgoing = edge.source === name
+        var other = outgoing ? edge.target : edge.source
+        var oMeta = conceptMetaOf(schema && schema.concepts, other)
+        li.appendChild(
+          el('span', 'nn-guide-relation-label', (outgoing ? '→ ' : '← ') + (edge.label || 'related')),
+        )
+        li.appendChild(
+          UI.Ku(
+            'section',
+            {
+              model: modelId || '',
+              concept: other,
+              label: other,
+              index: oMeta.index,
+              color: oMeta.color,
+            },
+            { doc: doc },
+          ),
+        )
+        relList.appendChild(li)
+      })
+      rels.appendChild(relList)
+      out.push(rels)
+    }
+    return out
   }
 

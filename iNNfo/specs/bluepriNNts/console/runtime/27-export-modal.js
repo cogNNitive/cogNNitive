@@ -4,35 +4,26 @@
     renderCitationDialog(doc, 'sources', [UI.citationOfEvidence(source, 'sources')])
   }
 
-  // Renders the pending changes as change sheets — one ElementCard per draft,
-  // collapsed except the newest — and refreshes the modal's counts.
-  // The reviewer identifier belongs where Save already is. Save composes a changeset, and
-  // a changeset without a real author is refused at the end of the click; the field that
-  // refusal asks for used to live only in the header and the Review dialog, so the menu
-  // could reject work with nowhere to sign it. The menu now carries the field, and the
-  // items that need it say so before they are pressed.
-  function reviewerIdentifierProblem() {
-    var name = getReviewerName()
-    return !name || name === DEFAULT_REVIEWER_NAME
-      ? 'Set your reviewer identifier above: a change must name who proposed it.'
-      : ''
-  }
-
-  // The identity a person sees top right (#1637): the chosen user's avatar beside a field
-  // that offers the domaiNN users and still takes free text. The header chip lives in
-  // #nn-feedback-banner, which the shell hides, so this is the visible one. Only a domaiNN
-  // that declares users gets it; every other console keeps the field inside the menu.
-  function buildNavbarIdentity(doc) {
-    if (!doc || !consoleUsers.length) return null
+  // The identity a person sees top right (#1637): a header menu that says who signs the
+  // changes and lets them say it, offering the domaiNN users when it declares any. The same
+  // stored name the Export dialog reads and the send prompt writes.
+  function buildIdentityMenu(doc) {
+    var menu = doc.createElement('details')
+    menu.className = 'nn-identity-menu'
+    menu.setAttribute('data-nn', 'identity-menu')
+    var summary = doc.createElement('summary')
+    summary.className = 'nn-navbar-action-btn nn-identity-summary'
     var box = doc.createElement('label')
     box.className = 'nn-navbar-identity'
     box.setAttribute('data-nn', 'navbar-identity')
-    box.setAttribute('title', 'Who is reviewing: pick a user of this domaiNN or type a name')
+    var caption = doc.createElement('span')
+    caption.textContent = 'Your name, signed on what you send'
     var input = offerUsers(doc.createElement('input'))
     input.type = 'text'
     input.className = 'nn-navbar-identity-input'
-    input.setAttribute('aria-label', 'Your user')
     input.placeholder = 'Who are you?'
+    box.appendChild(caption)
+    box.appendChild(input)
     function paint() {
       var name = getReviewerName()
       input.value = name === DEFAULT_REVIEWER_NAME ? '' : name
@@ -40,6 +31,12 @@
       if (old) old.remove()
       var user = input.value ? userNamed(input.value) : null
       if (user) box.insertBefore(renderAvatar(doc, user, 22), input)
+      summary.innerHTML = ''
+      if (user) summary.appendChild(renderAvatar(doc, user, 18))
+      else summary.innerHTML = UI.icon('user', 14)
+      var said = input.value ? 'Signed as ' + input.value : 'Your name'
+      summary.setAttribute('aria-label', said)
+      summary.setAttribute('title', said)
     }
     input.addEventListener('change', function () {
       setReviewerName(input.value)
@@ -47,48 +44,13 @@
       var st = doc.__nnConsoleState
       if (st && typeof st.refreshUi === 'function') st.refreshUi()
     })
-    box.appendChild(input)
-    paint()
-    return box
-  }
-
-  // The inline field the menu renders above Save: one place to sign, next to the item
-  // that needs the signature. It writes the same stored identifier the header chip and the
-  // Review dialog read, so the three never disagree.
-  function buildReviewerMenuField(doc) {
-    var active = doc || (typeof document !== 'undefined' ? document : null)
-    if (!active) return null
-    var field = active.createElement('div')
-    field.className = 'nn-actions-menu-reviewer'
-    field.setAttribute('data-nn', 'reviewer-menu-field')
-
-    var label = active.createElement('label')
-    label.className = 'nn-actions-menu-reviewer-label'
-    label.setAttribute('for', 'nn-menu-reviewer-name')
-    label.textContent = 'Reviewer'
-    var input = active.createElement('input')
-    input.id = 'nn-menu-reviewer-name'
-    input.className = 'nn-actions-menu-reviewer-input'
-    input.type = 'text'
-    input.setAttribute('data-nn', 'reviewer-menu-input')
-    offerUsers(input)
-    input.setAttribute('aria-label', 'Reviewer identifier')
-    input.placeholder = 'your name'
-    var current = getReviewerName()
-    input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
-    input.addEventListener('change', function () {
-      setReviewerName(input.value)
-      input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
-      // A full repaint re-mounts this field, so the only state to settle here is the one
-      // that repaint reads: the stored identifier. The dialog's own field follows it.
-      var modalInput = active.querySelector('#nn-feedback-modal [data-nn="identifier"]')
-      if (modalInput && input.value) modalInput.value = input.value
-      var st = active.__nnConsoleState
-      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    menu.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') menu.open = false
     })
-    field.appendChild(label)
-    field.appendChild(input)
-    return field
+    menu.appendChild(summary)
+    menu.appendChild(box)
+    paint()
+    return menu
   }
 
   function updateExportPreview(doc, state) {

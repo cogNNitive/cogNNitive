@@ -372,6 +372,7 @@
       applyUnsentSignal(active, n)
       setUnloadGuard(activeWindow, n > 0)
       renderSummaryView(active, model, schema, meta)
+      updateAlertBadge(active, meta, model)
     }
 
     // A listener may propose or remove drafts, which re-enters this function.
@@ -543,6 +544,7 @@
     }
 
     var initialQuery = ''
+    redirectRemovedViewHash(active, meta)
     if (
       !scopedView &&
       typeof active.location !== 'undefined' &&
@@ -883,35 +885,11 @@
     }
     renderMetamodelView(active, schema, matrices, elements)
     renderSummaryView(active, model, schema, meta)
-    renderUsersView(active, meta, model, elements, {
-      drafts: state.store.drafts(),
-      refs: refs,
-      concepts: concepts,
-      schema: schema,
-      incomingById: incomingRelationsMap(elements),
-      actions: cardActions,
-      referenceIndex: referenceIndex,
-      sortState: sortState,
-    })
-    renderVersionsView(active, meta)
-    renderMapView(active, model, schema, meta)
-
     var searchBox = active.getElementById('nn-search')
     if (searchBox) {
       listen(searchBox, 'input', function (event) {
         refresh(event.target && event.target.value ? event.target.value : '', false, true)
       })
-    }
-
-    if (hasNeed(config, 'feedback-export')) {
-      var exportBtn =
-        active.getElementById('nn-feedback-open') || active.getElementById('nn-export-open')
-      if (exportBtn && !exportBtn.getAttribute('data-nn-bound')) {
-        exportBtn.setAttribute('data-nn-bound', '1')
-        exportBtn.addEventListener('click', function () {
-          openExportModal(active, state)
-        })
-      }
     }
 
     // "Reveal in context": navigate via the unit's canonical address in Navigator.
@@ -930,6 +908,7 @@
     }
 
     function onHash() {
+      redirectRemovedViewHash(active, meta)
       if (active.defaultView) active.defaultView.dispatchEvent(new active.defaultView.Event('nn:hashchange'))
       var raw = String(active.location ? active.location.hash || '' : '').replace(/^#/, '')
       var parsed = parseViewHash(active.location ? active.location.hash : '')
@@ -1119,7 +1098,6 @@
     reloadFromDisk: reloadFromDisk,
     buildFolderPanel: buildFolderPanel,
     savedChangesTexts: savedChangesTexts,
-    exportMenuItemsOf: exportMenuItemsOf,
     // What the one Send action would carry right now: counts, label, and one line per
     // item. A host shell (and the run banner) reads it instead of re-deriving the split.
     pendingSummary: function () {

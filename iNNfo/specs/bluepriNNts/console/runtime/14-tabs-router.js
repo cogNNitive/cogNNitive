@@ -1,3 +1,4 @@
+
   function builtinViews(doc, config, model, meta, shell, schema) {
     var views = []
     // Files sits after the knowledge/changes band and only exists when the
@@ -52,40 +53,6 @@
         external: true,
         source: 'built-in',
         mount: mountAlerts,
-      })
-    }
-    if (summaryModels(meta).length > 0) {
-      views.push({
-        id: 'users',
-        title: 'Users',
-        icon: 'user',
-        order: 49,
-        tone: 'core',
-        panelId: 'nn-tab-users',
-      })
-    }
-    if (meta && meta.versions && typeof meta.versions === 'object') {
-      views.push({
-        id: 'versions',
-        title: 'Versions',
-        icon: 'milestone',
-        order: 50,
-        tone: 'core',
-        panelId: 'nn-tab-versions',
-      })
-    }
-    if (
-      summaryModels(meta).length > 0 &&
-      Array.isArray(model && model.elements) &&
-      model.elements.length > 0
-    ) {
-      views.push({
-        id: 'map',
-        title: 'Map',
-        icon: 'network',
-        order: 15,
-        tone: 'core',
-        panelId: 'nn-tab-map',
       })
     }
     if (schema && Array.isArray(schema.concepts) && schema.concepts.length) {
@@ -182,6 +149,32 @@
     var encoded = params.toString().replace(/\+/g, '%20')
     if (encoded) parts.push(encoded)
     return parts.length ? '#' + parts.join('&') : ''
+  }
+
+  /**
+   * Links to views the console no longer has keep landing somewhere: the Map is the Schema
+   * (or, with `element=`, that element in the Navigator), Users is the Navigator filtered to
+   * the User concept, and Versions opens the About dialog.
+   */
+  function redirectRemovedViewHash(doc, meta) {
+    var location = doc.location
+    var raw = String((location && location.hash) || '').replace(/^#/, '')
+    var head = /^(map|users|versions)(?=$|[&?])/.exec(raw)
+    if (!head) return
+    var params = new URLSearchParams(raw.slice(head[0].length + 1))
+    var next = ''
+    if (head[1] === 'users') next = '#navigator&q=' + encodeURIComponent('concept:User')
+    else if (head[1] === 'map') {
+      var element = params.get('element')
+      next = element ? '#' + element : '#metamodel'
+    }
+    var history = doc.defaultView && doc.defaultView.history
+    try {
+      history.replaceState(null, '', next || location.pathname + location.search)
+    } catch {
+      location.hash = next
+    }
+    if (head[1] === 'versions') openAboutDialog(doc, meta)
   }
 
   // Builds the tabs once from built-ins plus registered views. Panels are
@@ -352,7 +345,7 @@
       else nav.parentNode.insertBefore(strip, nav.nextSibling)
     })
 
-    updateAlertBadge(doc, opts.meta)
+    updateAlertBadge(doc, opts.meta, opts.model)
 
     var current = ''
     var mounted = {}

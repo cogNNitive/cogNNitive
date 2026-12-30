@@ -55,7 +55,7 @@ export function consolePackagesDir(consoleDir) {
   )
 }
 
-// ---- Versions tab data (computed here: the console never goes online) -------------
+// ---- About dialog version data (computed here: the console never goes online) -------------
 
 /** Locale-free, case-insensitive ordering, so the artifact is byte-identical on every machine. */
 export function byCodeUnits(a, b) {
