@@ -5904,6 +5904,25 @@
     return path
   }
 
+  /**
+   * What a `run_start` draft names for this procedure: the domain-relative document path
+   * for a domaiNN procedure, or the qualified `<package>/<slug>` call `procedure_start`
+   * resolves into the installed package floor for a blueprint procedure. Passing the bare
+   * `procedures/...` path of a package procedure would name the domaiNN scope instead.
+   */
+  function sheetProcedureRef(entry, file) {
+    var s = String(file || '')
+    var origin = entry && entry.origin
+    var pkg = origin && origin.kind === 'blueprint' ? String(origin.blueprint || '') : ''
+    if (!pkg) {
+      var m = /^bluepriNNt:([^/]+)\//.exec(s)
+      if (m) pkg = m[1]
+    }
+    var slug = entry && entry.graph && entry.graph.procedure && entry.graph.procedure.slug
+    if (pkg && slug) return pkg + '/' + slug
+    return sheetProcedurePath(s)
+  }
+
   function findProcedureEntryForUnit(model, unit, viewData) {
     if (viewData && viewData.entry) return viewData.entry
     var entries = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
@@ -6807,7 +6826,7 @@
         return
       }
       var file = (entry && entry.file) || unit.modelFile || ''
-      var path = sheetProcedurePath(file)
+      var path = sheetProcedureRef(entry, file)
       var caller = callerForRun(doc, model, file)
       var start = startValuesOf(entry)
       var missingSlots = start.missing

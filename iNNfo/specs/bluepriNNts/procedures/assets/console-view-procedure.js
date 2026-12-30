@@ -42,16 +42,23 @@ registerView({
     // model) even when the export carries no `procedureGraphs` yet. They join the Definition
     // table as ordinary rows (Blueprint column names the blueprint), so the view has one list.
     function blueprintNameOf(p) {
-      var by = String((p && p.source) || '')
+      var by = String((p && p.def && p.def.scope) || (p && p.source) || '')
       if (by.indexOf('bluepriNNt:') === 0) by = by.slice('bluepriNNt:'.length)
       return by || 'blueprint'
+    }
+
+    function blueprintProcedureKey(p) {
+      var scope = String((p && p.def && p.def.scope) || (p && p.source) || '')
+      var doc = String((p && p.def && p.def.doc) || (p && p.path) || '')
+      return scope.indexOf('bluepriNNt:') === 0 && doc ? scope + '/' + doc : doc
     }
 
     function listedBlueprintProcedures() {
       return (Array.isArray(schema.procedures) ? schema.procedures : []).filter(function (p) {
         if (!p || p.status === 'shadowed') return false
+        var key = blueprintProcedureKey(p)
         for (var i = 0; i < entries.length; i++) {
-          if (entries[i] && entries[i].file === p.path) return false
+          if (entries[i] && (entries[i].file === key || entries[i].file === p.path)) return false
         }
         return true
       })
@@ -399,19 +406,31 @@ registerView({
 
     function openProcedureTarget(entry) {
       if (entry && entry.path && !entry.file) {
-        // A blueprint procedure from `schema.procedures` has no model element in this
-        // export: open its document card inline instead of navigating to a missing unit.
+        // A blueprint procedure from `schema.procedures` with no graph in the export: open its
+        // document card inline instead of navigating to a missing unit.
         inlineDetail = { kind: 'blueprint', entry: entry }
         render()
         return
       }
-      var procEl = procedureElementOf(entry) || {
-        id: 'procedure@' + (entry.file || 'proc'),
-        slug: (entry.file || 'proc').replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
-        name: procDisplayName(entry),
-        concept: 'Procedure',
-        fields: {},
-        modelFile: entry.file,
+      var procEl = procedureElementOf(entry)
+      if (!procEl) {
+        // The procedure has a graph but no Procedure element in this export (a blueprint
+        // procedure, or a scope procedure no model carried). Navigator cannot address an
+        // element the model does not carry, so the sheet opens inline here.
+        inlineDetail = {
+          kind: 'procedure',
+          entry: entry,
+          element: {
+            id: 'procedure@' + (entry.file || 'proc'),
+            slug: (entry.file || 'proc').replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
+            name: procDisplayName(entry),
+            concept: 'Procedure',
+            fields: {},
+            modelFile: entry.file,
+          },
+        }
+        render()
+        return
       }
       var stepper = getStepper()
       if (
