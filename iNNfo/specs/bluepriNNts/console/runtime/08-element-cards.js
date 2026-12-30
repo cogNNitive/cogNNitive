@@ -621,11 +621,10 @@
       fact('Storage', [m.storage.kind, m.storage.concept].filter(Boolean).join(' ? '))
     }
     fact('Nature', m.structure ? String(m.structure) : m.role ? String(m.role) : 'content')
-    fact(
-      'Elements',
-      typeof m.elementCount === 'number' ? m.elementCount : own.length,
-    )
-    fact('Concepts', concepts.join(', '))
+    if (!opts.listsBelow) {
+      fact('Elements', typeof m.elementCount === 'number' ? m.elementCount : own.length)
+      fact('Concepts', concepts.join(', '))
+    }
     fact('Version', m.version || '')
     fact('File', m.filePath || '')
     if (m.sha256) fact('SHA-256', m.sha256)

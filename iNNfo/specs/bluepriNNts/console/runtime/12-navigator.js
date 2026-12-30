@@ -1171,11 +1171,20 @@
           },
         })
 
+        // A chosen hierarchy axis lays the model and the models it contains out as one tree.
+        var activeModelAxis =
+          current.g &&
+          modelAxes.find(function (ax) {
+            return ax && String(ax.id) === String(current.g)
+          })
+
         var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
         var modelCard = modelCardNode(doc, chosen, {
           domId: 'model-card-' + String(chosen.id || 'model').replace(/[^a-zA-Z0-9_-]+/g, '-'),
           payload: { schema: schema, model: model, meta: meta },
           blueprintChip: chosenBlueprint || null,
+          // The Concepts and Elements sections follow the card, except under a tree axis.
+          listsBelow: !activeModelAxis,
           collapsible: false,
           open: true,
         })
@@ -1185,12 +1194,6 @@
         var mBody = el('div', 'nn-explorer-model-body')
         bodyHost.appendChild(mBody)
 
-        // A chosen hierarchy axis lays the model and the models it contains out as one tree.
-        var activeModelAxis =
-          current.g &&
-          modelAxes.find(function (ax) {
-            return ax && String(ax.id) === String(current.g)
-          })
         if (activeModelAxis) {
           var modelTreeBox = el('div', 'overflow-x-auto')
           mBody.appendChild(modelTreeBox)

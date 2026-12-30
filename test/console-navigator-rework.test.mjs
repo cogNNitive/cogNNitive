@@ -70,6 +70,13 @@ describe('Navigator levels', () => {
     assert.equal(host.querySelector('.nn-explorer-component-pill'), null)
   })
 
+  it('does not repeat on the model card what the sections below list', () => {
+    const { host } = boot('#navigator&focus=crm')
+    const card = host.querySelector('.nn-model-card')
+    assert.match(card.textContent, /Nature/)
+    assert.doesNotMatch(card.textContent, /Elements|Concepts/)
+  })
+
   it('opens a concept from its unit', () => {
     const { document, host } = boot('#navigator&focus=crm')
     host.querySelector('[data-explorer-concept="Client"] [data-nn-component="ku-unit"]').click()
