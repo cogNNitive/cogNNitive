@@ -5972,18 +5972,10 @@ button.subtab:focus-visible {
   flex-direction: column;
   gap: 2px;
 }
-.audit-item.status-done {
-  border-left-color: var(--success);
-}
-.audit-item.status-active {
-  border-left-color: var(--primary);
-}
-.audit-item.status-skipped {
-  border-left-color: var(--muted);
-}
-.audit-item.status-warning {
-  border-left-color: var(--warning);
-}
+
+
+
+
 .audit-time {
   font-family: var(--mono);
   font-size: var(--nn-text-micro);
@@ -6235,21 +6227,7 @@ button.btn-primary:hover:not(:disabled) {
   height: 8px;
   flex: 0 0 auto;
 }
-.nn-card-concept-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: none !important;
-  border-width: 0 !important;
-  background: color-mix(in srgb, var(--card-concept-color, var(--nn-accent, #171717)) 10%, #ffffff);
-  color: var(--card-concept-color, var(--nn-accent, #171717));
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-}
+
 :is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-ku-badge[data-ku-kind='element'] {
   border-color: color-mix(
     in srgb,
@@ -7390,7 +7368,6 @@ button.cite-icon,
 /* 7. Sin bordes no funcionales */
 .nn-concept-pill,
 [data-nn-component='concept-pill'],
-.nn-card-concept-badge,
 .nn-ku-badge[data-ku-kind='concept'],
 [data-nn-component='ku-badge'][data-ku-kind='concept'],
 .nn-element-pill,
@@ -8023,11 +8000,7 @@ select {
   border-color: var(--nn-status-rejected, #b91c1c);
   background: var(--nn-surface, #fff);
 }
-.nn-export-actions {
-  align-items: center;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
+
 @media (max-width: 640px) {
   #nn-navbar-actions .nn-new-element {
     font-size: 0;
@@ -8038,12 +8011,8 @@ select {
     content: '+';
     font-size: var(--nn-text-body);
   }
-  .nn-export-actions .nn-export-spacer {
-    display: none;
-  }
-  .nn-export-actions [data-nn='copy-status'] {
-    flex-basis: 100%;
-  }
+
+
 }
 .nn-export-spacer {
   margin-left: auto;
@@ -8697,25 +8666,7 @@ select {
   font-size: var(--nn-text-micro);
 }
 
-.nn-summary-instance-warning-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 999px;
-  padding: 1px 9px 1px 7px;
-}
-.nn-summary-instance-warning-badge::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f59e0b;
-}
+
 
 .nn-summary-instance-actions {
   display: flex;
@@ -8855,28 +8806,9 @@ select {
   color: var(--text);
 }
 
-.nn-storage-bar-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
-.nn-storage-segment {
-  height: 100%;
-  transition: width 0.3s ease;
-}
 
-.nn-storage-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
-.nn-storage-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
 
 .nn-origins-table {
   width: 100%;
@@ -9490,12 +9422,8 @@ button.proc-undo {
   color: var(--faint);
   font-size: var(--nn-text-micro);
 }
-.flowcard .graphbox {
-  padding: 10px 8px 4px;
-}
-.flowcard svg.dag {
-  cursor: pointer;
-}
+
+
 
 /* ---- About dialog ---- */
 .nn-about-dialog {
@@ -9913,8 +9841,8 @@ button.proc-undo {
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
-.nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small); }
-.nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
+
+
 /* ---------- Shared Procedure & Run Custom Sheets (spine + list + step panel) ---------- */
 .nn-proc-sheet {
   --ptv-row: 44px;
@@ -11165,12 +11093,7 @@ button.proc-artifact-link {
   border-bottom: 1px solid var(--border, #e2e8f0);
   padding: 0;
 }
-.nn-explorer-subtabs-list {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
-}
+
 .nn-explorer-subcontrols {
   display: flex;
   align-items: center;

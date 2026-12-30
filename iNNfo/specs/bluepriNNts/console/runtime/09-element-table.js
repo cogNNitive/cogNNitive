@@ -121,11 +121,7 @@
     if (!table) return
     if (hierarchy) table.setAttribute('role', 'treegrid')
 
-    var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
     var conceptList = Array.isArray(concepts) ? concepts : []
-    function conceptColor(name) {
-      return conceptMetaOf(conceptList, name).hexColor
-    }
 
     var fieldCols = elementFieldColumns(projected)
     var columns = []
