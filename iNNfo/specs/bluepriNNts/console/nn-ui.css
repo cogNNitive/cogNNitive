@@ -12104,3 +12104,70 @@ optgroup,
 textarea {
   font-family: inherit;
 }
+
+.proc-inbox {
+  margin: 10px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.proc-inbox-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.proc-inbox-title {
+  font-weight: 700;
+}
+.proc-inbox-count {
+  font-size: var(--nn-text-micro);
+  font-weight: 700;
+  background: var(--primary);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.proc-inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.proc-inbox-item + .proc-inbox-item {
+  border-top: 1px solid var(--border);
+}
+button.proc-inbox-open {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+button.proc-inbox-open:hover {
+  background: var(--surface-2);
+}
+.proc-inbox-item.active button.proc-inbox-open {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.proc-inbox-step {
+  font-weight: 700;
+}
+.proc-inbox-run {
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+}
+.proc-inbox-question {
+  font-size: var(--nn-text-small);
+}
+
