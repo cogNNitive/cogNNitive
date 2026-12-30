@@ -45,6 +45,9 @@ registerSheet({
               { doc: doc },
             ),
           )
+        } else if (key === 'source_knowledge') {
+          var path = text(fields[key])
+          value.appendChild(ctx.ui.Ku('document', { id: path, model: path, label: path }, { doc: doc }))
         } else {
           value.textContent = text(fields[key])
           if (/[/\\]|^https?:/.test(text(fields[key]))) {
