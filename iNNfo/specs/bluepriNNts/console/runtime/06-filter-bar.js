@@ -40,6 +40,36 @@
     var sortable = named.sortable !== false
     var parsed = parseFilterQuery(activeQuery || '')
 
+    // Model scope is a normal query filter (`scope:content|structure`), so the model-level
+    // facets follow it: the blueprints and models menus list only the selected nature.
+    var STRUCTURAL_BLUEPRINTS = {
+      sources: 1,
+      artifacts: 1,
+      procedures: 1,
+      changes: 1,
+      runs: 1,
+      sidecar: 1,
+      executions: 1,
+    }
+    function modelIsStructural(m) {
+      if (!m) return false
+      if (m.structure || m.role) return true
+      var bp = String(m.blueprint || m.family || m.template || '').toLowerCase()
+      return !!STRUCTURAL_BLUEPRINTS[bp]
+    }
+    var facetScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var facetScopeChoice =
+      facetScopeValues.indexOf('content') !== -1 && facetScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : facetScopeValues.indexOf('structure') !== -1 && facetScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    if (facetScopeChoice !== 'all') {
+      models = models.filter(function (m) {
+        return facetScopeChoice === 'structure' ? modelIsStructural(m) : !modelIsStructural(m)
+      })
+    }
+
     function serializeClauses(groups) {
       return groups
         .map(function (group) {
@@ -1564,6 +1594,81 @@
     var hubQuickNodes = []
     var facetMount = scopeHost ? null : host
 
+    // Model scope: content vs structure is an ordinary `scope:` query token (the exporter
+    // stamps `element.scope`), so here it is just another filter control in the hub: it
+    // composes with every facet, shows as an active pill, persists in the link and clears
+    // with the rest. Shown only when the current universe really holds both natures.
+    var hasContentScope = false
+    var hasStructureScope = false
+    elements.forEach(function (e) {
+      if (!e) return
+      if (e.scope === 'content') hasContentScope = true
+      else if (e.scope === 'structure') hasStructureScope = true
+    })
+    var activeScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var activeScopeChoice =
+      activeScopeValues.indexOf('content') !== -1 && activeScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : activeScopeValues.indexOf('structure') !== -1 && activeScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    function setModelScope(value) {
+      var nextGroups = parsed.groups
+        .filter(function (clause) {
+          return !clause.some(function (atom) {
+            return (
+              atom &&
+              atom.type === 'operator' &&
+              String(atom.key || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+            )
+          })
+        })
+        .map(function (clause) {
+          return clause.slice()
+        })
+      if (value === 'content' || value === 'structure') {
+        nextGroups.push([
+          {
+            type: 'operator',
+            key: 'scope',
+            val: value,
+            rawVal: value,
+            raw: formatFacetToken('scope', value),
+          },
+        ])
+      }
+      emitQuery(serializeClauses(nextGroups))
+    }
+    var scopeSection = null
+    if (hasContentScope && hasStructureScope) {
+      scopeSection = el('div', 'nn-filter-hub-section')
+      scopeSection.setAttribute('data-hub-section', 'model-scope')
+      scopeSection.appendChild(el('div', 'nn-filter-hub-title', 'Model scope'))
+      var scopeSegment = el('div', 'nn-viewmode nn-filter-scope-segment')
+      scopeSegment.setAttribute('role', 'group')
+      scopeSegment.setAttribute('aria-label', 'Model scope')
+      ;[
+        ['all', 'All'],
+        ['content', 'Content'],
+        ['structure', 'Structure'],
+      ].forEach(function (pair) {
+        var sb = el(
+          'button',
+          'nn-viewmode-btn' + (activeScopeChoice === pair[0] ? ' active' : ''),
+          pair[1],
+        )
+        sb.type = 'button'
+        sb.setAttribute('data-nn-scope-option', pair[0])
+        sb.setAttribute('aria-pressed', activeScopeChoice === pair[0] ? 'true' : 'false')
+        sb.addEventListener('click', function (e) {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+          setModelScope(pair[0])
+        })
+        scopeSegment.appendChild(sb)
+      })
+      scopeSection.appendChild(scopeSegment)
+    }
+
     // Row 2 (#nn-filter-facets): Tags popover, Fields (2-step), Promoted fields, Lifecycle, Review, Clear
     // 1. Dedicated Tags Popover (search + frequency-sorted chips + Any/All mode)
     var activeTags = []
@@ -2112,7 +2217,7 @@
     }
 
     // Mount Filter Hub popover when running in the unified Single-Line Command Bar (#nn-filter-scope present)
-    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0)) {
+    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0 || scopeSection)) {
       var activeHubCount = parsed.operators.filter(function (op) {
         var nk = String(op.key || '').replace(/^[!-]/, '').toLowerCase()
         return ['blueprint', 'model', 'file', 'concept'].indexOf(nk) === -1
@@ -2144,6 +2249,10 @@
       hubMenu.addEventListener('click', function (e) {
         e.stopPropagation()
       })
+
+      if (scopeSection) {
+        hubMenu.appendChild(scopeSection)
+      }
 
       if (hubFacetNodes.length > 0) {
         var fSec = el('div', 'nn-filter-hub-section')
@@ -2351,6 +2460,17 @@
           var mDisplay = (matchedModel && (matchedModel.title || matchedModel.id)) || op.rawVal || op.val
           pill.appendChild(
             UI.Ku('document', { id: op.val, label: 'Model: ' + mDisplay }, { doc: doc }),
+          )
+        } else if (op.key === 'scope' || op.key === '!scope') {
+          pill.classList.add('nn-active-filter-pill--scope')
+          var scopeRaw = String(op.rawVal || op.val || '').toLowerCase()
+          var scopeWord = scopeRaw ? scopeRaw.charAt(0).toUpperCase() + scopeRaw.slice(1) : ''
+          pill.appendChild(
+            el(
+              'span',
+              'font-mono',
+              (op.key === '!scope' ? '!Model scope: ' : 'Model scope: ') + scopeWord,
+            ),
           )
         } else if (op.key === 'field' && String(op.val || '').indexOf('|@') !== -1) {
           var barIdx = String(op.rawVal || op.val).indexOf('|')

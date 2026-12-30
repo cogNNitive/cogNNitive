@@ -130,6 +130,11 @@ function buildDomainFixture() {
     },
   ]
 
+  const structural = new Set(models.filter((m) => m.structure).map((m) => m.id))
+  elements.forEach((el) => {
+    el.scope = structural.has(el.modelId) ? 'structure' : 'content'
+  })
+
   const schema = {
     concepts: [
       {
@@ -193,7 +198,7 @@ describe('ScopeFilterBar Row 1 — cascading Blueprints > Models > Concepts (no 
     const { dom, document } = bootConsole({
       model,
       schema,
-      url: 'http://localhost/#navigator&scope=content',
+      url: 'http://localhost/#navigator&q=scope:content',
     })
 
     const scopeRow = document.getElementById('nn-filter-scope')
@@ -212,10 +217,10 @@ describe('ScopeFilterBar Row 1 — cascading Blueprints > Models > Concepts (no 
       'no redundant Domain crumb in filter bar',
     )
 
-    // The Content scope excludes structural models (`runs/run-1`), so only 5 content elements belong to it
+    // The Content scope is an ordinary query filter: 5 of the 6 units are content (the run is structure).
     const countEl = scopeRow.querySelector('[data-nn-filter-count]')
     assert.ok(countEl, 'X / Y result count badge present')
-    assert.match(countEl.textContent, /5\s*\/\s*5/)
+    assert.match(countEl.textContent, /5\s*\/\s*6/)
 
     // Structure/Knowledge facet leak fixed: `runs` must NOT appear in Knowledge's Blueprints or Models dropdown
     assert.ok(

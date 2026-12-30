@@ -346,7 +346,7 @@
 
   // Each model card: title, bluepriNNt, size, completeness and a stacked bar of its
   // elements by concept (CSS segments; the card still reads without them).
-  function renderSummaryModelCard(doc, m, elements, schema, meta) {
+  function renderSummaryModelCard(doc, m, elements, schema, meta, fullModel) {
     var own = elements.filter(function (e) {
       return e.modelId === m.id
     })
@@ -362,6 +362,7 @@
     head.appendChild(el('h3', 'nn-summary-model-title', m.title || m.id))
     head.appendChild(el('span', 'nn-summary-model-blueprint', m.blueprint || ''))
     card.appendChild(head)
+    var body = el('div', 'nn-summary-model-body')
 
     var holdsDistributed = (m.conceptNames || []).some(function (cName) {
       var cDef = ((schema && schema.concepts) || []).find(function (c) {
@@ -378,7 +379,7 @@
       var warnBox = el('div', 'nn-summary-model-warning')
       warnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       warnBox.appendChild(el('span', 'nn-summary-warning-text', 'Holds distributed elements (mixed storage)'))
-      card.appendChild(warnBox)
+      body.appendChild(warnBox)
     }
     if (m.lineageWarnings && m.lineageWarnings.total > 0) {
       var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
@@ -408,10 +409,10 @@
         })
       })
       lineageWarnBox.appendChild(acceptCardBtn)
-      card.appendChild(lineageWarnBox)
+      body.appendChild(lineageWarnBox)
     }
 
-    card.appendChild(
+    body.appendChild(
       el(
         'p',
         'nn-summary-model-stats',
@@ -424,7 +425,7 @@
       ),
     )
     var chartHost = el('div', 'nn-summary-model-chart')
-    card.appendChild(chartHost)
+    body.appendChild(chartHost)
     // Every concept the model's bluepriNNt declares, the empty ones too, then any
     // concept that only appears in the data.
     var listed = (Array.isArray(m.declaredConcepts) ? m.declaredConcepts.slice() : []).filter(
@@ -446,13 +447,13 @@
       li.appendChild(el('span', 'nn-summary-count', String(byConcept[c] || 0)))
       legend.appendChild(li)
     })
-    card.appendChild(legend)
+    body.appendChild(legend)
     var open = el('button', 'nn-summary-model-open', 'Open in Knowledge')
     open.setAttribute('type', 'button')
     open.addEventListener('click', function () {
       revealInKnowledge(doc, formatFacetToken('model', m.id))
     })
-    card.appendChild(open)
+    body.appendChild(open)
     if (concepts.length && own.length) {
       chartHost.innerHTML = ''
       var barWrap = el('div', 'nn-summary-bar-track')
@@ -479,6 +480,23 @@
         barWrap.appendChild(seg)
       })
       chartHost.appendChild(barWrap)
+    }
+    var sheetMount =
+      typeof modelSheetMount === 'function'
+        ? modelSheetMount(doc, m, {
+            payload: {
+              schema: schema,
+              model: fullModel || { elements: elements, matrices: [], meta: meta },
+              meta: meta,
+            },
+          })
+        : null
+    if (sheetMount) {
+      var sheetHost = el('div', 'nn-card-sheet nn-summary-model-sheet')
+      card.appendChild(sheetHost)
+      sheetMount(sheetHost, body)
+    } else {
+      card.appendChild(body)
     }
     return card
   }
@@ -676,7 +694,7 @@
         var grid = el('div', 'nn-summary-models')
         root.appendChild(grid)
         compactModels.forEach(function (m) {
-          grid.appendChild(renderSummaryModelCard(doc, m, elements, schema))
+          grid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
       } else if (instanceModels.length > 0) {
         var instContainer = el('div', 'nn-summary-instances')
@@ -701,7 +719,7 @@
         var compactGrid = el('div', 'nn-summary-models')
         root.appendChild(compactGrid)
         compactModels.forEach(function (m) {
-          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta))
+          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
       }
 

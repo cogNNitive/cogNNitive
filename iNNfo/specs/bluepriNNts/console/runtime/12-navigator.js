@@ -45,7 +45,6 @@
       element: 'content',
     }
     var VALID_MODES = ['sheets', 'cards', 'badges', 'table']
-    var VALID_SCOPES = ['all', 'content', 'structure']
     var VALID_SUBS = ['browse', 'files', 'matrices']
 
     var openGroups = {}
@@ -53,7 +52,6 @@
     var isRendering = false
     var current = {
       sub: 'browse',
-      scope: 'all',
       mode: 'cards',
       focus: '',
       concept: '',
@@ -71,6 +69,34 @@
 
     function natureOf(kind) {
       return NAV_NATURE[kind] || 'content'
+    }
+
+    function queryModelScope(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      var values = []
+      parsed.operators.forEach(function (op) {
+        var key = String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase()
+        if (key !== 'scope') return
+        String((op && op.val) || '')
+          .split('|')
+          .forEach(function (value) {
+            var norm = value.trim().toLowerCase()
+            if (norm && values.indexOf(norm) === -1) values.push(norm)
+          })
+      })
+      var hasContent = values.indexOf('content') !== -1
+      var hasStructure = values.indexOf('structure') !== -1
+      if (hasContent && !hasStructure) return 'content'
+      if (hasStructure && !hasContent) return 'structure'
+      return 'all'
+    }
+
+    function queryIsScopeOnly(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      if (parsed.textTokens.length || !parsed.operators.length) return false
+      return parsed.operators.every(function (op) {
+        return String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+      })
     }
 
     function isStructuralModel(entry) {
@@ -293,7 +319,6 @@
       var hashStr = String((doc.location && doc.location.hash) || '')
       var next = {
         sub: 'browse',
-        scope: 'all',
         mode: 'cards',
         focus: '',
         concept: '',
@@ -312,7 +337,6 @@
       if (addressRoute) {
         Object.assign(next, resolveAddressState(addressRoute.address, addressRoute.params))
         if (VALID_MODES.indexOf(addressRoute.params.get('mode')) >= 0) next.mode = addressRoute.params.get('mode')
-        if (VALID_SCOPES.indexOf(addressRoute.params.get('scope')) >= 0) next.scope = addressRoute.params.get('scope')
       }
       var prefix = ['#navigator', '#explorer', '#files', '#matrices'].find(function (p) {
         return hashStr === p || hashStr.indexOf(p + '&') === 0 || hashStr.indexOf(p + '?') === 0
@@ -326,8 +350,6 @@
         var params = new URLSearchParams(paramStr)
         var sub = params.get('sub') || ''
         if (VALID_SUBS.indexOf(sub) >= 0) next.sub = sub
-        var scope = params.get('scope') || ''
-        if (VALID_SCOPES.indexOf(scope) >= 0) next.scope = scope
         var mode = params.get('mode') || ''
         if (VALID_MODES.indexOf(mode) >= 0) next.mode = mode
         next.focus = params.get('focus') || ''
@@ -364,7 +386,6 @@
     function hashOf(next) {
       var entries = []
       if (next.sub && next.sub !== 'browse') entries.push(['sub', next.sub])
-      if (next.scope && next.scope !== 'all') entries.push(['scope', next.scope])
       if (next.mode && next.mode !== 'cards') entries.push(['mode', next.mode])
       var address = next.sub === 'files' || next.sub === 'matrices' ? '' : canonicalNavigatorAddress(next)
       ;(address ? ['from', 'run', 'step', 'q', 'sort', 'g'] : ['focus', 'concept', 'element', 'field', 'matrix', 'from', 'run', 'step', 'q', 'sort', 'g']).forEach(
@@ -384,7 +405,6 @@
       var next = Object.assign(
         {
           sub: base.sub,
-          scope: base.scope,
           mode: base.mode,
           q: base.q,
           sort: base.sort,
@@ -892,15 +912,17 @@
           bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
           return
         }
-        // The bar's universe is what the chosen scope shows: Content leaves the structural
-        // collections (and their blueprints) out of its counts and facets.
+        var queryScope = queryModelScope(current.q)
         var scopeAdmits = function (model) {
-          if (current.scope === 'all') return true
-          return current.scope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
+          if (queryScope === 'all') return true
+          return queryScope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
         }
         var scopedModels = models.filter(scopeAdmits)
         var scopedUniverse = elements.filter(function (e) {
           if (!e) return false
+          if (e.scope === 'content' || e.scope === 'structure') {
+            return queryScope === 'all' || e.scope === queryScope
+          }
           return scopeAdmits(
             models.find(function (m) {
               return String(m.id) === String(e.modelId || fallbackModelId)
@@ -911,8 +933,8 @@
         var domainHierarchy = domainAxes.length ? { axes: domainAxes, models: scopedModels } : null
         applyFilterScope({
           active: true,
-          elements: scopedUniverse,
-          models: scopedModels,
+          elements: elements,
+          models: models,
           sortable: true,
           hierarchy: domainHierarchy,
           scope: {
@@ -930,31 +952,6 @@
         renderHelpPanel(bodyHost)
         renderOnboarding(bodyHost)
 
-        var rootTop = el('div', 'nn-explorer-root-bar')
-        var scopeGroup = el('div', 'nn-viewmode nn-explorer-scope-group')
-        scopeGroup.setAttribute('role', 'group')
-        scopeGroup.setAttribute('aria-label', 'Model scope')
-        ;[
-          ['all', 'All'],
-          ['content', 'Content'],
-          ['structure', 'Structure'],
-        ].forEach(function (pair) {
-          var sb = el(
-            'button',
-            'nn-viewmode-btn' + (current.scope === pair[0] ? ' active' : ''),
-            pair[1],
-          )
-          sb.type = 'button'
-          sb.setAttribute('data-explorer-scope', pair[0])
-          sb.setAttribute('aria-pressed', current.scope === pair[0] ? 'true' : 'false')
-          sb.addEventListener('click', function () {
-            go({ scope: pair[0] })
-          })
-          scopeGroup.appendChild(sb)
-        })
-        rootTop.appendChild(scopeGroup)
-        bodyHost.appendChild(rootTop)
-
         var activeAxis =
           current.g &&
           domainAxes.find(function (ax) {
@@ -967,17 +964,11 @@
           return
         }
 
-        // Transversal KU search results right at root when `q` is active!
-        if (current.q) {
-          var scopedRootElements = elements.filter(function (e) {
-            if (!e) return false
-            if (current.scope === 'all') return true
-            var owner = models.find(function (m) {
-              return String(m.id) === String(e.modelId || fallbackModelId)
-            })
-            var isStruct = isStructuralModel(owner)
-            return current.scope === 'structure' ? isStruct : !isStruct
-          })
+        // A pure model-scope filter still browses the grouped model list (filtered below);
+        // any text/unit query shows the matching units at the root like every other filter.
+        var onlyScopeFilter = queryIsScopeOnly(current.q)
+        if (current.q && !onlyScopeFilter) {
+          var scopedRootElements = elements
           var matchedRoot = filteredList(scopedRootElements)
           var searchHead = el('div', 'nn-explorer-section-head')
           searchHead.appendChild(
@@ -1001,7 +992,7 @@
         var groupsWrap = el('div', 'nn-navigator-groups')
         bodyHost.appendChild(groupsWrap)
         var topModels = models.filter(function (m) {
-          return !parentModel(m)
+          return !parentModel(m) && scopeAdmits(m)
         })
         var collectionsBucket = []
         var contentBucket = []
@@ -1014,7 +1005,7 @@
 
         function buildBranch(m) {
           var children = models.filter(function (cand) {
-            return parentModel(cand) === m
+            return parentModel(cand) === m && scopeAdmits(cand)
           })
           var li = el('li', 'nn-navigator-tree-item')
           var detail =
@@ -1089,15 +1080,11 @@
           groupsWrap.appendChild(section)
         }
 
-        if (current.scope !== 'structure') {
-          appendGroup('collections', 'Collections', collectionsBucket)
-          appendGroup('content', 'Content', contentBucket)
-        }
-        if (current.scope !== 'content') {
-          appendGroup('records', 'Structure & Records', structureBucket, {
-            hidden: isCollapsedRecord,
-          })
-        }
+        appendGroup('collections', 'Collections', collectionsBucket)
+        appendGroup('content', 'Content', contentBucket)
+        appendGroup('records', 'Structure & Records', structureBucket, {
+          hidden: isCollapsedRecord,
+        })
         if (!groupsWrap.children.length) {
           groupsWrap.appendChild(el('p', 'nn-navigator-empty', 'No models in this scope.'))
         }
@@ -1146,17 +1133,19 @@
           },
         })
 
-        var mSheetObj = sheetSection('document', chosen.title || chosen.id, isStructuralModel(chosen))
-        mSheetObj.section.setAttribute('data-explorer-model-sheet', String(chosen.id))
         var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
-        var mHeading = mSheetObj.section.querySelector('.nn-navigator-sheet-heading')
-        if (chosenBlueprint && mHeading) {
-          var blueprintChip = el('span', 'nn-navigator-blueprint-chip', chosenBlueprint)
-          blueprintChip.setAttribute('data-navigator-blueprint-chip', chosenBlueprint)
-          mHeading.appendChild(blueprintChip)
-        }
-        var mBody = mSheetObj.body
-        bodyHost.appendChild(mSheetObj.section)
+        var modelCard = modelCardNode(doc, chosen, {
+          domId: 'model-card-' + String(chosen.id || 'model').replace(/[^a-zA-Z0-9_-]+/g, '-'),
+          payload: { schema: schema, model: model, meta: meta },
+          blueprintChip: chosenBlueprint || null,
+          collapsible: false,
+          open: true,
+        })
+        modelCard.setAttribute('data-explorer-model-sheet', String(chosen.id))
+        if (isStructuralModel(chosen)) modelCard.setAttribute('data-navigator-core', 'true')
+        bodyHost.appendChild(modelCard)
+        var mBody = el('div', 'nn-explorer-model-body')
+        bodyHost.appendChild(mBody)
 
         // A chosen hierarchy axis lays the model and the models it contains out as one tree.
         var activeModelAxis =

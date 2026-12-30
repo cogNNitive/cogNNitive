@@ -83,8 +83,14 @@ const cardIds = (document) =>
       ),
     ),
   ].sort()
-const rootCount = (document) =>
-  /(\d+) knowledge units/.exec(document.querySelector('#nn-tab-navigator').textContent)?.[1]
+const rootCount = (document) => {
+  const fromGuide = /(\d+) knowledge units/.exec(
+    document.querySelector('#nn-tab-navigator').textContent,
+  )?.[1]
+  if (fromGuide) return fromGuide
+  const pill = document.querySelector('[data-nn-filter-count]')
+  return pill?.textContent?.match(/(\d+)/)?.[1]
+}
 const toggleOf = (document) => document.querySelector('[data-nn-my-content-toggle]')
 const searchOf = (document) => document.getElementById('nn-search')
 const lucasMine = ['changes@c-chat', 'changes@c-lucas', 'projects@milestone-1', 'projects@phase-1']

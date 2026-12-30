@@ -1179,6 +1179,7 @@
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
     elementSheetMount: elementSheetMount,
+    modelSheetMount: modelSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,

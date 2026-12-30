@@ -7259,7 +7259,7 @@ button.btn-primary:hover:not(:disabled) {
 }
 
 /* Selected Hybrid (V1 + V4) Element Card Styling */
-[data-nn-component='element-card'].nn-card {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card {
   padding: 12px 16px;
   border-radius: 10px;
   background: var(--nn-surface, #ffffff);
@@ -7275,7 +7275,7 @@ button.btn-primary:hover:not(:disabled) {
     box-shadow 0.16s ease,
     border-color 0.16s ease;
 }
-[data-nn-component='element-card'].nn-card:hover {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card:hover {
   border-color: color-mix(
     in srgb,
     var(--card-concept-color, var(--nn-accent, #171717)) 55%,
@@ -7305,14 +7305,14 @@ button.btn-primary:hover:not(:disabled) {
   line-height: 1.3;
   white-space: nowrap;
 }
-[data-nn-component='element-card'] .nn-card-head > .nn-ku-badge[data-ku-kind='element'] {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-ku-badge[data-ku-kind='element'] {
   border-color: color-mix(
     in srgb,
     var(--card-concept-color, var(--nn-border, #e5e5e5)) 45%,
     var(--nn-border, #e5e5e5)
   );
 }
-[data-nn-component='element-card'] .nn-card-thumb {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb {
   width: 40px;
   height: 40px;
   border-radius: 8px;
@@ -7328,7 +7328,7 @@ button.btn-primary:hover:not(:disabled) {
   flex: 0 0 auto;
   display: block;
 }
-[data-nn-component='element-card'] .nn-card-thumb--concept {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb--concept {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7341,24 +7341,24 @@ button.btn-primary:hover:not(:disabled) {
       var(--nn-border, #e5e5e5)
     );
 }
-[data-nn-component='element-card'] .nn-card-thumb--zoom {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb--zoom {
   cursor: zoom-in;
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
 }
-[data-nn-component='element-card'] .nn-card-thumb--zoom:hover {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb--zoom:hover {
   transform: scale(1.06);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
 }
-[data-nn-component='element-card'] .nn-field-image-wrap {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-field-image-wrap {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   margin-right: auto;
 }
-[data-nn-component='element-card'] .nn-field-image {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-field-image {
   height: 54px;
   width: auto;
   max-width: 160px;
@@ -7368,17 +7368,17 @@ button.btn-primary:hover:not(:disabled) {
   display: block;
   cursor: zoom-in;
 }
-[data-nn-component='element-card'] .nn-card-head {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head {
   gap: 8px;
 }
-[data-nn-component='element-card'] .nn-card-head > .nn-card-count,
-[data-nn-component='element-card'] .nn-card-head > .nn-card-toggle {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-card-count,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-card-toggle {
   margin-left: auto;
 }
-[data-nn-component='element-card'] .nn-card-head > .nn-card-count ~ .nn-card-toggle {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-card-count ~ .nn-card-toggle {
   margin-left: 4px;
 }
-[data-nn-component='element-card'] .nn-card-toggle {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7400,31 +7400,31 @@ button.btn-primary:hover:not(:disabled) {
     border-color 0.15s ease,
     color 0.15s ease;
 }
-[data-nn-component='element-card'] .nn-card-toggle:hover {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle:hover {
   background: var(--nn-surface, #ffffff);
   border-color: var(--nn-muted, #a1a1aa) !important;
   color: var(--nn-text, #0a0a0a);
 }
-[data-nn-component='element-card'] .nn-card-toggle:focus-visible {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle:focus-visible {
   outline: 2px solid var(--nn-focus, #52525b) !important;
   outline-offset: 1px !important;
 }
-[data-nn-component='element-card'] .nn-card-toggle .nn-icon {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle .nn-icon {
   transition: transform 0.2s ease;
 }
-[data-nn-component='element-card'][data-open='true'] .nn-card-toggle .nn-icon {
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])[data-open='true'] .nn-card-toggle .nn-icon {
   transform: rotate(180deg);
 }
-[data-nn-component='element-card'] .nn-card-collapsed-strip {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-collapsed-strip {
   margin: 10px -16px -12px -16px;
   padding: 8px 16px;
 }
-[data-nn-component='element-card'] .nn-card-body {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-body {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--nn-border, #e5e5e5);
 }
-[data-nn-component='element-card'] .nn-card-desc {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-desc {
   margin: 8px 0 10px;
   padding: 10px 14px;
   background: var(--nn-surface-2, #f4f4f5);
@@ -7434,14 +7434,14 @@ button.btn-primary:hover:not(:disabled) {
   font-size: var(--nn-text-small);
   line-height: 1.55;
 }
-[data-nn-component='element-card'] .nn-card-fields {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields {
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: 8px;
   overflow: hidden;
   background: var(--nn-surface, #ffffff);
   gap: 0;
 }
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -7454,20 +7454,20 @@ button.btn-primary:hover:not(:disabled) {
   background: var(--nn-surface, #ffffff);
   font-size: var(--nn-text-small);
 }
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field']:last-child {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field']:last-child {
   border-bottom: none;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-icon,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-value:empty {
   display: none;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-label {
@@ -7478,53 +7478,53 @@ button.btn-primary:hover:not(:disabled) {
   font-weight: 600;
   color: var(--nn-muted, #666666);
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-value,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-bool,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-code,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-markdown,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-url,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-select,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-media-wrap,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-image,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > [data-ku-kind='reference'],
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > [data-ku-kind='element'],
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-element-pill {
   margin-right: auto;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-image {
@@ -7558,28 +7558,28 @@ button.btn-primary:hover:not(:disabled) {
   border: 1px solid var(--nn-border, #e5e5e5);
   display: block;
 }
-[data-nn-component='element-card'] .nn-card-body > .nn-rel-list,
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-body > .nn-rel-list,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   margin-top: 8px;
   padding: 8px 12px;
   background: var(--nn-surface-2, #f4f4f5);
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: 6px;
 }
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   flex-wrap: wrap;
 }
-[data-nn-component='element-card'] .nn-card-incoming-label {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming-label {
   font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--nn-muted, #666666);
 }
-[data-nn-component='element-card'] .nn-card-incoming .nn-rel-list {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming .nn-rel-list {
   margin: 0;
   flex-direction: row;
   flex-wrap: wrap;
@@ -8238,8 +8238,8 @@ button.cite-icon,
 }
 
 /* 4. Relación inferior: QUITAR fondo gris y borde gris del contenedor */
-[data-nn-component='element-card'] .nn-card-body > .nn-rel-list,
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-body > .nn-rel-list,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -8300,14 +8300,14 @@ button.cite-icon,
 
 /* 6. Card Head */
 /* Sheets view: ElementCard header badges scaled 1.8x */
-[data-nn-component='element-card'] .nn-card-badges,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-badges,
 .nn-card .nn-card-badges {
   display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
   zoom: 1 !important;
 }
-[data-nn-component='element-card'] .nn-card-badges .nn-ku-badge,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-badges .nn-ku-badge,
 .nn-card .nn-card-badges .nn-ku-badge {
   display: inline-flex !important;
 }
@@ -8393,8 +8393,8 @@ button.cite-icon,
 .chip,
 .btn-outline,
 .badge-outline,
-[data-nn-component='element-card'] .nn-card-fields,
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field'],
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field'],
 .nn-field-code,
 .nn-field-markdown,
 .nn-field-bool,
@@ -8415,7 +8415,7 @@ button.cite-icon,
 }
 
 /* 8. Tabla de campos */
-[data-nn-component='element-card'] .nn-card-fields {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields {
   display: flex !important;
   flex-direction: column !important;
   gap: 0 !important;
@@ -8423,7 +8423,7 @@ button.cite-icon,
   background: #ffffff !important;
   border-top: 1px solid #f1f5f9 !important;
 }
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
   display: flex !important;
   align-items: center !important;
   width: 100% !important;
@@ -8432,7 +8432,7 @@ button.cite-icon,
   background: transparent !important;
   border-radius: 0 !important;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-label {
@@ -8447,27 +8447,27 @@ button.cite-icon,
   padding: 0 !important;
   margin: 0 !important;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-value,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-bool,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-code,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-select,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-url,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-markdown {
@@ -8481,7 +8481,7 @@ button.cite-icon,
 }
 
 /* 9. Elementos estrictamente justificados con borde */
-[data-nn-component='element-card'].nn-card {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card {
   /* Content realm: solid subtle border + 11% tint of the concept colour (blue by default). */
   border: var(--nn-realm-border, 1px) solid
     color-mix(in srgb, var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 20%, #fff) !important;
@@ -8644,7 +8644,7 @@ select {
 /* Large-result rendering: off-screen items skip layout/paint. Pairs with the
    progressive window (RENDER_PAGE) in nn-runtime.js. */
 .nn-element-table tbody tr,
-[data-nn-component='element-card'].nn-card,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card,
 .nn-element-minicards-grid > * {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
@@ -8914,7 +8914,7 @@ select {
 /* 14. Relaciones salientes y entrantes limpias alineadas a la izquierda */
 .nn-card-outgoing,
 .nn-card-incoming,
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   margin-top: 10px !important;
   display: flex !important;
   flex-direction: column !important;
@@ -8938,7 +8938,7 @@ select {
 
 /* 18. Eliminar bandas inferiores en sheets comprimidos */
 .nn-card-collapsed-strip,
-[data-nn-component='element-card'] .nn-card-collapsed-strip {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-collapsed-strip {
   display: none !important;
 }
 
@@ -9493,10 +9493,10 @@ select {
   text-transform: none;
   letter-spacing: 0.02em;
 }
-[data-nn-component='element-card'][data-open='false'] .nn-card-footer {
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])[data-open='false'] .nn-card-footer {
   display: none;
 }
-[data-nn-component='element-card'][data-open='false'] .nn-card-path {
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])[data-open='false'] .nn-card-path {
   display: none;
 }
 
@@ -9925,6 +9925,17 @@ select {
   flex-direction: column;
   gap: 8px;
   box-shadow: var(--shadow-card);
+}
+.nn-summary-model-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nn-model-card {
+  margin-bottom: 12px;
+}
+.nn-filter-scope-segment {
+  margin-top: 4px;
 }
 
 .nn-summary-model-head {
@@ -13106,20 +13117,20 @@ button.proc-run.active {
 .nn-navigator-crumb:hover .nn-navigator-parent-action { color: var(--nn-accent); }
 
 /* Element sheets inside Navigator: distinct subtle header bar + bolder, larger title */
-#nn-tab-navigator > [data-nn-component='element-card'] {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) {
   overflow: hidden;
 }
-#nn-tab-navigator > [data-nn-component='element-card'] > .nn-card-head {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) > .nn-card-head {
   background: var(--nn-surface-2, #f4f4f5);
   border-bottom: 1px solid var(--nn-border, #e5e5e5);
   margin: -12px -16px 12px;
   padding: 12px 16px;
   gap: 10px;
 }
-#nn-tab-navigator > [data-nn-component='element-card'] > .nn-card-head .nn-ku[data-ku-kind='element'] {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) > .nn-card-head .nn-ku[data-ku-kind='element'] {
   background: transparent;
 }
-#nn-tab-navigator > [data-nn-component='element-card'] > .nn-card-head .nn-ku[data-ku-kind='element'] .nn-ku-label {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) > .nn-card-head .nn-ku[data-ku-kind='element'] .nn-ku-label {
   font-size: var(--nn-text-title-sm);
   font-weight: 700;
   line-height: 1.3;

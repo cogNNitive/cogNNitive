@@ -54,7 +54,7 @@ describe('Navigator Content shows content, Structure shows the declared collecti
   })
 
   it('the Content scope lists no collection of changes, procedures or runs', () => {
-    const { document } = bootOnFixture('#navigator&scope=content')
+    const { document } = bootOnFixture('#navigator&q=scope:content')
     const ids = modelIds(document)
 
     assert.equal(ids.length, contentIds.size, 'every content model is listed')
@@ -69,7 +69,7 @@ describe('Navigator Content shows content, Structure shows the declared collecti
   })
 
   it('the Structure scope lists only the declared collections', () => {
-    const { document } = bootOnFixture('#navigator&scope=structure')
+    const { document } = bootOnFixture('#navigator&q=scope:structure')
     const ids = modelIds(document)
 
     // Contained collections are reached through their parent, so the root lists the top ones.
@@ -83,10 +83,10 @@ describe('Navigator Content shows content, Structure shows the declared collecti
   })
 
   it('the search filter keeps working on the Structure slice', () => {
-    const { document } = bootOnFixture('#navigator&scope=structure&mode=sheets')
+    const { document } = bootOnFixture('#navigator&q=scope:structure&mode=sheets')
     const search = document.getElementById('nn-search')
     assert.ok(search, 'the filter bar is available on Structure')
-    search.value = 'concept:Change'
+    search.value = 'scope:structure concept:Change'
     search.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }))
 
     const ids = cardIds(document)
@@ -96,12 +96,11 @@ describe('Navigator Content shows content, Structure shows the declared collecti
     for (const id of ids) assert.ok(structuralIds.has(modelOfCard(id)), `${id} is structural`)
   })
 
-  it('switches back to Content without leaving the Structure collections behind', () => {
-    const { document } = bootOnFixture('#navigator&scope=structure')
-    const contentButton = [...document.querySelectorAll('#nn-tab-navigator .nn-viewmode-btn')].find(
-      (b) => b.textContent === 'Content',
-    )
-    assert.ok(contentButton, 'the scope switch offers Content')
+  it('switches back to Content from the Filter hub without leaving the Structure collections behind', () => {
+    const { document } = bootOnFixture('#navigator&q=scope:structure')
+    document.querySelector('[data-nn-filter-hub-btn]').click()
+    const contentButton = document.querySelector('[data-nn-scope-option="content"]')
+    assert.ok(contentButton, 'the Filter hub model scope offers Content')
     contentButton.click()
 
     const ids = modelIds(document)
@@ -110,7 +109,7 @@ describe('Navigator Content shows content, Structure shows the declared collecti
   })
 
   it('keeps one Navigator panel active for every scope', () => {
-    const { document } = bootOnFixture('#navigator&scope=structure')
+    const { document } = bootOnFixture('#navigator&q=scope:structure')
     const panel = document.getElementById('nn-tab-navigator')
     assert.ok(panel.classList.contains('active'), 'Structure shows the Navigator panel')
     assert.equal(

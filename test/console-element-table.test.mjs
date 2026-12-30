@@ -81,7 +81,11 @@ describe('Model Explorer element table view', () => {
     const rows = table.querySelectorAll('tbody tr')
     assert.equal(rows.length, 3)
     assert.equal(rows[0].getAttribute('data-element-id'), 'a', 'payload order before sorting')
-    assert.equal(document.querySelector('.nn-card'), null, 'cards replaced by the table')
+    assert.equal(
+      document.querySelector('.nn-card:not(.nn-model-card)'),
+      null,
+      'element cards replaced by the table',
+    )
   })
 
   it('renders field definition badges in headers and value badges in cells', () => {
@@ -229,7 +233,9 @@ describe('Universal Explorer Sort dropdown', () => {
       url: 'http://localhost/#navigator&focus=sort-model&mode=sheets&sort=name&dir=desc',
     })
     assert.match(document.getElementById('nn-sort-btn').textContent, /Sort: name/)
-    const cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
+    const cardIds = [
+      ...document.querySelectorAll('#nn-tab-navigator .nn-card:not(.nn-model-card)'),
+    ].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-c', 'el-a', 'el-b'])
     assert.match(dom.window.location.hash, /sort=name/)
     dom.window.close()
@@ -244,7 +250,9 @@ describe('Universal Explorer Sort dropdown', () => {
   it('sorts Cards view when selecting a field from the dropdown', () => {
     const { document } = bootConsole({ model: MODEL })
     openModelSheets(document)
-    let cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
+    let cardIds = [
+      ...document.querySelectorAll('#nn-tab-navigator .nn-card:not(.nn-model-card)'),
+    ].map((c) => c.id)
     assert.deepEqual(cardIds, ['el-a', 'el-b', 'el-c'])
 
     click(document.getElementById('nn-sort-btn'))
@@ -259,7 +267,9 @@ describe('Universal Explorer Sort dropdown', () => {
 
     assert.match(document.location.hash, /sort=name/)
 
-    cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
+    cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card:not(.nn-model-card)')].map(
+      (c) => c.id,
+    )
     assert.deepEqual(cardIds, ['el-b', 'el-a', 'el-c'])
 
     click(document.getElementById('nn-sort-btn'))
@@ -269,7 +279,9 @@ describe('Universal Explorer Sort dropdown', () => {
     assert.ok(descBtn, 'Desc button present')
     click(descBtn)
 
-    cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card')].map((c) => c.id)
+    cardIds = [...document.querySelectorAll('#nn-tab-navigator .nn-card:not(.nn-model-card)')].map(
+      (c) => c.id,
+    )
     assert.deepEqual(cardIds, ['el-c', 'el-a', 'el-b'])
   })
 

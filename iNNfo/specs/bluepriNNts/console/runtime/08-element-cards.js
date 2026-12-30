@@ -520,6 +520,120 @@
     }
   }
 
+  // The same mount for a model (a document-level container): custom sheets bind to its
+  // blueprint via `concept`, or to every model when they omit it. Null when no model sheet
+  // matches, so a plain model card keeps the generic fields body an element card uses.
+  function modelSheetMount(doc, modelEntry, options) {
+    if (!modelEntry) return null
+    var sheetOptions = sheetOptionsFor()
+    sheetFacadeProvider = sheetFacadesFor(sheetOptions)
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var concept = String(modelEntry.blueprint || modelEntry.family || '') || null
+    if (!registry.forUnit('model', concept).length) return null
+    var basePage = sheetOptions.payload || {}
+    var page = extra.payload
+      ? Object.assign({}, basePage, extra.payload, {
+          viewData: Object.assign({}, basePage.viewData || {}, extra.payload.viewData || {}),
+        })
+      : basePage
+    return function mountModelSheet(host, generic) {
+      var context = {
+        sheetUnit: 'model',
+        sheetConcept: concept,
+        sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
+        mountedSheets: {},
+        report: function () {},
+        showErrors: function () {},
+        incomingRelations: [],
+        facades: function () {
+          return sheetFacadeProvider ? sheetFacadeProvider() : null
+        },
+      }
+      if (generic && generic.parentNode === host) host.removeChild(generic)
+      return sheetTabs(doc, host, generic, modelEntry, context)
+    }
+  }
+
+  // A model card built with the same ElementCard + sheet mechanism as an element card: the
+  // header names the model, the body is its generic fields sheet, and any registered model
+  // sheet leads with Generic last. Used by Navigator's model level (and reusable elsewhere).
+  function modelCardNode(doc, modelEntry, options) {
+    var opts = options || {}
+    var m = modelEntry || {}
+    var payload = opts.payload || {}
+    var allElements =
+      payload.model && Array.isArray(payload.model.elements)
+        ? payload.model.elements
+        : Array.isArray(opts.elements)
+          ? opts.elements
+          : []
+    var own = allElements.filter(function (e) {
+      return e && String(e.modelId || '') === String(m.id || '')
+    })
+    var concepts = []
+    ;(Array.isArray(m.declaredConcepts) ? m.declaredConcepts : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    ;(Array.isArray(m.conceptNames) ? m.conceptNames : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    var fields = []
+    function fact(name, value) {
+      if (value === undefined || value === null || String(value).trim() === '') return
+      fields.push({ name: name, value: String(value) })
+    }
+    fact('Blueprint', m.blueprint || m.family || '')
+    if (m.storage && typeof m.storage === 'object') {
+      fact('Storage', [m.storage.kind, m.storage.concept].filter(Boolean).join(' ? '))
+    }
+    fact('Nature', m.structure ? String(m.structure) : m.role ? String(m.role) : 'content')
+    fact(
+      'Elements',
+      typeof m.elementCount === 'number' ? m.elementCount : own.length,
+    )
+    fact('Concepts', concepts.join(', '))
+    fact('Version', m.version || '')
+    fact('File', m.filePath || '')
+    if (m.sha256) fact('SHA-256', m.sha256)
+    var head = []
+    if (opts.blueprintChip) {
+      var chip = doc.createElement('span')
+      chip.className = 'nn-navigator-blueprint-chip'
+      chip.textContent = String(opts.blueprintChip)
+      chip.setAttribute('data-navigator-blueprint-chip', String(opts.blueprintChip))
+      head.push(chip)
+    }
+    var card = UI.ElementCard(
+      {
+        id: String(m.id || ''),
+        name: m.title || m.id || '',
+        conceptId: 'Model',
+        description: opts.description || '',
+        fields: fields,
+      },
+      {
+        doc: doc,
+        domId: opts.domId,
+        modelId: String(m.id || ''),
+        collapsible: opts.collapsible === true,
+        open: opts.open !== false,
+        head: head,
+        sheet: modelSheetMount(doc, m, { payload: payload }),
+      },
+    )
+    card.classList.add('nn-model-card')
+    card.setAttribute('data-nn-component', 'model-card')
+    card.removeAttribute('data-element-id')
+    card.setAttribute('data-nn-model-card', String(m.id || ''))
+    card.setAttribute('data-model', String(m.id || ''))
+    return card
+  }
+
   // Hands a sheet the exact facades a view mounts with: the tab shell builds one set (the
   // store, changeset and modal), and both surfaces share it, so a page keeps one store.
   function sheetFacades(ctx) {

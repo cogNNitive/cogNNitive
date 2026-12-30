@@ -8,7 +8,7 @@ import { bootConsole } from './helpers/console-boot.mjs'
 
 // The model rows Navigator lists under the Content scope.
 const contentModels = (model) => {
-  const { document } = bootConsole({ model, url: 'http://localhost/#navigator&scope=content' })
+  const { document } = bootConsole({ model, url: 'http://localhost/#navigator&q=scope:content' })
   return [...document.querySelectorAll('#nn-tab-navigator [data-navigator-model]')].map((n) =>
     n.getAttribute('data-navigator-model'),
   )

@@ -133,7 +133,7 @@
     '.nn-new-element{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;padding:6px 14px;border-radius:var(--nn-radius-sm);cursor:pointer}',
     '.nn-review-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease}',
     '.nn-review-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
-    '[data-nn-component=element-card]:hover .nn-review-anchor{opacity:.85}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]):hover .nn-review-anchor{opacity:.85}',
     '.nn-review-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
     '.nn-review-badges{display:inline-flex;gap:.3em;align-items:center;margin-left:.4em}',
     // The single change-state signal collapses every per-row change signal (the
@@ -197,7 +197,7 @@
     // .nn-review-anchor), QKUD chip, tags, relations.
     '.nn-edit-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease;display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;min-height:1.6em}',
     '.nn-edit-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
-    '[data-nn-component=element-card]:hover .nn-edit-anchor{opacity:.85}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]):hover .nn-edit-anchor{opacity:.85}',
     '.nn-edit-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
     '.nn-qud{display:inline-flex;align-items:center;gap:.35em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.15em .3em .15em .6em;max-width:100%;min-width:0}',
     // The KU-detail chip holds a long mono id; the wrapper must be able to
@@ -362,25 +362,25 @@
     // Element-card Dense Row (V01): a one-line bar (image chip, name, concept,
     // markers, field count, actions, chevron) over a collapsible body.
     // Scoped to the element-card so it wins over any shell-level card styles.
-    '[data-nn-component=element-card] .nn-card-head{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;cursor:pointer;min-width:0}',
-    '[data-nn-component=element-card] .nn-card-badges{display:inline-flex;align-items:center;gap:.35em;min-width:0}',
-    '[data-nn-component=element-card] .nn-card-badges .nn-ku{display:inline-flex;align-items:center}',
-    '[data-nn-component=element-card] .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-head{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;cursor:pointer;min-width:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-badges{display:inline-flex;align-items:center;gap:.35em;min-width:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-badges .nn-ku{display:inline-flex;align-items:center}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
     '.nn-field-image-wrap{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}',
-    '[data-nn-component=element-card] .nn-card-thumb--empty,[data-nn-component=element-card] .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
-    '[data-nn-component=element-card] .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
-    '[data-nn-component=element-card] .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
-    '[data-nn-component=element-card] .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
-    '[data-nn-component=element-card] .nn-card-toggle .nn-icon{transition:transform .15s ease}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-toggle .nn-icon{transform:rotate(180deg)}',
-    '[data-nn-component=element-card][data-open=false] .nn-card-body{display:none}',
-    '[data-nn-component=element-card][data-open=false] .nn-card-footer{display:none}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-collapsed-strip{display:none!important}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-summary-preview{display:none}',
-    '[data-nn-component=element-card] .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
-    '[data-nn-component=element-card] .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:var(--nn-text-micro,12px);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
-    '[data-nn-component=element-card] .nn-card-status-pill[data-status=draft],[data-nn-component=element-card] .nn-card-status-pill[data-status=pending]{background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border-color:rgba(180,83,9,.22)}',
-    '[data-nn-component=element-card] .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb--empty,:is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle .nn-icon{transition:transform .15s ease}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-toggle .nn-icon{transform:rotate(180deg)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=false] .nn-card-body{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=false] .nn-card-footer{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-collapsed-strip{display:none!important}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-summary-preview{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:var(--nn-text-micro,12px);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-status-pill[data-status=draft],:is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-status-pill[data-status=pending]{background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border-color:rgba(180,83,9,.22)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
     '.nn-collapsed-strip-left,.nn-collapsed-strip-right{display:inline-flex;align-items:center;gap:.4em;flex-wrap:wrap;min-width:0}',
     '.nn-strip-group{display:inline-flex;align-items:center;gap:.35em;flex-wrap:wrap}',
     '.nn-strip-key{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);margin-right:.15em}',
@@ -411,13 +411,13 @@
     '.nn-tag[role=button]:hover{border-color:var(--nn-link)}',
     '.nn-card-meta-strip{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;padding:6px 10px;margin:.55em 0;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:6px}',
     '.nn-lineage-pill{display:inline-flex;align-items:center;gap:.3em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:5px;padding:2px 7px}',
-    '[data-nn-component=element-card] .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
     // One field per row: a hairline divides the rows and the padding gives the
     // list room to breathe (the container itself carried `gap:0` since the rows
     // used to draw their own separator, which no longer matched).
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
     // ElementMini (collection item): accent stripe + small thumb + name + optional meta. No fields.
     '.nn-mini{display:flex;align-items:center;gap:.5em;background:var(--nn-surface);border:1px solid var(--nn-border);border-left:1px solid var(--nn-border);border-radius:8px;padding:.32em .55em .32em .45em;min-width:0;max-width:100%;text-align:left}',
     'button.nn-mini,a.nn-mini{font:inherit;color:inherit;cursor:pointer;text-decoration:none}',
@@ -474,7 +474,7 @@
   }
   for (var kslot = 1; kslot <= 12; kslot++) {
     COMPONENT_CSS.push(
-      '[data-nn-component=element-card][data-concept-slot="' +
+      ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-concept-slot="' +
         kslot +
         '"]{--card-concept-color:var(--nn-concept-' +
         kslot +

@@ -283,7 +283,7 @@
   var RESERVED_SHEET_IDS = ['generic']
   // The units a sheet may target. `concept` is listed so a concept sheet can exist
   // without a registry change; no container mounts one yet.
-  var SHEET_UNITS = ['element', 'concept', 'field']
+  var SHEET_UNITS = ['element', 'concept', 'field', 'model']
   // The id the built-in sheet uses, and the id a generic tab controls.
   var GENERIC_SHEET_ID = 'generic'
 

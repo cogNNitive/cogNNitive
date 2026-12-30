@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { JSDOM } from 'jsdom'
-import { bootConsole, consoleDir } from './helpers/console-boot.mjs'
+import { bootConsole, consoleDir, nnConsole } from './helpers/console-boot.mjs'
 
 const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -391,6 +391,39 @@ describe('Domain tab', () => {
     assert.equal(toolbar.style.display, 'none')
     tab('navigator').click()
     assert.notEqual(toolbar.style.display, 'none')
+  })
+
+  it('mounts custom model sheets on the domain model card with the summary under Generic', () => {
+    const sheets = nnConsole.createSheetRegistry()
+    sheets.register({
+      id: 'crm-sheet',
+      title: 'CRM sheet',
+      unit: 'model',
+      concept: 'business',
+      order: 50,
+      mount(ctx) {
+        ctx.container.textContent = 'DOMAIN MODEL SHEET'
+      },
+    })
+    const { document } = bootConsole({ model: MODEL, schema: SCHEMA, sheets })
+    const card = document.querySelector('#nn-tab-domain .nn-summary-model[data-model="crm"]')
+    const tabs = [...card.querySelectorAll('.nn-sheet-tab')].map(
+      (tab) => tab.getAttribute('aria-label') || tab.textContent,
+    )
+    assert.deepEqual(tabs, ['CRM sheet', 'Generic'])
+    assert.equal(
+      card.querySelector('.nn-sheet-panel[data-sheet-id="crm-sheet"]').textContent,
+      'DOMAIN MODEL SHEET',
+    )
+    const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
+    assert.ok(generic.querySelector('.nn-summary-model-legend'), 'summary is the Generic tab body')
+    assert.equal(
+      document.querySelector(
+        '#nn-tab-domain .nn-summary-model[data-model="pipeline"] .nn-sheet-tabs',
+      ),
+      null,
+      'a model with no matching model sheet keeps the plain summary card',
+    )
   })
 
   it('draws each model card as a stacked bar by concept with native DOM track', () => {

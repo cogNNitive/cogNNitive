@@ -62,6 +62,7 @@ function samplePayload(opts = {}) {
         concept: 'Series',
         modelId: 'series-a',
         blueprint: 'content',
+        scope: 'content',
         fields: { language: 'es' },
       },
       {
@@ -71,6 +72,7 @@ function samplePayload(opts = {}) {
         concept: 'Video',
         modelId: 'series-a/ep-1',
         blueprint: 'content',
+        scope: 'content',
         fields: { status: 'delivered', provider: '@catalog-1@wavespeed' },
         relations: [{ field: 'provider', target: 'catalog-1@wavespeed', targetLabel: 'wavespeed' }],
       },
@@ -81,6 +83,7 @@ function samplePayload(opts = {}) {
         concept: 'Scene',
         modelId: 'series-a/ep-1',
         blueprint: 'content',
+        scope: 'content',
         fields: { kind: 'Apertura' },
         citations: { kind: [{ origin: 'source', path: 'sources/intro.md', anchor: 'hook' }] },
       },
@@ -91,6 +94,7 @@ function samplePayload(opts = {}) {
         concept: 'Provider',
         modelId: 'catalog-1',
         blueprint: 'content',
+        scope: 'content',
         fields: { capability: 'avatar' },
       },
       {
@@ -100,6 +104,7 @@ function samplePayload(opts = {}) {
         concept: 'Procedure Execution',
         modelId: 'run-open',
         blueprint: 'executions',
+        scope: 'structure',
         fields: { state: 'open' },
       },
       {
@@ -109,6 +114,7 @@ function samplePayload(opts = {}) {
         concept: 'Change',
         modelId: 'changes',
         blueprint: 'changes',
+        scope: 'structure',
         fields: { state: 'applied' },
       },
     ],
@@ -307,13 +313,53 @@ describe('Unified Explorer view', () => {
       'toggle reveals closed records',
     )
 
-    panel.querySelector('[data-explorer-scope="content"]').click()
+    // Model scope lives inside the shared Filter hub, not as a loose selector above the list.
+    assert.equal(
+      panel.querySelector('[data-explorer-scope]'),
+      null,
+      'no standalone model scope selector',
+    )
+    const openHub = () => document.querySelector('[data-nn-filter-hub-btn]').click()
+    openHub()
+    const scopeSection = document.querySelector('[data-hub-section="model-scope"]')
+    assert.ok(scopeSection, 'Filter hub offers the Model scope section')
+    assert.deepEqual(
+      [...scopeSection.querySelectorAll('[data-nn-scope-option]')].map((b) =>
+        b.getAttribute('data-nn-scope-option'),
+      ),
+      ['all', 'content', 'structure'],
+    )
+
+    document.querySelector('[data-nn-scope-option="content"]').click()
+    assert.equal(document.getElementById('nn-search').value, 'scope:content')
     assert.equal(panel.querySelector('[data-explorer-model="run-open"]'), null)
     assert.ok(panel.querySelector('[data-explorer-model="catalog-1"]'))
+    assert.ok(
+      document.querySelector('[data-filter-key="scope"]'),
+      'scope is a normal active filter pill',
+    )
+    assert.match(
+      document.querySelector('[data-nn-filter-hub-btn]').textContent,
+      /1/,
+      'Filter button counts the active scope filter',
+    )
 
-    panel.querySelector('[data-explorer-scope="structure"]').click()
+    document.querySelector('[data-nn-scope-option="structure"]').click()
     assert.equal(panel.querySelector('[data-explorer-model="catalog-1"]'), null)
     assert.ok(panel.querySelector('[data-explorer-model="run-open"]'))
+
+    document.querySelector('[data-nn-scope-option="all"]').click()
+    assert.equal(document.getElementById('nn-search').value, '')
+    assert.ok(panel.querySelector('[data-explorer-model="catalog-1"]'))
+    assert.equal(document.querySelectorAll('[data-filter-key="scope"]').length, 0)
+
+    // Inside a single model the scope facets do not apply (all units share one nature).
+    panel.querySelector('[data-explorer-model="series-a"]').click()
+    assert.equal(
+      document.querySelector('[data-hub-section="model-scope"]'),
+      null,
+      'Model scope disappears where every element has the same nature',
+    )
     dom.window.close()
   })
 

@@ -3951,7 +3951,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-new-element{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;padding:6px 14px;border-radius:var(--nn-radius-sm);cursor:pointer}',
     '.nn-review-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease}',
     '.nn-review-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
-    '[data-nn-component=element-card]:hover .nn-review-anchor{opacity:.85}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]):hover .nn-review-anchor{opacity:.85}',
     '.nn-review-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
     '.nn-review-badges{display:inline-flex;gap:.3em;align-items:center;margin-left:.4em}',
     // The single change-state signal collapses every per-row change signal (the
@@ -4015,7 +4015,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // .nn-review-anchor), QKUD chip, tags, relations.
     '.nn-edit-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease;display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;min-height:1.6em}',
     '.nn-edit-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
-    '[data-nn-component=element-card]:hover .nn-edit-anchor{opacity:.85}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]):hover .nn-edit-anchor{opacity:.85}',
     '.nn-edit-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
     '.nn-qud{display:inline-flex;align-items:center;gap:.35em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.15em .3em .15em .6em;max-width:100%;min-width:0}',
     // The KU-detail chip holds a long mono id; the wrapper must be able to
@@ -4180,25 +4180,25 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // Element-card Dense Row (V01): a one-line bar (image chip, name, concept,
     // markers, field count, actions, chevron) over a collapsible body.
     // Scoped to the element-card so it wins over any shell-level card styles.
-    '[data-nn-component=element-card] .nn-card-head{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;cursor:pointer;min-width:0}',
-    '[data-nn-component=element-card] .nn-card-badges{display:inline-flex;align-items:center;gap:.35em;min-width:0}',
-    '[data-nn-component=element-card] .nn-card-badges .nn-ku{display:inline-flex;align-items:center}',
-    '[data-nn-component=element-card] .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-head{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;cursor:pointer;min-width:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-badges{display:inline-flex;align-items:center;gap:.35em;min-width:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-badges .nn-ku{display:inline-flex;align-items:center}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
     '.nn-field-image-wrap{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}',
-    '[data-nn-component=element-card] .nn-card-thumb--empty,[data-nn-component=element-card] .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
-    '[data-nn-component=element-card] .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
-    '[data-nn-component=element-card] .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
-    '[data-nn-component=element-card] .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
-    '[data-nn-component=element-card] .nn-card-toggle .nn-icon{transition:transform .15s ease}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-toggle .nn-icon{transform:rotate(180deg)}',
-    '[data-nn-component=element-card][data-open=false] .nn-card-body{display:none}',
-    '[data-nn-component=element-card][data-open=false] .nn-card-footer{display:none}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-collapsed-strip{display:none!important}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-summary-preview{display:none}',
-    '[data-nn-component=element-card] .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
-    '[data-nn-component=element-card] .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:var(--nn-text-micro,12px);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
-    '[data-nn-component=element-card] .nn-card-status-pill[data-status=draft],[data-nn-component=element-card] .nn-card-status-pill[data-status=pending]{background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border-color:rgba(180,83,9,.22)}',
-    '[data-nn-component=element-card] .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb--empty,:is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle .nn-icon{transition:transform .15s ease}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-toggle .nn-icon{transform:rotate(180deg)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=false] .nn-card-body{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=false] .nn-card-footer{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-collapsed-strip{display:none!important}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-summary-preview{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:var(--nn-text-micro,12px);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-status-pill[data-status=draft],:is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-status-pill[data-status=pending]{background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border-color:rgba(180,83,9,.22)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
     '.nn-collapsed-strip-left,.nn-collapsed-strip-right{display:inline-flex;align-items:center;gap:.4em;flex-wrap:wrap;min-width:0}',
     '.nn-strip-group{display:inline-flex;align-items:center;gap:.35em;flex-wrap:wrap}',
     '.nn-strip-key{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);margin-right:.15em}',
@@ -4229,13 +4229,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-tag[role=button]:hover{border-color:var(--nn-link)}',
     '.nn-card-meta-strip{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;padding:6px 10px;margin:.55em 0;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:6px}',
     '.nn-lineage-pill{display:inline-flex;align-items:center;gap:.3em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:5px;padding:2px 7px}',
-    '[data-nn-component=element-card] .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
     // One field per row: a hairline divides the rows and the padding gives the
     // list room to breathe (the container itself carried `gap:0` since the rows
     // used to draw their own separator, which no longer matched).
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
     // ElementMini (collection item): accent stripe + small thumb + name + optional meta. No fields.
     '.nn-mini{display:flex;align-items:center;gap:.5em;background:var(--nn-surface);border:1px solid var(--nn-border);border-left:1px solid var(--nn-border);border-radius:8px;padding:.32em .55em .32em .45em;min-width:0;max-width:100%;text-align:left}',
     'button.nn-mini,a.nn-mini{font:inherit;color:inherit;cursor:pointer;text-decoration:none}',
@@ -4292,7 +4292,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
   for (var kslot = 1; kslot <= 12; kslot++) {
     COMPONENT_CSS.push(
-      '[data-nn-component=element-card][data-concept-slot="' +
+      ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-concept-slot="' +
         kslot +
         '"]{--card-concept-color:var(--nn-concept-' +
         kslot +
@@ -19834,6 +19834,36 @@ if (typeof window !== 'undefined') {
     var sortable = named.sortable !== false
     var parsed = parseFilterQuery(activeQuery || '')
 
+    // Model scope is a normal query filter (`scope:content|structure`), so the model-level
+    // facets follow it: the blueprints and models menus list only the selected nature.
+    var STRUCTURAL_BLUEPRINTS = {
+      sources: 1,
+      artifacts: 1,
+      procedures: 1,
+      changes: 1,
+      runs: 1,
+      sidecar: 1,
+      executions: 1,
+    }
+    function modelIsStructural(m) {
+      if (!m) return false
+      if (m.structure || m.role) return true
+      var bp = String(m.blueprint || m.family || m.template || '').toLowerCase()
+      return !!STRUCTURAL_BLUEPRINTS[bp]
+    }
+    var facetScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var facetScopeChoice =
+      facetScopeValues.indexOf('content') !== -1 && facetScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : facetScopeValues.indexOf('structure') !== -1 && facetScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    if (facetScopeChoice !== 'all') {
+      models = models.filter(function (m) {
+        return facetScopeChoice === 'structure' ? modelIsStructural(m) : !modelIsStructural(m)
+      })
+    }
+
     function serializeClauses(groups) {
       return groups
         .map(function (group) {
@@ -21358,6 +21388,81 @@ if (typeof window !== 'undefined') {
     var hubQuickNodes = []
     var facetMount = scopeHost ? null : host
 
+    // Model scope: content vs structure is an ordinary `scope:` query token (the exporter
+    // stamps `element.scope`), so here it is just another filter control in the hub: it
+    // composes with every facet, shows as an active pill, persists in the link and clears
+    // with the rest. Shown only when the current universe really holds both natures.
+    var hasContentScope = false
+    var hasStructureScope = false
+    elements.forEach(function (e) {
+      if (!e) return
+      if (e.scope === 'content') hasContentScope = true
+      else if (e.scope === 'structure') hasStructureScope = true
+    })
+    var activeScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var activeScopeChoice =
+      activeScopeValues.indexOf('content') !== -1 && activeScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : activeScopeValues.indexOf('structure') !== -1 && activeScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    function setModelScope(value) {
+      var nextGroups = parsed.groups
+        .filter(function (clause) {
+          return !clause.some(function (atom) {
+            return (
+              atom &&
+              atom.type === 'operator' &&
+              String(atom.key || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+            )
+          })
+        })
+        .map(function (clause) {
+          return clause.slice()
+        })
+      if (value === 'content' || value === 'structure') {
+        nextGroups.push([
+          {
+            type: 'operator',
+            key: 'scope',
+            val: value,
+            rawVal: value,
+            raw: formatFacetToken('scope', value),
+          },
+        ])
+      }
+      emitQuery(serializeClauses(nextGroups))
+    }
+    var scopeSection = null
+    if (hasContentScope && hasStructureScope) {
+      scopeSection = el('div', 'nn-filter-hub-section')
+      scopeSection.setAttribute('data-hub-section', 'model-scope')
+      scopeSection.appendChild(el('div', 'nn-filter-hub-title', 'Model scope'))
+      var scopeSegment = el('div', 'nn-viewmode nn-filter-scope-segment')
+      scopeSegment.setAttribute('role', 'group')
+      scopeSegment.setAttribute('aria-label', 'Model scope')
+      ;[
+        ['all', 'All'],
+        ['content', 'Content'],
+        ['structure', 'Structure'],
+      ].forEach(function (pair) {
+        var sb = el(
+          'button',
+          'nn-viewmode-btn' + (activeScopeChoice === pair[0] ? ' active' : ''),
+          pair[1],
+        )
+        sb.type = 'button'
+        sb.setAttribute('data-nn-scope-option', pair[0])
+        sb.setAttribute('aria-pressed', activeScopeChoice === pair[0] ? 'true' : 'false')
+        sb.addEventListener('click', function (e) {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+          setModelScope(pair[0])
+        })
+        scopeSegment.appendChild(sb)
+      })
+      scopeSection.appendChild(scopeSegment)
+    }
+
     // Row 2 (#nn-filter-facets): Tags popover, Fields (2-step), Promoted fields, Lifecycle, Review, Clear
     // 1. Dedicated Tags Popover (search + frequency-sorted chips + Any/All mode)
     var activeTags = []
@@ -21906,7 +22011,7 @@ if (typeof window !== 'undefined') {
     }
 
     // Mount Filter Hub popover when running in the unified Single-Line Command Bar (#nn-filter-scope present)
-    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0)) {
+    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0 || scopeSection)) {
       var activeHubCount = parsed.operators.filter(function (op) {
         var nk = String(op.key || '').replace(/^[!-]/, '').toLowerCase()
         return ['blueprint', 'model', 'file', 'concept'].indexOf(nk) === -1
@@ -21938,6 +22043,10 @@ if (typeof window !== 'undefined') {
       hubMenu.addEventListener('click', function (e) {
         e.stopPropagation()
       })
+
+      if (scopeSection) {
+        hubMenu.appendChild(scopeSection)
+      }
 
       if (hubFacetNodes.length > 0) {
         var fSec = el('div', 'nn-filter-hub-section')
@@ -22145,6 +22254,17 @@ if (typeof window !== 'undefined') {
           var mDisplay = (matchedModel && (matchedModel.title || matchedModel.id)) || op.rawVal || op.val
           pill.appendChild(
             UI.Ku('document', { id: op.val, label: 'Model: ' + mDisplay }, { doc: doc }),
+          )
+        } else if (op.key === 'scope' || op.key === '!scope') {
+          pill.classList.add('nn-active-filter-pill--scope')
+          var scopeRaw = String(op.rawVal || op.val || '').toLowerCase()
+          var scopeWord = scopeRaw ? scopeRaw.charAt(0).toUpperCase() + scopeRaw.slice(1) : ''
+          pill.appendChild(
+            el(
+              'span',
+              'font-mono',
+              (op.key === '!scope' ? '!Model scope: ' : 'Model scope: ') + scopeWord,
+            ),
           )
         } else if (op.key === 'field' && String(op.val || '').indexOf('|@') !== -1) {
           var barIdx = String(op.rawVal || op.val).indexOf('|')
@@ -23265,6 +23385,120 @@ if (typeof window !== 'undefined') {
       if (generic && generic.parentNode === host) host.removeChild(generic)
       return sheetTabs(doc, host, generic, element, context)
     }
+  }
+
+  // The same mount for a model (a document-level container): custom sheets bind to its
+  // blueprint via `concept`, or to every model when they omit it. Null when no model sheet
+  // matches, so a plain model card keeps the generic fields body an element card uses.
+  function modelSheetMount(doc, modelEntry, options) {
+    if (!modelEntry) return null
+    var sheetOptions = sheetOptionsFor()
+    sheetFacadeProvider = sheetFacadesFor(sheetOptions)
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var concept = String(modelEntry.blueprint || modelEntry.family || '') || null
+    if (!registry.forUnit('model', concept).length) return null
+    var basePage = sheetOptions.payload || {}
+    var page = extra.payload
+      ? Object.assign({}, basePage, extra.payload, {
+          viewData: Object.assign({}, basePage.viewData || {}, extra.payload.viewData || {}),
+        })
+      : basePage
+    return function mountModelSheet(host, generic) {
+      var context = {
+        sheetUnit: 'model',
+        sheetConcept: concept,
+        sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
+        mountedSheets: {},
+        report: function () {},
+        showErrors: function () {},
+        incomingRelations: [],
+        facades: function () {
+          return sheetFacadeProvider ? sheetFacadeProvider() : null
+        },
+      }
+      if (generic && generic.parentNode === host) host.removeChild(generic)
+      return sheetTabs(doc, host, generic, modelEntry, context)
+    }
+  }
+
+  // A model card built with the same ElementCard + sheet mechanism as an element card: the
+  // header names the model, the body is its generic fields sheet, and any registered model
+  // sheet leads with Generic last. Used by Navigator's model level (and reusable elsewhere).
+  function modelCardNode(doc, modelEntry, options) {
+    var opts = options || {}
+    var m = modelEntry || {}
+    var payload = opts.payload || {}
+    var allElements =
+      payload.model && Array.isArray(payload.model.elements)
+        ? payload.model.elements
+        : Array.isArray(opts.elements)
+          ? opts.elements
+          : []
+    var own = allElements.filter(function (e) {
+      return e && String(e.modelId || '') === String(m.id || '')
+    })
+    var concepts = []
+    ;(Array.isArray(m.declaredConcepts) ? m.declaredConcepts : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    ;(Array.isArray(m.conceptNames) ? m.conceptNames : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    var fields = []
+    function fact(name, value) {
+      if (value === undefined || value === null || String(value).trim() === '') return
+      fields.push({ name: name, value: String(value) })
+    }
+    fact('Blueprint', m.blueprint || m.family || '')
+    if (m.storage && typeof m.storage === 'object') {
+      fact('Storage', [m.storage.kind, m.storage.concept].filter(Boolean).join(' ? '))
+    }
+    fact('Nature', m.structure ? String(m.structure) : m.role ? String(m.role) : 'content')
+    fact(
+      'Elements',
+      typeof m.elementCount === 'number' ? m.elementCount : own.length,
+    )
+    fact('Concepts', concepts.join(', '))
+    fact('Version', m.version || '')
+    fact('File', m.filePath || '')
+    if (m.sha256) fact('SHA-256', m.sha256)
+    var head = []
+    if (opts.blueprintChip) {
+      var chip = doc.createElement('span')
+      chip.className = 'nn-navigator-blueprint-chip'
+      chip.textContent = String(opts.blueprintChip)
+      chip.setAttribute('data-navigator-blueprint-chip', String(opts.blueprintChip))
+      head.push(chip)
+    }
+    var card = UI.ElementCard(
+      {
+        id: String(m.id || ''),
+        name: m.title || m.id || '',
+        conceptId: 'Model',
+        description: opts.description || '',
+        fields: fields,
+      },
+      {
+        doc: doc,
+        domId: opts.domId,
+        modelId: String(m.id || ''),
+        collapsible: opts.collapsible === true,
+        open: opts.open !== false,
+        head: head,
+        sheet: modelSheetMount(doc, m, { payload: payload }),
+      },
+    )
+    card.classList.add('nn-model-card')
+    card.setAttribute('data-nn-component', 'model-card')
+    card.removeAttribute('data-element-id')
+    card.setAttribute('data-nn-model-card', String(m.id || ''))
+    card.setAttribute('data-model', String(m.id || ''))
+    return card
   }
 
   // Hands a sheet the exact facades a view mounts with: the tab shell builds one set (the
@@ -24708,7 +24942,7 @@ if (typeof window !== 'undefined') {
   var RESERVED_SHEET_IDS = ['generic']
   // The units a sheet may target. `concept` is listed so a concept sheet can exist
   // without a registry change; no container mounts one yet.
-  var SHEET_UNITS = ['element', 'concept', 'field']
+  var SHEET_UNITS = ['element', 'concept', 'field', 'model']
   // The id the built-in sheet uses, and the id a generic tab controls.
   var GENERIC_SHEET_ID = 'generic'
 
@@ -25377,7 +25611,6 @@ if (typeof window !== 'undefined') {
       element: 'content',
     }
     var VALID_MODES = ['sheets', 'cards', 'badges', 'table']
-    var VALID_SCOPES = ['all', 'content', 'structure']
     var VALID_SUBS = ['browse', 'files', 'matrices']
 
     var openGroups = {}
@@ -25385,7 +25618,6 @@ if (typeof window !== 'undefined') {
     var isRendering = false
     var current = {
       sub: 'browse',
-      scope: 'all',
       mode: 'cards',
       focus: '',
       concept: '',
@@ -25403,6 +25635,34 @@ if (typeof window !== 'undefined') {
 
     function natureOf(kind) {
       return NAV_NATURE[kind] || 'content'
+    }
+
+    function queryModelScope(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      var values = []
+      parsed.operators.forEach(function (op) {
+        var key = String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase()
+        if (key !== 'scope') return
+        String((op && op.val) || '')
+          .split('|')
+          .forEach(function (value) {
+            var norm = value.trim().toLowerCase()
+            if (norm && values.indexOf(norm) === -1) values.push(norm)
+          })
+      })
+      var hasContent = values.indexOf('content') !== -1
+      var hasStructure = values.indexOf('structure') !== -1
+      if (hasContent && !hasStructure) return 'content'
+      if (hasStructure && !hasContent) return 'structure'
+      return 'all'
+    }
+
+    function queryIsScopeOnly(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      if (parsed.textTokens.length || !parsed.operators.length) return false
+      return parsed.operators.every(function (op) {
+        return String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+      })
     }
 
     function isStructuralModel(entry) {
@@ -25625,7 +25885,6 @@ if (typeof window !== 'undefined') {
       var hashStr = String((doc.location && doc.location.hash) || '')
       var next = {
         sub: 'browse',
-        scope: 'all',
         mode: 'cards',
         focus: '',
         concept: '',
@@ -25644,7 +25903,6 @@ if (typeof window !== 'undefined') {
       if (addressRoute) {
         Object.assign(next, resolveAddressState(addressRoute.address, addressRoute.params))
         if (VALID_MODES.indexOf(addressRoute.params.get('mode')) >= 0) next.mode = addressRoute.params.get('mode')
-        if (VALID_SCOPES.indexOf(addressRoute.params.get('scope')) >= 0) next.scope = addressRoute.params.get('scope')
       }
       var prefix = ['#navigator', '#explorer', '#files', '#matrices'].find(function (p) {
         return hashStr === p || hashStr.indexOf(p + '&') === 0 || hashStr.indexOf(p + '?') === 0
@@ -25658,8 +25916,6 @@ if (typeof window !== 'undefined') {
         var params = new URLSearchParams(paramStr)
         var sub = params.get('sub') || ''
         if (VALID_SUBS.indexOf(sub) >= 0) next.sub = sub
-        var scope = params.get('scope') || ''
-        if (VALID_SCOPES.indexOf(scope) >= 0) next.scope = scope
         var mode = params.get('mode') || ''
         if (VALID_MODES.indexOf(mode) >= 0) next.mode = mode
         next.focus = params.get('focus') || ''
@@ -25696,7 +25952,6 @@ if (typeof window !== 'undefined') {
     function hashOf(next) {
       var entries = []
       if (next.sub && next.sub !== 'browse') entries.push(['sub', next.sub])
-      if (next.scope && next.scope !== 'all') entries.push(['scope', next.scope])
       if (next.mode && next.mode !== 'cards') entries.push(['mode', next.mode])
       var address = next.sub === 'files' || next.sub === 'matrices' ? '' : canonicalNavigatorAddress(next)
       ;(address ? ['from', 'run', 'step', 'q', 'sort', 'g'] : ['focus', 'concept', 'element', 'field', 'matrix', 'from', 'run', 'step', 'q', 'sort', 'g']).forEach(
@@ -25716,7 +25971,6 @@ if (typeof window !== 'undefined') {
       var next = Object.assign(
         {
           sub: base.sub,
-          scope: base.scope,
           mode: base.mode,
           q: base.q,
           sort: base.sort,
@@ -26224,15 +26478,17 @@ if (typeof window !== 'undefined') {
           bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
           return
         }
-        // The bar's universe is what the chosen scope shows: Content leaves the structural
-        // collections (and their blueprints) out of its counts and facets.
+        var queryScope = queryModelScope(current.q)
         var scopeAdmits = function (model) {
-          if (current.scope === 'all') return true
-          return current.scope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
+          if (queryScope === 'all') return true
+          return queryScope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
         }
         var scopedModels = models.filter(scopeAdmits)
         var scopedUniverse = elements.filter(function (e) {
           if (!e) return false
+          if (e.scope === 'content' || e.scope === 'structure') {
+            return queryScope === 'all' || e.scope === queryScope
+          }
           return scopeAdmits(
             models.find(function (m) {
               return String(m.id) === String(e.modelId || fallbackModelId)
@@ -26243,8 +26499,8 @@ if (typeof window !== 'undefined') {
         var domainHierarchy = domainAxes.length ? { axes: domainAxes, models: scopedModels } : null
         applyFilterScope({
           active: true,
-          elements: scopedUniverse,
-          models: scopedModels,
+          elements: elements,
+          models: models,
           sortable: true,
           hierarchy: domainHierarchy,
           scope: {
@@ -26262,31 +26518,6 @@ if (typeof window !== 'undefined') {
         renderHelpPanel(bodyHost)
         renderOnboarding(bodyHost)
 
-        var rootTop = el('div', 'nn-explorer-root-bar')
-        var scopeGroup = el('div', 'nn-viewmode nn-explorer-scope-group')
-        scopeGroup.setAttribute('role', 'group')
-        scopeGroup.setAttribute('aria-label', 'Model scope')
-        ;[
-          ['all', 'All'],
-          ['content', 'Content'],
-          ['structure', 'Structure'],
-        ].forEach(function (pair) {
-          var sb = el(
-            'button',
-            'nn-viewmode-btn' + (current.scope === pair[0] ? ' active' : ''),
-            pair[1],
-          )
-          sb.type = 'button'
-          sb.setAttribute('data-explorer-scope', pair[0])
-          sb.setAttribute('aria-pressed', current.scope === pair[0] ? 'true' : 'false')
-          sb.addEventListener('click', function () {
-            go({ scope: pair[0] })
-          })
-          scopeGroup.appendChild(sb)
-        })
-        rootTop.appendChild(scopeGroup)
-        bodyHost.appendChild(rootTop)
-
         var activeAxis =
           current.g &&
           domainAxes.find(function (ax) {
@@ -26299,17 +26530,11 @@ if (typeof window !== 'undefined') {
           return
         }
 
-        // Transversal KU search results right at root when `q` is active!
-        if (current.q) {
-          var scopedRootElements = elements.filter(function (e) {
-            if (!e) return false
-            if (current.scope === 'all') return true
-            var owner = models.find(function (m) {
-              return String(m.id) === String(e.modelId || fallbackModelId)
-            })
-            var isStruct = isStructuralModel(owner)
-            return current.scope === 'structure' ? isStruct : !isStruct
-          })
+        // A pure model-scope filter still browses the grouped model list (filtered below);
+        // any text/unit query shows the matching units at the root like every other filter.
+        var onlyScopeFilter = queryIsScopeOnly(current.q)
+        if (current.q && !onlyScopeFilter) {
+          var scopedRootElements = elements
           var matchedRoot = filteredList(scopedRootElements)
           var searchHead = el('div', 'nn-explorer-section-head')
           searchHead.appendChild(
@@ -26333,7 +26558,7 @@ if (typeof window !== 'undefined') {
         var groupsWrap = el('div', 'nn-navigator-groups')
         bodyHost.appendChild(groupsWrap)
         var topModels = models.filter(function (m) {
-          return !parentModel(m)
+          return !parentModel(m) && scopeAdmits(m)
         })
         var collectionsBucket = []
         var contentBucket = []
@@ -26346,7 +26571,7 @@ if (typeof window !== 'undefined') {
 
         function buildBranch(m) {
           var children = models.filter(function (cand) {
-            return parentModel(cand) === m
+            return parentModel(cand) === m && scopeAdmits(cand)
           })
           var li = el('li', 'nn-navigator-tree-item')
           var detail =
@@ -26421,15 +26646,11 @@ if (typeof window !== 'undefined') {
           groupsWrap.appendChild(section)
         }
 
-        if (current.scope !== 'structure') {
-          appendGroup('collections', 'Collections', collectionsBucket)
-          appendGroup('content', 'Content', contentBucket)
-        }
-        if (current.scope !== 'content') {
-          appendGroup('records', 'Structure & Records', structureBucket, {
-            hidden: isCollapsedRecord,
-          })
-        }
+        appendGroup('collections', 'Collections', collectionsBucket)
+        appendGroup('content', 'Content', contentBucket)
+        appendGroup('records', 'Structure & Records', structureBucket, {
+          hidden: isCollapsedRecord,
+        })
         if (!groupsWrap.children.length) {
           groupsWrap.appendChild(el('p', 'nn-navigator-empty', 'No models in this scope.'))
         }
@@ -26478,17 +26699,19 @@ if (typeof window !== 'undefined') {
           },
         })
 
-        var mSheetObj = sheetSection('document', chosen.title || chosen.id, isStructuralModel(chosen))
-        mSheetObj.section.setAttribute('data-explorer-model-sheet', String(chosen.id))
         var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
-        var mHeading = mSheetObj.section.querySelector('.nn-navigator-sheet-heading')
-        if (chosenBlueprint && mHeading) {
-          var blueprintChip = el('span', 'nn-navigator-blueprint-chip', chosenBlueprint)
-          blueprintChip.setAttribute('data-navigator-blueprint-chip', chosenBlueprint)
-          mHeading.appendChild(blueprintChip)
-        }
-        var mBody = mSheetObj.body
-        bodyHost.appendChild(mSheetObj.section)
+        var modelCard = modelCardNode(doc, chosen, {
+          domId: 'model-card-' + String(chosen.id || 'model').replace(/[^a-zA-Z0-9_-]+/g, '-'),
+          payload: { schema: schema, model: model, meta: meta },
+          blueprintChip: chosenBlueprint || null,
+          collapsible: false,
+          open: true,
+        })
+        modelCard.setAttribute('data-explorer-model-sheet', String(chosen.id))
+        if (isStructuralModel(chosen)) modelCard.setAttribute('data-navigator-core', 'true')
+        bodyHost.appendChild(modelCard)
+        var mBody = el('div', 'nn-explorer-model-body')
+        bodyHost.appendChild(mBody)
 
         // A chosen hierarchy axis lays the model and the models it contains out as one tree.
         var activeModelAxis =
@@ -30643,7 +30866,7 @@ if (typeof window !== 'undefined') {
 
   // Each model card: title, bluepriNNt, size, completeness and a stacked bar of its
   // elements by concept (CSS segments; the card still reads without them).
-  function renderSummaryModelCard(doc, m, elements, schema, meta) {
+  function renderSummaryModelCard(doc, m, elements, schema, meta, fullModel) {
     var own = elements.filter(function (e) {
       return e.modelId === m.id
     })
@@ -30659,6 +30882,7 @@ if (typeof window !== 'undefined') {
     head.appendChild(el('h3', 'nn-summary-model-title', m.title || m.id))
     head.appendChild(el('span', 'nn-summary-model-blueprint', m.blueprint || ''))
     card.appendChild(head)
+    var body = el('div', 'nn-summary-model-body')
 
     var holdsDistributed = (m.conceptNames || []).some(function (cName) {
       var cDef = ((schema && schema.concepts) || []).find(function (c) {
@@ -30675,7 +30899,7 @@ if (typeof window !== 'undefined') {
       var warnBox = el('div', 'nn-summary-model-warning')
       warnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
       warnBox.appendChild(el('span', 'nn-summary-warning-text', 'Holds distributed elements (mixed storage)'))
-      card.appendChild(warnBox)
+      body.appendChild(warnBox)
     }
     if (m.lineageWarnings && m.lineageWarnings.total > 0) {
       var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
@@ -30705,10 +30929,10 @@ if (typeof window !== 'undefined') {
         })
       })
       lineageWarnBox.appendChild(acceptCardBtn)
-      card.appendChild(lineageWarnBox)
+      body.appendChild(lineageWarnBox)
     }
 
-    card.appendChild(
+    body.appendChild(
       el(
         'p',
         'nn-summary-model-stats',
@@ -30721,7 +30945,7 @@ if (typeof window !== 'undefined') {
       ),
     )
     var chartHost = el('div', 'nn-summary-model-chart')
-    card.appendChild(chartHost)
+    body.appendChild(chartHost)
     // Every concept the model's bluepriNNt declares, the empty ones too, then any
     // concept that only appears in the data.
     var listed = (Array.isArray(m.declaredConcepts) ? m.declaredConcepts.slice() : []).filter(
@@ -30743,13 +30967,13 @@ if (typeof window !== 'undefined') {
       li.appendChild(el('span', 'nn-summary-count', String(byConcept[c] || 0)))
       legend.appendChild(li)
     })
-    card.appendChild(legend)
+    body.appendChild(legend)
     var open = el('button', 'nn-summary-model-open', 'Open in Knowledge')
     open.setAttribute('type', 'button')
     open.addEventListener('click', function () {
       revealInKnowledge(doc, formatFacetToken('model', m.id))
     })
-    card.appendChild(open)
+    body.appendChild(open)
     if (concepts.length && own.length) {
       chartHost.innerHTML = ''
       var barWrap = el('div', 'nn-summary-bar-track')
@@ -30776,6 +31000,23 @@ if (typeof window !== 'undefined') {
         barWrap.appendChild(seg)
       })
       chartHost.appendChild(barWrap)
+    }
+    var sheetMount =
+      typeof modelSheetMount === 'function'
+        ? modelSheetMount(doc, m, {
+            payload: {
+              schema: schema,
+              model: fullModel || { elements: elements, matrices: [], meta: meta },
+              meta: meta,
+            },
+          })
+        : null
+    if (sheetMount) {
+      var sheetHost = el('div', 'nn-card-sheet nn-summary-model-sheet')
+      card.appendChild(sheetHost)
+      sheetMount(sheetHost, body)
+    } else {
+      card.appendChild(body)
     }
     return card
   }
@@ -30973,7 +31214,7 @@ if (typeof window !== 'undefined') {
         var grid = el('div', 'nn-summary-models')
         root.appendChild(grid)
         compactModels.forEach(function (m) {
-          grid.appendChild(renderSummaryModelCard(doc, m, elements, schema))
+          grid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
       } else if (instanceModels.length > 0) {
         var instContainer = el('div', 'nn-summary-instances')
@@ -30998,7 +31239,7 @@ if (typeof window !== 'undefined') {
         var compactGrid = el('div', 'nn-summary-models')
         root.appendChild(compactGrid)
         compactModels.forEach(function (m) {
-          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta))
+          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
       }
 
@@ -37043,6 +37284,7 @@ if (typeof window !== 'undefined') {
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
     elementSheetMount: elementSheetMount,
+    modelSheetMount: modelSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,
