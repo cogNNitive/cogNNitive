@@ -287,6 +287,72 @@ describe('procedures view: top tabs, generic tables and sectioned custom sheets'
     assert.doesNotMatch(container.textContent, /No procedures in this export/)
   })
 
+  it('opens a blueprint procedure sheet from its graph entry instead of the bare blueprint detail', () => {
+    const p = payload()
+    const key = 'bluepriNNt:domaiNN/procedures/review_procedures_NN.md'
+    p.schema.procedures = [
+      {
+        id: 'review-procedure',
+        name: 'Review',
+        path: 'procedures/review_procedures_NN.md',
+        def: {
+          scope: 'bluepriNNt:domaiNN',
+          doc: 'procedures/review_procedures_NN.md',
+          slots: [],
+        },
+        status: 'selected',
+      },
+    ]
+    p.model.procedureGraphs[0] = {
+      ...p.model.procedureGraphs[0],
+      file: key,
+      origin: { kind: 'blueprint', blueprint: 'domaiNN', installed: true },
+    }
+    let navCalls = 0
+    for (const scope of [dom.window, global]) {
+      scope.nnConsole = {
+        ...scope.nnConsole,
+        openInNavigator: () => {
+          navCalls++
+          return true
+        },
+      }
+    }
+    mountView(p)
+    assert.equal(
+      container.querySelectorAll('.nn-element-table tbody tr[data-element-id]').length,
+      1,
+      'the catalog entry and its procedure graph make one row, never two',
+    )
+    container.querySelector(`[data-proc-file="${key}"]`).click()
+    assert.equal(
+      navCalls,
+      0,
+      'a procedure with no model element opens inline, never a missing unit',
+    )
+    assert.equal(container.querySelector('.ptv-blueprint-detail'), null)
+    const outer = container.querySelector('.ptv-outer-sheet-card')
+    assert.ok(outer, 'the Procedure sheet renders inline')
+    assert.match(outer.textContent, /Review/)
+    assert.match(outer.textContent, /Draft/)
+  })
+
+  it('requests a blueprint procedure run by its qualified package call', () => {
+    const p = payload()
+    const key = 'bluepriNNt:domaiNN/procedures/review_procedures_NN.md'
+    p.model.procedureGraphs[0] = {
+      ...p.model.procedureGraphs[0],
+      file: key,
+      origin: { kind: 'blueprint', blueprint: 'domaiNN', installed: true },
+    }
+    mountView(p)
+    container.querySelector(`[data-proc-file="${key}"]`).click()
+    container.querySelector('[data-ptv-run]').click()
+    assert.equal(proposed.length, 1)
+    assert.equal(proposed[0].kind, 'run_start')
+    assert.equal(proposed[0].procedure, 'domaiNN/review-procedure')
+  })
+
   it('shows an empty state when the export carries no procedure graph', () => {
     loadView().mount({ container, payload: { schema: {}, model: { elements: [] } } })
     assert.match(container.textContent, /No procedures in this export/)

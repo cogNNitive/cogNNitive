@@ -823,6 +823,88 @@ attempt:: 1
     assert.equal(r1.state.currentStep, 'draft')
   })
 
+  it('carries installed blueprint package procedures as graph entries keyed by package address', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'nn-proc-export-'))
+    context.after(() => rmSync(root, { recursive: true, force: true }))
+    const pkg = join(root, 'specs', 'bluepriNNts', 'domaiNN')
+    mkdirSync(join(pkg, 'procedures'), { recursive: true })
+    writeFileSync(join(pkg, 'spec_NN.md'), 'installed')
+    writeFileSync(join(pkg, 'procedures', 'review_procedures_NN.md'), REVIEW)
+    const procedures = [
+      {
+        id: 'review-procedure',
+        name: 'Review',
+        path: 'procedures/review_procedures_NN.md',
+        def: { scope: 'bluepriNNt:domaiNN', doc: 'procedures/review_procedures_NN.md', slots: [] },
+        status: 'selected',
+      },
+      {
+        id: 'lost-procedure',
+        name: 'Lost',
+        path: 'procedures/lost_procedures_NN.md',
+        def: { scope: 'bluepriNNt:domaiNN', doc: 'procedures/lost_procedures_NN.md', slots: [] },
+        status: 'shadowed',
+      },
+    ]
+    const out = collectProcedureRuns({
+      root,
+      models: [],
+      payloadModels: [],
+      wholeDomain: true,
+      helper: core,
+      compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+      procedures,
+    })
+    assert.equal(out.length, 1)
+    assert.equal(out[0].file, 'bluepriNNt:domaiNN/procedures/review_procedures_NN.md')
+    assert.equal(out[0].title, 'Review')
+    assert.deepEqual(out[0].graph, graphOf(REVIEW))
+    assert.deepEqual(out[0].runs, [])
+    assert.equal(out[0].origin.kind, 'blueprint')
+    assert.equal(out[0].origin.blueprint, 'domaiNN')
+    assert.equal(out[0].origin.installed, true)
+  })
+
+  it('links a package run to the package procedure entry without duplicating it', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'nn-proc-export-'))
+    context.after(() => rmSync(root, { recursive: true, force: true }))
+    const pkg = join(root, 'specs', 'bluepriNNts', 'domaiNN')
+    mkdirSync(join(pkg, 'procedures'), { recursive: true })
+    writeFileSync(join(pkg, 'spec_NN.md'), 'installed')
+    writeFileSync(join(pkg, 'procedures', 'review_procedures_NN.md'), REVIEW)
+    const content = runText('bluepriNNt:domaiNN/procedures/review_procedures_NN.md')
+    const run = {
+      filePath: join(root, 'runs/r1/r1_runs_NN.md'),
+      content,
+      fm: core.parseFrontmatter(content),
+    }
+    const out = collectProcedureRuns({
+      root,
+      models: [run],
+      payloadModels: [run],
+      wholeDomain: true,
+      helper: core,
+      compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+      procedures: [
+        {
+          id: 'review-procedure',
+          path: 'procedures/review_procedures_NN.md',
+          def: {
+            scope: 'bluepriNNt:domaiNN',
+            doc: 'procedures/review_procedures_NN.md',
+            slots: [],
+          },
+          status: 'selected',
+        },
+      ],
+    })
+    assert.equal(out.length, 1)
+    assert.equal(out[0].file, 'bluepriNNt:domaiNN/procedures/review_procedures_NN.md')
+    assert.deepEqual(out[0].graph, graphOf(REVIEW))
+    assert.equal(out[0].runs.length, 1)
+    assert.equal(out[0].runs[0].state.currentStep, 'draft')
+  })
+
   it('folds runs against procedures in installed bluepriNNt packages', (context) => {
     const root = mkdtempSync(join(tmpdir(), 'nn-proc-export-'))
     context.after(() => rmSync(root, { recursive: true, force: true }))

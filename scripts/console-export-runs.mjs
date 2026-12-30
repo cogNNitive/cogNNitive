@@ -12,23 +12,6 @@ import { createHash } from 'node:crypto'
 import { coreBlueprintOf, packageBlueprintsOf, procedureOriginOf } from './console-export-scan.mjs'
 import { EMBED_TOTAL_CAP, embedRunArtifacts } from './console-export-embeds.mjs'
 
-/* ── Procedure runs ────────────────────────────────────────────── */
-
-/**
- * The procedure graphs and folded runs the console stepper shows (procedure-runner S2). The
- * graph and the state come from nn-core `procedureGraph` / `foldRun` through the payload
- * mirror, the same functions `procedure_state` calls; the browser only renders the result.
- *
- * One entry per procedure document: every exported `procedures` model, plus, in a whole-domaiNN
- * export, every other procedure a run names (read from its domain-relative path). A run whose
- * procedure cannot be read keeps an entry with a null graph and no state, so it is listed,
- * never dropped. Installed package references resolve within their bluepriNNt folder. Runs are the
- * `runs` instance models of the domaiNN, ordered by id.
- *
- * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
- *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
- *   helper: any, compare: (a: string, b: string) => number }} input
- */
 /**
  * What the capture step of a template procedure needs (the shipped `captureFields` reads it):
  * the template's field list, the placeholders its file uses, the fields it requires, its
@@ -176,16 +159,20 @@ function inlineListOf(value) {
     .filter(Boolean)
 }
 
+/* ── Procedure runs ────────────────────────────────────────────── */
+
 /**
  * The procedure graphs and folded runs the console stepper shows (procedure-runner S2). The
  * graph and the state come from nn-core `procedureGraph` / `foldRun` through the payload
  * mirror, the same functions `procedure_state` calls; the browser only renders the result.
  *
- * One entry per procedure document: every exported `procedures` model, plus, in a whole-domaiNN
- * export, every other procedure a run names (read from its domain-relative path). A run whose
- * procedure lives in a bluepriNNt package (`bluepriNNt:<pkg>/<doc>`) or cannot be read keeps
- * an entry with a null graph and no state, so it is listed, never dropped. Runs are the
- * `runs` instance models of the domaiNN, ordered by id.
+ * One entry per procedure document: every exported `procedures` model, every selected
+ * procedure an installed bluepriNNt package ships (from the models' `parent_spec`
+ * catalog), plus, in a whole-domaiNN export, every other procedure a run names (read from
+ * its domain-relative path). A run whose procedure lives in a bluepriNNt package
+ * (`bluepriNNt:<pkg>/<doc>`) or cannot be read keeps an entry with a null graph and no
+ * state, so it is listed, never dropped. Runs are the `runs` instance models of the
+ * domaiNN, ordered by id.
  *
  * A paused run carries who paused it, when and why (`state.pause`), read from the change log
  * the same way `procedure_state` reads it; without `changesets` the pause is null.
@@ -193,7 +180,7 @@ function inlineListOf(value) {
  * @param {{ root: string, models: Array<{ filePath: string, content: string, fm: any }>,
  *   payloadModels: Array<{ filePath: string, content: string, fm: any }>, wholeDomain: boolean,
  *   helper: any, compare: (a: string, b: string) => number, changesets?: any[],
- *   catalogProcedures?: any[] }} input
+ *   procedures?: Array<any> }} input
  */
 export function collectProcedureRuns({
   root,
@@ -203,7 +190,7 @@ export function collectProcedureRuns({
   helper,
   compare,
   changesets,
-  catalogProcedures,
+  procedures = [],
 }) {
   const pauseLog =
     Array.isArray(changesets) &&
@@ -266,33 +253,6 @@ export function collectProcedureRuns({
       return null
     }
   }
-  // Resolve a blueprint procedure of the catalog scope `bluepriNNt:<pkg>` to its document
-  // inside specs/bluepriNNts/<pkg>/ (a hydrated or installed package folder).
-  const blueprintDocPath = (scopeKey, doc) => {
-    if (!scopeKey || !doc || doc.includes('\\') || isAbsolute(doc)) return null
-    const parts = doc.split('/').filter((part) => part && part !== '.')
-    if (!parts.length || parts.some((part) => part === '..')) return null
-    const name = [...packages.keys()].find((key) => key.toLowerCase() === scopeKey.toLowerCase())
-    if (!name) return null
-    try {
-      const base = realpathSync(join(root, 'specs', 'bluepriNNts'))
-      const pkg = realpathSync(join(base, name))
-      const file = realpathSync(join(pkg, ...parts))
-      const packageRel = relative(base, pkg)
-      const fileRel = relative(pkg, file)
-      return packageRel &&
-        !packageRel.startsWith('..') &&
-        !isAbsolute(packageRel) &&
-        fileRel &&
-        !fileRel.startsWith('..') &&
-        !isAbsolute(fileRel) &&
-        statSync(file).isFile()
-        ? file
-        : null
-    } catch {
-      return null
-    }
-  }
   const addEntry = (file, content) => {
     let graph = null
     let title = file
@@ -321,21 +281,22 @@ export function collectProcedureRuns({
     )
       addEntry(file, m.content)
   }
-  // Blueprint procedures reach the Procedures view through the model's parent_spec catalog
-  // (schema.procedures) even when the blueprint package is hydrated rather than a console
-  // model of the domaiNN. Carry their document graph under the same blueprint-addressed file
-  // the catalog resolves them by, so clicking one opens the Procedure sheet.
-  for (const p of Array.isArray(catalogProcedures) ? catalogProcedures : []) {
+  // The console lists every selected procedure a model's parent_spec catalog carries
+  // (`schema.procedures`), and opens its sheet from the graph of the matching entry. A
+  // package procedure has no exported model of its own, so without an entry here the view
+  // could only show a bare document detail whenever no run had named it yet. The entry is
+  // keyed by the package address a run header records, the same string the view resolves
+  // against `def.scope` + `def.doc`.
+  for (const p of Array.isArray(procedures) ? procedures : []) {
     if (!p || p.status === 'shadowed') continue
-    const scope = String((p.def && p.def.scope) || '')
-    if (!scope.startsWith('bluepriNNt:')) continue
-    const doc = String((p.def && p.def.doc) || p.path || '').replace(/^\.\//, '')
-    if (!doc) continue
-    const file = scope + '/' + doc
-    if (entries.has(file)) continue
-    const abs = blueprintDocPath(scope.slice('bluepriNNt:'.length), doc)
+    const scope = String((p.def && p.def.scope) || p.source || '')
+    const doc = String((p.def && p.def.doc) || p.path || '')
+    if (!scope.startsWith('bluepriNNt:') || doc === '') continue
+    const reference = `${scope}/${doc}`
+    if (entries.has(reference)) continue
+    const abs = packageProcedurePath(reference)
     if (!abs) continue
-    addEntry(file, readFileSync(abs, 'utf-8'))
+    addEntry(reference, readFileSync(abs, 'utf-8'))
   }
   const runs = models
     .filter((m) => blueprintOf(m) === 'runs')
