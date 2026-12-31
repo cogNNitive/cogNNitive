@@ -160,7 +160,8 @@
     '.nn-dialog-foot{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2)}',
     '.nn-search-input{width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px)}',
     '.nn-search-input:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
-    '.nn-empty-state{color:var(--nn-muted);font-size:var(--nn-text-small,14px);padding:20px 0}',
+    // Custom views published outside this repository use the bare class.
+    '.empty-state,.nn-empty-state{color:var(--nn-muted);font-size:var(--nn-text-small,14px);padding:20px 0}',
     '.nn-empty-message{margin:0}',
     '.nn-nav-row{position:relative;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 14px;border:1px solid var(--nn-border);border-radius:var(--nn-radius);background:var(--nn-surface);cursor:pointer;text-align:left}',
     '.nn-nav-row:hover{border-color:var(--nn-accent)}',

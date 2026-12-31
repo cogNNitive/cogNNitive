@@ -408,6 +408,10 @@ describe('procedure stepper', () => {
     assert.ok(panel.querySelector('.proc-actions'), 'the person has an answer to give')
     assert.doesNotMatch(panel.querySelector('.proc-actions').textContent, /Check the draft twice/)
     assert.match(panel.querySelector('.exec-step-desc').textContent, /Check the draft twice/)
+    const order = panel
+      .querySelector('.exec-step-desc')
+      .compareDocumentPosition(panel.querySelector('.proc-actions'))
+    assert.ok(order & 4, 'the instructions come before the answer they ask for')
   })
 
   it('opens the step as its Work element card, with the step sheet first and the fields one tab away', (context) => {

@@ -2334,12 +2334,17 @@
         stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
-        // The card shows the step's text with its references as units, so the answer box
-        // above it does not print the instructions again.
+        // The card shows the step's text with its references as units: it goes above the
+        // answer box, which then does not print the instructions again.
         var copy = stepCardEl.querySelector('.exec-step-desc')
           ? panel.querySelector('.proc-actions [data-proc-instructions]')
           : null
-        if (copy) copy.remove()
+        if (copy) {
+          var answerBox = copy
+          while (answerBox.parentNode !== panel) answerBox = answerBox.parentNode
+          copy.remove()
+          panel.insertBefore(stepCardEl, answerBox)
+        }
       } else if (!panel.querySelector('[data-proc-instructions]')) {
         if (focusStep.instructions) {
           panel.appendChild(
