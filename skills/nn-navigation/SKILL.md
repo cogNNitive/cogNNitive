@@ -116,7 +116,7 @@ navigator-change           #navigator&focus=changes&concept=Change&element={chan
 | Form | Opens | Use it for |
 |---|---|---|
 | `navigator-element` | the element's card in the Navigator | **any element: the default** |
-| `navigator-run-step` | a Procedure Run card with its named step focused: that step is selected in the spine and its panel opens, while the `CURRENT` mark stays on the step the run is on (a step the run already left also shows a "run is now on" bar) | a pending human turn or a specific step in a run |
+| `navigator-run-step` | a Procedure Run card with its named step focused: that step is selected in the spine and its panel opens, while the `CURRENT` mark (`YOUR TURN` when it waits on the person) stays on the step the run is on (a step the run already left also shows a "run is now on" bar) | a pending human turn or a specific step in a run |
 | `navigator-concept` | the concept's sheet with its members table and matrices | "all the Notes" |
 | `navigator-model` | the document's sheet: contained documents, elements, concepts | a kNNowledge document |
 | `navigator-field` | the field definition of a concept | a field |

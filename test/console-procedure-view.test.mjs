@@ -417,8 +417,8 @@ describe('procedure stepper', () => {
     assert.equal(sheet.hidden, false, 'the step sheet is the face the card opens on')
     assert.equal(sheet.querySelector('.exec-step-desc strong')?.textContent, 'Publish')
     assert.ok(
-      container.querySelector('.ptv-panel [data-actor="agent"]'),
-      'the panel head, not the sheet, says who runs the step',
+      container.querySelector('.ptv-row[data-step="draft"] [data-actor="agent"]'),
+      'the list, not the sheet, says who runs the step',
     )
     assert.equal(sheet.querySelector('[data-step-actor]'), null)
     const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
@@ -439,6 +439,16 @@ describe('procedure stepper', () => {
     assert.equal(approve.closest('.nn-sheet-panel'), null, 'a tab switch never hides the answer')
     const sheet = container.querySelector('.nn-sheet-panel[data-sheet-id="step"]')
     assert.equal(sheet.querySelector('.exec-step-question').textContent, 'Approve the draft?')
+    const panel = container.querySelector('.ptv-panel')
+    assert.doesNotMatch(
+      panel.querySelector('.proc-actions').textContent,
+      /Approve the draft\?/,
+      'the answer box does not ask again what the sheet asks',
+    )
+    const current = row('review')
+    assert.match(current.textContent, /YOUR TURN$/)
+    assert.equal(current.querySelector('.ptv-cur-mark, [data-status-mark]'), null, 'one mark')
+    assert.doesNotMatch(panel.textContent, /your turn/i)
   })
 
   it('reads a Work element on its own, with no procedure graph to lean on', () => {

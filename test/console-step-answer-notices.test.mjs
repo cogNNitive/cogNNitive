@@ -457,10 +457,6 @@ describe('the step panel of a Run sheet', () => {
       const link = container.querySelector('[data-exec-open-definition]')
       assert.equal(link.textContent, 'Process Supplier Invoice')
       assert.doesNotMatch(container.textContent, /Administrative Scenario/)
-      assert.match(
-        container.querySelector('[data-proc-scope-chip="run"]').textContent,
-        /local-mkx1-abc/,
-      )
     })
 
     it('falls back to the document title when the procedure has no element', () => {

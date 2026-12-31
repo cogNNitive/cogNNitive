@@ -9839,6 +9839,10 @@ button.proc-undo {
   gap: 4px;
   min-width: 0;
 }
+.ptv-step-context-pos {
+  font-size: var(--nn-text-small);
+  color: var(--nn-muted, #71717a);
+}
 .ptv-sheet-heading-row {
   display: flex;
   align-items: center;
@@ -10086,14 +10090,6 @@ button.proc-undo {
 }
 .ptv-panel-title { font-size: var(--nn-text-title-sm); font-weight: 700; margin: 0; }
 .ptv-panel-empty { padding: 12px 18px; }
-.ptv-badge {
-  font-size: var(--nn-text-micro);
-  font-weight: 650;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  color: var(--nn-muted, #71717a);
-}
 .ptv-response-card {
   margin: 12px 18px 4px;
   padding: 14px;
@@ -10108,16 +10104,6 @@ button.proc-undo {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 8px;
-}
-.ptv-turn-pill {
-  font-size: var(--nn-text-micro);
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--nn-concept-7, #f97316);
-  color: #fff;
 }
 .ptv-system-note {
   font-size: var(--nn-text-small);
@@ -10141,13 +10127,6 @@ button.proc-undo {
 .ptv-panel .ptv-step-card--compact > .nn-card-footer,
 .ptv-panel .ptv-step-card--compact .nn-sheet-tabs,
 .ptv-panel .ptv-step-card--compact .nn-tag-add { display: none; }
-.ptv-step-actor {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--nn-text-micro);
-  color: var(--nn-muted, #71717a);
-}
 .ptv-legend {
   display: flex;
   flex-wrap: wrap;
@@ -11219,8 +11198,7 @@ button.proc-undo {
 [data-proc-scope='run'] .proc-artifact {
   border-style: dashed;
 }
-.badge .proc-status-mark,
-.ptv-badge .proc-status-mark {
+.badge .proc-status-mark {
   margin-right: 4px;
   vertical-align: -2px;
 }

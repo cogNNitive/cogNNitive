@@ -168,7 +168,7 @@ describe('#1638 a run link with &step= opens the run on that step (real sheet, r
     return document
   }
 
-  it('shows the requested step in the spine and its panel, and keeps CURRENT on the run step', () => {
+  it('shows the requested step in the spine and its panel, and keeps the turn mark on the run step', () => {
     const document = open('generate')
     assert.equal(document.querySelector('.ptv-row.sel')?.getAttribute('data-step'), 'generate')
     assert.equal(
@@ -177,8 +177,11 @@ describe('#1638 a run link with &step= opens the run on that step (real sheet, r
       'the panel is the requested step, not the step the run is on',
     )
     assert.match(document.querySelector('.ptv-row.sel').textContent, /Generate/)
-    assert.doesNotMatch(document.querySelector('.ptv-row.sel').textContent, /CURRENT/)
-    assert.match(document.querySelector('.ptv-cur-mark')?.closest('.ptv-row').textContent, /Review/)
+    assert.doesNotMatch(document.querySelector('.ptv-row.sel').textContent, /CURRENT|YOUR TURN/)
+    assert.match(
+      document.querySelector('.ptv-turn-mark')?.closest('.ptv-row').textContent,
+      /Review/,
+    )
     assert.equal(
       document.querySelector('[data-proc-turn]')?.textContent.includes('Review'),
       true,

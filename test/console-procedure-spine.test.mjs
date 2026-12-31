@@ -526,13 +526,14 @@ describe('procedure spine view', () => {
     })
   })
   describe('compact step panel (procedure UX)', () => {
-    it('heads the panel with the step, its actor and the open-element link, and marks the card compact', () => {
+    it('heads the panel with the step and the open-element link only, and marks the card compact', () => {
       mountDefinition(TRIAGE)
       const panel = container.querySelector('.ptv-panel')
       const head = panel.querySelector('.ptv-step-head')
       assert.ok(head, 'the panel has its own head')
       assert.match(head.textContent, /Triage/)
-      assert.ok(head.querySelector('[data-actor]'), 'the head says who carries the step out')
+      assert.equal(head.querySelector('[data-actor]'), null, 'its row says who carries it out')
+      assert.equal(rowOf('triage').querySelector('[data-actor]').getAttribute('title'), 'Human')
       assert.equal(panel.querySelectorAll('.ptv-open-element').length, 1)
       assert.ok(
         head.querySelector('.ptv-open-element'),

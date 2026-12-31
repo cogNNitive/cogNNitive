@@ -191,7 +191,7 @@ describe('procedure runner scope: definition vs run', () => {
       assert.equal(container.querySelector('.ptv-sheet-head [data-status-mark]'), null)
     })
 
-    it('heads a run sheet with the Run chip, its status mark and a dashed card', () => {
+    it('draws a run in a dashed card and leaves its name and status to the card head', () => {
       const run = runOf('r1', WAITING_REVIEW)
       const data = payload([run])
       stepper.mountRunSheet({
@@ -201,11 +201,9 @@ describe('procedure runner scope: definition vs run', () => {
         payload: data,
         viewData: { entry: data.model.procedureGraphs[0], run },
       })
-      const chip = container.querySelector('.ptv-sheet-head [data-proc-scope-chip]')
-      assert.equal(chip.getAttribute('data-proc-scope-chip'), 'run')
-      assert.equal(chip.getAttribute('data-scope-icon'), 'circle-play')
-      assert.match(chip.textContent, /r1/)
-      assert.ok(container.querySelector('.ptv-sheet-head .nn-status-badge [data-status-mark]'))
+      const head = container.querySelector('.ptv-sheet-head')
+      assert.match(head.textContent, /^Run of/)
+      assert.equal(head.querySelector('[data-proc-scope-chip], .nn-status-badge'), null)
       assert.equal(container.querySelector('.ptv-card').getAttribute('data-proc-scope'), 'run')
     })
   })

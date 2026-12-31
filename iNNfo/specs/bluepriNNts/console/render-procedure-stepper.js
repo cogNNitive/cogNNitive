@@ -2116,6 +2116,9 @@
       var actor = spineActorOf(step)
       var ico = makeNode(doc, 'span', 'ptv-ico ' + actor)
       ico.setAttribute('data-actor', actor)
+      ico.setAttribute('role', 'img')
+      ico.setAttribute('aria-label', SPINE_ACTOR_LABEL[actor])
+      ico.setAttribute('title', SPINE_ACTOR_LABEL[actor])
       ico.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[actor] || 'cpu', 20))
       row.appendChild(ico)
       var nameWrap = makeNode(doc, 'span', 'ptv-name')
@@ -2153,18 +2156,21 @@
       } else {
         nameWrap.appendChild(makeNode(doc, 'span', 'ptv-name-text', spineHumanName(slug, step.name)))
       }
-      // A run step carries the same status mark as everywhere else; a definition's steps carry
-      // none. The done check keeps its historical class.
-      var spineMark = run ? buildStatusMark(doc, st) : null
+      // One mark per row: whose turn it is, else that the run is here, else the step's status.
+      // The done check keeps its historical class.
+      var isTurn = isCurrent && isHumanStep(step) && opts.waitingForHuman
+      var saysCurrent = isCurrent && (isTurn || st === 'current' || st === 'active')
+      var spineMark = run && !saysCurrent ? buildStatusMark(doc, st) : null
       if (spineMark) {
         if (st === 'done') spineMark.className += ' ptv-done-mark'
         nameWrap.appendChild(spineMark)
       }
       if (isCurrent) {
-        nameWrap.appendChild(makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'))
-        if (isHumanStep(step) && opts.waitingForHuman) {
-          nameWrap.appendChild(makeNode(doc, 'span', 'ptv-turn-mark', 'YOUR TURN'))
-        }
+        nameWrap.appendChild(
+          isTurn
+            ? makeNode(doc, 'span', 'ptv-turn-mark', 'YOUR TURN')
+            : makeNode(doc, 'span', 'ptv-cur-mark', 'CURRENT'),
+        )
       }
       row.appendChild(nameWrap)
       row.addEventListener('click', function () {
@@ -2213,26 +2219,10 @@
       panel.setAttribute('data-step-panel', focus)
       var focusStatus = statusOf(focus)
       var el = elementOfStep(focus)
-      var badge = makeNode(
-        doc,
-        'span',
-        'ptv-badge ' + focusStatus,
-        focusStatus === 'definition' ? 'in definition' : focusStatus,
-      )
-      var focusMark = run ? buildStatusMark(doc, focusStatus) : null
-      if (focusMark) badge.insertBefore(focusMark, badge.firstChild)
-
-      // The panel's own head: which step, who carries it out, where it stands, and the way to
-      // its element. The element card below it keeps only the step's content.
+      // The panel's own head: which step, and the way to its element. Who carries it out and
+      // where it stands are on its row of the list.
       var head = makeNode(doc, 'div', 'ptv-panel-head ptv-step-head')
       head.appendChild(makeNode(doc, 'h2', 'ptv-panel-title', spineHumanName(focus, focusStep.name)))
-      var focusActor = spineActorOf(focusStep)
-      var actorTag = makeNode(doc, 'span', 'ptv-step-actor')
-      actorTag.setAttribute('data-actor', focusActor)
-      actorTag.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[focusActor] || 'cpu', 14))
-      actorTag.appendChild(doc.createTextNode(SPINE_ACTOR_LABEL[focusActor]))
-      head.appendChild(actorTag)
-      head.appendChild(badge)
       if (el) {
         var openBtn = makeNode(doc, 'button', 'ptv-open-element')
         openBtn.innerHTML = KIT.icon('arrow-up-right', 16)
@@ -2257,15 +2247,17 @@
         stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
-        // The card shows the step's text with its references as units: it goes above the
-        // answer box, which then does not print the instructions again.
-        var copy = stepCardEl.querySelector('.exec-step-desc')
-          ? panel.querySelector('.proc-actions [data-proc-instructions]')
-          : null
-        if (copy) {
-          var answerBox = copy
+        // The card already shows the step's question and text, with its references as units: it
+        // goes above the answer box, which then prints neither again.
+        var answerBox = panel.querySelector('.proc-actions')
+        var hasText = stepCardEl.querySelector('.exec-step-desc')
+        var hasQuestion = stepCardEl.querySelector('.exec-step-question')
+        if (answerBox && (hasText || hasQuestion)) {
+          var copy = answerBox.querySelector('[data-proc-instructions]')
+          if (copy && hasText) copy.remove()
+          if (hasQuestion)
+            answerBox.querySelector('.proc-actions-title').textContent = 'Respond to this step'
           while (answerBox.parentNode !== panel) answerBox = answerBox.parentNode
-          copy.remove()
           panel.insertBefore(stepCardEl, answerBox)
         }
       } else if (!panel.querySelector('[data-proc-instructions]')) {
@@ -3951,7 +3943,6 @@
 
       var actionsBox = makeNode(doc, 'div', 'proc-actions')
       var headRow = makeNode(doc, 'div', 'ptv-turn-head')
-      headRow.appendChild(makeNode(doc, 'span', 'ptv-turn-pill', 'Your turn'))
       headRow.appendChild(
         makeNode(doc, 'span', 'proc-actions-title', step.decision ? fillSlots(step.decision, slotValuesOf(run)) : 'Respond to this step'),
       )
@@ -4940,7 +4931,6 @@
     function drawSheet() {
       root.innerHTML = ''
       var state = liveState()
-      var status = (state && state.status) || String(fields.status || 'open')
       if (!entry || !run || !entry.graph) {
         renderSummaryFields(root, state)
         return
@@ -4950,23 +4940,38 @@
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
-      heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
-      var statusPill = (host.nnUI || KIT).StatusBadge(
-        {
-          status: status,
-          label: sheetRunStatusLabel(run),
-          mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)),
-        },
-        { doc: doc },
-      )
-      heading.appendChild(statusPill)
+      // On its own page the card head names the run and its status, so this line only says what
+      // it is a run of. Inside its procedure there is no such head: the line names the run.
+      if (embedded) heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
+      if (embedded || (state && state.crashed)) {
+        var status = sheetRunStatusCode(run)
+        heading.appendChild(
+          KIT.StatusBadge(
+            {
+              status: status,
+              label: sheetRunStatusLabel(run),
+              mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)),
+            },
+            { doc: doc },
+          ),
+        )
+      }
       if (procLabel && !embedded) {
-        var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
-        procLink.type = 'button'
-        procLink.setAttribute('data-exec-open-definition', '')
-        procLink.title = 'Open procedure definition'
-        procLink.addEventListener('click', openParentProcedure)
-        heading.appendChild(procLink)
+        var procEl = findElementForProcedure(model, entry)
+        heading.appendChild(makeNode(doc, 'span', 'ptv-step-context-pos', 'Run of'))
+        heading.appendChild(
+          unitLink(
+            doc,
+            {
+              model: (procEl && procEl.modelId) || '',
+              id: (procEl && procEl.id) || procLabel,
+              label: procLabel,
+              concept: 'Procedure',
+            },
+            openParentProcedure,
+            { 'data-exec-open-definition': '', title: 'Open procedure definition' },
+          ),
+        )
       }
       titleWrap.appendChild(heading)
       bar.appendChild(titleWrap)
