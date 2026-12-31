@@ -36,7 +36,7 @@
       activeTab:
         state && state.tabs && typeof state.tabs.current === 'function'
           ? state.tabs.current()
-          : saved.activeTab || 'explorer',
+          : saved.activeTab || 'navigator',
       searchQuery: searchEl ? searchEl.value : (state && state.activeSearchQuery) || '',
       reviewer: getReviewerName(),
       selectedElementId: (state && state.focusedElementId) || null,
@@ -275,7 +275,7 @@
         'flex:none;padding:4px 10px;border-radius:4px;border:1px solid #ffffff55;' +
         'background:transparent;color:#ffffff;font:inherit;cursor:pointer;'
       btn.addEventListener('click', function () {
-        copyTextToClipboard(doc, text).then(function (ok) {
+        UI.copyText(text, doc).then(function (ok) {
           showToast(doc, ok ? 'Copied!' : 'Copy failed. Select the text and copy manually.', ok ? 'success' : 'error')
         })
       })
@@ -649,96 +649,4 @@
     return writeThroughPicker(active, drafts, htmlContent, suggestedName, win, store, key)
   }
 
-  /**
-   * The one header control's menu, in the order a person needs it: send the file, copy
-   * the prompt when a file cannot be attached, then read what will be sent. Each entry
-   * carries its icon and the line that says what it produces, so the choice never rests
-   * on an internal artifact name.
-   */
-  function menuIconSvg(name) {
-    var svg = UI && typeof UI.icon === 'function' ? UI.icon(name, 14) : ''
-    if (svg) return svg
-    var icons =
-      typeof nnIcons !== 'undefined' && nnIcons && typeof nnIcons.getSvg === 'function'
-        ? nnIcons
-        : null
-    if (icons) return icons.getSvg(name, { size: 14 }) || ''
-    return ''
-  }
-
-  function exportMenuItemsOf(summary, hasBlockingProblem, direct) {
-    var pending = summary.total > 0
-    var changes = summary.changes > 0
-    var canWrite = Boolean(direct && direct.available)
-    // A changeset names its author. Say so beside the item instead of refusing after the
-    // click, which is where the person used to learn the field existed at all.
-    var identifierProblem = reviewerIdentifierProblem()
-    var items = [
-      {
-        key: 'copy-changeset',
-        label: 'Copy changeset',
-        icon: menuIconSvg('clipboard-copy'),
-        help: !pending
-          ? 'Nothing is pending: add a change or request a run first.'
-          : hasBlockingProblem
-            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-            : 'Put the pending changeset .md (changes and run requests) on the clipboard to paste to your AI assistant.',
-        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
-      },
-      {
-        key: 'download-changeset',
-        label: 'Download changeset .md',
-        icon: menuIconSvg('download'),
-        help: !pending
-          ? 'Nothing is pending: add a change or request a run first.'
-          : hasBlockingProblem
-            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-            : 'Save the pending changeset .md as a file to attach or keep.',
-        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
-      },
-      {
-        key: 'save-to-changes',
-        label: 'Save Changes',
-        icon: menuIconSvg('folder-check'),
-        help: !canWrite
-          ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
-          : identifierProblem
-            ? identifierProblem
-            : !changes
-              ? 'No model change is pending.'
-              : hasBlockingProblem
-                ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-                : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
-        disabled: !canWrite || !changes || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
-      },
-      {
-        key: 'send',
-        label: 'Send',
-        icon: menuIconSvg('upload'),
-        help: !pending
-          ? 'Nothing is pending: add a change or request a run first.'
-          : hasBlockingProblem
-            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-            : 'Write this console, with ' +
-              pendingSendLabel(summary.changes, summary.actions).replace(/^Send /, '') +
-              ', as the one file the agent imports.',
-        disabled: !pending || Boolean(hasBlockingProblem),
-      },
-      {
-        key: 'copy-agent-prompt',
-        label: 'Copy prompt',
-        icon: menuIconSvg('sparkles'),
-        help: 'Fallback for when you cannot attach a file: instructions plus the change document, for your agent.',
-        disabled: false,
-      },
-      {
-        key: 'review',
-        label: 'Review what you copy · ' + summary.total,
-        icon: menuIconSvg('review'),
-        help: 'Read-only list of what will be copied, with per-item discard and the generated change document.',
-        disabled: false,
-      },
-    ]
-    return items
-  }
 

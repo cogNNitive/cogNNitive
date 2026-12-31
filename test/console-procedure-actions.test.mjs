@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mountRunSheet } from './helpers/mount-run-sheet.mjs'
 
 /* The stepper asks the runner: each action records a `Step Request` on the run model, and
  * only `procedure_record` consumes it. The view never writes the run and never closes it. */
@@ -129,7 +130,7 @@ describe('procedure view: an action records a Step Request', () => {
     stepper = require(stepperPath)
   })
 
-  const mount = (p, ctx) => stepper.mount(container, p, ctx)
+  const mount = (p, ctx) => mountRunSheet(stepper, container, p, ctx)
   // A procedure opens on its Definition: a test about a run opts in by opening the first one.
   const mountOnRun = (p, context) => {
     const handle = mount(p, context)
@@ -148,7 +149,15 @@ describe('procedure view: an action records a Step Request', () => {
   const click = (el) => el.dispatchEvent(new doc.defaultView.Event('click'))
 
   it('offers no action when the procedure has no runs', () => {
-    mount(payload([]), draftSpy().ctx)
+    const data = payload([])
+    stepper.mountProcedureSheet({
+      doc: container.ownerDocument,
+      container,
+      payload: data,
+      unitData: { name: 'Review', modelFile: FILE },
+      viewData: { entry: data.model.procedureGraphs[0] },
+      store: draftSpy().ctx.store,
+    })
     assert.deepEqual(actionIds(), [], 'a definition has nothing to ask')
   })
 
@@ -263,7 +272,7 @@ describe('procedure view: an action records a Step Request', () => {
   })
 
   it('renders no actions at all without a draft store (read-only console)', () => {
-    stepper.mount(container, payload([(g) => runOf('r1', g, AT_REVIEW)]))
+    mountRunSheet(stepper, container, payload([(g) => runOf('r1', g, AT_REVIEW)]))
     assert.deepEqual(actionIds(), [], 'a console without a store offers no write')
   })
 
@@ -302,7 +311,7 @@ describe('procedure view: an action records a Step Request', () => {
     // After click, draftRequestsOf detects the proposed drafts, disabling further asks
     const note = container.querySelector('[data-proc-waiting]')
     assert.ok(note, 'draft request shows waiting note')
-    assert.match(note.textContent, /not sent yet/)
+    assert.match(note.textContent, /recorded as a draft/)
     assert.equal(
       container.querySelector('[data-proc-action="complete"]'),
       null,

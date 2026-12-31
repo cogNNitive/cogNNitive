@@ -85,9 +85,9 @@ def main():
         page.goto(f'file://{console}')
         # The whole-domaiNN console lands on the Domain tab; the Navigator is one click away.
         page.wait_for_selector('#nn-tab-domain .nn-summary-model', timeout=15000)
-        active_tab = page.get_attribute('#nn-view-tabs .nn-view-tab.active', 'data-tab')
+        active_tab = page.get_attribute('#nn-view-tabs .nn-tab.active', 'data-tab')
         check('console lands on the Domain tab', active_tab == 'domain', repr(active_tab))
-        page.click('#nn-view-tabs .nn-view-tab[data-tab="navigator"]')
+        page.click('#nn-view-tabs .nn-tab[data-tab="navigator"]')
         page.wait_for_selector('#nn-tab-navigator', timeout=15000)
         # The Navigator lists models at the domain root; the coverage model's sheet holds the elements.
         page.evaluate("location.hash = '#navigator&focus=TestLab_coverage_TestLab&mode=sheets'")

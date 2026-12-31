@@ -1,12 +1,12 @@
-  // ---- Schema tab: the concepts as an entity-relationship diagram ----------------
-  // One box per concept with its fields, grouped by the bluepriNNt that declares it;
-  // solid lines are matrices, dashed lines are fields that point to another concept.
-  // The same schema is also told in words below the chart, so it reads without it.
+  // ---- Schema tab: the concepts, how they connect and what one of them holds -----
+  // A list of every concept, grouped by the bluepriNNt that declares it; one box per
+  // concept in a diagram (solid lines are matrices, dashed lines are reference fields); and
+  // the details of the selected concept, the same ones the concept guide shows.
 
   var SCHEMA_BOX_WIDTH = 230
-  var SCHEMA_GAP_X = 100
-  var SCHEMA_GAP_Y = 110
-  var SCHEMA_MAX_COLS = 4
+  var SCHEMA_GAP_X = 140
+  var SCHEMA_GAP_Y = 56
+  var SCHEMA_MAX_COLS = 2
   var SCHEMA_MAX_FIELDS = 8
   var SCHEMA_LINE = 17
   var SCHEMA_HEADER = 34
@@ -62,80 +62,16 @@
     return 'Other'
   }
 
-  function renderSchemaInWords(doc, groups, fieldsOf, counts, edges) {
-    var words = el('section', 'nn-schema-words')
-    words.appendChild(el('h3', 'nn-schema-words-title', 'The schema in words'))
-    groups.forEach(function (g) {
-      var group = el('div', 'nn-schema-group')
-      group.appendChild(el('h3', null, g.family))
-      var list = el('ul')
-      g.concepts.forEach(function (c) {
-        var li = el('li', 'nn-schema-concept')
-        li.appendChild(conceptLink(doc, c))
-        var text = ' — ' + plural(counts[c] || 0, 'element', 'elements') + '.'
-        var fields = fieldsOf[c] || []
-        if (fields.length) {
-          text +=
-            ' Fields: ' +
-            fields
-              .map(function (f) {
-                return f.name + ' (' + (f.type || 'text') + ')'
-              })
-              .join(', ') +
-            '.'
-        }
-        var refs = edges.filter(function (e) {
-          return e.kind === 'reference' && e.source === c
-        })
-        if (refs.length) {
-          text +=
-            ' Points to ' +
-            refs
-              .map(function (e) {
-                return e.target + (e.label ? ' (' + e.label + ')' : '')
-              })
-              .join(', ') +
-            '.'
-        }
-        var mats = edges.filter(function (e) {
-          return e.kind === 'matrix' && e.source === c
-        })
-        if (mats.length) {
-          text +=
-            ' Matrix with ' +
-            mats
-              .map(function (e) {
-                return e.target + (e.label ? ' (' + e.label + ')' : '')
-              })
-              .join(', ') +
-            '.'
-        }
-        li.appendChild(doc.createTextNode(text))
-        list.appendChild(li)
-      })
-      group.appendChild(list)
-      words.appendChild(group)
-    })
-    return words
-  }
-
   function renderMetamodelView(doc, schema, matrices, elements) {
     var host = doc.getElementById('nn-tab-metamodel')
     if (!host) return
     host.innerHTML = ''
-    // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat; the
-    // diagram shows it once (graph nodes are keyed by name).
-    var conceptNames = metamodelConceptNames(schema, elements).filter(function (c, i, all) {
-      return all.indexOf(c) === i
-    })
+    var conceptNames = metamodelConceptNames(schema, elements)
     if (!conceptNames.length) {
-      host.appendChild(el('p', 'empty-state', 'No concepts to map.'))
+      host.appendChild(UI.EmptyState({ message: 'No concepts to map.' }, { doc: doc }))
       return
     }
-    var counts = {}
-    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
-      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var counts = conceptElementCounts(elements)
     var fieldsOf = {}
     ;(schema && Array.isArray(schema.fields) ? schema.fields : []).forEach(function (f) {
       if (f && f.concept && f.name) (fieldsOf[f.concept] = fieldsOf[f.concept] || []).push(f)
@@ -153,20 +89,88 @@
     var edges = schemaEdges(schema, matrices, elements, conceptNames)
 
     var root = el('div', 'nn-schema')
-    var legend = el('p', 'nn-schema-legend')
-    legend.textContent =
-      'Each box is a concept with its fields, grouped by bluepriNNt. A solid line is a matrix; a dashed line is a field that points to another concept. Click a box to see its elements.'
-    root.appendChild(legend)
+    var index = el('nav', 'nn-schema-index')
+    index.setAttribute('aria-label', 'Concepts')
+    var buttons = {}
+    groups.forEach(function (g) {
+      var group = el('div', 'nn-schema-group')
+      group.appendChild(el('h3', null, g.family))
+      g.concepts.forEach(function (c) {
+        var button = el('button', 'nn-schema-concept')
+        button.setAttribute('type', 'button')
+        button.setAttribute('data-concept', c)
+        var dot = el('span', 'nn-schema-dot')
+        dot.style.background = conceptMetaOf(schema && schema.concepts, c).hexColor
+        button.appendChild(dot)
+        button.appendChild(el('span', 'nn-schema-concept-name', c))
+        button.appendChild(el('span', 'nn-schema-concept-count', counts[c] || 0))
+        button.addEventListener('click', function () {
+          select(c)
+        })
+        buttons[c] = button
+        group.appendChild(button)
+      })
+      index.appendChild(group)
+    })
+    root.appendChild(index)
+
+    var diagram = el('figure', 'nn-schema-diagram')
+    var scroller = el('div', 'nn-schema-scroll')
     var chartHost = el('div', 'nn-schema-chart')
-    root.appendChild(chartHost)
-    root.appendChild(renderSchemaInWords(doc, groups, fieldsOf, counts, edges))
+    scroller.appendChild(chartHost)
+    diagram.appendChild(scroller)
+    diagram.appendChild(
+      el('figcaption', 'nn-schema-legend', 'Solid line: matrix. Dashed line: reference field.'),
+    )
+    root.appendChild(diagram)
+
+    var detail = el('section', 'nn-schema-detail')
+    detail.setAttribute('aria-live', 'polite')
+    root.appendChild(detail)
     host.appendChild(root)
+
+    function markSelected(name) {
+      Object.keys(buttons).forEach(function (c) {
+        buttons[c].setAttribute('aria-pressed', c === name ? 'true' : 'false')
+      })
+      chartHost.querySelectorAll('[data-node-id]').forEach(function (node) {
+        node.classList.toggle('is-selected', node.getAttribute('data-node-id') === name)
+      })
+    }
+
+    var selected = ''
+    function select(name) {
+      selected = name
+      var concept = conceptByName(schema && schema.concepts, name) || { name: name }
+      if (concept.name !== name) concept = { name: name }
+      var modelId = (consoleMeta && (consoleMeta.modelId || consoleMeta.model)) || ''
+      detail.innerHTML = ''
+      var head = el('div', 'nn-guide-head')
+      head.appendChild(conceptHeadBadge(doc, name, schema, modelId))
+      var count = counts[name] || 0
+      var show = el('button', 'nn-schema-show', 'Show ' + plural(count, 'element'))
+      show.setAttribute('type', 'button')
+      show.disabled = !count
+      show.addEventListener('click', function () {
+        revealInNavigator(doc, formatFacetToken('concept', name))
+      })
+      head.appendChild(show)
+      detail.appendChild(head)
+      conceptDetailSections(doc, concept, schema, matrices, modelId).forEach(function (node) {
+        detail.appendChild(node)
+      })
+      markSelected(name)
+    }
 
     // Layout: each bluepriNNt starts a new band of rows; boxes keep their real size
     // because the chart is sized to the layout instead of squeezing it into the view.
     var nodes = []
     var y = 0
     var cols = 1
+    // The column gap holds the longest relation name, so it never lands on a box.
+    var gapX = edges.reduce(function (most, e) {
+      return Math.max(most, String(e.label || '').length * 6 + 36)
+    }, SCHEMA_GAP_X)
     groups.forEach(function (g) {
       for (var i = 0; i < g.concepts.length; i += SCHEMA_MAX_COLS) {
         var row = g.concepts.slice(i, i + SCHEMA_MAX_COLS)
@@ -181,14 +185,14 @@
           nodes.push({
             name: c,
             h: heights[k],
-            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + SCHEMA_GAP_X),
+            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + gapX),
             y: SCHEMA_PAD + y + heights[k] / 2,
           })
         })
         y += rowHeight + SCHEMA_GAP_Y
       }
     })
-    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * SCHEMA_GAP_X + 2 * SCHEMA_PAD
+    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * gapX + 2 * SCHEMA_PAD
     var height = Math.max(200, y - SCHEMA_GAP_Y + 2 * SCHEMA_PAD)
     chartHost.style.height = height + 'px'
     chartHost.style.width = width + 'px'
@@ -242,14 +246,15 @@
         },
         {
           onPick: function (node) {
-            revealInKnowledge(doc, formatFacetToken('concept', node.id))
+            select(node.id)
           },
         },
       )
     } catch (err) {
-      // The schema in words below still explains the domaiNN without the diagram.
+      // The concept list and the details still explain the domaiNN without the diagram.
       if (typeof console !== 'undefined' && console.warn)
         console.warn('nn-console: schema diagram failed', err)
     }
+    select(selected || conceptNames[0])
   }
 

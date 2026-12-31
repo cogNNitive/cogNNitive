@@ -211,6 +211,7 @@ const VERSIONS = {
 
 function bootWith(versions) {
   return bootConsole({
+    url: 'http://localhost/#versions',
     model: {
       meta: {
         title: 'D',
@@ -225,12 +226,11 @@ function bootWith(versions) {
   })
 }
 
-describe('Versions tab', () => {
+describe('About dialog: versions', () => {
   it('lists each bluepriNNt with plain-language status', () => {
     const { document } = bootWith(VERSIONS)
-    assert.ok(document.querySelector('.nn-view-tab[data-tab="versions"]'))
     const rows = [
-      ...document.querySelectorAll('#nn-tab-versions .nn-versions-blueprints tbody tr'),
+      ...document.querySelectorAll('#nn-about-dialog .nn-versions-blueprints tbody tr'),
     ].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
     assert.deepEqual(rows, [
       ['business', 'CRM', '0.4.1', '0.6.0', 'Update available (minor)', 'Published by cogNNitive'],
@@ -249,7 +249,7 @@ describe('Versions tab', () => {
         ],
       },
     })
-    const cells = [...document.querySelectorAll('#nn-tab-versions td')].map((td) => td.textContent)
+    const cells = [...document.querySelectorAll('#nn-about-dialog td')].map((td) => td.textContent)
     assert.ok(cells.includes('0.6.1'), 'the V_0-6-1 component reads 0.6.1')
     assert.ok(!cells.some((c) => /^V_\d/.test(c)), 'no version keeps the V_ spelling')
   })
@@ -257,7 +257,7 @@ describe('Versions tab', () => {
   it('says when it was checked and that the console never goes online', () => {
     const { document } = bootWith(VERSIONS)
     assert.match(
-      document.querySelector('#nn-tab-versions .nn-versions-checked').textContent,
+      document.querySelector('#nn-about-dialog .nn-versions-checked').textContent,
       /Checked on 2026-11-24/,
     )
   })
@@ -265,26 +265,64 @@ describe('Versions tab', () => {
   it('lists what is installed and how to check for newer versions', () => {
     const { document } = bootWith(VERSIONS)
     const rows = [
-      ...document.querySelectorAll('#nn-tab-versions .nn-versions-installation tbody tr'),
+      ...document.querySelectorAll('#nn-about-dialog .nn-versions-installation tbody tr'),
     ].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
     assert.deepEqual(rows, [['skill', 'nn', '1.4.0', '2026-11-01']])
     assert.match(
-      document.querySelector('#nn-tab-versions .nn-versions-installation').textContent,
+      document.querySelector('#nn-about-dialog .nn-versions-installation').textContent,
       /skills-manager\.js status/,
     )
   })
 
   it('explains a missing installation record instead of an empty table', () => {
     const { document } = bootWith({ ...VERSIONS, installation: null })
-    assert.equal(document.querySelector('#nn-tab-versions .nn-versions-installation table'), null)
+    assert.equal(document.querySelector('#nn-about-dialog .nn-versions-installation table'), null)
     assert.match(
-      document.querySelector('#nn-tab-versions .nn-versions-installation').textContent,
+      document.querySelector('#nn-about-dialog .nn-versions-installation').textContent,
       /No installation record/,
     )
   })
 
   it('is absent when the payload carries no version data', () => {
     const { document } = bootWith(null)
-    assert.equal(document.querySelector('.nn-view-tab[data-tab="versions"]'), null)
+    assert.equal(document.querySelector('.nn-tab[data-tab="versions"]'), null)
+  })
+})
+
+describe('Upgrades available', () => {
+  const header = (doc) =>
+    doc.body.insertAdjacentHTML(
+      'afterbegin',
+      '<header class="nn-navbar"><div class="nn-brand"><div id="nn-navbar-extra"></div></div></header>',
+    )
+  const boot = (status) =>
+    bootConsole({
+      model: {
+        meta: {
+          title: 'D',
+          modelId: 'crm',
+          models: [{ id: 'crm', title: 'CRM', blueprint: 'business' }],
+          versions: {
+            catalog: 'available',
+            blueprints: [{ name: 'business', models: ['crm'], status }],
+            installation: null,
+          },
+        },
+        elements: [{ id: 'crm@a', modelId: 'crm', concept: 'Client', name: 'A', fields: {} }],
+        matrices: [],
+      },
+      before: header,
+    })
+
+  it('marks the About button and says so on the Overview', () => {
+    const { document } = boot('update-available')
+    assert.ok(document.querySelector('.nn-navbar-info-btn .nn-navbar-info-dot'))
+    assert.ok(document.querySelector('#nn-tab-domain .nn-summary-attention a[href="#versions"]'))
+  })
+
+  it('stays quiet when everything is current', () => {
+    const { document } = boot('current')
+    assert.equal(document.querySelector('.nn-navbar-info-dot'), null)
+    assert.equal(document.querySelector('#nn-tab-domain a[href="#versions"]'), null)
   })
 })

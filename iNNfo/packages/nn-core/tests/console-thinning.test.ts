@@ -58,15 +58,15 @@ describe('artifact_shell slot payloads', () => {
   })
 })
 
-// The single shell (artifact_shell.html) keeps the shared slots and the ref
-// dialog; the runtime creates #nn-citation-dialog on demand and the
+// The single shell (artifact_shell.html) keeps the shared slots; the runtime
+// creates its dialogs on demand and the
 // citation-icon colour rules live in the kit (data-origin driven).
 describe('single shell + kit citation styling', () => {
-  it('keeps the shared slots and the ref dialog, without legacy cite-icon rules', () => {
+  it('keeps the shared slots and ships no static dialog or legacy cite-icon rules', () => {
     const html = readAsset(assets.shell)
     expect(html).toContain('id="nn-schema"')
     expect(html).toContain('id="nn-model"')
-    expect(html).toContain('id="nn-ref-dialog"')
+    expect(html).not.toContain('<dialog')
     expect(html).not.toContain('.cite-icon.cite-agent')
   })
 

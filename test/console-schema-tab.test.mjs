@@ -53,31 +53,52 @@ function boxesOf(document) {
 describe('Schema tab', () => {
   it('replaces the concept circles under the same tab id, titled Schema', () => {
     const { document } = boot()
-    const tab = document.querySelector('.nn-view-tab[data-tab="metamodel"]')
+    const tab = document.querySelector('.nn-tab[data-tab="metamodel"]')
     assert.equal(tab.textContent, 'Schema')
     assert.equal(document.querySelector('#nn-tab-metamodel .nn-metamodel-svg'), null)
   })
 
-  it('tells the schema in words, grouped by bluepriNNt', () => {
+  const detail = (document) => document.querySelector('#nn-tab-metamodel .nn-schema-detail')
+  const concept = (document, name) =>
+    document.querySelector(`#nn-tab-metamodel .nn-schema-concept[data-concept="${name}"]`)
+
+  it('lists every concept as a button with its count, grouped by bluepriNNt', () => {
     const { document } = boot()
     const groups = [...document.querySelectorAll('#nn-tab-metamodel .nn-schema-group')]
     assert.deepEqual(
-      groups.map((g) => g.querySelector('h3').textContent),
-      ['crm-app', 'metrics-app'],
+      groups.map((g) => [
+        g.querySelector('h3').textContent,
+        ...[...g.querySelectorAll('button.nn-schema-concept')].map((b) => [
+          b.querySelector('.nn-schema-concept-name').textContent,
+          b.querySelector('.nn-schema-concept-count').textContent,
+        ]),
+      ]),
+      [
+        ['crm-app', ['Client', '2'], ['Deal', '1']],
+        ['metrics-app', ['Metric', '0']],
+      ],
     )
-    const items = [...document.querySelectorAll('#nn-tab-metamodel .nn-schema-concept')].map(
-      (li) => li.textContent,
-    )
-    assert.deepEqual(items, [
-      'Client — 2 elements. Fields: sector (string), owner (string), segment (select).',
-      'Deal — 1 element. Fields: amount (number), client (reference). Points to Client (client). Matrix with Metric (Coverage).',
-      'Metric — 0 elements. Fields: value (number).',
-    ])
   })
 
-  it('opens Knowledge filtered by the concept a name links to', () => {
+  it('shows the fields, matrices and relations of the selected concept', () => {
     const { document } = boot()
-    document.querySelector('#nn-tab-metamodel .nn-schema-concept a[data-concept="Deal"]').click()
+    assert.equal(concept(document, 'Client').getAttribute('aria-pressed'), 'true')
+    assert.match(detail(document).textContent, /Fields \(3\)/)
+    concept(document, 'Deal').click()
+    assert.equal(concept(document, 'Deal').getAttribute('aria-pressed'), 'true')
+    assert.equal(concept(document, 'Client').getAttribute('aria-pressed'), 'false')
+    const text = detail(document).textContent
+    assert.match(text, /amount.*number.*client.*reference/)
+    assert.match(text, /Matrices \(1\)Coverage/)
+    assert.match(text, /Relations \(1\)→ client/)
+  })
+
+  it('opens Knowledge filtered by the selected concept', () => {
+    const { document } = boot()
+    concept(document, 'Deal').click()
+    const show = detail(document).querySelector('.nn-schema-show')
+    assert.equal(show.textContent, 'Show 1 element')
+    show.click()
     assert.equal(document.getElementById('nn-search').value, 'concept:Deal')
   })
 
@@ -140,12 +161,18 @@ describe('Schema tab', () => {
     }
   })
 
-  it('opens Knowledge filtered by the concept whose box is clicked', () => {
+  it('selects the concept whose box is clicked, staying on Schema', () => {
     const { document } = boot()
     document
       .querySelector('#nn-tab-metamodel [data-node-id="Deal"]')
       .dispatchEvent(new document.defaultView.Event('click'))
-    assert.equal(document.getElementById('nn-search').value, 'concept:Deal')
+    assert.equal(concept(document, 'Deal').getAttribute('aria-pressed'), 'true')
+    assert.ok(
+      document
+        .querySelector('#nn-tab-metamodel [data-node-id="Deal"]')
+        .classList.contains('is-selected'),
+    )
+    assert.equal(document.getElementById('nn-search').value, '')
   })
 
   it('sizes the chart to its layout so boxes keep their real size', () => {

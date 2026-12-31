@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
+import { openModelSheets } from './helpers/console-slots.mjs'
 import { createRequire } from 'node:module'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -225,6 +226,7 @@ describe('Console Self-Saving Quine & AI Prompt Export Contract', () => {
 
     it('writes no _concept* runtime keys into the saved model elements (#718)', async () => {
       const state = bootDoc(document).state
+      openModelSheets(document)
       assert.ok(
         state.elements.some((e) => Object.keys(e).some((k) => k.startsWith('_concept'))),
         'the live state is decorated, so the save has something to strip',

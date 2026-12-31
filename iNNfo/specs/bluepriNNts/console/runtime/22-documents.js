@@ -21,30 +21,6 @@
 
   function renderCitationDialog(doc, fieldName, entries, subject) {
     if (!doc || !Array.isArray(entries)) return
-    var dialog = doc.getElementById('nn-citation-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-citation-dialog'
-      dialog.setAttribute('aria-label', 'Citation details')
-      var host = doc.body
-      if (host) host.appendChild(dialog)
-    }
-    if (typeof dialog.showModal !== 'function') return
-    dialog.innerHTML = ''
-
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, 'Citations: ' + String(fieldName || ''))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
-
     var body = el('div', 'nn-ref-body')
     entries.forEach(function (entry) {
       if (!entry || !body) return
@@ -127,7 +103,7 @@
           copy.setAttribute('type', 'button')
           copy.setAttribute('title', 'Copy a prompt that asks the agent to read this source')
           copy.addEventListener('click', function () {
-            copyTextToClipboard(doc, citationPrompt(entry, subject)).then(function () {
+            UI.copyText(citationPrompt(entry, subject), doc).then(function () {
               copy.textContent = 'Copied'
             })
           })
@@ -136,131 +112,9 @@
       }
     })
 
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    dialog.showModal()
-  }
-
-  // Generic readable-document renderer for a chain of elements (concept-agnostic).
-  // `chain` is an array of tree nodes (from buildTree/chainOf) with .el/.fields.
-  // The first element is treated as the root; the rest are rendered as steps.
-  function renderDocument(doc, chain, opts) {
-    if (!doc || !chain) return
-    var host = doc.getElementById('nn-doc')
-    if (!host) return
-    var append = opts && opts.append
-    if (!append) host.innerHTML = ''
-    var colorOf = opts && opts.colorOf ? opts.colorOf : null
-    var iconOf = opts && opts.iconOf ? opts.iconOf : null
-    chain.forEach(function (step, i) {
-      var isRoot = i === 0
-      var block = el(isRoot ? 'article' : 'section', isRoot ? 'doc-root' : 'doc-step')
-      if (!block) return
-      var h = el(isRoot ? 'h2' : 'h3', null, null)
-      var col = colorOf ? colorOf(step.el.concept, step.el) : null
-      var iconName = step.fields && step.fields.step_type ? step.fields.step_type : null
-      var svg = iconOf ? iconOf(iconName) : ''
-      if (col) h.style.color = col
-      var iconSpan = el('span', 'doc-icon', null)
-      if (iconSpan) iconSpan.innerHTML = svg || (isRoot ? '◆' : '·')
-      h.appendChild(iconSpan)
-      var docModel = (opts && opts.modelId) || step.el.modelId || ''
-      if (UI && typeof UI.Ku === 'function') {
-        var docUnit = UI.Ku(
-          'element',
-          {
-            model: docModel,
-            id: step.el.slug || step.el.id,
-            label: String(step.el.name || (isRoot ? 'Root' : 'Step')),
-          },
-          { doc: doc },
-        )
-        h.appendChild(docUnit)
-      } else {
-        h.appendChild(doc.createTextNode(' ' + String(step.el.name || (isRoot ? 'Root' : 'Step'))))
-      }
-      block.appendChild(h)
-      if (step.el.description) {
-        var p = el('p', 'desc', step.el.description)
-        if (p) block.appendChild(p)
-      }
-      if (!isRoot && isObject(step.fields)) {
-        var dl = el('dl', 'doc-fields', null)
-        Object.keys(step.fields).forEach(function (k) {
-          if (k === 'parent' || k === 'next') return
-          var dt = el('dt', null, null)
-          var dd = el('dd', null, null)
-          if (UI && typeof UI.Ku === 'function') {
-            dt.appendChild(
-              UI.Ku(
-                'field',
-                { family: docModel, model: docModel, concept: step.el.concept, name: k, label: k },
-                { doc: doc },
-              ),
-            )
-            dd.appendChild(
-              UI.Ku(
-                'value',
-                {
-                  model: docModel,
-                  element: step.el.slug || step.el.id,
-                  field: k,
-                  label: String(step.fields[k]),
-                },
-                { doc: doc },
-              ),
-            )
-          } else {
-            dt.textContent = k
-            dd.textContent = String(step.fields[k])
-          }
-          dl.appendChild(dt)
-          dl.appendChild(dd)
-        })
-        if (dl && dl.children.length) block.appendChild(dl)
-      }
-      host.appendChild(block)
-    })
-  }
-
-  // Renders the generic document view: builds the tree from all elements,
-  // picks roots that have children (procedures/trees), and renders each chain.
-  function renderDocumentView(doc, elements, concepts, modelId) {
-    var host = doc.getElementById('nn-doc')
-    if (!host) return
-    var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
-    var conceptColorByName = {}
-    ;(Array.isArray(concepts) ? concepts : []).forEach(function (c) {
-      if (c && c.name) conceptColorByName[c.name] = c.color
-    })
-    function colorOf(conceptName) {
-      var colorName = conceptColorByName[conceptName]
-      if (colorName && visuals && typeof visuals.getHexColor === 'function') {
-        return visuals.getHexColor(colorName)
-      }
-      return '#171717'
-    }
-    function iconOf(iconName) {
-      if (iconName && visuals && typeof visuals.iconSvg === 'function') {
-        return visuals.iconSvg(iconName, 14)
-      }
-      return ''
-    }
-    var tree = buildTree(elements)
-    var roots = tree.roots.filter(function (r) {
-      return r.children && r.children.length > 0
-    })
-    if (!roots.length) {
-      host.innerHTML = ''
-      return
-    }
-    roots.forEach(function (root) {
-      renderDocument(doc, chainOf(root), {
-        colorOf: colorOf,
-        iconOf: iconOf,
-        append: true,
-        modelId: modelId || (elements[0] && elements[0].modelId) || '',
-      })
+    openDialog(doc, 'nn-citation-dialog', {
+      title: 'Citations: ' + String(fieldName || ''),
+      body: [body],
     })
   }
 
@@ -276,53 +130,15 @@
     var root = active.createElement('div')
     root.setAttribute('data-nn-feedback-root', '')
 
-    // The modal shell and its list are styled by nn-ui.css (the stylesheet of
-    // record) and by the shared dialog classes in the kit: no per-render <style>
-    // and no second visual language to keep in sync.
-
-    // Banner
-    var banner = active.createElement('header')
-    banner.id = 'nn-feedback-banner'
-    banner.setAttribute('aria-label', 'Console review banner')
-
-    var title = active.createElement('strong')
-    title.textContent = state ? state.modelTitle : 'iNNfo Console'
-    banner.appendChild(title)
-
-    var version = active.createElement('span')
-    version.className = 'nn-banner-version'
-    version.textContent = ' ' + (state ? state.modelVersion : '')
-    banner.appendChild(version)
-
-    var draftsBadge = active.createElement('span')
-    draftsBadge.className = 'nn-banner-drafts'
-    draftsBadge.setAttribute('data-nn', 'draft-count')
-    draftsBadge.textContent = ' unsent: 0'
-    banner.appendChild(draftsBadge)
-
-    root.appendChild(banner)
-
-    // Modal: shared dialog chrome (head/body/actions) + one change sheet per
-    // unsent draft inside it. The root keeps its OWN class, never .nn-edit-modal:
-    // that class identifies the element edit dialog, and the export dialog is in
-    // the DOM from boot, so sharing it would hijack every global
+    // The dialog's inner list is styled by nn-ui.css. The root keeps its OWN class, never
+    // .nn-edit-modal: that class identifies the element edit dialog, and the export dialog
+    // is in the DOM from boot, so sharing it would hijack every global
     // querySelector('.nn-edit-modal').
-    var modal = active.createElement('dialog')
-    modal.id = 'nn-feedback-modal'
-    modal.className = 'nn-export-modal'
-    modal.setAttribute('aria-label', 'Changes')
-    modal.innerHTML =
-      '<header class="nn-export-head">' +
-      '<h2>Copy changes</h2>' +
+    var holder = active.createElement('div')
+    holder.innerHTML =
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
-      '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
-      '</header>' +
-      '<div class="nn-export-tabs" role="tablist" aria-label="Copy and review">' +
-      '<button class="nn-export-tab" id="nn-export-tab-send" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="send" aria-controls="nn-export-panel-send">Copy</button>' +
-      '<button class="nn-export-tab" id="nn-export-tab-review" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="review" aria-controls="nn-export-panel-review">Review what you copy</button>' +
-      '</div>' +
       '<div class="nn-export-body">' +
-      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
+      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" data-nn="export-panel">' +
       '<p class="nn-export-flow" data-nn="export-flow"><span data-nn="handoff-context"></span>' + UI.COPY.exportFlow + '</p>' +
       '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
       '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
@@ -336,7 +152,7 @@
       '</div>' +
       '</details>' +
       '</section>' +
-      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" aria-labelledby="nn-export-tab-review" data-nn="export-panel">' +
+      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" data-nn="export-panel">' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -350,15 +166,54 @@
       '</details>' +
       '</section>' +
       '</div>' +
-      '<footer class="nn-export-actions">' +
       '<button class="nn-export-btn nn-export-inspect-btn" data-nn="inspect-drafts" type="button" style="display: none;">Review changes</button>' +
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
       '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Copy the pending changes and save this console file to attach to your AI agent">' +
       '<span data-nn="send-label">Copy changes</span>' +
-      '</button>' +
-      '</footer>'
+      '</button>'
+    var badge = holder.firstChild
+    var body = badge.nextSibling
+    var footer = []
+    while (body.nextSibling) footer.push(holder.removeChild(body.nextSibling))
+    var exportTabs = UI.Tabs(
+      {
+        ariaLabel: 'Copy and review',
+        items: [
+          ['send', 'Copy'],
+          ['review', 'Review what you copy'],
+        ].map(function (pair) {
+          return {
+            id: pair[0],
+            label: pair[1],
+            attrs: {
+              id: 'nn-export-tab-' + pair[0],
+              'data-nn': 'export-tab',
+              'data-nn-tab-value': pair[0],
+              'aria-controls': 'nn-export-panel-' + pair[0],
+            },
+          }
+        }),
+        onSelect: function (value) {
+          selectExportTab(modal, value)
+        },
+      },
+      { doc: active },
+    )
+    var modal = UI.Dialog(
+      {
+        title: 'Copy changes',
+        head: [badge],
+        body: [exportTabs, body],
+        footer: footer,
+        className: 'nn-export-modal',
+        keep: true,
+      },
+      { doc: active },
+    )
+    modal.id = 'nn-feedback-modal'
+    modal.querySelector('.nn-dialog-close').setAttribute('data-nn', 'close')
 
     var reviewerSlot = modal.querySelector('[data-nn="reviewer-slot"]')
     var reviewerChip = buildReviewerChip(active)
@@ -372,15 +227,7 @@
     var inspectDraftsBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectDraftsBtn) {
       inspectDraftsBtn.addEventListener('click', function () {
-        if (typeof modal.close === 'function') {
-          try {
-            modal.close()
-          } catch {
-            modal.removeAttribute('open')
-          }
-        } else {
-          modal.removeAttribute('open')
-        }
+        modal.dismiss()
         var currentState = active.__nnConsoleState || state
         if (currentState && currentState.tabs && typeof currentState.tabs.select === 'function') {
           currentState.tabs.select('navigator', true)
@@ -390,7 +237,7 @@
         if (currentState && typeof currentState.applyFilterQuery === 'function') {
           currentState.applyFilterQuery('is:draft')
         } else if (active.location) {
-          active.location.hash = '#explorer&q=is%3Adraft'
+          active.location.hash = '#navigator&q=is%3Adraft'
         }
       })
     }

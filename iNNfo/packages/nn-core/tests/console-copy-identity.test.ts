@@ -4,7 +4,7 @@
 // exported it (root, worktree kind, branch, HEAD, uncommitted count). The runtime shows it in
 // the header and the info popover, warns when the file is open outside that root, adds it to
 // the AI prompt, and keys its draft store by it so two copies never share drafts.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -118,12 +118,15 @@ describe('opened elsewhere', () => {
 })
 
 describe('header, popover and warning', () => {
-  it('shows the badge, the popover rows and no warning inside the root', () => {
+  it('shows the badge, the About rows and no warning inside the root', () => {
     const doc = docWith(JSON.stringify(origin))
     runtime.renderNavbarIdentity(doc, { title: 'Domain', models: [{ title: 'A' }] })
     const badge = doc.querySelector('.nn-copy-badge')!
     expect(badge.textContent).toBe('linked · LC_programas-session · session/x@abc1234 +3')
-    const pop = doc.querySelector('.nn-navbar-info-popover')!.textContent!
+    vi.stubGlobal('document', doc)
+    ;(doc.querySelector('.nn-navbar-info-btn') as HTMLButtonElement).click()
+    const pop = doc.querySelector('.nn-about-dialog')!.textContent!
+    vi.unstubAllGlobals()
     for (const piece of ['C:/work/LC_programas-session', 'linked', 'session/x', 'abc1234', '3']) {
       expect(pop).toContain(piece)
     }

@@ -1,7 +1,7 @@
 /**
  * scripts/console-export-versions.mjs, part of `export-console.mjs`.
  *
- * Versions tab data: the bluepriNNt version rows and the installation record.
+ * About dialog version data: the bluepriNNt version rows and the installation record.
  * Ships flat beside the CLI entry, so it imports only its siblings and Node.
  */
 
@@ -90,7 +90,7 @@ export function blueprintVersionRows(uses, consoleDir, root) {
 
 /**
  * The bluepriNNt the domaiNN's changesets follow (normally `changes`), read from each
- * changeset's own frontmatter, so the Versions tab lists it like a model's bluepriNNt.
+ * changeset's own frontmatter, so the About dialog lists it like a model's bluepriNNt.
  */
 export function changesetBlueprintUses(root, changesets) {
   const uses = []

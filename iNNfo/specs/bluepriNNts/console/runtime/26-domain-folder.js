@@ -395,10 +395,9 @@
     var target = active.getElementById('nn-navbar-actions')
     if (!target) {
       // The artifact shell always carries a navbar; a shell without one still gets the
-      // actions, in the banner the export surface already owns.
+      // actions.
       var host =
         (active.querySelector && active.querySelector('.nn-navbar')) ||
-        active.getElementById('nn-feedback-banner') ||
         active.body
       if (host) {
         target = active.createElement('div')
@@ -413,59 +412,18 @@
       target.removeChild(newElementButton)
     target.innerHTML = ''
     var summary = pendingSummaryOf(state)
-    var blocking = pendingBlockingProblem(state)
-    var actionsEl = UI.TopBarActions(
-      {
-        draftsCount: summary.total,
-        sendLabel: summary.label,
-        menuItems: exportMenuItemsOf(summary, blocking, directSaveSupport(state, active.defaultView)),
-      },
-      {
-        doc: active,
-        beforeItems: function () {
-          return buildReviewerMenuField(active)
+    target.appendChild(buildIdentityMenu(active))
+    target.appendChild(
+      UI.TopBarActions(
+        { draftsCount: summary.total, sendLabel: summary.label },
+        {
+          doc: active,
+          onOpen: function () {
+            openExportModal(active, state, { startTab: 'send' })
+          },
         },
-        onSelect: function (key) {
-          if (key === 'save-to-changes') saveChangesToDomain(active, state)
-          else if (key === 'send') sendPending(active, state)
-          else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
-          else if (key === 'review') openExportModal(active, state)
-          else if (key === 'copy-changeset') copyPendingChangeset(active, state, { identifier: getReviewerName() })
-          else if (key === 'download-changeset')
-            downloadPendingChangeset(active, state, { identifier: getReviewerName() })
-        },
-        onOpenModal: function () {
-          return openExportModal(active, state, { startTab: 'send' })
-        },
-      },
+      ),
     )
-    var identity = buildNavbarIdentity(active)
-    if (identity) target.appendChild(identity)
-    if (actionsEl) {
-      // Save Changes and the domaiNN folder are ONE section: saving needs a folder, and the
-      // folder row only means something as the second half of the save. They are wrapped in
-      // a single `nn-actions-menu-section` so the menu reads them as one block instead of two
-      // sibling entries. The panel stays a sibling of the button (a button may not nest
-      // interactive controls), inside the wrapper the layout carries the grouping.
-      var menu = actionsEl.querySelector('.nn-navbar-actions-menu')
-      var saveItem = menu ? menu.querySelector('[data-nn-menu="save-to-changes"]') : null
-      var folderPanel = menu ? buildFolderPanel(active, state) : null
-      if (folderPanel) {
-        folderPanel.classList.add('nn-actions-menu-folder')
-        var section = active.createElement('div')
-        section.className = 'nn-actions-menu-section'
-        section.setAttribute('data-nn', 'save-section')
-        if (saveItem && saveItem.parentNode) {
-          saveItem.parentNode.insertBefore(section, saveItem)
-          section.appendChild(saveItem)
-          section.appendChild(folderPanel)
-        } else {
-          section.appendChild(folderPanel)
-          menu.insertBefore(section, menu.firstChild)
-        }
-      }
-      target.appendChild(actionsEl)
-    }
     var exportOptions = active.querySelector('#nn-feedback-modal .nn-export-more-actions')
     if (exportOptions) {
       var previousSection = exportOptions.querySelector('[data-nn="save-section"]')
@@ -485,13 +443,6 @@
         section.appendChild(saveItem)
         section.appendChild(folderPanel)
       }
-    }
-    // The one Changes entry keeps its id: it is the menu's read-only review link, not a
-    // second export control beside the action.
-    var reviewItem = target.querySelector('[data-nn-menu="review"]')
-    if (reviewItem) {
-      reviewItem.id = 'nn-feedback-open'
-      reviewItem.setAttribute('data-nn-bound', '1')
     }
     // Keep creation actions in the application header; moving this button into the
     // export dialog makes it look like part of the send/review workflow.

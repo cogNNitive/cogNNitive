@@ -155,7 +155,7 @@
         })[0]
       : null
     if (scopedView) {
-      // The search toolbar only serves the explorer, which a scoped console does not show.
+      // The search toolbar only serves the Navigator, which a scoped console does not show.
       // Removed, not hidden: its CSS would override [hidden].
       var scopedToolbar = active.querySelector('.nn-toolbar')
       if (scopedToolbar && scopedToolbar.parentNode)
@@ -244,8 +244,7 @@
         focusId = String(uiState.selectedElementId)
       }
     }
-    // Model Explorer view mode ('cards' | 'table') and the table sort state.
-    var explorerView = 'sheets'
+    // The table sort state.
     var initialHashState = parseViewHash(active.location ? active.location.hash : '')
     var sortState = { key: initialHashState.sort, dir: initialHashState.dir }
 
@@ -367,20 +366,13 @@
     function updateDraftSurfaces() {
       var currentDrafts = state.store.drafts()
       var n = currentDrafts.length
-      var bannerCount = active.querySelector('.nn-banner-drafts')
-      if (bannerCount) bannerCount.textContent = ' unsent: ' + n
-      var dockCount = active.querySelector('#nn-review-dock .nn-dock-drafts')
-      if (dockCount) dockCount.textContent = 'Unsent: ' + n
       var dialog = active.getElementById('nn-feedback-modal')
       if (dialog && dialog.hasAttribute('open')) updateExportPreview(active, state)
-      updateTabBadges(active, state)
       mountNavbarActions(active, state)
       applyUnsentSignal(active, n)
       setUnloadGuard(activeWindow, n > 0)
-      renderReviewTab(active, state, config, function () {
-        refresh(activeSearchQuery)
-      })
       renderSummaryView(active, model, schema, meta)
+      updateAlertBadge(active, meta, model)
     }
 
     // A listener may propose or remove drafts, which re-enters this function.
@@ -417,7 +409,7 @@
     }
 
     // keepTab: the caller already chose the tab (hash navigation), so a
-    // changed query must not switch to Explorer.
+    // changed query must not switch tabs.
     var pendingHashWrite = null
     cleanups.push(function () {
       if (pendingHashWrite !== null && active.defaultView) active.defaultView.clearTimeout(pendingHashWrite)
@@ -488,82 +480,7 @@
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '', filterMeta, filterCtx)
       }
-      if (scopedView === 'explorer' && elements.length) {
-        renderExplorerToolbar(active, explorerView, function (mode) {
-          if (mode === explorerView) return
-          explorerView = mode
-          refresh(activeSearchQuery)
-        })
-      }
-      var incomingById = incomingRelationsMap(elements)
-      if (scopedView === 'explorer' && explorerView === 'table') {
-        mountElementTable(
-          active,
-          filteredElements,
-          currentDrafts,
-          concepts,
-          sortState,
-          schema,
-          function (key) {
-            if (sortState.key === key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc'
-            else {
-              sortState.key = key
-              sortState.dir = 'asc'
-            }
-            refresh(activeSearchQuery)
-          },
-          (meta && (meta.modelId || meta.model)) || '',
-        )
-      } else if (scopedView === 'explorer' && explorerView === 'badges') {
-        mountElementBadges(
-          active,
-          filteredElements,
-          currentDrafts,
-          concepts,
-          refs,
-          (meta && (meta.modelId || meta.model)) || '',
-          sortState,
-        )
-      } else if (scopedView === 'explorer' && explorerView === 'cards') {
-        mountElementMiniCards(
-          active,
-          filteredElements,
-          currentDrafts,
-          concepts,
-          refs,
-          incomingById,
-          cardActions,
-          (meta && (meta.modelId || meta.model)) || '',
-          sortState,
-        )
-      } else if (scopedView === 'explorer') {
-        mountElementCards(
-          active,
-          filteredElements,
-          currentDrafts,
-          refs,
-          concepts,
-          schema,
-          incomingById,
-          focusId,
-          cardActions,
-          (meta && (meta.modelId || meta.model)) || '',
-          state.referenceIndex,
-          sortState,
-        )
-        focusId = null
-      }
       renderActiveFilterBar()
-      renderBanner(
-        active,
-        meta,
-        config.needs,
-        currentDrafts.length,
-        function () {
-          refresh(activeSearchQuery)
-        },
-        state,
-      )
       mountNavbarActions(active, state)
       applyUnsentSignal(active, currentDrafts.length)
       setUnloadGuard(activeWindow, currentDrafts.length > 0)
@@ -578,17 +495,7 @@
         )
       }
 
-      // Document overview tree remains hidden while filtering elements so filtered cards are immediately visible
-      var docHost = active.getElementById('nn-doc')
-      if (docHost) {
-        docHost.style.display = activeSearchQuery ? 'none' : ''
-      }
-
-      renderReviewTab(active, state, config, function () {
-        refresh(activeSearchQuery)
-      })
       renderSummaryView(active, model, schema, meta)
-      updateTabBadges(active, state)
 
       var hist =
         active.defaultView && active.defaultView.history
@@ -601,9 +508,7 @@
           pendingHashWrite = null
           var shownTab = tabs ? tabs.current() || tabs.hashTab() : ''
           var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
-          var isSortableTab =
-            shownTab === 'explorer' ||
-            Boolean(activeCfg && activeCfg.sortable !== false)
+          var isSortableTab = Boolean(activeCfg && activeCfg.sortable !== false)
           var sortUpdates = isSortableTab ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
           var nextHash = buildViewHash(shownTab, activeSearchQuery, active.location.hash, sortUpdates)
           if (activeSearchQuery || parseViewHash(active.location.hash).q || (isSortableTab && (sortState.key || parseViewHash(active.location.hash).sort))) {
@@ -623,14 +528,14 @@
         else writeHash()
       }
 
-      var content = active.getElementById('nn-content') || active.getElementById('content')
-      if (content) {
-        var Evt =
-          (active.defaultView && active.defaultView.CustomEvent) ||
-          (typeof CustomEvent !== 'undefined' ? CustomEvent : null)
-        if (Evt) {
-          active.dispatchEvent(new Evt('nn:rendered', { detail: { root: content } }))
-        }
+      // The filter bar was just rebuilt: review mode re-applies its change state and progress
+      // marks on this signal.
+      var RenderedEvent =
+        (active.defaultView && active.defaultView.CustomEvent) ||
+        (typeof CustomEvent !== 'undefined' ? CustomEvent : null)
+      if (RenderedEvent) {
+        var filterScope = active.getElementById('nn-filter-scope')
+        active.dispatchEvent(new RenderedEvent('nn:rendered', { detail: { root: filterScope } }))
       }
     }
 
@@ -639,6 +544,7 @@
     }
 
     var initialQuery = ''
+    redirectRemovedViewHash(active, meta)
     if (
       !scopedView &&
       typeof active.location !== 'undefined' &&
@@ -807,7 +713,7 @@
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
         copyText: function (text) {
-          return copyTextToClipboard(active, text)
+          return UI.copyText(text, active)
         },
         userOf: userNamed,
         renderAvatar: renderAvatar,
@@ -866,17 +772,21 @@
         var used = list.filter(function (el) {
           return el && String(el.concept || '') === String(desc.label || '')
         }).length
-        if (used) facts['Used by'] = used + (used === 1 ? ' element' : ' elements')
+        if (used) facts['Used by'] = plural(used, 'element')
       } else if (kind === 'field') {
         var withField = list.filter(function (el) {
           return el && el.fields && el.fields[desc.label] != null
         }).length
-        if (withField) facts['Used by'] = withField + (withField === 1 ? ' element' : ' elements')
+        if (withField) facts['Used by'] = plural(withField, 'element')
       } else if (kind === 'document') {
-        facts['Elements'] = String(list.length)
+        facts['Elements'] = String(
+          list.filter(function (el) {
+            return el && String(el.modelId || (meta && meta.modelId) || '') === desc.address
+          }).length,
+        )
       } else if (kind === 'domain') {
-        var models = meta && Array.isArray(meta.models) ? meta.models.length : 0
-        if (models > 1) facts['Models'] = String(models)
+        var documents = summaryModels(meta).length
+        if (documents > 1) facts['Documents'] = String(documents)
       } else if (kind === 'matrix') {
         var defs = schema && Array.isArray(schema.matrices) ? schema.matrices : []
         var mdef = defs.filter(function (m) {
@@ -889,6 +799,38 @@
         }
       }
       return facts
+    }
+
+    // The changes the payload records against a unit, as changesets ChangeHistory reads;
+    // null for a unit kind the ledger cannot address (a matrix, a source).
+    function unitChanges(desc) {
+      var label = String(desc.label || '')
+      var ledger = model && Array.isArray(model.changes) ? model.changes : []
+      if (desc.kind === 'domain') return ledger
+      if (desc.kind === 'document') {
+        return ledger.map(function (cs) {
+          return Object.assign({}, cs, {
+            changes: ((cs && cs.changes) || []).filter(function (c) {
+              return modelKey(String((c && c.target) || '').split('@')[0]) === modelKey(desc.address)
+            }),
+          })
+        })
+      }
+      if (desc.kind !== 'concept' && desc.kind !== 'section' && desc.kind !== 'field') return null
+      // A field address ends in `@concept:<slug>&<field>`; its label is the field name.
+      var conceptSlug = String(desc.address || '').split('@concept:')[1]
+      if (desc.kind === 'field') conceptSlug = String(conceptSlug || '').split('&')[0]
+      var entries = []
+      ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+        if (!e || !Array.isArray(e.history)) return
+        var wanted = conceptSlug || slugify(label)
+        if (slugify(e.concept) !== wanted) return
+        e.history.forEach(function (entry) {
+          var field = String((entry && (entry.field || String(entry.target || '').split('&')[1])) || '')
+          if (desc.kind !== 'field' || field === label) entries.push(entry)
+        })
+      })
+      return [{ changes: entries }]
     }
 
     // Ku actions are delegated once per document, never per component.
@@ -914,13 +856,15 @@
               ),
             })
             var panel = UI.KuInfoPanel(withFacts, {
+              changes: unitChanges(withFacts) || undefined,
+              historyOmitted: !!(meta && meta.changesOmitted),
+              userOf: userNamed,
+              renderAvatar: renderAvatar,
               onReveal: function () {
                 revealUnit(descriptor)
               },
             })
-            if (active.body) active.body.appendChild(panel)
-            if (panel && typeof panel.showModal === 'function') panel.showModal()
-            else if (panel) panel.setAttribute('open', 'true')
+            panel.present()
           }
         },
       })
@@ -929,29 +873,6 @@
     // The first view mounts here, after the initial search had its say.
     if (tabs) tabs.activateInitial()
 
-    if (hasNeed(config, 'document-view')) {
-      var hasProcTab = !!(
-        tabs &&
-        Array.isArray(tabs.tabs) &&
-        tabs.tabs.some(function (t) {
-          return t && t.id === 'procedure'
-        })
-      )
-      var docElements = hasProcTab
-        ? Array.isArray(elements)
-          ? elements.filter(function (e) {
-              return !e || e.concept !== 'Work'
-            })
-          : []
-        : elements
-      renderDocumentView(
-        active,
-        docElements,
-        concepts,
-        (meta && (meta.modelId || meta.model)) || '',
-      )
-    }
-    renderMatrices(active, matrices, concepts, (meta && (meta.modelId || meta.model)) || '')
     // Files lives in Navigator; only a standalone Files console keeps its own panel.
     if (consoleScopeOf(meta) === 'files') {
       renderFilesTab(active, model && model.files, {
@@ -964,35 +885,11 @@
     }
     renderMetamodelView(active, schema, matrices, elements)
     renderSummaryView(active, model, schema, meta)
-    renderUsersView(active, meta, model, elements, {
-      drafts: state.store.drafts(),
-      refs: refs,
-      concepts: concepts,
-      schema: schema,
-      incomingById: incomingRelationsMap(elements),
-      actions: cardActions,
-      referenceIndex: referenceIndex,
-      sortState: sortState,
-    })
-    renderVersionsView(active, meta)
-    renderMapView(active, model, schema, meta)
-
     var searchBox = active.getElementById('nn-search')
     if (searchBox) {
       listen(searchBox, 'input', function (event) {
         refresh(event.target && event.target.value ? event.target.value : '', false, true)
       })
-    }
-
-    if (hasNeed(config, 'feedback-export')) {
-      var exportBtn =
-        active.getElementById('nn-feedback-open') || active.getElementById('nn-export-open')
-      if (exportBtn && !exportBtn.getAttribute('data-nn-bound')) {
-        exportBtn.setAttribute('data-nn-bound', '1')
-        exportBtn.addEventListener('click', function () {
-          openExportModal(active, state)
-        })
-      }
     }
 
     // "Reveal in context": navigate via the unit's canonical address in Navigator.
@@ -1011,6 +908,7 @@
     }
 
     function onHash() {
+      redirectRemovedViewHash(active, meta)
       if (active.defaultView) active.defaultView.dispatchEvent(new active.defaultView.Event('nn:hashchange'))
       var raw = String(active.location ? active.location.hash || '' : '').replace(/^#/, '')
       var parsed = parseViewHash(active.location ? active.location.hash : '')
@@ -1138,7 +1036,6 @@
     buildRefsByName: buildRefsByName,
     renderRefDialog: renderRefDialog,
     renderCitationDialog: renderCitationDialog,
-    renderBanner: renderBanner,
     renderNavbarIdentity: renderNavbarIdentity,
     safeSourceHref: safeSourceHref,
     parseOriginSlot: parseOriginSlot,
@@ -1153,20 +1050,15 @@
     mountElementBadges: mountElementBadges,
     mountElementMiniCards: mountElementMiniCards,
     mountElementCards: mountElementCards,
-    renderExplorerToolbar: renderExplorerToolbar,
     sortElements: sortElements,
     sortTableElements: sortTableElements,
     renderMediaDialog: renderMediaDialog,
     renderFieldDetailDialog: renderFieldDetailDialog,
     renderMetamodelView: renderMetamodelView,
     incomingRelationsMap: incomingRelationsMap,
-    renderDocument: renderDocument,
-    renderDocumentView: renderDocumentView,
-    buildTree: buildTree,
     resolveParentId: resolveParentId,
     resolveAxisParent: resolveAxisParent,
     inferHierarchyAxes: inferHierarchyAxes,
-    chainOf: chainOf,
     compileChartSeries: compileChartSeries,
     monthAxis: monthAxis,
     renderChart: renderChart,
@@ -1179,11 +1071,11 @@
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
     elementSheetMount: elementSheetMount,
+    modelSheetMount: modelSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,
-    updateTabBadges: updateTabBadges,
-    renderReviewTab: renderReviewTab,
+    renderPendingList: renderPendingList,
     focusElementCard: focusElementCard,
     openInNavigator: openInNavigator,
     formatNavigatorHash: formatNavigatorHash,
@@ -1199,7 +1091,6 @@
     composePendingChangeset: composePendingChangeset,
     copyPendingChangeset: copyPendingChangeset,
     downloadPendingChangeset: downloadPendingChangeset,
-    copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,
     changeGroupsOf: changeGroupsOf,
@@ -1207,7 +1098,6 @@
     reloadFromDisk: reloadFromDisk,
     buildFolderPanel: buildFolderPanel,
     savedChangesTexts: savedChangesTexts,
-    exportMenuItemsOf: exportMenuItemsOf,
     // What the one Send action would carry right now: counts, label, and one line per
     // item. A host shell (and the run banner) reads it instead of re-deriving the split.
     pendingSummary: function () {

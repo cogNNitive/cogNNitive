@@ -4,35 +4,26 @@
     renderCitationDialog(doc, 'sources', [UI.citationOfEvidence(source, 'sources')])
   }
 
-  // Renders the pending changes as change sheets — one ElementCard per draft,
-  // collapsed except the newest — and refreshes the modal's counts.
-  // The reviewer identifier belongs where Save already is. Save composes a changeset, and
-  // a changeset without a real author is refused at the end of the click; the field that
-  // refusal asks for used to live only in the header and the Review dialog, so the menu
-  // could reject work with nowhere to sign it. The menu now carries the field, and the
-  // items that need it say so before they are pressed.
-  function reviewerIdentifierProblem() {
-    var name = getReviewerName()
-    return !name || name === DEFAULT_REVIEWER_NAME
-      ? 'Set your reviewer identifier above: a change must name who proposed it.'
-      : ''
-  }
-
-  // The identity a person sees top right (#1637): the chosen user's avatar beside a field
-  // that offers the domaiNN users and still takes free text. The header chip lives in
-  // #nn-feedback-banner, which the shell hides, so this is the visible one. Only a domaiNN
-  // that declares users gets it; every other console keeps the field inside the menu.
-  function buildNavbarIdentity(doc) {
-    if (!doc || !consoleUsers.length) return null
+  // The identity a person sees top right (#1637): a header menu that says who signs the
+  // changes and lets them say it, offering the domaiNN users when it declares any. The same
+  // stored name the Export dialog reads and the send prompt writes.
+  function buildIdentityMenu(doc) {
+    var menu = doc.createElement('details')
+    menu.className = 'nn-identity-menu'
+    menu.setAttribute('data-nn', 'identity-menu')
+    var summary = doc.createElement('summary')
+    summary.className = 'nn-navbar-action-btn nn-identity-summary'
     var box = doc.createElement('label')
     box.className = 'nn-navbar-identity'
     box.setAttribute('data-nn', 'navbar-identity')
-    box.setAttribute('title', 'Who is reviewing: pick a user of this domaiNN or type a name')
+    var caption = doc.createElement('span')
+    caption.textContent = 'Your name, signed on what you send'
     var input = offerUsers(doc.createElement('input'))
     input.type = 'text'
     input.className = 'nn-navbar-identity-input'
-    input.setAttribute('aria-label', 'Your user')
     input.placeholder = 'Who are you?'
+    box.appendChild(caption)
+    box.appendChild(input)
     function paint() {
       var name = getReviewerName()
       input.value = name === DEFAULT_REVIEWER_NAME ? '' : name
@@ -40,6 +31,12 @@
       if (old) old.remove()
       var user = input.value ? userNamed(input.value) : null
       if (user) box.insertBefore(renderAvatar(doc, user, 22), input)
+      summary.innerHTML = ''
+      if (user) summary.appendChild(renderAvatar(doc, user, 18))
+      else summary.innerHTML = UI.icon('user', 14)
+      var said = input.value ? 'Signed as ' + input.value : 'Your name'
+      summary.setAttribute('aria-label', said)
+      summary.setAttribute('title', said)
     }
     input.addEventListener('change', function () {
       setReviewerName(input.value)
@@ -47,48 +44,13 @@
       var st = doc.__nnConsoleState
       if (st && typeof st.refreshUi === 'function') st.refreshUi()
     })
-    box.appendChild(input)
-    paint()
-    return box
-  }
-
-  // The inline field the menu renders above Save: one place to sign, next to the item
-  // that needs the signature. It writes the same stored identifier the header chip and the
-  // Review dialog read, so the three never disagree.
-  function buildReviewerMenuField(doc) {
-    var active = doc || (typeof document !== 'undefined' ? document : null)
-    if (!active) return null
-    var field = active.createElement('div')
-    field.className = 'nn-actions-menu-reviewer'
-    field.setAttribute('data-nn', 'reviewer-menu-field')
-
-    var label = active.createElement('label')
-    label.className = 'nn-actions-menu-reviewer-label'
-    label.setAttribute('for', 'nn-menu-reviewer-name')
-    label.textContent = 'Reviewer'
-    var input = active.createElement('input')
-    input.id = 'nn-menu-reviewer-name'
-    input.className = 'nn-actions-menu-reviewer-input'
-    input.type = 'text'
-    input.setAttribute('data-nn', 'reviewer-menu-input')
-    offerUsers(input)
-    input.setAttribute('aria-label', 'Reviewer identifier')
-    input.placeholder = 'your name'
-    var current = getReviewerName()
-    input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
-    input.addEventListener('change', function () {
-      setReviewerName(input.value)
-      input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
-      // A full repaint re-mounts this field, so the only state to settle here is the one
-      // that repaint reads: the stored identifier. The dialog's own field follows it.
-      var modalInput = active.querySelector('#nn-feedback-modal [data-nn="identifier"]')
-      if (modalInput && input.value) modalInput.value = input.value
-      var st = active.__nnConsoleState
-      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    menu.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') menu.open = false
     })
-    field.appendChild(label)
-    field.appendChild(input)
-    return field
+    menu.appendChild(summary)
+    menu.appendChild(box)
+    paint()
+    return menu
   }
 
   function updateExportPreview(doc, state) {
@@ -108,12 +70,6 @@
     }
     var reviewTab = modal.querySelector('[data-nn-tab-value="review"]')
     if (reviewTab) reviewTab.textContent = 'Review what you copy · ' + drafts.length
-    var countLabel = modal.querySelector('[data-nn="draft-count"]')
-    if (countLabel) {
-      countLabel.textContent = drafts.length
-        ? drafts.length + ' of ' + drafts.length + ' selected'
-        : ''
-    }
     var instructions = modal.querySelector('[data-nn="instructions"]')
     if (instructions) {
       instructions.textContent =
@@ -124,10 +80,9 @@
 
     var preview = modal.querySelector('[data-nn="preview"]')
     if (preview)
-      renderReviewTab(
+      renderPendingList(
         doc,
         state,
-        null,
         function () {
           if (state && typeof state.refreshUi === 'function') state.refreshUi()
           updateExportPreview(doc, state)
@@ -156,6 +111,8 @@
       else sendBtn.textContent = summary.label
       sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
+    var discardBtn = modal.querySelector('[data-nn="discard-all"]')
+    if (discardBtn) discardBtn.style.display = drafts.length ? '' : 'none'
     var inspectBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectBtn) {
       var hasElementDrafts = drafts.some(function (d) {
@@ -203,18 +160,21 @@
     return input && input.value ? String(input.value) : ''
   }
 
-  function fallbackCopy(doc, textarea, text) {
-    try {
-      if (textarea) {
-        textarea.value = text
-        if (typeof textarea.select === 'function') textarea.select()
-      }
-      var ok = typeof doc.execCommand === 'function' ? doc.execCommand('copy') : false
-      if (ok) return 'Copied changeset to clipboard.'
-      return 'Select the changeset and press Ctrl+C to copy.'
-    } catch {
-      return 'Copy failed. Select the changeset and press Ctrl+C.'
+  /** Where the clipboard is unavailable: the changeset, selected in its box, for Ctrl+C. */
+  function selectForManualCopy(textarea, text) {
+    if (textarea) {
+      textarea.value = text
+      if (typeof textarea.select === 'function') textarea.select()
     }
+    return 'Select the changeset and press Ctrl+C to copy.'
+  }
+
+  /** Shows one tab of the hand-off dialog and its panel. */
+  function selectExportTab(modal, value) {
+    modal.querySelector('[role="tablist"]').select(value)
+    modal.querySelectorAll('[data-nn="export-panel"]').forEach(function (panel) {
+      panel.hidden = panel.id !== 'nn-export-panel-' + value
+    })
   }
 
   function openExportModal(doc, state, options) {
@@ -250,36 +210,7 @@
 
     updateExportPreview(doc, state)
 
-    function selectExportTab(value) {
-      var tabs = modal.querySelectorAll('[data-nn="export-tab"]')
-      var panels = modal.querySelectorAll('[data-nn="export-panel"]')
-      tabs.forEach(function (tab) {
-        var selected = tab.getAttribute('data-nn-tab-value') === value
-        tab.setAttribute('aria-selected', selected ? 'true' : 'false')
-        tab.tabIndex = selected ? 0 : -1
-      })
-      panels.forEach(function (panel) {
-        var selected = panel.id === 'nn-export-panel-' + value
-        panel.hidden = !selected
-      })
-    }
-    var exportTabs = modal.querySelectorAll('[data-nn="export-tab"]')
-    exportTabs.forEach(function (tab) {
-      if (tab.getAttribute('data-nn-bound')) return
-      tab.setAttribute('data-nn-bound', '1')
-      tab.addEventListener('click', function () {
-        selectExportTab(tab.getAttribute('data-nn-tab-value'))
-      })
-      tab.addEventListener('keydown', function (ev) {
-        if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return
-        ev.preventDefault()
-        var next = tab.getAttribute('data-nn-tab-value') === 'send' ? 'review' : 'send'
-        selectExportTab(next)
-        var nextTab = modal.querySelector('[data-nn-tab-value="' + next + '"]')
-        if (nextTab) nextTab.focus()
-      })
-    })
-    selectExportTab(opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
+    selectExportTab(modal, opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
     modal.querySelectorAll('[data-nn-export-option]').forEach(function (button) {
       if (button.getAttribute('data-nn-bound')) return
       button.setAttribute('data-nn-bound', '1')
@@ -294,41 +225,7 @@
       })
     })
 
-    function closeModal() {
-      if (typeof modal.close === 'function') {
-        try {
-          if (modal.open) modal.close()
-          else modal.removeAttribute('open')
-        } catch {
-          modal.removeAttribute('open')
-        }
-      } else modal.removeAttribute('open')
-    }
-
-    if (typeof modal.showModal === 'function') {
-      if (!modal.open) modal.showModal()
-    } else {
-      modal.setAttribute('open', 'open')
-    }
-
-    var closeBtn = modal.querySelector('[data-nn="close"]')
-    if (closeBtn && !closeBtn.getAttribute('data-nn-bound')) {
-      closeBtn.setAttribute('data-nn-bound', '1')
-      closeBtn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation()
-        closeModal()
-      })
-    }
-    if (!modal.getAttribute('data-nn-dismiss-bound')) {
-      modal.setAttribute('data-nn-dismiss-bound', '1')
-      modal.addEventListener('click', function (ev) {
-        if (ev && ev.target === modal) closeModal()
-      })
-      modal.addEventListener('cancel', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault()
-        closeModal()
-      })
-    }
+    modal.present()
 
     if (identifierInput && !identifierInput.getAttribute('data-nn-bound')) {
       identifierInput.setAttribute('data-nn-bound', '1')
@@ -350,12 +247,12 @@
         var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
         if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
           // The name field lives on the Copy tab: show it, or the press looks ignored.
-          selectExportTab('send')
+          selectExportTab(modal, 'send')
           showReviewerRequired(modal, identifierInput)
           return
         }
         if (named) setReviewerName(identifier)
-        closeModal()
+        modal.dismiss()
         // The dialog closes with the press, so the result is said where the person still is:
         // the console's own toast.
         Promise.resolve(

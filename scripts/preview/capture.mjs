@@ -316,11 +316,11 @@ async function activateView(page, capture) {
     if (body === 0) throw new Error('the console landed on a blank page')
     return
   }
-  const button = page.locator(`#nn-view-tabs .nn-view-tab[data-tab="${view.tab}"]`)
+  const button = page.locator(`#nn-view-tabs .nn-tab[data-tab="${view.tab}"]`)
   if ((await button.count()) === 0) {
     if (view.harness === 'PANEL') return
     const known = await page.evaluate(() =>
-      [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
+      [...document.querySelectorAll('#nn-view-tabs .nn-tab')].map(
         (b) => /** @type {HTMLElement} */ (b).dataset.tab,
       ),
     )
@@ -335,7 +335,7 @@ async function activateView(page, capture) {
     await page.waitForFunction(
       (tab) =>
         document
-          .querySelector(`#nn-view-tabs .nn-view-tab[data-tab="${tab}"]`)
+          .querySelector(`#nn-view-tabs .nn-tab[data-tab="${tab}"]`)
           ?.classList.contains('active') === true,
       view.tab,
       { timeout: 10000 },

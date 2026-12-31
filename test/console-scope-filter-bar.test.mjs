@@ -130,6 +130,11 @@ function buildDomainFixture() {
     },
   ]
 
+  const structural = new Set(models.filter((m) => m.structure).map((m) => m.id))
+  elements.forEach((el) => {
+    el.scope = structural.has(el.modelId) ? 'structure' : 'content'
+  })
+
   const schema = {
     concepts: [
       {
@@ -193,7 +198,7 @@ describe('ScopeFilterBar Row 1 — cascading Blueprints > Models > Concepts (no 
     const { dom, document } = bootConsole({
       model,
       schema,
-      url: 'http://localhost/#navigator&scope=content',
+      url: 'http://localhost/#navigator&q=scope:content',
     })
 
     const scopeRow = document.getElementById('nn-filter-scope')
@@ -212,10 +217,10 @@ describe('ScopeFilterBar Row 1 — cascading Blueprints > Models > Concepts (no 
       'no redundant Domain crumb in filter bar',
     )
 
-    // The Content scope excludes structural models (`runs/run-1`), so only 5 content elements belong to it
+    // The Content scope is an ordinary query filter: 5 of the 6 units are content (the run is structure).
     const countEl = scopeRow.querySelector('[data-nn-filter-count]')
     assert.ok(countEl, 'X / Y result count badge present')
-    assert.match(countEl.textContent, /5\s*\/\s*5/)
+    assert.match(countEl.textContent, /5\s*\/\s*6/)
 
     // Structure/Knowledge facet leak fixed: `runs` must NOT appear in Knowledge's Blueprints or Models dropdown
     assert.ok(
@@ -627,7 +632,7 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
     const { dom, document } = bootConsole({ model, schema, registry })
 
     // Switch to custom-board
-    click(document.querySelector('.nn-view-tab[data-tab="custom-board"]'))
+    click(document.querySelector('.nn-tab[data-tab="custom-board"]'))
     assert.ok(
       document.querySelector('#nn-filter-facets [data-promoted-field="status"]'),
       'promoted field rendered as direct facet dropdown',
@@ -643,7 +648,7 @@ describe('ctx.filter.configure & Navigator unified shell bar migration', () => {
     )
 
     // Switch to legacy-view: receives Knowledge universe (5) with additive 3rd arg meta
-    click(document.querySelector('.nn-view-tab[data-tab="legacy-view"]'))
+    click(document.querySelector('.nn-tab[data-tab="legacy-view"]'))
     const search = document.getElementById('nn-search')
     search.value = 'tags:cloud'
     search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
@@ -787,8 +792,8 @@ describe('Navigator model sheet lists only the concepts the filter keeps', () =>
     })
 
     const panel = document.getElementById('nn-tab-navigator')
-    const conceptRows = [...panel.querySelectorAll('.nn-explorer-component-pill')].map((n) =>
-      n.textContent.replace(/\s*\(\d+\)$/, '').trim(),
+    const conceptRows = [...panel.querySelectorAll('[data-explorer-concept]')].map((n) =>
+      n.getAttribute('data-explorer-concept'),
     )
     assert.deepEqual(
       conceptRows.sort(),

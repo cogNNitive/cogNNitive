@@ -70,7 +70,7 @@ describe('console review info action + change pip', () => {
   it('shows an info action on a unit badge, with no toggle and decoration always on', () => {
     boot(false)
     const badge = env.document.querySelector(
-      '.nn-card-head [data-ku-kind="element"]',
+      '[data-element-id="threat-slimer"] .nn-card-head [data-ku-kind="element"]',
     ) as HTMLElement
     expect(badge).not.toBeNull()
     const actions = badge.parentElement!.querySelector('.nn-ku-actions')
@@ -90,7 +90,7 @@ describe('console review info action + change pip', () => {
     )
     c.refresh()
     const badge = env.document.querySelector(
-      '.nn-card-head [data-ku-kind="element"]',
+      '[data-element-id="threat-slimer"] .nn-card-head [data-ku-kind="element"]',
     ) as HTMLElement
     expect(badge.getAttribute('data-ku-changes')).toBe('1')
     expect(

@@ -69,30 +69,15 @@
 
   function renderMediaDialog(doc, items, start) {
     if (!doc || !Array.isArray(items) || !items.length) return
-    var dialog = doc.getElementById('nn-media-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-media-dialog'
-      dialog.setAttribute('aria-label', 'Media preview')
-      if (doc.body) doc.body.appendChild(dialog)
-    }
     var index = typeof start === 'number' && start >= 0 && start < items.length ? start : 0
 
+    var view = el('div')
+    var dialog
     function render() {
-      dialog.innerHTML = ''
+      view.innerHTML = ''
       var item = items[index] || { name: '', value: '' }
-      var head = el('div', 'nn-ref-head')
-      var h = el('h2', null, item.name || 'Media')
-      var close = el('button', 'nn-ref-close', '×')
-      if (close) {
-        close.setAttribute('type', 'button')
-        close.setAttribute('aria-label', 'Close')
-        close.addEventListener('click', function () {
-          if (typeof dialog.close === 'function') dialog.close()
-        })
-      }
-      if (head && h) head.appendChild(h)
-      if (head && close) head.appendChild(close)
+      var title = dialog && dialog.querySelector('.nn-dialog-title')
+      if (title) title.textContent = item.name || 'Media'
 
       var body = el('div', 'nn-media-body')
       var img = doc.createElement('img')
@@ -148,30 +133,24 @@
       if (bar) bar.appendChild(dl)
       if (body) body.appendChild(bar)
 
-      dialog.appendChild(head)
-      dialog.appendChild(body)
+      view.appendChild(body)
     }
 
-    if (!dialog.__innfoMediaKeys) {
-      dialog.__innfoMediaKeys = true
-      dialog.addEventListener('keydown', function (e) {
-        if (!e) return
-        if (e.key === 'ArrowLeft' && index > 0) {
-          index -= 1
-          render()
-        } else if (e.key === 'ArrowRight' && index < items.length - 1) {
-          index += 1
-          render()
-        }
-      })
-    }
     render()
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    } catch {
-      dialog.setAttribute('open', 'open')
-    }
+    dialog = openDialog(doc, 'nn-media-dialog', {
+      title: (items[index] && items[index].name) || 'Media',
+      className: 'nn-dialog-wide',
+      body: [view],
+    })
+    dialog.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft' && index > 0) {
+        index -= 1
+        render()
+      } else if (e.key === 'ArrowRight' && index < items.length - 1) {
+        index += 1
+        render()
+      }
+    })
   }
 
   // Read-only field-detail dialog, opened by double-clicking a table cell
@@ -179,26 +158,6 @@
   // type-aware FieldValue renderer.
   function renderFieldDetailDialog(doc, field) {
     if (!doc || !field) return
-    var dialog = doc.getElementById('nn-field-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-field-dialog'
-      dialog.setAttribute('aria-label', 'Field detail')
-      if (doc.body) doc.body.appendChild(dialog)
-    }
-    dialog.innerHTML = ''
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, String(field.name || 'Field'))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
     var body = el('div', 'nn-field-detail-body')
     if (field.elementName)
       body.appendChild(el('p', 'nn-field-detail-meta', String(field.elementName)))
@@ -225,14 +184,11 @@
       var textVal = displayCellText(field.value)
       body.appendChild(el('pre', 'nn-field-detail-value', textVal !== '' ? textVal : '(empty)'))
     }
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    } catch {
-      dialog.setAttribute('open', 'open')
-    }
+    openDialog(doc, 'nn-field-dialog', {
+      title: String(field.name || 'Field'),
+      className: 'nn-dialog-wide',
+      body: [body],
+    })
   }
 
   // Lightweight metamodel map: concepts as circular nodes, matrices as edges.
@@ -244,7 +200,10 @@
         .map(function (c) {
           return typeof c === 'string' ? c : c && c.name
         })
-        .filter(Boolean)
+        .filter(function (name, i, all) {
+          // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat.
+          return name && all.indexOf(name) === i
+        })
     }
     var seen = {}
     var out = []

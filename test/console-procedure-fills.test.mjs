@@ -343,8 +343,7 @@ describe('procedure run sheet: fills editors and decision outcomes', () => {
     }
     dom.window.nnConsole.getReviewerName = () => 'Ana'
     click(copy)
-    await Promise.resolve()
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     assert.match(dialog.querySelector('[data-proc-send-status]').textContent, /Copied/i)
     assert.ok(copied, 'the changeset (or the prompt) reached the clipboard')
   })

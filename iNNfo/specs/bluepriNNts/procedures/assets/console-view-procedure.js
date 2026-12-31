@@ -1,15 +1,13 @@
 /*
  * procedures/assets/console-view-procedure.js -- the Procedures console view.
  *
- * Top-level operational index with three horizontal tabs:
- *   1. Definition (N) -- searchable call tree of procedure definitions, including
- *                        nested called procedures and a linked blueprint procedure list.
- *   2. Runs (M)       -- generic element table of all runs; a click on the name pill
- *                        navigates into the console Navigator on that Procedure Run's
- *                        custom sheet.
- *   3. Pending (K)    -- always visible (visually inactive when 0); lists only runs
- *                        waiting on a human turn ("Your turn") and jumps directly to the
- *                        execution at the exact step awaiting action.
+ * Top-level operational index with three tabs:
+ *   1. Definitions (N) -- every procedure, the model's and the blueprint's, shown as a
+ *                        Table (nested by call), a Tree of calls or a Graph. One shell
+ *                        filter narrows all three the same way.
+ *   2. Runs (M)        -- table of all runs; the name opens that Procedure Run's sheet.
+ *   3. Pending (K)     -- always visible (inactive when 0); lists only runs waiting on a
+ *                        human turn and jumps to the step awaiting action.
  */
 registerView({
   title: 'Procedure',
@@ -156,6 +154,7 @@ registerView({
       var code = runStatusCode(run)
       var labels = {
         open: 'Open',
+        waiting: 'Waiting',
         completed: 'Completed',
         failed: 'Failed',
         cancelled: 'Cancelled',
@@ -167,7 +166,7 @@ registerView({
       return labels[code] || code
     }
 
-    // View state: opens on Definition by default.
+    // View state: opens on the Definitions table.
     // Inline fallback state is only used in headless environments where the console Navigator tab is absent.
     var filterApi =
       ctx.filter && typeof ctx.filter.configure === 'function' ? ctx.filter : null
@@ -179,8 +178,28 @@ registerView({
         : { key: '', dir: 'asc' }
     var shellVisibleIds = null
     var isRendering = false
-    var activeTab = 'definition'
-    var defTreeSearch = ''
+    var win = container.ownerDocument.defaultView
+    var activeTab = 'definitions'
+    var defMode = 'table'
+    // `#procedure&tab=...` names a tab, or a representation of the definitions.
+    var NAMED_TABS = {
+      definitions: ['definitions'],
+      definition: ['definitions', 'table'],
+      table: ['definitions', 'table'],
+      tree: ['definitions', 'tree'],
+      graph: ['definitions', 'graph'],
+      runs: ['runs'],
+      pending: ['pending'],
+    }
+    function namedTab() {
+      var named = /[&?]tab=([a-z]+)/.exec(String((win && win.location.hash) || ''))
+      return (named && NAMED_TABS[named[1]]) || null
+    }
+    function showNamed(named) {
+      activeTab = named[0]
+      if (named[1]) defMode = named[1]
+    }
+    if (namedTab()) showNamed(namedTab())
     var inlineDetail = null
     var execSearch = ''
     var execStatusFilter = 'all'
@@ -294,50 +313,123 @@ registerView({
       return rows
     }
 
-    function openDefinitionElement(element) {
-      var file = String(element && element.fields && element.fields.definition_file || element && element.modelFile || '')
-      var entry = entries.find(function (candidate) { return String(candidate.file || '') === file })
-      if (entry) openProcedureTarget(entry)
-      else {
-        var id = String(element && element.id || '')
-        var blueprintEntry = listedBlueprintProcedures().find(function (candidate) {
-          return 'blueprint@' + String(candidate.id || candidate.path || candidate.name || 'procedure') === id
-        })
-        if (blueprintEntry) openProcedureTarget(blueprintEntry)
+    var DEFINITION_HIERARCHY = {
+      axes: [
+        { id: 'procedure-calls', label: 'Procedure calls', shortLabel: 'Calls', resolver: 'parentSlug' },
+      ],
+      value: 'procedure-calls',
+    }
+    var DEFINITION_COLUMNS = {
+      definition_file: { label: 'Definition file', width: 280 },
+      category: { label: 'Category', width: 120 },
+      steps: { label: 'Steps', width: 80 },
+      runs: { label: 'Runs', width: 80 },
+      summary: { label: 'Summary', width: 260 },
+      blueprint: { label: 'bluepriNNt', width: 120 },
+    }
+
+    /** What the filter bar offers on Definitions. Nesting and sort belong to the table only. */
+    function definitionScope(rows) {
+      var table = defMode === 'table'
+      return {
+        active: true,
+        elements: rows,
+        sortable: table,
+        hierarchy: table ? DEFINITION_HIERARCHY : null,
+        promote: ['category', 'steps', 'runs', 'blueprint'],
       }
     }
 
-    function renderDefinitionBrowser() {
-      var tableHost = makeEl('div', 'proc-all-runs-table ptv-definition-browser')
-      stage.appendChild(tableHost)
+    function filteredIds() {
+      if (!filterApi) return null
+      if (typeof filterApi.getElements !== 'function') return shellVisibleIds
+      return new Set(
+        filterApi.getElements().map(function (row) {
+          return String((row && row.id) || '')
+        }),
+      )
+    }
+
+    function renderDefinitions() {
       var built = buildDefinitionRows()
-      var rt = host && host.nnConsole
-      if (!rt || typeof rt.mountElementTable !== 'function') {
-        tableHost.appendChild(makeEl('div', 'empty-state', 'The shared Navigator is unavailable.'))
+      var rows = definitionHierarchy(built.rows)
+      applyFilterScope(definitionScope(rows))
+      var ids = filteredIds()
+      var shown = ids
+        ? rows.filter(function (row) {
+            return ids.has(String(row.id))
+          })
+        : rows
+
+      var modes = ctx.ui.Tabs(
+        {
+          variant: 'segmented',
+          ariaLabel: 'Show definitions as',
+          active: defMode,
+          items: [
+            { id: 'table', label: 'Table' },
+            { id: 'tree', label: 'Tree' },
+            { id: 'graph', label: 'Graph' },
+          ].map(function (mode) {
+            mode.attrs = { 'data-proc-mode': mode.id }
+            return mode
+          }),
+          onSelect: function (id) {
+            defMode = id
+            render()
+          },
+        },
+        { doc: doc },
+      )
+      modes.classList.add('ptv-modes')
+      stage.appendChild(modes)
+
+      if (!shown.length) {
+        if (filterApi && typeof filterApi.renderEmptyState === 'function') {
+          filterApi.renderEmptyState(stage, rows)
+        } else {
+          stage.appendChild(ctx.ui.EmptyState({ message: 'No matching procedures.' }, { doc: doc }))
+        }
         return
       }
-      var rows = definitionHierarchy(built.rows)
-      var filteredRows = shellVisibleIds
-        ? rows.filter(function (row) { return shellVisibleIds.has(String(row.id)) })
-        : rows
-      var hierarchy = {
-        axes: [{
-          id: 'procedure-calls',
-          label: 'Procedure calls',
-          shortLabel: 'Calls',
-          resolver: 'parentSlug',
-        }],
-        value: 'procedure-calls',
+      if (defMode === 'table') {
+        renderDefinitionTable(shown, built.owners)
+        return
       }
-      rt.mountElementTable(doc, filteredRows, [], schema.concepts || [], shellSort, schema, function (key) {
+      var owners = shown.map(function (row) {
+        return built.owners[row.id]
+      })
+      var withGraph = owners.filter(function (owner) {
+        return entries.indexOf(owner) >= 0
+      })
+      var documentOnly = owners.filter(function (owner) {
+        return entries.indexOf(owner) < 0
+      })
+      if (defMode === 'tree') renderTreeView(withGraph, documentOnly)
+      else renderGraphView(withGraph, documentOnly)
+    }
+
+    function renderDefinitionTable(rows, owners) {
+      var tableHost = makeEl('div', 'proc-all-runs-table ptv-definition-browser')
+      stage.appendChild(tableHost)
+      var rt = host && host.nnConsole
+      if (!rt || typeof rt.mountElementTable !== 'function') {
+        tableHost.appendChild(ctx.ui.EmptyState({ message: 'The shared Navigator is unavailable.' }, { doc: doc }))
+        return
+      }
+      rt.mountElementTable(doc, rows, [], schema.concepts || [], shellSort, schema, function (key) {
         shellSort = { key: key, dir: shellSort.key === key && shellSort.dir !== 'desc' ? 'desc' : 'asc' }
         render()
       }, String(meta.modelId || meta.model || ''), {
         target: tableHost,
-        hierarchy: hierarchy,
-        onPick: openDefinitionElement,
-        actionAttributes: function (element) {
-          return { 'data-proc-file': element.modelFile || '' }
+        hierarchy: DEFINITION_HIERARCHY,
+        plain: true,
+        columns: DEFINITION_COLUMNS,
+        onName: function (row) {
+          openProcedureTarget(owners[String(row.id)])
+        },
+        actionAttributes: function (row) {
+          return { 'data-proc-file': row.modelFile || '' }
         },
       })
     }
@@ -387,7 +479,7 @@ registerView({
     var root = makeEl('div', 'ptv-root')
     var bpCount = listedBlueprintProcedures().length
     if (!entries.length && !bpCount) {
-      container.appendChild(makeEl('div', 'empty-state', 'No procedures in this export.'))
+      container.appendChild(ctx.ui.EmptyState({ message: 'No procedures in this export.' }, { doc: doc }))
       return {
         ok: true,
         procedures: 0,
@@ -397,8 +489,6 @@ registerView({
       }
     }
     var topTabs = makeEl('nav', 'ptv-top-tabs')
-    topTabs.setAttribute('role', 'tablist')
-    topTabs.setAttribute('aria-label', 'Procedures sections')
     var stage = makeEl('div', 'ptv-stage')
     root.appendChild(topTabs)
     root.appendChild(stage)
@@ -445,7 +535,8 @@ registerView({
     }
 
     function openRunTarget(entry, run, stepSlug) {
-      var runEl = runElementOf(run) || {
+      var existingRun = runElementOf(run)
+      var runEl = existingRun || {
         id: String(run.id) + '@' + String(run.id),
         slug: String(run.id),
         name: String(run.id),
@@ -456,6 +547,7 @@ registerView({
       }
       var stepper = getStepper()
       if (
+        existingRun &&
         stepper &&
         typeof stepper.navigateToElementInConsole === 'function' &&
         stepper.navigateToElementInConsole(
@@ -479,14 +571,12 @@ registerView({
 
     function renderTopTabs(runs, inbox) {
       topTabs.innerHTML = ''
-      // If pending dropped to 0 while on Pending tab, return cleanly to Definition.
+      // If pending dropped to 0 while on Pending tab, return cleanly to Definitions.
       if (activeTab === 'pending' && !inbox.length && !inlineDetail) {
-        activeTab = 'definition'
+        activeTab = 'definitions'
       }
       var defs = [
-        { id: 'graph', label: 'Graph', count: entries.length, inactive: false },
-        { id: 'tree', label: 'Tree', count: entries.length, inactive: false },
-        { id: 'definition', label: 'Definition', count: entries.length + listedBlueprintProcedures().length, inactive: false },
+        { id: 'definitions', label: 'Definitions', count: entries.length + listedBlueprintProcedures().length, inactive: false },
         { id: 'runs', label: 'Runs', count: runs.length, inactive: false },
         {
           id: 'pending',
@@ -496,41 +586,39 @@ registerView({
           accent: inbox.length > 0,
         },
       ]
-      defs.forEach(function (t) {
-        var isActive = activeTab === t.id && !inlineDetail
-        var btn = makeEl(
-          'button',
-          'ptv-top-tab' +
-            (isActive ? ' active' : '') +
-            (t.inactive ? ' is-inactive' : '') +
-            (t.accent ? ' has-pending' : ''),
-        )
-        btn.type = 'button'
-        btn.setAttribute('role', 'tab')
-        btn.setAttribute('aria-selected', isActive ? 'true' : 'false')
-        btn.setAttribute('data-proc-tab', t.id)
-        if (t.inactive) {
-          btn.disabled = true
-          btn.setAttribute('aria-disabled', 'true')
-          btn.title = 'No pending actions waiting on you'
-        }
-        btn.appendChild(makeEl('span', 'ptv-top-tab-label', t.label))
-        btn.appendChild(makeEl('span', 'ptv-top-tab-count', String(t.count)))
-        if (!t.inactive) {
-          btn.addEventListener('click', function () {
-            activeTab = t.id
-            inlineDetail = null
-            render()
-          })
-        }
-        topTabs.appendChild(btn)
-      })
+      topTabs.appendChild(
+        ctx.ui.Tabs(
+          {
+            ariaLabel: 'Procedures sections',
+            active: inlineDetail ? '' : activeTab,
+            items: defs.map(function (t) {
+              return {
+                id: t.id,
+                label: t.label,
+                count: t.count,
+                disabled: t.inactive,
+                className: t.accent ? 'has-pending' : '',
+                attrs: {
+                  'data-proc-tab': t.id,
+                  title: t.inactive ? 'No pending actions waiting on you' : null,
+                },
+              }
+            }),
+            onSelect: function (id) {
+              activeTab = id
+              inlineDetail = null
+              render()
+            },
+          },
+          { doc: doc },
+        ),
+      )
     }
 
     function renderBlueprintProcedureDetail(detail) {
       var bp = detail.entry
       var bar = makeEl('div', 'ptv-stage-bar')
-      var backBtn = makeEl('button', 'ptv-back-btn', '? All procedures')
+      var backBtn = makeEl('button', 'ptv-back-btn', '\u2190 All procedures')
       backBtn.type = 'button'
       backBtn.setAttribute('data-def-back', '')
       backBtn.addEventListener('click', function () {
@@ -599,19 +687,10 @@ registerView({
           payload: { schema: schema, model: model, meta: meta, viewData: viewData },
         })
         if (sheet) {
-          var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
           var card = ui.ElementCard(
-            {
-              id: el.id,
-              name: el.name,
-              conceptId: el.concept,
-              description: el.description,
-              fields: Object.keys(fields).map(function (k) {
-                return { name: k, value: fields[k] }
-              }),
-              relations: el.relations || [],
-              citations: el.citations,
-            },
+          ui.elementCardData(el, {
+            lookup: ui.elementLookup(model.elements),
+          }),
             { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, sheet: sheet },
           )
           card.classList.add('ptv-outer-sheet-card')
@@ -638,6 +717,14 @@ registerView({
       stage.appendChild(fallbackHost)
     }
 
+    var RUN_COLUMNS = {
+      procedure: { label: 'Procedure' },
+      status: { label: 'Status', width: 130 },
+      current_step: { label: 'Current step' },
+      waiting_for: { label: 'Waiting for', width: 130 },
+      seq: { label: 'Seq', width: 70 },
+    }
+
     function renderRunsTable(runs, inbox) {
       var wrap = makeEl('section', 'ptv-index-section')
       wrap.setAttribute('data-all-runs', '')
@@ -647,16 +734,16 @@ registerView({
         applyFilterScope({
           active: true,
           elements: unifiedBuilt.rows,
-                    sortable: true,
+          sortable: true,
+          hierarchy: null,
           promote: ['procedure', 'status'],
         })
       } else {
         var filters = makeEl('div', 'ptv-exec-filters')
-        var search = makeEl('input', 'ptv-search')
-        search.type = 'search'
-        search.value = execSearch
-        search.placeholder = 'Search runs...'
-        search.setAttribute('aria-label', 'Search all runs')
+        var search = ctx.ui.SearchInput(
+          { value: execSearch, placeholder: 'Search runs...', ariaLabel: 'Search all runs' },
+          { doc: doc },
+        )
         search.setAttribute('data-all-runs-search', '')
         filters.appendChild(search)
 
@@ -736,13 +823,9 @@ registerView({
             filterApi.renderEmptyState(tableHost, rows)
           } else {
             tableHost.appendChild(
-              makeEl(
-                'div',
-                'empty-state',
-                runs.length
+              ctx.ui.EmptyState({ message: runs.length
                   ? 'No runs match the current filter.'
-                  : 'No runs recorded yet. Open a procedure in Definition to request a run.',
-              ),
+                  : 'No runs recorded yet. Open a procedure in Definitions to request a run.' }, { doc: doc }),
             )
           }
           return
@@ -766,54 +849,35 @@ registerView({
               refreshTable()
             },
             String(meta.modelId || meta.model || ''),
-            { target: tableHost },
+            {
+              target: tableHost,
+              plain: true,
+              columns: RUN_COLUMNS,
+              onName: function (row) {
+                var pair = owners[String(row.id)]
+                if (pair) openRunTarget(pair.entry, pair.run)
+              },
+              renderCell: function (key, row) {
+                if (key !== 'status') return null
+                return ctx.ui.StatusBadge(
+                  { status: row.lifecycle.value, label: row.fields.status },
+                  { doc: doc },
+                )
+              },
+            },
           )
-          bindNameClicks(tableHost, function (id) {
-            var pair = owners[String(id)]
-            if (pair) openRunTarget(pair.entry, pair.run)
-          })
         }
       }
 
       refreshTable()
     }
 
-    // A row opens from its name pill: the shared table draws no per-row action column
-    // for a view that passes no onPick; the pill carries the row's data-element-id.
-    function bindNameClicks(tableHost, onOpen) {
-      var openedByKey = function (ev) {
-        return ev.key === 'Enter' || ev.key === ' '
-      }
-      tableHost.addEventListener('click', function (ev) {
-        var target = ev && ev.target
-        if (!target || typeof target.closest !== 'function') return
-        var pill = target.closest('[data-nn-component="ku-unit"]')
-        if (!pill || pill.getAttribute('data-ku-kind') !== 'element') return
-        var tr = pill.closest('tr[data-element-id]')
-        if (!tr) return
-        onOpen(tr.getAttribute('data-element-id'), tr)
-      })
-      tableHost.addEventListener('keydown', function (ev) {
-        if (!openedByKey(ev)) return
-        var target = ev && ev.target
-        if (!target || typeof target.closest !== 'function') return
-        var pill = target.closest('[data-nn-component="ku-unit"]')
-        if (!pill || pill.getAttribute('data-ku-kind') !== 'element') return
-        var tr = pill.closest('tr[data-element-id]')
-        if (!tr) return
-        if (ev.preventDefault) ev.preventDefault()
-        onOpen(tr.getAttribute('data-element-id'), tr)
-      })
-    }
-
-    // ---- Home views: Graph and Tree ----------------------------------------
-    // Both read the procedure call hierarchy: a procedure node per `procedureGraphs`
-    // entry and a directed edge for every step `call` that names a sibling procedure.
-    // The edge target resolves the same way the stepper resolves a call
-    // (`procedureEntryForCall`: same folder + Procedure slug); an unresolved call
-    // (slot, unknown slug, ambiguous) is listed as a call that names no procedure.
-    var graphHeight = 320
-
+    // ---- Tree and Graph ---------------------------------------------------
+    // Both read the procedure call hierarchy: a node per procedure and a directed edge for
+    // every step `call` that names a sibling procedure. The edge target resolves the same
+    // way the stepper resolves a call (`procedureEntryForCall`: same folder + Procedure
+    // slug); an unresolved call (slot, unknown slug, ambiguous) is listed as a call that
+    // names no procedure. A blueprint procedure with no graph here is a node of its own.
     function graphKeyOf(entry) {
       return String((entry && entry.file) || '')
     }
@@ -881,113 +945,376 @@ registerView({
         : 0
     }
 
-    function renderGraphView() {
-      var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
-      wrap.setAttribute('data-proc-graph', '')
-      var list = entries.slice()
-      var host = makeEl('div', 'ptv-graph-host')
-      host.style.height = graphHeight + 'px'
-      wrap.appendChild(host)
-      stage.appendChild(wrap)
+    function documentNameOf(p) {
+      return p.name || p.id || shortProcName(p.path) || p.path || 'Procedure'
+    }
 
-      var rt = host && host.ownerDocument && host.ownerDocument.defaultView
-      var page = (rt && rt.nnConsole) || (host && host.window && host.window.nnConsole) || null
-      var renderGraphFn =
-        page && typeof page.renderGraph === 'function'
-          ? page.renderGraph
-          : host && host.window && typeof host.window.nnConsole.renderGraph === 'function'
-            ? host.window.nnConsole.renderGraph
-            : typeof nnConsole !== 'undefined' && typeof nnConsole.renderGraph === 'function'
-              ? nnConsole.renderGraph
-              : null
+    // ---- Graph layout -----------------------------------------------------
+    // Each connected call tree is drawn in layers, callers above callees. An edge that skips
+    // layers gets a free slot in every layer it passes, and every edge runs through the gaps
+    // between layers, so no line crosses a box.
+    var GRAPH = { node: 190, height: 60, pad: 12, slot: 24, gap: 24, layer: 96, margin: 20 }
 
-      var width = (host && host.clientWidth) || 960
-      var cols = Math.max(1, Math.ceil(Math.sqrt(list.length || 1)))
-      var rows = Math.max(1, Math.ceil((list.length || 1) / cols))
-      var colW = Math.floor((width - 40) / cols)
-      var rowH = Math.max(96, Math.floor((graphHeight - 40) / rows))
-      var byFile = {}
-      list.forEach(function (entry) {
-        byFile[graphKeyOf(entry)] = entry
+    /** Call edges merged per caller and callee, each with the names of the calling steps. */
+    function graphLinksOf(list) {
+      var links = []
+      var byPair = {}
+      callEdgesOf(list).forEach(function (e) {
+        if (!e.to || list.indexOf(e.to) < 0) return
+        var from = graphKeyOf(e.from)
+        var to = graphKeyOf(e.to)
+        if (from === to) return
+        var pair = from + '\u0000' + to
+        if (!byPair[pair]) links.push((byPair[pair] = { from: from, to: to, steps: [] }))
+        byPair[pair].steps.push(e.stepName)
       })
+      return links
+    }
 
-      var nodes = list.map(function (entry, i) {
-        var col = i % cols
-        var row = Math.floor(i / cols)
-        var name = procDisplayName(entry)
-        return {
-          id: graphKeyOf(entry),
-          x: 20 + col * colW + colW / 2,
-          y: 24 + row * rowH + rowH / 2,
-          width: Math.min(200, Math.max(120, colW - 28)),
-          height: 44 + (stepCountOf(entry) ? 16 : 0),
-          fill: '#ffffff',
-          stroke: '#6366f1',
-          strokeWidth: 1.5,
-          title: name,
-          sub: stepCountOf(entry) + ' step' + (stepCountOf(entry) === 1 ? '' : 's'),
-          tooltip: name,
-          attrs: { 'data-proc-file': graphKeyOf(entry) },
-        }
+    /** The groups of procedures joined by calls, in list order. */
+    function callTreesOf(ids, links) {
+      var group = {}
+      function find(id) {
+        return group[id] === id ? id : (group[id] = find(group[id]))
+      }
+      ids.forEach(function (id) {
+        group[id] = id
       })
+      links.forEach(function (l) {
+        group[find(l.from)] = find(l.to)
+      })
+      var trees = {}
+      var order = []
+      ids.forEach(function (id) {
+        var root = find(id)
+        if (!trees[root]) order.push((trees[root] = []))
+        trees[root].push(id)
+      })
+      return order.filter(function (tree) {
+        return tree.length > 1
+      })
+    }
 
-      var edges = callEdgesOf(list)
-        .filter(function (e) {
-          return e.to && byFile[graphKeyOf(e.to)]
-        })
-        .map(function (e) {
-          return {
-            source: graphKeyOf(e.from),
-            target: graphKeyOf(e.to),
-            label: e.stepName,
-            color: '#94a3b8',
+    /**
+     * Places one call tree: `{ width, height, at: { id: {x, y} }, routes: [{ link, points }] }`
+     * relative to its own corner.
+     */
+    function layoutCallTree(ids, links) {
+      var inside = links.filter(function (l) {
+        return ids.indexOf(l.from) >= 0
+      })
+      // A call that closes a cycle is laid out reversed, and drawn back up.
+      var state = {}
+      var down = []
+      function walk(id) {
+        state[id] = 1
+        inside.forEach(function (l) {
+          if (l.from !== id) return
+          if (state[l.to] === 1) down.push({ link: l, a: l.to, b: l.from, reversed: true })
+          else {
+            down.push({ link: l, a: l.from, b: l.to, reversed: false })
+            if (!state[l.to]) walk(l.to)
           }
         })
+        state[id] = 2
+      }
+      var called = {}
+      inside.forEach(function (l) {
+        called[l.to] = true
+      })
+      ids
+        .filter(function (id) {
+          return !called[id]
+        })
+        .concat(ids)
+        .forEach(function (id) {
+          if (!state[id]) walk(id)
+        })
 
-      var spec = { width: width, height: graphHeight, nodes: nodes, edges: edges }
-      if (renderGraphFn) {
-        renderGraphFn(host, spec, {
-          onPick: function (node) {
-            var entry = byFile[node && node.id]
-            if (entry) openProcedureTarget(entry)
-          },
+      var layer = {}
+      ids.forEach(function (id) {
+        layer[id] = 0
+      })
+      for (var pass = 0; pass < ids.length; pass++) {
+        down.forEach(function (d) {
+          layer[d.b] = Math.max(layer[d.b], layer[d.a] + 1)
         })
-      } else {
-        // No SVG renderer in this shell (a headless unit test): keep the same node
-        // list clickable so the entry points stay reachable.
-        nodes.forEach(function (node) {
-          var b = makeEl('button', 'ptv-graph-fallback-node', node.title)
-          b.type = 'button'
-          b.setAttribute('data-proc-file', node.attrs['data-proc-file'])
-          b.addEventListener('click', function () {
-            var entry = byFile[node.id]
-            if (entry) openProcedureTarget(entry)
+      }
+
+      var rows = []
+      var cells = {}
+      var order = []
+      function addCell(id, depth, real) {
+        cells[id] = { id: id, real: real, up: [], below: [], x: 0 }
+        ;(rows[depth] = rows[depth] || []).push(cells[id])
+      }
+      ids.forEach(function (id) {
+        addCell(id, layer[id], true)
+      })
+      down.forEach(function (d, i) {
+        var chain = [d.a]
+        for (var k = layer[d.a] + 1; k < layer[d.b]; k++) {
+          addCell('\u0000' + i + ':' + k, k, false)
+          chain.push('\u0000' + i + ':' + k)
+        }
+        chain.push(d.b)
+        for (var j = 1; j < chain.length; j++) {
+          cells[chain[j - 1]].below.push(cells[chain[j]])
+          cells[chain[j]].up.push(cells[chain[j - 1]])
+        }
+        order.push(chain)
+      })
+
+      // Fewer crossings: order each layer by the mean position of its neighbours.
+      function reorder(row, side) {
+        row
+          .map(function (cell, i) {
+            var near = cell[side]
+            var mean = near.reduce(function (sum, n) {
+              return sum + n.index
+            }, 0)
+            return { cell: cell, key: near.length ? mean / near.length : i, i: i }
           })
-          host.appendChild(b)
+          .sort(function (p, q) {
+            return p.key - q.key || p.i - q.i
+          })
+          .forEach(function (entry, i) {
+            row[i] = entry.cell
+            entry.cell.index = i
+          })
+      }
+      rows.forEach(function (row) {
+        row.forEach(function (cell, i) {
+          cell.index = i
         })
+      })
+      for (var sweep = 0; sweep < 2; sweep++) {
+        for (var r = 1; r < rows.length; r++) reorder(rows[r], 'up')
+        for (var s = rows.length - 2; s >= 0; s--) reorder(rows[s], 'below')
+      }
+
+      var widthOf = function (cell) {
+        return cell.real ? GRAPH.node : GRAPH.slot
+      }
+      var rowWidths = rows.map(function (row) {
+        return row.reduce(function (sum, cell) {
+          return sum + widthOf(cell) + GRAPH.gap
+        }, -GRAPH.gap)
+      })
+      var width = Math.max.apply(null, rowWidths)
+      var at = {}
+      rows.forEach(function (row, depth) {
+        var x = (width - rowWidths[depth]) / 2
+        row.forEach(function (cell) {
+          at[cell.id] = {
+            x: x + widthOf(cell) / 2,
+            y: depth * (GRAPH.height + GRAPH.layer) + GRAPH.height / 2,
+          }
+          x += widthOf(cell) + GRAPH.gap
+        })
+      })
+
+      var half = GRAPH.height / 2
+      var routes = order.map(function (chain, i) {
+        var points = [[at[chain[0]].x, at[chain[0]].y + half]]
+        chain.slice(1, -1).forEach(function (id) {
+          points.push([at[id].x, at[id].y - half], [at[id].x, at[id].y + half])
+        })
+        var last = at[chain[chain.length - 1]]
+        points.push([last.x, last.y - half])
+        if (down[i].reversed) points.reverse()
+        return { link: down[i].link, points: points }
+      })
+      return {
+        width: width,
+        height: rows.length * (GRAPH.height + GRAPH.layer) - GRAPH.layer,
+        at: at,
+        routes: routes,
       }
     }
 
-    function renderTreeView(withSearch) {
-      var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
-      wrap.setAttribute('data-proc-tree', '')
-      if (withSearch) {
-        var search = makeEl('input', 'ptv-search ptv-definition-tree-search')
-        search.type = 'search'
-        search.value = defTreeSearch || shellQuery
-        search.placeholder = 'Search procedures...'
-        search.setAttribute('aria-label', 'Search procedures')
-        search.setAttribute('data-definition-tree-search', '')
-        search.addEventListener('input', function () {
-          defTreeSearch = search.value
-          render()
+    /** The SVG spec of every call tree, side by side while they fit `width`. */
+    function callGraphSpec(trees, links, width, nodeOf) {
+      var nodes = []
+      var edges = []
+      var x = GRAPH.margin
+      var y = GRAPH.margin
+      var shelf = 0
+      var right = 0
+      trees.forEach(function (ids) {
+        var tree = layoutCallTree(ids, links)
+        if (x > GRAPH.margin && x + tree.width + GRAPH.margin > width) {
+          x = GRAPH.margin
+          y += shelf + GRAPH.layer / 2
+          shelf = 0
+        }
+        // A tree alone on the first shelf that is narrower than the canvas sits in its middle.
+        var dx = trees.length === 1 ? Math.max(x, (width - tree.width) / 2) : x
+        ids.forEach(function (id) {
+          nodes.push(nodeOf(id, dx + tree.at[id].x, y + tree.at[id].y))
         })
-        wrap.appendChild(search)
+        tree.routes.forEach(function (route) {
+          var points = route.points.map(function (p) {
+            return [p[0] + dx, p[1] + y]
+          })
+          var names = route.link.steps.join(', ')
+          edges.push({
+            source: route.link.from,
+            target: route.link.to,
+            from: points[0],
+            to: points[points.length - 1],
+            via: points.slice(1, -1),
+            label: clippedName(names, Math.floor((GRAPH.node - GRAPH.pad) / 6)),
+            tooltip: names,
+            hideWhenCrowded: true,
+            color: '#94a3b8',
+          })
+        })
+        x += tree.width + GRAPH.gap * 2
+        right = Math.max(right, dx + tree.width + GRAPH.margin)
+        shelf = Math.max(shelf, tree.height)
+      })
+      return {
+        width: Math.max(width, right),
+        height: Math.max(200, y + shelf + GRAPH.margin),
+        nodes: nodes,
+        edges: edges,
       }
+    }
+
+    function clippedName(name, max) {
+      return name.length > max ? name.slice(0, max - 1) + '\u2026' : name
+    }
+
+    /** One procedure outside every call tree, as a unit that opens on a click. */
+    function loneUnit(item) {
+      var owner = item.owner
+      var element = owner.graph ? procedureElementOf(owner) : null
+      var unit = ctx.ui.Ku(
+        'element',
+        { id: element ? element.id : item.id, concept: 'Procedure', label: item.title },
+        { doc: doc },
+      )
+      var badge = unit.querySelector('[data-nn-component="ku-unit"]')
+      badge.setAttribute('data-proc-file', item.id)
+      badge.setAttribute('role', 'button')
+      badge.setAttribute('tabindex', '0')
+      badge.addEventListener('click', function () {
+        openProcedureTarget(owner)
+      })
+      badge.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return
+        ev.preventDefault()
+        openProcedureTarget(owner)
+      })
+      return unit
+    }
+
+    function renderGraphView(list, documentOnly) {
+      var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
+      wrap.setAttribute('data-proc-graph', '')
       stage.appendChild(wrap)
 
-      var list = entries.slice()
-      var edges = callEdgesOf(list)
+      var page = (win && win.nnConsole) || (typeof nnConsole !== 'undefined' ? nnConsole : null)
+      var renderGraphFn = page && typeof page.renderGraph === 'function' ? page.renderGraph : null
+
+      var items = list
+        .map(function (entry) {
+          var steps = stepCountOf(entry)
+          return {
+            id: graphKeyOf(entry),
+            owner: entry,
+            title: procDisplayName(entry),
+            sub: steps ? steps + ' step' + (steps === 1 ? '' : 's') : '',
+          }
+        })
+        .concat(
+          documentOnly.map(function (p) {
+            return {
+              id: String(p.path || p.id || documentNameOf(p)),
+              owner: p,
+              title: documentNameOf(p),
+              sub: blueprintNameOf(p),
+            }
+          }),
+        )
+      var byId = {}
+      items.forEach(function (item) {
+        byId[item.id] = item
+      })
+      var links = graphLinksOf(list)
+      // With no SVG renderer in this shell (a headless unit test) every procedure is listed.
+      var trees = renderGraphFn
+        ? callTreesOf(
+            items.map(function (item) {
+              return item.id
+            }),
+            links,
+          )
+        : []
+      var drawn = {}
+
+      if (trees.length) {
+        var graphHost = makeEl('div', 'ptv-graph-host')
+        wrap.appendChild(graphHost)
+        var spec = callGraphSpec(trees, links, graphHost.clientWidth || 960, function (id, x, y) {
+          drawn[id] = true
+          var item = byId[id]
+          var calls = links
+            .filter(function (l) {
+              return l.from === id
+            })
+            .map(function (l) {
+              return '\ncalls ' + byId[l.to].title + ' (' + l.steps.join(', ') + ')'
+            })
+          return {
+            id: id,
+            x: x,
+            y: y,
+            width: GRAPH.node,
+            height: GRAPH.height,
+            fill: '#ffffff',
+            stroke: '#6366f1',
+            strokeWidth: 1.5,
+            // A node is one line wide: the tooltip keeps the whole name.
+            title: clippedName(item.title, Math.floor((GRAPH.node - GRAPH.pad) / 7)),
+            sub: item.sub,
+            tooltip: item.title + calls.join(''),
+            attrs: { 'data-proc-file': id },
+          }
+        })
+        var canvas = makeEl('div', 'ptv-graph-canvas')
+        canvas.style.width = spec.width + 'px'
+        canvas.style.height = spec.height + 'px'
+        graphHost.appendChild(canvas)
+        renderGraphFn(canvas, spec, {
+          onPick: function (node) {
+            var item = byId[node && node.id]
+            if (item) openProcedureTarget(item.owner)
+          },
+        })
+      }
+
+      var lone = items.filter(function (item) {
+        return !drawn[item.id]
+      })
+      if (!lone.length) return
+      wrap.appendChild(makeEl('h4', 'nn-section-label', trees.length ? 'No calls' : 'Procedures'))
+      var grid = makeEl('div', 'ptv-graph-lone')
+      lone.forEach(function (item) {
+        grid.appendChild(loneUnit(item))
+      })
+      wrap.appendChild(grid)
+    }
+
+    function renderTreeView(list, documentOnly) {
+      var wrap = makeEl('section', 'ptv-index-section ptv-home-section')
+      wrap.setAttribute('data-proc-tree', '')
+      stage.appendChild(wrap)
+
+      var edges = callEdgesOf(list).filter(function (e) {
+        return !e.to || list.indexOf(e.to) >= 0
+      })
       var outgoing = {}
       edges.forEach(function (e) {
         var key = graphKeyOf(e.from)
@@ -1051,6 +1378,7 @@ registerView({
 
       function renderNode(entry, depth, ancestry, branchSeen) {
         var key = graphKeyOf(entry)
+        printed[key] = true
         var block = makeEl('div', 'ptv-tree-branch')
         var row = makeEl('div', 'ptv-tree-row')
         row.setAttribute('data-proc-node', key)
@@ -1083,116 +1411,74 @@ registerView({
       var tree = makeEl('div', 'ptv-tree')
       tree.setAttribute('role', 'tree')
       var printed = {}
-      function pruneBranch(branch, query) {
-        var ownRow = branch.querySelector(':scope > .ptv-tree-row')
-        var ownButton = ownRow && ownRow.querySelector('.ptv-tree-node')
-        var ownKey = ownButton && ownButton.getAttribute('data-proc-file')
-        var ownVisible =
-          !withSearch ||
-          !shellVisibleIds ||
-          shellVisibleIds.has(ownKey) ||
-          shellVisibleIds.has(String((procedureElementOf(entries.find(function (e) { return e.file === ownKey })) || {}).id || ''))
-        var ownMatch =
-          ownVisible &&
-          (!query || String(ownButton && ownButton.textContent || '').toLowerCase().includes(query))
-        var descendantMatch = false
-        Array.from(branch.querySelectorAll(':scope > .ptv-tree-call-row')).forEach(function (callRow) {
-          var child = callRow.querySelector(':scope > .ptv-tree-branch')
-          if (child) {
-            var childMatch = pruneBranch(child, query)
-            var callButton = callRow.querySelector(':scope > .ptv-tree-node')
-            var callMatch = String(callButton && callButton.textContent || '').toLowerCase().includes(query)
-            if (!childMatch && !callMatch) callRow.remove()
-            if (childMatch) descendantMatch = true
-          } else if (query && !String(callRow.textContent || '').toLowerCase().includes(query)) {
-            callRow.remove()
-          } else if (query) descendantMatch = true
-        })
-        return ownMatch || descendantMatch
-      }
-      var sharedQuery = /^\s*(?:blueprint|concept|model|is):/i.test(shellQuery) ? '' : shellQuery
-      var query = withSearch ? String(defTreeSearch || sharedQuery || '').trim().toLowerCase() : ''
       roots.forEach(function (root) {
         var key = graphKeyOf(root)
         if (printed[key]) return
-        printed[key] = true
         var ancestry = {}
         ancestry[key] = true
-        var branch = renderNode(root, 0, ancestry, {})
-        if (pruneBranch(branch, query)) tree.appendChild(branch)
+        tree.appendChild(renderNode(root, 0, ancestry, {}))
+      })
+      documentOnly.forEach(function (p) {
+        var button = makeEl('button', 'ptv-tree-node')
+        button.type = 'button'
+        button.setAttribute('data-proc-file', p.path || '')
+        button.appendChild(makeEl('span', 'ptv-tree-name', documentNameOf(p)))
+        button.appendChild(makeEl('span', 'ptv-tree-meta', blueprintNameOf(p)))
+        button.addEventListener('click', function () {
+          openProcedureTarget(p)
+        })
+        tree.appendChild(button)
       })
       wrap.appendChild(tree)
-      var blueprintEntries = []
-      if (withSearch) {
-        blueprintEntries = listedBlueprintProcedures().filter(function (p) {
-          var id = 'blueprint@' + String(p.id || p.path || p.name || 'procedure')
-          var label = String(p.name || p.id || shortProcName(p.path) || p.path || 'Procedure')
-          return (
-            (!shellVisibleIds || shellVisibleIds.has(id)) &&
-            (!query ||
-              label.toLowerCase().includes(query) ||
-              String(p.path || '').toLowerCase().includes(query) ||
-              blueprintNameOf(p).toLowerCase().includes(query))
-          )
-        })
-        if (blueprintEntries.length) {
-          var blueprintSection = makeEl('div', 'ptv-definition-blueprints')
-          blueprintSection.appendChild(makeEl('h2', 'ptv-definition-blueprints-title', 'Blueprint procedures'))
-          blueprintEntries.forEach(function (entry) {
-            var button = makeEl('button', 'ptv-tree-node ptv-definition-blueprint', entry.name || entry.id || shortProcName(entry.path))
-            button.type = 'button'
-            button.setAttribute('data-proc-file', entry.path || '')
-            button.setAttribute('data-proc-id', 'blueprint@' + String(entry.id || entry.path || entry.name || 'procedure'))
-            button.addEventListener('click', function () { openProcedureTarget(entry) })
-            blueprintSection.appendChild(button)
-          })
-          wrap.appendChild(blueprintSection)
-        }
-      }
-      if (!tree.children.length && !blueprintEntries.length)
-        wrap.appendChild(makeEl('div', 'empty-state', 'No matching procedures.'))
     }
+
     function renderPendingList(inbox) {
       var wrap = makeEl('section', 'ptv-index-section ptv-pending-section')
       wrap.setAttribute('data-proc-pending', '')
       if (!inbox.length) {
-        wrap.appendChild(makeEl('div', 'empty-state', 'Nothing is waiting on your turn right now.'))
+        wrap.appendChild(ctx.ui.EmptyState({ message: 'Nothing is waiting on your turn right now.' }, { doc: doc }))
         stage.appendChild(wrap)
         return
       }
-      var box = makeEl('section', 'proc-inbox ptv-pending-inbox')
-      box.setAttribute('data-proc-inbox', '')
-      var head = makeEl('div', 'proc-inbox-head')
-      head.appendChild(makeEl('span', 'proc-inbox-title', 'Waiting on your turn'))
-      head.appendChild(makeEl('span', 'proc-inbox-count', String(inbox.length)))
-      box.appendChild(head)
-
-      var list = makeEl('ul', 'proc-inbox-list')
+      var list = makeEl('ul', 'ptv-pending-list')
       inbox.forEach(function (item) {
-        var li = makeEl('li', 'proc-inbox-item')
+        var li = makeEl('li', 'ptv-pending-item')
         li.setAttribute('data-proc-inbox-item', '')
-        var btn = makeEl('button', 'proc-inbox-open')
-        btn.type = 'button'
-        btn.setAttribute('data-run-id', item.run.id)
-        btn.appendChild(makeEl('span', 'proc-inbox-step', item.stepName))
-        btn.appendChild(
-          makeEl('span', 'proc-inbox-run', item.run.id + ' · ' + procDisplayName(item.entry)),
+        var runEl = runElementOf(item.run)
+        var handoff = item.status === 'handoff'
+        var row = ctx.ui.NavRow(
+          {
+            level: ctx.ui.StatusBadge(
+              { status: handoff ? 'handoff' : 'pending', label: handoff ? 'Hand off' : 'Your turn' },
+              { doc: doc },
+            ),
+            label: ctx.ui.Ku(
+              'element',
+              {
+                model: (runEl && runEl.modelId) || item.run.id,
+                id: (runEl && runEl.id) || item.run.id,
+                label: item.run.id,
+                concept: 'Procedure Run',
+              },
+              { doc: doc },
+            ),
+            meta: [item.stepName, procDisplayName(item.entry), item.question]
+              .filter(Boolean)
+              .join(' · '),
+            onSelect: function () {
+              openRunTarget(item.entry, item.run, item.step || null)
+            },
+          },
+          { doc: doc },
         )
-        if (item.question) btn.appendChild(makeEl('span', 'proc-inbox-question', item.question))
-        btn.addEventListener('click', function () {
-          openRunTarget(item.entry, item.run, item.step || null)
-        })
-        li.appendChild(btn)
+        row.querySelector('.nn-nav-row-open').setAttribute('data-run-id', item.run.id)
+        li.appendChild(row)
         // The same one Send dialog the run sheet opens: a handoff awaiting the person, or a
         // run whose human answer is drafted and whose next step is the agent's, can hand the
         // pending changeset over right here, without opening the run first.
         var stepperSend = getStepper()
-        if (
-          item.status === 'handoff' &&
-          stepperSend &&
-          typeof stepperSend.openSendHandoff === 'function'
-        ) {
-          var send = makeEl('button', 'proc-inbox-send', 'Send to the agent')
+        if (handoff && stepperSend && typeof stepperSend.openSendHandoff === 'function') {
+          var send = makeEl('button', 'btn btn-sm ptv-pending-send', 'Send to the agent')
           send.type = 'button'
           send.setAttribute('data-proc-send-open', item.run.id)
           send.title = 'Copy or download this run\'s pending changeset for the agent'
@@ -1206,8 +1492,7 @@ registerView({
         }
         list.appendChild(li)
       })
-      box.appendChild(list)
-      wrap.appendChild(box)
+      wrap.appendChild(list)
       stage.appendChild(wrap)
     }
 
@@ -1223,37 +1508,11 @@ registerView({
           renderInlineFallbackDetail()
           return
         }
-        if ((activeTab === 'graph' || activeTab === 'tree') && !entries.length) {
-          activeTab = 'definition'
-        }
-        if (activeTab === 'graph') {
-          applyFilterScope({ active: false })
-          renderGraphView()
-        } else if (activeTab === 'tree') {
-          applyFilterScope({ active: false })
-          renderTreeView()
-        } else if (activeTab === 'runs') renderRunsTable(runs, inbox)
+        if (activeTab === 'runs') renderRunsTable(runs, inbox)
         else if (activeTab === 'pending') {
           applyFilterScope({ active: false })
           renderPendingList(inbox)
-        } else {
-          applyFilterScope({
-            active: true,
-            elements: definitionHierarchy(buildDefinitionRows().rows),
-            sortable: true,
-            hierarchy: {
-              axes: [{
-                id: 'procedure-calls',
-                label: 'Procedure calls',
-                shortLabel: 'Calls',
-                resolver: 'parentSlug',
-              }],
-              value: 'procedure-calls',
-            },
-            promote: ['category', 'steps', 'runs', 'blueprint'],
-          })
-          renderDefinitionBrowser()
-        }
+        } else renderDefinitions()
       } finally {
         isRendering = false
       }
@@ -1261,19 +1520,7 @@ registerView({
 
     if (filterApi) {
       filterApi.configure({
-        active: true,
-        elements: definitionHierarchy(buildDefinitionRows().rows),
-        sortable: true,
-        hierarchy: {
-          axes: [{
-            id: 'procedure-calls',
-            label: 'Procedure calls',
-            shortLabel: 'Calls',
-            resolver: 'parentSlug',
-          }],
-          value: 'procedure-calls',
-        },
-        promote: ['category', 'steps', 'runs', 'blueprint'],
+        ...definitionScope(definitionHierarchy(buildDefinitionRows().rows)),
         onChange: function (_filtered, query, metaInfo) {
           var nextQ = String(query || '')
           var nextSort = (metaInfo && metaInfo.sort) || { key: '', dir: 'asc' }
@@ -1306,6 +1553,17 @@ registerView({
 
     render()
 
+    function onAddress() {
+      var named = namedTab()
+      if (!named) return
+      var same = named[0] === activeTab && (!named[1] || named[1] === defMode)
+      if (same && !inlineDetail) return
+      showNamed(named)
+      inlineDetail = null
+      render()
+    }
+    if (win) win.addEventListener('nn:hashchange', onAddress)
+
     var unsubscribe = null
     if (store && typeof store.onChange === 'function') {
       try {
@@ -1326,6 +1584,7 @@ registerView({
       procedures: entries.length + bpCount,
       unmount: function () {
         if (typeof unsubscribe === 'function') unsubscribe()
+        if (win) win.removeEventListener('nn:hashchange', onAddress)
         container.innerHTML = ''
       },
     }

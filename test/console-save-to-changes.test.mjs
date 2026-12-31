@@ -210,22 +210,6 @@ test('a browser without File System Access refuses and keeps every draft', async
   assert.equal(state.store.drafts().length, 1)
 })
 
-test('the export menu offers Save to changes/ only when it can write', () => {
-  // Save names an author, so the identifier is set before the availability question is asked.
-  nnConsole.setReviewerName('Ana')
-  const summary = { total: 1, changes: 1, actions: 0, label: 'Send 1 change' }
-  const can = nnConsole.exportMenuItemsOf(summary, '', { available: true })
-  const cannot = nnConsole.exportMenuItemsOf(summary, '', {
-    available: false,
-    reason: 'Needs Chrome',
-  })
-  const item = (items) => items.find((i) => i.key === 'save-to-changes')
-  assert.ok(item(can), 'the menu carries the direct save')
-  assert.equal(item(can).disabled, false)
-  assert.equal(item(cannot).disabled, true)
-  assert.match(item(cannot).help, /Needs Chrome/)
-})
-
 test('the saved notice carries one agent phrase and one administrator text', () => {
   const texts = nnConsole.savedChangesTexts(['changes/a.md'], 'ws-1')
   assert.equal(texts.agent, 'Apply the changeset changes/a.md')

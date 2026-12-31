@@ -4,11 +4,11 @@
 import { describe, it, beforeEach } from 'node:test'
 import { runModelOfEvents } from './helpers/run-model-of-events.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mountRunSheet } from './helpers/mount-run-sheet.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..')
@@ -157,7 +157,7 @@ describe('procedure view projects a run from its pending drafts', () => {
   }
 
   const mount = (requests = {}) => {
-    const view = stepper.mount(container, payload(requests), {
+    const view = mountRunSheet(stepper, container, payload(requests), {
       store: {
         drafts: () => store.drafts(),
         propose: (p) =>
@@ -175,10 +175,10 @@ describe('procedure view projects a run from its pending drafts', () => {
 
   it('renders the recorded state and claims no pending request', () => {
     mount()
-    const review = container.querySelector('.dag-node[data-step="review"]')
-    assert.equal(review.getAttribute('data-status'), 'active')
-    assert.equal(container.querySelector('.proc-request'), null, 'no request box on a clean step')
-    assert.equal(container.querySelector('.proc-run-requests'), null, 'and an empty queue')
+    const review = container.querySelector('.ptv-row[data-step="review"]')
+    assert.equal(review.getAttribute('data-status'), 'current')
+    assert.equal(container.querySelector('[data-proc-rejected]'), null, 'nothing was refused')
+    assert.equal(container.querySelector('[data-proc-waiting]'), null, 'and nothing is pending')
   })
 
   it('offers only the actions a request can carry, never a run close', () => {
@@ -218,33 +218,20 @@ describe('procedure view projects a run from its pending drafts', () => {
     assert.equal(container.querySelector('[data-proc-action="complete"]'), null, 'no second ask')
   })
 
-  it('the card shows a resolved request with the reason the runner gave', () => {
+  it('shows a refused request with the reason the runner gave, and still takes an answer', () => {
     mount({
       'q-001': {
         action: 'complete',
-        status: 'stale',
+        status: 'rejected',
         step: 'review',
         baseSeq: 2,
-        reason: 'The run moved from seq 2 to 4 before the request was consumed.',
+        reason: 'STEP_NOT_STARTED',
       },
     })
-    container
-      .querySelector('.dag-node[data-step="review"]')
-      .dispatchEvent(new doc.defaultView.Event('click'))
-    const box = container.querySelector('[data-proc-request="review"]')
-    assert.ok(box, 'the card carries the request')
-    assert.match(box.textContent, /stale/)
-    assert.match(box.textContent, /moved from seq 2 to 4/)
-  })
-
-  it('a rejected request is shown as rejected, not as done', () => {
-    mount({
-      'q-002': { action: 'wait', status: 'rejected', step: 'review', reason: 'STEP_NOT_STARTED' },
-    })
-    const item = container.querySelector('[data-proc-request-id="q-002"]')
-    assert.ok(item, 'the queue lists it')
-    assert.equal(item.getAttribute('data-proc-request-status'), 'rejected')
-    assert.match(item.textContent, /STEP_NOT_STARTED/)
+    const refusal = container.querySelector('[data-proc-rejected="q-001"]')
+    assert.ok(refusal, 'the step carries the refusal')
+    assert.match(refusal.textContent, /STEP_NOT_STARTED/)
+    assert.ok(container.querySelector('[data-proc-action="complete"]'), 'it can be asked again')
   })
 
   it('draws no event log, and projects nothing while no answer is unsent', () => {

@@ -62,6 +62,7 @@ function samplePayload(opts = {}) {
         concept: 'Series',
         modelId: 'series-a',
         blueprint: 'content',
+        scope: 'content',
         fields: { language: 'es' },
       },
       {
@@ -71,6 +72,7 @@ function samplePayload(opts = {}) {
         concept: 'Video',
         modelId: 'series-a/ep-1',
         blueprint: 'content',
+        scope: 'content',
         fields: { status: 'delivered', provider: '@catalog-1@wavespeed' },
         relations: [{ field: 'provider', target: 'catalog-1@wavespeed', targetLabel: 'wavespeed' }],
       },
@@ -81,6 +83,7 @@ function samplePayload(opts = {}) {
         concept: 'Scene',
         modelId: 'series-a/ep-1',
         blueprint: 'content',
+        scope: 'content',
         fields: { kind: 'Apertura' },
         citations: { kind: [{ origin: 'source', path: 'sources/intro.md', anchor: 'hook' }] },
       },
@@ -91,6 +94,7 @@ function samplePayload(opts = {}) {
         concept: 'Provider',
         modelId: 'catalog-1',
         blueprint: 'content',
+        scope: 'content',
         fields: { capability: 'avatar' },
       },
       {
@@ -100,6 +104,7 @@ function samplePayload(opts = {}) {
         concept: 'Procedure Execution',
         modelId: 'run-open',
         blueprint: 'executions',
+        scope: 'structure',
         fields: { state: 'open' },
       },
       {
@@ -109,6 +114,7 @@ function samplePayload(opts = {}) {
         concept: 'Change',
         modelId: 'changes',
         blueprint: 'changes',
+        scope: 'structure',
         fields: { state: 'applied' },
       },
     ],
@@ -198,7 +204,7 @@ describe('Unified Explorer view', () => {
       const panel = document.querySelector('#nn-tab-navigator')
       assert.ok(panel.classList.contains('active'))
       const active = panel.querySelector('[data-explorer-subtab="' + subtab + '"]')
-      assert.equal(active?.getAttribute('aria-current'), 'page')
+      assert.equal(active?.getAttribute('aria-selected'), 'true')
       dom.window.close()
     })
   }
@@ -248,14 +254,12 @@ describe('Unified Explorer view', () => {
   })
   it('registers Explorer alongside existing Navigator, Knowledge, and Structure tabs', () => {
     const { dom, document } = bootConsole({ model: samplePayload(), schema: SCHEMA })
-    const tabs = [...document.querySelectorAll('#nn-view-tabs .nn-view-tab')].map(
-      (b) => b.dataset.tab,
-    )
+    const tabs = [...document.querySelectorAll('#nn-view-tabs .nn-tab')].map((b) => b.dataset.tab)
     assert.ok(!tabs.includes('unified-explorer'), 'only the unified Navigator is visible')
     assert.ok(tabs.includes('navigator'), 'Navigator remains intact')
     assert.ok(!tabs.includes('explorer'), 'Knowledge tab is retired')
     assert.equal(
-      document.querySelector('.nn-view-tab[data-tab="navigator"]').textContent.trim(),
+      document.querySelector('.nn-tab[data-tab="navigator"]').textContent.trim(),
       'Navigator',
     )
     dom.window.close()
@@ -307,13 +311,53 @@ describe('Unified Explorer view', () => {
       'toggle reveals closed records',
     )
 
-    panel.querySelector('[data-explorer-scope="content"]').click()
+    // Model scope lives inside the shared Filter hub, not as a loose selector above the list.
+    assert.equal(
+      panel.querySelector('[data-explorer-scope]'),
+      null,
+      'no standalone model scope selector',
+    )
+    const openHub = () => document.querySelector('[data-nn-filter-hub-btn]').click()
+    openHub()
+    const scopeSection = document.querySelector('[data-hub-section="model-scope"]')
+    assert.ok(scopeSection, 'Filter hub offers the Model scope section')
+    assert.deepEqual(
+      [...scopeSection.querySelectorAll('[data-nn-scope-option]')].map((b) =>
+        b.getAttribute('data-nn-scope-option'),
+      ),
+      ['all', 'content', 'structure'],
+    )
+
+    document.querySelector('[data-nn-scope-option="content"]').click()
+    assert.equal(document.getElementById('nn-search').value, 'scope:content')
     assert.equal(panel.querySelector('[data-explorer-model="run-open"]'), null)
     assert.ok(panel.querySelector('[data-explorer-model="catalog-1"]'))
+    assert.ok(
+      document.querySelector('[data-filter-key="scope"]'),
+      'scope is a normal active filter pill',
+    )
+    assert.match(
+      document.querySelector('[data-nn-filter-hub-btn]').textContent,
+      /1/,
+      'Filter button counts the active scope filter',
+    )
 
-    panel.querySelector('[data-explorer-scope="structure"]').click()
+    document.querySelector('[data-nn-scope-option="structure"]').click()
     assert.equal(panel.querySelector('[data-explorer-model="catalog-1"]'), null)
     assert.ok(panel.querySelector('[data-explorer-model="run-open"]'))
+
+    document.querySelector('[data-nn-scope-option="all"]').click()
+    assert.equal(document.getElementById('nn-search').value, '')
+    assert.ok(panel.querySelector('[data-explorer-model="catalog-1"]'))
+    assert.equal(document.querySelectorAll('[data-filter-key="scope"]').length, 0)
+
+    // Inside a single model the scope facets do not apply (all units share one nature).
+    panel.querySelector('[data-explorer-model="series-a"]').click()
+    assert.equal(
+      document.querySelector('[data-hub-section="model-scope"]'),
+      null,
+      'Model scope disappears where every element has the same nature',
+    )
     dom.window.close()
   })
 
@@ -375,27 +419,56 @@ describe('Unified Explorer view', () => {
     dom.window.close()
   })
 
-  it('provides dismissible onboarding and clickable search syntax tips', () => {
+  it('toggles both help sections from one borderless info button', () => {
     const { dom, document } = bootConsole({
       model: samplePayload(),
       schema: SCHEMA,
       url: 'http://localhost/#navigator',
     })
     const panel = document.querySelector('#nn-tab-navigator')
-    const onboard = panel.querySelector('[data-explorer-onboarding]')
-    assert.ok(onboard, 'shows quick-start onboarding at root')
+    const controls = panel.querySelector('.nn-explorer-subcontrols')
+    const trigger = controls.querySelector('[data-explorer-info-btn]')
+    assert.ok(trigger, 'renders one info trigger')
+    assert.ok(trigger.classList.contains('nn-explorer-info-btn'))
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+    assert.equal(
+      panel.querySelector('[data-explorer-help-menu]'),
+      null,
+      'no dropdown menu of options',
+    )
+    assert.equal(
+      panel.querySelector('[data-explorer-onboarding]'),
+      null,
+      'sections start collapsed',
+    )
+    assert.equal(panel.querySelector('[data-explorer-help-panel]'), null)
 
-    panel.querySelector('[data-explorer-help-btn]').click()
+    trigger.click()
+    assert.equal(
+      panel.querySelector('[data-explorer-info-btn]').getAttribute('aria-expanded'),
+      'true',
+    )
+    assert.ok(
+      panel.querySelector('[data-explorer-onboarding]'),
+      'expands the complete onboarding guide section',
+    )
     const help = panel.querySelector('[data-explorer-help-panel]')
-    assert.ok(help, 'opens search tips help panel')
-    const tip = help.querySelector('[data-explorer-help-query]')
+    assert.ok(help, 'expands the complete search tips section')
+    assert.equal(panel.querySelectorAll('[data-explorer-help-panel]').length, 1)
+
+    panel.querySelector('[data-explorer-info-btn]').click()
+    assert.equal(
+      panel.querySelector('[data-explorer-info-btn]').getAttribute('aria-expanded'),
+      'false',
+    )
+    assert.equal(panel.querySelector('[data-explorer-onboarding]'), null)
+    assert.equal(panel.querySelector('[data-explorer-help-panel]'), null)
+
+    panel.querySelector('[data-explorer-info-btn]').click()
+    const tip = panel.querySelector('[data-explorer-help-panel] [data-explorer-help-query]')
     assert.ok(tip, 'includes clickable example query')
     tip.click()
     assert.ok(document.getElementById('nn-search').value.length > 0, 'populates search input')
-
-    // Hide onboarding
-    panel.querySelector('[data-explorer-onboarding-toggle]').click()
-    assert.equal(panel.querySelector('[data-explorer-onboarding]'), null)
     dom.window.close()
   })
 

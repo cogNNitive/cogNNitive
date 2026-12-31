@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { JSDOM } from 'jsdom'
+import { openModelSheets } from './helpers/console-slots.mjs'
 import { runExportConsole } from '../scripts/export-console.mjs'
 import { decodeConsoleModelText, encodeConsoleModel, slotTextOf } from './helpers/console-slots.mjs'
 
@@ -177,6 +178,7 @@ describe('an exported payload keeps history and drops provenance (b12)', () => {
   it('renders the Changes tab from the exported history', () => {
     const { document, window } = boot(html)
     const el = slot.elements.find((e) => e.slug === 'enterprise')
+    openModelSheets(document)
     const unit = document.querySelector('[data-ku-address$="@enterprise"]')
     assert.ok(unit, 'the element renders as a KU unit')
     const info = unit.closest('.nn-ku-wrap').querySelector('[data-ku-action="info"]')

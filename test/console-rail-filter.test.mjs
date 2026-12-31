@@ -7,7 +7,10 @@ function shownUnits(document) {
   const text = document.getElementById('nn-tab-navigator').textContent
   const matched = /Matching Knowledge Units \((\d+)\)/.exec(text)
   const total = /(\d+) knowledge units/.exec(text)
-  return Number((matched || total || [])[1])
+  const fromNav = (matched || total || [])[1]
+  if (fromNav !== undefined) return Number(fromNav)
+  const pill = document.querySelector('[data-nn-filter-count]')
+  return Number(pill?.textContent?.match(/(\d+)/)?.[1] || 0)
 }
 
 const MODEL = {

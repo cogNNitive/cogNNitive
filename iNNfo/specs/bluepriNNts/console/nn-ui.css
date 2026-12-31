@@ -4556,7 +4556,6 @@ details.collapse summary {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nn-dock-blinking,
   .nn-highlight,
   .nn-card-toggle {
     animation: none !important;
@@ -5455,7 +5454,6 @@ details.collapse summary {
 /* ===== Procedure stepper view styles (migrated from procedures/assets/procedure_console.html in S2e) ===== */
 /* Semantic tokens come from nnUI (data-theme driven). Local aliases keep
        this shell's layout variables working without hard-coded colors. */
-.nn-procedure-view,
 .nn-proc-host {
   /* One vertical rhythm for a rank of content (S7). A step is drawn twice -- once in the
      timeline row, once in the graph -- and the two used to disagree on every number that
@@ -5501,10 +5499,7 @@ details.collapse summary {
   -webkit-font-smoothing: antialiased;
 }
 
-.nn-procedure-view header,
-.nn-procedure-view .proc-view-header,
-.nn-proc-host header,
-.nn-proc-host .proc-view-header {
+.nn-proc-host header {
   padding: 16px 20px;
   margin-bottom: 16px;
   border: 1px solid var(--border);
@@ -5516,7 +5511,6 @@ details.collapse summary {
   flex-wrap: wrap;
   gap: 12px;
 }
-.nn-procedure-view header .badge,
 .nn-proc-host header .badge {
   display: inline-block;
   font-size: var(--nn-text-micro);
@@ -5529,19 +5523,13 @@ details.collapse summary {
   border-radius: 4px;
   margin-bottom: 4px;
 }
-.nn-procedure-view header h1,
-.nn-procedure-view .proc-view-header .proc-title,
-.nn-proc-host header h1,
-.nn-proc-host .proc-view-header .proc-title {
+.nn-proc-host header h1 {
   margin: 0 0 4px;
   font-size: var(--nn-text-title);
   font-weight: 700;
   letter-spacing: -0.4px;
 }
-.nn-procedure-view header .meta-line,
-.nn-procedure-view .proc-view-header .meta-line,
-.nn-proc-host header .meta-line,
-.nn-proc-host .proc-view-header .meta-line {
+.nn-proc-host header .meta-line {
   font-size: var(--nn-text-micro);
   color: var(--muted);
   display: flex;
@@ -5549,58 +5537,9 @@ details.collapse summary {
   align-items: center;
   gap: 6px 14px;
 }
-.nn-procedure-view header .meta-line span strong,
-.nn-procedure-view .proc-view-header .meta-line span strong,
-.nn-proc-host header .meta-line span strong,
-.nn-proc-host .proc-view-header .meta-line span strong {
+.nn-proc-host header .meta-line span strong {
   color: var(--text);
   font-weight: 600;
-}
-.proc-blueprint-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  font-size: var(--nn-text-micro);
-}
-.proc-blueprint-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin-right: 4px;
-}
-.proc-blueprint-item {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-.proc-blueprint-item.proc-blueprint-usage {
-  background: var(--primary-light);
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
-  color: var(--primary);
-}
-.proc-blueprint-item.is-link {
-  cursor: pointer;
-}
-.proc-blueprint-item.is-link:hover {
-  border-color: var(--muted);
-  color: var(--text);
-}
-.proc-blueprint-item.is-link:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--text);
-}
-.proc-blueprint-item.is-orphan {
-  opacity: 0.55;
-  cursor: default;
 }
 
 .layout {
@@ -5615,7 +5554,6 @@ details.collapse summary {
   }
 }
 
-.nn-procedure-view main,
 .nn-proc-host main {
   max-width: 1320px;
   padding: 20px 24px 96px;
@@ -5700,199 +5638,6 @@ button.subtab:focus-visible {
 .hidden {
   display: none;
 }
-
-/* Document view */
-.doc-root {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 20px 22px;
-  margin-bottom: 14px;
-  box-shadow: var(--shadow-card);
-}
-.doc-root h2 {
-  margin: 0 0 8px;
-  font-size: var(--nn-text-title-sm);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.doc-root p.desc {
-  margin: 0;
-  font-size: var(--nn-text-small);
-  color: var(--muted);
-}
-.doc-step {
-  border-left: 3px solid var(--border);
-  padding: 12px 16px;
-  margin: 0 0 10px 8px;
-  background: var(--surface);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-.doc-step h3 {
-  margin: 0 0 6px;
-  font-size: var(--nn-text-body);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.doc-step .step-type-icon {
-  color: var(--muted);
-}
-.doc-step p.desc {
-  margin: 0 0 10px;
-  font-size: var(--nn-text-small);
-  color: var(--muted);
-}
-
-/* Procedure switcher tabs */
-.proc-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-button.proc-tab {
-  appearance: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 6px 14px;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-button.proc-tab:hover {
-  border-color: var(--muted);
-  color: var(--text);
-}
-button.proc-tab.active {
-  background: var(--surface-2);
-  border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 700;
-}
-button.proc-tab:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--text);
-}
-
-/* Progress & Status Bar */
-.proc-status-bar {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  box-shadow: var(--shadow-card);
-}
-.proc-status-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-}
-.proc-status-title {
-  font-size: var(--nn-text-small);
-  color: var(--text);
-}
-.proc-progress-track {
-  flex: 1;
-  max-width: 240px;
-  height: 8px;
-  background: var(--surface-2);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.proc-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--primary), var(--success));
-  transition: width 0.3s ease;
-}
-.proc-status-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--mono);
-  font-size: var(--nn-text-small);
-  color: var(--muted);
-}
-.proc-timer {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--surface-2);
-  padding: 3px 8px;
-  border-radius: var(--radius-sm);
-}
-
-/* Execution 3-Pane Workspace */
-.exec-workspace {
-  display: grid;
-  grid-template-columns: 320px 1fr 300px;
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 1120px) {
-  .exec-workspace {
-    grid-template-columns: 280px 1fr;
-  }
-  .exec-log-col {
-    grid-column: span 2;
-  }
-}
-@media (max-width: 768px) {
-  .exec-workspace {
-    grid-template-columns: 1fr;
-  }
-  .exec-log-col {
-    grid-column: span 1;
-  }
-}
-
-.exec-dag-col,
-.exec-log-col {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.exec-col-header {
-  padding: 10px 14px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.exec-col-header span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.count-badge {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  color: var(--text-faint);
-}
-.nn-procedure-view .btn-xs,
 .nn-proc-host .btn-xs {
   appearance: none;
   border: 1px solid var(--border);
@@ -5908,205 +5653,9 @@ button.proc-tab:focus-visible {
   align-items: center;
   gap: 4px;
 }
-.nn-procedure-view .btn-xs:hover,
 .nn-proc-host .btn-xs:hover {
   background: var(--surface-3);
 }
-
-/* SVG DAG Canvas */
-.exec-dag-view {
-  padding: 12px;
-  max-height: 580px;
-  overflow-y: auto;
-  background: radial-gradient(var(--border) 1px, transparent 1px);
-  background-size: 14px 14px;
-}
-svg.dag-canvas {
-  width: 100%;
-  display: block;
-}
-/* The graph with no chart runtime: the same walk as a list of buttons. It carries the node
-   contract the svg had, so nothing downstream can tell them apart except by looking. */
-.dag-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 8px;
-}
-.dag-layer {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.dag-list .dag-node {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--nn-rank-gap, 8px);
-  width: 100%;
-  max-width: 260px;
-  text-align: left;
-  /* One rank of content: the same vertical inset it gets in the timeline row (S7). */
-  padding: var(--nn-rank-pad, 6px) 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-.dag-list .dag-node.current {
-  border-width: 2px;
-  border-color: var(--primary);
-}
-.dag-list .dag-node.decision {
-  border-left-width: 4px;
-}
-.dag-list .dag-node:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: -3px;
-}
-.dag-list .node-dot {
-  width: var(--nn-rank-dot, 10px);
-  height: var(--nn-rank-dot, 10px);
-  margin-top: calc((var(--nn-rank-line, 20px) - var(--nn-rank-dot, 10px)) / 2);
-  border-radius: 50%;
-  flex: 0 0 auto;
-  background: var(--faint);
-}
-.dag-list .dag-node.current .node-dot {
-  background: var(--primary);
-}
-.dag-list .node-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.dag-list .node-sub {
-  font-size: var(--nn-text-micro);
-  line-height: 1.3;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.dag-list .node-title {
-  /* The same rank the timeline row gives the step name: one size, one line box. */
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  line-height: var(--nn-rank-line, 20px);
-  color: var(--text);
-}
-.dag-node {
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.dag-node:hover {
-  transform: translateY(-1px);
-}
-.dag-node rect {
-  fill: var(--surface);
-  stroke: var(--border-strong);
-  stroke-width: 1.5;
-  transition: all 0.2s ease;
-}
-.dag-node.active rect {
-  stroke: var(--primary);
-  stroke-width: 2;
-  fill: var(--primary-light);
-}
-.dag-node.done rect {
-  stroke: var(--success);
-  stroke-width: 1.5;
-  fill: var(--success-light);
-}
-.dag-node .node-dot {
-  fill: var(--faint);
-}
-.dag-node.active .node-dot {
-  fill: var(--primary);
-}
-.dag-node.done .node-dot {
-  fill: var(--success);
-}
-.dag-node.decision rect {
-  stroke: var(--warning);
-}
-.dag-node.decision.active rect {
-  stroke: var(--warning);
-  fill: var(--warning-light);
-}
-/* A failed step must not draw the same box as one that never started: the fold emits
-       failed / waiting / pending for nodes and edges, and green-and-blue alone left the
-       other three invisible. Colour is paired with shape (filled vs hollow dot) because
-       colour alone is not a status signal. */
-.dag-node.failed rect {
-  stroke: var(--danger);
-  stroke-width: 2;
-  fill: var(--danger-light);
-}
-.dag-node.failed .node-dot {
-  fill: var(--danger);
-}
-.dag-node.failed text.node-title {
-  fill: var(--danger);
-}
-.dag-node.waiting rect {
-  stroke: var(--warning);
-  stroke-width: 2;
-  fill: var(--warning-light);
-}
-.dag-node.waiting .node-dot {
-  fill: var(--warning);
-  stroke: var(--warning);
-}
-.dag-node.pending rect {
-  stroke-dasharray: 3 3;
-}
-.dag-node.pending .node-dot {
-  fill: none;
-  stroke: var(--faint);
-  stroke-width: 1.5;
-}
-.dag-node text.node-sub {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  fill: var(--muted);
-  font-family: var(--font);
-}
-.dag-node text.node-title {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  fill: var(--text);
-  font-family: var(--font);
-}
-.dag-edge {
-  stroke: var(--border-strong);
-  stroke-width: 2;
-  fill: none;
-  stroke-linecap: round;
-}
-.dag-edge.active {
-  stroke: var(--primary);
-  stroke-width: 2;
-  stroke-dasharray: 4;
-  animation: dagDash 1s linear infinite;
-}
-.dag-edge.done {
-  stroke: var(--success);
-}
-.dag-edge.failed {
-  stroke: var(--danger);
-}
-.dag-edge.waiting {
-  stroke: var(--warning);
-  stroke-dasharray: 5 3;
-}
-@keyframes dagDash {
-  to {
-    stroke-dashoffset: -8;
-  }
-}
-
 /* Active Step Card */
 .exec-step-card {
   border: 1px solid var(--border);
@@ -6146,39 +5695,6 @@ svg.dag-canvas {
   background: color-mix(in srgb, var(--accent) 22%, var(--surface, #fff));
   color: var(--nn-text, #0a0a0a);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--surface, #fff));
-}
-
-.step-state-badge {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.step-state-badge.state-active {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-.step-state-badge.state-done {
-  background: var(--success-light);
-  color: var(--success);
-}
-.step-state-badge.state-failed {
-  background: var(--danger-light);
-  color: var(--danger);
-}
-.step-state-badge.state-waiting {
-  background: var(--warning-light);
-  color: var(--warning);
-}
-.step-state-badge.state-pending {
-  background: var(--surface-3);
-  color: var(--muted);
-}
-.step-state-badge.state-definition {
-  background: var(--surface-2);
-  color: var(--muted);
 }
 
 .exec-step-title {
@@ -6233,7 +5749,6 @@ svg.dag-canvas {
   background: rgba(255, 255, 255, 0.25);
 }
 
-.nn-procedure-view button.btn,
 .nn-proc-host button.btn {
   appearance: none;
   font: inherit;
@@ -6251,22 +5766,18 @@ svg.dag-canvas {
   gap: 6px;
   transition: all 0.12s ease;
 }
-.nn-procedure-view button.btn:hover:not(:disabled),
 .nn-proc-host button.btn:hover:not(:disabled) {
   background: var(--surface-2);
 }
-.nn-procedure-view button.btn:disabled,
 .nn-proc-host button.btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
-.nn-procedure-view button.btn-primary,
 .nn-proc-host button.btn-primary {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;
 }
-.nn-procedure-view button.btn-primary:hover:not(:disabled),
 .nn-proc-host button.btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
 }
@@ -6304,24 +5815,9 @@ svg.dag-canvas {
 .proc-action:hover:not(:disabled) {
   background: var(--surface-2);
 }
-.proc-preview-send-link {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
 .proc-action:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-.proc-action-outcome {
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  max-width: 100%;
 }
 .proc-action-error {
   width: 100%;
@@ -6420,393 +5916,6 @@ svg.dag-canvas {
 .proc-fills-error:empty {
   display: none;
 }
-/* A draft waits for apply_change: nothing here is applied, so say it plainly */
-.proc-draft-pending {
-  margin: 0 14px 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--warning);
-  border-left-width: 3px;
-  background: var(--warning-light);
-  color: var(--text);
-  font-size: var(--nn-text-micro);
-  line-height: 1.45;
-}
-
-/* Summary strip: what this export contains, at a glance */
-.proc-structure-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.proc-structure-summary {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  color: var(--muted);
-  font-family: var(--mono);
-}
-.proc-structure-defects {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.proc-defect-item {
-  font-size: var(--nn-text-micro);
-  color: var(--danger);
-}
-.proc-defect-item[data-severity='info'] {
-  color: var(--muted);
-}
-
-/* Run switcher: the definition plus one chip per recorded run */
-.proc-runs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 0 14px;
-}
-.proc-runs-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-  margin-right: 4px;
-}
-button.proc-run {
-  appearance: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 5px 12px;
-  cursor: pointer;
-}
-button.proc-run:hover {
-  border-color: var(--muted);
-  color: var(--text);
-}
-button.proc-run.active {
-  background: var(--surface-2);
-  border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 700;
-}
-.proc-runs-empty {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  font-style: italic;
-}
-
-/* Procedure header: the picker, and the one action that requests a run */
-.proc-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 12px;
-  margin: 12px 0 10px;
-}
-.proc-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  min-width: min(100%, 280px);
-}
-.proc-picker-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-}
-.proc-picker-select {
-  font: inherit;
-  font-size: var(--nn-text-body);
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: normal;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-}
-.proc-run-action {
-  display: flex;
-  align-items: center;
-}
-
-/* A status word on a run chip; "Your turn" is the one that asks for the person */
-.proc-run-status-chip {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.proc-run-status-chip.completed {
-  border-color: var(--success);
-  color: var(--success);
-}
-.proc-run-status-chip.blocked,
-.proc-run-status-chip.failed {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-.proc-run-status-chip.drifted,
-.proc-run-status-chip.handoff {
-  border-color: var(--warning);
-  color: var(--warning);
-}
-
-/* Ficha: the catalog entry that links this procedure document */
-.proc-ficha {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  margin-bottom: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: var(--shadow-card);
-}
-.proc-ficha-summary {
-  font-size: var(--nn-text-small);
-  color: var(--text);
-  margin-bottom: 4px;
-}
-.proc-ficha > div:not(.proc-ficha-summary) {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-.proc-no-catalog-note {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  font-style: italic;
-}
-
-/* Run panel: the folded state of one run */
-.proc-run-state {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--nn-text-micro);
-  color: var(--text);
-}
-.proc-run-state > p {
-  margin: 0;
-  color: var(--muted);
-}
-.proc-run-title {
-  font-size: var(--nn-text-small);
-  font-weight: 700;
-  margin-bottom: 4px;
-  font-family: var(--mono);
-}
-.proc-run-status,
-.proc-run-current,
-.proc-run-path {
-  color: var(--muted);
-}
-.proc-run-path {
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-}
-.proc-run-blocked,
-.proc-run-crashed {
-  color: var(--danger);
-  font-weight: 600;
-}
-.proc-run-paused,
-.proc-run-drift {
-  color: var(--warning);
-  font-weight: 600;
-}
-.proc-run-stale,
-.proc-run-reopened {
-  color: var(--warning);
-}
-.proc-run-allowed,
-.proc-run-artifacts {
-  color: var(--muted);
-  font-size: var(--nn-text-micro);
-}
-.proc-run-next {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-/* The step the fold points at, and the step the human opened */
-.dag-node.current rect {
-  stroke-width: 3;
-  stroke: var(--primary);
-}
-.dag-node.selected rect {
-  stroke-dasharray: 5 3;
-}
-.dag-node.current .node-title {
-  fill: var(--primary);
-  font-weight: 700;
-}
-
-/* A step the pending drafts move: the applied state stays solid, the projection is drawn
-       as an outline so the two never read as the same thing. */
-.dag-node.projected rect {
-  stroke-dasharray: 6 4;
-  stroke: var(--warning);
-  fill: var(--warning-light);
-}
-.dag-node.projected .node-sub {
-  fill: var(--warning);
-  font-weight: 700;
-}
-
-/* Clearly highlight the projected next current step */
-.dag-node.projected.current rect {
-  stroke-width: 3;
-  stroke: var(--primary);
-  fill: var(--primary-light);
-  stroke-dasharray: 6 3;
-  animation: dagDash 2s linear infinite;
-}
-.dag-node.projected.current .node-title {
-  fill: var(--primary);
-  font-weight: 700;
-}
-.dag-node.projected.current .node-dot {
-  fill: var(--primary);
-}
-
-/* Off-path steps and edges (branches discarded by decisions) */
-.dag-node.off_path {
-  opacity: 0.35;
-  filter: grayscale(0.8);
-  transition: opacity 0.3s ease;
-}
-.dag-node.off_path rect {
-  stroke: var(--border-subtle, var(--border));
-  stroke-dasharray: 4 4;
-  fill: var(--surface-muted, #f8f9fa);
-}
-.dag-node.off_path .node-dot {
-  fill: var(--muted);
-}
-.dag-node.off_path text {
-  fill: var(--muted);
-}
-.dag-edge.off_path {
-  stroke: var(--border-subtle, var(--border));
-  stroke-dasharray: 4 4;
-  opacity: 0.3;
-  transition: opacity 0.3s ease;
-}
-.dag-edge-label.off_path {
-  fill: var(--muted);
-  opacity: 0.35;
-  text-decoration: line-through;
-}
-
-/* Taken and projected branch edges */
-.dag-edge.taken {
-  stroke: var(--primary);
-  stroke-width: 2.5;
-}
-.dag-edge.taken.done {
-  stroke: var(--success);
-}
-.dag-edge.taken.projected {
-  stroke: var(--primary);
-  stroke-width: 3;
-  stroke-dasharray: 6 3;
-  animation: dagDash 1s linear infinite;
-}
-.dag-edge-label.taken {
-  fill: var(--primary);
-  font-weight: 800;
-  font-size: var(--nn-text-micro);
-}
-.dag-edge-label.taken.done {
-  fill: var(--success);
-}
-.dag-edge-label.taken.projected {
-  fill: var(--primary);
-}
-
-/* The pending change on a step card: current value, then the value it would take */
-.proc-projection {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--warning);
-  background: var(--warning-light);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.proc-projection-title {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--warning);
-}
-.proc-projection-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-}
-.proc-projection-from {
-  color: var(--muted);
-}
-.proc-projection-arrow {
-  color: var(--warning);
-}
-.proc-projection-to {
-  color: var(--text);
-}
-.proc-projection-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  color: var(--text);
-}
-.proc-projection-note {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  line-height: 1.4;
-}
-.proc-run-projected {
-  color: var(--warning);
-  font-weight: 600;
-}
 
 /* Artifact chips: a file the step produces or consumes, its state, and the way in */
 .proc-artifact-row {
@@ -6845,90 +5954,6 @@ button.proc-run.active {
   font-family: var(--mono);
   font-size: var(--nn-text-micro);
 }
-.proc-artifact-pending {
-  color: var(--muted);
-  font-size: var(--nn-text-micro);
-  font-style: italic;
-}
-button.proc-artifact-producer,
-button.proc-artifact-open {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--primary);
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-}
-button.proc-artifact-producer:hover,
-button.proc-artifact-open:hover {
-  color: var(--primary-hover);
-}
-button.proc-artifact-open:disabled {
-  color: var(--muted);
-  cursor: default;
-  text-decoration: none;
-}
-.proc-run-artifacts {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.proc-run-artifacts-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-}
-
-/* The opened artifact: read-only, and it says which file it came from */
-.proc-artifact-view {
-  margin: auto;
-  padding: 0;
-  width: min(760px, 92vw);
-  max-height: 84vh;
-  overflow: auto;
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.proc-artifact-view::backdrop {
-  background: rgb(0 0 0 / 45%);
-}
-.proc-artifact-view-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 14px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-.proc-artifact-view-title {
-  font-weight: 700;
-  font-size: var(--nn-text-small);
-}
-button.proc-artifact-view-close {
-  appearance: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  padding: 3px 10px;
-  cursor: pointer;
-}
-.proc-artifact-view-path {
-  padding: 6px 14px 0;
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
 .proc-artifact-view-body {
   margin: 0;
   padding: 10px 14px 14px;
@@ -6939,16 +5964,6 @@ button.proc-artifact-view-close {
   max-height: 420px;
   overflow: auto;
 }
-
-/* Live Execution Log */
-.exec-log-view {
-  padding: 12px;
-  max-height: 580px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .audit-item {
   font-size: var(--nn-text-micro);
   border-left: 2px solid var(--border-strong);
@@ -6957,18 +5972,10 @@ button.proc-artifact-view-close {
   flex-direction: column;
   gap: 2px;
 }
-.audit-item.status-done {
-  border-left-color: var(--success);
-}
-.audit-item.status-active {
-  border-left-color: var(--primary);
-}
-.audit-item.status-skipped {
-  border-left-color: var(--muted);
-}
-.audit-item.status-warning {
-  border-left-color: var(--warning);
-}
+
+
+
+
 .audit-time {
   font-family: var(--mono);
   font-size: var(--nn-text-micro);
@@ -7124,71 +6131,7 @@ table.matrix td:empty::after {
   color: var(--border);
 }
 
-.empty-state {
-  color: var(--muted);
-  font-size: var(--nn-text-small);
-  padding: 40px 0;
-}
-
 /* Shared Console Dialogs (Reference, Field Detail, Media, Citations) */
-#nn-ref-dialog,
-#nn-field-dialog,
-#nn-media-dialog,
-#nn-citation-dialog {
-  border: 1px solid var(--nn-border, var(--border));
-  border-radius: var(--nn-radius-lg, 10px);
-  padding: 0;
-  max-width: 560px;
-  width: 100%;
-  background: var(--nn-surface, var(--surface));
-  color: var(--nn-text, var(--text));
-  box-shadow: var(--nn-shadow, 0 10px 25px rgba(0, 0, 0, 0.18));
-}
-#nn-media-dialog {
-  max-width: min(880px, 92vw);
-}
-#nn-field-dialog {
-  max-width: min(720px, 92vw);
-}
-#nn-ref-dialog::backdrop,
-#nn-field-dialog::backdrop,
-#nn-media-dialog::backdrop,
-#nn-citation-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(2px);
-}
-.nn-ref-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--nn-border, var(--border));
-}
-.nn-ref-head h2 {
-  margin: 0;
-  font-size: var(--nn-text-body);
-  font-weight: 700;
-}
-.nn-ref-close {
-  appearance: none;
-  border: 1px solid var(--nn-border, var(--border));
-  background: var(--nn-surface, var(--surface));
-  color: var(--nn-muted, var(--muted));
-  border-radius: var(--nn-radius-sm, 6px);
-  width: 28px;
-  height: 28px;
-  cursor: pointer;
-  font-size: var(--nn-text-small);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.nn-ref-close:hover {
-  background: var(--nn-surface-2, var(--surface-2));
-  color: var(--nn-text, var(--text));
-}
 .nn-ref-body,
 .nn-field-detail-body {
   padding: 16px 20px 20px;
@@ -7252,14 +6195,8 @@ button.btn-primary:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-/* P1.5: Document view heading brand color */
-#nn-doc h2,
-#nn-doc h3 {
-  color: var(--nn-accent, #171717);
-}
-
 /* Selected Hybrid (V1 + V4) Element Card Styling */
-[data-nn-component='element-card'].nn-card {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card {
   padding: 12px 16px;
   border-radius: 10px;
   background: var(--nn-surface, #ffffff);
@@ -7275,7 +6212,7 @@ button.btn-primary:hover:not(:disabled) {
     box-shadow 0.16s ease,
     border-color 0.16s ease;
 }
-[data-nn-component='element-card'].nn-card:hover {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card:hover {
   border-color: color-mix(
     in srgb,
     var(--card-concept-color, var(--nn-accent, #171717)) 55%,
@@ -7290,29 +6227,15 @@ button.btn-primary:hover:not(:disabled) {
   height: 8px;
   flex: 0 0 auto;
 }
-.nn-card-concept-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: none !important;
-  border-width: 0 !important;
-  background: color-mix(in srgb, var(--card-concept-color, var(--nn-accent, #171717)) 10%, #ffffff);
-  color: var(--card-concept-color, var(--nn-accent, #171717));
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-[data-nn-component='element-card'] .nn-card-head > .nn-ku-badge[data-ku-kind='element'] {
+
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-ku-badge[data-ku-kind='element'] {
   border-color: color-mix(
     in srgb,
     var(--card-concept-color, var(--nn-border, #e5e5e5)) 45%,
     var(--nn-border, #e5e5e5)
   );
 }
-[data-nn-component='element-card'] .nn-card-thumb {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb {
   width: 40px;
   height: 40px;
   border-radius: 8px;
@@ -7328,7 +6251,7 @@ button.btn-primary:hover:not(:disabled) {
   flex: 0 0 auto;
   display: block;
 }
-[data-nn-component='element-card'] .nn-card-thumb--concept {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb--concept {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7341,24 +6264,24 @@ button.btn-primary:hover:not(:disabled) {
       var(--nn-border, #e5e5e5)
     );
 }
-[data-nn-component='element-card'] .nn-card-thumb--zoom {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb--zoom {
   cursor: zoom-in;
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
 }
-[data-nn-component='element-card'] .nn-card-thumb--zoom:hover {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-thumb--zoom:hover {
   transform: scale(1.06);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
 }
-[data-nn-component='element-card'] .nn-field-image-wrap {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-field-image-wrap {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   margin-right: auto;
 }
-[data-nn-component='element-card'] .nn-field-image {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-field-image {
   height: 54px;
   width: auto;
   max-width: 160px;
@@ -7368,17 +6291,17 @@ button.btn-primary:hover:not(:disabled) {
   display: block;
   cursor: zoom-in;
 }
-[data-nn-component='element-card'] .nn-card-head {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head {
   gap: 8px;
 }
-[data-nn-component='element-card'] .nn-card-head > .nn-card-count,
-[data-nn-component='element-card'] .nn-card-head > .nn-card-toggle {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-card-count,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-card-toggle {
   margin-left: auto;
 }
-[data-nn-component='element-card'] .nn-card-head > .nn-card-count ~ .nn-card-toggle {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-head > .nn-card-count ~ .nn-card-toggle {
   margin-left: 4px;
 }
-[data-nn-component='element-card'] .nn-card-toggle {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7400,31 +6323,31 @@ button.btn-primary:hover:not(:disabled) {
     border-color 0.15s ease,
     color 0.15s ease;
 }
-[data-nn-component='element-card'] .nn-card-toggle:hover {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle:hover {
   background: var(--nn-surface, #ffffff);
   border-color: var(--nn-muted, #a1a1aa) !important;
   color: var(--nn-text, #0a0a0a);
 }
-[data-nn-component='element-card'] .nn-card-toggle:focus-visible {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle:focus-visible {
   outline: 2px solid var(--nn-focus, #52525b) !important;
   outline-offset: 1px !important;
 }
-[data-nn-component='element-card'] .nn-card-toggle .nn-icon {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-toggle .nn-icon {
   transition: transform 0.2s ease;
 }
-[data-nn-component='element-card'][data-open='true'] .nn-card-toggle .nn-icon {
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])[data-open='true'] .nn-card-toggle .nn-icon {
   transform: rotate(180deg);
 }
-[data-nn-component='element-card'] .nn-card-collapsed-strip {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-collapsed-strip {
   margin: 10px -16px -12px -16px;
   padding: 8px 16px;
 }
-[data-nn-component='element-card'] .nn-card-body {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-body {
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--nn-border, #e5e5e5);
 }
-[data-nn-component='element-card'] .nn-card-desc {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-desc {
   margin: 8px 0 10px;
   padding: 10px 14px;
   background: var(--nn-surface-2, #f4f4f5);
@@ -7434,14 +6357,14 @@ button.btn-primary:hover:not(:disabled) {
   font-size: var(--nn-text-small);
   line-height: 1.55;
 }
-[data-nn-component='element-card'] .nn-card-fields {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields {
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: 8px;
   overflow: hidden;
   background: var(--nn-surface, #ffffff);
   gap: 0;
 }
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -7454,20 +6377,20 @@ button.btn-primary:hover:not(:disabled) {
   background: var(--nn-surface, #ffffff);
   font-size: var(--nn-text-small);
 }
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field']:last-child {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field']:last-child {
   border-bottom: none;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-icon,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-value:empty {
   display: none;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-label {
@@ -7478,53 +6401,53 @@ button.btn-primary:hover:not(:disabled) {
   font-weight: 600;
   color: var(--nn-muted, #666666);
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-value,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-bool,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-code,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-markdown,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-url,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-select,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-media-wrap,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-image,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > [data-ku-kind='reference'],
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > [data-ku-kind='element'],
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-element-pill {
   margin-right: auto;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-image {
@@ -7558,88 +6481,181 @@ button.btn-primary:hover:not(:disabled) {
   border: 1px solid var(--nn-border, #e5e5e5);
   display: block;
 }
-[data-nn-component='element-card'] .nn-card-body > .nn-rel-list,
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-body > .nn-rel-list,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   margin-top: 8px;
   padding: 8px 12px;
   background: var(--nn-surface-2, #f4f4f5);
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: 6px;
 }
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   flex-wrap: wrap;
 }
-[data-nn-component='element-card'] .nn-card-incoming-label {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming-label {
   font-size: var(--nn-text-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--nn-muted, #666666);
 }
-[data-nn-component='element-card'] .nn-card-incoming .nn-rel-list {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming .nn-rel-list {
   margin: 0;
   flex-direction: row;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* Schema tab: entity-relationship diagram and the schema in words */
+/* Schema tab: concept list, diagram and the selected concept's details */
 .nn-schema {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-areas:
+    'index index'
+    'diagram detail';
+  gap: 16px;
+  align-items: start;
+}
+.nn-schema-index {
+  grid-area: index;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 8px 24px;
 }
-
-.nn-schema-legend {
-  margin: 0;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
+.nn-schema-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
-
-.nn-schema-chart {
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-}
-
-.nn-schema-words {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-  padding: 14px 16px;
-}
-
-.nn-schema-words-title {
-  margin: 0 0 8px;
-  font-size: var(--nn-text-body);
-  font-weight: 700;
-  color: var(--text);
-}
-
 .nn-schema-group h3 {
-  margin: 12px 0 4px;
+  margin: 0 2px 0 0;
   font-family: var(--mono);
   font-size: var(--nn-text-micro);
   color: var(--muted);
 }
-
-.nn-schema-group ul {
+.nn-schema-concept {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--nn-text-micro);
+  cursor: pointer;
+}
+.nn-schema-concept[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  font-weight: 600;
+}
+.nn-schema-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.nn-schema-concept-count {
+  color: var(--muted);
+}
+.nn-schema-diagram {
+  grid-area: diagram;
   margin: 0;
-  padding-left: 18px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+.nn-schema-scroll {
+  overflow: auto;
+  max-height: max(360px, calc(100vh - 260px));
+}
+.nn-schema-chart {
+  margin: 0 auto;
+}
+.nn-schema-chart .nn-graph-node.is-selected rect {
+  stroke-width: 3.5;
+}
+.nn-schema-legend {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+}
+.nn-schema-detail {
+  grid-area: detail;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 14px 16px;
+}
+.nn-schema-detail .nn-guide-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: var(--nn-text-small);
-  color: var(--text);
+  align-items: flex-start;
+  gap: 8px;
+}
+.nn-schema-show {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--nn-text-micro);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.nn-schema-show:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+.nn-guide-relation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nn-guide-relation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nn-guide-relation-label {
+  color: var(--muted);
+}
+@media (max-width: 900px) {
+  .nn-schema {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'index'
+      'detail'
+      'diagram';
+  }
 }
 
-.nn-schema-concept .nn-concept-link {
-  font-weight: 700;
+/* One element and its direct links, under its card */
+.nn-connections {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 8px 14px;
+}
+.nn-connections summary {
+  cursor: pointer;
+  font-size: var(--nn-text-small);
+  font-weight: 600;
+}
+.nn-connections-graph {
+  height: 340px;
 }
 
 /* P2.10: Matrix table proportions & cell polish */
@@ -7673,20 +6689,6 @@ button.btn-primary:hover:not(:disabled) {
 .nn-matrix td .nn-ku-badge[data-ku-kind='cell'] .nn-ku-icon {
   display: none;
 }
-
-/* P1.6 & P2.11: Procedure header compacting & condition/scope pills */
-.nn-procedure-view .proc-view-header,
-.nn-proc-host .proc-view-header {
-  padding: 10px 16px;
-  margin-bottom: 14px;
-  background: var(--nn-surface-2, #f4f4f5);
-}
-.nn-procedure-view .proc-view-header .proc-title,
-.nn-proc-host .proc-view-header .proc-title {
-  font-size: var(--nn-text-body);
-  display: inline-block;
-  margin: 0 10px 0 6px;
-}
 .step-cond-pill {
   font-family: var(--nn-mono);
   font-size: var(--nn-text-micro);
@@ -7711,17 +6713,12 @@ button.btn-primary:hover:not(:disabled) {
   gap: 8px;
   flex-wrap: wrap;
 }
-.exec-step-head .step-state-badge {
-  margin-left: auto;
-}
-.nn-procedure-view .chips,
 .nn-proc-host .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 8px 0;
 }
-.nn-procedure-view .chip,
 .nn-proc-host .chip {
   display: inline-flex;
   align-items: center;
@@ -7734,26 +6731,22 @@ button.btn-primary:hover:not(:disabled) {
   color: var(--nn-text, #0a0a0a);
   border: 1px solid var(--nn-border, #e5e5e5);
 }
-.nn-procedure-view .chip.warning,
 .nn-proc-host .chip.warning {
   background: var(--nn-status-pending-bg, #fef3c7);
   color: var(--nn-status-pending, #b45309);
   border-color: rgba(180, 83, 9, 0.25);
   font-family: var(--nn-mono);
 }
-.nn-procedure-view .chip.done,
 .nn-proc-host .chip.done {
   background: var(--nn-status-applied-bg, #dcfce7);
   color: var(--nn-status-applied, #166534);
 }
-.nn-procedure-view .io,
 .nn-proc-host .io {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
-.nn-procedure-view .io-pill,
 .nn-proc-host .io-pill {
   display: inline-flex;
   align-items: center;
@@ -7975,7 +6968,7 @@ button.btn-primary:hover:not(:disabled) {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px 8px;
-  align-items: center;
+  align-items: start;
   margin: 0;
 }
 .nn-guide-field-dt,
@@ -8238,8 +7231,8 @@ button.cite-icon,
 }
 
 /* 4. Relación inferior: QUITAR fondo gris y borde gris del contenedor */
-[data-nn-component='element-card'] .nn-card-body > .nn-rel-list,
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-body > .nn-rel-list,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -8300,14 +7293,14 @@ button.cite-icon,
 
 /* 6. Card Head */
 /* Sheets view: ElementCard header badges scaled 1.8x */
-[data-nn-component='element-card'] .nn-card-badges,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-badges,
 .nn-card .nn-card-badges {
   display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
   zoom: 1 !important;
 }
-[data-nn-component='element-card'] .nn-card-badges .nn-ku-badge,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-badges .nn-ku-badge,
 .nn-card .nn-card-badges .nn-ku-badge {
   display: inline-flex !important;
 }
@@ -8375,12 +7368,10 @@ button.cite-icon,
 /* 7. Sin bordes no funcionales */
 .nn-concept-pill,
 [data-nn-component='concept-pill'],
-.nn-card-concept-badge,
 .nn-ku-badge[data-ku-kind='concept'],
 [data-nn-component='ku-badge'][data-ku-kind='concept'],
 .nn-element-pill,
 [data-nn-component='element-pill'],
-.nn-card-status-pill,
 .nn-marker-chip,
 .nn-active-filter-pill,
 .nn-card-count,
@@ -8393,8 +7384,8 @@ button.cite-icon,
 .chip,
 .btn-outline,
 .badge-outline,
-[data-nn-component='element-card'] .nn-card-fields,
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field'],
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field'],
 .nn-field-code,
 .nn-field-markdown,
 .nn-field-bool,
@@ -8415,7 +7406,7 @@ button.cite-icon,
 }
 
 /* 8. Tabla de campos */
-[data-nn-component='element-card'] .nn-card-fields {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields {
   display: flex !important;
   flex-direction: column !important;
   gap: 0 !important;
@@ -8423,7 +7414,7 @@ button.cite-icon,
   background: #ffffff !important;
   border-top: 1px solid #f1f5f9 !important;
 }
-[data-nn-component='element-card'] .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-fields > .nn-ku-badge[data-ku-kind='field'] {
   display: flex !important;
   align-items: center !important;
   width: 100% !important;
@@ -8432,7 +7423,7 @@ button.cite-icon,
   background: transparent !important;
   border-radius: 0 !important;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-label {
@@ -8447,27 +7438,27 @@ button.cite-icon,
   padding: 0 !important;
   margin: 0 !important;
 }
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-ku-value,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-bool,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-code,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-select,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-url,
-[data-nn-component='element-card']
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])
   .nn-card-fields
   > .nn-ku-badge[data-ku-kind='field']
   > .nn-field-markdown {
@@ -8481,7 +7472,7 @@ button.cite-icon,
 }
 
 /* 9. Elementos estrictamente justificados con borde */
-[data-nn-component='element-card'].nn-card {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card {
   /* Content realm: solid subtle border + 11% tint of the concept colour (blue by default). */
   border: var(--nn-realm-border, 1px) solid
     color-mix(in srgb, var(--card-concept-color, var(--nn-concept-1, #3b82f6)) 20%, #fff) !important;
@@ -8502,65 +7493,6 @@ textarea,
 select {
   border: 1px solid #cbd5e1 !important;
 }
-
-/* 10. Floating Review Dock & 5s attention blink */
-.nn-review-dock {
-  position: fixed !important;
-  bottom: 24px !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  z-index: 9999 !important;
-  background: #0f172a !important;
-  color: #ffffff !important;
-  padding: 8px 18px !important;
-  border-radius: 9999px !important;
-  box-shadow:
-    0 10px 25px -5px rgba(0, 0, 0, 0.4),
-    0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 12px !important;
-  transition: all 0.25s ease !important;
-}
-.nn-review-dock:not([data-visible='true']) {
-  display: none !important;
-}
-.nn-dock-status {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 600 !important;
-}
-.nn-dock-dot {
-  width: 8px !important;
-  height: 8px !important;
-  border-radius: 50% !important;
-  background: #10b981 !important;
-  display: inline-block !important;
-  animation: nn-dock-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite !important;
-}
-@keyframes nn-dock-ping {
-  75%,
-  100% {
-    transform: scale(2);
-    opacity: 0;
-  }
-}
-@keyframes nn-dock-attention-blink {
-  0%,
-  100% {
-    opacity: 1;
-    transform: translateX(-50%) scale(1);
-  }
-  50% {
-    opacity: 0.72;
-    transform: translateX(-50%) scale(1.04);
-  }
-}
-.nn-dock-blinking {
-  animation: nn-dock-attention-blink 0.8s ease-in-out infinite !important;
-}
 /* A console in a background tab must not keep painting. `visibilitychange` toggles
    `nn-paused` on <html>; parking every animation here is what keeps an idle console
    at zero cost. `!important` matches the equally `!important` declarations above. */
@@ -8569,62 +7501,18 @@ select {
 .nn-paused *::after {
   animation-play-state: paused !important;
 }
-.nn-dock-sep {
-  width: 1px !important;
-  height: 18px !important;
-  background: rgba(255, 255, 255, 0.2) !important;
-}
-.nn-dock-changes,
-.nn-dock-export,
-.nn-dock-exit {
-  background: transparent !important;
-  border: none !important;
-  color: #f1f5f9 !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 500 !important;
-  cursor: pointer !important;
-  padding: 4px 8px !important;
-  border-radius: 6px !important;
-  transition: background 0.15s ease !important;
-}
-.nn-dock-changes:hover,
-.nn-dock-export:hover {
-  background: rgba(255, 255, 255, 0.15) !important;
-  color: #ffffff !important;
-}
-.nn-dock-exit {
-  color: #fda4af !important;
-}
-.nn-dock-exit:hover {
-  background: rgba(239, 68, 68, 0.2) !important;
-  color: #fecdd3 !important;
-}
 
-/* 11. Domain Navbar Info Popover & Icon Button */
+/* 11. Domain Navbar Info Button */
 /* Look comes from .nn-navbar-action-btn (ui-kit); this only squares it to the icon. */
 .nn-navbar-info-btn {
   padding: 5px 7px;
 }
-.nn-navbar-info-popover {
-  position: absolute !important;
-  top: 100% !important;
-  left: 0 !important;
-  margin-top: 6px !important;
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 8px !important;
-  box-shadow:
-    0 10px 15px -3px rgba(0, 0, 0, 0.1),
-    0 4px 6px -4px rgba(0, 0, 0, 0.1) !important;
-  padding: 12px 16px !important;
-  z-index: 1000 !important;
-  min-width: 260px !important;
-  font-size: var(--nn-text-micro) !important;
-  line-height: 1.6 !important;
-  color: #334155 !important;
-}
-.nn-navbar-info-popover div {
-  margin-bottom: 4px !important;
+.nn-navbar-info-btn .nn-navbar-info-dot,
+.nn-navbar-info-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nn-status-pending, #92400e);
 }
 
 /* 12. Badges View & Mini Cards View */
@@ -8644,7 +7532,7 @@ select {
 /* Large-result rendering: off-screen items skip layout/paint. Pairs with the
    progressive window (RENDER_PAGE) in nn-runtime.js. */
 .nn-element-table tbody tr,
-[data-nn-component='element-card'].nn-card,
+:is([data-nn-component='element-card'],[data-nn-component='model-card']).nn-card,
 .nn-element-minicards-grid > * {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
@@ -8686,11 +7574,6 @@ select {
   flex-basis: 100%;
 }
 
-/* 13. Top Navbar Review Mode & Clean Header */
-#nn-feedback-banner {
-  display: none !important;
-}
-
 [data-nn-feedback-root] {
   display: contents !important;
 }
@@ -8715,23 +7598,6 @@ select {
   margin-left: auto !important;
   order: 9999 !important;
   flex-shrink: 0 !important;
-}
-.nn-review-toggle,
-.nn-navbar .nn-review-toggle {
-  background: var(--surface, #ffffff) !important;
-  color: var(--text, #1e293b) !important;
-  border: 1px solid var(--border, #e2e8f0) !important;
-  border-radius: 6px !important;
-  padding: 6px 14px !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 500 !important;
-  cursor: pointer !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
-  transition: all 0.15s ease !important;
-}
-.nn-navbar .nn-review-toggle:hover {
-  background: var(--surface-2, #f1f5f9) !important;
-  border-color: #cbd5e1 !important;
 }
 
 /* 14. Element pill badges: non-bold, no border, light gray background */
@@ -8770,51 +7636,40 @@ select {
   gap: 2px;
 }
 
-/* Group sub-tabs: Overview/Schema/Structure/Map/Versions under Domain, and
+/* Group sub-tabs: Overview/Alerts/Schema under Domain, and
    Elements/Files/Matrices under Knowledge. A lighter, underlined strip so it reads as a
    level below the main tabs. Shown by the runtime. */
-.nn-domain-subtabs,
-.nn-knowledge-subtabs {
+.nn-domain-subtabs {
   align-items: center;
   gap: 2px;
   width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   white-space: nowrap;
   padding: 0 24px;
   margin: 0 0 12px;
   border-bottom: 1px solid var(--border, #e2e8f0);
   background: var(--surface, #ffffff);
 }
-.nn-domain-subtabs .nn-view-subtab,
-.nn-knowledge-subtabs .nn-view-subtab {
-  font-size: var(--nn-text-small) !important;
-  padding: 8px 12px !important;
-  min-height: auto !important;
-  height: auto !important;
-  border: none !important;
-  border-bottom: 2px solid transparent !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--muted, #475569) !important;
-  margin-bottom: -1px !important;
-}
-.nn-domain-subtabs .nn-view-subtab:hover,
-.nn-knowledge-subtabs .nn-view-subtab:hover {
-  color: var(--text, #0f172a) !important;
-}
-.nn-domain-subtabs .nn-view-subtab.active,
-.nn-knowledge-subtabs .nn-view-subtab.active {
-  border-bottom-color: currentColor !important;
-  color: var(--text, #0f172a) !important;
-  font-weight: 600 !important;
-}
-
 /* 17b. Sheet tabs inside an opened unit: a custom sheet is the default face of an
    element and the generic card is its last tab, so the strip sits at the top of the
    card with the same underline language as the knowledge sub-tabs. A card with no
    matching sheet keeps its own layout untouched. */
 .nn-sheet { display: block; }
+/* A tab strip inside a bar that already draws the rule underneath. */
+#nn-view-tabs > .nn-tabs,
+.nn-explorer-subbar .nn-tabs {
+  border-bottom: 0;
+}
+.nn-tabs.nn-domain-subtabs {
+  flex-wrap: nowrap;
+}
+#nn-file-preview-dialog {
+  width: min(960px, 94vw);
+}
+[data-nn='reviewer-prompt'] {
+  max-width: 440px;
+}
 .nn-sheet-tabs {
   display: flex;
   align-items: center;
@@ -8825,17 +7680,17 @@ select {
   padding: 0 2px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
-.nn-sheet-tab {
-  font-size: var(--nn-text-small);
-  padding: 6px 10px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted, #475569);
-  cursor: pointer;
-  margin-bottom: -1px;
-  white-space: nowrap;
+.nn-sheet-tab-generic[aria-pressed='true'] {
+  color: var(--text, #0a0a0a);
+}
+.nn-back {
+  align-self: flex-start;
+}
+.nn-trail-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 .nn-sheet-tab-generic {
   margin-left: auto;
@@ -8844,13 +7699,6 @@ select {
   justify-content: center;
   padding: 6px 8px;
 }
-.nn-sheet-tab:hover { color: var(--text, #0f172a); }
-.nn-sheet-tab.active {
-  border-bottom-color: currentColor;
-  color: var(--text, #0f172a);
-  font-weight: 600;
-}
-.nn-sheet-tab:focus-visible { outline: 2px solid var(--nn-accent, #171717); outline-offset: -2px; }
 .nn-sheet-panel[hidden] { display: none; }
 .nn-element-table-th-action,
 .nn-element-table-action {
@@ -8904,17 +7752,11 @@ select {
   font-weight: 500 !important;
   color: var(--muted, #475569) !important;
 }
-.nn-navbar .nn-review-toggle[aria-pressed='true'],
-.nn-navbar .nn-review-toggle.active {
-  background: #0f172a !important;
-  color: #ffffff !important;
-  border-color: #0f172a !important;
-}
 
 /* 14. Relaciones salientes y entrantes limpias alineadas a la izquierda */
 .nn-card-outgoing,
 .nn-card-incoming,
-[data-nn-component='element-card'] .nn-card-incoming {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-incoming {
   margin-top: 10px !important;
   display: flex !important;
   flex-direction: column !important;
@@ -8938,7 +7780,7 @@ select {
 
 /* 18. Eliminar bandas inferiores en sheets comprimidos */
 .nn-card-collapsed-strip,
-[data-nn-component='element-card'] .nn-card-collapsed-strip {
+:is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-collapsed-strip {
   display: none !important;
 }
 
@@ -8962,114 +7804,6 @@ select {
   font-size: var(--nn-text-micro);
   text-transform: uppercase;
   color: var(--muted);
-}
-.nn-review-dock .nn-dock-drafts {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-/* Recovered from the reverted primary-tree WIP: light review dock, export modal polish, dock Changes button, card footer with address chip */
-.nn-review-dock {
-  position: fixed !important;
-  bottom: 24px !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  z-index: 100 !important;
-  align-items: center !important;
-  gap: 10px !important;
-  padding: 6px 14px !important;
-  background: rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(12px) !important;
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 9999px !important;
-  box-shadow:
-    0 10px 25px -5px rgba(15, 23, 42, 0.12),
-    0 4px 6px -2px rgba(15, 23, 42, 0.05) !important;
-  animation: nn-dock-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-@keyframes nn-dock-slide-up {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 14px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-.nn-dock-status {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 600 !important;
-  color: #2563eb !important;
-  padding: 2px 8px !important;
-  background: #eff6ff !important;
-  border-radius: 999px !important;
-}
-.nn-dock-dot {
-  width: 6px !important;
-  height: 6px !important;
-  border-radius: 50% !important;
-  background: #2563eb !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2) !important;
-}
-.nn-dock-sep {
-  width: 1px !important;
-  height: 18px !important;
-  background: #e2e8f0 !important;
-}
-.nn-review-dock .nn-reviewer-chip {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  font-size: var(--nn-text-micro) !important;
-  color: var(--muted) !important;
-}
-.nn-review-dock .nn-reviewer-name {
-  width: 7.5rem !important;
-  padding: 3px 8px !important;
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 6px !important;
-  background: #ffffff !important;
-  color: #0f172a !important;
-  font: inherit !important;
-  font-size: var(--nn-text-micro) !important;
-}
-.nn-review-dock .nn-new-element {
-  appearance: none !important;
-  border: 1px solid #e2e8f0 !important;
-  background: #f8fafc !important;
-  color: #0f172a !important;
-  font: inherit !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 600 !important;
-  padding: 4px 12px !important;
-  border-radius: 9999px !important;
-  cursor: pointer !important;
-  transition: all 0.15s ease !important;
-}
-.nn-review-dock .nn-new-element:hover {
-  background: #f1f5f9 !important;
-  border-color: #cbd5e1 !important;
-}
-.nn-review-dock .nn-feedback-open {
-  appearance: none !important;
-  border: 1px solid #2563eb !important;
-  background: #2563eb !important;
-  color: #ffffff !important;
-  font: inherit !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 600 !important;
-  padding: 4px 14px !important;
-  border-radius: 9999px !important;
-  cursor: pointer !important;
-  transition: all 0.15s ease !important;
-}
-.nn-review-dock .nn-feedback-open:hover {
-  background: #1d4ed8 !important;
 }
 /* Unsent work is the one state a reader must not mistake for sent state: while
    the shared draft store is non-empty the Send button turns red, and it returns to
@@ -9114,26 +7848,6 @@ select {
     animation: nn-unsent-attention 1.8s ease-in-out infinite;
   }
 }
-.nn-dock-exit {
-  appearance: none !important;
-  border: 1px solid #e2e8f0 !important;
-  background: #ffffff !important;
-  color: var(--muted) !important;
-  font: inherit !important;
-  font-size: var(--nn-text-micro) !important;
-  padding: 3px 8px !important;
-  border-radius: 9999px !important;
-  cursor: pointer !important;
-}
-.nn-dock-exit:hover {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-}
-
-.nn-review-dock,
-.nn-review-dock * {
-  white-space: nowrap;
-}
 /* Export modal: the review hand-off.
    Own dialog identity (.nn-export-modal, never .nn-edit-modal) with its own
    head/body/actions class names that SHARE the kit's dialog rules by selector
@@ -9145,49 +7859,11 @@ select {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  border: 1px solid var(--nn-border, var(--border, #e5e5e5));
-  border-radius: var(--nn-radius-lg, 10px);
-  padding: 0;
   max-width: 760px;
   width: 92%;
   max-height: 94vh;
   margin: 0 auto;
   overflow: hidden;
-  background: var(--nn-surface, var(--surface, #fff));
-  color: var(--nn-text, var(--text, #0a0a0a));
-  box-shadow: var(--nn-shadow, 0 12px 40px rgba(0, 0, 0, 0.15));
-}
-.nn-export-modal::backdrop {
-  background: rgba(0, 0, 0, 0.35);
-}
-.nn-export-head {
-  gap: 10px;
-}
-.nn-export-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface, #fff);
-}
-.nn-export-tab {
-  padding: 10px 12px 9px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--nn-muted, #71717a);
-  font: inherit;
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  cursor: pointer;
-}
-.nn-export-tab[aria-selected='true'] {
-  border-bottom-color: var(--nn-accent, #2563eb);
-  color: var(--nn-text, #0a0a0a);
-}
-.nn-export-tab:focus-visible {
-  outline: 2px solid var(--nn-focus, #2563eb);
-  outline-offset: -2px;
 }
 .nn-export-panel {
   display: flex;
@@ -9336,11 +8012,7 @@ select {
   border-color: var(--nn-status-rejected, #b91c1c);
   background: var(--nn-surface, #fff);
 }
-.nn-export-actions {
-  align-items: center;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
+
 @media (max-width: 640px) {
   #nn-navbar-actions .nn-new-element {
     font-size: 0;
@@ -9351,12 +8023,8 @@ select {
     content: '+';
     font-size: var(--nn-text-body);
   }
-  .nn-export-actions .nn-export-spacer {
-    display: none;
-  }
-  .nn-export-actions [data-nn='copy-status'] {
-    flex-basis: 100%;
-  }
+
+
 }
 .nn-export-spacer {
   margin-left: auto;
@@ -9383,9 +8051,6 @@ select {
   border: 1px solid #fecaca;
   border-radius: var(--nn-radius-sm, 6px);
 }
-[data-nn='reviewer-prompt'].nn-export-modal[open] {
-  max-width: 440px;
-}
 [data-nn='reviewer-error'] {
   margin: 0;
   color: var(--nn-status-rejected, #dc2626);
@@ -9394,24 +8059,6 @@ select {
 [data-nn='copy-status'] {
   font-size: var(--nn-text-micro);
   color: var(--nn-muted);
-}
-/* Dock Changes button */
-.nn-dock-changes {
-  appearance: none;
-  border: 1px solid var(--border, #e2e8f0);
-  background: #f8fafc;
-  color: #334155;
-  font-family: inherit;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.nn-dock-changes:hover {
-  background: #e2e8f0;
-  color: #0f172a;
 }
 
 /* ElementCard footer, title group, relations and subtle qud chip */
@@ -9493,46 +8140,11 @@ select {
   text-transform: none;
   letter-spacing: 0.02em;
 }
-[data-nn-component='element-card'][data-open='false'] .nn-card-footer {
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])[data-open='false'] .nn-card-footer {
   display: none;
 }
-[data-nn-component='element-card'][data-open='false'] .nn-card-path {
+:is([data-nn-component='element-card'],[data-nn-component='model-card'])[data-open='false'] .nn-card-path {
   display: none;
-}
-
-/* Header Review mode toggle (recovered) */
-.nn-review-toggle {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  padding: 5px 14px !important;
-  border-radius: 9999px !important;
-  font-size: var(--nn-text-micro) !important;
-  font-weight: 500 !important;
-  color: #475569 !important;
-  background: #f1f5f9 !important;
-  border: 1px solid #e2e8f0 !important;
-  cursor: pointer !important;
-  transition: all 0.15s ease !important;
-}
-.nn-review-toggle:hover {
-  background: #e2e8f0 !important;
-  color: #0f172a !important;
-}
-.nn-review-toggle[aria-pressed='true'],
-.nn-review-toggle.active {
-  background: #eff6ff !important;
-  color: #2563eb !important;
-  border-color: #bfdbfe !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1) !important;
-}
-.nn-review-toggle[aria-pressed='true']::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #2563eb;
 }
 
 /* ── Domain Console Files Section ─────────────────────────────────── */
@@ -9544,40 +8156,6 @@ select {
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-}
-
-.nn-files-view-toggle {
-  display: inline-flex;
-  gap: 4px;
-  background: var(--surface-2);
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-}
-
-.nn-files-view-toggle button {
-  appearance: none;
-  background: transparent;
-  border: none;
-  padding: 4px 12px;
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  font-weight: 500;
-  color: var(--muted);
-  border-radius: calc(var(--radius-sm) - 2px);
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.nn-files-view-toggle button:hover {
-  color: var(--text);
-}
-
-.nn-files-view-toggle button.active {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .nn-files-stat-pill {
@@ -9617,6 +8195,22 @@ select {
   overflow-y: auto;
   padding: 20px 24px;
   background: var(--surface);
+}
+/* Narrow screens: the file list above, the file or dashboard under it, both full width. */
+@media (max-width: 700px) {
+  .nn-files-split {
+    flex-direction: column;
+  }
+  .nn-files-sidebar {
+    width: auto;
+    min-width: 0;
+    max-height: 320px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .nn-files-detail {
+    padding: 16px;
+  }
 }
 
 /* Category Tree */
@@ -9764,35 +8358,7 @@ select {
   gap: 22px;
 }
 
-.nn-files-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px;
-}
-
-.nn-kpi-card .kpi-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-
-.nn-kpi-card .kpi-value {
-  font-size: var(--nn-text-display);
-  font-weight: 800;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.nn-kpi-card .kpi-sub {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  margin-top: 4px;
-}
-
-/* ---- Vocabulary legend (inside the Versions tab) ---- */
+/* ---- Vocabulary legend (inside the About dialog) ---- */
 .nn-vocab-legend {
   margin: 0;
   font-size: var(--nn-text-micro);
@@ -9810,7 +8376,7 @@ select {
   font-weight: 700;
 }
 
-/* ---- Upgrade contract note (inside the Versions tab) ---- */
+/* ---- Upgrade contract note (inside the About dialog) ---- */
 .nn-contract-note {
   margin: 0;
   font-size: var(--nn-text-micro);
@@ -9827,12 +8393,12 @@ select {
   text-decoration: underline;
 }
 
-/* ---- Summary tab ---- */
+/* ---- Overview ---- */
 
 .nn-summary {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .nn-summary-title {
@@ -9858,56 +8424,36 @@ select {
   background: var(--surface);
   padding: 12px 16px;
 }
-.nn-summary-procedures {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.nn-summary-procedure-list {
-  margin: 0;
+.nn-summary-attention ul {
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
-
-.nn-summary-procedure {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
+.nn-summary-attention li {
+  padding: 5px 0;
+  font-size: var(--nn-text-small);
 }
-
-.nn-summary-procedure-name {
-  font-weight: 600;
-  color: var(--text);
+.nn-summary-attention li + li {
+  border-top: 1px solid var(--border);
 }
-
-.nn-summary-procedure-path,
-.nn-summary-procedure-source {
-  font-size: var(--nn-text-micro);
+.nn-summary-clear {
+  margin: 6px 0 0;
+  font-size: var(--nn-text-small);
   color: var(--muted);
 }
-
-
-.nn-summary-attention ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.nn-summary-attention a {
+.nn-summary-link,
+.nn-summary-warning-link,
+.nn-summary-procedures a {
   color: var(--primary);
   text-decoration: underline;
-  cursor: pointer;
+  text-underline-offset: 2px;
+}
+.nn-summary-warning-link {
+  color: inherit;
+}
+.nn-summary-procedures {
+  margin: 0;
+  font-size: var(--nn-text-small);
 }
 
 .nn-summary-models {
@@ -9925,6 +8471,17 @@ select {
   flex-direction: column;
   gap: 8px;
   box-shadow: var(--shadow-card);
+}
+.nn-summary-model-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nn-model-card {
+  margin-bottom: 12px;
+}
+.nn-filter-scope-segment {
+  margin-top: 4px;
 }
 
 .nn-summary-model-head {
@@ -9955,44 +8512,6 @@ select {
   margin: 0;
   font-size: var(--nn-text-micro);
   color: var(--muted);
-}
-
-.nn-summary-model-chart {
-  height: 26px;
-}
-
-.nn-summary-model-legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: var(--nn-text-micro);
-}
-
-.nn-summary-model-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.nn-summary-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  flex: none;
-}
-
-.nn-concept-link {
-  color: var(--text);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.nn-concept-link:hover,
-.nn-summary-attention .nn-concept-link {
-  text-decoration: underline;
 }
 
 .nn-summary-model-open {
@@ -10134,18 +8653,6 @@ select {
   min-width: 0;
 }
 
-.nn-summary-instance-id {
-  font-family: var(--mono);
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.nn-summary-instance-title {
-  color: var(--muted);
-  font-size: var(--nn-text-micro);
-}
-
 .nn-summary-instance-meta-col {
   display: flex;
   align-items: center;
@@ -10153,56 +8660,25 @@ select {
   margin-left: auto;
 }
 
+@media (max-width: 600px) {
+  .nn-summary-instance-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .nn-summary-instance-id-col {
+    flex-basis: 100%;
+  }
+  .nn-summary-instance-meta-col {
+    margin-left: 0;
+  }
+}
+
 .nn-summary-instance-elements {
   color: var(--muted);
   font-size: var(--nn-text-micro);
 }
 
-.nn-summary-instance-status {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
 
-.nn-summary-instance-status[data-status='delivered'],
-.nn-summary-instance-status[data-status='done'],
-.nn-summary-instance-status[data-status='completed'] {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #a7f3d0;
-}
-
-.nn-summary-instance-status[data-status='draft'],
-.nn-summary-instance-status[data-status='open'],
-.nn-summary-instance-status[data-status='active'] {
-  background: #eff6ff;
-  color: #1e40af;
-  border-color: #bfdbfe;
-}
-
-.nn-summary-instance-warning-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 999px;
-  padding: 1px 9px 1px 7px;
-}
-.nn-summary-instance-warning-badge::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f59e0b;
-}
 
 .nn-summary-instance-actions {
   display: flex;
@@ -10236,33 +8712,7 @@ select {
   align-items: center;
   gap: 8px;
 }
-.nn-summary-model-warning .nn-warning-icon {
-  flex: 0 0 auto;
-  color: #d97706;
-  line-height: 1;
-}
-.nn-summary-warning-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.nn-summary-instance-open.nn-summary-warning-action,
-.nn-summary-instance-open.nn-accept-warnings-btn {
-  flex: 0 0 auto;
-  text-decoration: none;
-  color: #92400e;
-  background: #ffffff;
-  border: 1px solid #fcd34d;
-  border-radius: 6px;
-  padding: 3px 10px;
-}
-.nn-summary-instance-open.nn-accept-warnings-btn:hover {
-  background: #fef3c7;
-}
-.nn-summary-instance-open.nn-accept-warnings-btn:focus-visible {
-  outline: 2px solid var(--nn-focus);
-  outline-offset: 2px;
-}
-.nn-summary-instance-actions .nn-summary-instance-open:not(.nn-accept-warnings-btn),
+.nn-summary-instance-actions .nn-summary-instance-open,
 .nn-summary-instance-link {
   text-decoration: none;
   padding: 2px 9px;
@@ -10270,109 +8720,91 @@ select {
   border-radius: 6px;
   background: var(--surface, #fff);
 }
-.nn-summary-instance-actions .nn-summary-instance-open:not(.nn-accept-warnings-btn):hover,
+.nn-summary-instance-actions .nn-summary-instance-open:hover,
 .nn-summary-instance-link:hover {
   background: var(--surface-2, #f8fafc);
 }
 
-.nn-lineage-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
+.nn-domain-alerts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.nn-lineage-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 12px;
-  padding: 6px 10px;
-  border-radius: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-
-.nn-lineage-label {
-  font-size: var(--nn-text-small);
-}
-
-.nn-domain-alerts {
-  display: grid;
-  gap: 14px;
   max-width: 1100px;
 }
-
-.nn-alerts-summary,
-.nn-alerts-note,
-.nn-alerts-empty {
+.nn-domain-alerts > .nn-alerts-list,
+.nn-alerts-acknowledged {
+  align-self: stretch;
+}
+.nn-alerts-summary {
   margin: 0;
   color: var(--muted);
   font-size: var(--nn-text-small);
 }
-
-.nn-alerts-note {
-  padding: 9px 12px;
-  border-left: 3px solid var(--primary);
-  background: var(--surface);
-}
-
-.nn-alerts-section {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
+.nn-alerts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
-
-.nn-alerts-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .nn-alert-item {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: start;
   gap: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface-1, #fff);
+  padding: 10px 14px;
 }
-
-.nn-alert-item-text {
+.nn-alert-item + .nn-alert-item {
+  border-top: 1px solid var(--border);
+}
+.nn-alert-item > .nn-status-badge {
+  justify-self: start;
+}
+.nn-alert-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
+}
+.nn-alert-item-text {
   overflow-wrap: anywhere;
   font-size: var(--nn-text-small);
 }
-
+.nn-alert-code {
+  font-family: var(--mono);
+  font-size: var(--nn-text-micro);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.nn-alert-subject {
+  max-width: 100%;
+}
+.nn-alert-file {
+  font-family: var(--mono);
+  font-size: var(--nn-text-micro);
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
 .nn-alerts-acknowledged {
-  display: grid;
-  gap: 8px;
-  padding-top: 6px;
   color: var(--muted);
   font-size: var(--nn-text-small);
 }
-
+.nn-alerts-acknowledged .nn-alerts-list {
+  margin-top: 8px;
+}
 .nn-alert-seen {
-  flex: 0 0 auto;
-  padding: 2px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
   font-size: var(--nn-text-micro);
+  color: var(--muted);
 }
 
 @media (max-width: 640px) {
   .nn-alert-item {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 6px;
   }
 }
 
@@ -10386,44 +8818,9 @@ select {
   color: var(--text);
 }
 
-.nn-storage-bar-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
-.nn-storage-bar {
-  display: flex;
-  height: 12px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--surface-2);
-}
 
-.nn-storage-segment {
-  height: 100%;
-  transition: width 0.3s ease;
-}
 
-.nn-storage-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-
-.nn-storage-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.nn-storage-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
 
 .nn-origins-table {
   width: 100%;
@@ -10465,23 +8862,7 @@ select {
   background: #94a3b8;
 }
 
-.nn-files-alerts {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
-.nn-integrity-alert {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--surface));
-  font-size: var(--nn-text-small);
-  color: var(--text);
-}
 
 /* File Detail Card */
 .nn-file-detail-card {
@@ -10490,23 +8871,8 @@ select {
   gap: 18px;
 }
 
-.nn-file-detail-breadcrumb {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
-.nn-file-detail-breadcrumb a {
-  color: var(--link);
-  cursor: pointer;
-  text-decoration: none;
-}
 
-.nn-file-detail-breadcrumb a:hover {
-  text-decoration: underline;
-}
 
 .nn-file-detail-header {
   display: flex;
@@ -10691,87 +9057,10 @@ select {
 }
 
 /* Native Modal File Preview Dialog */
-#nn-file-preview-dialog {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 0;
-  max-width: min(960px, 94vw);
-  width: 100%;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-}
-
-#nn-file-preview-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(3px);
-}
-
-#nn-file-preview-dialog .nn-modal-content {
-  display: flex;
-  flex-direction: column;
-  max-height: 88vh;
-}
-
-#nn-file-preview-dialog .nn-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-#nn-file-preview-dialog .nn-modal-header-main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-#nn-file-preview-dialog .nn-modal-header h2 {
-  margin: 0;
-  font-size: var(--nn-text-title-sm);
-  font-weight: 700;
-}
-
 #nn-file-preview-dialog .nn-file-preview-size {
   font-size: var(--nn-text-micro);
   font-family: var(--mono);
   color: var(--muted);
-}
-
-#nn-file-preview-dialog .nn-modal-close {
-  appearance: none;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  width: 28px;
-  height: 28px;
-  font-size: var(--nn-text-title-sm);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#nn-file-preview-dialog .nn-modal-close:hover {
-  color: var(--text);
-  border-color: var(--muted);
-}
-
-#nn-file-preview-dialog .nn-modal-body {
-  padding: 16px 20px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-#nn-file-preview-dialog .nn-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
 }
 
 pre.nn-file-preview-code {
@@ -10905,86 +9194,6 @@ pre.nn-file-preview-code {
 .dark .nn-ku[data-ku-kind='source'] > .nn-ku-label {
   color: #7dd3fc;
 }
-
-/* ---- Step Request queue (procedure runner, runs spec "Requests, not writes") ---- */
-.proc-run-requests {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 12px;
-}
-.request-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border-left: 3px solid currentColor;
-  background: rgba(255, 255, 255, 0.03);
-  font-size: var(--nn-text-micro);
-  line-height: 1.45;
-}
-.request-item .request-text {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.request-kind,
-.proc-request-action {
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.request-status,
-.proc-request-status {
-  font-size: var(--nn-text-micro);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.request-detail,
-.proc-request-detail {
-  display: block;
-  color: rgba(230, 232, 238, 0.72);
-  font-size: var(--nn-text-micro);
-}
-.request-reason {
-  font-size: var(--nn-text-micro);
-  font-style: italic;
-  color: rgba(230, 232, 238, 0.6);
-}
-.request-item.status-pending {
-  color: #e0b341;
-}
-.request-item.status-done {
-  color: #4caf7d;
-}
-.request-item.status-stale {
-  color: #8b93a5;
-}
-.request-item.status-rejected {
-  color: #d1584f;
-}
-.proc-request-box {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-.proc-request-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.proc-request {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--nn-text-micro);
-}
 .proc-action-waiting {
   padding: 8px 10px;
   border-radius: 6px;
@@ -11003,69 +9212,6 @@ pre.nn-file-preview-code {
   background: rgba(255, 255, 255, 0.04);
   color: inherit;
   font-size: var(--nn-text-micro);
-}
-
-/* ---- Procedure runner UX (standalone console): response bar, inbox, answers ---- */
-.nn-procedure-view {
-  min-width: 0;
-}
-.nn-procedure-view * {
-  overflow-wrap: anywhere;
-}
-.proc-response {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin: 10px 0 14px;
-  padding: 12px 16px;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius);
-  background: var(--primary-light);
-}
-.proc-response-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1 1 220px;
-  min-width: 0;
-}
-.proc-response-hint {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-/* One line per pending item: what the Send beside it will carry. */
-.proc-response-list {
-  flex: 1 1 100%;
-  margin: 0;
-  padding-left: 18px;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  line-height: 1.5;
-}
-.proc-response-list li {
-  margin: 0;
-}
-.proc-response-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.proc-response-name-label {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-.proc-response-name-input {
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-small);
-  width: 160px;
-  max-width: 100%;
 }
 button.proc-branch-choice,
 button.proc-start-submit {
@@ -11088,13 +9234,9 @@ button.proc-start-submit:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-button.proc-response-secondary,
 button.proc-action-secondary,
-button.proc-start-run,
 button.proc-start-cancel,
-button.proc-undo,
-button.proc-copy,
-button.proc-run-filter {
+button.proc-undo {
   appearance: none;
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -11106,133 +9248,9 @@ button.proc-run-filter {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-button.proc-run-filter {
-  padding: 3px 10px;
-  font-size: var(--nn-text-micro);
-}
-button.proc-run-filter.active,
-button.proc-start-run.active {
-  border-color: var(--primary);
-  color: var(--primary);
-}
 button.proc-undo {
   padding: 2px 10px;
   font-size: var(--nn-text-micro);
-}
-.proc-response-saved {
-  color: var(--success);
-  font-weight: 600;
-  font-size: var(--nn-text-small);
-  flex-basis: 100%;
-}
-
-.proc-inbox {
-  margin: 10px 0 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-.proc-inbox-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-.proc-inbox-title {
-  font-weight: 700;
-}
-.proc-inbox-count {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  background: var(--primary);
-  color: #ffffff;
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-.proc-inbox-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.proc-inbox-item + .proc-inbox-item {
-  border-top: 1px solid var(--border);
-}
-button.proc-inbox-open {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  padding: 10px 14px;
-  cursor: pointer;
-}
-button.proc-inbox-open:hover {
-  background: var(--surface-2);
-}
-.proc-inbox-item.active button.proc-inbox-open {
-  box-shadow: inset 3px 0 0 var(--primary);
-}
-.proc-inbox-step {
-  font-weight: 700;
-}
-.proc-inbox-run {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-.proc-inbox-question {
-  font-size: var(--nn-text-small);
-}
-
-.proc-runs {
-  flex-wrap: wrap;
-  row-gap: 8px;
-  /* The bar sits inside a bordered card: without side padding the "Runs" label
-     touched that border and read as clipped. 16px matches the card's other rows. */
-  padding: 0 16px;
-}
-.proc-run-filters,
-.proc-run-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-button.proc-run.proc-run-unsent {
-  border-style: dashed;
-  border-color: var(--warning);
-}
-.proc-run.proc-run-requested {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px dashed var(--warning);
-  border-radius: var(--radius-sm);
-  padding: 3px 8px;
-  font-size: var(--nn-text-micro);
-  background: var(--warning-light);
-}
-.proc-start-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0 0 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  max-width: 520px;
-}
-.proc-start-title {
-  font-weight: 700;
 }
 .proc-start-field {
   display: flex;
@@ -11252,187 +9270,11 @@ button.proc-run.proc-run-unsent {
   color: var(--text);
   font: inherit;
 }
-.proc-start-note {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
 .proc-start-field select,
 .proc-start-field textarea {
   width: 100%;
 }
-.proc-start-preview pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.proc-start-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* Two columns: the workflow beside one column for the step and the run */
-.nn-procedure-view .exec-workspace {
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-}
-.nn-procedure-view .exec-active-col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.nn-procedure-view .exec-log-col {
-  grid-column: auto;
-}
-@media (max-width: 900px) {
-  .nn-procedure-view .exec-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.dag-edge-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  fill: var(--muted);
-}
-.dag-graph {
-  position: relative;
-  border-radius: var(--radius-sm);
-}
-.dag-graph:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-.dag-chart {
-  width: 100%;
-}
-.nn-map-tree-nav {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-  padding: 4px 0;
-  font-size: var(--nn-text-micro);
-}
-.nn-map-crumb {
-  background: none;
-  border: none;
-  padding: 3px 8px;
-  border-radius: var(--radius-sm, 4px);
-  cursor: pointer;
-  color: var(--primary, #2563eb);
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.nn-map-crumb:hover {
-  background: var(--surface-hover, #f1f5f9);
-}
-.nn-map-crumb.current {
-  color: var(--text, #111827);
-  font-weight: 600;
-  cursor: default;
-}
-.nn-map-sep {
-  color: var(--muted, #64748b);
-}
-.nn-map-dive-hint {
-  margin-left: auto;
-  font-size: var(--nn-text-micro);
-  color: var(--muted, #64748b);
-}
-.dag-live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-/* Flow refs: the definition revision the run is pinned to, drawn where Git draws a tag. */
-.proc-flow-refs {
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-family: var(--mono, monospace);
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
-}
-.proc-flow-refs.drifted {
-  border-color: var(--warning);
-  color: var(--warning);
-}
-/* The key to the flow, in the four marks the drawing actually uses. */
-.dag-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 2px 13px 8px;
-  font-size: var(--nn-text-micro);
-  color: var(--faint);
-}
-.dag-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.dag-legend-swatch {
-  width: 14px;
-  border-top: 2px solid var(--success);
-}
-.dag-legend-swatch.off {
-  border-top-style: dashed;
-  border-top-color: var(--border-strong);
-}
-.dag-legend-swatch.join {
-  border-top-style: dotted;
-  border-top-color: var(--warning);
-}
-.dag-legend-swatch.ref {
-  width: 12px;
-  height: 9px;
-  border: 1px solid var(--primary);
-  border-radius: 3px;
-  background: var(--primary);
-}
-.dag-node:focus {
-  outline: none;
-}
-.dag-node:focus-visible rect {
-  stroke: var(--text);
-  stroke-width: 3;
-  stroke-dasharray: none;
-}
-@keyframes dag-pulse {
-  0%,
-  100% {
-    stroke-opacity: 1;
-  }
-  50% {
-    stroke-opacity: 0.3;
-  }
-}
-/* The stepper sets data-pulse with the rule ECharts uses: the current step, whatever its status. */
-.dag-canvas[data-pulse='on'] .dag-node.current rect {
-  animation: dag-pulse 2s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dag-canvas[data-pulse='on'] .dag-node.current rect {
-    animation: none;
-  }
-  .dag-node {
-    transition: none;
-  }
-}
 @media (max-width: 640px) {
-  .exec-dag-view-native {
-    display: none;
-  }
 
   .exec-step-card {
     padding: 16px;
@@ -11458,26 +9300,6 @@ button.proc-run.proc-run-unsent {
   color: var(--nn-text, #0a0a0a);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--surface, #fff));
 }
-.nn-procedure-view .exec-step-head {
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  justify-content: flex-start;
-}
-.nn-procedure-view .exec-step-head .step-state-badge {
-  margin-left: auto;
-}
-.proc-system-note {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  border-left: 3px solid var(--accent);
-  font-size: var(--nn-text-small);
-}
-.nn-procedure-view .proc-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .proc-branches {
   display: flex;
   flex-wrap: wrap;
@@ -11487,68 +9309,6 @@ button.proc-run.proc-run-unsent {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.proc-handoff-dialog {
-  max-width: min(640px, calc(100vw - 32px));
-}
-.proc-handoff-dialog .proc-handoff-steps {
-  margin: 8px 0 12px 1.2rem;
-  padding: 0;
-}
-.proc-handoff-dialog .proc-handoff-steps li {
-  margin-bottom: 6px;
-}
-.proc-handoff-dialog textarea.proc-handoff-prompt {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: var(--nn-text-small);
-  line-height: 1.45;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong, var(--border, #cbd5e1));
-  border-radius: 6px;
-  background: var(--surface-2, #f8fafc);
-  color: var(--text, inherit);
-  resize: vertical;
-}
-.nn-procedure-view textarea.proc-action-value {
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-small);
-  resize: vertical;
-}
-.proc-decided {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--warning-light);
-  border: 1px dashed var(--warning);
-}
-.proc-decided-what {
-  font-weight: 700;
-}
-.proc-decided-state {
-  font-size: var(--nn-text-micro);
-  color: var(--warning);
-  font-weight: 700;
-}
-.proc-decided-reason {
-  flex-basis: 100%;
-  font-size: var(--nn-text-small);
-  color: var(--muted);
-}
-.nn-procedure-view .proc-run-projected {
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--warning-light);
-  color: var(--text);
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
 }
 .proc-details > summary,
 .proc-agent-hint > summary,
@@ -11592,156 +9352,10 @@ button.proc-run.proc-run-unsent {
   display: block;
   margin-top: 8px;
 }
-.proc-embed-media {
-  width: 100%;
-  margin-top: 8px;
-}
 .proc-artifact-remote {
   font-size: var(--nn-text-micro);
   color: var(--muted);
   font-style: italic;
-}
-.nn-procedure-view .proc-artifact {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-.proc-artifact-top,
-.proc-artifact-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-}
-.proc-run-summary .exec-step-title {
-  font-size: var(--nn-text-title-sm);
-}
-
-/* ---- Procedure Runner B+D+E integrated layout ---- */
-/* The run column takes the wide left side: the runs, the run state and the step timeline
-   live there. The flow graph keeps its own narrower right column, so it stays visible as
-   the answer form scrolls. */
-.nn-procedure-view .exec-workspace.proc-bde-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
-  gap: 16px;
-  align-items: start;
-}
-
-/* A phone has no room for two columns: stack them, the flow graph at full width. */
-@media (max-width: 760px) {
-  .nn-procedure-view .exec-workspace.proc-bde-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.proc-nav {
-  align-self: start;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.proc-nav .proc-runs {
-  border-top: 1px solid var(--border);
-}
-/* Inside .proc-main the runs bar is a row of that card, not a second card: it
-   inherits the card's own border and shadow and spans its full width. */
-.proc-main > .proc-nav {
-  align-self: stretch;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.proc-main > .proc-nav .proc-runs {
-  border-top: 0;
-}
-
-.proc-main {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.proc-runbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-.proc-runbar .id {
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-}
-.proc-runbar .sep {
-  width: 1px;
-  height: 20px;
-  background: var(--border);
-}
-.proc-runbar .spacer {
-  flex: 1;
-}
-
-.proc-tabbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
-}
-.proc-tabbar button {
-  appearance: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  padding: 10px 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.proc-tabbar button:hover {
-  color: var(--text);
-}
-/* The tablist is one tab stop and the arrows move inside it, so focus has to be visible. */
-.proc-tabbar button:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: -3px;
-}
-.proc-tabbar button.on {
-  color: var(--text);
-  border-bottom-color: var(--primary);
-}
-.proc-tabbar button[hidden] {
-  display: none;
-}
-
-.proc-panel {
-  display: none;
-}
-.proc-panel.on {
-  display: block;
-  flex: 1 1 auto;
-}
-.proc-panel .pad {
-  padding: 18px 20px;
 }
 
 /* D: Flow sequence */
@@ -11821,523 +9435,57 @@ button.proc-run.proc-run-unsent {
   font-size: var(--nn-text-micro);
 }
 
-/* Document definition */
-.doc-step {
-  border-left: 2px solid var(--border);
-  /* One rank of content: the same vertical band the graph node occupies (S7). */
-  padding: var(--nn-rank-pad, 6px) 0 var(--nn-rank-pad, 6px) 16px;
-  margin-left: 8px;
-  cursor: pointer;
-}
-.doc-step.on {
-  border-left-color: var(--primary);
-  background: var(--surface-2);
-}
-.doc-step h3 {
-  font-size: var(--nn-text-micro);
-  margin: 0 0 6px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.doc-step h3 .idx {
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  color: var(--faint);
-}
-.doc-step .instructions p {
-  font-size: var(--nn-text-micro);
-  margin: 0 0 6px;
-  color: var(--text);
-}
-.doc-step .instructions ul {
-  margin: 0 0 6px;
-  padding-left: 18px;
-  font-size: var(--nn-text-micro);
-  color: var(--text);
-}
-.doc-step .instructions li {
-  margin-bottom: 2px;
-}
-.doc-step .instructions code {
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  background: var(--surface-3);
-  padding: 1px 4px;
-  border-radius: 3px;
-}
 
-/* E: Table */
-table.proc-artifacts-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-table.proc-artifacts-table thead th {
-  text-align: left;
-  font-size: var(--nn-text-micro);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--faint);
-  font-weight: 700;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
-}
-table.proc-artifacts-table tbody td {
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: var(--nn-text-micro);
-}
-table.proc-artifacts-table tbody tr:hover {
-  background: var(--surface-2);
-}
-/* Persistent Rail */
-.proc-rail {
-  position: sticky;
-  top: 16px;
-  max-height: calc(100dvh - 32px);
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-.flowcard .graphbox {
-  padding: 10px 8px 4px;
-}
-.flowcard svg.dag {
-  cursor: pointer;
-}
-.rail-hint {
-  padding: 8px 13px 12px;
-  font-size: var(--nn-text-micro);
-  color: var(--faint);
-}
-.proc-detail-card .detail-inner {
-  padding: 13px 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
-/* ---- Versions tab ---- */
+/* ---- About dialog ---- */
+.nn-about-dialog {
+  width: min(860px, calc(100vw - 24px));
+}
+.nn-about-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 20px;
+  margin: 0 0 16px;
+  font-size: var(--nn-text-small);
+}
+.nn-about-facts dt {
+  color: var(--muted);
+}
+.nn-about-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .nn-versions {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  max-width: 1100px;
+  gap: 14px;
 }
-
-.nn-versions-checked {
-  margin: 0;
-  font-size: var(--nn-text-small);
-  color: var(--muted);
-}
-
 .nn-versions-section {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-x: auto;
 }
-
 .nn-versions-section h3 {
   margin: 0;
   font-size: var(--nn-text-body);
   font-weight: 700;
   color: var(--text);
 }
-
+.nn-versions-checked,
 .nn-versions-hint {
   margin: 0;
   font-size: var(--nn-text-micro);
   color: var(--muted);
 }
-
-.nn-versions-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--nn-text-small);
-}
-
-.nn-versions-table th {
-  text-align: left;
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-  padding: 6px 8px;
-}
-
-.nn-versions-table td {
-  border-bottom: 1px solid var(--border);
-  padding: 7px 8px;
-  color: var(--text);
-  vertical-align: top;
-}
-
-.nn-versions-table td:first-child {
-  font-weight: 600;
-}
-
-.nn-versions-status {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 1px 9px;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.nn-versions-status--ok {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.nn-versions-status--warn {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.nn-versions-status--info {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.nn-versions-status--muted {
-  background: #f1f5f9;
-  color: #475569;
-}
-
-/* ---- Map tab ---- */
-.nn-map {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.nn-map-title {
-  margin: 8px 0 0;
-  font-size: var(--nn-text-body);
-  font-weight: 700;
-  color: var(--text);
-}
-
-.nn-map-hint {
-  margin: 0;
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-
-.nn-map-tree {
-  height: 460px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-}
-
-.nn-map-picker {
-  font-size: var(--nn-text-small);
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nn-map-pick {
-  max-width: 420px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 4px 8px;
-  background: var(--surface);
-  color: var(--text);
-}
-
-.nn-map-words {
-  margin: 0;
-  font-size: var(--nn-text-small);
-  color: var(--text);
-}
-
-.nn-map-words .nn-concept-link {
-  text-decoration: underline;
-}
-
-.nn-map-ego {
-  height: 340px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-}
-
-/* ---- Procedure step timeline (flow panel) ---- */
-/* One row per step: marker, toggle, and the step card opening in place. The accordion keeps
-   one step open so the flow graph, the timeline and the card never disagree. */
-.proc-stepper > .doc-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  align-items: start;
-}
-.proc-stepper > .doc-step:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  inset-block: calc(1rem + 12px) -16px;
-  inset-inline-start: 17px;
-  width: 1px;
-  background: var(--border-strong);
-  pointer-events: none;
-}
-.proc-timeline-marker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--nn-rank-line, 20px);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.proc-timeline-dot {
-  width: var(--nn-rank-dot, 10px);
-  height: var(--nn-rank-dot, 10px);
-  flex: 0 0 var(--nn-rank-dot, 10px);
-  border: 2px solid var(--muted);
-  border-radius: 50%;
-  background: var(--surface);
-}
-.proc-timeline-marker.done {
-  color: var(--success);
-}
-.proc-timeline-marker.done .proc-timeline-dot {
-  border-color: var(--success);
-  background: var(--success);
-}
-.proc-timeline-marker.active .proc-timeline-dot {
-  border-color: var(--primary);
-}
-.proc-timeline-marker.current .proc-timeline-dot {
-  border-color: var(--primary);
-}
-.proc-timeline-marker.waiting .proc-timeline-dot {
-  border-color: var(--warning);
-}
-.proc-timeline-marker.failed .proc-timeline-dot {
-  border-color: var(--danger);
-}
-.proc-timeline-content {
-  min-width: 0;
-}
-.proc-step-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  /* The row's padding carries the rank band now; the toggle adds no inset of its own. */
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--nn-text-title-sm);
-  font-weight: 700;
-  line-height: var(--nn-rank-line, 20px);
-  text-align: start;
-  cursor: pointer;
-}
-.proc-step-toggle:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm, 6px);
-}
-
-/* ---- Procedures: console feedback round (2026-12-07) ----
-   White surface under the runner, a collapsed procedure picker instead of a permanent
-   sidebar, and counters that live on the view tabs instead of a summary strip. */
-
-/* The runner reads as a document on white, not as a panel on the page grey. */
-.nn-procedure-view {
-  background: var(--surface, #fff);
-  border-radius: var(--radius, 8px);
-}
-
-/* Mode tabs carry their own count, so the "23 procedures / 5 runs" strip is gone. */
-.proc-mode-tab .proc-mode-count {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--surface-2, #f1f5f9);
-  color: var(--muted, #475569);
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.proc-mode-tab.active .proc-mode-count {
-  background: var(--surface-2, #f1f5f9);
-  color: var(--text, #202124);
-}
-
-/* Procedure picker: one collapsed row showing the active procedure; opening it drops a
-   full-width panel over the runner with the tree and its search. */
-.proc-picker {
-  position: relative;
-  margin-bottom: 14px;
-}
-.proc-picker-trigger {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
-  background: var(--surface, #fff);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-body);
-  text-align: start;
-  cursor: pointer;
-}
-.proc-picker-trigger:hover {
-  border-color: var(--primary);
-}
-.proc-picker-trigger:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.proc-picker-caret {
-  flex: 0 0 auto;
-  color: var(--muted);
-  transition: transform 120ms ease;
-}
-.proc-picker[data-open='true'] .proc-picker-caret {
-  transform: rotate(180deg);
-}
-.proc-picker-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.proc-picker-panel {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  max-height: min(60vh, 520px);
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
-  background: var(--surface, #fff);
-  box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.28);
-}
-.proc-picker-panel[hidden] {
-  display: none;
-}
-.proc-picker-panel .proc-navigator-title {
-  margin: 0 0 8px;
-}
-
-/* The picker replaced the sticky sidebar: the runner is one full-width column now. */
-.proc-explorer.proc-explorer-stacked {
-  display: block;
-}
-.proc-explorer-stacked .proc-explorer-content {
-  min-width: 0;
-}
-
-/* With the title gone, the action row is just the primary action, kept to the left. */
-.proc-explorer-stacked .proc-explorer-content > .proc-top {
-  justify-content: flex-start;
-  margin: 0 0 10px;
-}
-
-/* Pages of one procedure: Steps & flow and its Runs, as a small underline strip
-   under the action row. Rendered by renderProcedurePageTabs. */
-.proc-page-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 14px;
-  border-bottom: 1px solid var(--border, #e2e8f0);
-}
-.proc-page-tab {
-  appearance: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted, #475569);
-  font: inherit;
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  padding: 8px 12px;
-  margin-bottom: -1px;
-  cursor: pointer;
-}
-.proc-page-tab:hover {
-  color: var(--text, #0f172a);
-}
-.proc-page-tab.active {
-  border-bottom-color: currentColor;
-  color: var(--text, #0f172a);
-}
-.proc-page-tab:focus-visible {
-  outline: 2px solid var(--primary, #4d0e4e);
-  outline-offset: 2px;
-}
-
-/* An expanded step owns its heading: the toggle grows and the duplicate <h2> is gone. */
-.proc-step-toggle[aria-expanded='true'] {
-  font-size: var(--nn-text-title);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.proc-all-runs {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  padding: 0 4px;
+.nn-about-terms {
+  margin-top: 16px;
 }
 
 /* Save Changes and the domaiNN folder are ONE section. The wrapper is the group; the
    folder block is its envelope, not a separate menu entry: no card of its own, no bold
    uppercase banner competing with the item labels beside it. It reads as the answer to
    "where does Save write?", indented under the row that needs the answer. */
-.nn-navbar-actions-menu .nn-actions-menu-reviewer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--nn-border, #e2e8f0);
-  margin-bottom: 4px;
-}
-.nn-navbar-actions-menu .nn-actions-menu-reviewer-label {
-  font-size: var(--nn-text-micro);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--nn-muted, #64748b);
-  flex: 0 0 auto;
-}
-.nn-navbar-actions-menu .nn-actions-menu-reviewer-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 3px 8px;
-  border: 1px solid var(--nn-border, #cbd5e1);
-  border-radius: 6px;
-  font: inherit;
-  font-size: var(--nn-text-micro);
-}
-
 .nn-export-more-actions .nn-actions-menu-section {
   display: flex;
   flex-direction: column;
@@ -12366,284 +9514,6 @@ table.proc-artifacts-table tbody tr:hover {
 }
 .nn-export-more-actions .nn-actions-menu-folder .nn-folder-access-actions {
   margin-top: 2px;
-}
-/* ---- Procedures: runs bar, blueprint list and stepper (2026-11-27 feedback) ----
-   Later rules on purpose: the rules above are scattered across the file. */
-
-/* The runs bar: a head (label, filter, the one action) over the list of choices. */
-.proc-runs {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-}
-.proc-runs-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.proc-runs-head .proc-runs-label {
-  margin-right: 0;
-}
-/* The filter is one segmented control, quieter than the run chips it filters. */
-.proc-runs-head .proc-run-filters {
-  gap: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.proc-runs-head button.proc-run-filter {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 500;
-  padding: 3px 10px;
-}
-.proc-runs-head button.proc-run-filter + button.proc-run-filter {
-  border-left: 1px solid var(--border);
-}
-.proc-runs-head button.proc-run-filter.active {
-  background: var(--surface-2);
-  color: var(--text);
-  font-weight: 600;
-}
-.proc-runs-head button.proc-start-run {
-  margin-left: auto;
-}
-.proc-mode-tabs {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 14px;
-  border-bottom: 1px solid var(--border);
-}
-.proc-mode-tab {
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted, #667085);
-  cursor: pointer;
-  font: inherit;
-}
-.proc-mode-tab.active {
-  /* Same underline language as the header tabs and every group's sub-tabs. */
-  border-bottom-color: currentColor;
-  color: var(--text, #202124);
-  font-weight: 600;
-}
-.proc-explorer {
-  display: grid;
-  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
-  align-items: start;
-  gap: 18px;
-}
-.proc-explorer-nav {
-  position: sticky;
-  top: 12px;
-  min-width: 0;
-  max-height: calc(100vh - 24px);
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 8px);
-  background: var(--surface, #fff);
-}
-.proc-navigator-title {
-  margin: 0 0 10px;
-  font-size: var(--nn-text-body);
-}
-.proc-navigator-search,
-.proc-all-runs-search {
-  box-sizing: border-box;
-  width: 100%;
-  margin-bottom: 10px;
-}
-.proc-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.proc-tree-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: calc(var(--proc-tree-depth, 0) * 12px);
-}
-.proc-tree-disclosure,
-.proc-tree-spacer {
-  display: inline-grid;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 28px;
-  place-items: center;
-}
-.proc-tree-disclosure {
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted, #667085);
-  cursor: pointer;
-}
-.proc-tree-disclosure:hover {
-  background: var(--surface-2, #f3f4f6);
-}
-.proc-tree-select {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text, #202124);
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.proc-tree-select:hover,
-.proc-tree-select.active {
-  background: var(--surface-2, #f3f4f6);
-}
-.proc-tree-select.active {
-  color: var(--accent, #315efb);
-  font-weight: 600;
-}
-.proc-origin-badge {
-  flex: 0 0 auto;
-  max-width: 45%;
-  overflow: hidden;
-  padding: 1px 6px;
-  border: 1px solid var(--border, #d0d5dd);
-  border-radius: 999px;
-  color: var(--muted, #667085);
-  font-size: var(--nn-text-micro);
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.proc-origin-domain {
-  border-color: var(--accent, #315efb);
-  color: var(--accent, #315efb);
-}
-.proc-tree-children {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.proc-tree-cycle,
-.proc-tree-empty {
-  padding: 6px 8px 6px 36px;
-  color: var(--muted, #667085);
-  font-size: var(--nn-text-small);
-}
-.proc-explorer-content {
-  min-width: 0;
-}
-.proc-selected-title {
-  margin: 0;
-  font-size: var(--nn-text-title);
-}
-.proc-explorer-content > .proc-top {
-  align-items: center;
-}
-.proc-all-runs {
-  min-width: 0;
-  padding: 0 4px;
-}
-.proc-all-runs-title {
-  margin: 0 0 4px;
-}
-.proc-all-runs-help {
-  margin: 0 0 14px;
-  color: var(--muted, #667085);
-}
-.proc-all-runs-table {
-  min-width: 0;
-}
-.proc-run-list {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
-  min-width: 0;
-}
-.proc-run-list > .proc-run-definition {
-  align-self: flex-start;
-}
-.proc-runs-search {
-  align-self: flex-end;
-  width: min(100%, 24rem);
-}
-.proc-runs-table {
-  width: 100%;
-  min-width: 0;
-}
-.proc-runs-table .nn-element-table-open {
-  white-space: nowrap;
-}
-@media (max-width: 860px) {
-  .proc-explorer {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .proc-explorer-nav {
-    position: static;
-    max-height: 16rem;
-  }
-}
-button.proc-run {
-  font-weight: 500;
-}
-button.proc-run.active {
-  font-weight: 600;
-}
-
-/* The bluepriNNt's own procedures: a plain line, not a row of disabled pills. */
-.proc-blueprint-item {
-  font-weight: 500;
-}
-.proc-blueprint-item.is-orphan {
-  opacity: 1;
-  background: transparent;
-  border-style: dashed;
-  color: var(--muted);
-}
-
-/* The stepper: a light list. Name in regular weight, status as a small tag, the
-   number quiet; the weight of the page is carried by the open step's card. */
-.proc-step-toggle {
-  /* One rank with the graph node's title: the step name is the step name in both views. */
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  line-height: var(--nn-rank-line, 20px);
-}
-.proc-step-toggle .badge {
-  flex: 0 0 auto;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: var(--nn-text-micro);
-  font-weight: 500;
-  line-height: 1.5;
-}
-.proc-timeline-number {
-  font-family: var(--mono);
-  font-size: var(--nn-text-micro);
-  font-weight: 400;
-  color: var(--muted);
-}
-.proc-flow-note {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-}
-.proc-flow-progress {
-  font-size: var(--nn-text-micro);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Details modal, inline tag input, Files sidebar, empty matrix cells (2026-11-27 feedback) ---- */
@@ -12688,20 +9558,6 @@ button.proc-run.active {
 }
 
 /* Files sidebar: the same field, icons and quiet type as the rest of the console. */
-.nn-files-sidebar .nn-input {
-  width: 100%;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-small);
-}
-.nn-files-sidebar .nn-input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
 .nn-category-header .chevron,
 .nn-file-icon {
   display: inline-flex;
@@ -12731,38 +9587,6 @@ button.proc-run.active {
 /* An element badge is never bold, even inside a table header, which is bold by default. */
 .nn-ku[data-ku-kind='element'] {
   font-weight: 400;
-}
-
-/* Map, deepest level: the elements of one concept, as buttons that carry their badge. */
-.nn-map-leaves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px;
-}
-.nn-map-leaf {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 11px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--nn-text-micro);
-  cursor: pointer;
-}
-.nn-map-leaf:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-.nn-map-leaf:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.nn-map-leaf-name {
-  font-weight: 600;
 }
 
 /* App consent notice: a red-tinted callout from the rejected-status tokens. */
@@ -12963,57 +9787,23 @@ button.proc-run.active {
 .nn-navigator-tree { list-style: none; margin: 10px 0 0; padding: 0; }
 .nn-navigator-tree .nn-navigator-tree { margin-left: 20px; padding-left: 12px; border-left: 1px solid var(--nn-border); }
 .nn-navigator-tree-item + .nn-navigator-tree-item { margin-top: 8px; }
-.nn-navigator-empty { color: var(--nn-muted); }
 .nn-navigator-sheet {
   border: 1px solid var(--nn-border);
   border-radius: var(--nn-radius, 10px);
   background: var(--nn-surface);
   margin-bottom: 10px;
 }
-.nn-navigator-sheet--collapsed { background: var(--nn-surface-2); }
 .nn-navigator-sheet-body { padding: 14px 16px; }
-.nn-navigator-sheet--collapsed .nn-navigator-sheet-body { padding: 9px 16px; }
 .nn-navigator-sheet-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.nn-navigator-level {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  padding: 2px 7px;
-  border: 1px solid var(--nn-border);
-  border-radius: var(--nn-radius-sm, 6px);
-  color: var(--nn-muted);
-  background: var(--nn-surface);
-  font-family: var(--nn-mono, monospace);
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .03em;
-}
-.nn-navigator-level[data-navigator-level='concept'],
-.nn-navigator-level[data-navigator-level='field'],
-.nn-navigator-level[data-navigator-level='matrix'] { border-style: dashed; }
 
 /* Nature is the console-wide KU vocabulary (KU_NATURE in ui-kit): a thick solid
-   border is a container, a thin mono border is structure, no border is content.
-   Navigator reuses it so a level reads the same here as in every other view. */
-.nn-navigator-level[data-navigator-nature='container'] {
+   border is a container,
+   a thin mono border is structure {
   border: 2px solid var(--nn-accent, #171717);
   color: var(--nn-text);
 }
-.nn-navigator-level[data-navigator-nature='structure'] {
-  border-width: 1.5px;
-  border-color: var(--nn-concept-2, #8b5cf6);
-  color: var(--nn-text);
-}
-.nn-navigator-level[data-navigator-nature='content'] { border: 0; }
 
 /* Core is provenance, not nature: a core blueprint ships with cogNNitive, so the
-   mark is an independent pip that never overrides the nature border. */
-.nn-navigator-level[data-navigator-core='true']::before {
-  content: '\25cf';
-  margin-right: 3px;
-  color: var(--nn-concept-2, #8b5cf6);
-}
 
 /* Relations are a graph, not the tree: they never join the breadcrumb. */
 .nn-navigator-relations { margin-top: 16px; }
@@ -13022,21 +9812,6 @@ button.proc-run.active {
   font-size: var(--nn-text-micro);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--nn-muted);
-}
-.nn-navigator-relations-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.nn-navigator-relations-item { display: flex; align-items: center; gap: 8px; }
-.nn-navigator-relations-arrow { color: var(--nn-muted); font-family: var(--nn-mono, monospace); }
-.nn-navigator-relations-field {
-  font-family: var(--nn-mono, monospace);
-  font-size: var(--nn-text-small);
   color: var(--nn-muted);
 }
 .nn-navigator-breadcrumb { margin-bottom: 10px; }
@@ -13049,110 +9824,36 @@ button.proc-run.active {
   padding: 0;
   list-style: none;
 }
-.nn-navigator-crumb {
-  max-width: 100%;
-  border: none;
-  border-radius: var(--nn-radius-sm, 6px);
-  background: transparent;
-  opacity: 0.72;
-  transition: opacity 140ms ease;
-}
-.nn-navigator-crumb:hover { opacity: 1; }
 .nn-navigator-crumb-body { padding: 2px 0; }
-.nn-navigator-crumb .nn-navigator-sheet-heading { gap: 5px; }
-.nn-navigator-crumb .nn-navigator-level {
-  font-size: var(--nn-text-micro);
-  padding: 1px 5px;
-  line-height: 1.3;
-}
 /* Breadcrumb ancestors read as quiet text: no unit borders or fills, smaller type. */
-#nn-tab-navigator .nn-navigator-crumb .nn-ku,
-#nn-tab-navigator .nn-navigator-crumb .nn-navigator-level {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-#nn-tab-navigator .nn-navigator-crumb .nn-ku {
-  font-size: var(--nn-text-small);
-  font-weight: 500;
-  padding: 1px 2px;
-  color: var(--nn-text, #0a0a0a);
-}
-#nn-tab-navigator .nn-navigator-crumb .nn-navigator-level {
-  font-size: var(--nn-text-micro);
-  padding: 0;
-  color: var(--nn-muted, #71717a);
-  letter-spacing: 0.05em;
-}
-#nn-tab-navigator .nn-navigator-crumb .nn-ku-more,
-#nn-tab-navigator .nn-navigator-crumb .nn-navigator-parent-action {
-  opacity: 0.4;
-  transition: opacity 140ms ease;
-}
-#nn-tab-navigator .nn-navigator-crumb:hover .nn-ku-more,
-#nn-tab-navigator .nn-navigator-crumb:hover .nn-navigator-parent-action,
-#nn-tab-navigator .nn-navigator-crumb:focus-within .nn-ku-more,
-#nn-tab-navigator .nn-navigator-crumb:focus-within .nn-navigator-parent-action {
-  opacity: 1;
-}
 .nn-navigator-separator {
   color: var(--nn-muted);
   font-size: var(--nn-text-micro);
   opacity: 0.55;
   padding: 0 2px;
 }
-.nn-navigator-parent-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  padding: 0;
-  color: var(--nn-muted);
-}
-.nn-navigator-crumb:hover .nn-navigator-parent-action { color: var(--nn-accent); }
 
 /* Element sheets inside Navigator: distinct subtle header bar + bolder, larger title */
-#nn-tab-navigator > [data-nn-component='element-card'] {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) {
   overflow: hidden;
 }
-#nn-tab-navigator > [data-nn-component='element-card'] > .nn-card-head {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) > .nn-card-head {
   background: var(--nn-surface-2, #f4f4f5);
   border-bottom: 1px solid var(--nn-border, #e5e5e5);
   margin: -12px -16px 12px;
   padding: 12px 16px;
   gap: 10px;
 }
-#nn-tab-navigator > [data-nn-component='element-card'] > .nn-card-head .nn-ku[data-ku-kind='element'] {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) > .nn-card-head .nn-ku[data-ku-kind='element'] {
   background: transparent;
 }
-#nn-tab-navigator > [data-nn-component='element-card'] > .nn-card-head .nn-ku[data-ku-kind='element'] .nn-ku-label {
+#nn-tab-navigator > :is([data-nn-component='element-card'],[data-nn-component='model-card']) > .nn-card-head .nn-ku[data-ku-kind='element'] .nn-ku-label {
   font-size: var(--nn-text-title-sm);
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
-.nn-navigator-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-top: 8px;
-  padding: 10px 12px;
-  text-align: left;
-  color: var(--nn-text);
-  background: var(--nn-surface-2);
-  border: 1px solid var(--nn-border);
-  border-radius: var(--nn-radius-sm, 6px);
-  cursor: pointer;
-}
-.nn-navigator-row:hover { border-color: var(--nn-accent); background: var(--nn-surface); }
-.nn-navigator-row:focus-visible { outline: 2px solid var(--nn-accent); outline-offset: 2px; }
-.nn-navigator-row-label { font-weight: 600; }
-.nn-navigator-row-detail { color: var(--nn-muted); font-size: var(--nn-text-small); }
-.nn-navigator-row-arrow { margin-left: auto; color: var(--nn-muted); }
-.nn-navigator-sheet-heading + .nn-navigator-row { margin-top: 16px; }
+
 
 /* ---------- Shared Procedure & Run Custom Sheets (spine + list + step panel) ---------- */
 .nn-proc-sheet {
@@ -13243,21 +9944,6 @@ button.proc-run.active {
 }
 .ptv-io-val {
   color: var(--nn-text, #0a0a0a);
-}
-.ptv-status-pill {
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface-2, #f4f4f5);
-  color: var(--nn-text, #0a0a0a);
-}
-.ptv-status-pill .proc-status-mark {
-  margin-right: 5px;
-  vertical-align: -2px;
 }
 .ptv-secondary-btn {
   font: inherit;
@@ -13485,6 +10171,7 @@ button.proc-artifact-link {
 }
 .ptv-turn-head {
   display: flex;
+  flex-basis: 100%;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
@@ -13606,16 +10293,6 @@ button.proc-artifact-link {
   flex-direction: column;
   gap: 10px;
 }
-.ptv-proc-runs-section .ptv-search {
-  font: inherit;
-  font-size: var(--nn-text-small);
-  padding: 6px 10px;
-  max-width: 300px;
-  border-radius: 7px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface, #fff);
-  color: var(--nn-text, #0a0a0a);
-}
 .ptv-empty-runs {
   display: flex;
   flex-direction: column;
@@ -13692,6 +10369,10 @@ button.proc-artifact-link {
   gap: 8px;
 }
 @media (max-width: 720px) {
+  /* One column on a phone: the spine drawing gives way to the named step list. */
+  .ptv-body { grid-template-columns: minmax(0, 1fr); }
+  .ptv-rail { display: none; }
+  .ptv-list { border-right: 0; border-bottom: 1px solid var(--nn-border, #e5e5e5); }
   .ptv-overview-io { grid-template-columns: 1fr; }
   .ptv-overview-io-arrow { transform: rotate(90deg); justify-self: center; }
 }
@@ -14141,15 +10822,6 @@ button.proc-artifact-link {
   padding: 4px 6px 6px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
-.nn-facet-search-input {
-  width: 100%;
-  padding: 4px 8px;
-  font-size: var(--nn-text-micro);
-  border: 1px solid var(--border, #cbd5e1);
-  border-radius: 5px;
-  background: var(--surface, #ffffff);
-  color: var(--text, #0f172a);
-}
 .nn-tags-popover-head {
   display: flex;
   align-items: center;
@@ -14225,20 +10897,6 @@ button.proc-artifact-link {
   letter-spacing: 0.05em;
   color: var(--muted, #64748b);
   margin: 10px 0 4px;
-}
-.nn-toast-action {
-  margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  font-size: var(--nn-text-micro);
-  font-weight: 600;
-  cursor: pointer;
-}
-.nn-toast-action:hover {
-  background: rgba(255, 255, 255, 0.26);
 }
 .nn-export-inspect-btn {
   margin-right: auto;
@@ -14334,30 +10992,60 @@ button.proc-artifact-link {
   font-size: var(--nn-text-small);
 }
 
-/* The chosen user, top right (#1637). */
-.nn-navbar-identity {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* How a domaiNN without users gets them (#1637). */
+.nn-identity-menu {
+  position: relative;
   margin-right: 8px;
 }
-
+.nn-identity-summary {
+  list-style: none;
+  padding: 5px 9px;
+}
+.nn-identity-summary::-webkit-details-marker {
+  display: none;
+}
+.nn-navbar-identity {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 16rem;
+  padding: 10px 12px;
+  border: 1px solid var(--nn-border, #e5e5e5);
+  border-radius: var(--nn-radius-sm, 6px);
+  background: var(--nn-surface, #ffffff);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+@media (max-width: 600px) {
+  .nn-identity-menu {
+    position: static;
+  }
+  .nn-navbar-identity {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+.nn-navbar-identity > span:first-child {
+  flex-basis: 100%;
+  font-size: var(--nn-text-micro);
+  color: var(--nn-muted, #666666);
+}
 .nn-navbar-identity-input {
-  width: 9rem;
-  padding: 2px 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
   border: 1px solid var(--nn-border, #d0d0d0);
-  border-radius: 999px;
+  border-radius: var(--nn-radius-sm, 6px);
+  font: inherit;
   font-size: var(--nn-text-small);
   background: transparent;
   color: inherit;
-}
-
-/* Users sub-tab (#1637): who curates this domaiNN, or how to add them. */
-.nn-users-view {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-width: 1100px;
 }
 
 .nn-users-empty {
@@ -14407,12 +11095,6 @@ button.proc-artifact-link {
   user-select: all;
 }
 
-.nn-users-sheets {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 /* Unified Explorer view */
 .nn-explorer-subbar {
   display: flex;
@@ -14424,49 +11106,36 @@ button.proc-artifact-link {
   border-bottom: 1px solid var(--border, #e2e8f0);
   padding: 0;
 }
-.nn-explorer-subtabs {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-}
-.nn-explorer-subtabs-list {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
-}
-.nn-explorer-subtab {
-  min-height: auto;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--muted, #475569);
-  background: transparent;
-  font: inherit;
-  font-size: var(--nn-text-small);
-  margin-bottom: -1px;
-  transition: color .15s ease, border-color .15s ease;
-}
-.nn-explorer-subtab:hover {
-  color: var(--text, #0f172a);
-}
-.nn-explorer-subtab.active {
-  border-bottom-color: currentColor;
-  color: var(--text, #0f172a);
-  font-weight: 600;
-}
-.nn-explorer-subtab:focus-visible {
-  outline: 2px solid var(--nn-focus);
-  outline-offset: 2px;
-}
+
 .nn-explorer-subcontrols {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.nn-explorer-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.nn-explorer-info-btn:hover {
+  color: var(--text, #0f172a);
+  background: var(--surface-2, #f1f5f9);
+}
+.nn-explorer-info-btn.active {
+  color: var(--primary, #4d0e4e);
+  background: color-mix(in srgb, var(--primary, #4d0e4e) 10%, transparent);
+}
+.nn-explorer-info-btn:focus-visible {
+  outline: 2px solid var(--primary, #4d0e4e);
+  outline-offset: 1px;
 }
 .nn-explorer-body {
   display: flex;
@@ -14537,12 +11206,6 @@ button.proc-artifact-link {
   font-size: var(--nn-text-body);
   font-weight: 700;
 }
-.nn-explorer-component-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
 .nn-explorer-units-host {
   margin-top: 10px;
 }
@@ -14551,11 +11214,9 @@ button.proc-artifact-link {
    Realms: a definition is structure (solid black border, black chip), a run is execution (dashed
    orange border, play icon, italic titles). The card stays orange whatever the state: only a run
    carries status marks, one icon and one semantic tone per status, never a tinted card. */
-.proc-main[data-proc-scope='definition'],
 .ptv-card[data-proc-scope='definition'] {
   border: var(--nn-realm-border, 1.5px) solid var(--nn-accent, #171717);
 }
-.proc-main[data-proc-scope='run'],
 .ptv-card[data-proc-scope='run'] {
   border: var(--nn-realm-border, 1.5px) dashed var(--nn-realm-execution, #ea580c);
 }
@@ -14591,35 +11252,12 @@ button.proc-artifact-link {
   width: 13px;
   height: 13px;
 }
-button.proc-run {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-button.proc-run.proc-run-definition {
-  color: var(--nn-accent, var(--primary));
-  border-color: var(--nn-accent, var(--primary));
-}
-button.proc-run.proc-run-table-open {
-  border: var(--nn-realm-border, 1.5px) dashed var(--nn-realm-execution, #ea580c);
-  font-style: italic;
-}
-[data-proc-scope='run'] .proc-run-title,
-[data-proc-scope='run'] .node-title,
 [data-proc-scope='run'] .proc-artifact-name,
 [data-proc-scope='run'] .ptv-name-text {
   font-style: italic;
 }
-[data-proc-scope='run'] .dag-list .dag-node,
 [data-proc-scope='run'] .proc-artifact {
   border-style: dashed;
-}
-.dag-list .dag-node.has-status-mark .node-dot {
-  display: none;
-}
-.dag-list .dag-node .proc-status-mark {
-  margin-left: auto;
-  align-self: center;
 }
 .badge .proc-status-mark,
 .ptv-badge .proc-status-mark {
@@ -14641,4 +11279,49 @@ button.proc-run.proc-run-table-open {
 }
 .proc-status-mark[data-status-tone='success'] {
   color: var(--success);
+}
+
+/* Form controls take the console font instead of the browser default. Family only, so
+   every control keeps the size its own rule gives it. */
+button,
+input,
+select,
+optgroup,
+textarea {
+  font-family: inherit;
+}
+
+
+/* ── Navigator: the concepts and fields of a level, one row each ──── */
+.nn-explorer-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.nn-explorer-empty-concepts {
+  margin-top: 8px;
+}
+.nn-explorer-empty-concepts > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--nn-text-small);
+}
+.nn-explorer-value-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nn-explorer-value {
+  max-width: min(100%, 48ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: var(--nn-text-micro);
+  cursor: pointer;
 }

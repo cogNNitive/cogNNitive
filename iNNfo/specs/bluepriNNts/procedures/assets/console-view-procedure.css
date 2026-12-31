@@ -1,4 +1,4 @@
-/***** Procedures View: Top tabs (Definition / Runs / Pending) + Generic tables *****/
+/***** Procedures View: top tabs (Definitions / Runs / Pending) + generic tables *****/
 .nn-procedure-tree-view {
   --ptv-row: 44px;
   --ptv-rail: 168px;
@@ -13,68 +13,10 @@
   gap: 14px;
 }
 
-/* ---------- Top horizontal tabs (Definition / Runs / Pending) ---------- */
-.nn-procedure-tree-view .ptv-top-tabs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--nn-border, #e5e5e5);
-  padding: 0 2px;
-}
-
-.nn-procedure-tree-view .ptv-top-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
-  margin-bottom: -1px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--nn-muted, #71717a);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: color 120ms ease, border-color 120ms ease;
-}
-
-.nn-procedure-tree-view .ptv-top-tab:hover:not(:disabled) {
-  color: var(--nn-text, #0a0a0a);
-}
-
-.nn-procedure-tree-view .ptv-top-tab.active {
-  color: var(--nn-text, #0a0a0a);
-  border-bottom-color: var(--nn-concept-8, #6366f1);
-  font-weight: 650;
-}
-
-.nn-procedure-tree-view .ptv-top-tab.is-inactive {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.nn-procedure-tree-view .ptv-top-tab-count {
-  font-family: var(--nn-mono, ui-monospace, monospace);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--nn-surface-2, #f4f4f5);
-  border: 1px solid var(--nn-border, #e5e5e5);
-  color: var(--nn-muted, #71717a);
-}
-
-.nn-procedure-tree-view .ptv-top-tab.active .ptv-top-tab-count {
-  color: var(--nn-concept-8, #6366f1);
-  border-color: color-mix(in srgb, var(--nn-concept-8, #6366f1) 35%, transparent);
-}
-
-.nn-procedure-tree-view .ptv-top-tab.has-pending .ptv-top-tab-count {
+/* ---------- Top horizontal tabs (Definitions / Runs / Pending) ---------- */
+.nn-procedure-tree-view .nn-tab.has-pending .nn-tab-count {
   color: #fff;
   background: var(--nn-concept-7, #f97316);
-  border-color: var(--nn-concept-7, #f97316);
 }
 
 .nn-procedure-tree-view .ptv-stage {
@@ -126,15 +68,9 @@
   flex-wrap: wrap;
 }
 
-.nn-procedure-tree-view .ptv-search {
-  font: inherit;
-  font-size: 13px;
-  padding: 6px 10px;
+.nn-procedure-tree-view .nn-search-input {
+  width: auto;
   min-width: 220px;
-  border-radius: 7px;
-  border: 1px solid var(--nn-border, #e5e5e5);
-  background: var(--nn-surface, #fff);
-  color: var(--nn-text, #0a0a0a);
 }
 
 .nn-procedure-tree-view .ptv-filter-chips {
@@ -169,14 +105,40 @@
 
 .nn-procedure-tree-view .ptv-exec-table-host {
   min-width: 0;
-  overflow-x: auto;
 }
 
-.nn-procedure-tree-view .ptv-pending-inbox {
+.nn-procedure-tree-view .ptv-modes {
+  align-self: flex-start;
+}
+
+.nn-procedure-tree-view .ptv-pending-list {
+  list-style: none;
   margin: 0;
+  padding: 0;
 }
 
-/* Blueprint procedure opened from the unified Definition table. */
+.nn-procedure-tree-view .ptv-pending-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nn-procedure-tree-view .ptv-pending-item .nn-nav-row {
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+}
+
+.nn-procedure-tree-view .ptv-pending-item .nn-ku-wrap {
+  flex: none;
+  max-width: 100%;
+}
+
+.nn-procedure-tree-view .ptv-pending-item .nn-nav-row-meta {
+  flex: 1 1 220px;
+}
+
+/* Blueprint procedure opened from Definitions. */
 .nn-procedure-tree-view .ptv-blueprint-detail {
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: var(--nn-radius, 8px);
@@ -211,36 +173,34 @@
 }
 
 
-/* ---------- Home: Graph and Tree tabs (procedure call hierarchy) ---------- */
+/* ---------- Tree and Graph (procedure call hierarchy) ---------- */
 .nn-procedure-tree-view .ptv-home-section {
   min-width: 0;
 }
 
 .nn-procedure-tree-view .ptv-graph-host {
-  position: relative;
   width: 100%;
-  min-height: 200px;
   border: 1px solid var(--nn-border, #e5e5e5);
   border-radius: var(--nn-radius, 8px);
   background: var(--nn-surface, #fff);
   overflow: auto;
 }
 
-.nn-procedure-tree-view .ptv-graph-host svg {
-  display: block;
-  width: 100%;
+/* The drawing keeps its own size: a wide call tree scrolls instead of shrinking. */
+.nn-procedure-tree-view .ptv-graph-canvas {
+  margin: 0 auto;
 }
 
-.nn-procedure-tree-view .ptv-graph-fallback-node {
-  font: inherit;
-  font-size: 13px;
-  padding: 8px 12px;
-  margin: 6px;
-  border-radius: 7px;
-  border: 1px solid var(--nn-concept-8, #6366f1);
-  background: var(--nn-surface, #fff);
-  color: var(--nn-text, #0a0a0a);
-  cursor: pointer;
+.nn-procedure-tree-view .ptv-graph-lone {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+
+.nn-procedure-tree-view .ptv-graph-lone > * {
+  min-width: 0;
+  justify-self: start;
+  max-width: 100%;
 }
 
 .nn-procedure-tree-view .ptv-tree {

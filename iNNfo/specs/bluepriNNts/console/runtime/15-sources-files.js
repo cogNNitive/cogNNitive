@@ -64,27 +64,34 @@
     return Math.round((Number(rate) || 0) * 100) + '%'
   }
 
+  // The Files view's frame, the same inside the Navigator and in a standalone Files console.
+  var FILES_FRAME =
+    '<div class="nn-files-toolbar">' +
+    '<div class="nn-files-view-toggle"></div>' +
+    '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
+    '</div>' +
+    '<div class="nn-files-view-container view-mode-explorer">' +
+    '<div class="nn-files-split">' +
+    '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
+    '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
+    '</div>' +
+    '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
+    '</div>'
+
   function renderFilesTab(doc, files, opts) {
     opts = opts || {}
     var customHost = opts.host && opts.host.nodeType === 1 ? opts.host : null
     var host = customHost || doc.getElementById('nn-tab-files')
     if (!host || !files || !Array.isArray(files.inventory)) return
     host.removeAttribute('hidden')
+    host.innerHTML = FILES_FRAME
 
-    var sidebar = customHost ? customHost.querySelector('.nn-files-sidebar') : doc.getElementById('nn-files-sidebar')
-    var detail = customHost ? customHost.querySelector('.nn-files-detail') : doc.getElementById('nn-files-detail')
-    var pipeline = customHost ? customHost.querySelector('.nn-files-pipeline') : doc.getElementById('nn-files-pipeline')
+    var sidebar = host.querySelector('.nn-files-sidebar')
+    var detail = host.querySelector('.nn-files-detail')
+    var pipeline = host.querySelector('.nn-files-pipeline')
     var split = host.querySelector('.nn-files-split')
-    var statPill = customHost
-      ? customHost.querySelector('.nn-files-stat-pill')
-      : doc.getElementById('nn-files-active-stat')
-    var explorerBtn = customHost
-      ? customHost.querySelector('[data-mode="explorer"]')
-      : doc.getElementById('nn-files-mode-explorer')
-    var pipelineBtn = customHost
-      ? customHost.querySelector('[data-mode="pipeline"]')
-      : doc.getElementById('nn-files-mode-pipeline')
-    var dialog = doc.getElementById('nn-file-preview-dialog')
+    var statPill = host.querySelector('.nn-files-stat-pill')
+    var toggle = host.querySelector('.nn-files-view-toggle')
 
     var inventory = files.inventory
     var stats = files.stats || {}
@@ -257,18 +264,21 @@
       if (!sidebar) return
       sidebar.innerHTML = ''
 
-      var search = doc.createElement('input')
-      search.type = 'search'
-      search.className = 'nn-input'
-      search.setAttribute('placeholder', 'Filter files by path\u2026')
-      search.setAttribute('aria-label', 'Filter files by path')
-      search.value = state.query
-      search.addEventListener('input', function () {
-        state.query = String(search.value || '')
-          .toLowerCase()
-          .trim()
-        renderSidebar()
-      })
+      var search = UI.SearchInput(
+        {
+          value: state.query,
+          placeholder: 'Filter files by path\u2026',
+          ariaLabel: 'Filter files by path',
+          onInput: function (value) {
+            state.query = value.toLowerCase().trim()
+            renderSidebar()
+            var next = sidebar.querySelector('.nn-search-input')
+            next.focus()
+            if (next.setSelectionRange) next.setSelectionRange(next.value.length, next.value.length)
+          },
+        },
+        { doc: doc },
+      )
       sidebar.appendChild(search)
 
       var anyGroup = false
@@ -344,7 +354,9 @@
         sidebar.appendChild(group)
       })
 
-      if (!anyGroup) sidebar.appendChild(el('p', 'nn-files-empty', 'No files match this filter.'))
+      if (!anyGroup) sidebar.appendChild(
+        UI.EmptyState({ message: 'No files match this filter.' }, { doc: doc }),
+      )
     }
 
     /* ---- workspace dashboard ---------------------------------------------- */
@@ -354,18 +366,18 @@
       detail.innerHTML = ''
       var dash = el('div', 'nn-files-dashboard')
 
-      var kpis = el('div', 'nn-files-kpis')
-      function kpi(label, value, sub) {
-        kpis.appendChild(kpiCard(label, value, sub))
+      var items = []
+      function addStat(label, value, hint) {
+        items.push({ label: label, value: value, hint: hint })
       }
-      kpi('Files', String(stats.totalFiles || inventory.length), 'indexed in this workspace')
-      kpi('Footprint', filesFmtBytes(stats.totalBytes || 0), 'total bytes on disk')
-      kpi(
+      addStat('Files', String(stats.totalFiles || inventory.length), 'indexed in this workspace')
+      addStat('Footprint', filesFmtBytes(stats.totalBytes || 0), 'total bytes on disk')
+      addStat(
         'Source coverage',
         filesPct(stats.sourceCoverageRate),
         (stats.uncitedSourceCount || 0) + ' uncited',
       )
-      kpi(
+      addStat(
         'Sidecars',
         String(
           (stats.sidecarMissingCount || 0) +
@@ -374,97 +386,101 @@
         ),
         'missing, invalid or stale',
       )
-      dash.appendChild(kpis)
+      dash.appendChild(UI.KpiGrid({ items: items }, { doc: doc }))
 
       var byCategory = stats.storageByCategory || {}
-      var segments = el('div', 'nn-storage-bar')
-      var legend = el('div', 'nn-storage-legend')
       var palette = ['#3b82f6', '#8b5cf6', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444']
-      FILES_CATEGORIES.forEach(function (cat, i) {
-        var bytes = byCategory[cat.id] || 0
-        if (!bytes) return
-        var pct = stats.totalBytes ? (bytes / stats.totalBytes) * 100 : 0
-        var seg = el('div', 'nn-storage-segment')
-        seg.style.width = pct.toFixed(2) + '%'
-        seg.style.background = palette[i % palette.length]
-        seg.setAttribute('title', cat.title + ': ' + filesFmtBytes(bytes))
-        segments.appendChild(seg)
-        var item = el('span', 'nn-storage-legend-item')
-        var dot = el('span', 'nn-storage-legend-dot')
-        dot.style.background = palette[i % palette.length]
-        item.appendChild(dot)
-        item.appendChild(el('span', null, cat.title + ' ' + filesFmtBytes(bytes)))
-        legend.appendChild(item)
-      })
-      var storageWrap = el('div', 'nn-storage-bar-wrap')
+      var storageWrap = el('div', 'nn-files-section')
       storageWrap.appendChild(el('h3', 'nn-files-section-title', 'Storage distribution'))
-      storageWrap.appendChild(segments)
-      storageWrap.appendChild(legend)
+      storageWrap.appendChild(
+        UI.StackedBar(
+          {
+            ariaLabel: 'Storage by category',
+            segments: FILES_CATEGORIES.map(function (cat, i) {
+              var bytes = byCategory[cat.id] || 0
+              return {
+                label: cat.title,
+                value: bytes,
+                display: filesFmtBytes(bytes),
+                color: palette[i % palette.length],
+              }
+            }),
+          },
+          { doc: doc },
+        ),
+      )
       dash.appendChild(storageWrap)
 
       if (origins.length) {
-        var table = doc.createElement('table')
-        table.className = 'nn-origins-table'
-        // Origin rows are filesystem facts, not knowledge-unit references, so
-        // the Ku tree guard's exemption marker applies to the whole table.
+        var table = UI.DataTable(
+          {
+            columns: [
+              {
+                key: 'alias',
+                label: 'Origin',
+                sortable: true,
+                value: function (o) {
+                  return String(o.alias || o.id)
+                },
+                render: function (name, o) {
+                  var cell = el('span')
+                  cell.appendChild(el('code', null, name))
+                  if (o.origin) cell.appendChild(el('span', null, ' ' + String(o.origin)))
+                  return cell
+                },
+              },
+              {
+                key: 'state',
+                label: 'State',
+                sortable: true,
+                value: function (o) {
+                  return String(o.state || 'adhoc')
+                },
+                render: function (state) {
+                  var cell = el('span')
+                  cell.appendChild(el('span', 'nn-origin-state-dot ' + state))
+                  cell.appendChild(el('span', null, ' ' + state))
+                  return cell
+                },
+              },
+              {
+                key: 'files',
+                label: 'Files',
+                sortable: true,
+                value: function (o) {
+                  return (o.files || []).length
+                },
+              },
+            ],
+            rows: origins,
+          },
+          { doc: doc },
+        )
+        table.classList.add('nn-origins-table')
+        // Origin rows are filesystem facts, not knowledge-unit references.
         table.setAttribute('data-ku-exempt', '1')
-        var thead = doc.createElement('thead')
-        var hr = doc.createElement('tr')
-        ;['Origin', 'State', 'Files'].forEach(function (h) {
-          hr.appendChild(el('th', null, h))
-        })
-        thead.appendChild(hr)
-        table.appendChild(thead)
-        var tbody = doc.createElement('tbody')
-        origins.forEach(function (o) {
-          var tr = doc.createElement('tr')
-          var tdOrigin = doc.createElement('td')
-          tdOrigin.appendChild(el('code', null, String(o.alias || o.id)))
-          if (o.origin) tdOrigin.appendChild(el('span', null, ' ' + String(o.origin)))
-          tr.appendChild(tdOrigin)
-          var tdState = doc.createElement('td')
-          tdState.appendChild(el('span', 'nn-origin-state-dot ' + (o.state || 'adhoc')))
-          tdState.appendChild(el('span', null, ' ' + String(o.state || 'adhoc')))
-          tr.appendChild(tdState)
-          tr.appendChild(el('td', null, String((o.files || []).length)))
-          tbody.appendChild(tr)
-        })
-        table.appendChild(tbody)
         var originsWrap = el('div', 'nn-files-origins')
         originsWrap.appendChild(el('h3', 'nn-files-section-title', 'Origins'))
         originsWrap.appendChild(table)
         dash.appendChild(originsWrap)
       }
 
-      var alerts = el('div', 'nn-files-alerts')
-      function alert(count, one, many) {
-        if (!count) return
-        var card = el('div', 'nn-integrity-alert')
-        card.appendChild(el('strong', null, String(count)))
-        card.appendChild(el('span', null, ' ' + (count === 1 ? one : many)))
-        alerts.appendChild(card)
-      }
-      alert(
-        stats.uncitedSourceCount,
-        'source file is never cited by a knowledge unit or a change',
-        'source files are never cited by a knowledge unit or a change',
+      // Alerts holds what is wrong with each file; here is only how many there are.
+      var flagged = {}
+      alertsOf(consoleMeta || {}, { files: files, changes: opts.changes }).open.forEach(
+        function (row) {
+          if (row.path) flagged[row.path] = true
+        },
       )
-      alert(stats.sidecarMissingCount, 'file has no sidecar', 'files have no sidecar')
-      alert(
-        stats.sidecarInvalidCount,
-        'sidecar has an invalid frontmatter',
-        'sidecars have an invalid frontmatter',
-      )
-      alert(
-        stats.sidecarMismatchCount,
-        'sidecar digest no longer matches its file',
-        'sidecar digests no longer match their file',
-      )
-      if (alerts.childNodes.length) {
-        var alertsWrap = el('div', 'nn-files-section')
-        alertsWrap.appendChild(el('h3', 'nn-files-section-title', 'Integrity signals'))
-        alertsWrap.appendChild(alerts)
-        dash.appendChild(alertsWrap)
+      var flaggedCount = Object.keys(flagged).length
+      if (flaggedCount) {
+        var text =
+          plural(flaggedCount, 'file has', 'files have') + ' an integrity alert.'
+        // A standalone Files console has no Alerts view to open.
+        var note = doc.documentElement.hasAttribute('data-nn-scope')
+          ? el('p', 'nn-files-hint', text)
+          : hashLink('#alerts', text, 'nn-summary-warning-link')
+        dash.appendChild(note)
       }
 
       detail.appendChild(dash)
@@ -477,17 +493,23 @@
       detail.innerHTML = ''
       var card = el('div', 'nn-file-detail-card')
 
-      var crumb = el('div', 'nn-file-detail-breadcrumb')
-      var back = doc.createElement('a')
-      back.setAttribute('href', '#files')
-      back.textContent = 'Workspace overview'
-      back.addEventListener('click', function (ev) {
-        ev.preventDefault()
-        selectFile('')
-      })
-      crumb.appendChild(back)
-      crumb.appendChild(el('span', null, ' / ' + entry.path))
-      card.appendChild(crumb)
+      card.appendChild(
+        UI.Breadcrumb(
+          {
+            items: [
+              {
+                label: 'Workspace overview',
+                href: '#files',
+                onSelect: function () {
+                  selectFile('')
+                },
+              },
+              { label: entry.path },
+            ],
+          },
+          { doc: doc },
+        ),
+      )
 
       var header = el('div', 'nn-file-detail-header')
       header.appendChild(el('h2', 'nn-file-detail-title', filesBaseName(entry.path)))
@@ -517,7 +539,7 @@
       copy.addEventListener('click', function () {
         var text = String(entry.sha256 || '')
         var view = doc.defaultView
-        copyTextToClipboard(doc, text).then(function (ok) {
+        UI.copyText(text, doc).then(function (ok) {
           if (ok) {
             copy.textContent = 'copied'
             if (view && view.setTimeout) {
@@ -639,24 +661,47 @@
         card.appendChild(changeSection)
       }
 
+      // The lineage repeats nothing already listed above.
       var line = lineage[entry.path]
       if (line) {
-        var tiers = el('div', 'nn-lineage-tier')
-        tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
-        var chain = el('div', 'nn-lineage-units')
-        ;(line.unitIds || []).forEach(function (uid) {
-          chain.appendChild(kuBadge(uid))
+        var canonical = function (id) {
+          return (elementsById[id] && elementsById[id].id) || id
+        }
+        var listed = {}
+        citedUnits.forEach(function (uid) {
+          listed[canonical(uid)] = true
         })
-        tiers.appendChild(chain)
-        if ((line.changesetIds || []).length) {
-          tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + line.changesetIds.join(', ')))
+        var units = line.unitIds || []
+        var moreUnits = units.some(function (uid) {
+          return !listed[canonical(uid)]
+        })
+        var changeIds = line.changesetIds || []
+        var moreChanges = changeIds.some(function (id) {
+          return citedChanges.indexOf(id) === -1
+        })
+        var sourcePaths = (line.sourcePaths || []).filter(function (p) {
+          return p !== entry.path
+        })
+        if (moreUnits || moreChanges || sourcePaths.length) {
+          var tiers = el('div', 'nn-lineage-tier')
+          tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
+          if (moreUnits) {
+            var chain = el('div', 'nn-lineage-units')
+            units.forEach(function (uid) {
+              chain.appendChild(kuBadge(uid))
+            })
+            tiers.appendChild(chain)
+          }
+          if (moreChanges) {
+            tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + changeIds.join(', ')))
+          }
+          if (sourcePaths.length) {
+            tiers.appendChild(
+              el('p', 'nn-lineage-sub', 'Original files: ' + sourcePaths.join(', ')),
+            )
+          }
+          card.appendChild(tiers)
         }
-        if ((line.sourcePaths || []).length) {
-          tiers.appendChild(
-            el('p', 'nn-lineage-sub', 'Original files: ' + line.sourcePaths.join(', ')),
-          )
-        }
-        card.appendChild(tiers)
       }
 
       var actions = el('div', 'nn-file-actions')
@@ -735,7 +780,7 @@
           return {
             id: 'origin:' + o.id,
             name: o.alias || o.id,
-            sub: (o.files || []).length + ' files · ' + (o.state || 'adhoc'),
+            sub: plural((o.files || []).length, 'file') + ' · ' + (o.state || 'adhoc'),
           }
         }),
         sources: sourcesStage.map(function (f) {
@@ -1015,17 +1060,7 @@
     /* ---- preview dialog --------------------------------------------------- */
 
     function openPreview(entry) {
-      if (!dialog) return
-      var title = doc.getElementById('nn-file-preview-title')
-      var badge = doc.getElementById('nn-file-preview-badge')
-      var size = doc.getElementById('nn-file-preview-size')
-      var body = doc.getElementById('nn-file-preview-body')
-      if (title) title.textContent = filesBaseName(entry.path)
-      if (badge) badge.textContent = FILES_CATEGORY_LABEL[entry.category] || entry.category
-      if (size) size.textContent = filesFmtBytes(entry.size)
-      if (!body) return
-      body.innerHTML = ''
-
+      var body = el('div', 'nn-dialog-pane nn-file-preview-body')
       var mime = String(entry.mimeType || '')
       var truncated = entry.snippetTruncated === true
       if (typeof entry.snippet === 'string' && mime.indexOf('image/') !== 0) {
@@ -1052,47 +1087,60 @@
         body.appendChild(card)
       }
 
-      var copyBtn = doc.getElementById('nn-file-preview-copy')
-      if (copyBtn) {
-        copyBtn.onclick = function () {
-          if (typeof entry.snippet === 'string') {
-            copyTextToClipboard(doc, entry.snippet)
-          }
-        }
-      }
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    }
-
-    function closePreview() {
-      if (!dialog) return
-      if (typeof dialog.close === 'function') dialog.close()
-      else dialog.removeAttribute('open')
-    }
-
-    if (dialog && !dialog.getAttribute('data-nn-bound')) {
-      dialog.setAttribute('data-nn-bound', '1')
-      var closeBtn = doc.getElementById('nn-file-preview-close')
-      var dismissBtn = doc.getElementById('nn-file-preview-dismiss')
-      if (closeBtn) closeBtn.addEventListener('click', closePreview)
-      if (dismissBtn) dismissBtn.addEventListener('click', closePreview)
-      dialog.addEventListener('click', function (ev) {
-        if (ev.target === dialog) closePreview()
+      var copyBtn = el('button', 'nn-edit-btn nn-edit-btn-secondary', 'Copy Content')
+      copyBtn.type = 'button'
+      copyBtn.id = 'nn-file-preview-copy'
+      copyBtn.addEventListener('click', function () {
+        if (typeof entry.snippet === 'string') UI.copyText(entry.snippet, doc)
       })
+      var closeBtn = el('button', 'nn-edit-btn nn-edit-btn-secondary', 'Close')
+      closeBtn.type = 'button'
+      var dialog = openDialog(doc, 'nn-file-preview-dialog', {
+        title: filesBaseName(entry.path),
+        className: 'nn-dialog-wide',
+        head: [
+          el('span', 'nn-badge', FILES_CATEGORY_LABEL[entry.category] || entry.category),
+          el('span', 'nn-file-preview-size', filesFmtBytes(entry.size)),
+        ],
+        body: [body],
+        footer: [copyBtn, closeBtn],
+      })
+      closeBtn.addEventListener('click', dialog.cancel)
     }
 
     /* ---- state ------------------------------------------------------------ */
 
+    var modeTabs = null
+    if (toggle) {
+      modeTabs = UI.Tabs(
+        {
+          variant: 'segmented',
+          ariaLabel: 'Files view',
+          items: [
+            ['explorer', 'Browse files'],
+            ['pipeline', 'Processing stages'],
+          ].map(function (pair) {
+            return { id: pair[0], label: pair[1], attrs: { 'data-mode': pair[0] } }
+          }),
+          onSelect: function (mode) {
+            setMode(mode)
+          },
+        },
+        { doc: doc },
+      )
+      toggle.textContent = ''
+      toggle.appendChild(modeTabs)
+    }
+
     function setMode(mode) {
       state.mode = mode === 'pipeline' ? 'pipeline' : 'explorer'
-      if (explorerBtn) explorerBtn.classList.toggle('active', state.mode === 'explorer')
-      if (pipelineBtn) pipelineBtn.classList.toggle('active', state.mode === 'pipeline')
+      if (modeTabs) modeTabs.select(state.mode)
       if (split) split.style.display = state.mode === 'explorer' ? 'flex' : 'none'
       if (pipeline) pipeline.style.display = state.mode === 'pipeline' ? 'flex' : 'none'
       if (statPill) {
         statPill.textContent =
           state.mode === 'explorer'
-            ? String(inventory.length) + ' files'
+            ? plural(inventory.length, 'file')
             : String(FILES_PIPELINE_STAGES.length) + ' stages'
       }
     }
@@ -1122,14 +1170,6 @@
       renderSidebar()
     }
 
-    if (explorerBtn)
-      explorerBtn.addEventListener('click', function () {
-        setMode('explorer')
-      })
-    if (pipelineBtn)
-      pipelineBtn.addEventListener('click', function () {
-        setMode('pipeline')
-      })
 
     renderSidebar()
     renderDashboard()

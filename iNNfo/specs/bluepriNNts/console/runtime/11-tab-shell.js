@@ -1,5 +1,4 @@
-  // Creates the nav, the explorer/matrices/review panels and moves the hosts
-  // into them. Idempotent: existing nodes are reused.
+  // Creates the nav when the shell declares none. Idempotent: an existing one is reused.
   function ensureTabShell(doc, model) {
     var mainEl = doc && typeof doc.querySelector === 'function' ? doc.querySelector('main') : null
     var tabsNav = doc.getElementById('nn-view-tabs')
@@ -14,32 +13,7 @@
     }
     if (!tabsNav) return null
 
-    var explorerPanel = doc.getElementById('nn-tab-explorer')
-    if (!explorerPanel && mainEl) {
-      explorerPanel = el('div', 'nn-tab-panel active')
-      explorerPanel.id = 'nn-tab-explorer'
-      var hosts = ['nn-doc', 'nn-content', 'nn-matrices']
-        .map(function (id) {
-          return doc.getElementById(id)
-        })
-        .filter(Boolean)
-      if (hosts.length && hosts[0].parentNode === mainEl) {
-        mainEl.insertBefore(explorerPanel, hosts[0])
-        hosts.forEach(function (h) {
-          explorerPanel.appendChild(h)
-        })
-      } else {
-        mainEl.appendChild(explorerPanel)
-      }
-    }
-
-    var reviewPanel = doc.getElementById('nn-tab-review')
-    if (!reviewPanel && mainEl) {
-      reviewPanel = el('div', 'nn-tab-panel')
-      reviewPanel.id = 'nn-tab-review'
-      mainEl.appendChild(reviewPanel)
-    }
-    return { nav: tabsNav, main: mainEl, review: reviewPanel, explorer: explorerPanel }
+    return { nav: tabsNav, main: mainEl }
   }
 
   // meta.consoleScope = { view: id } marks a standalone --view export: no built-in
@@ -167,7 +141,6 @@
   /** Read-only consoles never offer an edit control. */
   function applyReadOnlyControls(doc) {
     var selectors = [
-      '#nn-review-dock button',
       '[data-nn-edit]',
       '.nn-card-edit',
       '[data-nn-propose]',
@@ -190,9 +163,8 @@
     })
   }
 
-  // Translates the iNNfo vocabulary for a newcomer. It lives in the Versions tab,
-  // beside the upgrade contract: both explain the domain in one place, and the
-  // header's info popover stays focused on the copy that produced this file.
+  // Translates the iNNfo vocabulary for a newcomer. It lives in the About
+  // dialog, beside the upgrade contract: both explain the domaiNN in one place.
   var VOCABULARY_LEGEND = [
     ['bluepriNNt', 'the template a model follows'],
     ['concept', 'a type of card'],
@@ -202,7 +174,7 @@
 
   // The upgrade contract, in one line. Someone looking at a domain is wondering
   // whether their work survives an upgrade; the answer is short enough to sit
-  // under the version it applies to in the Versions tab, and the full page is
+  // under the version it applies to in the About dialog, and the full page is
   // one link away.
   var UPGRADE_CONTRACT_URL =
     'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'
@@ -228,9 +200,9 @@
     )
   }
 
-  // Switches to the Knowledge tab with `token` (a facet such as `concept:Deal`) in
+  // Switches to the Navigator tab with `token` (a facet such as `concept:Deal`) in
   // the search box. Every "show me these" link in the console goes through here.
-  function revealInKnowledge(doc, token) {
+  function revealInNavigator(doc, token) {
     var search = doc.getElementById('nn-search')
     if (search) {
       search.value = token
@@ -238,17 +210,8 @@
         search.dispatchEvent(new CustomEvent('input', { bubbles: true }))
       }
     }
-    var expBtn = doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    var expBtn = doc.querySelector('.nn-tab[data-tab="navigator"]')
     if (expBtn && typeof expBtn.click === 'function') expBtn.click()
-  }
-
-  // A dashboard number: label, value and an optional line of context.
-  function kpiCard(label, value, sub) {
-    var card = el('div', 'nn-kpi-card')
-    card.appendChild(el('div', 'kpi-label', label))
-    card.appendChild(el('div', 'kpi-value', value))
-    if (sub) card.appendChild(el('div', 'kpi-sub', sub))
-    return card
   }
 
 
@@ -353,7 +316,7 @@
   // custom view and sheet one uniform breadcrumb, hash URL and element sheet experience.
   function openInNavigator(doc, target) {
     if (!doc || !target) return false
-    var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    var navBtn = doc.querySelector && doc.querySelector('.nn-tab[data-tab="navigator"]')
     var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
     var canSelect = !!(tabsApi && typeof tabsApi.select === 'function')
     // The tabs API is the authority that switches the panel and mounts the view; a console

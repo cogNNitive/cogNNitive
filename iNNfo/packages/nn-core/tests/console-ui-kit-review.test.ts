@@ -158,7 +158,7 @@ describe('nnUI.ChangeHistory', () => {
   const sheets = (root: HTMLElement) =>
     root.querySelectorAll('article[data-nn-component="element-card"]')
 
-  it('renders Applied and Not applied sheets, skips other blocks, no StatusBadge', () => {
+  it('renders Applied and Not applied sheets and skips other blocks', () => {
     const history = UI.ChangeHistory({ changes, byId }, {})
     openSheets(history)
     const cards = sheets(history)
@@ -179,7 +179,8 @@ describe('nnUI.ChangeHistory', () => {
     expect(cards[1].getAttribute('data-change-state')).toBe('not-applied')
     expect(cards[1].querySelector('.nn-change-sheet-state')!.textContent).toBe('Not applied')
     expect(cards[1].textContent).toContain('PRECONDITION_FAILED')
-    expect(history.querySelector('[data-nn-component="status-badge"]')).toBeNull()
+    // Each sheet states its outcome once, as a status badge.
+    expect(history.querySelectorAll('[data-nn-component="status-badge"]').length).toBe(2)
   })
 
   it('falls back to the slug in the title when the element is unknown', () => {
@@ -254,16 +255,6 @@ describe('nnUI.ChangeHistory', () => {
       {},
     )
     expect(history.textContent).toContain('VALIDATION_FAILED')
-  })
-
-  it('offers Revert only for an applied update_field block', () => {
-    const onRevert = vi.fn()
-    const history = UI.ChangeHistory({ changes, byId }, { onRevert })
-    const reverts = history.querySelectorAll('[data-nn="revert"]')
-    expect(reverts.length).toBe(1)
-    ;(reverts[0] as HTMLButtonElement).click()
-    expect(onRevert).toHaveBeenCalledTimes(1)
-    expect(onRevert.mock.calls[0][0]).toMatchObject({ id: 'c-01', from: 'Ana', to: 'Bea' })
   })
 
   it('Go to element calls onGoTo and hostile text stays inert', () => {
@@ -362,18 +353,13 @@ describe('nnUI.AnnotationPopover', () => {
 })
 
 describe('nnUI.StatusBadge', () => {
-  it('shows a bare count by default and a human label when asked', () => {
-    const count = UI.StatusBadge({ status: 'local', count: 2 })
-    expect(comp(count)).toBe('status-badge')
-    expect(count.getAttribute('data-status')).toBe('local')
-    expect(count.textContent).toBe('2')
+  it('shows the status as its text, or the human label when given', () => {
+    const plain = UI.StatusBadge({ status: 'done' })
+    expect(comp(plain)).toBe('status-badge')
+    expect(plain.getAttribute('data-status')).toBe('done')
+    expect(plain.textContent).toBe('done')
 
-    const labelled = UI.StatusBadge({
-      status: 'local',
-      count: 1,
-      label: 'Unsent',
-      title: '1 unsent',
-    })
+    const labelled = UI.StatusBadge({ status: 'local', label: 'Unsent', title: '1 unsent' })
     expect(labelled.getAttribute('data-status')).toBe('local')
     expect(labelled.textContent).toBe('Unsent')
     expect(labelled.getAttribute('title')).toBe('1 unsent')
@@ -386,18 +372,18 @@ describe('nnUI.StatusBadge', () => {
     )
   })
 
-  it('ships no styling for the retired statuses', () => {
+  it('takes its colour from the tone of the status, never from a per-status rule', () => {
     const source = readFileSync(join(consoleDir, 'ui-kit.js'), 'utf8')
-    expect(source).not.toMatch(
-      /nn-status-badge\[data-status=(pending|applied|rejected|stale|conflict|proposed)\]/,
-    )
-    expect(source).toContain('nn-status-badge[data-status=local]')
-  })
-
-  it('rejects the retired statuses', () => {
-    for (const s of ['applied', 'proposed', 'conflict', 'nonsense']) {
-      expect(() => UI.StatusBadge({ status: s })).toThrow(/unknown status/)
-    }
+    expect(source).not.toMatch(/nn-status-badge\[data-status=/)
+    expect(source).toContain('nn-status-badge[data-tone=unsent]')
+    const toneOf = (status: string) => UI.StatusBadge({ status }).getAttribute('data-tone')
+    expect(['local', 'applied', 'waiting', 'failed', 'nonsense'].map(toneOf)).toEqual([
+      'unsent',
+      'ok',
+      'warn',
+      'error',
+      'muted',
+    ])
   })
 })
 
@@ -442,7 +428,7 @@ describe('nnUI.ElementCard applied history', () => {
       },
       {},
     )
-    const changes = modal.querySelector('.nn-modal-tab-panel[data-tab="history"]') as HTMLElement
+    const changes = modal.querySelector('[data-tab="history"]') as HTMLElement
     expect(changes.style.display).toBe('block')
     // One standard element sheet per recorded change, reusing ElementCard.
     expect(changes.querySelectorAll('article[data-nn-component="element-card"]').length).toBe(1)
@@ -450,7 +436,7 @@ describe('nnUI.ElementCard applied history', () => {
     expect(changes.textContent).toContain('ana')
     expect(changes.textContent).toContain('Bea')
     expect(changes.textContent).toContain('Ana')
-    expect(modal.querySelector('.nn-modal-tab-panel[data-tab="edit"]')).not.toBeNull()
+    expect(modal.querySelector('[data-tab="edit"]')).not.toBeNull()
   })
 })
 

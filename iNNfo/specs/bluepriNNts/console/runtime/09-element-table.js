@@ -79,7 +79,7 @@
   // Widths the user dragged, per model and column; a remount (sort, filter) reads them back.
   var elementTableColWidths = {}
   var TABLE_MIN_COL_WIDTH = 48
-  var TABLE_ACTION_COL_WIDTH = 72
+  var TABLE_ACTION_COL_WIDTH = 88
 
   function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId, options) {
     var target =
@@ -90,6 +90,14 @@
     var actionLabel = options && options.actionLabel ? String(options.actionLabel) : 'Open'
     var actionClass = options && options.actionClass ? String(options.actionClass) : ''
     var actionAttributes = options && options.actionAttributes
+    // Opens the row from its name, without the Open button column.
+    var onName = options && typeof options.onName === 'function' ? options.onName : null
+    var openFromName = onPick || onName
+    // `plain` rows are a view's own facts, not element fields: plain headers and text,
+    // and no mirrored scrollbar. `columns` names and sizes them, `renderCell` replaces one.
+    var plain = !!(options && options.plain)
+    var columnSpecs = (options && options.columns) || {}
+    var renderCell = options && options.renderCell
     var selectedId = options && options.selectedId != null ? String(options.selectedId) : null
     var hierarchyDeclaration = options && options.hierarchy && typeof options.hierarchy === 'object' ? options.hierarchy : null
     var hierarchy = hierarchyDeclaration
@@ -108,28 +116,31 @@
     var content = target
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var projected = projectElements(elements, drafts, options && options.scopeConcepts)
     var table = el('table', 'nn-element-table')
     if (!table) return
     if (hierarchy) table.setAttribute('role', 'treegrid')
 
-    var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
     var conceptList = Array.isArray(concepts) ? concepts : []
-    function conceptColor(name) {
-      return conceptMetaOf(conceptList, name).hexColor
-    }
 
     var fieldCols = elementFieldColumns(projected)
     var columns = []
     // Open sits in the first column on the left so it stays visible even in wide tables.
     if (onPick) columns.push({ key: '__action', label: '' })
     columns.push({ key: 'name', label: 'Name' })
-    columns.push({ key: 'concept', label: 'Concept' })
-    fieldCols.forEach(function (k) {
-      columns.push({ key: k, label: k })
+    var mixedConcepts = projected.some(function (e) {
+      return e.concept !== projected[0].concept
     })
-    columns.push({ key: 'tags', label: 'Tags' })
+    if (mixedConcepts) columns.push({ key: 'concept', label: 'Concept' })
+    fieldCols.forEach(function (k) {
+      columns.push({ key: k, label: (columnSpecs[k] && columnSpecs[k].label) || k })
+    })
+    var tagged =
+      !plain ||
+      projected.some(function (e) {
+        return getElementEffectiveTags(e).length
+      })
+    if (tagged) columns.push({ key: 'tags', label: 'Tags' })
 
     var schemaFields = schema && Array.isArray(schema.fields) ? schema.fields : []
     function fieldDefOf(name) {
@@ -154,7 +165,7 @@
       if (col.key === 'name') return 240
       if (col.key === 'concept') return 150
       if (col.key === 'tags') return 160
-      return 200
+      return (columnSpecs[col.key] && columnSpecs[col.key].width) || 200
     }
     columns.forEach(function (col) {
       var colEl = el('col')
@@ -228,7 +239,7 @@
       // Every header is a knowledge unit too: a `field` badge, like the cells below.
       // The plain label stays only as the no-kit / unblessable fallback.
       var headerBadge = null
-      if (UI && typeof UI.Ku === 'function') {
+      if (!plain && UI && typeof UI.Ku === 'function') {
         try {
           var declaredBy = fieldDef && fieldDef.declaredBy ? fieldDef.declaredBy : {}
           headerBadge = UI.Ku(
@@ -366,7 +377,8 @@
       var rowCMeta = conceptMetaOf(conceptList, element.concept)
       var rowModel = (element && element.modelId) || modelId || ''
       var nameTd = el('td', 'nn-element-table-name')
-      if (hierarchy) nameTd.style.paddingInlineStart = String(depth * 1.25) + 'em'
+      // Nesting adds to the normal cell padding: a top row keeps it untouched.
+      if (hierarchy && depth) nameTd.style.paddingInlineStart = 'calc(0.75rem + ' + depth * 1.25 + 'em)'
       if (hierarchy && childNodes && childNodes.length) {
         var toggle = el('button', 'nn-treegrid-toggle', '−')
         toggle.type = 'button'
@@ -401,50 +413,63 @@
               { doc: doc },
             )
           : el('span', null, element.name || element.id || '')
-      if (onPick && elBadge) {
-        elBadge.style.cursor = 'pointer'
-        elBadge.addEventListener('click', function (ev) {
+      if (openFromName && elBadge) {
+        // The name pill itself: its details button beside it keeps its own click.
+        var pill = elBadge.querySelector('[data-nn-component="ku-unit"]') || elBadge
+        pill.style.cursor = 'pointer'
+        pill.setAttribute('tabindex', '0')
+        var named = typeof actionAttributes === 'function' && !onPick ? actionAttributes(element) : null
+        Object.keys(named || {}).forEach(function (key) {
+          if (named[key] != null) pill.setAttribute(key, String(named[key]))
+        })
+        pill.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault()
-          onPick(element)
+          openFromName(element)
+        })
+        pill.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return
+          ev.preventDefault()
+          openFromName(element)
         })
       }
       nameTd.appendChild(elBadge)
       if (element._draft) {
         // The local change reads with the same word as the card badge: "Unsent".
-        if (UI && typeof UI.StatusBadge === 'function') {
-          var draftState = UI.StatusBadge({
+        var draftState = UI.StatusBadge(
+          {
             status: 'local',
-            label: 'Unsent',
+            label: UI.COPY.unsent,
             title:
               'This element has a change recorded in this console that has not been exported yet.',
-          })
-          draftState.classList.add('ml-2')
-          nameTd.appendChild(draftState)
-        } else {
-          nameTd.appendChild(el('span', 'badge badge-sm badge-info ml-2', 'Unsent'))
-        }
+          },
+          { doc: doc },
+        )
+        draftState.classList.add('ml-2')
+        nameTd.appendChild(draftState)
       }
       nameTd.setAttribute('title', String(element.name || element.id || ''))
       tr.appendChild(nameTd)
 
-      var conceptTd = el('td')
-      if (element.concept) conceptTd.setAttribute('title', String(element.concept))
-      var cBadge =
-        UI && typeof UI.Ku === 'function'
-          ? UI.Ku(
-              'section',
-              {
-                model: rowModel,
-                concept: element.concept || '',
-                label: element.concept || '',
-                index: rowCMeta.index,
-                color: rowCMeta.color,
-              },
-              { doc: doc },
-            )
-          : el('span', null, element.concept || '')
-      conceptTd.appendChild(cBadge)
-      tr.appendChild(conceptTd)
+      if (mixedConcepts) {
+        var conceptTd = el('td')
+        if (element.concept) conceptTd.setAttribute('title', String(element.concept))
+        var cBadge =
+          UI && typeof UI.Ku === 'function'
+            ? UI.Ku(
+                'section',
+                {
+                  model: rowModel,
+                  concept: element.concept || '',
+                  label: element.concept || '',
+                  index: rowCMeta.index,
+                  color: rowCMeta.color,
+                },
+                { doc: doc },
+              )
+            : el('span', null, element.concept || '')
+        conceptTd.appendChild(cBadge)
+        tr.appendChild(conceptTd)
+      }
 
       fieldCols.forEach(function (k) {
         var rawVal = element.fields && element.fields[k] !== undefined ? element.fields[k] : ''
@@ -461,7 +486,10 @@
         }
         var val = displayCellText(rawVal)
         var td = el('td', 'nn-element-table-cell')
-        if (val && UI && typeof UI.Ku === 'function') {
+        var custom = renderCell ? renderCell(k, element) : null
+        if (custom) {
+          td.appendChild(custom)
+        } else if (val && !plain && UI && typeof UI.Ku === 'function') {
           td.appendChild(
             UI.Ku(
               'value',
@@ -480,6 +508,7 @@
         }
         if (val) td.setAttribute('title', val)
         td.addEventListener('dblclick', function () {
+          if (plain) return
           renderFieldDetailDialog(doc, {
             name: k,
             value: rawVal,
@@ -512,7 +541,7 @@
         tagsTd.appendChild(doc.createTextNode(tags))
       }
       if (tags) tagsTd.setAttribute('title', tags)
-      tr.appendChild(tagsTd)
+      if (tagged) tr.appendChild(tagsTd)
 
       if (hierarchy) rowRecords.set(element, tr)
 
@@ -530,7 +559,7 @@
     wrap.addEventListener('scroll', function () {
       if (topScroll.scrollLeft !== wrap.scrollLeft) topScroll.scrollLeft = wrap.scrollLeft
     })
-    content.appendChild(topScroll)
+    if (!plain) content.appendChild(topScroll)
     content.appendChild(wrap)
 
     chunked(

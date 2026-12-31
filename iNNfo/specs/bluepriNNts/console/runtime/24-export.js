@@ -439,32 +439,14 @@
       return { ok: false, errors: composed.errors || [] }
     }
     var text = composed.changesetText
-    var win = (active && active.defaultView) || (typeof window !== 'undefined' ? window : null)
-    var clip = win && win.navigator && win.navigator.clipboard
-    if (clip && typeof clip.writeText === 'function') {
-      return clip.writeText(text).then(
-        function () {
-          announce(
-            'Copied. Now paste it into your AI agent chat; reload this console after the agent confirms.',
-          )
-          return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
-        },
-        function () {
-          var ok = execCopyFallback(active, text)
-          announce(
-            ok
-              ? 'Copied the changeset to the clipboard.'
-              : 'Copy failed. Select the text and press Ctrl+C.',
-          )
-          return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
-        },
+    return UI.copyText(text, active).then(function (ok) {
+      announce(
+        ok
+          ? 'Copied. Now paste it into your AI agent chat; reload this console after the agent confirms.'
+          : 'Copy failed. Select the text and press Ctrl+C.',
       )
-    }
-    var ok = execCopyFallback(active, text)
-    announce(
-      ok ? 'Copied the changeset to the clipboard.' : 'Copy failed. Select the text and press Ctrl+C.',
-    )
-    return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+      return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+    })
   }
 
   /**
@@ -628,70 +610,10 @@
     // The clipboard receives exactly the changeset bytes the download would
     // contain — never a wrapper prompt.
     var changesetText = composed.changesetText
-    try {
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard &&
-        typeof navigator.clipboard.writeText === 'function'
-      ) {
-        navigator.clipboard.writeText(changesetText).then(
-          function () {
-            announce('Copied changeset to clipboard.')
-          },
-          function () {
-            announce(fallbackCopy(doc, textarea, changesetText))
-          },
-        )
-        return composed
-      }
-      announce(fallbackCopy(doc, textarea, changesetText))
-    } catch {
-      announce('Copy failed. Select the text and press Ctrl+C.')
-    }
+    UI.copyText(changesetText, doc).then(function (ok) {
+      announce(ok ? 'Copied changeset to clipboard.' : selectForManualCopy(textarea, changesetText))
+    })
     return composed
-  }
-
-  function copyTextToClipboard(doc, text) {
-    var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null)
-    var nav =
-      typeof navigator !== 'undefined' && navigator.clipboard
-        ? navigator
-        : win && win.navigator
-          ? win.navigator
-          : typeof navigator !== 'undefined'
-            ? navigator
-            : null
-    if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
-      return nav.clipboard.writeText(text).then(
-        function () {
-          return true
-        },
-        function () {
-          return execCopyFallback(doc, text)
-        },
-      )
-    }
-    return Promise.resolve(execCopyFallback(doc, text))
-  }
-
-  function execCopyFallback(doc, text) {
-    if (!doc || !doc.body) return false
-    var ta = doc.createElement('textarea')
-    ta.value = text
-    ta.style.position = 'fixed'
-    ta.style.left = '-9999px'
-    ta.style.top = '0'
-    doc.body.appendChild(ta)
-    ta.focus()
-    ta.select()
-    var ok = false
-    try {
-      ok = typeof doc.execCommand === 'function' ? doc.execCommand('copy') : false
-    } catch {
-      ok = false
-    }
-    ta.remove()
-    return !!ok
   }
 
   function composeAgentPrompt(state) {
@@ -925,7 +847,7 @@
     var promptText = composeAgentPrompt(state)
     var draftsCount = state && state.store ? state.store.drafts().length : 0
 
-    return copyTextToClipboard(active, promptText).then(function (ok) {
+    return UI.copyText(promptText, active).then(function (ok) {
       if (ok) {
         showToast(active, 'Copied! Prompt for AI agent is ready in clipboard.', 'success')
       } else {

@@ -402,12 +402,12 @@ describe('export-console size budget and --view (S2c2)', () => {
       for (const sel of EXPLORER_ONLY) assert.equal(doc.querySelector(sel), null, sel)
 
       // A search query in the URL never moves a scoped console to the hidden explorer.
-      const active = [...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab)
+      const active = [...doc.querySelectorAll('.nn-tab.active')].map((b) => b.dataset.tab)
       assert.deepEqual(active, ['beta'])
       scoped.window.location.hash = '#q=Other'
       scoped.window.dispatchEvent(new scoped.window.Event('hashchange'))
       assert.deepEqual(
-        [...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab),
+        [...doc.querySelectorAll('.nn-tab.active')].map((b) => b.dataset.tab),
         ['beta'],
       )
 
@@ -416,7 +416,7 @@ describe('export-console size budget and --view (S2c2)', () => {
       assert.doesNotThrow(() => scoped.window.nnConsole.focusElementCard(doc, id))
       assert.equal(doc.querySelector('.nn-highlight'), null)
       assert.deepEqual(
-        [...doc.querySelectorAll('.nn-view-tab.active')].map((b) => b.dataset.tab),
+        [...doc.querySelectorAll('.nn-tab.active')].map((b) => b.dataset.tab),
         ['beta'],
       )
     })
@@ -441,7 +441,10 @@ describe('export-console size budget and --view (S2c2)', () => {
         doc.querySelector('#nn-feedback-modal [data-nn="instructions"]').textContent,
         /Review 1 pending item/,
       )
-      assert.match(doc.querySelector('.nn-banner-drafts').textContent, /unsent: 1/)
+      assert.match(
+        doc.querySelector('#nn-feedback-modal .nn-review-count').textContent,
+        /^1 pending change/,
+      )
       assert.equal(scoped.window.__ctx.changeset.compose('tester').ok, true)
     })
 

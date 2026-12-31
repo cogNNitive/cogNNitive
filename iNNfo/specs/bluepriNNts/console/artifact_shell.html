@@ -184,12 +184,9 @@
       .nn-facet-item:hover { background: var(--surface-2); }
       .nn-view-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
       .nn-navbar .nn-view-tabs { flex: 1 1 auto; min-width: 0; margin-left: 6px; align-items: center; }
-      .nn-view-tab { appearance: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: var(--nn-text-small); font-weight: 600; padding: 8px 12px; border-radius: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-      .nn-view-tab:hover { color: var(--text); background: transparent; }
-      /* The header tabs use the same language as the group sub-tabs: plain text, a thin
+                  /* The header tabs use the same language as the group sub-tabs: plain text, a thin
          underline when active, no fill and no tone colour. */
-      .nn-view-tab.active { color: var(--text); border-bottom-color: currentColor; background: transparent; }
-      .nn-tab-panel { display: none; padding: 22px 30px 90px; }
+            .nn-tab-panel { display: none; padding: 22px 30px 90px; }
       .nn-tab-panel.active { display: block; }
       @media (max-width: 640px) {
         .nn-tab-panel { padding: 12px 12px 64px; }
@@ -200,16 +197,7 @@
       .nn-matrix table { border-collapse: collapse; font-size: 0.82rem; width: 100%; }
       .nn-matrix th, .nn-matrix td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
       .nn-matrix td.nn-matrix-cell-empty .nn-ku-badge { opacity: 0.38; border-style: dotted; }
-      .empty-state { color: var(--muted); font-size: 0.9rem; padding: 40px 0; }
-
-      /* Model Explorer cards/table toggle + element table */
-      .nn-explorer-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
-      .nn-viewmode { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
-      .nn-viewmode-btn { appearance: none; border: none; background: var(--surface); color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 600; padding: 5px 12px; cursor: pointer; }
-      .nn-viewmode-btn + .nn-viewmode-btn { border-left: 1px solid var(--border); }
-      .nn-viewmode-btn:hover { color: var(--text); background: var(--surface-2); }
-      .nn-viewmode-btn.active { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
-      /* The wrapper is the table's ONLY scroll port in both axes: a bounded height is what
+                                          /* The wrapper is the table's ONLY scroll port in both axes: a bounded height is what
          lets the sticky header stay put while the rows scroll under it. */
       .nn-element-table-wrap { overflow: auto; max-height: max(320px, calc(100vh - 17rem)); border: 1px solid var(--border); border-radius: var(--radius); }
       /* A second horizontal scrollbar ABOVE the table, kept in step by nn-runtime. */
@@ -274,9 +262,7 @@
       .nn-sankey-empty { color: var(--muted); font-size: 0.9rem; padding: 20px 0; }
 
       /* Media lightbox */
-      #nn-media-dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; max-width: min(880px, 92vw); width: 100%; background: var(--surface); color: var(--text); }
-      #nn-media-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
-      .nn-media-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+                  .nn-media-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
       .nn-media-image { max-width: 100%; max-height: 70vh; object-fit: contain; align-self: center; border-radius: var(--radius); }
       .nn-media-bar { display: flex; align-items: center; gap: 12px; }
       .nn-media-nav { appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-sm); font-size: 1rem; line-height: 1; padding: 4px 12px; cursor: pointer; }
@@ -300,21 +286,17 @@
       .nn-card-incoming-label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
 
       /* Field detail dialog */
-      #nn-field-dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; max-width: min(720px, 92vw); width: 100%; background: var(--surface); color: var(--text); }
-      #nn-field-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
-      .nn-field-detail-body { padding: 0 16px 16px; }
+                  .nn-field-detail-body { padding: 0 16px 16px; }
       .nn-field-detail-meta { font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
       .nn-field-detail-value { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 0.82rem; background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; }
 
       /* Metamodel map */
       .nn-reviewer-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
       .nn-reviewer-name { width: 9rem; padding: 4px 8px; font: inherit; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-      .nn-rail-badge, .nn-card-badge { display: inline-flex; align-items: center; justify-content: center; background: var(--danger); color: #fff; font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 1px 6px; min-width: 16px; height: 16px; }
+      .nn-card-badge { display: inline-flex; align-items: center; justify-content: center; background: var(--danger); color: #fff; font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 1px 6px; min-width: 16px; height: 16px; }
       .nn-highlight { animation: nn-pulse-glow 2.5s ease-out; }
       @keyframes nn-pulse-glow { 0% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 50%, transparent); } 100% { box-shadow: var(--shadow-card); } }
-      #nn-ref-dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; max-width: 480px; width: 100%; background: var(--surface); color: var(--text); }
-      #nn-ref-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
-    </style>
+                </style>
   </head>
   <body>
     <header class="nn-navbar">
@@ -348,51 +330,11 @@
           </div>
           <div id="nn-active-filters"></div>
         </div>
-        <div id="nn-tab-explorer" class="nn-tab-panel active">
-          <div id="nn-doc"></div>
-          <div id="nn-content"></div>
-          <div id="nn-matrices"></div>
-        </div>
-        <div id="nn-tab-review" class="nn-tab-panel"></div>
         <section id="nn-tab-files" class="nn-tab-panel" role="tabpanel" aria-labelledby="nn-tab-btn-files" hidden>
-          <div class="nn-files-toolbar">
-            <div class="nn-files-view-toggle">
-              <button type="button" class="nn-btn nn-btn-sm active" id="nn-files-mode-explorer" data-mode="explorer">Browse files</button>
-              <button type="button" class="nn-btn nn-btn-sm" id="nn-files-mode-pipeline" data-mode="pipeline">Processing stages</button>
-            </div>
-            <div class="nn-files-toolbar-actions">
-              <span id="nn-files-active-stat" class="nn-files-stat-pill"></span>
-            </div>
-          </div>
-          <div class="nn-files-view-container view-mode-explorer">
-            <div class="nn-files-split">
-              <aside class="nn-files-sidebar" id="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>
-              <div class="nn-files-detail" id="nn-files-detail" aria-label="File Details and Dashboard"></div>
-            </div>
-            <div class="nn-files-pipeline" id="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>
-          </div>
         </section>
       </main>
     </div>
 
-    <dialog id="nn-ref-dialog" aria-label="Referenced element details"></dialog>
-    <dialog id="nn-file-preview-dialog" class="nn-edit-modal" aria-labelledby="nn-file-preview-title">
-      <div class="nn-modal-content">
-        <header class="nn-modal-header">
-          <div class="nn-modal-header-main">
-            <h2 id="nn-file-preview-title">File Preview</h2>
-            <span id="nn-file-preview-badge" class="nn-badge"></span>
-            <span id="nn-file-preview-size" class="nn-file-preview-size"></span>
-          </div>
-          <button type="button" class="nn-modal-close" id="nn-file-preview-close" aria-label="Close dialog">&times;</button>
-        </header>
-        <div id="nn-file-preview-body" class="nn-modal-body"></div>
-        <footer class="nn-modal-footer">
-          <button type="button" class="nn-btn nn-btn-secondary" id="nn-file-preview-copy">Copy Content</button>
-          <button type="button" class="nn-btn nn-btn-outline" id="nn-file-preview-dismiss">Close</button>
-        </footer>
-      </div>
-    </dialog>
 
     <script type="application/json" id="nn-config">
       {
@@ -401,7 +343,6 @@
           "matrix-grids",
           "hash-routing",
           "reference-popup",
-          "document-view",
           "feedback-export"
         ]
       }

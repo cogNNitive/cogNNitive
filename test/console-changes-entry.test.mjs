@@ -123,63 +123,6 @@ describe('one Send action for review and export', () => {
     assert.equal(res.state.store.drafts().length, 0)
     dom.window.close()
   })
-
-  for (const field of ['description', 'role']) {
-    it(`reverts ${field} from its actual current value into a pending proposal`, () => {
-      const model = structuredClone(MODEL)
-      // A domain export addresses each element as `<model>@<slug>`.
-      Object.assign(model.elements[0], {
-        id: 'ghost-busters@ecto-1',
-        slug: 'ecto-1',
-        modelId: 'ghost-busters',
-      })
-      model.changes = [
-        {
-          status: 'applied',
-          changes: [
-            {
-              op: 'update_field',
-              target: `ghost-busters@ecto-1&${field}`,
-              field,
-              from: 'Previous',
-              to: field === 'description' ? 'Car.' : 'Interceptor',
-            },
-          ],
-        },
-      ]
-      const { document, res, dom } = bootConsole({ ...withNavbar(), model })
-      // The applied history, and Revert with it, is the Changes tab's: the copy dialog lists
-      // only what is about to be copied.
-      assert.equal(
-        openReview(document).querySelector('[data-nn="revert"]'),
-        null,
-        'the copy dialog carries no applied history',
-      )
-      document.getElementById('nn-feedback-modal').querySelector('[data-nn="close"]').click()
-      document.body.insertAdjacentHTML('beforeend', '<div id="nn-tab-review"></div>')
-      nnConsole.renderReviewTab(document, res.state, { needs: [] }, () => res.state.refreshUi())
-      const revert = document.querySelector('#nn-tab-review [data-nn="revert"]')
-      assert.ok(revert, 'the Changes tab history exposes Revert')
-      revert.click()
-      const [draft] = res.state.store.drafts()
-      assert.equal(draft.original, field === 'description' ? 'Car.' : 'Interceptor')
-      assert.equal(draft.proposed, 'Previous')
-      // The draft addresses the unit it reverts, so the card highlight can find it.
-      assert.equal(draft.address, `ghost-busters@ecto-1&${field}`)
-      assert.equal(draft.knowledge_id, 'ghost-busters')
-      assert.equal(draft.element_slug, 'ecto-1')
-      assert.equal(
-        model.elements[0][field === 'description' ? field : 'name'],
-        field === 'description' ? 'Car.' : 'Ecto-1',
-      )
-      assert.match(menuButton(document).textContent, /Copy 1 change/)
-      assert.match(
-        openReview(document).querySelector('[data-nn-tab-value="review"]').textContent,
-        /Review what you copy\D+1/,
-      )
-      dom.window.close()
-    })
-  }
 })
 
 describe('one click sends one file that carries both kinds of pending work', () => {
@@ -195,12 +138,12 @@ describe('one click sends one file that carries both kinds of pending work', () 
     })
     res.state.refreshUi()
 
-    // The label names both kinds, so the open menu cannot be mistaken for one of them.
+    // The label names both kinds, so it cannot be mistaken for one of them.
     const trigger = menuButton(document)
     assert.match(trigger.textContent, /Copy 1 change \+ 1 action/)
 
-    // The header holds exactly ONE control besides `+ New element`.
-    const inline = document.querySelector('#nn-navbar-actions .nn-navbar-actions-inner')
+    // The header holds exactly ONE hand-back control.
+    const inline = document.querySelector('#nn-navbar-actions [data-nn-component="navbar-actions"]')
     assert.deepEqual(
       [...inline.children].map((node) => node.getAttribute('data-nn')),
       ['export-menu'],

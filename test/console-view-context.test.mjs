@@ -36,7 +36,7 @@ function bootViews(defs, opts = {}) {
     })
   })
   const booted = bootConsole({ registry, ...opts })
-  defs.forEach((d) => booted.document.querySelector(`.nn-view-tab[data-tab="${d.id}"]`).click())
+  defs.forEach((d) => booted.document.querySelector(`.nn-tab[data-tab="${d.id}"]`).click())
   const controller = booted.res.controller
   // Views no longer receive ctx.modal; the shared modal slot is the controller's.
   const editSlot = {
@@ -156,16 +156,14 @@ describe('S2b shared mount context', () => {
 })
 
 describe('S2b live draft count from a view', () => {
-  it('a propose updates banner, Review badge and pending text', () => {
+  it('a propose updates the Copy control', () => {
     const { document, ctxs, res } = bootViews([def('alpha')])
     res.controller.enable()
     ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'x' })
-    assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
     assert.match(
       document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
       /Copy 1 change/,
     )
-    assert.match(document.querySelector('.nn-review-count').textContent, /^1 pending change/)
   })
 })
 
@@ -395,7 +393,10 @@ describe('S2b review follow-up: draft change listeners', () => {
     ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'first' })
     assert.ok(calls <= 3, `listener ran ${calls} times`)
     const n = ctxs.alpha.store.drafts().length
-    assert.equal(document.querySelector('.nn-banner-drafts').textContent.trim(), `unsent: ${n}`)
+    assert.match(
+      document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
+      new RegExp(`Copy ${n} change`),
+    )
   })
 
   it('a listener that removes inside onChange also terminates', () => {
@@ -580,20 +581,33 @@ describe('S2b review follow-up: remove refreshes decorations and counts', () => 
     assert.equal(pending(document), null, 'decoration is not left stale')
   })
 
-  it('after store.remove banner, Review badge and pending text follow', () => {
+  it('keeps the rail progress mark when a new search rebuilds the filter bar', () => {
+    const { document, ctxs, res, dom } = bootViews([def('alpha')])
+    res.controller.enable()
+    ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'x' })
+    assert.equal(pending(document), '1')
+    const search = document.getElementById('nn-search')
+    search.value = 'ecto'
+    search.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    return new Promise((done) =>
+      setTimeout(() => {
+        assert.equal(pending(document), '1')
+        done()
+      }, 400),
+    )
+  })
+
+  it('after store.remove the Copy control and the dialog text follow', () => {
     const { document, ctxs, res } = bootViews([def('alpha')])
     res.controller.enable()
     ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'x' })
     ctxs.alpha.store.propose({ elementId: 'ecto-1', kind: 'comment', comment: 'y' })
     ctxs.alpha.store.remove(ctxs.alpha.store.drafts()[0].id)
-    assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*1/)
-    assert.match(
-      document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
-      /Copy 1 change/,
-    )
+    const menu = document.querySelector('#nn-navbar-actions [data-nn="export-menu"]')
+    assert.match(menu.textContent, /Copy 1 change/)
+    menu.click()
     assert.match(document.querySelector('.nn-review-count').textContent, /^1 pending change/)
     ctxs.alpha.store.remove(ctxs.alpha.store.drafts()[0].id)
-    assert.match(document.querySelector('.nn-banner-drafts').textContent, /unsent:\s*0/)
     assert.match(
       document.querySelector('#nn-navbar-actions [data-nn="export-menu"]').textContent,
       /Nothing to copy/,
@@ -681,14 +695,14 @@ describe('global filter and view reactivity', () => {
     ])
     const toolbar = document.querySelector('.nn-toolbar')
     for (const id of ['beta', 'gamma']) {
-      document.querySelector(`.nn-view-tab[data-tab="${id}"]`).click()
+      document.querySelector(`.nn-tab[data-tab="${id}"]`).click()
       assert.notEqual(toolbar.style.display, 'none', `toolbar is visible in ${id}`)
 
       const search = document.getElementById('nn-search')
       search.value = 'role:Interceptor'
       search.dispatchEvent(new dom.window.Event('input'))
 
-      const activeTab = document.querySelector('.nn-view-tab.active')
+      const activeTab = document.querySelector('.nn-tab.active')
       assert.equal(activeTab.dataset.tab, id, 'typing in omnibar preserves the active tab')
     }
   })
@@ -696,9 +710,9 @@ describe('global filter and view reactivity', () => {
   it('hides the toolbar on a tab whose view ignores the filter, and shows it again on Navigator', () => {
     const { document } = bootViews([def('alpha'), def('beta')])
     const toolbar = document.querySelector('.nn-toolbar')
-    document.querySelector('.nn-view-tab[data-tab="beta"]').click()
+    document.querySelector('.nn-tab[data-tab="beta"]').click()
     assert.equal(toolbar.style.display, 'none', 'nothing on beta reads the filter')
-    document.querySelector('.nn-view-tab[data-tab="navigator"]').click()
+    document.querySelector('.nn-tab[data-tab="navigator"]').click()
     assert.notEqual(toolbar.style.display, 'none', 'Navigator is what the filter drives')
   })
 })

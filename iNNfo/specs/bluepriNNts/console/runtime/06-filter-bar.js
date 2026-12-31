@@ -40,6 +40,36 @@
     var sortable = named.sortable !== false
     var parsed = parseFilterQuery(activeQuery || '')
 
+    // Model scope is a normal query filter (`scope:content|structure`), so the model-level
+    // facets follow it: the blueprints and models menus list only the selected nature.
+    var STRUCTURAL_BLUEPRINTS = {
+      sources: 1,
+      artifacts: 1,
+      procedures: 1,
+      changes: 1,
+      runs: 1,
+      sidecar: 1,
+      executions: 1,
+    }
+    function modelIsStructural(m) {
+      if (!m) return false
+      if (m.structure || m.role) return true
+      var bp = String(m.blueprint || m.family || m.template || '').toLowerCase()
+      return !!STRUCTURAL_BLUEPRINTS[bp]
+    }
+    var facetScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var facetScopeChoice =
+      facetScopeValues.indexOf('content') !== -1 && facetScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : facetScopeValues.indexOf('structure') !== -1 && facetScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    if (facetScopeChoice !== 'all') {
+      models = models.filter(function (m) {
+        return facetScopeChoice === 'structure' ? modelIsStructural(m) : !modelIsStructural(m)
+      })
+    }
+
     function serializeClauses(groups) {
       return groups
         .map(function (group) {
@@ -117,6 +147,8 @@
     var activeBlueprints = []
     var activeModels = []
     var activeConcepts = []
+    // A concept no element or schema declares reads as it was typed, not lowercased.
+    var typedConcepts = {}
     parsed.operators.forEach(function (op) {
       if (op.key === 'blueprint') {
         splitPipeValues(op.val).forEach(function (v) {
@@ -129,12 +161,21 @@
           if (activeModels.indexOf(lv) === -1) activeModels.push(lv)
         })
       } else if (op.key === 'concept') {
+        splitPipeValues(typedValueOf(op)).forEach(function (v) {
+          typedConcepts[v.toLowerCase()] = v
+        })
         splitPipeValues(op.val).forEach(function (v) {
           var lv = v.toLowerCase()
           if (activeConcepts.indexOf(lv) === -1) activeConcepts.push(lv)
         })
       }
     })
+
+    function typedValueOf(atom) {
+      var raw = String(atom.raw || '')
+      var at = raw.indexOf(':')
+      return at < 0 ? String(atom.val || '') : raw.slice(at + 1).replace(/^"|"$/g, '')
+    }
 
     function stripOperatorValue(groups, key, lowerVal) {
       var out = []
@@ -958,18 +999,21 @@
       }
       if (listForMenu.length > 12) {
         var sWrap = el('div', 'nn-facet-search-wrap')
-        var sInput = el('input', 'nn-facet-search-input')
-        sInput.type = 'search'
-        sInput.placeholder = 'Filter models\u2026'
+        var sInput = UI.SearchInput(
+          {
+            placeholder: 'Filter models\u2026',
+            onInput: function (value) {
+              var needle = value.trim().toLowerCase()
+              menu.querySelectorAll('[data-model-title]').forEach(function (row) {
+                var title = row.getAttribute('data-model-title') || ''
+                row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
+              })
+            },
+          },
+          { doc: doc },
+        )
         sInput.addEventListener('click', function (e) {
           e.stopPropagation()
-        })
-        sInput.addEventListener('input', function () {
-          var needle = String(sInput.value || '').trim().toLowerCase()
-          menu.querySelectorAll('[data-model-title]').forEach(function (row) {
-            var title = row.getAttribute('data-model-title') || ''
-            row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
-          })
         })
         sWrap.appendChild(sInput)
         menu.appendChild(sWrap)
@@ -1173,7 +1217,7 @@
         activeConcepts.length === 1
           ? ((allConcepts.find(function (c) {
               return c.name.toLowerCase() === activeConcepts[0]
-            }) || { name: activeConcepts[0] }).name)
+            }) || { name: typedConcepts[activeConcepts[0]] || activeConcepts[0] }).name)
           : activeConcepts.length > 1
             ? 'Concepts (' + activeConcepts.length + ')'
             : 'Concepts'
@@ -1358,13 +1402,13 @@
       copyLink.addEventListener('click', function () {
         var loc = doc.location
         if (!loc) return
-        var tab = parseViewHash(loc.hash).tab || 'explorer'
+        var tab = parseViewHash(loc.hash).tab || 'navigator'
         var sortUpdates =
           sortState && sortState.key ? { sort: sortState.key, dir: sortState.dir || 'asc' } : null
         var url =
           String(loc.href).split('#')[0] +
           buildViewHash(tab, activeQuery || '', loc.hash, sortUpdates)
-        copyTextToClipboard(doc, url).then(function (copied) {
+        UI.copyText(url, doc).then(function (copied) {
           showToast(
             doc,
             copied ? 'Link copied.' : 'Could not copy link.',
@@ -1476,7 +1520,7 @@
             var hit = allConcepts.find(function (c) {
               return c.name.toLowerCase() === String(v).toLowerCase()
             })
-            return (hit && hit.name) || v
+            return (hit && hit.name) || typedConcepts[String(v).toLowerCase()] || v
           }),
         },
       ]
@@ -1563,6 +1607,80 @@
     var hubFacetNodes = []
     var hubQuickNodes = []
     var facetMount = scopeHost ? null : host
+
+    // Model scope: content vs structure is an ordinary `scope:` query token (the exporter
+    // stamps `element.scope`), so here it is just another filter control in the hub: it
+    // composes with every facet, shows as an active pill, persists in the link and clears
+    // with the rest. Shown only when the current universe really holds both natures.
+    var hasContentScope = false
+    var hasStructureScope = false
+    elements.forEach(function (e) {
+      if (!e) return
+      if (e.scope === 'content') hasContentScope = true
+      else if (e.scope === 'structure') hasStructureScope = true
+    })
+    var activeScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var activeScopeChoice =
+      activeScopeValues.indexOf('content') !== -1 && activeScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : activeScopeValues.indexOf('structure') !== -1 && activeScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    function setModelScope(value) {
+      var nextGroups = parsed.groups
+        .filter(function (clause) {
+          return !clause.some(function (atom) {
+            return (
+              atom &&
+              atom.type === 'operator' &&
+              String(atom.key || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+            )
+          })
+        })
+        .map(function (clause) {
+          return clause.slice()
+        })
+      if (value === 'content' || value === 'structure') {
+        nextGroups.push([
+          {
+            type: 'operator',
+            key: 'scope',
+            val: value,
+            rawVal: value,
+            raw: formatFacetToken('scope', value),
+          },
+        ])
+      }
+      emitQuery(serializeClauses(nextGroups))
+    }
+    var scopeSection = null
+    if (hasContentScope && hasStructureScope) {
+      scopeSection = el('div', 'nn-filter-hub-section')
+      scopeSection.setAttribute('data-hub-section', 'model-scope')
+      scopeSection.appendChild(el('div', 'nn-filter-hub-title', 'Model scope'))
+      var scopeSegment = UI.Tabs(
+        {
+          variant: 'segmented',
+          ariaLabel: 'Model scope',
+          active: activeScopeChoice,
+          items: [
+            ['all', 'All'],
+            ['content', 'Content'],
+            ['structure', 'Structure'],
+          ].map(function (pair) {
+            return { id: pair[0], label: pair[1], attrs: { 'data-nn-scope-option': pair[0] } }
+          }),
+          onSelect: setModelScope,
+        },
+        { doc: doc },
+      )
+      scopeSegment.classList.add('nn-filter-scope-segment')
+      // The strip sits in a popover: a click on it must not reach the outside-click closer.
+      scopeSegment.addEventListener('click', function (e) {
+        e.stopPropagation()
+      })
+      scopeSection.appendChild(scopeSegment)
+    }
 
     // Row 2 (#nn-filter-facets): Tags popover, Fields (2-step), Promoted fields, Lifecycle, Review, Clear
     // 1. Dedicated Tags Popover (search + frequency-sorted chips + Any/All mode)
@@ -1660,9 +1778,19 @@
       function renderTagsPopoverBody() {
         tMenu.innerHTML = ''
         var tHead = el('div', 'nn-tags-popover-head')
-        var tSearch = el('input', 'nn-facet-search-input')
-        tSearch.type = 'search'
-        tSearch.placeholder = 'Search tags\u2026'
+        var tSearch = UI.SearchInput(
+          {
+            placeholder: 'Search tags\u2026',
+            onInput: function (value) {
+              var needle = value.trim().toLowerCase()
+              chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
+                var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
+                chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
+              })
+            },
+          },
+          { doc: doc },
+        )
         tHead.appendChild(tSearch)
 
         var modeGroup = el('span', 'nn-op-toggle')
@@ -1716,13 +1844,6 @@
             rewriteTagsQuery(next, doc.__nnTagsMode || tagsMode)
           })
           chipGrid.appendChild(chip)
-        })
-        tSearch.addEventListener('input', function () {
-          var needle = String(tSearch.value || '').trim().toLowerCase()
-          chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
-            var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
-            chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
-          })
         })
         tMenu.appendChild(chipGrid)
       }
@@ -1942,7 +2063,7 @@
         var location = doc.location
         if (location) {
           var parsedHash = parseViewHash(location.hash)
-          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'explorer'
+          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'navigator'
           var nextHash = buildViewHash(targetTab, parsedHash.q, location.hash, { g: next })
           var history = doc.defaultView && doc.defaultView.history
           if (history && history.replaceState) {
@@ -2112,7 +2233,7 @@
     }
 
     // Mount Filter Hub popover when running in the unified Single-Line Command Bar (#nn-filter-scope present)
-    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0)) {
+    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0 || scopeSection)) {
       var activeHubCount = parsed.operators.filter(function (op) {
         var nk = String(op.key || '').replace(/^[!-]/, '').toLowerCase()
         return ['blueprint', 'model', 'file', 'concept'].indexOf(nk) === -1
@@ -2144,6 +2265,10 @@
       hubMenu.addEventListener('click', function (e) {
         e.stopPropagation()
       })
+
+      if (scopeSection) {
+        hubMenu.appendChild(scopeSection)
+      }
 
       if (hubFacetNodes.length > 0) {
         var fSec = el('div', 'nn-filter-hub-section')
@@ -2263,7 +2388,19 @@
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
-    if (activeHost && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
+    // A lone concept filter is already named by the scope crumb and by the search box; its
+    // chip would be the third time. It stays when it matches nothing, to say so.
+    var lone =
+      !!scopeHost &&
+      !named.activeHost &&
+      parsed.operators.length === 1 &&
+      !parsed.textTokens.length &&
+      parsed.operators[0].key === 'concept' &&
+      activeConcepts.length === 1 &&
+      elements.some(function (e) {
+        return String((e && e.concept) || '').toLowerCase() === activeConcepts[0]
+      })
+    if (activeHost && !lone && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
       var schemaConcepts =
         (state && state.concepts && state.concepts.length
           ? state.concepts
@@ -2328,7 +2465,7 @@
             pill.style.backgroundColor = 'color-mix(in srgb, ' + cMeta.hexColor + ' 10%, #ffffff)'
           }
           var matchedConcept = conceptByName(schemaConcepts, op.val)
-          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || op.val
+          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || typedValueOf(op)
           pill.appendChild(
             UI.Ku(
               'section',
@@ -2351,6 +2488,17 @@
           var mDisplay = (matchedModel && (matchedModel.title || matchedModel.id)) || op.rawVal || op.val
           pill.appendChild(
             UI.Ku('document', { id: op.val, label: 'Model: ' + mDisplay }, { doc: doc }),
+          )
+        } else if (op.key === 'scope' || op.key === '!scope') {
+          pill.classList.add('nn-active-filter-pill--scope')
+          var scopeRaw = String(op.rawVal || op.val || '').toLowerCase()
+          var scopeWord = scopeRaw ? scopeRaw.charAt(0).toUpperCase() + scopeRaw.slice(1) : ''
+          pill.appendChild(
+            el(
+              'span',
+              'font-mono',
+              (op.key === '!scope' ? '!Model scope: ' : 'Model scope: ') + scopeWord,
+            ),
           )
         } else if (op.key === 'field' && String(op.val || '').indexOf('|@') !== -1) {
           var barIdx = String(op.rawVal || op.val).indexOf('|')

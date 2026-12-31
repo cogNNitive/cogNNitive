@@ -121,7 +121,7 @@ navigator-change           #navigator&focus=changes&concept=Change&element={chan
 | `navigator-model` | the document's sheet: contained documents, elements, concepts | a kNNowledge document |
 | `navigator-field` | the field definition of a concept | a field |
 | `#navigator` | the domain root of the Navigator | the domaiNN as a whole |
-| `view` | that tab (ids in §5) | Domain, Schema, Map, Versions |
+| `view` | that tab (ids in §5) | Domain, Alerts, Schema |
 | `navigator-search` | the Navigator with that search applied (the console itself writes `concept:<Name>` queries) | a set that has no sheet |
 | `navigator-changes` | the `changes` document: every applied change of the domaiNN | "what changed" |
 | `navigator-change` | one applied change as an element card (operation, target, author, status) | the change you just applied |
@@ -220,10 +220,11 @@ inside a unit.
   |---|---|---|
   | `navigator` | Navigator | always, except in a scoped export, which carries only its one view |
   | `domain` | Domain | the domaiNN declares documents |
-  | `map` | Map | documents and elements exist |
-  | `metamodel` | Schema | the bluepriNNts declare concepts |
-  | `versions` | Versions | the payload carries version data |
+  | `alerts` | Alerts (a Domain sub-tab) | the domaiNN declares documents |
+  | `metamodel` | Schema (a Domain sub-tab) | the bluepriNNts declare concepts |
 
+  `#users` opens the Navigator filtered by `concept:User`, `#versions` opens the About dialog,
+  `#map` opens Schema and `#map&element=<id>` opens that element in the Navigator.
   Custom views from `consoles/views/<slug>.js` add tabs whose id is the slug. `#<id>` of a tab the
   console does not have falls back to its default view without an error. The drafts tab has no
   verified hash form; applied changes are linked through the Navigator (§2).

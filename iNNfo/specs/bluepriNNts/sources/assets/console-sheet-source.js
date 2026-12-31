@@ -28,16 +28,31 @@ registerSheet({
       if (content !== undefined) node.textContent = content
       return node
     }
-    function badge(value, extra) {
-      return el('span', 'nn-badge ' + (extra || ''), text(value))
-    }
     function grid(keys) {
-      var list = el('dl', 'nn-params-grid')
+      var list = el('dl', 'nn-scene-sheet-grid')
       keys.forEach(function (key) {
         list.appendChild(el('dt', 'nn-section-label', key))
-        var value = el('dd', 'nn-cascade-value', text(fields[key]))
-        if (/[/\\]|^https?:/.test(text(fields[key])) || text(fields[key]).length > 50) {
-          value.classList.add('nn-scene-sheet-token')
+        var value = el('dd', 'nn-cascade-value')
+        if (key === 'tags') {
+          var tags = Array.isArray(fields.tags) ? fields.tags : text(fields.tags).split(',')
+          value.appendChild(
+            ctx.ui.TagRow(
+              {
+                tags: tags.map(function (t) {
+                  return text(t).trim()
+                }),
+              },
+              { doc: doc },
+            ),
+          )
+        } else if (key === 'source_knowledge') {
+          var path = text(fields[key])
+          value.appendChild(ctx.ui.Ku('document', { id: path, model: path, label: path }, { doc: doc }))
+        } else {
+          value.textContent = text(fields[key])
+          if (/[/\\]|^https?:/.test(text(fields[key]))) {
+            value.classList.add('nn-scene-sheet-token')
+          }
         }
         list.appendChild(value)
       })
@@ -49,54 +64,10 @@ registerSheet({
       })
     }
 
-    var head = el('div', 'nn-scene-sheet-headbar')
-    var titleGroup = el('div', 'nn-scene-title-group')
-    titleGroup.appendChild(el('span', 'nn-scene-title', text(unit.name || unit.slug)))
-    titleGroup.appendChild(
-      el(
-        'span',
-        'nn-scene-summary',
-        text(fields.summary).slice(0, 140) ||
-          text(fields.source_knowledge).slice(0, 110) ||
-          'No summary',
-      ),
-    )
-    head.appendChild(titleGroup)
-    root.appendChild(head)
-
-    var tabList = el('div', 'nn-scene-tabs')
-    tabList.setAttribute('role', 'tablist')
-    tabList.setAttribute('aria-label', 'Source details for ' + (unit.name || unit.slug))
-    var panels = []
-    var tabs = []
-    function addTab(label, hint) {
-      var panel = el('section', 'nn-scene-panel')
-      panel.setAttribute('role', 'tabpanel')
-      var tab = el('button', 'nn-scene-tab', label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      if (hint) tab.title = hint
-      var index = tabs.length
-      tab.addEventListener('click', function () {
-        show(index)
-      })
-      tabList.appendChild(tab)
-      tabs.push(tab)
-      panels.push(panel)
-      return panel
-    }
-    function show(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        panels[i].hidden = !on
-      })
-    }
-
-    var sourcePanel = addTab('Source', 'Summary and linked kNNowledge sidecar')
+    var sourcePanel = el('section', 'nn-scene-panel')
     var sourceKeys = nonEmpty(['source_knowledge', 'summary', 'tags'])
     if (sourceKeys.length) sourcePanel.appendChild(grid(sourceKeys))
-    else sourcePanel.appendChild(el('p', 'empty-state', 'No source details recorded.'))
+    else sourcePanel.appendChild(ctx.ui.EmptyState({ message: 'No source details recorded.' }, { doc: doc }))
 
     var placed = {}
     sourceKeys.forEach(function (k) {
@@ -110,12 +81,7 @@ registerSheet({
       sourcePanel.appendChild(grid(rest))
     }
 
-    root.appendChild(tabList)
-    panels.forEach(function (panel) {
-      root.appendChild(panel)
-    })
-    show(0)
-    if (text(unit.location)) root.appendChild(el('p', 'nn-source-from', text(unit.location)))
+    root.appendChild(sourcePanel)
     return { onShow: function () {} }
   },
 })

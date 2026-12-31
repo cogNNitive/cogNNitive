@@ -1,37 +1,3 @@
-  // Cards/Table toggle for the Model Explorer. Created once inside the explorer
-  // panel and re-rendered on refresh; the active mode lives in the boot state.
-  function renderExplorerToolbar(doc, mode, onChange) {
-    var content = doc.getElementById('nn-content')
-    if (!content || !content.parentNode) return
-    var host = doc.getElementById('nn-explorer-toolbar')
-    if (!host) {
-      host = el('div', 'nn-explorer-toolbar')
-      host.id = 'nn-explorer-toolbar'
-      content.parentNode.insertBefore(host, content)
-    }
-    host.innerHTML = ''
-    var group = el('div', 'nn-viewmode')
-    group.setAttribute('role', 'group')
-    group.setAttribute('aria-label', 'Element view mode')
-    ;[
-      ['sheets', 'Sheets'],
-      ['cards', 'Cards'],
-      ['badges', 'Badges'],
-      ['table', 'Table'],
-    ].forEach(function (pair) {
-      var b = el('button', 'nn-viewmode-btn', pair[1])
-      b.setAttribute('type', 'button')
-      b.setAttribute('data-mode', pair[0])
-      b.setAttribute('aria-pressed', pair[0] === mode ? 'true' : 'false')
-      if (pair[0] === mode) b.classList.add('active')
-      b.addEventListener('click', function () {
-        if (pair[0] !== mode && typeof onChange === 'function') onChange(pair[0])
-      })
-      group.appendChild(b)
-    })
-    host.appendChild(group)
-  }
-
   function renderMatrices(doc, matrices, concepts, fallbackModelId, options) {
     var host =
       options && options.target && options.target.nodeType === 1
@@ -283,7 +249,7 @@
   var RESERVED_SHEET_IDS = ['generic']
   // The units a sheet may target. `concept` is listed so a concept sheet can exist
   // without a registry change; no container mounts one yet.
-  var SHEET_UNITS = ['element', 'concept', 'field']
+  var SHEET_UNITS = ['element', 'concept', 'field', 'model']
   // The id the built-in sheet uses, and the id a generic tab controls.
   var GENERIC_SHEET_ID = 'generic'
 
@@ -402,11 +368,7 @@
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'map', 'users', 'versions']
-
-  // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
-  // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
-  var KNOWLEDGE_SUBVIEWS = ['explorer', 'files', 'matrices']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel']
 
   var TAB_ICONS = {
     chart: 'bar-chart-2',

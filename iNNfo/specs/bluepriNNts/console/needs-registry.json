@@ -14,7 +14,7 @@
   },
   "matrix-grids": {
     "description": "Matrix sections rendered as rows-by-cols tables from the model slots.",
-    "anchors": [["nn-matrices"], ["view-matrices"], ["content"], ["matrices"]]
+    "anchors": [["nn-view-tabs"], ["nn-matrices"], ["view-matrices"], ["content"], ["matrices"]]
   },
   "hash-routing": {
     "description": "In-page relationship links resolving to element anchors via location hash.",
@@ -22,11 +22,7 @@
   },
   "reference-popup": {
     "description": "Reference-typed field values render as pills that open a detail dialog with the referenced element's info (name, concept, description, fields).",
-    "anchors": [["nn-ref-dialog"], ["ref-dialog"]]
-  },
-  "document-view": {
-    "description": "Generic readable-document renderer: builds a tree from parent/next fields and renders each root chain as a document (root + steps with concept colors and step-type icons).",
-    "anchors": [["nn-doc"], ["nn-doc-view"], ["doc-view"], ["doc-body"]]
+    "anchors": []
   },
   "guided-procedure": {
     "description": "Guided Procedure Run (fsm-stepper): navigable tree of root Step elements and their step chains with condition guards, I/O, tools, and role assignment.",

@@ -102,11 +102,9 @@ describe('nn-console â€” rendered DOM', () => {
     bootConsole()
     openNavigatorCards(document)
 
-    const banner =
-      (document.getElementById('nn-feedback-banner') || document.getElementById('nn-banner'))!
-        .textContent ?? ''
-    expect(banner).toContain('Acme')
-    expect(banner).toContain('V_0-1-0')
+    expect(document.getElementById('nn-domain-title')!.textContent).toContain('Acme')
+    ;(document.querySelector('.nn-navbar-info-btn') as HTMLButtonElement).click()
+    expect(document.querySelector('.nn-about-dialog')!.textContent).toContain('V_0-1-0')
 
     expect(document.getElementById('nn-rail')).toBeNull()
     const concepts = [
@@ -116,7 +114,9 @@ describe('nn-console â€” rendered DOM', () => {
     expect(concepts.join(' ')).toContain('Metric')
 
     const titles = [
-      ...document.querySelectorAll('.nn-card .nn-card-head [data-ku-kind=element]'),
+      ...document.querySelectorAll(
+        '[data-nn-component=element-card] .nn-card-head [data-ku-kind=element]',
+      ),
     ].map((n) => n.textContent)
     expect(titles).toEqual(['Grow', 'Churn'])
   })
@@ -127,24 +127,28 @@ describe('nn-console â€” rendered DOM', () => {
 
     typeInto('#nn-search', 'grow')
     expect(
-      [...document.querySelectorAll('.nn-card .nn-card-head [data-ku-kind=element]')].map(
-        (n) => n.textContent,
-      ),
+      [
+        ...document.querySelectorAll(
+          '[data-nn-component=element-card] .nn-card-head [data-ku-kind=element]',
+        ),
+      ].map((n) => n.textContent),
     ).toEqual(['Grow'])
 
     // Matching runs over description text too, not just the element name.
     typeInto('#nn-search', 'monthly logo')
     expect(
-      [...document.querySelectorAll('.nn-card .nn-card-head [data-ku-kind=element]')].map(
-        (n) => n.textContent,
-      ),
+      [
+        ...document.querySelectorAll(
+          '[data-nn-component=element-card] .nn-card-head [data-ku-kind=element]',
+        ),
+      ].map((n) => n.textContent),
     ).toEqual(['Churn'])
 
     typeInto('#nn-search', 'zzz-no-match')
-    expect(document.querySelectorAll('.nn-card')).toHaveLength(0)
+    expect(document.querySelectorAll('[data-nn-component=element-card]')).toHaveLength(0)
 
     typeInto('#nn-search', '')
-    expect(document.querySelectorAll('.nn-card')).toHaveLength(2)
+    expect(document.querySelectorAll('[data-nn-component=element-card]')).toHaveLength(2)
   })
 })
 

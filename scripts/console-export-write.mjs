@@ -351,7 +351,6 @@ export async function writeConsole(opts = {}) {
       'matrix-grids',
       'hash-routing',
       'reference-popup',
-      'document-view',
       'feedback-export',
     ],
     runtime: {
@@ -361,7 +360,7 @@ export async function writeConsole(opts = {}) {
     },
   }
   // The whole-domaiNN console opens on the Domain tab; a single-model console keeps
-  // Knowledge as its landing page.
+  // the Navigator as its landing page.
   if (wholeDomain) config.defaultView = 'domain'
 
   // One locator per export: citations are located (path, anchor, existence), never read.

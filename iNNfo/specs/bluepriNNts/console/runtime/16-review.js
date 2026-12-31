@@ -1,20 +1,11 @@
-  // One Changes tab: Unsent on top (the only change signal a model view carries),
-  // the applied history below. The history reads the payload `changes` collection.
-  function renderReviewTab(doc, state, config, onRefresh, container) {
-    var host =
-      container ||
-      (doc && typeof doc.getElementById === 'function' ? doc.getElementById('nn-tab-review') : null)
-    var inDialog = !!container
+  // The unsent changes, listed in the Copy changes dialog: what is about to be copied.
+  function renderPendingList(doc, state, onRefresh, host) {
     if (!host) return
     host.innerHTML = ''
 
     var drafts = state && state.store ? state.store.drafts() : []
-    var changes = state && Array.isArray(state.changes) ? state.changes : []
     var byId = elementsByIdOf(state)
-    var root = el(
-      'div',
-      inDialog ? 'nn-review-tab-content' : 'nn-review-tab-content p-6 max-w-5xl mx-auto',
-    )
+    var root = el('div', 'nn-review-tab-content')
     if (!root) return
 
     var head = el(
@@ -23,8 +14,6 @@
     )
     if (head) {
       var titleWrap = el('div')
-      if (!inDialog)
-        titleWrap.appendChild(el('h2', 'text-2xl font-bold tracking-tight', UI.COPY.changes))
       var count = el(
         'p',
         'nn-review-count text-sm opacity-70 mt-1',
@@ -50,70 +39,15 @@
       }
       head.appendChild(titleWrap)
 
-      if (drafts.length > 0 && !inDialog) {
-        var exportBtn = el(
-          'button',
-          'nn-btn nn-tab-export-btn btn btn-primary btn-sm flex items-center gap-2 shadow-sm',
-          'Export changes',
-        )
-        if (exportBtn) {
-          exportBtn.setAttribute('type', 'button')
-          if (typeof nnIcons !== 'undefined' && typeof nnIcons.getSvg === 'function') {
-            exportBtn.innerHTML =
-              nnIcons.getSvg('download', { size: 14 }) + '<span>Export changes</span>'
-          }
-          exportBtn.addEventListener('click', function () {
-            openExportModal(doc, state)
-          })
-          head.appendChild(exportBtn)
-        }
-      }
       root.appendChild(head)
     }
 
     function goTo(rawElementId) {
-      if (inDialog) {
-        var dialog = host.closest('dialog')
-        if (dialog && typeof dialog.close === 'function') dialog.close()
-        else if (dialog) dialog.removeAttribute('open')
-      }
+      var dialog = host.closest('dialog')
+      if (dialog && typeof dialog.close === 'function') dialog.close()
+      else if (dialog) dialog.removeAttribute('open')
       var elRec = findElementForTarget(state && state.elements, rawElementId)
       focusElementCard(doc, elRec ? elRec.id : rawElementId)
-    }
-
-    // Revert an applied update_field: one unsent change on the same element and
-    // field, from the current value back to the change's `from` (or a clear).
-    function revertChange(entry) {
-      if (!state || !state.store || !entry) return
-      var elRec = findElementForTarget(state.elements, entry.target)
-      var field = entry.field || targetFieldOf(entry.target)
-      if (!elRec || !field) return
-      var current =
-        field === 'name'
-          ? elRec.name
-          : field === 'description'
-            ? elRec.description
-            : elRec.fields
-              ? elRec.fields[field]
-              : undefined
-      var draft = {
-        element_id: elRec.id,
-        concept: elRec.concept,
-        element: elRec.name,
-        kind: 'correction',
-        field: field,
-        original: current,
-        proposed: entry.from != null ? entry.from : '',
-        base_hash: elRec.hash,
-      }
-      // A domain element's id is already `<model>@<slug>`: hand the store its parts so
-      // the draft's address matches the unit exactly, as saveDraft does.
-      if (elRec.modelId && elRec.slug) {
-        draft.knowledge_id = elRec.modelId
-        draft.element_slug = elRec.slug
-      }
-      state.store.addDraft(draft)
-      if (typeof onRefresh === 'function') onRefresh()
     }
 
     function openSource(source) {
@@ -153,37 +87,14 @@
         var note = el('p', 'nn-changes-banner-note text-sm opacity-70 mb-3', UI.COPY.bannerShort)
         if (note) note.setAttribute('data-nn', 'publication-note')
         unsent.appendChild(note)
-        unsent.appendChild(
-          el(
-            'div',
-            'empty-state nn-review-empty text-sm p-4 rounded-lg',
-            'No unsent changes. Edit an element to record one.',
-          ),
+        var none = UI.EmptyState(
+          { message: 'No unsent changes. Edit an element to record one.' },
+          { doc: doc },
         )
+        none.classList.add('nn-review-empty')
+        unsent.appendChild(none)
       }
       root.appendChild(unsent)
-    }
-
-    // The dialog lists what is about to be copied; the applied history is the Changes tab's.
-    var applied = inDialog ? null : el('section', 'nn-changes-applied')
-    if (applied) {
-      applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
-      var history = UI.ChangeHistory(
-        { changes: changes, byId: byId },
-        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource, userOf: userNamed, renderAvatar: renderAvatar },
-      )
-      if (history && history.children.length > 0) {
-        applied.appendChild(history)
-      } else {
-        applied.appendChild(
-          el(
-            'div',
-            'empty-state nn-review-empty text-sm p-4 rounded-lg',
-            'No applied changes yet.',
-          ),
-        )
-      }
-      root.appendChild(applied)
     }
 
     host.appendChild(root)
@@ -196,8 +107,8 @@
     // 1. Open the Navigator on the element: its canonical address is the one link form.
     var tabsNav = doc.getElementById('nn-view-tabs')
     if (tabsNav) {
-      var navigatorBtn = tabsNav.querySelector('.nn-view-tab[data-tab="navigator"]')
-      var openTab = navigatorBtn || tabsNav.querySelector('.nn-view-tab')
+      var navigatorBtn = tabsNav.querySelector('.nn-tab[data-tab="navigator"]')
+      var openTab = navigatorBtn || tabsNav.querySelector('.nn-tab')
       if (openTab && typeof openTab.click === 'function') openTab.click()
     }
     var state = doc.__nnConsoleState
@@ -217,20 +128,6 @@
     }
     // 2. Find card by id (cards carry the `el-` prefixed domId, matching `#el-` hrefs)
     var card = doc.getElementById('el-' + String(elementId))
-    // The card can sit in a page the progressive render window has not mounted yet:
-    // mount that one page first, then focus and scroll it. A card the current view
-    // does not carry at all leaves the DOM untouched (stale link, wrong view).
-    if (!card) {
-      var content = doc.getElementById('nn-content')
-      var cardWindow = content && content.__nnCardWindow
-      if (
-        cardWindow &&
-        typeof cardWindow.revealElement === 'function' &&
-        cardWindow.revealElement(elementId)
-      ) {
-        card = doc.getElementById('el-' + String(elementId))
-      }
-    }
     if (card) {
       if (typeof card.setOpen === 'function' && card.getAttribute('data-open') === 'false') {
         card.setOpen(true)
@@ -257,21 +154,6 @@
 
   function renderRefDialog(doc, element) {
     if (!doc || !element) return
-    var dialog = doc.getElementById('nn-ref-dialog')
-    if (!dialog || typeof dialog.showModal !== 'function') return
-    dialog.innerHTML = ''
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, String(element.name || 'Element'))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
     var body = el('div', 'nn-ref-body')
     var refModel = element.modelId || ''
     var tag =
@@ -324,8 +206,9 @@
       })
       if (dl.children.length) body.appendChild(dl)
     }
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    dialog.showModal()
+    openDialog(doc, 'nn-ref-dialog', {
+      title: String(element.name || 'Element'),
+      body: [body],
+    })
   }
 

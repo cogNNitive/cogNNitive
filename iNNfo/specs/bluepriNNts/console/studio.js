@@ -19,22 +19,8 @@
     return (n < 10 ? '0' : '') + n
   }
 
-  function escapeHtml(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-  }
-
-  function el(tag, cls, text) {
-    var node = typeof document !== 'undefined' ? document.createElement(tag) : null
-    if (!node) return null
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var escapeHtml = UI.escapeHtml
+  var el = UI.el
 
   function domainModelVersion(meta) {
     var models = Array.isArray(meta && meta.models) ? meta.models : []
@@ -521,9 +507,27 @@
     })
   }
 
-  function drawEdgeLabel(doc, parent, edge, a, b) {
-    var mx = (a.x + b.x) / 2
-    var my = (a.y + b.y) / 2
+  /** The point a share `t` of the way along a polyline. */
+  function pointAlong(points, t) {
+    var lengths = []
+    var total = 0
+    for (var i = 1; i < points.length; i++) {
+      var dx = points[i].x - points[i - 1].x
+      var dy = points[i].y - points[i - 1].y
+      lengths.push(Math.sqrt(dx * dx + dy * dy))
+      total += lengths[i - 1]
+    }
+    var left = total * t
+    var k = 0
+    while (k < lengths.length - 1 && left > lengths[k]) left -= lengths[k++]
+    var share = lengths[k] ? left / lengths[k] : 0
+    return {
+      x: points[k].x + (points[k + 1].x - points[k].x) * share,
+      y: points[k].y + (points[k + 1].y - points[k].y) * share,
+    }
+  }
+
+  function drawEdgeLabel(doc, parent, edge, mx, my) {
     var g = svgEl(doc, 'g', { class: 'nn-graph-edge-label' })
     var len = edge.label.length * 6 + 12
     g.appendChild(
@@ -606,8 +610,11 @@
    *           label?   (a circle's caption), tooltip?, ring?, className?, attrs? }
    *     Under layout 'circular' the `center` node sits in the middle and the rest around it.
    *   edge: { source, target, from?: [x, y], to?: [x, y], color?, width?, dash?, opacity?,
-   *           curveness?, label?, labelColor?, labelBackground? }
-   *     Drawn between the node centres unless `from` and `to` are given.
+   *           via?: [x, y][], curveness?, label?, labelColor?, labelBackground?,
+   *           tooltip?, hideWhenCrowded? }
+   *     Drawn between the node centres unless `from` and `to` are given; `via` makes it a
+   *     polyline through those points. A label with no free spot is dropped when
+   *     `hideWhenCrowded` is set, leaving the edge's tooltip.
    *   mark: { kind: 'ring' | 'badge', x, y, width?, height?, color?, strokeWidth?, text? }
    * opts.onPick(node) is called with the spec node that was clicked.
    */
@@ -638,16 +645,36 @@
     svg.style.height = '100%'
     svg.style.overflow = 'visible'
     var edgesG = svgEl(doc, 'g', { class: 'nn-graph-links' })
+    // Labels sit above the nodes, and the labels of edges between the same two nodes
+    // stack instead of covering each other.
+    var labelsG = svgEl(doc, 'g', { class: 'nn-graph-edge-labels' })
+    var labelled = {}
+    var labels = []
+    var halfHeight = {}
+    nodes.forEach(function (n) {
+      halfHeight[n.id] = n.height ? n.height / 2 : 20
+    })
     ;(Array.isArray(s.edges) ? s.edges : []).forEach(function (edge) {
       var a = pos[edge.source]
       var b = pos[edge.target]
       if (!a || !b) return
       var from = edge.from ? { x: edge.from[0], y: edge.from[1] } : a
       var to = edge.to ? { x: edge.to[0], y: edge.to[1] } : b
-      var d = 'M ' + from.x + ' ' + from.y + ' L ' + to.x + ' ' + to.y
+      var points = [from]
+        .concat(
+          (edge.via || []).map(function (p) {
+            return { x: p[0], y: p[1] }
+          }),
+        )
+        .concat([to])
+      var d = points
+        .map(function (p, i) {
+          return (i ? 'L ' : 'M ') + p.x + ' ' + p.y
+        })
+        .join(' ')
       // The arrowhead points along the last stretch of the line: from the curve's control
-      // point, or from the start of a straight one.
-      var back = from
+      // point, or from the last point before the end.
+      var back = points[points.length - 2]
       if (edge.curveness) {
         back = {
           x: (from.x + to.x) / 2 - (to.y - from.y) * edge.curveness,
@@ -655,8 +682,7 @@
         }
         d = 'M ' + from.x + ' ' + from.y + ' Q ' + back.x + ' ' + back.y + ' ' + to.x + ' ' + to.y
       }
-      edgesG.appendChild(
-        svgEl(doc, 'path', {
+      var path = svgEl(doc, 'path', {
           class: 'nn-graph-edge',
           'data-source': edge.source,
           'data-target': edge.target,
@@ -666,10 +692,58 @@
           'stroke-width': edge.width || 1.5,
           'stroke-dasharray': dashOf(edge.dash),
           opacity: edge.opacity !== undefined && edge.opacity !== 1 ? edge.opacity : undefined,
-        }),
-      )
+        })
+      if (edge.tooltip) {
+        var edgeTip = svgEl(doc, 'title')
+        edgeTip.textContent = edge.tooltip
+        path.appendChild(edgeTip)
+      }
+      edgesG.appendChild(path)
       edgesG.appendChild(arrowHead(doc, back, to, edge))
-      if (edge.label) drawEdgeLabel(doc, edgesG, edge, a, b)
+      if (edge.label) {
+        var pair = [edge.source, edge.target].sort().join('\u0000')
+        labelled[pair] = labelled[pair] || []
+        var line = edge.via ? points : [a, b]
+        var item = { edge: edge, line: line, pair: pair, index: labelled[pair].length }
+        labelled[pair].push(item)
+        labels.push(item)
+      }
+    })
+    // A label never covers a box or another label: it slides along its line, and out of
+    // the way of the lines' midpoint, to the first free spot.
+    var placed = []
+    var covers = function (box, x, y, halfWidth) {
+      return Math.abs(x - box.x) < box.width / 2 + halfWidth && Math.abs(y - box.y) < box.height / 2 + 8
+    }
+    var taken = function (x, y, halfWidth) {
+      return (
+        nodes.some(function (n) {
+          var p = pos[n.id]
+          return p && n.width && covers({ x: p.x, y: p.y, width: n.width, height: n.height }, x, y, halfWidth)
+        }) ||
+        placed.some(function (box) {
+          return covers(box, x, y, halfWidth)
+        })
+      )
+    }
+    labels.forEach(function (item) {
+      var halfWidth = (item.edge.label.length * 6 + 12) / 2
+      var stack = (item.index - (labelled[item.pair].length - 1) / 2) * 18
+      // A node pointing at itself: the label goes above it, not across its content.
+      if (item.edge.source === item.edge.target) stack -= halfHeight[item.edge.source] + 9
+      var at = function (t) {
+        var p = pointAlong(item.line, t)
+        return { x: p.x, y: p.y + stack }
+      }
+      var spot = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
+        return !taken(p.x, p.y, halfWidth)
+      })[0]
+      if (!spot) {
+        if (item.edge.hideWhenCrowded) return
+        spot = at(0.5)
+      }
+      placed.push({ x: spot.x, y: spot.y, width: halfWidth * 2, height: 16 })
+      drawEdgeLabel(doc, labelsG, item.edge, spot.x, spot.y)
     })
     svg.appendChild(edgesG)
 
@@ -698,6 +772,7 @@
       nodesG.appendChild(g)
     })
     svg.appendChild(nodesG)
+    svg.appendChild(labelsG)
     ;(Array.isArray(s.marks) ? s.marks : []).forEach(function (mark) {
       drawMark(doc, svg, mark)
     })

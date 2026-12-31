@@ -274,23 +274,23 @@ describe('console-feedback-ui (bundle-injected feedback UI contract)', () => {
     expect(lower).toContain('reason')
   })
 
-  it('does not leak the config needs[] list into the review banner', () => {
+  it('does not leak the config needs[] list into the page', () => {
     renderModelConsole()
     const api = loadRuntime()
     api.boot(document, { modelText: decodedModelText(document) })
-    const banner = document.getElementById('nn-feedback-banner')
-    expect(banner).not.toBeNull()
-    expect(banner!.querySelector('.nn-banner-needs')).toBeNull()
-    expect(banner!.textContent).not.toContain('needs:')
+    const header = document.querySelector('header')!
+    expect(document.querySelector('.nn-banner-needs')).toBeNull()
+    expect(header.textContent).not.toContain('needs:')
   })
 
-  it('stamps the console header info popover with the generated timestamp', () => {
+  it('stamps the About dialog with the generated timestamp', () => {
     renderModelConsole()
     const api = loadRuntime()
     api.renderNavbarIdentity(document, { generated: '2026-10-11T16:56:22.123Z' })
-    const popover = document.querySelector('.nn-navbar-info-popover')!
-    expect(popover).not.toBeNull()
-    expect(popover.textContent).toContain('Generated: 2026-10-11 16:56:22 UTC')
+    ;(document.querySelector('.nn-navbar-info-btn') as HTMLButtonElement).click()
+    const about = document.querySelector('.nn-about-dialog')!
+    expect(about).not.toBeNull()
+    expect(about.textContent).toContain('2026-10-11 16:56:22 UTC')
     const host = document.getElementById('nn-navbar-extra')!
     expect(host).not.toBeNull()
     expect(host.textContent).toBe('')

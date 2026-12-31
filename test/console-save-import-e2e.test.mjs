@@ -111,7 +111,7 @@ async function openConsoleElsewhere(consolePath) {
   const tabsDeadline = Date.now() + 60_000
   await until(
     () => {
-      const tab = document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]')
+      const tab = document.querySelector('#nn-view-tabs .nn-tab[data-tab="procedure"]')
       if (tab) return tab
       if (Date.now() >= tabsDeadline) {
         throw new Error(
@@ -142,14 +142,19 @@ async function openConsoleElsewhere(consolePath) {
     typeInto,
     /** Procedures tab -> Pending tab -> the "Your turn" entry that opens the waiting run in Navigator. */
     async openWaitingRun() {
-      click(document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]'))
+      click(document.querySelector('#nn-view-tabs .nn-tab[data-tab="procedure"]'))
       click(
         await until(
           () => document.querySelector('[data-proc-tab="pending"]:not(:disabled)'),
           'the Pending tab',
         ),
       )
-      click(await until(() => document.querySelector('.proc-inbox-open'), 'the Your turn entry'))
+      click(
+        await until(
+          () => document.querySelector('[data-proc-inbox-item] .nn-nav-row-open'),
+          'the Your turn entry',
+        ),
+      )
       await until(() => document.querySelector('.exec-step-card'), 'the step card')
     },
     /** The legacy name prompt is retired; the reviewer field is in the shared dialog. */
@@ -403,9 +408,7 @@ describe('the shared changes dialog uses its reviewer field before saving', () =
           )
 
           // The same stored identity remains the default on the next handoff.
-          page.click(
-            page.document.querySelector('#nn-view-tabs .nn-view-tab[data-tab="procedure"]'),
-          )
+          page.click(page.document.querySelector('#nn-view-tabs .nn-tab[data-tab="procedure"]'))
           page.click(page.document.querySelector('[data-nn="export-menu"]'))
           assert.equal(page.namePrompt(), null, 'no second prompt')
           assert.equal(page.document.querySelector('[data-nn="identifier"]').value, 'Ana Perez')

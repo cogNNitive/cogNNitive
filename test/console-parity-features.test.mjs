@@ -56,9 +56,7 @@ describe('SankeyFlow (KU modal Connections)', () => {
       },
     })
     document.body.appendChild(modal)
-    const tab = [...modal.querySelectorAll('.nn-modal-tab-btn')].find(
-      (b) => b.textContent === 'Connections',
-    )
+    const tab = [...modal.querySelectorAll('.nn-tab')].find((b) => b.textContent === 'Connections')
     assert.ok(tab, 'Connections tab button exists')
     assert.ok(modal.querySelector('.nn-sankey'), 'flow mounted in the modal')
     tab.dispatchEvent(new document.defaultView.Event('click', { bubbles: true }))

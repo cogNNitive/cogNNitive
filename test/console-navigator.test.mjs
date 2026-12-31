@@ -225,7 +225,7 @@ it('resolves a relation using its full model address when slugs collide', () => 
     model,
     url: 'http://localhost/#navigator&focus=first&concept=Thing&element=first%40source',
   })
-  const link = document.querySelector('[data-navigator-graph] button')
+  const link = document.querySelector('.nn-card-outgoing [data-ku-kind="element"]')
   assert.equal(link.textContent, 'Right')
   link.click()
   assert.match(dom.window.location.hash, /^#second@same\?/)
@@ -259,9 +259,7 @@ it('shows incoming references declared in element fields', () => {
     model,
     url: 'http://localhost/#navigator&focus=alpha&concept=Thing&element=alpha%40target',
   })
-  const link = document.querySelector(
-    '[data-navigator-graph] [data-navigator-direction="in"] button',
-  )
+  const link = document.querySelector('.nn-card-incoming [data-ku-kind="element"]')
   assert.equal(link.textContent, 'Source')
   dom.window.close()
 })
@@ -373,14 +371,12 @@ it('opens Navigator from the header and navigates to a model using a reproducibl
   assert.equal(panel.querySelector('[data-navigator-level="domain"]'), null)
   assert.ok(panel.querySelector('[data-navigator-model]'), 'model list is shown')
   assert.equal(
-    panel.querySelector('[data-navigator-model] [data-navigator-level]').textContent,
-    'Model',
+    panel.querySelector('[data-navigator-model] [data-nn-component="ku-unit"]').dataset.kuKind,
+    'document',
   )
   panel.querySelector('[data-navigator-model]').click()
   assert.equal(dom.window.location.hash, '#ghost-busters')
-  const concept = [...panel.querySelectorAll('button.nn-explorer-component-pill')].find((button) =>
-    button.textContent.startsWith('Fleet'),
-  )
+  const concept = panel.querySelector('[data-explorer-concept="Fleet"] .nn-nav-row-open')
   assert.ok(concept)
   concept.click()
   assert.equal(dom.window.location.hash, '#ghost-busters@concept:fleet')
@@ -391,7 +387,7 @@ it('opens Navigator from the header and navigates to a model using a reproducibl
   const card = panel.querySelector('[data-nn-component="element-card"]')
   assert.ok(card)
   assert.equal(card.querySelector('.nn-card-path')?.textContent, 'ghost-busters@ecto-1')
-  assert.equal(panel.querySelector('[data-navigator-level="element"]').textContent, 'Element')
+  assert.equal(panel.querySelector('[data-navigator-level]'), null, 'only the trail names levels')
   const trail = panel.querySelector('nav[aria-label="Breadcrumb"]')
   assert.ok(trail)
   assert.deepEqual(
@@ -441,8 +437,8 @@ it('follows a cross-model relation and restores the source from a copied link', 
   const url = 'http://localhost/#navigator&focus=alpha&concept=Thing&element=one'
   const { dom, document } = bootConsole({ model, url })
   const panel = document.querySelector('#nn-tab-navigator')
-  const link = [...panel.querySelectorAll('.nn-navigator-relations-item button')].find((button) =>
-    button.textContent.includes('Two'),
+  const link = [...panel.querySelectorAll('.nn-card-outgoing [data-ku-kind="element"]')].find(
+    (badge) => badge.textContent.includes('Two'),
   )
   assert.ok(link)
   link.click()
@@ -510,10 +506,8 @@ it('opens the actual Test Lab distributed instance and its root element', () => 
   // The field is the row under the Fields heading, never an item of the Sort menu.
   const fieldsHead = [...panel.querySelectorAll('h3')].find((h) => h.textContent === 'Fields')
   assert.ok(fieldsHead, 'the concept lists its fields')
-  const field = [...panel.querySelectorAll('button.btn.btn-ghost.btn-sm')].find((button) =>
-    button.textContent.startsWith('procedure'),
-  )
-  assert.ok(field, 'the field button is the one the sheet opens')
+  const field = panel.querySelector('[data-explorer-field="procedure"] .nn-nav-row-open')
+  assert.ok(field, 'the field row is the one the sheet opens')
   field.click()
   assert.equal(dom.window.location.hash, '#verify-lineage-1@concept:procedure-run&procedure')
   assert.match(panel.textContent, /Address of the Procedure/)

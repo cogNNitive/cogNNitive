@@ -336,10 +336,15 @@ describe('the committed bundle decodes the compressed model slot at boot', () =>
 
   it('autoBoot decodes the slot and renders every element', async () => {
     const ctx = bootBundle(shellHtml(small), { before: selfBooting })
-    await until(
-      () => /2 knowledge units/.test(ctx.document.getElementById('nn-tab-navigator')?.textContent),
-      'the Navigator listing both elements',
-    )
+    await until(() => {
+      const nav = ctx.document.getElementById('nn-tab-navigator')
+      return (
+        nav &&
+        (/2 knowledge units/.test(nav.textContent) ||
+          /2 elements/.test(nav.textContent) ||
+          nav.querySelectorAll('[data-element-id]').length >= 2)
+      )
+    }, 'the Navigator listing both elements')
     assert.equal(ctx.document.getElementById('nn-boot-error'), null, 'no boot error is shown')
   })
 

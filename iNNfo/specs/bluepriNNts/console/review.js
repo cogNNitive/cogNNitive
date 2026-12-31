@@ -678,12 +678,7 @@
 
   // ---- Review controller (Slice 2) ----
 
-  function makeEl(doc, tag, cls, text) {
-    var node = doc.createElement(tag)
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var makeEl = UI.makeEl
 
   /** The elements of a payload by id, by slug and by the bare id after `<model>@`. */
   function indexElementsById(elements) {
@@ -1188,7 +1183,6 @@
           history: target.history,
           historyOmitted: !!(meta && meta.changesOmitted),
           isComment: !!target.isComment,
-          structure: !!target.structure,
           reviewer: typeof options.getReviewer === 'function' ? String(options.getReviewer() || '') : '',
           warning: (function () {
             var hasHash = !!(targetEl && typeof targetEl.hash === 'string' && BASE_HASH_PATTERN.test(targetEl.hash))
@@ -1251,13 +1245,8 @@
         modal.classList.add('nn-modal-nested')
         modal.setAttribute('data-nested-modal', 'true')
       }
-      doc.body.appendChild(modal)
       openPopover = modal
-      if (typeof modal.showModal === 'function') {
-        modal.showModal()
-      } else {
-        modal.setAttribute('open', 'open')
-      }
+      modal.present()
     }
 
     // Entry point for registered views: opens the one shared edit modal. With
@@ -1312,7 +1301,6 @@
         // comment-only. A field comment keeps the Propose/Comment toggle.
         if (!target.fieldName) target = Object.assign({}, target, { commentOnly: true })
       }
-      if (anchorData.structure) target = Object.assign({}, target, { structure: true })
       openModalFor(anchorData, target)
       return true
     }
@@ -1584,10 +1572,8 @@
           },
         },
       )
-      doc.body.appendChild(modal)
       openPopover = modal
-      if (typeof modal.showModal === 'function') modal.showModal()
-      else modal.setAttribute('open', 'open')
+      modal.present()
       return true
     }
 
@@ -1854,7 +1840,7 @@
           var badge = UI.StatusBadge({
             status: 'local',
             count: count,
-            label: typeof UI.statusLabel === 'function' ? UI.statusLabel('local') : 'Unsent',
+            label: UI.COPY.unsent,
             title: count + ' unsent',
           })
           badge.classList.add('nn-change-state')
@@ -1865,34 +1851,15 @@
 
     function decorateRailProgress() {
       if (!doc.querySelectorAll || !store) return
-      // The rail readout is the change, not a review mark: pending drafts per concept
-      // WITHIN the model the row belongs to. A row nested in a model's <details> must
-      // report that model's elements, never the domaiNN-wide total.
+      // The readout is the change, not a review mark: pending drafts per concept.
       // ponytail: a draft addressed only by concept (no element binding) still counts
-      // in every model declaring that concept; scope by element_id when that shows.
+      // for that concept; scope by element_id when that shows.
       var drafts = store.drafts()
-      var global = progressByConcept(elements, drafts)
-      var byModel = {}
+      var byConcept = progressByConcept(elements, drafts)
       Array.prototype.forEach.call(
-        doc.querySelectorAll('[data-scope-facet="concept"] .nn-facet-item[data-concept], [data-key]'),
+        doc.querySelectorAll('[data-scope-facet="concept"] .nn-facet-item[data-concept]'),
         function (btn) {
-          var key = btn.getAttribute('data-concept') || btn.getAttribute('data-key')
-          if (!key || key === '__all') return
-          var entry = global[key]
-          var owner = btn.closest ? btn.closest('details') : null
-          var summary = owner ? owner.querySelector('summary[data-model]') : null
-          var mid = summary ? summary.getAttribute('data-model') : null
-          if (mid) {
-            if (!Object.prototype.hasOwnProperty.call(byModel, mid)) {
-              byModel[mid] = progressByConcept(
-                (Array.isArray(elements) ? elements : []).filter(function (el) {
-                  return el && String(el.modelId || el.modelFile || '') === mid
-                }),
-                drafts,
-              )
-            }
-            entry = byModel[mid][key]
-          }
+          var entry = byConcept[btn.getAttribute('data-concept')]
           if (!entry) return
           var existing = btn.querySelector('[data-nn-component="rail-progress"]')
           if (existing) existing.parentNode.removeChild(existing)
@@ -1910,21 +1877,6 @@
       )
     }
 
-    // The changeset bar is STATE-driven: it appears when there is at least one draft
-    // and hides when there is none. There is no mode to enter or leave.
-    function syncChangesetBar() {
-      var dock = doc.getElementById('nn-review-dock')
-      if (!dock) return
-      var count = store && typeof store.drafts === 'function' ? store.drafts().length : 0
-      if (count > 0) {
-        dock.style.removeProperty('display')
-        dock.setAttribute('data-visible', 'true')
-      } else {
-        dock.style.setProperty('display', 'none', 'important')
-        dock.removeAttribute('data-visible')
-      }
-    }
-
     function applyDecorations() {
       // State decoration is capability-free: the change-state badge and the change
       // pips reflect state, not proposals, and are always shown (there is no mode).
@@ -1932,7 +1884,6 @@
       // something pending, because it reports a change and not a total.
       decorateChangeState()
       decorateChangePips()
-      syncChangesetBar()
       if (!enabled) return
       decorateRailProgress()
       // (C): the edit ANCHORS need a PROPOSABLE domain (modelId + every element has a
@@ -1993,7 +1944,6 @@
         buildNewElementButton()
         if (doc.addEventListener) doc.addEventListener('keydown', onKeydown)
       }
-      decorateCounter()
       // State decoration has always been unconditional; the CAPABILITY gate
       // applies to the edit anchors (where a proposal starts).
       decorateChangeState()
@@ -2011,17 +1961,6 @@
       if (html()) html().setAttribute('data-nn-review', 'on')
       if (doc.addEventListener) doc.addEventListener('keydown', onKeydown)
       applyDecorations()
-      var dock = doc.getElementById('nn-review-dock')
-      if (dock) {
-        dock.style.removeProperty('display')
-        dock.setAttribute('data-visible', 'true')
-        dock.classList.add('active', 'nn-dock-blinking')
-        if (dock._blinkTimer) clearTimeout(dock._blinkTimer)
-        dock._blinkTimer = setTimeout(function () {
-          dock.classList.remove('nn-dock-blinking')
-          dock._blinkTimer = null
-        }, 5000)
-      }
     }
 
     function disable() {
@@ -2031,17 +1970,6 @@
       if (doc.removeEventListener) doc.removeEventListener('keydown', onKeydown)
       if (html()) {
         html().removeAttribute('data-nn-review')
-        html().removeAttribute('data-nn-structure')
-      }
-      var dock = doc.getElementById('nn-review-dock')
-      if (dock) {
-        dock.style.setProperty('display', 'none', 'important')
-        dock.removeAttribute('data-visible')
-        dock.classList.remove('active', 'nn-dock-blinking')
-        if (dock._blinkTimer) {
-          clearTimeout(dock._blinkTimer)
-          dock._blinkTimer = null
-        }
       }
       Array.prototype.forEach.call(doc.querySelectorAll('[data-nn-review-ctl]'), function (n) {
         if (n.parentNode) n.parentNode.removeChild(n)
@@ -2057,15 +1985,6 @@
     function destroy() {
       disable()
       if (doc.removeEventListener) doc.removeEventListener('nn:rendered', onRendered)
-    }
-
-    // A11y: the draft counter is a polite live region (C13).
-    function decorateCounter() {
-      var counter = doc.querySelector('[data-nn="draft-count"]')
-      if (counter) {
-        counter.setAttribute('role', 'status')
-        counter.setAttribute('aria-live', 'polite')
-      }
     }
 
     function anchorFromDescriptor(descriptor) {
@@ -2100,11 +2019,7 @@
       }
       if (action !== 'edit') return false
       if (!enabled) return false
-      if (descriptor.editability === 'structure') {
-        if (!html() || html().getAttribute('data-nn-structure') !== 'on') return false
-        return openEdit(Object.assign({}, anchorData, { comment: true, structure: true }))
-      }
-      if (descriptor.editability === 'none') return false
+      if (descriptor.editability === 'none' || descriptor.editability === 'structure') return false
       return openEdit(anchorData)
     }
 
@@ -2121,7 +2036,7 @@
     // With the model viewer retired (SCS) no second render follows boot, so the
     // initial paint must be decorated completely (badges, info actions, pips),
     // not just badges + counter.
-    onRendered({ detail: { root: doc.getElementById('nn-content') || doc } })
+    onRendered({ detail: { root: doc } })
 
     return {
       enable: enable,

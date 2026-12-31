@@ -78,29 +78,6 @@ describe('console runtime and set_fields', () => {
     vi.restoreAllMocks()
   })
 
-  it('Revert of one field set by set_fields adds one unsent correction for that field', () => {
-    const { Console, Review } = env.loadConsole()
-    const store = Review.createDraftStore(env.localStorage, 'm1')
-    Console.renderReviewTab(
-      env.document,
-      { store, elements: ELEMENTS, changes: APPLIED },
-      { needs: [] },
-    )
-    const tab = env.document.getElementById('nn-tab-review') as HTMLElement
-    const reverts = tab.querySelectorAll('[data-nn="revert"]')
-    expect(reverts.length).toBe(2)
-    ;(reverts[1] as HTMLButtonElement).click()
-    expect(store.drafts()).toHaveLength(1)
-    expect(store.drafts()[0]).toMatchObject({
-      element_id: 'e1',
-      field: 'language',
-      original: 'es',
-      proposed: 'en',
-      base_hash: 'h1',
-      kind: 'correction',
-    })
-  })
-
   it('exports a new element with several fields as add_element plus ONE set_fields', () => {
     const text = exportText([{ ...NEW_ELEMENT, proposed: { owner: 'Ana', horizon: '2027 Q1' } }])
     const doc = parseChangeset(text)

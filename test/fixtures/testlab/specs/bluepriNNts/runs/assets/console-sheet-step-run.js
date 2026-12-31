@@ -32,15 +32,37 @@ registerSheet({
       if (content !== undefined) node.textContent = content
       return node
     }
-    function badge(value, extra) {
-      return el('span', 'nn-badge ' + (extra || ''), text(value))
+    // A field that names a unit of this domaiNN is drawn as that unit.
+    var elements = (ctx.payload && ctx.payload.model && ctx.payload.model.elements) || []
+    var CONCEPT_OF_FIELD = { procedure: 'Procedure', step: 'Step' }
+    function unitOfField(key) {
+      var concept = CONCEPT_OF_FIELD[key]
+      if (!concept) return null
+      var wanted = text(fields[key])
+      return (
+        elements.find(function (e) {
+          return e.concept === concept && (e.slug === wanted || e.name === wanted || e.id === wanted)
+        }) || null
+      )
+    }
+    function valueNode(key) {
+      if (key === 'status') return ctx.ui.StatusBadge({ status: text(fields[key]) }, { doc: doc })
+      var named = unitOfField(key)
+      if (!named) return null
+      return ctx.ui.Ku(
+        'element',
+        { model: named.modelId, id: named.id, label: named.name, concept: named.concept },
+        { doc: doc },
+      )
     }
     function grid(keys) {
-      var list = el('dl', 'nn-params-grid')
+      var list = el('dl', 'nn-scene-sheet-grid')
       keys.forEach(function (key) {
         list.appendChild(el('dt', 'nn-section-label', key))
-        var value = el('dd', 'nn-cascade-value', text(fields[key]))
-        if (/[/\\]/.test(text(fields[key])) || text(fields[key]).length > 50) {
+        var node = valueNode(key)
+        var value = el('dd', 'nn-cascade-value', node ? undefined : text(fields[key]))
+        if (node) value.appendChild(node)
+        else if (/[/\\]/.test(text(fields[key]))) {
           value.classList.add('nn-scene-sheet-token')
         }
         list.appendChild(value)
@@ -52,98 +74,36 @@ registerSheet({
         return text(fields[key]).trim() !== ''
       })
     }
-    function runActorOf() {
-      var unit = ctx.unitData || {}
-      if (text(fields.actor).trim()) return text(fields.actor).trim()
-      if (text(unit.actor).trim()) return text(unit.actor).trim()
-      var history = Array.isArray(unit.history) ? unit.history : []
-      for (var i = history.length - 1; i >= 0; i--) {
-        if (history[i] && text(history[i].author).trim()) return text(history[i].author).trim()
-      }
-      var run = ctx.viewData && ctx.viewData.run
-      if (run) {
-        if (text(run.actor).trim()) return text(run.actor).trim()
-        var events = Array.isArray(run.events) ? run.events : []
-        for (var j = events.length - 1; j >= 0; j--) {
-          if (events[j] && text(events[j].actor).trim()) return text(events[j].actor).trim()
-        }
-      }
-      return ''
-    }
-    function actorNode(actor) {
-      var wrap = el('div', 'nn-run-actor', null)
-      wrap.setAttribute('data-nn-run-actor', '')
-      wrap.appendChild(el('span', 'nn-section-label nn-run-actor-label', 'Actor'))
-      var party = el('span', 'nn-change-party', null)
-      var api = typeof nnConsole !== 'undefined' ? nnConsole : null
-      var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null
-      if (user && typeof api.renderAvatar === 'function') {
-        party.setAttribute('data-nn-user', String(user.username || ''))
-        party.appendChild(api.renderAvatar(doc, user, 16))
-        party.appendChild(el('span', 'nn-change-party-name', text(user.name || user.username || actor)))
-      } else {
-        party.appendChild(el('span', 'nn-change-party-name', actor))
-      }
-      wrap.appendChild(party)
-      return wrap
-    }
+    var stepper = typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null
 
-    var status = text(fields.status).trim()
-    var failed = status === 'failed'
-
-    var head = el('div', 'nn-scene-sheet-headbar')
-    var titleGroup = el('div', 'nn-scene-title-group')
-    titleGroup.appendChild(el('span', 'nn-scene-title', text(unit.name || unit.slug)))
-    var sub = [text(fields.procedure), text(fields.step)].filter(Boolean).join(' · ')
-    titleGroup.appendChild(el('span', 'nn-scene-summary', sub || 'No procedure recorded'))
-    head.appendChild(titleGroup)
-    if (status) head.appendChild(badge(status, failed ? 'nn-stale-badge' : 'nn-verdict-pill'))
-    if (text(fields.attempt)) head.appendChild(badge('attempt ' + fields.attempt, 'nn-src-badge'))
-    if (text(fields.seq)) head.appendChild(badge('seq ' + fields.seq))
-    root.appendChild(head)
-
-    var tabList = el('div', 'nn-scene-tabs')
-    tabList.setAttribute('role', 'tablist')
-    tabList.setAttribute('aria-label', 'Run details for ' + (unit.name || unit.slug))
     var panels = []
-    var tabs = []
+    var items = []
     function addTab(label, hint) {
       var panel = el('section', 'nn-scene-panel')
       panel.setAttribute('role', 'tabpanel')
-      var tab = el('button', 'nn-scene-tab', label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      if (hint) tab.title = hint
-      var index = tabs.length
-      tab.addEventListener('click', function () {
-        show(index)
-      })
-      tabList.appendChild(tab)
-      tabs.push(tab)
+      items.push({ id: String(panels.length), label: label, attrs: { title: hint } })
       panels.push(panel)
       return panel
     }
-    function show(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        panels[i].hidden = !on
+    function show(id) {
+      panels.forEach(function (panel, i) {
+        panel.hidden = String(i) !== id
       })
     }
 
     // State: what it is doing, and what it is waiting on.
     var statePanel = addTab('State', 'Current step, attempt and what it waits for')
     var stateKeys = nonEmpty(['status', 'step', 'procedure', 'attempt', 'seq', 'waiting_on', 'holder', 'base_seq'])
-    var actor = runActorOf()
-    if (actor) statePanel.appendChild(actorNode(actor))
+    var actor = stepper && stepper.runActorNode(ctx)
+    if (actor) statePanel.appendChild(actor)
     if (stateKeys.length) statePanel.appendChild(grid(stateKeys))
-    else statePanel.appendChild(el('p', 'empty-state', 'No state recorded.'))
+    else statePanel.appendChild(ctx.ui.EmptyState({ message: 'No state recorded.' }, { doc: doc }))
 
     // Output: what the step produced, and where it landed.
     var outputPanel = addTab('Output', 'Artifacts, revisions and the outcome')
     var outputKeys = nonEmpty(['output', 'output_status', 'outcome', 'artifacts', 'rev', 'value'])
     if (outputKeys.length) outputPanel.appendChild(grid(outputKeys))
-    else outputPanel.appendChild(el('p', 'empty-state', 'No output recorded yet.'))
+    else outputPanel.appendChild(ctx.ui.EmptyState({ message: 'No output recorded yet.' }, { doc: doc }))
 
     // Failure: the reason, only when there is one.
     if (text(fields.failure).trim() || text(fields.failure_reason).trim()) {
@@ -165,12 +125,21 @@ registerSheet({
       outputPanel.appendChild(grid(rest))
     }
 
-    root.appendChild(tabList)
+    root.appendChild(
+      ctx.ui.Tabs(
+        {
+          ariaLabel: 'Run details for ' + (unit.name || unit.slug),
+          items: items,
+          active: '0',
+          onSelect: show,
+        },
+        { doc: doc },
+      ),
+    )
     panels.forEach(function (panel) {
       root.appendChild(panel)
     })
-    show(0)
-    if (text(unit.location)) root.appendChild(el('p', 'nn-source-from', text(unit.location)))
+    show('0')
     return { onShow: function () {} }
   },
 })

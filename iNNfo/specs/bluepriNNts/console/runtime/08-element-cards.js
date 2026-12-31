@@ -199,6 +199,34 @@
     return def ? def.type || def.widget || '' : ''
   }
 
+  // The runtime side of UI.elementCardData: references, types, stewards, tags and address
+  // come from the console's own payload.
+  function elementCardData(element, ctx) {
+    var refs = ctx.refs || {}
+    var byId = UI.elementLookup(consoleElements.concat(ctx.elements || []))
+    var lookup = function (key) {
+      return isObject(refs[key]) ? refs[key] : byId(key)
+    }
+    return UI.elementCardData(element, {
+      lookup: lookup,
+      concept: function (target) {
+        return conceptMetaOf(ctx.concepts || [], target.concept)
+      },
+      fieldType: function (name) {
+        return fieldTypeOf(ctx.schema, element.concept, name)
+      },
+      declaredFields: ctx.declaredFields,
+      stewards: stewardsOf(element, consoleUsers, ctx.elements || consoleElements).map(
+        function (name) {
+          return userNamed(name)
+        },
+      ),
+      tags: getElementEffectiveTags(element),
+      path: canonicalElementAddress(element, ctx.modelId) || null,
+      incoming: ctx.incoming,
+    })
+  }
+
   // Shared empty state for the non-table explorer views (the table renders its own row).
   // When the filter names something this payload cannot answer at all (a field no element
   // declares, a target no element reaches) say so: that is not the same "nothing here" as
@@ -211,9 +239,10 @@
       typeof options.onQueryChange === 'function' ? options.onQueryChange : emptyStateOnChange
     var filterCtx = options.filterCtx || emptyStateFilterCtx
 
-    var empty = el('div', 'nn-element-empty')
+    var empty = UI.EmptyState({ message: EMPTY_FILTER_MESSAGE }, {})
+    empty.classList.add('nn-element-empty')
     empty.setAttribute('data-nn-component', 'element-empty')
-    empty.appendChild(el('div', 'nn-element-empty-title', EMPTY_FILTER_MESSAGE))
+    empty.firstChild.classList.add('nn-element-empty-title')
     if (q && universe.length > 0) {
       empty.appendChild(
         el('div', 'nn-element-empty-count', '0 of ' + universe.length + ' match active filters.'),
@@ -520,6 +549,119 @@
     }
   }
 
+  // The same mount for a model (a document-level container): custom sheets bind to its
+  // blueprint via `concept`, or to every model when they omit it. Null when no model sheet
+  // matches, so a plain model card keeps the generic fields body an element card uses.
+  function modelSheetMount(doc, modelEntry, options) {
+    if (!modelEntry) return null
+    var sheetOptions = sheetOptionsFor()
+    sheetFacadeProvider = sheetFacadesFor(sheetOptions)
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var concept = String(modelEntry.blueprint || modelEntry.family || '') || null
+    if (!registry.forUnit('model', concept).length) return null
+    var basePage = sheetOptions.payload || {}
+    var page = extra.payload
+      ? Object.assign({}, basePage, extra.payload, {
+          viewData: Object.assign({}, basePage.viewData || {}, extra.payload.viewData || {}),
+        })
+      : basePage
+    return function mountModelSheet(host, generic) {
+      var context = {
+        sheetUnit: 'model',
+        sheetConcept: concept,
+        sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
+        mountedSheets: {},
+        report: function () {},
+        showErrors: function () {},
+        incomingRelations: [],
+        facades: function () {
+          return sheetFacadeProvider ? sheetFacadeProvider() : null
+        },
+      }
+      if (generic && generic.parentNode === host) host.removeChild(generic)
+      return sheetTabs(doc, host, generic, modelEntry, context)
+    }
+  }
+
+  // A model card built with the same ElementCard + sheet mechanism as an element card: the
+  // header names the model, the body is its generic fields sheet, and any registered model
+  // sheet leads with Generic last. Used by Navigator's model level (and reusable elsewhere).
+  function modelCardNode(doc, modelEntry, options) {
+    var opts = options || {}
+    var m = modelEntry || {}
+    var payload = opts.payload || {}
+    var allElements =
+      payload.model && Array.isArray(payload.model.elements)
+        ? payload.model.elements
+        : Array.isArray(opts.elements)
+          ? opts.elements
+          : []
+    var own = allElements.filter(function (e) {
+      return e && String(e.modelId || '') === String(m.id || '')
+    })
+    var concepts = []
+    ;(Array.isArray(m.declaredConcepts) ? m.declaredConcepts : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    ;(Array.isArray(m.conceptNames) ? m.conceptNames : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    var fields = []
+    function fact(name, value) {
+      if (value === undefined || value === null || String(value).trim() === '') return
+      fields.push({ name: name, value: String(value) })
+    }
+    fact('Blueprint', m.blueprint || m.family || '')
+    if (m.storage && typeof m.storage === 'object') {
+      fact('Storage', [m.storage.kind, m.storage.concept].filter(Boolean).join(' ? '))
+    }
+    fact('Nature', m.structure ? String(m.structure) : m.role ? String(m.role) : 'content')
+    if (!opts.listsBelow) {
+      fact('Elements', typeof m.elementCount === 'number' ? m.elementCount : own.length)
+      fact('Concepts', concepts.join(', '))
+    }
+    fact('Version', m.version || '')
+    fact('File', m.filePath || '')
+    if (m.sha256) fact('SHA-256', m.sha256)
+    var head = []
+    if (opts.blueprintChip) {
+      var chip = doc.createElement('span')
+      chip.className = 'nn-navigator-blueprint-chip'
+      chip.textContent = String(opts.blueprintChip)
+      chip.setAttribute('data-navigator-blueprint-chip', String(opts.blueprintChip))
+      head.push(chip)
+    }
+    var card = UI.ElementCard(
+      {
+        id: String(m.id || ''),
+        name: m.title || m.id || '',
+        conceptId: 'Model',
+        description: opts.description || '',
+        fields: fields,
+      },
+      {
+        doc: doc,
+        domId: opts.domId,
+        modelId: String(m.id || ''),
+        collapsible: opts.collapsible === true,
+        open: opts.open !== false,
+        head: head,
+        sheet: modelSheetMount(doc, m, { payload: payload }),
+      },
+    )
+    card.classList.add('nn-model-card')
+    card.setAttribute('data-nn-component', 'model-card')
+    card.removeAttribute('data-element-id')
+    card.setAttribute('data-nn-model-card', String(m.id || ''))
+    card.setAttribute('data-model', String(m.id || ''))
+    return card
+  }
+
   // Hands a sheet the exact facades a view mounts with: the tab shell builds one set (the
   // store, changeset and modal), and both surfaces share it, so a page keeps one store.
   function sheetFacades(ctx) {
@@ -592,6 +734,29 @@
   // The tabs of one opened unit: its custom sheets (the nearest scope first) and, last,
   // the built-in generic sheet, which `buildGeneric` builds lazily so a card with no
   // custom sheet never pays for a wrapper.
+  /** The info control of a unit with one sheet: it swaps the sheet for the fields and back. */
+  function infoToggle(doc, entry, panels, activate) {
+    var bar = doc.createElement('div')
+    var button = doc.createElement('button')
+    button.type = 'button'
+    button.className = 'nn-tab ' + entry.className
+    button.innerHTML = UI.icon(entry.icon, 15)
+    Object.keys(entry.attrs).forEach(function (name) {
+      button.setAttribute(name, entry.attrs[name])
+    })
+    button.setAttribute('aria-pressed', 'false')
+    button.addEventListener('click', function () {
+      var on = button.getAttribute('aria-pressed') !== 'true'
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+      activate(on ? 1 : 0)
+    })
+    panels.forEach(function (panel) {
+      panel.removeAttribute('role')
+    })
+    bar.appendChild(button)
+    return bar
+  }
+
   function sheetTabs(doc, host, buildGeneric, reference, ctx) {
     var unit = ctx.sheetUnit || 'element'
     var concept = ctx.sheetConcept
@@ -599,21 +764,13 @@
     var customs = sheetRegistry.forUnit(unit, concept)
     if (!customs.length) return false
     host.classList.add('nn-sheet')
-    var tabRow = doc.createElement('div')
-    tabRow.className = 'nn-sheet-tabs'
-    tabRow.setAttribute('role', 'tablist')
     var panels = []
-    var tabs = []
+    var entries = []
     var panelHooks = []
     function activate(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        if (on) tab.classList.add('active')
-        else tab.classList.remove('active')
-        if (on) panels[i].classList.add('active')
-        else panels[i].classList.remove('active')
-        panels[i].hidden = !on
+      panels.forEach(function (panel, i) {
+        panel.classList.toggle('active', i === index)
+        panel.hidden = i !== index
       })
       var hook = panelHooks[index]
       if (hook) {
@@ -639,26 +796,12 @@
         }
       }
     }
-    function appendTabEntry(id, label, panel, hook, extraClass, attrs) {
-      var idx = tabs.length
-      var tab = doc.createElement('button')
-      tab.className = 'nn-sheet-tab' + (extraClass ? ' ' + extraClass : '')
-      if (label !== null && label !== undefined) tab.textContent = String(label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      tab.setAttribute('data-sheet-id', id)
-      Object.keys(attrs || {}).forEach(function (k) {
-        if (attrs[k] !== undefined && attrs[k] !== null) tab.setAttribute(k, String(attrs[k]))
-      })
-      tab.addEventListener('click', function () {
-        activate(idx)
-      })
+    function appendTabEntry(item, panel, hook) {
       host.appendChild(panel)
       panels.push(panel)
       panelHooks.push(hook || null)
-      tabRow.appendChild(tab)
-      tabs.push(tab)
-      return tab
+      item.attrs = Object.assign({ 'data-sheet-id': item.id }, item.attrs)
+      entries.push(item)
     }
     customs.forEach(function (def) {
       var panel = doc.createElement('div')
@@ -676,7 +819,7 @@
         failureNode.textContent = failure
         panel.appendChild(failureNode)
       }
-      appendTabEntry(def.id, def.title, panel, null)
+      appendTabEntry({ id: def.id, label: def.title }, panel, null)
       pendingSections.forEach(function (sec) {
         var secId = def.id + ':' + String(sec.id)
         var secPanel = doc.createElement('div')
@@ -685,12 +828,14 @@
         secPanel.setAttribute('data-sheet-section', String(sec.id))
         secPanel.setAttribute('role', 'tabpanel')
         appendTabEntry(
-          secId,
-          sec.title,
+          {
+            id: secId,
+            label: sec.title,
+            className: 'nn-sheet-tab-section',
+            attrs: sec.hint ? { title: sec.hint } : null,
+          },
           secPanel,
           { title: sec.title, mount: sec.mount, onShow: sec.onShow, mounted: false },
-          'nn-sheet-tab-section',
-          sec.hint ? { title: sec.hint } : null,
         )
       })
     })
@@ -701,20 +846,39 @@
     if (buildGeneric) genericPanel.appendChild(buildGeneric)
     // When a custom sheet leads, Generic sits on the right as a discreet info icon (ⓘ)
     // so domain tabs own the strip without competing with raw schema fields.
-    var genericTab = appendTabEntry(
-      GENERIC_SHEET_ID,
-      null,
+    appendTabEntry(
+      {
+        id: GENERIC_SHEET_ID,
+        icon: 'info',
+        className: 'nn-tab-end nn-sheet-tab-generic',
+        attrs: { 'aria-label': 'Generic', title: 'Generic fields' },
+      },
       genericPanel,
       null,
-      'nn-sheet-tab-generic',
-      { 'aria-label': 'Generic', title: 'Generic fields' },
     )
-    genericTab.innerHTML =
-      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>'
     // The strip leads, before every panel, whatever order the panels were built in: a
     // reader picks the tab and then reads what it shows.
-    host.insertBefore(tabRow, host.firstChild)
+    // One sheet needs no tab of its own: only the control that shows the raw fields.
+    var strip =
+      entries.length > 2
+        ? UI.Tabs(
+            {
+              ariaLabel: 'Unit sheets',
+              items: entries,
+              active: entries[0].id,
+              onSelect: function (id) {
+                activate(
+                  entries.findIndex(function (entry) {
+                    return entry.id === id
+                  }),
+                )
+              },
+            },
+            { doc: doc },
+          )
+        : infoToggle(doc, entries[1], panels, activate)
+    strip.classList.add('nn-sheet-tabs')
+    host.insertBefore(strip, host.firstChild)
     // A custom sheet is the default face of the unit; the generic one is always one click
     // away.
     activate(0)
@@ -742,9 +906,6 @@
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    // Any view that replaces #nn-content drops the previous card window first, so a
-    // stale window can never paint cards into a table or a badge list.
-    content.__nnCardWindow = null
 
     var projectedElements = sortElements(
       projectElements(elements, drafts, options && options.scopeConcepts),
@@ -790,107 +951,15 @@
       },
     }
     var buildElementCard = function (element) {
-      var fields = []
-      if (isObject(element.fields)) {
-        Object.keys(element.fields).forEach(function (k) {
-          if (k === 'sources' || k === 'source') return
-          var val = element.fields[k]
-          var cleanKey =
-            typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
-          var target =
-            refs && isObject(refs[String(val)])
-              ? refs[String(val)]
-              : refs && isObject(refs[cleanKey])
-                ? refs[cleanKey]
-                : null
-          if (!target && Array.isArray(element.relations)) {
-            var relMatch = element.relations.find(function (r) {
-              return r && r.field === k && r.target
-            })
-            if (relMatch) {
-              target =
-                refs && isObject(refs[relMatch.target])
-                  ? refs[relMatch.target]
-                  : {
-                      id: relMatch.target,
-                      name: relMatch.targetLabel || cleanKey || relMatch.target,
-                    }
-            }
-          }
-          var targetCMeta =
-            target && target.concept ? conceptMetaOf(concepts, target.concept) : null
-          fields.push({
-            name: k,
-            value: val,
-            type: fieldTypeOf(schema, element.concept, k),
-            // Per-field citations drive the row's citation icon. The header still
-            // shows the `sources::` group even though that field is never a row.
-            citations:
-              element.citations && Array.isArray(element.citations[k])
-                ? element.citations[k]
-                : undefined,
-            ref: target
-              ? {
-                  id: target.id || String(val),
-                  label: target.name || cleanKey || String(val),
-                  concept: target.concept,
-                  color: targetCMeta && targetCMeta.color,
-                  hexColor: targetCMeta && targetCMeta.hexColor,
-                  slot: targetCMeta && targetCMeta.slot,
-                  index: targetCMeta && targetCMeta.index,
-                }
-              : undefined,
-          })
-        })
-      }
-
-      var cardStewards = stewardsOf(element, consoleUsers, elements)
-        .map(function (name) {
-          return userNamed(name)
-        })
-        .filter(Boolean)
-      if (cardStewards.length) {
-        fields.push({
-          name: 'Steward',
-          value: cardStewards
-            .map(function (u) {
-              return String(u.name || u.username || '')
-            })
-            .join(', '),
-          type: 'party',
-          party: { users: cardStewards },
-        })
-      }
-
       var card = UI.ElementCard(
-        {
-          id: element.id,
-          name: element.name || element.id || '',
-          conceptId: element.concept,
-          avatarData: element.avatarData,
-          description: element.description,
-          fields: fields,
-          citations:
-            element.citations && typeof element.citations === 'object'
-              ? element.citations
-              : undefined,
-          history:
-            Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          qud: {
-            id: element.id,
-            concept: element.concept,
-            hash: element.hash,
-            path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
-          },
-          path: canonicalElementAddress(element, modelId) || null,
-          tags: getElementEffectiveTags(element),
-          relations:
-            Array.isArray(element.relations) && element.relations.length ? element.relations : null,
-          incomingRelations:
-            incomingById && incomingById[element.id] && incomingById[element.id].length
-              ? incomingById[element.id]
-              : null,
-        },
+        elementCardData(element, {
+          refs: refs,
+          concepts: concepts,
+          schema: schema,
+          incoming: incomingById && incomingById[element.id],
+          modelId: modelId,
+          elements: elements,
+        }),
         {
           domId: 'el-' + String(element.id || ''),
           modelId: (element && element.modelId) || modelId || '',
@@ -960,7 +1029,7 @@
       }
     }
 
-    var cardWindow = chunked(
+    chunked(
       content,
       projectedElements,
       function (pageElements) {
@@ -974,18 +1043,7 @@
       undefined,
       focusIndex,
     )
-    // Published so `focusElementCard` can mount the page of a card this window has
-    // not reached yet, then focus and scroll it.
-    content.__nnCardWindow = {
-      revealElement: function (id) {
-        for (var i = 0; i < projectedElements.length; i++) {
-          if (String(projectedElements[i] && projectedElements[i].id) === String(id)) {
-            return cardWindow.reveal(i)
-          }
-        }
-        return false
-      },
-    }
+
   }
 
   function mountElementBadges(doc, elements, drafts, concepts, refs, modelId, sortState, options) {
@@ -995,7 +1053,6 @@
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var wrap = el('div', 'nn-element-badges-wrap')
     wrap.setAttribute('data-nn-component', 'element-badges-view')
@@ -1061,7 +1118,6 @@
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var grid = el('div', 'nn-element-minicards-grid')
     grid.setAttribute('data-nn-component', 'element-minicards-view')
@@ -1076,6 +1132,9 @@
         options && options.query !== undefined ? options.query : emptyStateQuery,
       )
     }
+    var oneConcept = projectedElements.every(function (e) {
+      return e.concept === projectedElements[0].concept
+    })
     chunked(grid, projectedElements, function (pageElements) {
       var frag = doc.createDocumentFragment()
       pageElements.forEach(function (element) {
@@ -1092,6 +1151,7 @@
             doc: doc,
             modelId: (element && element.modelId) || modelId || '',
             concept: cMeta,
+            hideConcept: oneConcept,
             onSelect: onPick
               ? function () {
                   onPick(element)

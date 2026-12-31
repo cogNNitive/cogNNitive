@@ -2017,6 +2017,106 @@ status:: active
   })
 })
 
+/**
+ * Blueprint procedures reach the Procedures view through the model's parent_spec catalog
+ * (schema.procedures) even when the blueprint package is hydrated. They still need their
+ * definition graph in model.procedureGraphs so a click opens the Procedure sheet instead of
+ * a dead-end summary card.
+ */
+describe('blueprint catalog procedures carry their graph into the export', () => {
+  const PLAN_DOC = `---
+level: 3
+parent_spec:
+  name: "procedures_V_0-9-0"
+  url: "https://example.test/procedures/spec_NN.md"
+knowledge_version: "V_0-1-0"
+title: "Plan an Episode"
+---
+
+# NN Procedure
+## NN Procedure: Plan an Episode
+slug:: plan-an-episode
+summary:: Turns an idea into a sealed scene draft.
+
+# NN Step
+### NN Step: State the idea
+slug:: state-the-idea
+step_type:: task
+executor:: human
+Write the idea.`
+  const SPEC = `---
+spec_version: "V_0-5-0"
+level: 2
+blueprint_name: "coNNtent"
+blueprint_version: "V_0-38-0"
+title: "coNNtent App"
+procedures:
+  - id: "plan-an-episode"
+    name: "Plan an Episode"
+    path: "procedures/plan_an_episode_procedures_NN.md"
+---
+# NN Concept Definition
+## NN Concept Definition: Note
+type:: text
+`
+  const MODEL = `---
+level: 3
+title: "Series"
+parent_spec:
+  name: "coNNtent"
+  url: "https://example.test/coNNtent/spec_NN.md"
+knowledge_version: "V_0-1-0"
+---
+# NN Series
+## NN Series: Demo
+slug:: demo
+`
+  const MANIFEST = `---
+level: 3
+title: "Procedural Domain"
+---
+# NN kNNowledge
+`
+
+  let root
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'nn-blueprint-proc-graph-'))
+    const pkg = join(root, 'specs', 'bluepriNNts', 'coNNtent')
+    await mkdir(join(pkg, 'procedures'), { recursive: true })
+    await mkdir(join(root, 'kNNowledge'), { recursive: true })
+    await writeFile(join(pkg, 'spec_NN.md'), SPEC, 'utf-8')
+    await writeFile(join(pkg, 'procedures', 'plan_an_episode_procedures_NN.md'), PLAN_DOC, 'utf-8')
+    await writeFile(join(root, 'kNNowledge', 'plan_models_NN.md'), MODEL, 'utf-8')
+    await writeFile(join(root, 'domaiNN_NN.md'), MANIFEST, 'utf-8')
+  })
+  afterEach(async () => {
+    if (root && existsSync(root)) await rm(root, { recursive: true, force: true })
+  })
+
+  it('adds a blueprint-addressed procedure graph for the catalog procedure', async () => {
+    const res = await runExportConsole([root, '--domain', '--no-open'], { open: false })
+    assert.equal(res.exitCode, 0, res.stderr)
+    const html = await readFile(join(root, 'domaiNN_console.html'), 'utf-8')
+    const schema = JSON.parse(
+      /<script type="application\/json" id="nn-schema">([\s\S]*?)<\/script>/.exec(html)[1],
+    )
+    const listed = schema.procedures.find((p) => p.id === 'plan-an-episode')
+    assert.ok(listed, 'the model catalog lists the blueprint procedure')
+    const model = JSON.parse(modelSlotMatch(html)[1])
+    const entry = (model.procedureGraphs || []).find(
+      (e) => e.file === 'bluepriNNt:coNNtent/procedures/plan_an_episode_procedures_NN.md',
+    )
+    assert.ok(entry, 'the export carries the blueprint procedure graph')
+    assert.equal(entry.title, 'Plan an Episode')
+    assert.ok(entry.graph && entry.graph.steps['state-the-idea'], 'the document steps are parsed')
+    assert.deepEqual(entry.origin, {
+      kind: 'blueprint',
+      blueprint: 'coNNtent',
+      installed: true,
+    })
+  })
+})
+
 describe('Decision D23: writeFileAtomic bounded retry on Windows rename locks', () => {
   let tmpDir
 

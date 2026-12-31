@@ -155,7 +155,7 @@ describe('Unified KU Inspector Modal - Element Sheet View', () => {
     const elModal = document.querySelector('dialog[data-nn-component="edit-modal"]')
     assert.ok(elModal, 'Element modal exists in DOM')
     assert.equal(elModal.getAttribute('data-nested-modal'), null, 'Element modal is not nested')
-    assert.equal(elModal.querySelector('.nn-edit-modal-head h2').textContent, 'Element 1A')
+    assert.equal(elModal.querySelector('.nn-dialog-title').textContent, 'Element 1A')
 
     // Open field modal from within element modal
     const openedField = controller.openEdit({ elementId: element.id, field: 'summary', info: true })
@@ -175,20 +175,17 @@ describe('Unified KU Inspector Modal - Element Sheet View', () => {
       'Child modal has class nn-modal-nested',
     )
     assert.equal(
-      childModal.querySelector('.nn-edit-modal-head h2').textContent,
+      childModal.querySelector('.nn-dialog-title').textContent,
       'Element 1A \u2192 summary',
     )
 
     // Close child modal
-    const closeBtn = childModal.querySelector('.nn-edit-modal-close')
+    const closeBtn = childModal.querySelector('.nn-dialog-close')
     closeBtn.click()
 
     const remainingModals = document.querySelectorAll('dialog[data-nn-component="edit-modal"]')
     assert.equal(remainingModals.length, 1, 'Child modal removed, exactly 1 modal remains')
     assert.equal(remainingModals[0], elModal, 'Parent element modal is preserved intact')
-    assert.equal(
-      remainingModals[0].querySelector('.nn-edit-modal-head h2').textContent,
-      'Element 1A',
-    )
+    assert.equal(remainingModals[0].querySelector('.nn-dialog-title').textContent, 'Element 1A')
   })
 })

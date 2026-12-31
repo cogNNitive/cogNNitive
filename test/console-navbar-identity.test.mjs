@@ -43,8 +43,10 @@ describe('the chosen user is visible top right (#1637)', () => {
     assert.equal(control(document).querySelector('.nn-avatar').textContent, 'AR')
   })
 
-  it('a domaiNN without users shows no identity control', () => {
+  it('a domaiNN without users still lets the person give a name', () => {
     const { document } = bootConsoleFromShell()
-    assert.equal(control(document), null)
+    const input = control(document).querySelector('input')
+    assert.equal(input.getAttribute('list'), null, 'there is nobody to pick from')
+    assert.equal(input.placeholder, 'Who are you?')
   })
 })

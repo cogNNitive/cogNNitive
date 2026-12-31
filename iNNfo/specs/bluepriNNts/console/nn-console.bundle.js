@@ -3936,9 +3936,72 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-element-origin[data-origin=human]{color:var(--nn-origin-human)}',
     '.nn-element-origin[data-origin=reviewer]{color:var(--nn-origin-reviewer)}',
     '.nn-status-badge{border-radius:var(--nn-radius-sm);padding:.05em .5em;font-weight:600}',
-    // The single per-row change-state signal: blue means a change that lives only
-    // in this console and has not been submitted yet.
-    '.nn-status-badge[data-status=local]{color:var(--nn-status-unsent);background:var(--nn-status-unsent-bg)}',
+    '.nn-tabs{display:flex;align-items:center;gap:2px;flex-wrap:wrap}',
+    '.nn-tab{appearance:none;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;line-height:1.3;padding:8px 12px;cursor:pointer;white-space:nowrap}',
+    '.nn-tab:hover:not(:disabled){color:var(--nn-text)}',
+    '.nn-tab:focus-visible{outline:2px solid var(--nn-focus);outline-offset:-2px}',
+    '.nn-tab:disabled{opacity:.5;cursor:default}',
+    '.nn-tabs[data-variant=line]{border-bottom:1px solid var(--nn-border)}',
+    '.nn-tabs[data-variant=line]>.nn-tab{border-bottom:2px solid transparent;margin-bottom:-1px}',
+    '.nn-tabs[data-variant=line]>.nn-tab[aria-selected=true]{color:var(--nn-text);border-bottom-color:currentColor}',
+    '.nn-tabs[data-variant=segmented]{display:inline-flex;flex-wrap:nowrap;gap:0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
+    '.nn-tabs[data-variant=segmented]>.nn-tab{font-size:var(--nn-text-micro,12px);padding:5px 12px}',
+    '.nn-tabs[data-variant=segmented]>.nn-tab+.nn-tab{border-left:1px solid var(--nn-border)}',
+    '.nn-tabs[data-variant=segmented]>.nn-tab:hover{background:var(--nn-surface-2)}',
+    '.nn-tabs[data-variant=segmented]>.nn-tab[aria-selected=true]{color:var(--nn-text);background:var(--nn-surface-2)}',
+    '.nn-tab-count{font-size:var(--nn-text-micro,12px);font-weight:600;border-radius:999px;padding:0 7px;background:var(--nn-surface-2);color:var(--nn-muted)}',
+    '.nn-tab-end{margin-left:auto}',
+    '.nn-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}',
+    '.nn-stat-card{background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);padding:14px 16px;box-shadow:var(--nn-shadow)}',
+    'a.nn-stat-card,button.nn-stat-card{display:block;font:inherit;text-align:left;text-decoration:none;color:inherit;cursor:pointer}',
+    'a.nn-stat-card:hover,button.nn-stat-card:hover{border-color:var(--nn-focus)}',
+    'a.nn-stat-card:focus-visible,button.nn-stat-card:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
+    '.nn-stat-label{font-size:var(--nn-text-micro,12px);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--nn-muted);margin-bottom:6px}',
+    '.nn-stat-value{font-size:var(--nn-text-display,28px);font-weight:800;color:var(--nn-text);line-height:1.2}',
+    '.nn-stat-hint{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);margin-top:4px}',
+    '.nn-stacked{display:flex;flex-direction:column;gap:8px}',
+    '.nn-stacked-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--nn-surface-2)}',
+    '.nn-stacked-seg{height:100%}',
+    '.nn-stacked-seg[data-pick]{cursor:pointer}',
+    '.nn-stacked-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
+    '.nn-stacked-legend li{display:inline-flex;align-items:center;gap:5px}',
+    '.nn-stacked-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}',
+    '.nn-dialog{padding:0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-lg);background:var(--nn-surface);color:var(--nn-text);box-shadow:0 12px 40px rgba(0,0,0,.15);width:min(560px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:88vh;overflow:auto}',
+    '.nn-dialog::backdrop{background:rgba(0,0,0,.4)}',
+    '.nn-dialog-head{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--nn-border)}',
+    '.nn-dialog-title{margin:0 auto 0 0;min-width:0;overflow-wrap:anywhere;font-size:var(--nn-text-body,16px);font-weight:700}',
+    '.nn-dialog-close{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-muted);font-size:var(--nn-text-title-sm,18px);font-weight:700;cursor:pointer}',
+    '.nn-dialog-close:hover{color:var(--nn-text);background:var(--nn-surface-2)}',
+    '.nn-dialog-pane{padding:16px 20px}',
+    '.nn-dialog>.nn-tabs,.nn-dialog-body>.nn-tabs{padding:0 8px}',
+    '.nn-dialog-wide{width:min(880px,calc(100vw - 32px))}',
+    '.nn-dialog-foot{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2)}',
+    '.nn-search-input{width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px)}',
+    '.nn-search-input:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
+    // Custom views published outside this repository use the bare class.
+    '.empty-state,.nn-empty-state{color:var(--nn-muted);font-size:var(--nn-text-small,14px);padding:20px 0}',
+    '.nn-empty-message{margin:0}',
+    '.nn-nav-row{position:relative;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 14px;border:1px solid var(--nn-border);border-radius:var(--nn-radius);background:var(--nn-surface);cursor:pointer;text-align:left}',
+    '.nn-nav-row:hover{border-color:var(--nn-accent)}',
+    '.nn-nav-row-open{position:absolute;inset:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}',
+    '.nn-nav-row-open:focus-visible{outline:2px solid var(--nn-accent);outline-offset:2px}',
+    '.nn-nav-row .nn-ku-wrap{z-index:1}',
+    '.nn-nav-row-label{font-weight:600;min-width:0;overflow-wrap:anywhere}',
+    '.nn-nav-row-meta{color:var(--nn-muted);font-size:var(--nn-text-small,14px)}',
+    '.nn-nav-row-chevron{margin-left:auto;display:inline-flex;color:var(--nn-muted)}',
+    '.nn-grid-sort{appearance:none;border:0;background:transparent;padding:0;font:inherit;color:inherit;cursor:pointer}',
+    '.nn-grid th[aria-sort=ascending] .nn-grid-sort::after{content:\" \\2191\"}',
+    '.nn-grid th[aria-sort=descending] .nn-grid-sort::after{content:\" \\2193\"}',
+    '.nn-status-mark{display:inline-flex}',
+    '.nn-status-badge{white-space:nowrap;font-size:var(--nn-text-micro,12px);border:1px solid transparent}',
+    '.nn-status-badge[data-tone=ok]{color:var(--nn-status-applied);background:var(--nn-status-applied-bg)}',
+    '.nn-status-badge[data-tone=info],.nn-status-badge[data-tone=unsent]{color:var(--nn-status-unsent);background:var(--nn-status-unsent-bg)}',
+    '.nn-status-badge[data-tone=warn]{color:var(--nn-status-pending);background:var(--nn-status-pending-bg)}',
+    '.nn-status-badge[data-tone=error]{color:var(--nn-status-rejected);background:var(--nn-status-rejected-bg)}',
+    '.nn-status-badge[data-tone=muted]{color:var(--nn-status-stale);background:var(--nn-status-stale-bg)}',
+    '.nn-change-toast[data-tone=error]{border-left-color:var(--nn-status-rejected)}',
+    '.nn-change-toast[data-tone=error] .nn-change-toast-icon{color:var(--nn-status-rejected)}',
+    '.nn-toast-action{flex:0 0 auto;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;padding:2px 10px;cursor:pointer}',
     '.nn-draft-list{list-style:none;margin:0;padding:0}',
     '.nn-draft-row{display:flex;align-items:baseline;gap:.5em;padding:.3em 0;border-bottom:1px solid var(--nn-border)}',
     '.nn-draft-kind{font-weight:600;color:var(--nn-muted)}',
@@ -3951,7 +4014,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-new-element{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;padding:6px 14px;border-radius:var(--nn-radius-sm);cursor:pointer}',
     '.nn-review-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease}',
     '.nn-review-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
-    '[data-nn-component=element-card]:hover .nn-review-anchor{opacity:.85}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]):hover .nn-review-anchor{opacity:.85}',
     '.nn-review-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
     '.nn-review-badges{display:inline-flex;gap:.3em;align-items:center;margin-left:.4em}',
     // The single change-state signal collapses every per-row change signal (the
@@ -3972,7 +4035,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '@media (max-width:640px){.nn-change-toast{left:1rem;right:1rem;max-width:none}}',
     '.nn-popover-comment,.nn-popover-proposed{display:block;width:100%;font:inherit;box-sizing:border-box}',
     '@media (max-width:640px){.nn-annotation-popover{width:100%}.nn-new-element{width:100%}}',
-    '.nn-edit-modal{border:1px solid var(--nn-border);border-radius:var(--nn-radius-lg);padding:0;max-width:880px;width:min(880px,calc(100vw - 32px));max-height:88vh;overflow:auto;background:var(--nn-surface);color:var(--nn-text);box-shadow:0 12px 40px rgba(0,0,0,.15)}',
+    '.nn-edit-modal{width:min(880px,calc(100vw - 32px))}',
     '.nn-modal-nested{max-width:740px;width:min(740px,calc(100vw - 48px));box-shadow:0 24px 64px rgba(0,0,0,.35)}',
     '.nn-modal-nested::backdrop{background:rgba(0,0,0,.45)}',
     '.nn-view-modal-body{padding:16px 20px}',
@@ -3982,11 +4045,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-field-view-val-section{padding:14px;background:var(--nn-surface-2);border-radius:var(--nn-radius-md,8px);border:1px solid var(--nn-border)}',
     '.nn-field-view-val-text{font-size:var(--nn-text-small,14px);line-height:1.5;color:var(--nn-text);word-break:break-word}',
     '.nn-change-diff-preview{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);background:var(--nn-surface-2);color:var(--nn-text);padding:2px 8px;border-radius:var(--nn-radius-sm);border:1px solid var(--nn-border);max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:4px}',
-    '.nn-edit-modal::backdrop{background:rgba(0,0,0,.35)}',
-    '.nn-edit-modal-head,.nn-export-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--nn-border)}',
-    '.nn-edit-modal-head h2,.nn-export-head h2{margin:0;font-size:var(--nn-text-body,16px);font-weight:700}',
-    '.nn-edit-modal-close,.nn-export-close{border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-muted);border-radius:var(--nn-radius-sm);width:28px;height:28px;cursor:pointer;font-size:var(--nn-text-title-sm,18px);font-weight:700;display:flex;align-items:center;justify-content:center}',
-    '.nn-edit-modal-body,.nn-export-body{padding:20px}',
+    '.nn-edit-modal-body{padding:20px}',
     '.nn-export-body{padding:18px 20px}',
     '.nn-edit-mode-selector{display:flex;gap:8px;margin-bottom:16px}',
     '.nn-edit-mode-btn{padding:6px 14px;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);border-radius:var(--nn-radius-sm);cursor:pointer;font:inherit;font-size:var(--nn-text-small,14px);font-weight:600}',
@@ -3996,15 +4055,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-edit-input:focus,.nn-edit-select:focus,.nn-edit-textarea:focus{outline:none;border-color:var(--nn-focus);box-shadow:0 0 0 2px rgba(37,99,235,.2)}',
     '.nn-edit-checkbox-label{display:inline-flex;align-items:center;gap:6px;font-size:var(--nn-text-small,14px);cursor:pointer}',
     '.nn-edit-multiselect{display:flex;flex-direction:column;gap:6px}',
-    '.nn-edit-modal-actions,.nn-export-actions{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--nn-border);background:var(--nn-surface-2);border-radius:0 0 var(--nn-radius-lg) var(--nn-radius-lg)}',
     '.nn-edit-btn,.nn-export-btn{padding:7px 16px;border-radius:var(--nn-radius-sm);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
     '.nn-edit-btn:disabled,.nn-export-btn:disabled{opacity:.55;cursor:not-allowed}',
     '.nn-edit-btn-save,.nn-export-primary{background:var(--nn-accent);color:var(--nn-bg);border:1px solid var(--nn-accent)}',
     '.nn-edit-btn-cancel,.nn-export-secondary{background:var(--nn-surface);color:var(--nn-text);border:1px solid var(--nn-border)}',
-    '.nn-modal-tabs{display:flex;border-bottom:1px solid var(--nn-border);background:var(--nn-surface-2);padding:0 12px;gap:4px}',
-    '.nn-modal-tab-btn{padding:8px 16px;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--nn-muted);font:inherit;font-size:var(--nn-text-small,14px);font-weight:600;cursor:pointer}',
-    '.nn-modal-tab-btn.active{color:var(--nn-text);border-bottom-color:var(--nn-accent);background:var(--nn-surface)}',
-    '.nn-modal-tab-panel{padding:20px}',
     '.nn-history-section{margin-bottom:16px}',
     '.nn-history-title{font-size:var(--nn-text-small,14px);font-weight:700;margin:0 0 8px;color:var(--nn-text)}',
     '.nn-history-item{padding:8px 10px;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);background:var(--nn-surface-2);margin-bottom:6px;font-size:var(--nn-text-small,14px)}',
@@ -4015,7 +4069,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // .nn-review-anchor), QKUD chip, tags, relations.
     '.nn-edit-anchor{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:.1em .45em;border-radius:var(--nn-radius-sm);cursor:pointer;margin-left:.4em;opacity:.35;transition:opacity .15s ease, background .15s ease;display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;min-height:1.6em}',
     '.nn-edit-anchor:hover{opacity:1;background:var(--nn-surface);border-color:var(--nn-focus)}',
-    '[data-nn-component=element-card]:hover .nn-edit-anchor{opacity:.85}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]):hover .nn-edit-anchor{opacity:.85}',
     '.nn-edit-anchor:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px;opacity:1}',
     '.nn-qud{display:inline-flex;align-items:center;gap:.35em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);padding:.15em .3em .15em .6em;max-width:100%;min-width:0}',
     // The KU-detail chip holds a long mono id; the wrapper must be able to
@@ -4087,45 +4141,18 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // Long values (markdown / long_description) wrap instead of truncating.
     '.nn-ku[data-ku-pair=field][data-ku-kind=value][data-field-wide=true]{align-items:flex-start}',
     '.nn-ku[data-ku-pair=field][data-ku-kind=value][data-field-wide=true]>.nn-ku-value{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word;text-align:left}',
-    '.nn-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:18px}',
-    '.nn-kpi-card{background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);padding:14px 16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--nn-shadow)}',
-    '.nn-kpi-header{display:flex;align-items:center;justify-content:space-between;gap:8px}',
-    '.nn-kpi-value{font-size:var(--nn-text-title,21px);font-weight:700;color:var(--nn-text);line-height:1.2}',
-    '.nn-kpi-hint{font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
-    // Data surfaces (Table / MatrixGrid / Timeline): one token-driven grid. The
-    // scroll wrapper is the ONLY horizontal scroll port, so a wide matrix never
-    // widens the page (the old bug: a missing Tailwind `overflow-x-auto`).
     '.nn-grid-scroll{max-width:100%;min-width:0;overflow:auto;border:1px solid var(--nn-border);border-radius:var(--nn-radius);background:var(--nn-surface)}',
     '.nn-grid-scroll+.nn-grid-scroll{margin-top:.6rem}',
     '.nn-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--nn-text-small,14px);color:var(--nn-text)}',
     '.nn-grid th,.nn-grid td{padding:.4em .65em;border-bottom:1px solid var(--nn-border);text-align:left;vertical-align:middle}',
     '.nn-grid thead th{position:sticky;top:0;z-index:2;background:var(--nn-surface-2);color:var(--nn-muted);font-weight:600;font-size:var(--nn-text-micro,12px);white-space:nowrap}',
     '.nn-grid tbody tr:last-child>th,.nn-grid tbody tr:last-child>td{border-bottom:0}',
-    '.nn-grid tbody tr:hover>td,.nn-grid tbody tr:hover>.nn-grid-rowhead{background:var(--nn-surface-2)}',
+    '.nn-grid tbody tr:hover>td{background:var(--nn-surface-2)}',
     '.nn-grid-cell--center{text-align:center}',
     '.nn-grid-cell--end{text-align:right}',
-    '.nn-grid-corner,.nn-grid-rowhead{text-align:left;font-weight:600;color:var(--nn-text)}',
     '.nn-grid-empty{padding:1em .8em;color:var(--nn-muted);text-align:center}',
     // Pinned first column: the corner + every row header stick to the left edge
     // and rise above the horizontally scrolled cells.
-    '.nn-grid-scroll[data-pin-first=true] .nn-grid-corner{position:sticky;left:0;z-index:3;background:var(--nn-surface-2)}',
-    '.nn-grid-scroll[data-pin-first=true] .nn-grid-rowhead{position:sticky;left:0;z-index:1;background:var(--nn-surface)}',
-    '.nn-grid-scroll[data-pin-first=true] .nn-grid tbody tr:nth-child(even)>.nn-grid-rowhead{background:var(--nn-surface-2)}',
-    '.nn-grid-scroll[data-pin-first=true] .nn-grid tbody tr:hover>.nn-grid-rowhead{background:var(--nn-surface-2)}',
-    // FilterSelect: the shared multi-select facet (state, months, tags).
-    '.nn-filter{position:relative;display:inline-block}',
-    '.nn-filter-summary{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);cursor:pointer;list-style:none}',
-    '.nn-filter[open] .nn-filter-summary{border-color:var(--nn-link)}',
-    '.nn-filter-summary::-webkit-details-marker{display:none}',
-    '.nn-filter-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:50;min-width:220px;max-height:340px;overflow-y:auto;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius);box-shadow:0 10px 25px -5px rgba(0,0,0,.15);padding:6px}',
-    '.nn-filter-quick{display:flex;flex-wrap:wrap;gap:4px;padding:2px 4px 6px;margin-bottom:4px;border-bottom:1px solid var(--nn-border)}',
-    '.nn-filter-quick button{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);padding:2px 8px;border-radius:999px;cursor:pointer}',
-    '.nn-filter-quick button:hover{border-color:var(--nn-link);color:var(--nn-link)}',
-    '.nn-filter-option{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--nn-radius-sm);font-size:var(--nn-text-small,14px);cursor:pointer}',
-    '.nn-filter-option:hover{background:var(--nn-surface-2)}',
-    '.nn-filter-option input{flex:0 0 auto}',
-    '.nn-filter-option-label{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.nn-filter-option-count{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted)}',
     '.nn-ku-change-pip{position:absolute;top:-.5em;right:-.5em;min-width:1.2em;height:1.2em;padding:0 .25em;display:inline-flex;align-items:center;justify-content:center;font-size:var(--nn-text-micro,12px);font-weight:700;line-height:1;border-radius:999px;background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border:1px solid var(--nn-status-pending);cursor:pointer}',
     // ONE affordance sits beside the badge: a borderless "+". The actions float
     // BELOW it on demand, so they take no inline space and never push a neighbour.
@@ -4180,25 +4207,23 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // Element-card Dense Row (V01): a one-line bar (image chip, name, concept,
     // markers, field count, actions, chevron) over a collapsible body.
     // Scoped to the element-card so it wins over any shell-level card styles.
-    '[data-nn-component=element-card] .nn-card-head{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;cursor:pointer;min-width:0}',
-    '[data-nn-component=element-card] .nn-card-badges{display:inline-flex;align-items:center;gap:.35em;min-width:0}',
-    '[data-nn-component=element-card] .nn-card-badges .nn-ku{display:inline-flex;align-items:center}',
-    '[data-nn-component=element-card] .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-head{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;cursor:pointer;min-width:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-badges{display:inline-flex;align-items:center;gap:.35em;min-width:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-badges .nn-ku{display:inline-flex;align-items:center}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb{width:40px;height:40px;border-radius:7px;object-fit:cover;border:1.5px solid var(--nn-border);background:var(--nn-surface-2);flex:0 0 auto;display:block}',
     '.nn-field-image-wrap{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}',
-    '[data-nn-component=element-card] .nn-card-thumb--empty,[data-nn-component=element-card] .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
-    '[data-nn-component=element-card] .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
-    '[data-nn-component=element-card] .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
-    '[data-nn-component=element-card] .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
-    '[data-nn-component=element-card] .nn-card-toggle .nn-icon{transition:transform .15s ease}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-toggle .nn-icon{transform:rotate(180deg)}',
-    '[data-nn-component=element-card][data-open=false] .nn-card-body{display:none}',
-    '[data-nn-component=element-card][data-open=false] .nn-card-footer{display:none}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-collapsed-strip{display:none!important}',
-    '[data-nn-component=element-card][data-open=true] .nn-card-summary-preview{display:none}',
-    '[data-nn-component=element-card] .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
-    '[data-nn-component=element-card] .nn-card-status-pill{display:inline-flex;align-items:center;gap:.28em;font-size:var(--nn-text-micro,12px);font-weight:600;padding:1px 8px;border-radius:999px;background:var(--nn-status-applied-bg);color:var(--nn-status-applied);border:1px solid rgba(22,101,52,.22);white-space:nowrap}',
-    '[data-nn-component=element-card] .nn-card-status-pill[data-status=draft],[data-nn-component=element-card] .nn-card-status-pill[data-status=pending]{background:var(--nn-status-pending-bg);color:var(--nn-status-pending);border-color:rgba(180,83,9,.22)}',
-    '[data-nn-component=element-card] .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb--empty,:is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--card-concept-color,var(--nn-accent));background:var(--card-concept-bg,var(--nn-surface-2));border:1.5px solid var(--card-concept-color,var(--nn-border))}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-count{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:999px;padding:1px 8px;white-space:nowrap;flex:0 0 auto}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface-2);color:var(--nn-text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:var(--nn-radius-sm);flex:0 0 auto;transition:background-color .15s ease,border-color .15s ease;z-index:2;position:relative}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle:hover{color:var(--nn-text);border-color:var(--nn-muted);background:var(--nn-surface)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-toggle .nn-icon{transition:transform .15s ease}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-toggle .nn-icon{transform:rotate(180deg)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=false] .nn-card-body{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=false] .nn-card-footer{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-collapsed-strip{display:none!important}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-open=true] .nn-card-summary-preview{display:none}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-summary-preview{font-size:var(--nn-text-small,14px);color:var(--nn-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34ch;margin-left:.25em}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-collapsed-strip{display:flex;align-items:center;justify-content:space-between;gap:.65em;padding:7px 12px;margin:8px -12px -10px -12px;background:var(--nn-surface-2);border-top:1px solid var(--nn-border);border-radius:0 0 var(--nn-radius) var(--nn-radius);flex-wrap:wrap}',
     '.nn-collapsed-strip-left,.nn-collapsed-strip-right{display:inline-flex;align-items:center;gap:.4em;flex-wrap:wrap;min-width:0}',
     '.nn-strip-group{display:inline-flex;align-items:center;gap:.35em;flex-wrap:wrap}',
     '.nn-strip-key{font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-muted);margin-right:.15em}',
@@ -4229,22 +4254,28 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-tag[role=button]:hover{border-color:var(--nn-link)}',
     '.nn-card-meta-strip{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;padding:6px 10px;margin:.55em 0;background:var(--nn-surface-2);border:1px solid var(--nn-border);border-radius:6px}',
     '.nn-lineage-pill{display:inline-flex;align-items:center;gap:.3em;font-family:var(--nn-mono);font-size:var(--nn-text-micro,12px);color:var(--nn-muted);background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:5px;padding:2px 7px}',
-    '[data-nn-component=element-card] .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:.6em 0 0;border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);overflow:hidden;background:var(--nn-surface)}',
     // One field per row: a hairline divides the rows and the padding gives the
     // list room to breathe (the container itself carried `gap:0` since the rows
     // used to draw their own separator, which no longer matched).
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
-    '[data-nn-component=element-card] .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap{display:flex;align-items:flex-start;gap:.7em;padding:.6em .9em;border-bottom:1px solid var(--nn-border);width:100%;box-sizing:border-box}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap>.nn-ku[data-ku-pair=field]{flex:0 1 auto;min-width:0;max-width:100%}',
+    ':is([data-nn-component=element-card],[data-nn-component=model-card]) .nn-card-fields>.nn-ku-wrap:last-child{border-bottom:0}',
     // ElementMini (collection item): accent stripe + small thumb + name + optional meta. No fields.
     '.nn-mini{display:flex;align-items:center;gap:.5em;background:var(--nn-surface);border:1px solid var(--nn-border);border-left:1px solid var(--nn-border);border-radius:8px;padding:.32em .55em .32em .45em;min-width:0;max-width:100%;text-align:left}',
-    'button.nn-mini,a.nn-mini{font:inherit;color:inherit;cursor:pointer;text-decoration:none}',
+    '.nn-mini{position:relative}',
+    '.nn-mini-open{position:absolute;inset:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}',
+    '.nn-mini-open:focus-visible{outline:2px solid var(--nn-focus)}',
+    '.nn-mini .nn-ku-wrap{z-index:1}',
     '.nn-mini:hover{border-color:var(--nn-mini-accent,var(--nn-focus))}',
     '.nn-mini-thumb{width:20px;height:20px;border-radius:5px;flex:0 0 auto}',
+    // The thumbnail carries the one concept icon of a mini card.
+    '.nn-mini-thumb.nn-card-thumb--concept{display:inline-flex;align-items:center;justify-content:center;color:var(--nn-mini-accent,var(--nn-accent));background:color-mix(in srgb,var(--nn-mini-accent,var(--nn-accent)) 12%,#fff)}',
+    '.nn-mini .nn-card-badges .nn-ku-icon{display:none}',
     '.nn-mini-text{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}',
     '.nn-mini-name{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.nn-mini-meta{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.nn-mini>.nn-card-status-pill{flex:0 0 auto}',
+    '.nn-mini>.nn-status-badge{flex:0 0 auto}',
     // ElementPreview (generic floating detail) + the mini's info affordance.
     '.nn-preview{position:fixed;z-index:60;width:clamp(26rem,60vw,52rem);max-width:calc(100vw - 1.5rem);max-height:calc(100vh - 1.5rem);overflow:auto;overscroll-behavior:contain;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius,10px);box-shadow:0 12px 32px rgba(0,0,0,.16);padding:.6rem .8rem}',
     '.nn-preview[hidden]{display:none}',
@@ -4252,7 +4283,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-mini-info{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;background:transparent;color:var(--nn-muted);cursor:pointer;border-radius:50%}',
     '.nn-mini-info:hover,.nn-mini-info[aria-expanded=true]{color:var(--nn-text);background:var(--nn-surface-2)}',
     '.nn-navbar-actions-group{position:relative;display:inline-flex;align-items:center;gap:.5rem}',
-    '.nn-navbar-actions-inner{display:inline-flex;align-items:center;gap:.5rem}',
     '.nn-navbar-action-btn{appearance:none;border:1px solid var(--nn-border);background:var(--nn-surface);color:var(--nn-text);font:inherit;font-size:var(--nn-text-micro,12px);font-weight:600;padding:5px 12px;border-radius:var(--nn-radius-sm);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s ease,border-color .15s ease;line-height:1.2}',
     '.nn-navbar-action-btn:hover{background:var(--nn-surface-2);border-color:var(--nn-focus)}',
     '.nn-navbar-action-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:1px}',
@@ -4261,17 +4291,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     '.nn-navbar-action-btn .nn-btn-icon{display:inline-flex;align-items:center;color:var(--nn-muted)}',
     '.nn-navbar-action-btn:hover .nn-btn-icon{color:var(--nn-text)}',
     '.nn-navbar-action-btn .nn-badge-count{margin-left:4px;font-size:var(--nn-text-micro,12px);background:var(--nn-accent);color:var(--nn-bg);padding:1px 6px;border-radius:999px;font-weight:700}',
-    '.nn-btn-caret{font-size:var(--nn-text-micro,12px);line-height:1;margin-left:2px;opacity:.85}',
     // One control: the action button IS the menu trigger, so no second button sits
     // beside it. The menu is wide enough for each item's icon, label and explanation.
-    '.nn-navbar-actions-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:none;flex-direction:column;gap:4px;min-width:27rem;max-width:min(31rem,calc(100vw - 2rem));padding:8px;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.18)}',
-    '.nn-navbar-actions-menu[data-open=true]{display:flex}',
-    '.nn-navbar-actions-menu .nn-navbar-action-btn{border:none;justify-content:flex-start;width:100%;text-align:left}',
-    '.nn-actions-menu-item{flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px}',
-    '.nn-actions-menu-head{display:flex;align-items:center;gap:8px}',
-    '.nn-actions-menu-item .nn-btn-icon{color:var(--nn-muted)}',
-    '.nn-actions-menu-label{font-weight:700}',
-    '.nn-actions-menu-help{font-size:var(--nn-text-micro,12px);font-weight:400;color:var(--nn-muted);line-height:1.35;white-space:normal;padding-left:22px}',
     // ChipEditor: a generic multi-value (select/chips) field for views.
     '.nn-chip-editor{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2rem}',
     '.nn-chip{display:inline-flex;align-items:center;gap:.3rem;padding:2px 4px 2px 8px;border:1px solid var(--nn-border);border-radius:999px;background:var(--nn-surface-2);font-size:var(--nn-text-micro,12px);line-height:1.4}',
@@ -4292,7 +4313,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
   for (var kslot = 1; kslot <= 12; kslot++) {
     COMPONENT_CSS.push(
-      '[data-nn-component=element-card][data-concept-slot="' +
+      ':is([data-nn-component=element-card],[data-nn-component=model-card])[data-concept-slot="' +
         kslot +
         '"]{--card-concept-color:var(--nn-concept-' +
         kslot +
@@ -4331,7 +4352,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // Dialogs and their controls had no visible focus ring at all: tabbing through a modal
   // showed nothing. Same ring as the rest of the kit.
   COMPONENT_CSS.push(
-    '.nn-edit-modal-close:focus-visible,.nn-modal-tab-btn:focus-visible,.nn-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
+    '.nn-dialog-close:focus-visible,.nn-btn:focus-visible{outline:2px solid var(--nn-focus);outline-offset:2px}',
+    // The heading takes focus when a dialog opens; it is not a control, so it draws no ring.
+    '.nn-dialog-title:focus{outline:none}',
   )
   // Breadcrumb: quiet text, not badges. Links are muted, the current item is the only
   // strong one, and the separator is a CSS pseudo-element so a screen reader never reads it.
@@ -4585,36 +4608,45 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // never a pencil. Pencils live on editable KUs (name, description, markers,
   // fields) and are owned by the review controller, not the kit.
 
-  function copyText(text) {
+  /** Copies `text`; resolves to whether it reached the clipboard. */
+  function copyText(text, doc) {
     var value = String(text == null ? '' : text)
-    try {
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard &&
-        typeof navigator.clipboard.writeText === 'function'
-      ) {
-        var pending = navigator.clipboard.writeText(value)
-        if (pending && typeof pending.catch === 'function') {
-          pending.catch(function () {
-            /* clipboard denied; the id stays visible for manual copy */
-          })
-        }
-        return
-      }
-      if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
-        var ta = document.createElement('textarea')
-        ta.value = value
-        ta.setAttribute('readonly', '')
-        ta.style.position = 'absolute'
-        ta.style.left = '-9999px'
-        document.body.appendChild(ta)
+    var d = doc || (typeof document !== 'undefined' ? document : null)
+    var nav =
+      typeof navigator !== 'undefined' && navigator.clipboard
+        ? navigator
+        : d && d.defaultView && d.defaultView.navigator
+    function byCommand() {
+      if (!d || !d.body) return false
+      var ta = d.createElement('textarea')
+      ta.value = value
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.left = '-9999px'
+      // Inside an open modal dialog the rest of the page is inert: the box goes in the dialog.
+      var host = (d.querySelector && d.querySelector('dialog[open]')) || d.body
+      host.appendChild(ta)
+      var ok = false
+      try {
         ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
+        ok = typeof d.execCommand === 'function' && !!d.execCommand('copy')
+      } catch {
+        ok = false
       }
-    } catch {
-      /* copy is best-effort; never break the card */
+      host.removeChild(ta)
+      return ok
     }
+    if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+      return Promise.resolve(nav.clipboard.writeText(value)).then(
+        function () {
+          return true
+        },
+        function () {
+          return byCommand()
+        },
+      )
+    }
+    return Promise.resolve(byCommand())
   }
 
   function TagRow(data, opts) {
@@ -4684,20 +4716,31 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       var targetRec = r.target && byId[r.target] ? byId[r.target] : null
       var label = r.targetLabel || (targetRec && targetRec.name) || r.target || '?'
       if (r.target) {
-        li.appendChild(
-          Ku(
-            'element',
-            {
-              model: relModel,
-              id: r.target,
-              label: label,
-              concept: r.targetConcept || (targetRec && targetRec.concept),
-              color: r.targetColor || (targetRec && targetRec._conceptColor),
-              index: targetRec && targetRec._conceptIndex,
-            },
-            { doc: doc },
-          ),
+        var unit = Ku(
+          'element',
+          {
+            model: relModel,
+            id: r.target,
+            label: label,
+            concept: r.targetConcept || (targetRec && targetRec.concept),
+            color: r.targetColor || (targetRec && targetRec._conceptColor),
+            index: targetRec && targetRec._conceptIndex,
+          },
+          { doc: doc },
         )
+        var badge = unit.querySelector('[data-nn-component="ku-unit"]')
+        if (badge && opts && opts.onRelation) {
+          badge.setAttribute('role', 'button')
+          badge.setAttribute('tabindex', '0')
+          var open = function (ev) {
+            if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return
+            ev.preventDefault()
+            opts.onRelation(r.target)
+          }
+          badge.addEventListener('click', open)
+          badge.addEventListener('keydown', open)
+        }
+        li.appendChild(unit)
       } else {
         li.appendChild(doc.createTextNode(String(label)))
       }
@@ -4728,7 +4771,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     notApplied: 'Not applied',
     changes: 'Changes',
     discard: 'Discard',
-    revert: 'Revert',
     goToElement: 'Go to element',
     unsentHelp: 'Only in your browser until you press Copy in the top bar.',
     appliedHelp: 'Recorded in the domain.',
@@ -4747,43 +4789,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // Model views show ONE change state: `local` (Unsent), read from the browser's
   // unsent store. Applied and Not applied are card text inside the Changes tab,
   // never a badge.
-  var STATUSES = ['local']
-  var STATUS_HELP = { local: COPY.unsentHelp }
-  var STATUS_LABELS = { local: COPY.unsent }
-
-  function statusHelp(status) {
-    return STATUS_HELP[status] || String(status)
-  }
-
-  function statusLabel(status) {
-    return STATUS_LABELS[status] || String(status)
-  }
-
-  // `label` (a human word) is optional: with it the badge reads as a state, without
-  // it the badge reads as a bare count (the legacy shape). `title` overrides the
-  // generated help so a collapsed badge can enumerate every state it stands for.
-  function StatusBadge(data) {
-    if (!data || typeof data !== 'object') throw new TypeError('nnUI.StatusBadge: data required')
-    if (STATUSES.indexOf(data.status) === -1) {
-      throw new TypeError('nnUI.StatusBadge: unknown status "' + data.status + '"')
-    }
-    var doc = resolveDoc(null)
-    var badge = makeEl(doc, 'span', 'nn-status-badge')
-    badge.setAttribute('data-nn-component', 'status-badge')
-    badge.setAttribute('data-status', String(data.status))
-    var text =
-      data.label != null
-        ? String(data.label)
-        : data.count != null
-          ? String(data.count)
-          : String(data.status)
-    badge.textContent = text
-    badge.setAttribute('aria-label', String(data.label != null ? data.label : text))
-    badge.setAttribute('title', data.title != null ? String(data.title) : COPY.unsentHelp)
-    return badge
-  }
-
-  // Canonical citation-origin order + labels (moved out of the runtime).
   var CITATION_ORIGIN_LABELS = {
     agent: 'AI agent',
     human: 'Human author',
@@ -5696,8 +5701,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   function ElementMini(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.ElementMini: data required')
     var doc = resolveDoc(opts)
-    var tag = opts && opts.href ? 'a' : opts && opts.onSelect ? 'button' : 'div'
-    var mini = makeEl(doc, tag, 'nn-mini')
+    var mini = makeEl(doc, 'div', 'nn-mini')
     mini.setAttribute('data-nn-component', 'element-mini')
     mini.setAttribute('data-element-id', String(data.id == null ? '' : data.id))
     if (data.conceptId) mini.setAttribute('data-concept-id', String(data.conceptId))
@@ -5709,11 +5713,21 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     mini.setAttribute('data-concept-slot', String(slot))
     mini.style.setProperty('--nn-mini-accent', 'var(--nn-concept-' + slot + ')')
     if (opts && opts.domId) mini.setAttribute('id', String(opts.domId))
-    if (tag === 'a' && opts && opts.href) mini.setAttribute('href', String(opts.href))
-    if (tag === 'button') {
-      mini.setAttribute('type', 'button')
-      mini.addEventListener('click', function () {
-        if (opts && opts.onSelect) opts.onSelect(data)
+    // The primary target covers the card as a sibling of the unit badges, which are
+    // buttons themselves and may not sit inside another button or link.
+    var open = null
+    if (opts && (opts.href || opts.onSelect)) {
+      open = makeEl(doc, opts.href ? 'a' : 'button', 'nn-mini-open')
+      if (opts.href) open.setAttribute('href', String(opts.href))
+      else open.setAttribute('type', 'button')
+      open.setAttribute('aria-label', 'Open ' + String(data.name || data.id))
+      mini.appendChild(open)
+    }
+    if (opts && opts.onSelect) {
+      mini.addEventListener('click', function (ev) {
+        var t = ev && ev.target
+        if (t && t.closest && t.closest('.nn-ku-wrap')) return
+        opts.onSelect(data)
       })
     }
     var iconName = resolveConceptIconName(data.conceptId, conceptOpts)
@@ -5723,7 +5737,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var badgesWrap = makeEl(doc, 'div', 'nn-card-badges')
     var miniModel = (opts && (opts.modelId || opts.model)) || data.modelId || data.model || 'model'
     var conceptId = data.concept || data.conceptId
-    if (conceptId) {
+    if (conceptId && !(opts && opts.hideConcept)) {
       badgesWrap.appendChild(
         Ku('section', {
           model: miniModel,
@@ -5749,10 +5763,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       mini.appendChild(metaEl)
     }
     if (data.status) {
-      var st = makeEl(doc, 'span', 'nn-card-status-pill')
-      st.setAttribute('data-status', String(data.status).toLowerCase())
-      st.appendChild(doc.createTextNode(String(data.status)))
-      mini.appendChild(st)
+      mini.appendChild(StatusBadge({ status: data.status }, { doc: doc }))
     }
     if (opts && opts.preview) {
       var previewOpts =
@@ -5765,9 +5776,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         content: previewOpts.content,
         openDelay: previewOpts.openDelay,
       })
-      // Info affordance for touch/keyboard. Only on a non-interactive container:
-      // nesting a button inside a link/button is invalid.
-      if (previewOpts.affordance !== false && tag === 'div') {
+      // Info affordance for touch/keyboard, on a card with no primary target of its own.
+      if (previewOpts.affordance !== false && !open) {
         var info = makeEl(doc, 'button', 'nn-mini-info')
         info.setAttribute('type', 'button')
         info.setAttribute('data-nn-component', 'mini-info')
@@ -5784,6 +5794,132 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
     }
     return mini
+  }
+
+  // Finds an element by its id or its `<model>@<slug>` address.
+  function elementLookup(elements) {
+    var index = null
+    return function (key) {
+      if (!index) {
+        index = {}
+        ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+          if (!e) return
+          index[e.id] = e
+          if (e.modelId) index[e.modelId + '@' + (e.slug || e.id)] = e
+        })
+      }
+      return index[key]
+    }
+  }
+
+  // The card data of an element, the same wherever an element is shown: reference values
+  // resolved to the element they name, per-field citations, and no `sources` row (the card
+  // header carries the citations).
+  // ctx: { lookup(key) -> element, concept(element) -> meta, fieldType(name), declaredFields,
+  //        stewards: [user], tags, path, incoming }
+  function elementCardData(element, ctx) {
+    var c = ctx || {}
+    var lookup = typeof c.lookup === 'function' ? c.lookup : function () {}
+    var relations = Array.isArray(element.relations) ? element.relations : []
+    var values = element.fields && typeof element.fields === 'object' ? element.fields : {}
+    var model = String(element.modelId || '')
+    var find = function (key) {
+      var bare = String(key || '').replace(/^@/, '')
+      return lookup(key) || lookup(bare) || (model ? lookup(model + '@' + bare) : null) || null
+    }
+    var fieldType = function (name) {
+      return typeof c.fieldType === 'function' ? c.fieldType(name) : ''
+    }
+    var fields = []
+    Object.keys(values).forEach(function (k) {
+      if (k === 'sources' || k === 'source') return
+      var val = values[k]
+      var clean = typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
+      var relation = relations.find(function (r) {
+        return r && r.field === k && r.target
+      })
+      var target =
+        typeof val === 'string' ? lookup(val) || lookup(clean) || null : null
+      if (!target && relation) {
+        target = lookup(relation.target) || {
+          id: relation.target,
+          name: relation.targetLabel || clean || relation.target,
+          concept: relation.targetConcept,
+        }
+      }
+      if (!target && clean.charAt(0) === '@') target = find(clean)
+      var meta = target && target.concept && c.concept ? c.concept(target) : null
+      fields.push({
+        name: k,
+        value: val,
+        type: fieldType(k),
+        citations:
+          element.citations && Array.isArray(element.citations[k])
+            ? element.citations[k]
+            : undefined,
+        ref: target
+          ? {
+              id: target.id || String(val),
+              label: target.name || clean || String(val),
+              concept: target.concept,
+              color: meta && meta.color,
+              hexColor: meta && meta.hexColor,
+              slot: meta && meta.slot,
+              index: meta && meta.index,
+            }
+          : undefined,
+      })
+    })
+    ;(Array.isArray(c.declaredFields) ? c.declaredFields : []).forEach(function (def) {
+      if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
+      if (Object.prototype.hasOwnProperty.call(values, def.name)) return
+      fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
+    })
+    var stewards = Array.isArray(c.stewards) ? c.stewards.filter(Boolean) : []
+    if (stewards.length) {
+      fields.push({
+        name: 'Steward',
+        value: stewards
+          .map(function (u) {
+            return String(u.name || u.username || '')
+          })
+          .join(', '),
+        type: 'party',
+        party: { users: stewards },
+      })
+    }
+    var list = function (v) {
+      return Array.isArray(v) && v.length ? v : null
+    }
+    return {
+      id: element.id,
+      name: element.name || element.id || '',
+      conceptId: element.concept,
+      avatarData: element.avatarData,
+      description: element.description,
+      fields: fields,
+      citations:
+        element.citations && typeof element.citations === 'object' ? element.citations : undefined,
+      history: list(element.history) || undefined,
+      qud: {
+        id: element.id,
+        concept: element.concept,
+        hash: element.hash,
+        path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
+      },
+      path: c.path || null,
+      tags: c.tags || element.tags,
+      // Each relation is named after the element it reaches, in this model or another.
+      relations: list(
+        relations.map(function (r) {
+          var target = r && !r.targetLabel && r.target ? find(r.target) : null
+          return target
+            ? Object.assign({}, r, { targetLabel: target.name, targetConcept: target.concept })
+            : r
+        }),
+      ),
+      incomingRelations: list(c.incoming) || list(element.incomingRelations),
+    }
   }
 
   function ElementCard(data, opts) {
@@ -5893,20 +6029,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
     }
     if (statusField) {
-      var stPill = makeEl(doc, 'span', 'nn-card-status-pill')
-      var stNorm = statusField.toLowerCase()
-      stPill.setAttribute('data-status', stNorm)
-      if (
-        stNorm === 'reviewed' ||
-        stNorm === 'applied' ||
-        stNorm === 'completed' ||
-        stNorm === 'verified'
-      ) {
-        var chk = makeEl(doc, 'span', 'nn-status-pill-icon')
-        chk.innerHTML = icon('check', 11)
-        stPill.appendChild(chk)
-      }
-      stPill.appendChild(doc.createTextNode(statusField))
+      var stPill = StatusBadge({ status: statusField }, { doc: doc })
       head.appendChild(stPill)
     }
 
@@ -6150,7 +6273,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           ),
         )
         outWrap.appendChild(
-          RelList({ relations: relations, byId: byId, model: unitModel }, { doc: doc }),
+          RelList(
+            { relations: relations, byId: byId, model: unitModel },
+            { doc: doc, onRelation: opts && opts.onRelation },
+          ),
         )
         body.appendChild(outWrap)
       }
@@ -6169,7 +6295,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           ),
         )
         incWrap.appendChild(
-          RelList({ relations: incoming, byId: byId, model: unitModel }, { doc: doc }),
+          RelList(
+            { relations: incoming, byId: byId, model: unitModel },
+            { doc: doc, onRelation: opts && opts.onRelation },
+          ),
         )
         body.appendChild(incWrap)
       }
@@ -6479,7 +6608,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   }
 
   // data: { entry, variant, stale }. opts: { open, collapsible, modelId, title,
-  // stateKind, stateLabel, elementId, revertable, onCite, onGoTo, onRevert, onDiscard }.
+  // stateKind, stateLabel, elementId, onCite, onGoTo, onDiscard }.
   // The unsent signal is ONE badge in the sheet head (the same StatusBadge the
   // review tab uses), never a `status` field row duplicating it.
   function changeSheet(data, opts) {
@@ -6529,7 +6658,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
     }
 
-    if (variant === 'draft' && typeof StatusBadge === 'function') {
+    if (variant === 'draft') {
       var badge = StatusBadge({ status: 'local', label: COPY.unsent })
       badge.classList.add('nn-change-card-badge')
       head.push(badge)
@@ -6550,27 +6679,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (typeof opts.onGoTo === 'function' && opts.elementId) {
       action(COPY.goToElement, 'go-to', function () {
         opts.onGoTo(opts.elementId)
-      })
-    }
-    if (typeof opts.onRevert === 'function' && opts.revertable && op === 'set_fields') {
-      // A set_fields is reverted per field: each Revert hands the host the same
-      // single-field record an update_field would.
-      setFieldsOf(entry).forEach(function (f) {
-        action(COPY.revert + ' ' + f.field, 'revert', function () {
-          var fieldEntry = Object.assign({}, entry, {
-            op: 'update_field',
-            target: String(entry.target || '') + '&' + f.field,
-            field: f.field,
-            to: f.to,
-          })
-          if (f.from !== undefined) fieldEntry.from = f.from
-          else delete fieldEntry.from
-          opts.onRevert(fieldEntry)
-        })
-      })
-    } else if (typeof opts.onRevert === 'function' && opts.revertable) {
-      action(COPY.revert, 'revert', function () {
-        opts.onRevert(entry)
       })
     }
     if (typeof opts.onDiscard === 'function' && entry.id != null) {
@@ -6953,8 +7061,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
             stateKind: item.applied ? 'applied' : 'not-applied',
             stateLabel: item.applied ? COPY.applied : COPY.notApplied,
             elementId: item.elementName || (item.el && item.el.id),
-            revertable: item.applied && (item.op === 'update_field' || item.op === 'set_fields'),
-            onRevert: typeof opts.onRevert === 'function' ? opts.onRevert : null,
             onGoTo: typeof opts.onGoTo === 'function' ? opts.onGoTo : null,
             onCite:
               typeof opts.onCitation === 'function'
@@ -7426,33 +7532,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   function EditModal(data, opts) {
     if (!data || typeof data !== 'object') throw new TypeError('nnUI.EditModal: data required')
     var doc = resolveDoc(opts)
-    var modal = makeEl(doc, 'dialog', 'nn-edit-modal')
-    modal.setAttribute('data-nn-component', 'edit-modal')
-    modal.setAttribute('role', 'dialog')
-    modal.setAttribute('aria-modal', 'true')
-
-    var head = makeEl(doc, 'div', 'nn-edit-modal-head')
-    var title = makeEl(doc, 'h2', null, data.title || 'Edit Component')
-    title.id = nextModalId('nn-edit-modal-title')
-    modal.setAttribute('aria-labelledby', title.id)
-    head.appendChild(title)
-    var closeBtn = makeEl(doc, 'button', 'nn-edit-modal-close', '\u00D7')
-    closeBtn.setAttribute('type', 'button')
-    closeBtn.setAttribute('aria-label', 'Close')
-    closeBtn.addEventListener('click', function () {
-      if (typeof modal.close === 'function') modal.close()
-      else modal.removeAttribute('open')
-      if (opts && typeof opts.onCancel === 'function') opts.onCancel()
-    })
-    modal.addEventListener('cancel', function (ev) {
-      if (ev && ev.preventDefault) ev.preventDefault()
-      if (typeof modal.close === 'function') modal.close()
-      else modal.removeAttribute('open')
-      if (opts && typeof opts.onCancel === 'function') opts.onCancel()
-    })
-    head.appendChild(closeBtn)
-    modal.appendChild(head)
-
+    var banners = []
     // A structure edit is a different ACT: it proposes against the bluepriNNt (and is
     // comment-only today). Warn HERE, at the moment of the action, instead of hiding
     // the pencil behind a switch you must remember to turn on.
@@ -7470,7 +7550,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         'It affects every element that uses it, and today it is filed as a <b>comment</b> for the blueprint ' +
         'maintainer: it will not be applied automatically.'
       structureWarn.appendChild(warnText)
-      modal.appendChild(structureWarn)
+      banners.push(structureWarn)
     }
 
     // (C) banner: a proposal that cannot be APPLIED (no base_hash precondition) warns
@@ -7483,7 +7563,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       caIcon.innerHTML = icon('cite-error', 16)
       cannotApply.appendChild(caIcon)
       cannotApply.appendChild(makeEl(doc, 'span', data.warning))
-      modal.appendChild(cannotApply)
+      banners.push(cannotApply)
     }
 
     // Who is proposing. The identity is remembered (localStorage) and required at
@@ -7496,127 +7576,44 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         proposeAs.textContent = 'Proposing as "reviewer" (default) - set your identifier'
         proposeAs.setAttribute('data-default', 'true')
       }
-      modal.appendChild(proposeAs)
+      banners.push(proposeAs)
     }
 
-    // Unified Modal Navigation: Tabs (View, Edit, Changes, Connections)
-    var navTabs = makeEl(doc, 'div', 'nn-modal-tabs')
-    var tabBtnView = makeEl(doc, 'button', 'nn-modal-tab-btn active', 'View')
-    tabBtnView.setAttribute('type', 'button')
-    var tabBtnEdit = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Edit')
-    tabBtnEdit.setAttribute('type', 'button')
-    var tabBtnHistory = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Changes')
-    tabBtnHistory.setAttribute('type', 'button')
-    var tabBtnConnections = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Connections')
-    tabBtnConnections.setAttribute('type', 'button')
-    // Stable hooks: the tab key (data-nn-tab) and the selected state (aria-selected,
-    // kept by showTab) are the contract; the label and class names are presentation.
-    tabBtnView.setAttribute('data-nn-tab', 'view')
-    tabBtnEdit.setAttribute('data-nn-tab', 'edit')
-    tabBtnHistory.setAttribute('data-nn-tab', 'history')
-    tabBtnConnections.setAttribute('data-nn-tab', 'connections')
-    navTabs.appendChild(tabBtnView)
-    navTabs.appendChild(tabBtnEdit)
-    navTabs.appendChild(tabBtnHistory)
-    navTabs.appendChild(tabBtnConnections)
-    modal.appendChild(navTabs)
-
     // Panel 0: View (Element Sheet / Unit Inspector)
-    var panelView = makeEl(doc, 'div', 'nn-modal-tab-panel nn-view-modal-body')
+    var panelView = makeEl(doc, 'div', 'nn-dialog-pane nn-view-modal-body')
     panelView.setAttribute('data-tab', 'view')
 
     var el = data.element
     if (el && !data.fieldName) {
-      var cardFields = []
-      var fieldsSource = Array.isArray(el.fields) ? el.fields.slice() : []
-      if (!fieldsSource.length && el.fields && typeof el.fields === 'object') {
-        Object.keys(el.fields).forEach(function (k) {
-          if (k === 'sources' || k === 'source') return
-          var val = el.fields[k]
-          var cleanKey =
-            typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
-          var target = null
-          if (Array.isArray(el.relations)) {
-            var relMatch = el.relations.find(function (r) {
-              return r && r.field === k && r.target
-            })
-            if (relMatch) {
-              var tRec = (opts && opts.byId && opts.byId[relMatch.target]) || null
-              target = {
-                id: relMatch.target,
-                label: relMatch.targetLabel || (tRec && tRec.name) || cleanKey || relMatch.target,
-                concept: relMatch.targetConcept || (tRec && tRec.concept),
-                slot: relMatch.targetSlot || (tRec && tRec._conceptSlot),
-                color: relMatch.targetColor || (tRec && tRec._conceptColor),
-                hexColor: relMatch.targetHexColor || (tRec && tRec._conceptHexColor),
-              }
-            }
-          }
-          if (!target && typeof val === 'string' && val.startsWith('@')) {
-            var slug = val.slice(1)
-            var tRec = (opts && opts.byId && (opts.byId[slug] || opts.byId[val])) || null
-            target = {
-              id: slug,
-              label: tRec && tRec.name ? tRec.name : val,
-              concept: tRec && tRec.concept,
-              slot: tRec && tRec._conceptSlot,
-              color: tRec && tRec._conceptColor,
-              hexColor: tRec && tRec._conceptHexColor,
-            }
-          }
-          cardFields.push({
-            name: k,
-            value: val,
-            ref: target || undefined,
-          })
-        })
-      } else {
-        cardFields = fieldsSource.filter(function (f) {
-          return f && f.name !== 'sources' && f.name !== 'source'
-        })
-      }
-      if (el && typeof (opts && opts.stewardsOf) === 'function') {
-        var stewardNames = opts.stewardsOf(el) || []
-        var stewardUsers = stewardNames
-          .map(function (name) {
-            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
-          })
-          .filter(Boolean)
-        if (stewardUsers.length) {
-          cardFields = cardFields.concat([
-            {
-              name: 'Steward',
-              value: stewardUsers
-                .map(function (u) {
-                  return String(u.name || u.username || '')
-                })
-                .join(', '),
-              type: 'party',
-              party: { users: stewardUsers },
-            },
-          ])
-        }
-      }
-
-      var card = ElementCard(
-        {
-          id: el.id,
-          name: el.name || el.id || '',
-          conceptId: el.concept,
-          description: el.description,
-          fields: cardFields,
-          history: el.history,
-          tags: el.tags,
-          relations: el.relations,
-          incomingRelations: el.incomingRelations,
-          path: el.path || el.location,
+      var byId = (opts && opts.byId) || {}
+      var cardData = elementCardData(el, {
+        lookup: function (key) {
+          return byId[key]
         },
+        concept: function (target) {
+          return {
+            color: target._conceptColor,
+            hexColor: target._conceptHexColor,
+            slot: target._conceptSlot,
+          }
+        },
+        fieldType: data.fieldType,
+        stewards:
+          opts && typeof opts.stewardsOf === 'function'
+            ? opts.stewardsOf(el).map(function (name) {
+                return (opts.userOf && opts.userOf(name)) || { username: name }
+              })
+            : [],
+        path: el.path || el.location,
+      })
+      var card = ElementCard(
+        cardData,
         {
           doc: doc,
           collapsible: false,
           open: true,
           modelId: data.modelId || el.modelId || '',
-          byId: (opts && opts.byId) || {},
+          byId: byId,
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
@@ -7731,10 +7728,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       })
       panelView.appendChild(dl)
     }
-    modal.appendChild(panelView)
 
     // Panel 1: Edit Form
-    var panelEdit = makeEl(doc, 'div', 'nn-modal-tab-panel nn-edit-modal-body')
+    var panelEdit = makeEl(doc, 'div', 'nn-dialog-pane nn-edit-modal-body')
     panelEdit.setAttribute('data-tab', 'edit')
 
     // Mode Selector: Propose Value vs Comment (D15)
@@ -7866,10 +7862,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     panelEdit.appendChild(formPropose)
     panelEdit.appendChild(formComment)
-    modal.appendChild(panelEdit)
 
     // Panel 2: Lineage
-    var panelHistory = makeEl(doc, 'div', 'nn-modal-tab-panel nn-history-modal-body')
+    var panelHistory = makeEl(doc, 'div', 'nn-dialog-pane nn-history-modal-body')
     panelHistory.setAttribute('data-tab', 'history')
     panelHistory.style.display = 'none'
 
@@ -7941,9 +7936,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         var copy = opts && typeof opts.copyText === 'function' ? opts.copyText : null
         var done = copy
           ? copy(text)
-          : doc.defaultView && doc.defaultView.navigator && doc.defaultView.navigator.clipboard
-            ? doc.defaultView.navigator.clipboard.writeText(text)
-            : null
+          : copyText(text, doc).then(function (ok) {
+              if (!ok) throw new Error('clipboard unavailable')
+            })
         // A denied or unavailable clipboard leaves the button usable: say so briefly, then offer it again.
         Promise.resolve(done)
           .then(function () {
@@ -7970,59 +7965,61 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       )
     }
     panelHistory.appendChild(histSection)
-    modal.appendChild(panelHistory)
 
     // Panel 3: Connections (Sankey-style relation flow)
-    var panelConnections = makeEl(doc, 'div', 'nn-modal-tab-panel nn-connections-modal-body')
+    var panelConnections = makeEl(doc, 'div', 'nn-dialog-pane nn-connections-modal-body')
     panelConnections.setAttribute('data-tab', 'connections')
     panelConnections.style.display = 'none'
     panelConnections.appendChild(SankeyFlow(data.connections || {}, { doc: doc }))
-    modal.appendChild(panelConnections)
 
-    var actions = makeEl(doc, 'div', 'nn-edit-modal-actions')
     var saveBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Save proposal')
     saveBtn.setAttribute('type', 'button')
     var saveError = makeEl(doc, 'p', 'nn-edit-error')
     saveError.setAttribute('role', 'alert')
     saveError.style.display = 'none'
+    var cancelBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Cancel')
+    cancelBtn.setAttribute('type', 'button')
 
-    // Tab switcher events
-    var tabButtons = {
-      view: tabBtnView,
-      edit: tabBtnEdit,
-      history: tabBtnHistory,
-      connections: tabBtnConnections,
-    }
-    var tabPanels = {
-      view: panelView,
-      edit: panelEdit,
-      history: panelHistory,
-      connections: panelConnections,
-    }
-    function showTab(name) {
-      Object.keys(tabButtons).forEach(function (k) {
-        tabButtons[k].className = 'nn-modal-tab-btn' + (k === name ? ' active' : '')
-        tabButtons[k].setAttribute('aria-selected', k === name ? 'true' : 'false')
-        tabPanels[k].style.display = k === name ? 'block' : 'none'
-      })
-      actions.style.display = name === 'edit' ? '' : 'none'
-      if (name !== 'edit') saveError.style.display = 'none'
-    }
-    tabBtnView.addEventListener('click', function () {
-      showTab('view')
-    })
-    tabBtnEdit.addEventListener('click', function () {
-      showTab('edit')
-    })
-    tabBtnHistory.addEventListener('click', function () {
-      showTab('history')
-    })
-    tabBtnConnections.addEventListener('click', function () {
-      showTab('connections')
-    })
-
+    var footerShown = null
     var startTab = data.startTab || 'view'
-    showTab(startTab)
+    var tabs = unitTabs(
+      doc,
+      [
+        { id: 'view', label: 'View', node: panelView },
+        { id: 'edit', label: 'Edit', node: panelEdit },
+        { id: 'history', label: 'Changes', node: panelHistory },
+        { id: 'connections', label: 'Connections', node: panelConnections },
+      ],
+      startTab,
+      function (name) {
+        footerShown = name === 'edit'
+        if (modal) modal.querySelector('.nn-dialog-foot').style.display = footerShown ? '' : 'none'
+        if (name !== 'edit') saveError.style.display = 'none'
+      },
+    )
+    var modal = null
+    modal = Dialog(
+      {
+        title: data.title || 'Edit Component',
+        className: 'nn-edit-modal',
+        // A backdrop click must not throw away typed input.
+        sticky: true,
+        body: banners.concat([
+          tabs,
+          panelView,
+          panelEdit,
+          panelHistory,
+          panelConnections,
+          saveError,
+        ]),
+        footer: [saveBtn, cancelBtn],
+        onClose: opts && opts.onCancel,
+      },
+      { doc: doc },
+    )
+    modal.setAttribute('data-nn-component', 'edit-modal')
+    modal.querySelector('.nn-dialog-foot').style.display = footerShown ? '' : 'none'
+    cancelBtn.addEventListener('click', modal.cancel)
 
     saveBtn.addEventListener('click', function () {
       if (isComment && String(commentTa.value).trim() === '') {
@@ -8093,21 +8090,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         }
       }
       if (opts && typeof opts.onSave === 'function') opts.onSave(result)
-      if (typeof modal.close === 'function') modal.close()
-      else modal.removeAttribute('open')
+      modal.dismiss()
     })
-    var cancelBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Cancel')
-    cancelBtn.setAttribute('type', 'button')
-    cancelBtn.addEventListener('click', function () {
-      if (typeof modal.close === 'function') modal.close()
-      else modal.removeAttribute('open')
-      if (opts && typeof opts.onCancel === 'function') opts.onCancel()
-    })
-    actions.appendChild(saveBtn)
-    actions.appendChild(cancelBtn)
-    modal.appendChild(saveError)
-    modal.appendChild(actions)
-
     return modal
   }
 
@@ -8126,40 +8110,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // required ones). Saving hands back ONE payload with only what changed.
     var edit = data.edit && typeof data.edit === 'object' ? data.edit : null
     var original = edit && edit.values && typeof edit.values === 'object' ? edit.values : {}
-    var modal = makeEl(doc, 'dialog', 'nn-edit-modal')
-    modal.setAttribute('data-nn-component', 'new-element-modal')
-    if (edit) modal.setAttribute('data-nn-mode', 'edit')
-    modal.setAttribute('role', 'dialog')
-    modal.setAttribute('aria-modal', 'true')
-
-    function dismiss() {
-      if (typeof modal.close === 'function') modal.close()
-      else modal.removeAttribute('open')
-    }
-    function cancel() {
-      dismiss()
-      if (opts && typeof opts.onCancel === 'function') opts.onCancel()
-    }
-
-    var head = makeEl(doc, 'div', 'nn-edit-modal-head')
-    var newTitle = makeEl(doc, 'h2', null, data.title || (edit ? 'Fill the values' : 'New element'))
-    newTitle.id = nextModalId('nn-new-element-title')
-    modal.setAttribute('aria-labelledby', newTitle.id)
-    head.appendChild(newTitle)
-    var closeBtn = makeEl(doc, 'button', 'nn-edit-modal-close', '\u00D7')
-    closeBtn.setAttribute('type', 'button')
-    closeBtn.setAttribute('aria-label', 'Close')
-    closeBtn.addEventListener('click', cancel)
-    // Escape has to cancel the same way the close button does. Without this the dialog
-    // closed natively and `onCancel` never ran, unlike EditModal.
-    modal.addEventListener('cancel', function (ev) {
-      if (ev && ev.preventDefault) ev.preventDefault()
-      cancel()
-    })
-    head.appendChild(closeBtn)
-    modal.appendChild(head)
-
-    var body = makeEl(doc, 'div', 'nn-modal-tab-panel nn-edit-modal-body')
+    var body = makeEl(doc, 'div', 'nn-dialog-pane nn-edit-modal-body')
 
     var conceptLabel = makeEl(doc, 'label', 'nn-edit-field-label', 'Concept')
     var picker = makeEl(doc, 'select', 'nn-edit-select')
@@ -8212,7 +8163,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     var fieldsHost = makeEl(doc, 'div', 'nn-edit-fields')
     body.appendChild(fieldsHost)
-    modal.appendChild(body)
 
     // [{ name, type, node }] for the currently picked concept.
     var current = []
@@ -8315,7 +8265,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var saveError = makeEl(doc, 'p', 'nn-edit-error')
     saveError.setAttribute('role', 'alert')
     saveError.style.display = 'none'
-    modal.appendChild(saveError)
+    body.appendChild(saveError)
 
     // Edit mode seeds the pickers from `edit` and renders the fields it names; the concept
     // picker stays disabled because an element does not change concept by being filled.
@@ -8359,7 +8309,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       })
     }
 
-    var actions = makeEl(doc, 'div', 'nn-edit-modal-actions')
     var saveBtn = makeEl(
       doc,
       'button',
@@ -8401,7 +8350,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
             fields: changed,
           })
         }
-        dismiss()
+        modal.dismiss()
         return
       }
       if (opts && typeof opts.onSave === 'function') {
@@ -8416,14 +8365,25 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
               : undefined,
         })
       }
-      dismiss()
+      modal.dismiss()
     })
     var cancelBtn = makeEl(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Cancel')
     cancelBtn.setAttribute('type', 'button')
-    cancelBtn.addEventListener('click', cancel)
-    actions.appendChild(saveBtn)
-    actions.appendChild(cancelBtn)
-    modal.appendChild(actions)
+
+    var modal = Dialog(
+      {
+        title: data.title || (edit ? 'Fill the values' : 'New element'),
+        className: 'nn-edit-modal',
+        sticky: true,
+        body: [body],
+        footer: [saveBtn, cancelBtn],
+        onClose: opts && opts.onCancel,
+      },
+      { doc: doc },
+    )
+    modal.setAttribute('data-nn-component', 'new-element-modal')
+    if (edit) modal.setAttribute('data-nn-mode', 'edit')
+    cancelBtn.addEventListener('click', modal.cancel)
 
     return modal
   }
@@ -8637,55 +8597,62 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
   // Toast: explicit feedback that an edit was RECORDED, not applied. It never
   // claims a network call or a write; it points at the step still missing (export).
+  /**
+   * A notice in the corner: `title` and `body` text, an optional `action` button and a
+   * dismiss button. `tone: 'error'` announces it as an alert.
+   */
   function Toast(data, opts) {
     if (!data || typeof data !== 'object') {
       throw new TypeError('nnUI.Toast: data required')
     }
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.Toast: doc is required')
+    var error = data.tone === 'error'
     var toast = makeEl(doc, 'div', 'nn-change-toast')
     toast.setAttribute('data-nn-component', 'toast')
-    toast.setAttribute('role', 'status')
-    toast.setAttribute('aria-live', 'polite')
+    toast.setAttribute('data-tone', error ? 'error' : 'change')
+    toast.setAttribute('role', error ? 'alert' : 'status')
+    toast.setAttribute('aria-live', error ? 'assertive' : 'polite')
     var ico = makeEl(doc, 'span', 'nn-change-toast-icon')
     ico.setAttribute('aria-hidden', 'true')
-    if (typeof icon === 'function') ico.innerHTML = icon('git-commit', 16)
+    ico.innerHTML = icon(error ? 'cite-error' : 'git-commit', 16)
     toast.appendChild(ico)
     var body = makeEl(doc, 'div', 'nn-change-toast-body')
-    body.appendChild(makeEl(doc, 'strong', 'nn-change-toast-title', data.title || ''))
+    if (data.title) body.appendChild(makeEl(doc, 'strong', 'nn-change-toast-title', data.title))
     body.appendChild(makeEl(doc, 'span', 'nn-change-toast-text', data.body || ''))
     toast.appendChild(body)
+    function gone() {
+      if (opts && typeof opts.onClose === 'function') opts.onClose()
+      else if (toast.parentNode) toast.parentNode.removeChild(toast)
+    }
+    if (data.action && typeof data.action.onClick === 'function') {
+      var act = makeEl(doc, 'button', 'nn-toast-action', data.action.label || 'Undo')
+      act.setAttribute('type', 'button')
+      act.addEventListener('click', function (ev) {
+        ev.stopPropagation()
+        gone()
+        data.action.onClick()
+      })
+      toast.appendChild(act)
+    }
     var close = makeEl(doc, 'button', 'nn-change-toast-close', '\u00d7')
     close.setAttribute('type', 'button')
     close.setAttribute('aria-label', 'Dismiss')
-    close.addEventListener('click', function () {
-      if (typeof opts.onClose === 'function') opts.onClose()
-    })
+    close.addEventListener('click', gone)
     toast.appendChild(close)
     return toast
   }
 
-  // TopBarActions: ONE control. It always opens a menu, and the menu holds every way to
-  // hand work back, each with its icon and a line saying what it produces:
+  // TopBarActions: the one primary control of the header. Its label is the pending summary
+  // ("Copy 2 changes + 1 action", "Nothing to copy") and the console marks it red while
+  // anything is unsent. Pressing it opens the dialog that defines every way to hand work
+  // back (`opts.onOpen`).
   //
-  //   1. Send          — writes the one console file `import_console` reads (model
-  //                      changes and run requests together).
-  //   2. Copy prompt   — fallback for an environment where the file cannot be attached.
-  //   3. Review        — the read-only list of what will be sent, with per-item discard.
-  //
-  // The button itself carries the state signal and nothing else: its label is the
-  // pending summary ("Copy 2 changes + 1 action", "Nothing to copy") and the console
-  // marks it red while anything is unsent. Hovering reveals nothing; the menu is the
-  // only detail surface.
-  //
-  // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
-  // opts: { doc, onSelect(key), onOpenModal() }
+  // data: { sendLabel, draftsCount }
+  // opts: { doc, onOpen() }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
-    if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
-    var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
-    var onOpenModal = typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
     var d = data || {}
     var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
     var sendLabel =
@@ -8693,230 +8660,40 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       (draftsCount
         ? 'Send ' + draftsCount + (draftsCount === 1 ? ' change' : ' changes')
         : 'Nothing to copy')
-    var menuItems = Array.isArray(d.menuItems) ? d.menuItems : []
-
-    var htmlTag =
-      (typeof html !== 'undefined' && html) ||
-      (typeof window !== 'undefined' && window.html) ||
-      (typeof globalThis !== 'undefined' && globalThis.html)
-    var renderFn =
-      (typeof render !== 'undefined' && render) ||
-      (typeof window !== 'undefined' && window.render) ||
-      (typeof globalThis !== 'undefined' && globalThis.render)
-
-    var sendSvg =
-      (typeof icon === 'function' ? icon('upload', 14) : '') ||
-      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>'
-
-    if (htmlTag && renderFn) {
-      var container = doc.createElement('div')
-      container.className = 'nn-navbar-actions-group'
-      container.setAttribute('data-nn-component', 'navbar-actions')
-
-      var vnode = htmlTag`
-        <div class="nn-navbar-actions-inner">
-          <button
-            type="button"
-            class="nn-navbar-action-btn nn-btn-send"
-            data-nn="export-menu"
-            data-pending=${String(draftsCount)}
-            aria-haspopup=${onOpenModal ? 'dialog' : 'menu'}
-            aria-expanded="false"
-            title="Everything you can hand back, in one place"
-          >
-            <span class="nn-btn-icon" dangerouslySetInnerHTML=${{ __html: sendSvg }}></span>
-            <span data-nn="send-label">${sendLabel}</span>
-            <span class="nn-btn-caret" aria-hidden="true">\u25be</span>
-          </button>
-        </div>
-      `
-      renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
-      return container
-    }
 
     var wrap = makeEl(doc, 'div', 'nn-navbar-actions-group')
     wrap.setAttribute('data-nn-component', 'navbar-actions')
-    var inline = makeEl(doc, 'div', 'nn-navbar-actions-inner')
-    wrap.appendChild(inline)
-
     var trigger = makeEl(doc, 'button', 'nn-navbar-action-btn nn-btn-send')
     trigger.setAttribute('type', 'button')
     trigger.setAttribute('data-nn', 'export-menu')
     trigger.setAttribute('data-pending', String(draftsCount))
-    trigger.setAttribute('aria-haspopup', onOpenModal ? 'dialog' : 'menu')
+    trigger.setAttribute('aria-haspopup', 'dialog')
     trigger.setAttribute('aria-expanded', 'false')
     trigger.setAttribute('title', 'Everything you can hand back, in one place')
-    trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
-    var sendLabelEl = makeEl(doc, 'span', null, sendLabel)
-    sendLabelEl.setAttribute('data-nn', 'send-label')
-    trigger.appendChild(sendLabelEl)
-    var caret = makeEl(doc, 'span', 'nn-btn-caret', '\u25be')
-    caret.setAttribute('aria-hidden', 'true')
-    trigger.appendChild(caret)
-    inline.appendChild(trigger)
-
-    appendActionsMenu(doc, wrap, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
+    var glyph = makeEl(doc, 'span', 'nn-btn-icon')
+    glyph.innerHTML = icon('upload', 14)
+    trigger.appendChild(glyph)
+    var label = makeEl(doc, 'span', null, sendLabel)
+    label.setAttribute('data-nn', 'send-label')
+    trigger.appendChild(label)
+    trigger.addEventListener('click', function () {
+      if (typeof opts.onOpen !== 'function') return
+      trigger.setAttribute('aria-expanded', 'true')
+      var dialog = doc.getElementById('nn-feedback-modal')
+      if (dialog) {
+        dialog.addEventListener(
+          'close',
+          function () {
+            trigger.setAttribute('aria-expanded', 'false')
+          },
+          { once: true },
+        )
+      }
+      opts.onOpen()
+    })
+    wrap.appendChild(trigger)
     return wrap
   }
-
-  /**
-   * The one control's menu. Every way to hand work back lives here, in order — Send,
-   * Copy prompt (the fallback) and Review (the read-only list) — and each item carries
-   * the line that says what it produces, so the choice never depends on knowing an
-   * internal artifact name.
-   *
-﻿   * The trigger opens and closes it; Escape and a click outside close it too. The button
-   * carries the state signal and nothing else appears on hover: the menu is the detail.
-   *
-   * `opts.beforeItems` returns a node the menu renders above the items. A control that
-   * gates an item (the reviewer identifier Save needs) belongs there, not in a dialog the
-   * person only meets after the item refused.
-   */
-  function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
-    var trigger = group.querySelector('[data-nn="export-menu"]')
-    var openModal = opts && typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
-    if (openModal) {
-      // The main Send control opens the shared review dialog directly. Rendering
-      // the action list as a second centered dialog made Send and procedure handoff
-      // feel like two unrelated workflows.
-      if (trigger) {
-        trigger.setAttribute('aria-haspopup', 'dialog')
-        trigger.setAttribute('aria-expanded', 'false')
-        trigger.addEventListener('click', function (e) {
-          if (e && e.preventDefault) e.preventDefault()
-          e.stopPropagation()
-          trigger.setAttribute('aria-expanded', 'true')
-          var dialog = doc.getElementById('nn-feedback-modal')
-          if (dialog) {
-            dialog.addEventListener(
-              'close',
-              function () {
-                trigger.setAttribute('aria-expanded', 'false')
-              },
-              { once: true },
-            )
-          }
-          openModal()
-        })
-      }
-      return
-    }
-    // In modal mode the same list of ways back is a <dialog> shown modally instead of a
-    // dropdown hanging off the control: one surface, the same items, no hover menu.
-    var modal = Boolean(opts && opts.modal)
-    var menu = makeEl(doc, modal ? 'dialog' : 'div', 'nn-navbar-actions-menu')
-    menu.setAttribute('role', modal ? 'dialog' : 'menu')
-    if (modal) menu.setAttribute('aria-modal', 'true')
-    menu.setAttribute('data-nn', 'navbar-actions-menu')
-    menu.setAttribute('data-open', 'false')
-
-    var beforeItems = opts && typeof opts.beforeItems === 'function' ? opts.beforeItems() : null
-    if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
-
-    function setOpen(open) {
-      if (modal) {
-        if (open) {
-          if (typeof menu.showModal === 'function') {
-            if (!menu.open) {
-              try {
-                menu.showModal()
-              } catch (e) {
-                menu.setAttribute('open', 'open')
-              }
-            }
-          } else menu.setAttribute('open', 'open')
-        } else if (menu.open) {
-          if (typeof menu.close === 'function') {
-            try {
-              menu.close()
-            } catch (e) {
-              menu.removeAttribute('open')
-            }
-          } else menu.removeAttribute('open')
-        } else menu.removeAttribute('open')
-      }
-      menu.setAttribute('data-open', open ? 'true' : 'false')
-      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
-    }
-    if (modal) {
-      menu.addEventListener('cancel', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        setOpen(false)
-      })
-      menu.addEventListener('close', function () {
-        setOpen(false)
-      })
-      menu.addEventListener('click', function (e) {
-        if (e && e.target === menu) setOpen(false)
-      })
-    }
-
-    menuItems.forEach(function (entry) {
-      var item = makeEl(doc, 'button', 'nn-navbar-action-btn nn-actions-menu-item')
-      item.setAttribute('type', 'button')
-      item.setAttribute('role', 'menuitem')
-      item.setAttribute('data-nn-menu', entry.key)
-      if (entry.disabled) item.disabled = true
-      var head = makeEl(doc, 'span', 'nn-actions-menu-head')
-      var glyph = makeEl(doc, 'span', 'nn-btn-icon')
-      glyph.setAttribute('data-nn-menu-icon', '')
-      glyph.setAttribute('aria-hidden', 'true')
-      if (entry.icon) glyph.innerHTML = entry.icon
-      head.appendChild(glyph)
-      var label = makeEl(doc, 'span', 'nn-actions-menu-label', entry.label)
-      label.setAttribute('data-nn-menu-label', '')
-      head.appendChild(label)
-      item.appendChild(head)
-      if (entry.help) {
-        var help = makeEl(doc, 'span', 'nn-actions-menu-help', entry.help)
-        help.setAttribute('data-nn-menu-help', '')
-        item.appendChild(help)
-      }
-      item.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        setOpen(false)
-        if (typeof onSelect === 'function') onSelect(entry.key)
-      })
-      menu.appendChild(item)
-    })
-
-    group.appendChild(menu)
-
-    if (trigger) {
-      trigger.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault()
-        e.stopPropagation()
-        setOpen(menu.getAttribute('data-open') !== 'true')
-      })
-      trigger.addEventListener('keydown', function (e) {
-        if (e && e.key === 'Escape') setOpen(false)
-      })
-    }
-
-    // One outside-click listener per document, replaced on every mount: the actions
-    // group is re-mounted on each draft change, so a listener per mount would pile up.
-    if (typeof WeakMap === 'function') {
-      var previous = actionsDismissOff.get(doc)
-      if (previous) previous()
-      var off = function (event) {
-        if (
-          event &&
-          event.target &&
-          typeof group.contains === 'function' &&
-          group.contains(event.target)
-        )
-          return
-        setOpen(false)
-      }
-      doc.addEventListener('click', off)
-      actionsDismissOff.set(doc, function () {
-        doc.removeEventListener('click', off)
-      })
-    }
-  }
-
-  var actionsDismissOff = typeof WeakMap === 'function' ? new WeakMap() : null
 
   /**
    * ChipEditor: a generic multi-value field (a `select` declared `multiple`, or
@@ -9031,41 +8808,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   /**
    * Registers <nn-ku> custom element in window.customElements when available.
    */
-  function KpiGrid(data, opts) {
-    if (!data || !Array.isArray(data.items)) {
-      throw new TypeError('nnUI.KpiGrid: data.items must be an array')
-    }
-    var doc = (opts && opts.doc) || (typeof document !== 'undefined' ? document : null)
-    if (!doc) throw new TypeError('nnUI.KpiGrid: doc is required')
-    var grid = makeEl(doc, 'div', 'nn-kpi-grid')
-    grid.setAttribute('data-nn-component', 'kpi-grid')
-    data.items.forEach(function (item) {
-      if (!item) return
-      var card = makeEl(doc, 'div', 'nn-kpi-card')
-      var header = makeEl(doc, 'div', 'nn-kpi-header')
-      header.appendChild(
-        Ku(
-          'element',
-          {
-            model: item.modelId || (opts && opts.modelId) || 'model',
-            id: item.id || item.label || item.concept,
-            label: item.label || item.concept || '',
-            concept: item.concept,
-            index: item.index,
-            color: item.color,
-          },
-          { doc: doc },
-        ),
-      )
-      card.appendChild(header)
-      var val = makeEl(doc, 'div', 'nn-kpi-value', item.value != null ? String(item.value) : '0')
-      card.appendChild(val)
-      if (item.hint) card.appendChild(makeEl(doc, 'div', 'nn-kpi-hint', item.hint))
-      grid.appendChild(card)
-    })
-    return grid
-  }
-
   // ---- Breadcrumb ----
   //
   // Where one unit sits in a hierarchy: a trail of links that ends at the unit itself.
@@ -9178,111 +8920,14 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return nav
   }
 
-  // ---- Data surfaces: Table / MatrixGrid / Timeline ----
-  //
-  // The three are the SAME object seen at three zoom levels: a grid of cells
-  // addressed by (row, column), with a sticky header row and an optional sticky
-  // first column. ONE builder paints them; the three exports only adapt their
-  // input shape, so there is a single place to fix layout, sticky behaviour,
-  // empty state or cell coercion.
-  //
-  // Why they exist: custom views used to hand-roll `<table>` markup and lean on
-  // Tailwind utility classes (`overflow-x-auto`, `flex`, ...) that the console
-  // bundle does NOT ship, so the page scrolled horizontally forever. These
-  // components own their CSS (token-driven, in COMPONENT_CSS) and never depend
-  // on a utility class being present.
+  // ---- DataTable ----
 
-  function gridCellClass(align) {
-    if (align === 'center') return 'nn-grid-cell nn-grid-cell--center'
-    if (align === 'end' || align === 'right') return 'nn-grid-cell nn-grid-cell--end'
-    return 'nn-grid-cell'
-  }
-
-  // A cell value may already be a DOM node (a renderer returned one) or a
-  // primitive. Never innerHTML: every string is text.
+  // A cell value may already be a DOM node (a renderer returned one) or a primitive. Never
+  // innerHTML: every string is text.
   function coerceCellNode(doc, value) {
     if (value == null) return doc.createTextNode('')
     if (value && value.nodeType) return value
     return doc.createTextNode(String(value))
-  }
-
-  function resolveRowHeader(row, ri) {
-    var h = row && row.header
-    return typeof h === 'function' ? h(row, ri) : h
-  }
-
-  function resolveRowCell(row, col, ri, ci) {
-    if (typeof row.cell === 'function') return row.cell(col, ri, ci)
-    if (row.cells && row.cells[col.key] != null) return row.cells[col.key]
-    return null
-  }
-
-  function buildGrid(spec) {
-    var doc = spec.doc
-    var columns = Array.isArray(spec.columns) ? spec.columns : []
-    var rows = Array.isArray(spec.rows) ? spec.rows : []
-    var hasRowHeader = spec.rowHeader != null
-
-    var scroll = makeEl(doc, 'div', 'nn-grid-scroll')
-    scroll.setAttribute('data-nn-component', spec.component)
-    if (spec.pinFirstColumn) scroll.setAttribute('data-pin-first', 'true')
-
-    var table = makeEl(doc, 'table', 'nn-grid')
-    if (hasRowHeader) table.setAttribute('data-has-row-header', 'true')
-
-    var thead = doc.createElement('thead')
-    var htr = doc.createElement('tr')
-    if (hasRowHeader) {
-      var corner = makeEl(doc, 'th', 'nn-grid-corner')
-      corner.setAttribute('scope', 'col')
-      corner.textContent = spec.rowHeader.label != null ? String(spec.rowHeader.label) : ''
-      htr.appendChild(corner)
-    }
-    columns.forEach(function (col) {
-      var th = doc.createElement('th')
-      th.setAttribute('scope', 'col')
-      if (col.key != null) th.setAttribute('data-col', String(col.key))
-      if (col.align) th.className = gridCellClass(col.align)
-      th.textContent =
-        col.label != null ? String(col.label) : String(col.key == null ? '' : col.key)
-      htr.appendChild(th)
-    })
-    thead.appendChild(htr)
-    table.appendChild(thead)
-
-    var tbody = doc.createElement('tbody')
-    if (!rows.length) {
-      var er = doc.createElement('tr')
-      var ec = makeEl(doc, 'td', 'nn-grid-empty')
-      ec.colSpan = Math.max(1, columns.length + (hasRowHeader ? 1 : 0))
-      ec.textContent = spec.emptyText != null ? String(spec.emptyText) : ''
-      er.appendChild(ec)
-      tbody.appendChild(er)
-    } else {
-      rows.forEach(function (row, ri) {
-        if (!row) row = {}
-        var tr = doc.createElement('tr')
-        if (row.key != null) tr.setAttribute('data-row', String(row.key))
-        var headerValue = resolveRowHeader(row, ri)
-        if (headerValue != null) {
-          var rth = makeEl(doc, 'th', 'nn-grid-rowhead')
-          rth.setAttribute('scope', 'row')
-          rth.appendChild(coerceCellNode(doc, headerValue))
-          tr.appendChild(rth)
-        }
-        columns.forEach(function (col, ci) {
-          var td = doc.createElement('td')
-          td.className = gridCellClass(col.align)
-          if (col.key != null) td.setAttribute('data-col', String(col.key))
-          td.appendChild(coerceCellNode(doc, resolveRowCell(row, col, ri, ci)))
-          tr.appendChild(td)
-        })
-        tbody.appendChild(tr)
-      })
-    }
-    table.appendChild(tbody)
-    scroll.appendChild(table)
-    return scroll
   }
 
   // DataTable columns describe an element: `kind` picks the cell renderer.
@@ -9335,6 +8980,18 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return el[key]
   }
 
+  function compareCells(a, b) {
+    var x = a == null ? '' : a
+    var y = b == null ? '' : b
+    if (typeof x === 'number' && typeof y === 'number') return x - y
+    return String(x).localeCompare(String(y), undefined, { numeric: true })
+  }
+
+  /**
+   * A table of records: a sticky header, plain or knowledge-unit cells, click-to-sort on the
+   * columns marked `sortable` and a message when there are no rows.
+   * Column: { key, label, align, kind, type, value(row), render(value, row), sortable }.
+   */
   function DataTable(data, opts) {
     if (!data || !Array.isArray(data.columns))
       throw new TypeError('nnUI.DataTable: data.columns must be an array')
@@ -9342,209 +8999,506 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.DataTable: doc is required')
     var modelId = (opts && (opts.modelId || opts.model)) || data.modelId || 'model'
-    var columns = data.columns.map(function (c) {
-      return {
-        key: c.key,
-        label: c.label,
-        align: c.align,
-        kind: c.kind || 'text',
-        type: c.type,
-        value: c.value,
-        render: c.render,
-      }
-    })
-    var rows = data.rows.map(function (el) {
-      return {
-        key: el && el.id,
-        cell: function (col) {
-          return tableCellNode(doc, el, col, modelId, opts)
-        },
-      }
-    })
-    return buildGrid({
-      doc: doc,
-      component: 'data-table',
-      columns: columns,
-      rows: rows,
-      emptyText: data.emptyText,
-    })
-  }
+    function cellClass(align) {
+      if (align === 'center') return 'nn-grid-cell nn-grid-cell--center'
+      if (align === 'end' || align === 'right') return 'nn-grid-cell nn-grid-cell--end'
+      return 'nn-grid-cell'
+    }
 
-  function MatrixGrid(data, opts) {
-    if (!data || !Array.isArray(data.columns))
-      throw new TypeError('nnUI.MatrixGrid: data.columns must be an array')
-    if (!Array.isArray(data.rows))
-      throw new TypeError('nnUI.MatrixGrid: data.rows must be an array')
-    var doc = resolveDoc(opts)
-    if (!doc) throw new TypeError('nnUI.MatrixGrid: doc is required')
-    return buildGrid({
-      doc: doc,
-      component: 'matrix-grid',
-      columns: data.columns.map(function (c) {
-        return { key: c.key, label: c.label, align: c.align }
-      }),
-      rows: data.rows,
-      rowHeader: data.rowHeader || { label: '' },
-      pinFirstColumn: data.pinFirstColumn !== false,
-      emptyText: data.emptyText,
-    })
-  }
+    var scroll = makeEl(doc, 'div', 'nn-grid-scroll')
+    scroll.setAttribute('data-nn-component', 'data-table')
+    var table = makeEl(doc, 'table', 'nn-grid')
+    var headRow = doc.createElement('tr')
+    var tbody = doc.createElement('tbody')
+    var sort = null
+    var heads = []
 
-  // A timeline is a matrix whose columns ARE periods; identical to MatrixGrid
-  // apart from the component name (styling) and a centre-aligned axis default.
-  function Timeline(data, opts) {
-    if (!data || !Array.isArray(data.periods))
-      throw new TypeError('nnUI.Timeline: data.periods must be an array')
-    if (!Array.isArray(data.lanes))
-      throw new TypeError('nnUI.Timeline: data.lanes must be an array')
-    var doc = resolveDoc(opts)
-    if (!doc) throw new TypeError('nnUI.Timeline: doc is required')
-    return buildGrid({
-      doc: doc,
-      component: 'timeline',
-      columns: data.periods.map(function (p) {
-        return { key: p.key, label: p.label, align: p.align || 'center' }
-      }),
-      rows: data.lanes,
-      rowHeader: data.rowHeader || { label: data.laneLabel || '' },
-      pinFirstColumn: data.pinFirstColumn !== false,
-      emptyText: data.emptyText,
-    })
-  }
-
-  // ---- FilterSelect: the shared multi-select facet ----
-  //
-  // A token-styled dropdown of checkboxes with an optional quick-action row — the
-  // same control the console filter bar uses for Models / Concepts / Fields, now
-  // reusable from any view (state, months, tags). It owns its open + selected
-  // state; the caller subscribes with opts.onChange(values, option).
-  function normalizeFilterOptions(options) {
-    if (!Array.isArray(options)) return []
-    return options.map(function (o) {
-      if (o && typeof o === 'object') {
-        return {
-          value: o.value != null ? o.value : o.label,
-          label: o.label != null ? String(o.label) : String(o.value),
-          count: o.count,
-          selected: !!o.selected,
+    function paint() {
+      var rows = data.rows.slice()
+      if (sort) {
+        var col = sort.col
+        var value = function (row) {
+          return typeof col.value === 'function' ? col.value(row, col) : fieldLookup(row, col.key)
         }
+        rows.sort(function (a, b) {
+          return compareCells(value(a), value(b)) * sort.dir
+        })
       }
-      return { value: o, label: String(o) }
-    })
-  }
-
-  function filterSummary(label, options, selected) {
-    var total = options.length
-    var chosen = options.filter(function (o) {
-      return selected[o.value]
-    })
-    if (!total) return label
-    if (chosen.length === total) return label + ': todos (' + total + ')'
-    if (!chosen.length) return label + ': ninguno'
-    if (chosen.length === 1) return label + ': ' + chosen[0].label
-    return label + ': ' + chosen.length + '/' + total
-  }
-
-  function FilterSelect(data, opts) {
-    if (!data || !Array.isArray(data.options)) {
-      throw new TypeError('nnUI.FilterSelect: data.options must be an array')
+      tbody.textContent = ''
+      if (!rows.length) {
+        var emptyRow = doc.createElement('tr')
+        var emptyCell = makeEl(doc, 'td', 'nn-grid-empty', data.emptyText || '')
+        emptyCell.colSpan = Math.max(1, data.columns.length)
+        emptyRow.appendChild(emptyCell)
+        tbody.appendChild(emptyRow)
+      }
+      rows.forEach(function (row) {
+        var tr = doc.createElement('tr')
+        if (row && row.id != null) tr.setAttribute('data-row', String(row.id))
+        data.columns.forEach(function (col) {
+          var td = makeEl(doc, 'td', cellClass(col.align))
+          if (col.key != null) td.setAttribute('data-col', String(col.key))
+          td.appendChild(tableCellNode(doc, row, col, modelId, opts))
+          tr.appendChild(td)
+        })
+        tbody.appendChild(tr)
+      })
+      heads.forEach(function (h) {
+        h.th.setAttribute(
+          'aria-sort',
+          sort && sort.col === h.col ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none',
+        )
+      })
     }
+
+    data.columns.forEach(function (col) {
+      var th = doc.createElement('th')
+      th.setAttribute('scope', 'col')
+      if (col.key != null) th.setAttribute('data-col', String(col.key))
+      if (col.align) th.className = cellClass(col.align)
+      var label = col.label != null ? String(col.label) : String(col.key == null ? '' : col.key)
+      if (col.sortable) {
+        var button = makeEl(doc, 'button', 'nn-grid-sort', label)
+        button.setAttribute('type', 'button')
+        button.addEventListener('click', function () {
+          sort = { col: col, dir: sort && sort.col === col ? -sort.dir : 1 }
+          paint()
+        })
+        th.appendChild(button)
+        heads.push({ th: th, col: col })
+      } else th.textContent = label
+      headRow.appendChild(th)
+    })
+    var thead = doc.createElement('thead')
+    thead.appendChild(headRow)
+    table.appendChild(thead)
+    table.appendChild(tbody)
+    scroll.appendChild(table)
+    paint()
+    return scroll
+  }
+
+  // ---- Shared primitives ----
+
+  function el(tag, cls, text) {
+    return typeof document !== 'undefined' ? makeEl(document, tag, cls, text) : null
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+  }
+
+  function setAttrs(node, attrs) {
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (attrs[k] !== undefined && attrs[k] !== null) node.setAttribute(k, String(attrs[k]))
+    })
+  }
+
+  function appendAll(node, children) {
+    ;[].concat(children || []).forEach(function (child) {
+      if (child) node.appendChild(child)
+    })
+    return node
+  }
+
+  /** A tab strip (WAI-ARIA tabs: roving tabindex, arrow keys). `node.select(id)` repaints the selection. */
+  function Tabs(data, opts) {
     var doc = resolveDoc(opts)
-    if (!doc) throw new TypeError('nnUI.FilterSelect: doc is required')
-    var options = normalizeFilterOptions(data.options)
-    var selected = {}
-    if (data.selected && !Array.isArray(data.selected) && typeof data.selected === 'object') {
-      Object.keys(data.selected).forEach(function (k) {
-        if (data.selected[k]) selected[k] = true
+    var list = makeEl(doc, 'div', 'nn-tabs')
+    list.setAttribute('data-nn-component', 'tabs')
+    list.setAttribute('data-variant', data.variant === 'segmented' ? 'segmented' : 'line')
+    list.setAttribute('role', 'tablist')
+    if (data.ariaLabel) list.setAttribute('aria-label', data.ariaLabel)
+    var buttons = []
+    function select(id) {
+      var found = buttons.some(function (b) {
+        return b.getAttribute('data-tab-id') === String(id)
       })
-    } else if (Array.isArray(data.selected)) {
-      data.selected.forEach(function (v) {
-        selected[v] = true
+      buttons.forEach(function (b, i) {
+        var on = b.getAttribute('data-tab-id') === String(id)
+        b.setAttribute('aria-selected', on ? 'true' : 'false')
+        b.classList.toggle('active', on)
+        b.setAttribute('tabindex', on || (!found && i === 0) ? '0' : '-1')
       })
     }
-    options.forEach(function (o) {
-      if (o.selected) selected[o.value] = true
+    function activate(id) {
+      select(id)
+      if (typeof data.onSelect === 'function') data.onSelect(id)
+    }
+    function onKey(ev) {
+      var enabled = buttons.filter(function (b) {
+        return !b.disabled
+      })
+      var at = enabled.indexOf(ev.currentTarget)
+      var next =
+        ev.key === 'ArrowRight'
+          ? at + 1
+          : ev.key === 'ArrowLeft'
+            ? at - 1
+            : ev.key === 'Home'
+              ? 0
+              : ev.key === 'End'
+                ? enabled.length - 1
+                : null
+      if (next === null || at < 0) return
+      ev.preventDefault()
+      var target = enabled[(next + enabled.length) % enabled.length]
+      activate(target.getAttribute('data-tab-id'))
+      // A host that redraws the whole strip on selection leaves this one detached.
+      if (list.isConnected === false && data.ariaLabel) {
+        target = doc.querySelector(
+          '[role="tablist"][aria-label="' + data.ariaLabel + '"] [aria-selected="true"]',
+        )
+      }
+      if (target && target.focus) target.focus()
+    }
+    ;(data.items || []).forEach(function (item) {
+      var btn = makeEl(doc, 'button', 'nn-tab' + (item.className ? ' ' + item.className : ''))
+      btn.setAttribute('type', 'button')
+      btn.setAttribute('role', 'tab')
+      btn.setAttribute('data-tab-id', String(item.id))
+      if (item.icon) btn.innerHTML = icon(item.icon, 15)
+      if (item.label != null) btn.appendChild(makeEl(doc, 'span', 'nn-tab-label', item.label))
+      if (item.count != null) btn.appendChild(makeEl(doc, 'span', 'nn-tab-count', item.count))
+      setAttrs(btn, item.attrs)
+      if (item.disabled) {
+        btn.disabled = true
+        btn.setAttribute('aria-disabled', 'true')
+      }
+      btn.addEventListener('click', function () {
+        if (!btn.disabled) activate(String(item.id))
+      })
+      btn.addEventListener('keydown', onKey)
+      buttons.push(btn)
+      list.appendChild(btn)
     })
-    var label = data.label != null ? String(data.label) : ''
+    list.select = select
+    select(data.active)
+    return list
+  }
 
-    var root = makeEl(doc, 'details', 'nn-filter')
-    root.setAttribute('data-nn-component', 'filter-select')
-    var summary = makeEl(doc, 'summary', 'nn-filter-summary')
-    summary.setAttribute('aria-label', label || 'Filter')
-    root.appendChild(summary)
-    var menu = makeEl(doc, 'div', 'nn-filter-menu')
-    root.appendChild(menu)
+  /**
+   * One dashboard number: a label (text or a Ku), its value and an optional line of context.
+   * With `href` (a hash) or `onClick` the whole card leads to the place that lists them.
+   */
+  function StatCard(data, opts) {
+    var doc = resolveDoc(opts)
+    var tag = data.href ? 'a' : data.onClick ? 'button' : 'div'
+    var card = makeEl(doc, tag, 'nn-stat-card')
+    if (data.href) card.setAttribute('href', data.href)
+    else if (data.onClick) card.setAttribute('type', 'button')
+    if (data.onClick) card.addEventListener('click', data.onClick)
+    var label = makeEl(doc, 'div', 'nn-stat-label')
+    if (data.label && data.label.nodeType) label.appendChild(data.label)
+    else label.textContent = String(data.label || '')
+    card.appendChild(label)
+    card.appendChild(makeEl(doc, 'div', 'nn-stat-value', data.value != null ? data.value : '0'))
+    if (data.hint) card.appendChild(makeEl(doc, 'div', 'nn-stat-hint', data.hint))
+    return card
+  }
 
-    var cbByValue = {}
-    function selectedValues() {
-      return options
-        .filter(function (o) {
-          return selected[o.value]
-        })
-        .map(function (o) {
-          return o.value
-        })
+  /** A responsive row of StatCards. Custom views call it as `ctx.ui.KpiGrid({ items }, { doc })`. */
+  function KpiGrid(data, opts) {
+    if (!data || !Array.isArray(data.items)) {
+      throw new TypeError('nnUI.KpiGrid: data.items must be an array')
     }
-    function syncSummary() {
-      summary.textContent = filterSummary(label, options, selected)
-    }
-    function notify() {
-      if (typeof opts.onChange === 'function') opts.onChange(selectedValues())
-    }
-    function setSelection(values, silent) {
-      var allow = null
-      if (values !== 'all') {
-        allow = {}
-        ;(Array.isArray(values) ? values : [values]).forEach(function (v) {
-          allow[v] = true
+    var grid = makeEl(resolveDoc(opts), 'div', 'nn-stat-grid')
+    grid.setAttribute('data-nn-component', 'kpi-grid')
+    data.items.forEach(function (item) {
+      if (item) grid.appendChild(StatCard(item, opts))
+    })
+    return grid
+  }
+
+  /**
+   * One bar split by share, with its legend. Zero-value segments are left out of both.
+   * A legend entry shows `legend` (a node, e.g. a Ku) or `label`, then `display` or the value.
+   */
+  function StackedBar(data, opts) {
+    var doc = resolveDoc(opts)
+    var segments = (data.segments || []).filter(function (s) {
+      return s && Number(s.value) > 0
+    })
+    var total = segments.reduce(function (sum, s) {
+      return sum + Number(s.value)
+    }, 0)
+    var root = makeEl(doc, 'div', 'nn-stacked')
+    root.setAttribute('data-nn-component', 'stacked-bar')
+    var bar = makeEl(doc, 'div', 'nn-stacked-bar')
+    bar.setAttribute('role', 'img')
+    bar.setAttribute(
+      'aria-label',
+      (data.ariaLabel ? data.ariaLabel + ': ' : '') +
+        segments
+          .map(function (s) {
+            return s.label + ' ' + (s.display != null ? s.display : s.value)
+          })
+          .join(', '),
+    )
+    var legend = makeEl(doc, 'ul', 'nn-stacked-legend')
+    segments.forEach(function (s) {
+      var shown = s.display != null ? s.display : s.value
+      var row = makeEl(doc, 'li')
+      row.setAttribute('data-segment', s.label)
+      var dot = makeEl(doc, 'span', 'nn-stacked-dot')
+      dot.style.background = s.color
+      row.appendChild(dot)
+      row.appendChild(s.legend || makeEl(doc, 'span', 'nn-stacked-label', s.label))
+      row.appendChild(makeEl(doc, 'span', 'nn-stacked-value', shown))
+      legend.appendChild(row)
+      var seg = makeEl(doc, 'span', 'nn-stacked-seg')
+      seg.style.width = (Number(s.value) / total) * 100 + '%'
+      seg.style.background = s.color
+      seg.setAttribute('title', s.label + ': ' + shown)
+      seg.setAttribute('data-segment', s.label)
+      if (typeof data.onPick === 'function') {
+        seg.setAttribute('data-pick', 'true')
+        seg.addEventListener('click', function () {
+          data.onPick(s, row)
         })
       }
-      options.forEach(function (o) {
-        var on = values === 'all' ? true : !!(allow && allow[o.value])
-        selected[o.value] = on
-        if (cbByValue[o.value]) cbByValue[o.value].checked = on
-      })
-      syncSummary()
-      if (!silent) notify()
-    }
+      bar.appendChild(seg)
+    })
+    root.appendChild(bar)
+    root.appendChild(legend)
+    return root
+  }
 
-    if (Array.isArray(data.quick) && data.quick.length) {
-      var quick = makeEl(doc, 'div', 'nn-filter-quick')
-      data.quick.forEach(function (q) {
-        if (!q) return
-        var b = makeEl(doc, 'button', null, q.label != null ? String(q.label) : '')
-        b.type = 'button'
-        b.addEventListener('click', function (ev) {
-          ev.preventDefault()
-          setSelection(q.values == null ? 'all' : q.values)
-        })
-        quick.appendChild(b)
-      })
-      menu.appendChild(quick)
-    }
+  /**
+   * The console dialog: title (plus `head` extras), close button, body and footer. Escape, the close button and
+   * (unless `sticky`) the backdrop call `onClose`. `node.present()` shows it and traps focus;
+   * `node.dismiss()` closes it, gives focus back and, unless `keep`, removes it;
+   * `node.cancel()` also calls `onClose`.
+   */
+  function Dialog(data, opts) {
+    var doc = resolveDoc(opts)
+    var dlg = makeEl(doc, 'dialog', 'nn-dialog' + (data.className ? ' ' + data.className : ''))
+    dlg.setAttribute('role', 'dialog')
+    dlg.setAttribute('aria-modal', 'true')
+    var head = makeEl(doc, 'header', 'nn-dialog-head')
+    var title = makeEl(doc, 'h2', 'nn-dialog-title', data.title)
+    title.id = nextModalId('nn-dialog-title')
+    title.setAttribute('tabindex', '-1')
+    dlg.setAttribute('aria-labelledby', title.id)
+    head.appendChild(title)
+    appendAll(head, data.head)
+    var closeBtn = makeEl(doc, 'button', 'nn-dialog-close', '\u00d7')
+    closeBtn.setAttribute('type', 'button')
+    closeBtn.setAttribute('aria-label', 'Close')
+    head.appendChild(closeBtn)
+    dlg.appendChild(head)
+    dlg.appendChild(appendAll(makeEl(doc, 'div', 'nn-dialog-body'), data.body))
+    if (data.footer)
+      dlg.appendChild(appendAll(makeEl(doc, 'footer', 'nn-dialog-foot'), data.footer))
 
-    options.forEach(function (o) {
-      var row = makeEl(doc, 'label', 'nn-filter-option')
-      var cb = doc.createElement('input')
-      cb.type = 'checkbox'
-      cb.checked = !!selected[o.value]
-      cb.addEventListener('change', function () {
-        selected[o.value] = cb.checked
-        syncSummary()
-        notify()
-      })
-      cbByValue[o.value] = cb
-      row.appendChild(cb)
-      row.appendChild(makeEl(doc, 'span', 'nn-filter-option-label', o.label))
-      if (o.count != null)
-        row.appendChild(makeEl(doc, 'span', 'nn-filter-option-count', String(o.count)))
-      menu.appendChild(row)
+    var opener = null
+    function release() {
+      var back = opener
+      opener = null
+      if (!data.keep && dlg.parentNode) dlg.parentNode.removeChild(dlg)
+      if (back && back.isConnected && typeof back.focus === 'function') back.focus()
+    }
+    function dismiss() {
+      if (typeof dlg.close === 'function' && dlg.open) dlg.close()
+      else dlg.removeAttribute('open')
+      release()
+    }
+    function cancel() {
+      dismiss()
+      if (typeof data.onClose === 'function') data.onClose()
+    }
+    closeBtn.addEventListener('click', cancel)
+    dlg.addEventListener('cancel', function (ev) {
+      ev.preventDefault()
+      cancel()
+    })
+    dlg.addEventListener('close', function () {
+      // The event is queued: a kept dialog may have been reopened since.
+      if (!dlg.open) release()
+    })
+    dlg.addEventListener('click', function (ev) {
+      if (ev.target === dlg && !data.sticky) cancel()
+    })
+    dlg.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        ev.preventDefault()
+        ev.stopPropagation()
+        cancel()
+        return
+      }
+      if (ev.key !== 'Tab') return
+      var reachable = Array.prototype.filter.call(
+        dlg.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]'),
+        function (node) {
+          return (
+            !node.disabled &&
+            node.getAttribute('tabindex') !== '-1' &&
+            !node.closest('[hidden]') &&
+            (!node.getClientRects || node.getClientRects().length > 0)
+          )
+        },
+      )
+      if (!reachable.length) return
+      var edge = ev.shiftKey ? reachable[0] : reachable[reachable.length - 1]
+      if (doc.activeElement !== edge) return
+      ev.preventDefault()
+      reachable[ev.shiftKey ? reachable.length - 1 : 0].focus()
     })
 
-    syncSummary()
-    root.getSelection = selectedValues
-    root.setSelection = setSelection
-    return root
+    dlg.dismiss = dismiss
+    dlg.cancel = cancel
+    dlg.present = function () {
+      opener = doc.activeElement
+      if (!dlg.parentNode) (doc.body || doc.documentElement).appendChild(dlg)
+      try {
+        if (typeof dlg.showModal !== 'function') dlg.setAttribute('open', 'open')
+        else if (!dlg.open) dlg.showModal()
+      } catch {
+        dlg.setAttribute('open', 'open')
+      }
+      return dlg
+    }
+    return dlg
+  }
+
+  /** The status pill: the status decides the tone, `label` is the text, `mark` its own icon. */
+  var STATUS_TONES = {
+    local: 'unsent',
+    applied: 'ok',
+    approved: 'ok',
+    completed: 'ok',
+    current: 'ok',
+    delivered: 'ok',
+    done: 'ok',
+    reviewed: 'ok',
+    verified: 'ok',
+    active: 'info',
+    open: 'info',
+    'in-progress': 'info',
+    running: 'info',
+    blocked: 'warn',
+    draft: 'warn',
+    handoff: 'warn',
+    'needs-change': 'warn',
+    pending: 'warn',
+    stale: 'warn',
+    'update-available': 'warn',
+    waiting: 'warn',
+    error: 'error',
+    failed: 'error',
+    refused: 'error',
+    rejected: 'error',
+  }
+
+  function StatusBadge(data, opts) {
+    var doc = resolveDoc(opts)
+    var status = String(data.status)
+    var key = status.toLowerCase()
+    var tone = data.tone || STATUS_TONES[key] || 'muted'
+    var badge = makeEl(doc, 'span', 'nn-status-badge')
+    badge.setAttribute('data-nn-component', 'status-badge')
+    badge.setAttribute('data-status', key)
+    badge.setAttribute('data-tone', tone)
+    if (data.mark) badge.appendChild(data.mark)
+    else if (tone === 'ok') {
+      var mark = makeEl(doc, 'span', 'nn-status-mark')
+      mark.innerHTML = icon('check', 11)
+      badge.appendChild(mark)
+    }
+    var text = data.label != null ? String(data.label) : status
+    badge.appendChild(doc.createTextNode(text))
+    var title = data.title != null ? data.title : key === 'local' ? COPY.unsentHelp : ''
+    if (title) badge.setAttribute('title', String(title))
+    return badge
+  }
+
+  /** The search box of a list or a menu. `onInput` receives the raw value. */
+  function SearchInput(data, opts) {
+    var input = makeEl(resolveDoc(opts), 'input', 'nn-search-input')
+    input.setAttribute('type', 'search')
+    input.setAttribute('placeholder', data.placeholder || 'Search\u2026')
+    input.setAttribute('aria-label', data.ariaLabel || data.placeholder || 'Search')
+    input.value = data.value || ''
+    if (typeof data.onInput === 'function') {
+      input.addEventListener('input', function () {
+        data.onInput(input.value)
+      })
+    }
+    return input
+  }
+
+  /** What a list says when it has nothing to show. */
+  function EmptyState(data, opts) {
+    var doc = resolveDoc(opts)
+    var box = makeEl(doc, 'div', 'nn-empty-state')
+    box.setAttribute('data-nn-component', 'empty-state')
+    box.appendChild(makeEl(doc, 'p', 'nn-empty-message', data.message))
+    return appendAll(box, data.children)
+  }
+
+  /**
+   * A row that opens one unit: label (text or a Ku), meta and a chevron, after an optional
+   * `level` node. The whole row is the click target; the controls of a Ku inside it keep their own.
+   */
+  function NavRow(data, opts) {
+    var doc = resolveDoc(opts)
+    var row = makeEl(doc, 'div', 'nn-nav-row')
+    row.setAttribute('data-nn-component', 'nav-row')
+    var open = makeEl(doc, 'button', 'nn-nav-row-open')
+    open.setAttribute('type', 'button')
+    var label = data.label
+    open.setAttribute('aria-label', 'Open ' + ((label && label.textContent) || label))
+    row.appendChild(open)
+    appendAll(row, data.level)
+    var text = makeEl(doc, 'span', 'nn-nav-row-label')
+    if (label && label.nodeType) text.appendChild(label)
+    else text.textContent = String(label)
+    row.appendChild(text)
+    if (data.meta) row.appendChild(makeEl(doc, 'span', 'nn-nav-row-meta', data.meta))
+    var chevron = makeEl(doc, 'span', 'nn-nav-row-chevron')
+    chevron.setAttribute('aria-hidden', 'true')
+    chevron.innerHTML = icon('chevron-right', 14)
+    row.appendChild(chevron)
+    row.addEventListener('click', function (ev) {
+      var target = ev.target
+      // A Ku in the label keeps its own controls; its name opens the row like the rest.
+      if (target && target.closest && target.closest('.nn-ku-more,.nn-ku-change-pip,.nn-ku-actions'))
+        return
+      data.onSelect()
+    })
+    return row
+  }
+
+  // The View / Changes / Connections / Edit strip of a unit dialog. `panels` is
+  // [{ id, label, node }]; the returned list shows one at a time.
+  function unitTabs(doc, panels, start, onShow) {
+    function show(id) {
+      panels.forEach(function (p) {
+        p.node.style.display = p.id === id ? 'block' : 'none'
+      })
+      if (onShow) onShow(id)
+    }
+    panels.forEach(function (p) {
+      p.node.setAttribute('data-tab', p.id)
+    })
+    var strip = Tabs(
+      {
+        items: panels.map(function (p) {
+          return { id: p.id, label: p.label, attrs: { 'data-nn-tab': p.id } }
+        }),
+        active: start,
+        ariaLabel: 'Unit sections',
+        onSelect: show,
+      },
+      { doc: doc },
+    )
+    show(start)
+    return strip
   }
 
   function defineCustomElements() {
@@ -9967,10 +9921,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     actions.appendChild(
       actionButton('reveal', 'arrow-up-right', 'Reveal in context', opts.onReveal),
     )
-    if (desc.editability !== 'none') {
-      var editBtn = actionButton('edit', 'pencil', 'Edit unit', opts.onEdit)
-      if (desc.editability === 'structure') editBtn.setAttribute('data-ku-structure', 'true')
-      actions.appendChild(editBtn)
+    // Structure is owned by the bluepriNNt: only content units are edited here.
+    if (desc.editability !== 'none' && desc.editability !== 'structure') {
+      actions.appendChild(actionButton('edit', 'pencil', 'Edit unit', opts.onEdit))
     }
     wrap.appendChild(actions)
 
@@ -10118,57 +10071,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     }
     opts = opts || {}
     var doc = resolveDoc(opts)
-    var dlg = makeEl(doc, 'dialog', 'nn-edit-modal nn-ku-info-panel')
-    dlg.setAttribute('data-nn-component', 'ku-info-panel')
-    if (descriptor.address) dlg.setAttribute('data-nn-address', String(descriptor.address))
-    dlg.setAttribute('role', 'dialog')
-    dlg.setAttribute('aria-modal', 'true')
-
-    function dismiss() {
-      if (typeof dlg.close === 'function') dlg.close()
-      else dlg.removeAttribute('open')
-      if (dlg.parentNode) dlg.parentNode.removeChild(dlg)
-    }
-    function cancel() {
-      dismiss()
-      if (opts && typeof opts.onCancel === 'function') opts.onCancel()
-    }
-
-    var head = makeEl(doc, 'div', 'nn-edit-modal-head')
-    var h = makeEl(doc, 'h2', 'nn-ku-info-title', descriptor.label || descriptor.address)
-    h.id = nextModalId('nn-ku-info-title')
-    h.setAttribute('tabindex', '-1')
-    dlg.setAttribute('aria-labelledby', h.id)
-    head.appendChild(h)
-    var closeBtn = makeEl(doc, 'button', 'nn-edit-modal-close', '\u00D7')
-    closeBtn.setAttribute('type', 'button')
-    closeBtn.setAttribute('aria-label', 'Close')
-    closeBtn.addEventListener('click', cancel)
-    head.appendChild(closeBtn)
-    dlg.appendChild(head)
-
-    // Navigation Tabs (View, Edit, Changes, Connections)
-    var navTabs = makeEl(doc, 'div', 'nn-modal-tabs')
-    var tabBtnView = makeEl(doc, 'button', 'nn-modal-tab-btn active', 'View')
-    tabBtnView.setAttribute('type', 'button')
-    var tabBtnEdit = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Edit')
-    tabBtnEdit.setAttribute('type', 'button')
-    var tabBtnHistory = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Changes')
-    tabBtnHistory.setAttribute('type', 'button')
-    var tabBtnConnections = makeEl(doc, 'button', 'nn-modal-tab-btn', 'Connections')
-    tabBtnConnections.setAttribute('type', 'button')
-    tabBtnView.setAttribute('data-nn-tab', 'view')
-    tabBtnEdit.setAttribute('data-nn-tab', 'edit')
-    tabBtnHistory.setAttribute('data-nn-tab', 'history')
-    tabBtnConnections.setAttribute('data-nn-tab', 'connections')
-    navTabs.appendChild(tabBtnView)
-    navTabs.appendChild(tabBtnEdit)
-    navTabs.appendChild(tabBtnHistory)
-    navTabs.appendChild(tabBtnConnections)
-    dlg.appendChild(navTabs)
-
     // Panel 0: View (Sheet definition & facts)
-    var panelView = makeEl(doc, 'div', 'nn-modal-tab-panel nn-view-modal-body')
+    var panelView = makeEl(doc, 'div', 'nn-dialog-pane nn-view-modal-body')
     panelView.setAttribute('data-tab', 'view')
     panelView.appendChild(
       makeEl(doc, 'p', 'nn-ku-info-sub', descriptor.nature + ', lives in ' + descriptor.home),
@@ -10194,109 +10098,71 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       dl.appendChild(makeEl(doc, 'dd', 'nn-ku-info-def', String(facts[k])))
     })
     panelView.appendChild(dl)
-    dlg.appendChild(panelView)
 
-    // Panel 1: Edit
-    var panelEdit = makeEl(doc, 'div', 'nn-modal-tab-panel nn-edit-modal-body')
-    panelEdit.setAttribute('data-tab', 'edit')
-    panelEdit.style.display = 'none'
-    if (descriptor.editability === 'structure') {
-      var warn = makeEl(doc, 'div', 'nn-edit-warn')
-      warn.innerHTML =
-        '<strong>Structural BluepriNNt Unit:</strong> Changes to this unit affect schema contracts across the domain.'
-      panelEdit.appendChild(warn)
-    } else if (descriptor.editability === 'none') {
-      panelEdit.appendChild(
-        makeEl(doc, 'p', 'nn-edit-note', 'This unit is read-only (evidence source or container).'),
-      )
-    } else {
-      panelEdit.appendChild(
-        makeEl(doc, 'p', 'nn-edit-note', 'Use review mode or edit controls to propose changes.'),
-      )
-    }
-    dlg.appendChild(panelEdit)
-
-    // Panel 2: Changes
-    var panelHistory = makeEl(doc, 'div', 'nn-modal-tab-panel nn-history-modal-body')
-    panelHistory.setAttribute('data-tab', 'history')
-    panelHistory.style.display = 'none'
-    panelHistory.appendChild(
-      makeEl(doc, 'div', 'nn-history-empty', 'No recorded changes targeting this unit.'),
-    )
-    dlg.appendChild(panelHistory)
-
-    // Panel 3: Connections
-    var panelConnections = makeEl(doc, 'div', 'nn-modal-tab-panel nn-connections-modal-body')
-    panelConnections.setAttribute('data-tab', 'connections')
-    panelConnections.style.display = 'none'
-    panelConnections.appendChild(
-      makeEl(
-        doc,
-        'p',
-        'nn-ku-info-sub',
-        'Connections and usages for ' + (descriptor.label || descriptor.address),
-      ),
-    )
-    dlg.appendChild(panelConnections)
-
-    // Tab switcher events
-    var tabButtons = {
-      view: tabBtnView,
-      edit: tabBtnEdit,
-      history: tabBtnHistory,
-      connections: tabBtnConnections,
-    }
-    var tabPanels = {
-      view: panelView,
-      edit: panelEdit,
-      history: panelHistory,
-      connections: panelConnections,
-    }
-    function showTab(name) {
-      Object.keys(tabButtons).forEach(function (k) {
-        tabButtons[k].className = 'nn-modal-tab-btn' + (k === name ? ' active' : '')
-        tabButtons[k].setAttribute('aria-selected', k === name ? 'true' : 'false')
-        tabPanels[k].style.display = k === name ? 'block' : 'none'
+    // opts.changes: the changesets recorded against this unit (absent when the unit kind
+    // has no ledger address). opts.connections: { incoming, outgoing } relations.
+    var panels = [{ id: 'view', label: 'View', node: panelView }]
+    if (Array.isArray(opts.changes)) {
+      var panelHistory = makeEl(doc, 'div', 'nn-dialog-pane nn-history-modal-body')
+      var recorded = opts.changes.some(function (cs) {
+        return cs && Array.isArray(cs.changes) && cs.changes.length
       })
+      panelHistory.appendChild(
+        recorded
+          ? ChangeHistory(
+              { changes: opts.changes },
+              { doc: doc, userOf: opts.userOf, renderAvatar: opts.renderAvatar },
+            )
+          : makeEl(
+              doc,
+              'div',
+              'nn-history-empty',
+              opts.historyOmitted
+                ? 'The change history of this domaiNN is too large to be embedded in the console.'
+                : 'No recorded changes target this unit.',
+            ),
+      )
+      panels.push({ id: 'history', label: 'Changes', node: panelHistory })
     }
-    showTab('view')
-    tabBtnView.addEventListener('click', function () {
-      showTab('view')
+    var connections = opts.connections
+    if (connections && (connections.incoming.length || connections.outgoing.length)) {
+      var panelConnections = makeEl(doc, 'div', 'nn-dialog-pane nn-connections-modal-body')
+      panelConnections.appendChild(SankeyFlow(connections, { doc: doc }))
+      panels.push({ id: 'connections', label: 'Connections', node: panelConnections })
+    }
+    var content = panels.map(function (p) {
+      return p.node
     })
-    tabBtnEdit.addEventListener('click', function () {
-      showTab('edit')
-    })
-    tabBtnHistory.addEventListener('click', function () {
-      showTab('history')
-    })
-    tabBtnConnections.addEventListener('click', function () {
-      showTab('connections')
-    })
+    if (panels.length > 1) content.unshift(unitTabs(doc, panels, 'view'))
 
-    // The same action bar as the other two dialogs. `nn-edit-modal-foot` had no rule at
-    // all, so this footer rendered unstyled.
-    var foot = makeEl(doc, 'div', 'nn-edit-modal-actions')
+    var buttons = []
     if (typeof opts.onReveal === 'function') {
       var revBtn = makeEl(doc, 'button', 'nn-btn nn-btn-ghost', 'Reveal in context')
       revBtn.setAttribute('type', 'button')
       revBtn.addEventListener('click', function () {
-        dismiss()
+        dlg.dismiss()
         opts.onReveal(descriptor)
       })
-      foot.appendChild(revBtn)
+      buttons.push(revBtn)
     }
     var okBtn = makeEl(doc, 'button', 'nn-btn nn-btn-primary', 'Close')
     okBtn.setAttribute('type', 'button')
-    okBtn.addEventListener('click', cancel)
-    foot.appendChild(okBtn)
-    dlg.appendChild(foot)
+    buttons.push(okBtn)
 
-    dlg.addEventListener('click', function (ev) {
-      if (ev.target === dlg) cancel()
-    })
-    dlg.addEventListener('close', function () {
-      if (dlg.parentNode) dlg.parentNode.removeChild(dlg)
-    })
+    var dlg = Dialog(
+      {
+        title: descriptor.label || descriptor.address,
+        className: 'nn-edit-modal nn-ku-info-panel',
+        body: content,
+        footer: buttons,
+        onClose: opts.onCancel,
+      },
+      { doc: doc },
+    )
+    dlg.setAttribute('data-nn-component', 'ku-info-panel')
+    if (descriptor.address) dlg.setAttribute('data-nn-address', String(descriptor.address))
+    dlg.querySelector('.nn-dialog-title').classList.add('nn-ku-info-title')
+    okBtn.addEventListener('click', dlg.cancel)
 
     return dlg
   }
@@ -10319,11 +10185,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     setModelOwnership: setModelOwnership,
     Ku: Ku,
     ConceptBadge: ConceptBadge,
-    conceptBadge: ConceptBadge,
-    CONCEPT_BADGE_SPECS: CONCEPT_BADGE_SPECS,
     KuInfoPanel: KuInfoPanel,
     resolveConceptIconName: resolveConceptIconName,
-    ORIGIN_VARIANTS: ['error', 'agent', 'human', 'reviewer', 'document'],
     TagRow: TagRow,
     RelList: RelList,
     EditAnchor: EditAnchor,
@@ -10337,6 +10200,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     safeHref: safeHref,
     ElementCard: ElementCard,
     ElementMini: ElementMini,
+    elementCardData: elementCardData,
+    elementLookup: elementLookup,
     ElementPreview: ElementPreview,
     CITATION_ORIGIN_LABELS: CITATION_ORIGIN_LABELS,
     DraftList: DraftList,
@@ -10353,8 +10218,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     Toast: Toast,
     TopBarActions: TopBarActions,
     ChipEditor: ChipEditor,
-    STATUS_LABELS: STATUS_LABELS,
-    statusLabel: statusLabel,
     EditModal: EditModal,
     NewElementModal: NewElementModal,
     SankeyFlow: SankeyFlow,
@@ -10369,12 +10232,19 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     referenceError: referenceError,
     relativeAddress: relativeAddress,
     FieldMarkdownWidget: FieldMarkdownWidget,
+    Tabs: Tabs,
     KpiGrid: KpiGrid,
+    StackedBar: StackedBar,
+    Dialog: Dialog,
+    SearchInput: SearchInput,
+    EmptyState: EmptyState,
+    NavRow: NavRow,
+    el: el,
+    makeEl: makeEl,
+    escapeHtml: escapeHtml,
+    copyText: copyText,
     Breadcrumb: Breadcrumb,
     DataTable: DataTable,
-    MatrixGrid: MatrixGrid,
-    Timeline: Timeline,
-    FilterSelect: FilterSelect,
     defineCustomElements: defineCustomElements,
   }
 })
@@ -11060,12 +10930,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
   // ---- Review controller (Slice 2) ----
 
-  function makeEl(doc, tag, cls, text) {
-    var node = doc.createElement(tag)
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var makeEl = UI.makeEl
 
   /** The elements of a payload by id, by slug and by the bare id after `<model>@`. */
   function indexElementsById(elements) {
@@ -11570,7 +11435,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           history: target.history,
           historyOmitted: !!(meta && meta.changesOmitted),
           isComment: !!target.isComment,
-          structure: !!target.structure,
           reviewer: typeof options.getReviewer === 'function' ? String(options.getReviewer() || '') : '',
           warning: (function () {
             var hasHash = !!(targetEl && typeof targetEl.hash === 'string' && BASE_HASH_PATTERN.test(targetEl.hash))
@@ -11633,13 +11497,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         modal.classList.add('nn-modal-nested')
         modal.setAttribute('data-nested-modal', 'true')
       }
-      doc.body.appendChild(modal)
       openPopover = modal
-      if (typeof modal.showModal === 'function') {
-        modal.showModal()
-      } else {
-        modal.setAttribute('open', 'open')
-      }
+      modal.present()
     }
 
     // Entry point for registered views: opens the one shared edit modal. With
@@ -11694,7 +11553,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         // comment-only. A field comment keeps the Propose/Comment toggle.
         if (!target.fieldName) target = Object.assign({}, target, { commentOnly: true })
       }
-      if (anchorData.structure) target = Object.assign({}, target, { structure: true })
       openModalFor(anchorData, target)
       return true
     }
@@ -11966,10 +11824,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           },
         },
       )
-      doc.body.appendChild(modal)
       openPopover = modal
-      if (typeof modal.showModal === 'function') modal.showModal()
-      else modal.setAttribute('open', 'open')
+      modal.present()
       return true
     }
 
@@ -12236,7 +12092,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           var badge = UI.StatusBadge({
             status: 'local',
             count: count,
-            label: typeof UI.statusLabel === 'function' ? UI.statusLabel('local') : 'Unsent',
+            label: UI.COPY.unsent,
             title: count + ' unsent',
           })
           badge.classList.add('nn-change-state')
@@ -12247,34 +12103,15 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
 
     function decorateRailProgress() {
       if (!doc.querySelectorAll || !store) return
-      // The rail readout is the change, not a review mark: pending drafts per concept
-      // WITHIN the model the row belongs to. A row nested in a model's <details> must
-      // report that model's elements, never the domaiNN-wide total.
+      // The readout is the change, not a review mark: pending drafts per concept.
       // ponytail: a draft addressed only by concept (no element binding) still counts
-      // in every model declaring that concept; scope by element_id when that shows.
+      // for that concept; scope by element_id when that shows.
       var drafts = store.drafts()
-      var global = progressByConcept(elements, drafts)
-      var byModel = {}
+      var byConcept = progressByConcept(elements, drafts)
       Array.prototype.forEach.call(
-        doc.querySelectorAll('[data-scope-facet="concept"] .nn-facet-item[data-concept], [data-key]'),
+        doc.querySelectorAll('[data-scope-facet="concept"] .nn-facet-item[data-concept]'),
         function (btn) {
-          var key = btn.getAttribute('data-concept') || btn.getAttribute('data-key')
-          if (!key || key === '__all') return
-          var entry = global[key]
-          var owner = btn.closest ? btn.closest('details') : null
-          var summary = owner ? owner.querySelector('summary[data-model]') : null
-          var mid = summary ? summary.getAttribute('data-model') : null
-          if (mid) {
-            if (!Object.prototype.hasOwnProperty.call(byModel, mid)) {
-              byModel[mid] = progressByConcept(
-                (Array.isArray(elements) ? elements : []).filter(function (el) {
-                  return el && String(el.modelId || el.modelFile || '') === mid
-                }),
-                drafts,
-              )
-            }
-            entry = byModel[mid][key]
-          }
+          var entry = byConcept[btn.getAttribute('data-concept')]
           if (!entry) return
           var existing = btn.querySelector('[data-nn-component="rail-progress"]')
           if (existing) existing.parentNode.removeChild(existing)
@@ -12292,21 +12129,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       )
     }
 
-    // The changeset bar is STATE-driven: it appears when there is at least one draft
-    // and hides when there is none. There is no mode to enter or leave.
-    function syncChangesetBar() {
-      var dock = doc.getElementById('nn-review-dock')
-      if (!dock) return
-      var count = store && typeof store.drafts === 'function' ? store.drafts().length : 0
-      if (count > 0) {
-        dock.style.removeProperty('display')
-        dock.setAttribute('data-visible', 'true')
-      } else {
-        dock.style.setProperty('display', 'none', 'important')
-        dock.removeAttribute('data-visible')
-      }
-    }
-
     function applyDecorations() {
       // State decoration is capability-free: the change-state badge and the change
       // pips reflect state, not proposals, and are always shown (there is no mode).
@@ -12314,7 +12136,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       // something pending, because it reports a change and not a total.
       decorateChangeState()
       decorateChangePips()
-      syncChangesetBar()
       if (!enabled) return
       decorateRailProgress()
       // (C): the edit ANCHORS need a PROPOSABLE domain (modelId + every element has a
@@ -12375,7 +12196,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         buildNewElementButton()
         if (doc.addEventListener) doc.addEventListener('keydown', onKeydown)
       }
-      decorateCounter()
       // State decoration has always been unconditional; the CAPABILITY gate
       // applies to the edit anchors (where a proposal starts).
       decorateChangeState()
@@ -12393,17 +12213,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (html()) html().setAttribute('data-nn-review', 'on')
       if (doc.addEventListener) doc.addEventListener('keydown', onKeydown)
       applyDecorations()
-      var dock = doc.getElementById('nn-review-dock')
-      if (dock) {
-        dock.style.removeProperty('display')
-        dock.setAttribute('data-visible', 'true')
-        dock.classList.add('active', 'nn-dock-blinking')
-        if (dock._blinkTimer) clearTimeout(dock._blinkTimer)
-        dock._blinkTimer = setTimeout(function () {
-          dock.classList.remove('nn-dock-blinking')
-          dock._blinkTimer = null
-        }, 5000)
-      }
     }
 
     function disable() {
@@ -12413,17 +12222,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (doc.removeEventListener) doc.removeEventListener('keydown', onKeydown)
       if (html()) {
         html().removeAttribute('data-nn-review')
-        html().removeAttribute('data-nn-structure')
-      }
-      var dock = doc.getElementById('nn-review-dock')
-      if (dock) {
-        dock.style.setProperty('display', 'none', 'important')
-        dock.removeAttribute('data-visible')
-        dock.classList.remove('active', 'nn-dock-blinking')
-        if (dock._blinkTimer) {
-          clearTimeout(dock._blinkTimer)
-          dock._blinkTimer = null
-        }
       }
       Array.prototype.forEach.call(doc.querySelectorAll('[data-nn-review-ctl]'), function (n) {
         if (n.parentNode) n.parentNode.removeChild(n)
@@ -12439,15 +12237,6 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     function destroy() {
       disable()
       if (doc.removeEventListener) doc.removeEventListener('nn:rendered', onRendered)
-    }
-
-    // A11y: the draft counter is a polite live region (C13).
-    function decorateCounter() {
-      var counter = doc.querySelector('[data-nn="draft-count"]')
-      if (counter) {
-        counter.setAttribute('role', 'status')
-        counter.setAttribute('aria-live', 'polite')
-      }
     }
 
     function anchorFromDescriptor(descriptor) {
@@ -12482,11 +12271,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       }
       if (action !== 'edit') return false
       if (!enabled) return false
-      if (descriptor.editability === 'structure') {
-        if (!html() || html().getAttribute('data-nn-structure') !== 'on') return false
-        return openEdit(Object.assign({}, anchorData, { comment: true, structure: true }))
-      }
-      if (descriptor.editability === 'none') return false
+      if (descriptor.editability === 'none' || descriptor.editability === 'structure') return false
       return openEdit(anchorData)
     }
 
@@ -12503,7 +12288,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     // With the model viewer retired (SCS) no second render follows boot, so the
     // initial paint must be decorated completely (badges, info actions, pips),
     // not just badges + counter.
-    onRendered({ detail: { root: doc.getElementById('nn-content') || doc } })
+    onRendered({ detail: { root: doc } })
 
     return {
       enable: enable,
@@ -12562,22 +12347,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     return (n < 10 ? '0' : '') + n
   }
 
-  function escapeHtml(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-  }
-
-  function el(tag, cls, text) {
-    var node = typeof document !== 'undefined' ? document.createElement(tag) : null
-    if (!node) return null
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var escapeHtml = UI.escapeHtml
+  var el = UI.el
 
   function domainModelVersion(meta) {
     var models = Array.isArray(meta && meta.models) ? meta.models : []
@@ -13064,9 +12835,27 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     })
   }
 
-  function drawEdgeLabel(doc, parent, edge, a, b) {
-    var mx = (a.x + b.x) / 2
-    var my = (a.y + b.y) / 2
+  /** The point a share `t` of the way along a polyline. */
+  function pointAlong(points, t) {
+    var lengths = []
+    var total = 0
+    for (var i = 1; i < points.length; i++) {
+      var dx = points[i].x - points[i - 1].x
+      var dy = points[i].y - points[i - 1].y
+      lengths.push(Math.sqrt(dx * dx + dy * dy))
+      total += lengths[i - 1]
+    }
+    var left = total * t
+    var k = 0
+    while (k < lengths.length - 1 && left > lengths[k]) left -= lengths[k++]
+    var share = lengths[k] ? left / lengths[k] : 0
+    return {
+      x: points[k].x + (points[k + 1].x - points[k].x) * share,
+      y: points[k].y + (points[k + 1].y - points[k].y) * share,
+    }
+  }
+
+  function drawEdgeLabel(doc, parent, edge, mx, my) {
     var g = svgEl(doc, 'g', { class: 'nn-graph-edge-label' })
     var len = edge.label.length * 6 + 12
     g.appendChild(
@@ -13149,8 +12938,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
    *           label?   (a circle's caption), tooltip?, ring?, className?, attrs? }
    *     Under layout 'circular' the `center` node sits in the middle and the rest around it.
    *   edge: { source, target, from?: [x, y], to?: [x, y], color?, width?, dash?, opacity?,
-   *           curveness?, label?, labelColor?, labelBackground? }
-   *     Drawn between the node centres unless `from` and `to` are given.
+   *           via?: [x, y][], curveness?, label?, labelColor?, labelBackground?,
+   *           tooltip?, hideWhenCrowded? }
+   *     Drawn between the node centres unless `from` and `to` are given; `via` makes it a
+   *     polyline through those points. A label with no free spot is dropped when
+   *     `hideWhenCrowded` is set, leaving the edge's tooltip.
    *   mark: { kind: 'ring' | 'badge', x, y, width?, height?, color?, strokeWidth?, text? }
    * opts.onPick(node) is called with the spec node that was clicked.
    */
@@ -13181,16 +12973,36 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     svg.style.height = '100%'
     svg.style.overflow = 'visible'
     var edgesG = svgEl(doc, 'g', { class: 'nn-graph-links' })
+    // Labels sit above the nodes, and the labels of edges between the same two nodes
+    // stack instead of covering each other.
+    var labelsG = svgEl(doc, 'g', { class: 'nn-graph-edge-labels' })
+    var labelled = {}
+    var labels = []
+    var halfHeight = {}
+    nodes.forEach(function (n) {
+      halfHeight[n.id] = n.height ? n.height / 2 : 20
+    })
     ;(Array.isArray(s.edges) ? s.edges : []).forEach(function (edge) {
       var a = pos[edge.source]
       var b = pos[edge.target]
       if (!a || !b) return
       var from = edge.from ? { x: edge.from[0], y: edge.from[1] } : a
       var to = edge.to ? { x: edge.to[0], y: edge.to[1] } : b
-      var d = 'M ' + from.x + ' ' + from.y + ' L ' + to.x + ' ' + to.y
+      var points = [from]
+        .concat(
+          (edge.via || []).map(function (p) {
+            return { x: p[0], y: p[1] }
+          }),
+        )
+        .concat([to])
+      var d = points
+        .map(function (p, i) {
+          return (i ? 'L ' : 'M ') + p.x + ' ' + p.y
+        })
+        .join(' ')
       // The arrowhead points along the last stretch of the line: from the curve's control
-      // point, or from the start of a straight one.
-      var back = from
+      // point, or from the last point before the end.
+      var back = points[points.length - 2]
       if (edge.curveness) {
         back = {
           x: (from.x + to.x) / 2 - (to.y - from.y) * edge.curveness,
@@ -13198,8 +13010,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         }
         d = 'M ' + from.x + ' ' + from.y + ' Q ' + back.x + ' ' + back.y + ' ' + to.x + ' ' + to.y
       }
-      edgesG.appendChild(
-        svgEl(doc, 'path', {
+      var path = svgEl(doc, 'path', {
           class: 'nn-graph-edge',
           'data-source': edge.source,
           'data-target': edge.target,
@@ -13209,10 +13020,58 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           'stroke-width': edge.width || 1.5,
           'stroke-dasharray': dashOf(edge.dash),
           opacity: edge.opacity !== undefined && edge.opacity !== 1 ? edge.opacity : undefined,
-        }),
-      )
+        })
+      if (edge.tooltip) {
+        var edgeTip = svgEl(doc, 'title')
+        edgeTip.textContent = edge.tooltip
+        path.appendChild(edgeTip)
+      }
+      edgesG.appendChild(path)
       edgesG.appendChild(arrowHead(doc, back, to, edge))
-      if (edge.label) drawEdgeLabel(doc, edgesG, edge, a, b)
+      if (edge.label) {
+        var pair = [edge.source, edge.target].sort().join('\u0000')
+        labelled[pair] = labelled[pair] || []
+        var line = edge.via ? points : [a, b]
+        var item = { edge: edge, line: line, pair: pair, index: labelled[pair].length }
+        labelled[pair].push(item)
+        labels.push(item)
+      }
+    })
+    // A label never covers a box or another label: it slides along its line, and out of
+    // the way of the lines' midpoint, to the first free spot.
+    var placed = []
+    var covers = function (box, x, y, halfWidth) {
+      return Math.abs(x - box.x) < box.width / 2 + halfWidth && Math.abs(y - box.y) < box.height / 2 + 8
+    }
+    var taken = function (x, y, halfWidth) {
+      return (
+        nodes.some(function (n) {
+          var p = pos[n.id]
+          return p && n.width && covers({ x: p.x, y: p.y, width: n.width, height: n.height }, x, y, halfWidth)
+        }) ||
+        placed.some(function (box) {
+          return covers(box, x, y, halfWidth)
+        })
+      )
+    }
+    labels.forEach(function (item) {
+      var halfWidth = (item.edge.label.length * 6 + 12) / 2
+      var stack = (item.index - (labelled[item.pair].length - 1) / 2) * 18
+      // A node pointing at itself: the label goes above it, not across its content.
+      if (item.edge.source === item.edge.target) stack -= halfHeight[item.edge.source] + 9
+      var at = function (t) {
+        var p = pointAlong(item.line, t)
+        return { x: p.x, y: p.y + stack }
+      }
+      var spot = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(at).filter(function (p) {
+        return !taken(p.x, p.y, halfWidth)
+      })[0]
+      if (!spot) {
+        if (item.edge.hideWhenCrowded) return
+        spot = at(0.5)
+      }
+      placed.push({ x: spot.x, y: spot.y, width: halfWidth * 2, height: 16 })
+      drawEdgeLabel(doc, labelsG, item.edge, spot.x, spot.y)
     })
     svg.appendChild(edgesG)
 
@@ -13241,6 +13100,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       nodesG.appendChild(g)
     })
     svg.appendChild(nodesG)
+    svg.appendChild(labelsG)
     ;(Array.isArray(s.marks) ? s.marks : []).forEach(function (mark) {
       drawMark(doc, svg, mark)
     })
@@ -17135,6 +16995,28 @@ if (typeof window !== 'undefined') {
     return null
   }
 
+  function plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many || one + 's')
+  }
+
+  // A model id as any record spells it: a ledger may name a document by its path.
+  function modelKey(id) {
+    return String(id || '')
+      .replace(/\\/g, '/')
+      .replace(/^(?:\.\/)?kNNowledge\//, '')
+      .replace(/(?:_NN)?\.md$/, '')
+  }
+
+  // How many elements each concept has, anywhere in the payload: the one count behind
+  // "this concept has no elements" and the schema's box headers.
+  function conceptElementCounts(elements) {
+    var counts = {}
+    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
+    })
+    return counts
+  }
+
   function canonicalElementAddress(element, fallbackModelId) {
     if (!element) return ''
     if (element.canonicalUnit) return String(element.canonicalUnit)
@@ -18052,32 +17934,45 @@ if (typeof window !== 'undefined') {
       return Promise.resolve(null)
     }
     return new Promise(function (resolve) {
-      var dialog = doc.createElement('dialog')
-      dialog.className = 'nn-export-modal'
-      dialog.setAttribute('data-nn', 'reviewer-prompt')
-      dialog.setAttribute('aria-label', 'Who is sending this?')
-      dialog.innerHTML =
-        '<header class="nn-export-head"><h2>Who is sending this?</h2></header>' +
-        '<div class="nn-export-body">' +
+      var form = doc.createElement('div')
+      form.className = 'nn-dialog-pane nn-export-body'
+      form.innerHTML =
         '<p>Your name goes into the file so the agent knows who answered. This browser keeps it, so you are asked only once.</p>' +
         '<label class="nn-edit-field-label">Your name ' +
         '<input class="nn-edit-input" data-nn="reviewer-name" type="text" autocomplete="name" />' +
         '</label>' +
-        '<p class="nn-edit-error" data-nn="reviewer-error" role="alert" hidden></p>' +
-        '</div>' +
-        '<footer class="nn-export-actions">' +
-        '<span class="nn-export-spacer"></span>' +
-        '<button class="nn-export-btn" data-nn="reviewer-cancel" type="button">Cancel</button>' +
-        '<button class="nn-export-btn nn-export-primary" data-nn="reviewer-confirm" type="button">Send</button>' +
-        '</footer>'
+        '<p class="nn-edit-error" data-nn="reviewer-error" role="alert" hidden></p>'
+      var no = doc.createElement('button')
+      no.className = 'nn-export-btn'
+      no.type = 'button'
+      no.setAttribute('data-nn', 'reviewer-cancel')
+      no.textContent = 'Cancel'
+      var yes = doc.createElement('button')
+      yes.className = 'nn-export-btn nn-export-primary'
+      yes.type = 'button'
+      yes.setAttribute('data-nn', 'reviewer-confirm')
+      yes.textContent = 'Send'
+      var dialog = UI.Dialog(
+        {
+          title: 'Who is sending this?',
+          body: [form],
+          footer: [no, yes],
+          sticky: true,
+          // Escape and the close button cancel the send.
+          onClose: function () {
+            finish(null)
+          },
+        },
+        { doc: doc },
+      )
+      dialog.setAttribute('data-nn', 'reviewer-prompt')
       var input = offerUsers(dialog.querySelector('[data-nn="reviewer-name"]'))
       var error = dialog.querySelector('[data-nn="reviewer-error"]')
       var settled = false
       function finish(result) {
         if (settled) return
         settled = true
-        if (typeof dialog.close === 'function' && dialog.open) dialog.close()
-        if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+        dialog.dismiss()
         resolve(result)
       }
       function confirm() {
@@ -18094,17 +17989,10 @@ if (typeof window !== 'undefined') {
       dialog.querySelector('[data-nn="reviewer-cancel"]').addEventListener('click', function () {
         finish(null)
       })
-      // Escape closes a modal dialog: that is a cancel, not a send.
-      dialog.addEventListener('cancel', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault()
-        finish(null)
-      })
       input.addEventListener('keydown', function (ev) {
         if (ev && ev.key === 'Enter') confirm()
       })
-      ;(doc.body || doc.documentElement).appendChild(dialog)
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'true')
+      dialog.present()
       if (typeof input.focus === 'function') input.focus()
     })
   }
@@ -19319,50 +19207,6 @@ if (typeof window !== 'undefined') {
     return axes
   }
 
-  // The parent tree of a model's elements, children in document order. Procedure steps are
-  // never walked here: their graph and run state come from nn-core `procedureGraph` /
-  // `foldRun`, computed at export time (`model.procedureGraphs`, render-procedure-stepper.js).
-  function buildTree(elements) {
-    var nodes = {}
-    var roots = []
-    var rawList = Array.isArray(elements) ? elements : []
-    rawList.forEach(function (el, idx) {
-      if (!el || !el.id) return
-      nodes[el.id] = {
-        el: el,
-        docOrder: idx,
-        fields: isObject(el.fields) ? el.fields : {},
-        relations: Array.isArray(el.relations) ? el.relations : [],
-        children: [],
-        parentId: null,
-      }
-    })
-    Object.keys(nodes).forEach(function (id) {
-      var node = nodes[id]
-      var parentId = resolveParentId(node, nodes)
-      node.parentId = parentId
-      if (parentId && nodes[parentId]) nodes[parentId].children.push(node)
-    })
-    Object.keys(nodes).forEach(function (id) {
-      var node = nodes[id]
-      if (!node.parentId || !nodes[node.parentId]) roots.push(node)
-    })
-    roots.sort(function (a, b) {
-      return a.docOrder - b.docOrder
-    })
-    roots.forEach(function (root) {
-      root.children.sort(function (a, b) {
-        return a.docOrder - b.docOrder
-      })
-    })
-    return { nodes: nodes, roots: roots }
-  }
-
-  function chainOf(root) {
-    if (!root) return []
-    return [root].concat(root.children || [])
-  }
-
   // ---- Charts (shared console capability) ----
   // The runtime renders charts from pure-data series only: `compileChartSeries`
   // maps nn-model.series{chartId:number[]} into chart-ready xs/ys arrays and
@@ -19382,14 +19226,15 @@ if (typeof window !== 'undefined') {
   /* Browser console: banner, search, cards, matrices, drafts, export modal.
      Runs only where document/localStorage exist; pure helpers above stay DOM-free. */
 
-  // Escape untrusted text before it is concatenated into an innerHTML string.
-  function escapeHtml(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
+  var escapeHtml = UI.escapeHtml
+
+  /** Shows a console dialog under a fixed id, replacing the one already there. */
+  function openDialog(doc, id, data) {
+    var previous = doc.getElementById(id)
+    if (previous && previous.parentNode) previous.parentNode.removeChild(previous)
+    var dialog = UI.Dialog(data, { doc: doc })
+    dialog.id = id
+    return dialog.present()
   }
 
   // Transient message for feedback and notifications.
@@ -19398,33 +19243,19 @@ if (typeof window !== 'undefined') {
     if (!doc || !doc.body || typeof doc.createElement !== 'function') return null
     var old = doc.querySelector('[data-nn="toast"]')
     if (old && old.parentNode) old.parentNode.removeChild(old)
-    var toast = doc.createElement('div')
+    var toast = UI.Toast(
+      {
+        body: String(message),
+        tone: tone,
+        action:
+          action && typeof action.onClick === 'function'
+            ? { label: action.label, onClick: action.onClick }
+            : null,
+      },
+      { doc: doc },
+    )
     toast.setAttribute('data-nn', 'toast')
-    toast.setAttribute('role', tone === 'error' ? 'alert' : 'status')
-    toast.className = 'nn-toast'
-    var bg = tone === 'error' ? '#7f1d1d' : '#171717'
-    toast.style.cssText =
-      'position:fixed;right:16px;bottom:16px;z-index:10000;max-width:380px;padding:10px 16px;' +
-      'border-radius:6px;background:' +
-      bg +
-      ';color:#ffffff;font-size:13px;font-weight:500;' +
-      'box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;align-items:center;gap:8px;' +
-      'font-family:var(--nn-font, sans-serif);line-height:1.4;'
-    var msgSpan = doc.createElement('span')
-    msgSpan.textContent = String(message)
-    toast.appendChild(msgSpan)
-    if (action && typeof action.onClick === 'function') {
-      var btn = doc.createElement('button')
-      btn.type = 'button'
-      btn.className = 'nn-toast-action'
-      btn.textContent = String(action.label || 'Undo')
-      btn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation()
-        if (toast.parentNode) toast.parentNode.removeChild(toast)
-        action.onClick()
-      })
-      toast.appendChild(btn)
-    }
+    toast.classList.add('nn-toast')
     doc.body.appendChild(toast)
     setTimeout(function () {
       if (toast.parentNode) toast.parentNode.removeChild(toast)
@@ -19440,13 +19271,7 @@ if (typeof window !== 'undefined') {
     )
   }
 
-  function el(tag, cls, text) {
-    var node = typeof document !== 'undefined' ? document.createElement(tag) : null
-    if (!node) return null
-    if (cls) node.className = cls
-    if (text != null) node.textContent = String(text)
-    return node
-  }
+  var el = UI.el
 
   // Only http(s) and relative source URLs become links; any other scheme
   // (javascript:, data:, ...) is rejected. Returns '' when unsafe. Delegates to
@@ -19472,10 +19297,9 @@ if (typeof window !== 'undefined') {
   }
 
   // The console header (`.nn-navbar`) carries the model identity: the title in
-  // `#nn-domain-title` (the single model's title when scoped, else `meta.title`),
-  // an optional `.nn-scope-label`, and an extra meta line in `#nn-navbar-extra`
-  // (Template, Version, Generated). Every value is rendered as text, so a hostile
-  // title stays inert; a field absent from `meta` is omitted, never a placeholder.
+  // `#nn-domain-title` (the single model's title when scoped, else `meta.title`), an
+  // optional `.nn-scope-label`, the copy badge and the About button. Every value is
+  // rendered as text, so a hostile title stays inert.
   function renderNavbarIdentity(doc, meta) {
     meta = meta || {}
     var models = Array.isArray(meta.models) ? meta.models : []
@@ -19518,105 +19342,32 @@ if (typeof window !== 'undefined') {
     var origin = originOfDocument(doc)
     renderCopyWarning(doc, origin)
     var host = doc.getElementById('nn-navbar-extra')
-    if (host) {
-      var first = models[0] || null
-      var parts = []
-      var template = (first && first.blueprint) || meta.template
-      var version = first && first.version
-      if (template) parts.push('Template ' + String(template))
-      if (version) parts.push('Version ' + String(version))
-      if (meta.generated) {
-        var stamp = String(meta.generated)
-          .replace('T', ' ')
-          .replace(/\..*/, '')
-          .replace(/Z$/, '')
-          .trim()
-        parts.push('Generated ' + stamp + ' UTC')
-      }
-      host.textContent = ''
-      if (origin) {
-        var badge = doc.createElement('span')
-        badge.className = 'nn-copy-badge'
-        badge.setAttribute('title', 'Exported from ' + origin.root)
-        badge.textContent = copyBadgeText(origin)
-        host.appendChild(badge)
-      }
-      if (parts.length || origin) {
-        var infoBtn = doc.createElement('button')
-        // The same button as Save Snapshot and Copy AI Prompt, icon only, so the
-        // header reads as one family instead of a stray glyph beside the title.
-        infoBtn.className = 'nn-navbar-action-btn nn-navbar-info-btn'
-        infoBtn.type = 'button'
-        infoBtn.setAttribute('aria-label', 'Domain info')
-        infoBtn.setAttribute('title', 'About this domain: template, version and export copy')
-        infoBtn.innerHTML = '<span class="nn-btn-icon">' + UI.icon('info', 15) + '</span>'
-
-        var popover = doc.createElement('div')
-        popover.className = 'nn-navbar-info-popover'
-        popover.style.display = 'none'
-
-        var popoverLines = []
-        if (template)
-          popoverLines.push('<div><strong>Template:</strong> ' + String(template) + '</div>')
-        if (version)
-          popoverLines.push('<div><strong>Version:</strong> ' + String(version) + '</div>')
-        if (meta.generated) {
-          var stamp = String(meta.generated)
-            .replace('T', ' ')
-            .replace(/\..*/, '')
-            .replace(/Z$/, '')
-            .trim()
-          popoverLines.push('<div><strong>Generated:</strong> ' + stamp + ' UTC</div>')
-        }
-        if (origin) {
-          popoverLines.push('<div><strong>Copy root:</strong> ' + escapeHtml(origin.root) + '</div>')
-          if (origin.worktree)
-            popoverLines.push('<div><strong>Worktree:</strong> ' + escapeHtml(origin.worktree) + '</div>')
-          if (origin.branch)
-            popoverLines.push('<div><strong>Branch:</strong> ' + escapeHtml(origin.branch) + '</div>')
-          if (origin.head)
-            popoverLines.push('<div><strong>HEAD:</strong> ' + escapeHtml(origin.head) + '</div>')
-          if (typeof origin.dirty === 'number')
-            popoverLines.push(
-              '<div><strong>Uncommitted:</strong> ' + escapeHtml(origin.dirty) + '</div>',
-            )
-        }
-        popover.innerHTML = popoverLines.join('')
-
-        infoBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation()
-          popover.style.display = popover.style.display === 'none' ? 'block' : 'none'
-        })
-
-        doc.addEventListener('click', function (ev) {
-          if (!popover.contains(ev.target) && ev.target !== infoBtn) {
-            popover.style.display = 'none'
-          }
-        })
-
-        var brand = doc.querySelector('.nn-brand')
-        if (brand && !brand.querySelector('.nn-navbar-info-btn')) {
-          brand.style.position = 'relative'
-          brand.appendChild(infoBtn)
-          brand.appendChild(popover)
-        }
-      }
-      if (meta.sourceUrl) {
-        var href = safeSourceHref(meta.sourceUrl)
-        if (href) {
-          var link = doc.createElement('a')
-          link.className = 'nn-source-link'
-          link.setAttribute('href', href)
-          link.setAttribute('target', '_blank')
-          link.setAttribute('rel', 'noopener')
-          link.textContent = 'source'
-          host.appendChild(link)
-        } else {
-          // Unsafe or absent scheme: shown as plain text, never a link.
-          host.appendChild(doc.createTextNode(String(meta.sourceUrl).trim()))
-        }
-      }
+    if (!host) return
+    host.textContent = ''
+    if (origin) {
+      var badge = doc.createElement('span')
+      badge.className = 'nn-copy-badge'
+      badge.setAttribute('title', 'Exported from ' + origin.root)
+      badge.textContent = copyBadgeText(origin)
+      host.appendChild(badge)
     }
+    var brand = doc.querySelector('.nn-brand')
+    if (!brand) return
+    var old = brand.querySelector('.nn-navbar-info-btn')
+    if (old) old.remove()
+    var infoBtn = doc.createElement('button')
+    infoBtn.className = 'nn-navbar-action-btn nn-navbar-info-btn'
+    infoBtn.type = 'button'
+    var upgrades = upgradableBlueprints(meta).length
+    var label = upgrades ? 'About this domaiNN: updates available' : 'About this domaiNN'
+    infoBtn.setAttribute('aria-label', label)
+    infoBtn.setAttribute('title', label)
+    infoBtn.innerHTML = '<span class="nn-btn-icon">' + UI.icon('info', 15) + '</span>'
+    if (upgrades) infoBtn.appendChild(el('span', 'nn-navbar-info-dot'))
+    infoBtn.addEventListener('click', function () {
+      openAboutDialog(doc, meta)
+    })
+    brand.appendChild(infoBtn)
   }
 
   /**
@@ -19735,43 +19486,6 @@ if (typeof window !== 'undefined') {
     }
   }
 
-  function renderBanner(doc, meta, needs, draftCount, onReviewerChange, state) {
-    var banner = doc.getElementById('nn-feedback-banner') || doc.getElementById('nn-banner')
-    if (!banner) return
-    banner.innerHTML = ''
-    var title = el('span', 'nn-banner-title', null)
-    if (title) {
-      title.appendChild(
-        UI.Ku(
-          'document',
-          {
-            id: meta.modelId || meta.model || 'model',
-            label: String(meta.title || meta.model || 'iNNfo Console'),
-          },
-          { doc: doc },
-        ),
-      )
-    }
-    var version = el('span', 'nn-banner-version', ' ' + domainModelVersion(meta))
-    var draftsBadge = el('span', 'nn-banner-drafts', ' unsent: ' + (draftCount || 0))
-    draftsBadge.setAttribute('data-nn', 'draft-count')
-
-    banner.appendChild(title)
-    banner.appendChild(version)
-    banner.appendChild(draftsBadge)
-
-    // No store-level staleness: staleness is per draft (`base_hash`), surfaced by
-    // the review tab, never by the banner.
-
-    // Reviewer identity: an inline editable field in the header (no emoji, no
-    // separate modal — the input itself signals editability).
-    banner.appendChild(buildReviewerChip(doc))
-
-    // No export control of its own: `Send` in the navbar actions is the one action, and
-    // the pending list behind it is the review dialog's read-only list.
-    applyUnsentSignal(doc, draftCount)
-  }
-
   var FILTER_BAR_COLLAPSE_KEY = 'nn.console.filterBarCollapsed'
 
   function readFilterBarCollapsed(doc) {
@@ -19833,6 +19547,36 @@ if (typeof window !== 'undefined') {
     var promotedFields = Array.isArray(named.promote) ? named.promote : []
     var sortable = named.sortable !== false
     var parsed = parseFilterQuery(activeQuery || '')
+
+    // Model scope is a normal query filter (`scope:content|structure`), so the model-level
+    // facets follow it: the blueprints and models menus list only the selected nature.
+    var STRUCTURAL_BLUEPRINTS = {
+      sources: 1,
+      artifacts: 1,
+      procedures: 1,
+      changes: 1,
+      runs: 1,
+      sidecar: 1,
+      executions: 1,
+    }
+    function modelIsStructural(m) {
+      if (!m) return false
+      if (m.structure || m.role) return true
+      var bp = String(m.blueprint || m.family || m.template || '').toLowerCase()
+      return !!STRUCTURAL_BLUEPRINTS[bp]
+    }
+    var facetScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var facetScopeChoice =
+      facetScopeValues.indexOf('content') !== -1 && facetScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : facetScopeValues.indexOf('structure') !== -1 && facetScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    if (facetScopeChoice !== 'all') {
+      models = models.filter(function (m) {
+        return facetScopeChoice === 'structure' ? modelIsStructural(m) : !modelIsStructural(m)
+      })
+    }
 
     function serializeClauses(groups) {
       return groups
@@ -19911,6 +19655,8 @@ if (typeof window !== 'undefined') {
     var activeBlueprints = []
     var activeModels = []
     var activeConcepts = []
+    // A concept no element or schema declares reads as it was typed, not lowercased.
+    var typedConcepts = {}
     parsed.operators.forEach(function (op) {
       if (op.key === 'blueprint') {
         splitPipeValues(op.val).forEach(function (v) {
@@ -19923,12 +19669,21 @@ if (typeof window !== 'undefined') {
           if (activeModels.indexOf(lv) === -1) activeModels.push(lv)
         })
       } else if (op.key === 'concept') {
+        splitPipeValues(typedValueOf(op)).forEach(function (v) {
+          typedConcepts[v.toLowerCase()] = v
+        })
         splitPipeValues(op.val).forEach(function (v) {
           var lv = v.toLowerCase()
           if (activeConcepts.indexOf(lv) === -1) activeConcepts.push(lv)
         })
       }
     })
+
+    function typedValueOf(atom) {
+      var raw = String(atom.raw || '')
+      var at = raw.indexOf(':')
+      return at < 0 ? String(atom.val || '') : raw.slice(at + 1).replace(/^"|"$/g, '')
+    }
 
     function stripOperatorValue(groups, key, lowerVal) {
       var out = []
@@ -20752,18 +20507,21 @@ if (typeof window !== 'undefined') {
       }
       if (listForMenu.length > 12) {
         var sWrap = el('div', 'nn-facet-search-wrap')
-        var sInput = el('input', 'nn-facet-search-input')
-        sInput.type = 'search'
-        sInput.placeholder = 'Filter models\u2026'
+        var sInput = UI.SearchInput(
+          {
+            placeholder: 'Filter models\u2026',
+            onInput: function (value) {
+              var needle = value.trim().toLowerCase()
+              menu.querySelectorAll('[data-model-title]').forEach(function (row) {
+                var title = row.getAttribute('data-model-title') || ''
+                row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
+              })
+            },
+          },
+          { doc: doc },
+        )
         sInput.addEventListener('click', function (e) {
           e.stopPropagation()
-        })
-        sInput.addEventListener('input', function () {
-          var needle = String(sInput.value || '').trim().toLowerCase()
-          menu.querySelectorAll('[data-model-title]').forEach(function (row) {
-            var title = row.getAttribute('data-model-title') || ''
-            row.style.display = !needle || title.indexOf(needle) !== -1 ? '' : 'none'
-          })
         })
         sWrap.appendChild(sInput)
         menu.appendChild(sWrap)
@@ -20967,7 +20725,7 @@ if (typeof window !== 'undefined') {
         activeConcepts.length === 1
           ? ((allConcepts.find(function (c) {
               return c.name.toLowerCase() === activeConcepts[0]
-            }) || { name: activeConcepts[0] }).name)
+            }) || { name: typedConcepts[activeConcepts[0]] || activeConcepts[0] }).name)
           : activeConcepts.length > 1
             ? 'Concepts (' + activeConcepts.length + ')'
             : 'Concepts'
@@ -21152,13 +20910,13 @@ if (typeof window !== 'undefined') {
       copyLink.addEventListener('click', function () {
         var loc = doc.location
         if (!loc) return
-        var tab = parseViewHash(loc.hash).tab || 'explorer'
+        var tab = parseViewHash(loc.hash).tab || 'navigator'
         var sortUpdates =
           sortState && sortState.key ? { sort: sortState.key, dir: sortState.dir || 'asc' } : null
         var url =
           String(loc.href).split('#')[0] +
           buildViewHash(tab, activeQuery || '', loc.hash, sortUpdates)
-        copyTextToClipboard(doc, url).then(function (copied) {
+        UI.copyText(url, doc).then(function (copied) {
           showToast(
             doc,
             copied ? 'Link copied.' : 'Could not copy link.',
@@ -21270,7 +21028,7 @@ if (typeof window !== 'undefined') {
             var hit = allConcepts.find(function (c) {
               return c.name.toLowerCase() === String(v).toLowerCase()
             })
-            return (hit && hit.name) || v
+            return (hit && hit.name) || typedConcepts[String(v).toLowerCase()] || v
           }),
         },
       ]
@@ -21357,6 +21115,80 @@ if (typeof window !== 'undefined') {
     var hubFacetNodes = []
     var hubQuickNodes = []
     var facetMount = scopeHost ? null : host
+
+    // Model scope: content vs structure is an ordinary `scope:` query token (the exporter
+    // stamps `element.scope`), so here it is just another filter control in the hub: it
+    // composes with every facet, shows as an active pill, persists in the link and clears
+    // with the rest. Shown only when the current universe really holds both natures.
+    var hasContentScope = false
+    var hasStructureScope = false
+    elements.forEach(function (e) {
+      if (!e) return
+      if (e.scope === 'content') hasContentScope = true
+      else if (e.scope === 'structure') hasStructureScope = true
+    })
+    var activeScopeValues = activeValuesInGroups(parsed.groups, 'scope')
+    var activeScopeChoice =
+      activeScopeValues.indexOf('content') !== -1 && activeScopeValues.indexOf('structure') === -1
+        ? 'content'
+        : activeScopeValues.indexOf('structure') !== -1 && activeScopeValues.indexOf('content') === -1
+          ? 'structure'
+          : 'all'
+    function setModelScope(value) {
+      var nextGroups = parsed.groups
+        .filter(function (clause) {
+          return !clause.some(function (atom) {
+            return (
+              atom &&
+              atom.type === 'operator' &&
+              String(atom.key || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+            )
+          })
+        })
+        .map(function (clause) {
+          return clause.slice()
+        })
+      if (value === 'content' || value === 'structure') {
+        nextGroups.push([
+          {
+            type: 'operator',
+            key: 'scope',
+            val: value,
+            rawVal: value,
+            raw: formatFacetToken('scope', value),
+          },
+        ])
+      }
+      emitQuery(serializeClauses(nextGroups))
+    }
+    var scopeSection = null
+    if (hasContentScope && hasStructureScope) {
+      scopeSection = el('div', 'nn-filter-hub-section')
+      scopeSection.setAttribute('data-hub-section', 'model-scope')
+      scopeSection.appendChild(el('div', 'nn-filter-hub-title', 'Model scope'))
+      var scopeSegment = UI.Tabs(
+        {
+          variant: 'segmented',
+          ariaLabel: 'Model scope',
+          active: activeScopeChoice,
+          items: [
+            ['all', 'All'],
+            ['content', 'Content'],
+            ['structure', 'Structure'],
+          ].map(function (pair) {
+            return { id: pair[0], label: pair[1], attrs: { 'data-nn-scope-option': pair[0] } }
+          }),
+          onSelect: setModelScope,
+        },
+        { doc: doc },
+      )
+      scopeSegment.classList.add('nn-filter-scope-segment')
+      // The strip sits in a popover: a click on it must not reach the outside-click closer.
+      scopeSegment.addEventListener('click', function (e) {
+        e.stopPropagation()
+      })
+      scopeSection.appendChild(scopeSegment)
+    }
 
     // Row 2 (#nn-filter-facets): Tags popover, Fields (2-step), Promoted fields, Lifecycle, Review, Clear
     // 1. Dedicated Tags Popover (search + frequency-sorted chips + Any/All mode)
@@ -21454,9 +21286,19 @@ if (typeof window !== 'undefined') {
       function renderTagsPopoverBody() {
         tMenu.innerHTML = ''
         var tHead = el('div', 'nn-tags-popover-head')
-        var tSearch = el('input', 'nn-facet-search-input')
-        tSearch.type = 'search'
-        tSearch.placeholder = 'Search tags\u2026'
+        var tSearch = UI.SearchInput(
+          {
+            placeholder: 'Search tags\u2026',
+            onInput: function (value) {
+              var needle = value.trim().toLowerCase()
+              chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
+                var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
+                chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
+              })
+            },
+          },
+          { doc: doc },
+        )
         tHead.appendChild(tSearch)
 
         var modeGroup = el('span', 'nn-op-toggle')
@@ -21510,13 +21352,6 @@ if (typeof window !== 'undefined') {
             rewriteTagsQuery(next, doc.__nnTagsMode || tagsMode)
           })
           chipGrid.appendChild(chip)
-        })
-        tSearch.addEventListener('input', function () {
-          var needle = String(tSearch.value || '').trim().toLowerCase()
-          chipGrid.querySelectorAll('[data-tag-chip]').forEach(function (chip) {
-            var val = String(chip.getAttribute('data-tag-chip') || '').toLowerCase()
-            chip.style.display = !needle || val.indexOf(needle) !== -1 ? '' : 'none'
-          })
         })
         tMenu.appendChild(chipGrid)
       }
@@ -21736,7 +21571,7 @@ if (typeof window !== 'undefined') {
         var location = doc.location
         if (location) {
           var parsedHash = parseViewHash(location.hash)
-          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'explorer'
+          var targetTab = parsedHash.tab || (named.activeTab ? String(named.activeTab) : '') || 'navigator'
           var nextHash = buildViewHash(targetTab, parsedHash.q, location.hash, { g: next })
           var history = doc.defaultView && doc.defaultView.history
           if (history && history.replaceState) {
@@ -21906,7 +21741,7 @@ if (typeof window !== 'undefined') {
     }
 
     // Mount Filter Hub popover when running in the unified Single-Line Command Bar (#nn-filter-scope present)
-    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0)) {
+    if (scopeHost && (hubFacetNodes.length > 0 || hubQuickNodes.length > 0 || scopeSection)) {
       var activeHubCount = parsed.operators.filter(function (op) {
         var nk = String(op.key || '').replace(/^[!-]/, '').toLowerCase()
         return ['blueprint', 'model', 'file', 'concept'].indexOf(nk) === -1
@@ -21938,6 +21773,10 @@ if (typeof window !== 'undefined') {
       hubMenu.addEventListener('click', function (e) {
         e.stopPropagation()
       })
+
+      if (scopeSection) {
+        hubMenu.appendChild(scopeSection)
+      }
 
       if (hubFacetNodes.length > 0) {
         var fSec = el('div', 'nn-filter-hub-section')
@@ -22057,7 +21896,19 @@ if (typeof window !== 'undefined') {
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
-    if (activeHost && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
+    // A lone concept filter is already named by the scope crumb and by the search box; its
+    // chip would be the third time. It stays when it matches nothing, to say so.
+    var lone =
+      !!scopeHost &&
+      !named.activeHost &&
+      parsed.operators.length === 1 &&
+      !parsed.textTokens.length &&
+      parsed.operators[0].key === 'concept' &&
+      activeConcepts.length === 1 &&
+      elements.some(function (e) {
+        return String((e && e.concept) || '').toLowerCase() === activeConcepts[0]
+      })
+    if (activeHost && !lone && (parsed.operators.length > 0 || parsed.textTokens.length > 0)) {
       var schemaConcepts =
         (state && state.concepts && state.concepts.length
           ? state.concepts
@@ -22122,7 +21973,7 @@ if (typeof window !== 'undefined') {
             pill.style.backgroundColor = 'color-mix(in srgb, ' + cMeta.hexColor + ' 10%, #ffffff)'
           }
           var matchedConcept = conceptByName(schemaConcepts, op.val)
-          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || op.val
+          var cDisplay = (matchedConcept && matchedConcept.name) || op.rawVal || typedValueOf(op)
           pill.appendChild(
             UI.Ku(
               'section',
@@ -22145,6 +21996,17 @@ if (typeof window !== 'undefined') {
           var mDisplay = (matchedModel && (matchedModel.title || matchedModel.id)) || op.rawVal || op.val
           pill.appendChild(
             UI.Ku('document', { id: op.val, label: 'Model: ' + mDisplay }, { doc: doc }),
+          )
+        } else if (op.key === 'scope' || op.key === '!scope') {
+          pill.classList.add('nn-active-filter-pill--scope')
+          var scopeRaw = String(op.rawVal || op.val || '').toLowerCase()
+          var scopeWord = scopeRaw ? scopeRaw.charAt(0).toUpperCase() + scopeRaw.slice(1) : ''
+          pill.appendChild(
+            el(
+              'span',
+              'font-mono',
+              (op.key === '!scope' ? '!Model scope: ' : 'Model scope: ') + scopeWord,
+            ),
           )
         } else if (op.key === 'field' && String(op.val || '').indexOf('|@') !== -1) {
           var barIdx = String(op.rawVal || op.val).indexOf('|')
@@ -22534,28 +22396,14 @@ if (typeof window !== 'undefined') {
     host.innerHTML = ''
 
     var name = concept.name || 'Concept'
-    var gMeta = conceptMetaOf(schema && schema.concepts, name)
     var head = el('div', 'nn-guide-head')
-    var badge =
-      UI && typeof UI.Ku === 'function'
-        ? UI.Ku(
-            'section',
-            {
-              model: modelId || '',
-              concept: name,
-              label: name,
-              index: gMeta.index,
-              color: gMeta.color,
-            },
-            { doc: doc },
-          )
-        : el('span', 'nn-card-concept-badge badge badge-sm', name)
+    var badge = conceptHeadBadge(doc, name, schema, modelId)
     head.appendChild(badge)
 
     var count = counts && counts[name] != null ? counts[name] : null
     if (count != null) {
       head.appendChild(
-        el('span', 'nn-guide-meta', count + ' ' + (count === 1 ? 'element' : 'elements')),
+        el('span', 'nn-guide-meta', plural(count, 'element')),
       )
     }
     // Collapsible: the toggle lives in the head and survives re-renders because
@@ -22580,8 +22428,76 @@ if (typeof window !== 'undefined') {
     head.appendChild(collapseBtn)
     host.appendChild(head)
 
+    conceptDetailSections(doc, concept, schema, matrices, modelId).forEach(function (node) {
+      host.appendChild(node)
+    })
+  }
+
+  /** A concept as a concept badge at the head of its details. */
+  function conceptHeadBadge(doc, name, schema, modelId) {
+    var meta = conceptMetaOf(schema && schema.concepts, name)
+    return UI.Ku(
+      'section',
+      { model: modelId || '', concept: name, label: name, index: meta.index, color: meta.color },
+      { doc: doc },
+    )
+  }
+
+  /** One field as the schema declares it: its unit (`dt`) and its definition (`dd`). */
+  function conceptFieldNodes(doc, f, conceptName, schema, modelId) {
+    var label = String(f.label || f.name)
+    var declaredBy = f.declaredBy || {}
+    var dt = el('dt', 'nn-guide-field-dt')
+    dt.appendChild(
+      UI.Ku(
+        'field',
+        {
+          family: declaredBy.family || modelId || '',
+          concept: f.concept || conceptName,
+          name: f.name || label,
+          label: label,
+          vtype: f.type || f.widget,
+        },
+        { doc: doc },
+      ),
+    )
+    var dd = el('dd', 'nn-guide-field-dd')
+    dd.setAttribute('data-ku-exempt', '1')
+    dd.appendChild(el('span', 'nn-ku-field-type', String(f.type || f.widget || 'string')))
+    if (f.multiple) dd.appendChild(el('span', 'nn-ku-field-multi', 'multi'))
+    var targetC = f.target || f.targetConcept || null
+    if (targetC) {
+      var tcMeta = conceptMetaOf(schema && schema.concepts, targetC)
+      dd.appendChild(
+        UI.Ku(
+          'section',
+          {
+            model: modelId || '',
+            concept: targetC,
+            label: targetC,
+            index: tcMeta.index,
+            color: tcMeta.color,
+          },
+          { doc: doc },
+        ),
+      )
+    }
+    if (f.description) dd.appendChild(el('p', 'nn-guide-field-desc', String(f.description)))
+    var options = Array.isArray(f.options) ? f.options : []
+    if (options.length)
+      dd.appendChild(el('p', 'nn-guide-field-desc', 'Options: ' + options.join(', ')))
+    return { dt: dt, dd: dd }
+  }
+
+  /**
+   * What the schema says about one concept: description, fields, concept values, matrices and
+   * references. The concept guide of the Navigator and the Schema tab both show these nodes.
+   */
+  function conceptDetailSections(doc, concept, schema, matrices, modelId) {
+    var out = []
+    var name = concept.name || 'Concept'
     var description = concept.description || concept.summary || ''
-    if (description) host.appendChild(el('p', 'nn-guide-desc', String(description)))
+    if (description) out.push(el('p', 'nn-guide-desc', String(description)))
 
     var fields = guideFieldsFor(concept, schema)
     if (fields.length) {
@@ -22589,52 +22505,13 @@ if (typeof window !== 'undefined') {
       fs.appendChild(el('h4', 'nn-guide-title', 'Fields (' + fields.length + ')'))
       var fdl = el('dl', 'nn-guide-list nn-guide-field-list')
       fields.forEach(function (f) {
-        if (!f) return
-        var label = f.label || f.name
-        if (label == null) return
-        var dt = el('dt', 'nn-guide-field-dt')
-        var declaredBy = f.declaredBy || {}
-        dt.appendChild(
-          UI.Ku(
-            'field',
-            {
-              family: declaredBy.family || modelId || '',
-              concept: f.concept || name,
-              name: f.name || label,
-              label: String(label),
-              vtype: f.type || f.widget,
-            },
-            { doc: doc },
-          ),
-        )
-        var dd = el('dd', 'nn-guide-field-dd')
-        var fTypeStr = String(f.type || f.widget || 'string')
-        var tBadge = el('span', 'nn-ku-field-type', fTypeStr)
-        dd.appendChild(tBadge)
-        if (f.multiple) dd.appendChild(el('span', 'nn-ku-field-multi', 'multi'))
-        var targetC = f.target || f.targetConcept || null
-        if (targetC) {
-          var tcMeta = conceptMetaOf(schema && schema.concepts, targetC)
-          dd.appendChild(
-            UI.Ku(
-              'section',
-              {
-                model: modelId || '',
-                concept: targetC,
-                label: targetC,
-                index: tcMeta.index,
-                color: tcMeta.color,
-              },
-              { doc: doc },
-            ),
-          )
-        }
-        if (f.description) dd.appendChild(el('p', 'nn-guide-field-desc', String(f.description)))
-        fdl.appendChild(dt)
-        fdl.appendChild(dd)
+        if (!f || (f.label || f.name) == null) return
+        var nodes = conceptFieldNodes(doc, f, name, schema, modelId)
+        fdl.appendChild(nodes.dt)
+        fdl.appendChild(nodes.dd)
       })
       fs.appendChild(fdl)
-      host.appendChild(fs)
+      out.push(fs)
     }
 
     var conceptVals =
@@ -22679,7 +22556,7 @@ if (typeof window !== 'undefined') {
           cvl.appendChild(cvDd)
         })
         cvs.appendChild(cvl)
-        host.appendChild(cvs)
+        out.push(cvs)
       }
     }
 
@@ -22741,8 +22618,44 @@ if (typeof window !== 'undefined') {
         mtl.appendChild(mli)
       })
       mts.appendChild(mtl)
-      host.appendChild(mts)
+      out.push(mts)
     }
+
+    var names = metamodelConceptNames(schema, consoleElements || [])
+    var edges = schemaEdges(schema, matrices, consoleElements || [], names).filter(function (e) {
+      return e.kind === 'reference' && (e.source === name || e.target === name)
+    })
+    if (edges.length) {
+      var rels = el('section', 'nn-guide-section')
+      rels.appendChild(el('h4', 'nn-guide-title', 'Relations (' + edges.length + ')'))
+      var relList = el('ul', 'nn-guide-list nn-guide-relation-list')
+      edges.forEach(function (edge) {
+        var li = el('li', 'nn-guide-relation')
+        var outgoing = edge.source === name
+        var other = outgoing ? edge.target : edge.source
+        var oMeta = conceptMetaOf(schema && schema.concepts, other)
+        li.appendChild(
+          el('span', 'nn-guide-relation-label', (outgoing ? '→ ' : '← ') + (edge.label || 'related')),
+        )
+        li.appendChild(
+          UI.Ku(
+            'section',
+            {
+              model: modelId || '',
+              concept: other,
+              label: other,
+              index: oMeta.index,
+              color: oMeta.color,
+            },
+            { doc: doc },
+          ),
+        )
+        relList.appendChild(li)
+      })
+      rels.appendChild(relList)
+      out.push(rels)
+    }
+    return out
   }
 
   var SLOT_HEX_PALETTE = [
@@ -22946,6 +22859,34 @@ if (typeof window !== 'undefined') {
     return def ? def.type || def.widget || '' : ''
   }
 
+  // The runtime side of UI.elementCardData: references, types, stewards, tags and address
+  // come from the console's own payload.
+  function elementCardData(element, ctx) {
+    var refs = ctx.refs || {}
+    var byId = UI.elementLookup(consoleElements.concat(ctx.elements || []))
+    var lookup = function (key) {
+      return isObject(refs[key]) ? refs[key] : byId(key)
+    }
+    return UI.elementCardData(element, {
+      lookup: lookup,
+      concept: function (target) {
+        return conceptMetaOf(ctx.concepts || [], target.concept)
+      },
+      fieldType: function (name) {
+        return fieldTypeOf(ctx.schema, element.concept, name)
+      },
+      declaredFields: ctx.declaredFields,
+      stewards: stewardsOf(element, consoleUsers, ctx.elements || consoleElements).map(
+        function (name) {
+          return userNamed(name)
+        },
+      ),
+      tags: getElementEffectiveTags(element),
+      path: canonicalElementAddress(element, ctx.modelId) || null,
+      incoming: ctx.incoming,
+    })
+  }
+
   // Shared empty state for the non-table explorer views (the table renders its own row).
   // When the filter names something this payload cannot answer at all (a field no element
   // declares, a target no element reaches) say so: that is not the same "nothing here" as
@@ -22958,9 +22899,10 @@ if (typeof window !== 'undefined') {
       typeof options.onQueryChange === 'function' ? options.onQueryChange : emptyStateOnChange
     var filterCtx = options.filterCtx || emptyStateFilterCtx
 
-    var empty = el('div', 'nn-element-empty')
+    var empty = UI.EmptyState({ message: EMPTY_FILTER_MESSAGE }, {})
+    empty.classList.add('nn-element-empty')
     empty.setAttribute('data-nn-component', 'element-empty')
-    empty.appendChild(el('div', 'nn-element-empty-title', EMPTY_FILTER_MESSAGE))
+    empty.firstChild.classList.add('nn-element-empty-title')
     if (q && universe.length > 0) {
       empty.appendChild(
         el('div', 'nn-element-empty-count', '0 of ' + universe.length + ' match active filters.'),
@@ -23267,6 +23209,119 @@ if (typeof window !== 'undefined') {
     }
   }
 
+  // The same mount for a model (a document-level container): custom sheets bind to its
+  // blueprint via `concept`, or to every model when they omit it. Null when no model sheet
+  // matches, so a plain model card keeps the generic fields body an element card uses.
+  function modelSheetMount(doc, modelEntry, options) {
+    if (!modelEntry) return null
+    var sheetOptions = sheetOptionsFor()
+    sheetFacadeProvider = sheetFacadesFor(sheetOptions)
+    var extra = options || {}
+    var registry = extra.sheets || sheetOptions.sheets || defaultSheetRegistry
+    var concept = String(modelEntry.blueprint || modelEntry.family || '') || null
+    if (!registry.forUnit('model', concept).length) return null
+    var basePage = sheetOptions.payload || {}
+    var page = extra.payload
+      ? Object.assign({}, basePage, extra.payload, {
+          viewData: Object.assign({}, basePage.viewData || {}, extra.payload.viewData || {}),
+        })
+      : basePage
+    return function mountModelSheet(host, generic) {
+      var context = {
+        sheetUnit: 'model',
+        sheetConcept: concept,
+        sheets: registry,
+        schema: page.schema,
+        model: page.model,
+        meta: page.meta || (page.model && isObject(page.model.meta) ? page.model.meta : {}),
+        viewData: page.viewData,
+        mountedSheets: {},
+        report: function () {},
+        showErrors: function () {},
+        incomingRelations: [],
+        facades: function () {
+          return sheetFacadeProvider ? sheetFacadeProvider() : null
+        },
+      }
+      if (generic && generic.parentNode === host) host.removeChild(generic)
+      return sheetTabs(doc, host, generic, modelEntry, context)
+    }
+  }
+
+  // A model card built with the same ElementCard + sheet mechanism as an element card: the
+  // header names the model, the body is its generic fields sheet, and any registered model
+  // sheet leads with Generic last. Used by Navigator's model level (and reusable elsewhere).
+  function modelCardNode(doc, modelEntry, options) {
+    var opts = options || {}
+    var m = modelEntry || {}
+    var payload = opts.payload || {}
+    var allElements =
+      payload.model && Array.isArray(payload.model.elements)
+        ? payload.model.elements
+        : Array.isArray(opts.elements)
+          ? opts.elements
+          : []
+    var own = allElements.filter(function (e) {
+      return e && String(e.modelId || '') === String(m.id || '')
+    })
+    var concepts = []
+    ;(Array.isArray(m.declaredConcepts) ? m.declaredConcepts : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    ;(Array.isArray(m.conceptNames) ? m.conceptNames : []).forEach(function (c) {
+      if (c && concepts.indexOf(c) < 0) concepts.push(String(c))
+    })
+    var fields = []
+    function fact(name, value) {
+      if (value === undefined || value === null || String(value).trim() === '') return
+      fields.push({ name: name, value: String(value) })
+    }
+    fact('Blueprint', m.blueprint || m.family || '')
+    if (m.storage && typeof m.storage === 'object') {
+      fact('Storage', [m.storage.kind, m.storage.concept].filter(Boolean).join(' ? '))
+    }
+    fact('Nature', m.structure ? String(m.structure) : m.role ? String(m.role) : 'content')
+    if (!opts.listsBelow) {
+      fact('Elements', typeof m.elementCount === 'number' ? m.elementCount : own.length)
+      fact('Concepts', concepts.join(', '))
+    }
+    fact('Version', m.version || '')
+    fact('File', m.filePath || '')
+    if (m.sha256) fact('SHA-256', m.sha256)
+    var head = []
+    if (opts.blueprintChip) {
+      var chip = doc.createElement('span')
+      chip.className = 'nn-navigator-blueprint-chip'
+      chip.textContent = String(opts.blueprintChip)
+      chip.setAttribute('data-navigator-blueprint-chip', String(opts.blueprintChip))
+      head.push(chip)
+    }
+    var card = UI.ElementCard(
+      {
+        id: String(m.id || ''),
+        name: m.title || m.id || '',
+        conceptId: 'Model',
+        description: opts.description || '',
+        fields: fields,
+      },
+      {
+        doc: doc,
+        domId: opts.domId,
+        modelId: String(m.id || ''),
+        collapsible: opts.collapsible === true,
+        open: opts.open !== false,
+        head: head,
+        sheet: modelSheetMount(doc, m, { payload: payload }),
+      },
+    )
+    card.classList.add('nn-model-card')
+    card.setAttribute('data-nn-component', 'model-card')
+    card.removeAttribute('data-element-id')
+    card.setAttribute('data-nn-model-card', String(m.id || ''))
+    card.setAttribute('data-model', String(m.id || ''))
+    return card
+  }
+
   // Hands a sheet the exact facades a view mounts with: the tab shell builds one set (the
   // store, changeset and modal), and both surfaces share it, so a page keeps one store.
   function sheetFacades(ctx) {
@@ -23339,6 +23394,29 @@ if (typeof window !== 'undefined') {
   // The tabs of one opened unit: its custom sheets (the nearest scope first) and, last,
   // the built-in generic sheet, which `buildGeneric` builds lazily so a card with no
   // custom sheet never pays for a wrapper.
+  /** The info control of a unit with one sheet: it swaps the sheet for the fields and back. */
+  function infoToggle(doc, entry, panels, activate) {
+    var bar = doc.createElement('div')
+    var button = doc.createElement('button')
+    button.type = 'button'
+    button.className = 'nn-tab ' + entry.className
+    button.innerHTML = UI.icon(entry.icon, 15)
+    Object.keys(entry.attrs).forEach(function (name) {
+      button.setAttribute(name, entry.attrs[name])
+    })
+    button.setAttribute('aria-pressed', 'false')
+    button.addEventListener('click', function () {
+      var on = button.getAttribute('aria-pressed') !== 'true'
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+      activate(on ? 1 : 0)
+    })
+    panels.forEach(function (panel) {
+      panel.removeAttribute('role')
+    })
+    bar.appendChild(button)
+    return bar
+  }
+
   function sheetTabs(doc, host, buildGeneric, reference, ctx) {
     var unit = ctx.sheetUnit || 'element'
     var concept = ctx.sheetConcept
@@ -23346,21 +23424,13 @@ if (typeof window !== 'undefined') {
     var customs = sheetRegistry.forUnit(unit, concept)
     if (!customs.length) return false
     host.classList.add('nn-sheet')
-    var tabRow = doc.createElement('div')
-    tabRow.className = 'nn-sheet-tabs'
-    tabRow.setAttribute('role', 'tablist')
     var panels = []
-    var tabs = []
+    var entries = []
     var panelHooks = []
     function activate(index) {
-      tabs.forEach(function (tab, i) {
-        var on = i === index
-        tab.setAttribute('aria-selected', on ? 'true' : 'false')
-        if (on) tab.classList.add('active')
-        else tab.classList.remove('active')
-        if (on) panels[i].classList.add('active')
-        else panels[i].classList.remove('active')
-        panels[i].hidden = !on
+      panels.forEach(function (panel, i) {
+        panel.classList.toggle('active', i === index)
+        panel.hidden = i !== index
       })
       var hook = panelHooks[index]
       if (hook) {
@@ -23386,26 +23456,12 @@ if (typeof window !== 'undefined') {
         }
       }
     }
-    function appendTabEntry(id, label, panel, hook, extraClass, attrs) {
-      var idx = tabs.length
-      var tab = doc.createElement('button')
-      tab.className = 'nn-sheet-tab' + (extraClass ? ' ' + extraClass : '')
-      if (label !== null && label !== undefined) tab.textContent = String(label)
-      tab.type = 'button'
-      tab.setAttribute('role', 'tab')
-      tab.setAttribute('data-sheet-id', id)
-      Object.keys(attrs || {}).forEach(function (k) {
-        if (attrs[k] !== undefined && attrs[k] !== null) tab.setAttribute(k, String(attrs[k]))
-      })
-      tab.addEventListener('click', function () {
-        activate(idx)
-      })
+    function appendTabEntry(item, panel, hook) {
       host.appendChild(panel)
       panels.push(panel)
       panelHooks.push(hook || null)
-      tabRow.appendChild(tab)
-      tabs.push(tab)
-      return tab
+      item.attrs = Object.assign({ 'data-sheet-id': item.id }, item.attrs)
+      entries.push(item)
     }
     customs.forEach(function (def) {
       var panel = doc.createElement('div')
@@ -23423,7 +23479,7 @@ if (typeof window !== 'undefined') {
         failureNode.textContent = failure
         panel.appendChild(failureNode)
       }
-      appendTabEntry(def.id, def.title, panel, null)
+      appendTabEntry({ id: def.id, label: def.title }, panel, null)
       pendingSections.forEach(function (sec) {
         var secId = def.id + ':' + String(sec.id)
         var secPanel = doc.createElement('div')
@@ -23432,12 +23488,14 @@ if (typeof window !== 'undefined') {
         secPanel.setAttribute('data-sheet-section', String(sec.id))
         secPanel.setAttribute('role', 'tabpanel')
         appendTabEntry(
-          secId,
-          sec.title,
+          {
+            id: secId,
+            label: sec.title,
+            className: 'nn-sheet-tab-section',
+            attrs: sec.hint ? { title: sec.hint } : null,
+          },
           secPanel,
           { title: sec.title, mount: sec.mount, onShow: sec.onShow, mounted: false },
-          'nn-sheet-tab-section',
-          sec.hint ? { title: sec.hint } : null,
         )
       })
     })
@@ -23448,20 +23506,39 @@ if (typeof window !== 'undefined') {
     if (buildGeneric) genericPanel.appendChild(buildGeneric)
     // When a custom sheet leads, Generic sits on the right as a discreet info icon (ⓘ)
     // so domain tabs own the strip without competing with raw schema fields.
-    var genericTab = appendTabEntry(
-      GENERIC_SHEET_ID,
-      null,
+    appendTabEntry(
+      {
+        id: GENERIC_SHEET_ID,
+        icon: 'info',
+        className: 'nn-tab-end nn-sheet-tab-generic',
+        attrs: { 'aria-label': 'Generic', title: 'Generic fields' },
+      },
       genericPanel,
       null,
-      'nn-sheet-tab-generic',
-      { 'aria-label': 'Generic', title: 'Generic fields' },
     )
-    genericTab.innerHTML =
-      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>'
     // The strip leads, before every panel, whatever order the panels were built in: a
     // reader picks the tab and then reads what it shows.
-    host.insertBefore(tabRow, host.firstChild)
+    // One sheet needs no tab of its own: only the control that shows the raw fields.
+    var strip =
+      entries.length > 2
+        ? UI.Tabs(
+            {
+              ariaLabel: 'Unit sheets',
+              items: entries,
+              active: entries[0].id,
+              onSelect: function (id) {
+                activate(
+                  entries.findIndex(function (entry) {
+                    return entry.id === id
+                  }),
+                )
+              },
+            },
+            { doc: doc },
+          )
+        : infoToggle(doc, entries[1], panels, activate)
+    strip.classList.add('nn-sheet-tabs')
+    host.insertBefore(strip, host.firstChild)
     // A custom sheet is the default face of the unit; the generic one is always one click
     // away.
     activate(0)
@@ -23489,9 +23566,6 @@ if (typeof window !== 'undefined') {
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    // Any view that replaces #nn-content drops the previous card window first, so a
-    // stale window can never paint cards into a table or a badge list.
-    content.__nnCardWindow = null
 
     var projectedElements = sortElements(
       projectElements(elements, drafts, options && options.scopeConcepts),
@@ -23537,107 +23611,15 @@ if (typeof window !== 'undefined') {
       },
     }
     var buildElementCard = function (element) {
-      var fields = []
-      if (isObject(element.fields)) {
-        Object.keys(element.fields).forEach(function (k) {
-          if (k === 'sources' || k === 'source') return
-          var val = element.fields[k]
-          var cleanKey =
-            typeof val === 'string' ? val.replace(/^\[\[|\]\]$/g, '').trim() : String(val)
-          var target =
-            refs && isObject(refs[String(val)])
-              ? refs[String(val)]
-              : refs && isObject(refs[cleanKey])
-                ? refs[cleanKey]
-                : null
-          if (!target && Array.isArray(element.relations)) {
-            var relMatch = element.relations.find(function (r) {
-              return r && r.field === k && r.target
-            })
-            if (relMatch) {
-              target =
-                refs && isObject(refs[relMatch.target])
-                  ? refs[relMatch.target]
-                  : {
-                      id: relMatch.target,
-                      name: relMatch.targetLabel || cleanKey || relMatch.target,
-                    }
-            }
-          }
-          var targetCMeta =
-            target && target.concept ? conceptMetaOf(concepts, target.concept) : null
-          fields.push({
-            name: k,
-            value: val,
-            type: fieldTypeOf(schema, element.concept, k),
-            // Per-field citations drive the row's citation icon. The header still
-            // shows the `sources::` group even though that field is never a row.
-            citations:
-              element.citations && Array.isArray(element.citations[k])
-                ? element.citations[k]
-                : undefined,
-            ref: target
-              ? {
-                  id: target.id || String(val),
-                  label: target.name || cleanKey || String(val),
-                  concept: target.concept,
-                  color: targetCMeta && targetCMeta.color,
-                  hexColor: targetCMeta && targetCMeta.hexColor,
-                  slot: targetCMeta && targetCMeta.slot,
-                  index: targetCMeta && targetCMeta.index,
-                }
-              : undefined,
-          })
-        })
-      }
-
-      var cardStewards = stewardsOf(element, consoleUsers, elements)
-        .map(function (name) {
-          return userNamed(name)
-        })
-        .filter(Boolean)
-      if (cardStewards.length) {
-        fields.push({
-          name: 'Steward',
-          value: cardStewards
-            .map(function (u) {
-              return String(u.name || u.username || '')
-            })
-            .join(', '),
-          type: 'party',
-          party: { users: cardStewards },
-        })
-      }
-
       var card = UI.ElementCard(
-        {
-          id: element.id,
-          name: element.name || element.id || '',
-          conceptId: element.concept,
-          avatarData: element.avatarData,
-          description: element.description,
-          fields: fields,
-          citations:
-            element.citations && typeof element.citations === 'object'
-              ? element.citations
-              : undefined,
-          history:
-            Array.isArray(element.history) && element.history.length ? element.history : undefined,
-          qud: {
-            id: element.id,
-            concept: element.concept,
-            hash: element.hash,
-            path: element.canonicalUnit || element.modelFile || element.modelTitle || null,
-          },
-          path: canonicalElementAddress(element, modelId) || null,
-          tags: getElementEffectiveTags(element),
-          relations:
-            Array.isArray(element.relations) && element.relations.length ? element.relations : null,
-          incomingRelations:
-            incomingById && incomingById[element.id] && incomingById[element.id].length
-              ? incomingById[element.id]
-              : null,
-        },
+        elementCardData(element, {
+          refs: refs,
+          concepts: concepts,
+          schema: schema,
+          incoming: incomingById && incomingById[element.id],
+          modelId: modelId,
+          elements: elements,
+        }),
         {
           domId: 'el-' + String(element.id || ''),
           modelId: (element && element.modelId) || modelId || '',
@@ -23707,7 +23689,7 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    var cardWindow = chunked(
+    chunked(
       content,
       projectedElements,
       function (pageElements) {
@@ -23721,18 +23703,7 @@ if (typeof window !== 'undefined') {
       undefined,
       focusIndex,
     )
-    // Published so `focusElementCard` can mount the page of a card this window has
-    // not reached yet, then focus and scroll it.
-    content.__nnCardWindow = {
-      revealElement: function (id) {
-        for (var i = 0; i < projectedElements.length; i++) {
-          if (String(projectedElements[i] && projectedElements[i].id) === String(id)) {
-            return cardWindow.reveal(i)
-          }
-        }
-        return false
-      },
-    }
+
   }
 
   function mountElementBadges(doc, elements, drafts, concepts, refs, modelId, sortState, options) {
@@ -23742,7 +23713,6 @@ if (typeof window !== 'undefined') {
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var wrap = el('div', 'nn-element-badges-wrap')
     wrap.setAttribute('data-nn-component', 'element-badges-view')
@@ -23808,7 +23778,6 @@ if (typeof window !== 'undefined') {
         : doc.getElementById('nn-content')
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var onPick = options && typeof options.onPick === 'function' ? options.onPick : null
     var grid = el('div', 'nn-element-minicards-grid')
     grid.setAttribute('data-nn-component', 'element-minicards-view')
@@ -23823,6 +23792,9 @@ if (typeof window !== 'undefined') {
         options && options.query !== undefined ? options.query : emptyStateQuery,
       )
     }
+    var oneConcept = projectedElements.every(function (e) {
+      return e.concept === projectedElements[0].concept
+    })
     chunked(grid, projectedElements, function (pageElements) {
       var frag = doc.createDocumentFragment()
       pageElements.forEach(function (element) {
@@ -23839,6 +23811,7 @@ if (typeof window !== 'undefined') {
             doc: doc,
             modelId: (element && element.modelId) || modelId || '',
             concept: cMeta,
+            hideConcept: oneConcept,
             onSelect: onPick
               ? function () {
                   onPick(element)
@@ -23939,7 +23912,7 @@ if (typeof window !== 'undefined') {
   // Widths the user dragged, per model and column; a remount (sort, filter) reads them back.
   var elementTableColWidths = {}
   var TABLE_MIN_COL_WIDTH = 48
-  var TABLE_ACTION_COL_WIDTH = 72
+  var TABLE_ACTION_COL_WIDTH = 88
 
   function mountElementTable(doc, elements, drafts, concepts, sortState, schema, onSort, modelId, options) {
     var target =
@@ -23950,6 +23923,14 @@ if (typeof window !== 'undefined') {
     var actionLabel = options && options.actionLabel ? String(options.actionLabel) : 'Open'
     var actionClass = options && options.actionClass ? String(options.actionClass) : ''
     var actionAttributes = options && options.actionAttributes
+    // Opens the row from its name, without the Open button column.
+    var onName = options && typeof options.onName === 'function' ? options.onName : null
+    var openFromName = onPick || onName
+    // `plain` rows are a view's own facts, not element fields: plain headers and text,
+    // and no mirrored scrollbar. `columns` names and sizes them, `renderCell` replaces one.
+    var plain = !!(options && options.plain)
+    var columnSpecs = (options && options.columns) || {}
+    var renderCell = options && options.renderCell
     var selectedId = options && options.selectedId != null ? String(options.selectedId) : null
     var hierarchyDeclaration = options && options.hierarchy && typeof options.hierarchy === 'object' ? options.hierarchy : null
     var hierarchy = hierarchyDeclaration
@@ -23968,28 +23949,31 @@ if (typeof window !== 'undefined') {
     var content = target
     if (!content) return
     content.innerHTML = ''
-    content.__nnCardWindow = null
     var projected = projectElements(elements, drafts, options && options.scopeConcepts)
     var table = el('table', 'nn-element-table')
     if (!table) return
     if (hierarchy) table.setAttribute('role', 'treegrid')
 
-    var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
     var conceptList = Array.isArray(concepts) ? concepts : []
-    function conceptColor(name) {
-      return conceptMetaOf(conceptList, name).hexColor
-    }
 
     var fieldCols = elementFieldColumns(projected)
     var columns = []
     // Open sits in the first column on the left so it stays visible even in wide tables.
     if (onPick) columns.push({ key: '__action', label: '' })
     columns.push({ key: 'name', label: 'Name' })
-    columns.push({ key: 'concept', label: 'Concept' })
-    fieldCols.forEach(function (k) {
-      columns.push({ key: k, label: k })
+    var mixedConcepts = projected.some(function (e) {
+      return e.concept !== projected[0].concept
     })
-    columns.push({ key: 'tags', label: 'Tags' })
+    if (mixedConcepts) columns.push({ key: 'concept', label: 'Concept' })
+    fieldCols.forEach(function (k) {
+      columns.push({ key: k, label: (columnSpecs[k] && columnSpecs[k].label) || k })
+    })
+    var tagged =
+      !plain ||
+      projected.some(function (e) {
+        return getElementEffectiveTags(e).length
+      })
+    if (tagged) columns.push({ key: 'tags', label: 'Tags' })
 
     var schemaFields = schema && Array.isArray(schema.fields) ? schema.fields : []
     function fieldDefOf(name) {
@@ -24014,7 +23998,7 @@ if (typeof window !== 'undefined') {
       if (col.key === 'name') return 240
       if (col.key === 'concept') return 150
       if (col.key === 'tags') return 160
-      return 200
+      return (columnSpecs[col.key] && columnSpecs[col.key].width) || 200
     }
     columns.forEach(function (col) {
       var colEl = el('col')
@@ -24088,7 +24072,7 @@ if (typeof window !== 'undefined') {
       // Every header is a knowledge unit too: a `field` badge, like the cells below.
       // The plain label stays only as the no-kit / unblessable fallback.
       var headerBadge = null
-      if (UI && typeof UI.Ku === 'function') {
+      if (!plain && UI && typeof UI.Ku === 'function') {
         try {
           var declaredBy = fieldDef && fieldDef.declaredBy ? fieldDef.declaredBy : {}
           headerBadge = UI.Ku(
@@ -24226,7 +24210,8 @@ if (typeof window !== 'undefined') {
       var rowCMeta = conceptMetaOf(conceptList, element.concept)
       var rowModel = (element && element.modelId) || modelId || ''
       var nameTd = el('td', 'nn-element-table-name')
-      if (hierarchy) nameTd.style.paddingInlineStart = String(depth * 1.25) + 'em'
+      // Nesting adds to the normal cell padding: a top row keeps it untouched.
+      if (hierarchy && depth) nameTd.style.paddingInlineStart = 'calc(0.75rem + ' + depth * 1.25 + 'em)'
       if (hierarchy && childNodes && childNodes.length) {
         var toggle = el('button', 'nn-treegrid-toggle', '−')
         toggle.type = 'button'
@@ -24261,50 +24246,63 @@ if (typeof window !== 'undefined') {
               { doc: doc },
             )
           : el('span', null, element.name || element.id || '')
-      if (onPick && elBadge) {
-        elBadge.style.cursor = 'pointer'
-        elBadge.addEventListener('click', function (ev) {
+      if (openFromName && elBadge) {
+        // The name pill itself: its details button beside it keeps its own click.
+        var pill = elBadge.querySelector('[data-nn-component="ku-unit"]') || elBadge
+        pill.style.cursor = 'pointer'
+        pill.setAttribute('tabindex', '0')
+        var named = typeof actionAttributes === 'function' && !onPick ? actionAttributes(element) : null
+        Object.keys(named || {}).forEach(function (key) {
+          if (named[key] != null) pill.setAttribute(key, String(named[key]))
+        })
+        pill.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault()
-          onPick(element)
+          openFromName(element)
+        })
+        pill.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return
+          ev.preventDefault()
+          openFromName(element)
         })
       }
       nameTd.appendChild(elBadge)
       if (element._draft) {
         // The local change reads with the same word as the card badge: "Unsent".
-        if (UI && typeof UI.StatusBadge === 'function') {
-          var draftState = UI.StatusBadge({
+        var draftState = UI.StatusBadge(
+          {
             status: 'local',
-            label: 'Unsent',
+            label: UI.COPY.unsent,
             title:
               'This element has a change recorded in this console that has not been exported yet.',
-          })
-          draftState.classList.add('ml-2')
-          nameTd.appendChild(draftState)
-        } else {
-          nameTd.appendChild(el('span', 'badge badge-sm badge-info ml-2', 'Unsent'))
-        }
+          },
+          { doc: doc },
+        )
+        draftState.classList.add('ml-2')
+        nameTd.appendChild(draftState)
       }
       nameTd.setAttribute('title', String(element.name || element.id || ''))
       tr.appendChild(nameTd)
 
-      var conceptTd = el('td')
-      if (element.concept) conceptTd.setAttribute('title', String(element.concept))
-      var cBadge =
-        UI && typeof UI.Ku === 'function'
-          ? UI.Ku(
-              'section',
-              {
-                model: rowModel,
-                concept: element.concept || '',
-                label: element.concept || '',
-                index: rowCMeta.index,
-                color: rowCMeta.color,
-              },
-              { doc: doc },
-            )
-          : el('span', null, element.concept || '')
-      conceptTd.appendChild(cBadge)
-      tr.appendChild(conceptTd)
+      if (mixedConcepts) {
+        var conceptTd = el('td')
+        if (element.concept) conceptTd.setAttribute('title', String(element.concept))
+        var cBadge =
+          UI && typeof UI.Ku === 'function'
+            ? UI.Ku(
+                'section',
+                {
+                  model: rowModel,
+                  concept: element.concept || '',
+                  label: element.concept || '',
+                  index: rowCMeta.index,
+                  color: rowCMeta.color,
+                },
+                { doc: doc },
+              )
+            : el('span', null, element.concept || '')
+        conceptTd.appendChild(cBadge)
+        tr.appendChild(conceptTd)
+      }
 
       fieldCols.forEach(function (k) {
         var rawVal = element.fields && element.fields[k] !== undefined ? element.fields[k] : ''
@@ -24321,7 +24319,10 @@ if (typeof window !== 'undefined') {
         }
         var val = displayCellText(rawVal)
         var td = el('td', 'nn-element-table-cell')
-        if (val && UI && typeof UI.Ku === 'function') {
+        var custom = renderCell ? renderCell(k, element) : null
+        if (custom) {
+          td.appendChild(custom)
+        } else if (val && !plain && UI && typeof UI.Ku === 'function') {
           td.appendChild(
             UI.Ku(
               'value',
@@ -24340,6 +24341,7 @@ if (typeof window !== 'undefined') {
         }
         if (val) td.setAttribute('title', val)
         td.addEventListener('dblclick', function () {
+          if (plain) return
           renderFieldDetailDialog(doc, {
             name: k,
             value: rawVal,
@@ -24372,7 +24374,7 @@ if (typeof window !== 'undefined') {
         tagsTd.appendChild(doc.createTextNode(tags))
       }
       if (tags) tagsTd.setAttribute('title', tags)
-      tr.appendChild(tagsTd)
+      if (tagged) tr.appendChild(tagsTd)
 
       if (hierarchy) rowRecords.set(element, tr)
 
@@ -24390,7 +24392,7 @@ if (typeof window !== 'undefined') {
     wrap.addEventListener('scroll', function () {
       if (topScroll.scrollLeft !== wrap.scrollLeft) topScroll.scrollLeft = wrap.scrollLeft
     })
-    content.appendChild(topScroll)
+    if (!plain) content.appendChild(topScroll)
     content.appendChild(wrap)
 
     chunked(
@@ -24421,40 +24423,6 @@ if (typeof window !== 'undefined') {
       visit(axisTree.roots, true)
     }
     if (hierarchy) updateAxisVisibility()
-  }
-
-  // Cards/Table toggle for the Model Explorer. Created once inside the explorer
-  // panel and re-rendered on refresh; the active mode lives in the boot state.
-  function renderExplorerToolbar(doc, mode, onChange) {
-    var content = doc.getElementById('nn-content')
-    if (!content || !content.parentNode) return
-    var host = doc.getElementById('nn-explorer-toolbar')
-    if (!host) {
-      host = el('div', 'nn-explorer-toolbar')
-      host.id = 'nn-explorer-toolbar'
-      content.parentNode.insertBefore(host, content)
-    }
-    host.innerHTML = ''
-    var group = el('div', 'nn-viewmode')
-    group.setAttribute('role', 'group')
-    group.setAttribute('aria-label', 'Element view mode')
-    ;[
-      ['sheets', 'Sheets'],
-      ['cards', 'Cards'],
-      ['badges', 'Badges'],
-      ['table', 'Table'],
-    ].forEach(function (pair) {
-      var b = el('button', 'nn-viewmode-btn', pair[1])
-      b.setAttribute('type', 'button')
-      b.setAttribute('data-mode', pair[0])
-      b.setAttribute('aria-pressed', pair[0] === mode ? 'true' : 'false')
-      if (pair[0] === mode) b.classList.add('active')
-      b.addEventListener('click', function () {
-        if (pair[0] !== mode && typeof onChange === 'function') onChange(pair[0])
-      })
-      group.appendChild(b)
-    })
-    host.appendChild(group)
   }
 
   function renderMatrices(doc, matrices, concepts, fallbackModelId, options) {
@@ -24708,7 +24676,7 @@ if (typeof window !== 'undefined') {
   var RESERVED_SHEET_IDS = ['generic']
   // The units a sheet may target. `concept` is listed so a concept sheet can exist
   // without a registry change; no container mounts one yet.
-  var SHEET_UNITS = ['element', 'concept', 'field']
+  var SHEET_UNITS = ['element', 'concept', 'field', 'model']
   // The id the built-in sheet uses, and the id a generic tab controls.
   var GENERIC_SHEET_ID = 'generic'
 
@@ -24827,11 +24795,7 @@ if (typeof window !== 'undefined') {
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'map', 'users', 'versions']
-
-  // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
-  // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
-  var KNOWLEDGE_SUBVIEWS = ['explorer', 'files', 'matrices']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel']
 
   var TAB_ICONS = {
     chart: 'bar-chart-2',
@@ -24942,8 +24906,7 @@ if (typeof window !== 'undefined') {
 
   var defaultViewRegistry = createViewRegistry()
 
-  // Creates the nav, the explorer/matrices/review panels and moves the hosts
-  // into them. Idempotent: existing nodes are reused.
+  // Creates the nav when the shell declares none. Idempotent: an existing one is reused.
   function ensureTabShell(doc, model) {
     var mainEl = doc && typeof doc.querySelector === 'function' ? doc.querySelector('main') : null
     var tabsNav = doc.getElementById('nn-view-tabs')
@@ -24958,32 +24921,7 @@ if (typeof window !== 'undefined') {
     }
     if (!tabsNav) return null
 
-    var explorerPanel = doc.getElementById('nn-tab-explorer')
-    if (!explorerPanel && mainEl) {
-      explorerPanel = el('div', 'nn-tab-panel active')
-      explorerPanel.id = 'nn-tab-explorer'
-      var hosts = ['nn-doc', 'nn-content', 'nn-matrices']
-        .map(function (id) {
-          return doc.getElementById(id)
-        })
-        .filter(Boolean)
-      if (hosts.length && hosts[0].parentNode === mainEl) {
-        mainEl.insertBefore(explorerPanel, hosts[0])
-        hosts.forEach(function (h) {
-          explorerPanel.appendChild(h)
-        })
-      } else {
-        mainEl.appendChild(explorerPanel)
-      }
-    }
-
-    var reviewPanel = doc.getElementById('nn-tab-review')
-    if (!reviewPanel && mainEl) {
-      reviewPanel = el('div', 'nn-tab-panel')
-      reviewPanel.id = 'nn-tab-review'
-      mainEl.appendChild(reviewPanel)
-    }
-    return { nav: tabsNav, main: mainEl, review: reviewPanel, explorer: explorerPanel }
+    return { nav: tabsNav, main: mainEl }
   }
 
   // meta.consoleScope = { view: id } marks a standalone --view export: no built-in
@@ -25111,7 +25049,6 @@ if (typeof window !== 'undefined') {
   /** Read-only consoles never offer an edit control. */
   function applyReadOnlyControls(doc) {
     var selectors = [
-      '#nn-review-dock button',
       '[data-nn-edit]',
       '.nn-card-edit',
       '[data-nn-propose]',
@@ -25134,9 +25071,8 @@ if (typeof window !== 'undefined') {
     })
   }
 
-  // Translates the iNNfo vocabulary for a newcomer. It lives in the Versions tab,
-  // beside the upgrade contract: both explain the domain in one place, and the
-  // header's info popover stays focused on the copy that produced this file.
+  // Translates the iNNfo vocabulary for a newcomer. It lives in the About
+  // dialog, beside the upgrade contract: both explain the domaiNN in one place.
   var VOCABULARY_LEGEND = [
     ['bluepriNNt', 'the template a model follows'],
     ['concept', 'a type of card'],
@@ -25146,7 +25082,7 @@ if (typeof window !== 'undefined') {
 
   // The upgrade contract, in one line. Someone looking at a domain is wondering
   // whether their work survives an upgrade; the answer is short enough to sit
-  // under the version it applies to in the Versions tab, and the full page is
+  // under the version it applies to in the About dialog, and the full page is
   // one link away.
   var UPGRADE_CONTRACT_URL =
     'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'
@@ -25172,9 +25108,9 @@ if (typeof window !== 'undefined') {
     )
   }
 
-  // Switches to the Knowledge tab with `token` (a facet such as `concept:Deal`) in
+  // Switches to the Navigator tab with `token` (a facet such as `concept:Deal`) in
   // the search box. Every "show me these" link in the console goes through here.
-  function revealInKnowledge(doc, token) {
+  function revealInNavigator(doc, token) {
     var search = doc.getElementById('nn-search')
     if (search) {
       search.value = token
@@ -25182,17 +25118,8 @@ if (typeof window !== 'undefined') {
         search.dispatchEvent(new CustomEvent('input', { bubbles: true }))
       }
     }
-    var expBtn = doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    var expBtn = doc.querySelector('.nn-tab[data-tab="navigator"]')
     if (expBtn && typeof expBtn.click === 'function') expBtn.click()
-  }
-
-  // A dashboard number: label, value and an optional line of context.
-  function kpiCard(label, value, sub) {
-    var card = el('div', 'nn-kpi-card')
-    card.appendChild(el('div', 'kpi-label', label))
-    card.appendChild(el('div', 'kpi-value', value))
-    if (sub) card.appendChild(el('div', 'kpi-sub', sub))
-    return card
   }
 
 
@@ -25297,7 +25224,7 @@ if (typeof window !== 'undefined') {
   // custom view and sheet one uniform breadcrumb, hash URL and element sheet experience.
   function openInNavigator(doc, target) {
     if (!doc || !target) return false
-    var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
+    var navBtn = doc.querySelector && doc.querySelector('.nn-tab[data-tab="navigator"]')
     var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
     var canSelect = !!(tabsApi && typeof tabsApi.select === 'function')
     // The tabs API is the authority that switches the panel and mounts the view; a console
@@ -25377,16 +25304,13 @@ if (typeof window !== 'undefined') {
       element: 'content',
     }
     var VALID_MODES = ['sheets', 'cards', 'badges', 'table']
-    var VALID_SCOPES = ['all', 'content', 'structure']
     var VALID_SUBS = ['browse', 'files', 'matrices']
 
     var openGroups = {}
-    var onboardVisible = true
     var helpOpen = false
     var isRendering = false
     var current = {
       sub: 'browse',
-      scope: 'all',
       mode: 'cards',
       focus: '',
       concept: '',
@@ -25404,6 +25328,34 @@ if (typeof window !== 'undefined') {
 
     function natureOf(kind) {
       return NAV_NATURE[kind] || 'content'
+    }
+
+    function queryModelScope(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      var values = []
+      parsed.operators.forEach(function (op) {
+        var key = String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase()
+        if (key !== 'scope') return
+        String((op && op.val) || '')
+          .split('|')
+          .forEach(function (value) {
+            var norm = value.trim().toLowerCase()
+            if (norm && values.indexOf(norm) === -1) values.push(norm)
+          })
+      })
+      var hasContent = values.indexOf('content') !== -1
+      var hasStructure = values.indexOf('structure') !== -1
+      if (hasContent && !hasStructure) return 'content'
+      if (hasStructure && !hasContent) return 'structure'
+      return 'all'
+    }
+
+    function queryIsScopeOnly(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      if (parsed.textTokens.length || !parsed.operators.length) return false
+      return parsed.operators.every(function (op) {
+        return String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+      })
     }
 
     function isStructuralModel(entry) {
@@ -25447,34 +25399,45 @@ if (typeof window !== 'undefined') {
       return b
     }
 
-    function levelBadge(kind, core) {
-      var names = {
-        domain: 'Domain',
-        document: 'Model',
-        section: 'Concept',
-        field: 'Field',
-        matrix: 'Matrix',
-        element: 'Element',
+    function iconMarkup(name, size) {
+      if (typeof nnIcons === 'undefined' || !nnIcons || typeof nnIcons.getSvg !== 'function') {
+        return ''
       }
-      var badge = el('span', 'nn-navigator-level', names[kind] || kind)
-      var level = kind === 'document' ? 'model' : kind === 'section' ? 'concept' : kind
-      badge.setAttribute('data-navigator-level', level)
-      badge.setAttribute('data-navigator-nature', natureOf(kind))
-      if (core) badge.setAttribute('data-navigator-core', 'true')
-      return badge
+      return nnIcons.getSvg(name, { size: size || 14 }) || ''
     }
 
-    function navRow(kind, label, detail, action, core) {
-      var row = button('', action)
-      row.className = 'nn-navigator-row'
+    function navRow(kind, ref, meta, action, core) {
+      var row = UI.NavRow(
+        { label: UI.Ku(kind, ref, { doc: doc }), meta: meta, onSelect: action },
+        { doc: doc },
+      )
       row.setAttribute('data-navigator-nature', natureOf(kind))
       if (core) row.setAttribute('data-navigator-core', 'true')
-      row.appendChild(levelBadge(kind, core))
-      row.appendChild(el('span', 'nn-navigator-row-label', label))
-      if (detail) row.appendChild(el('span', 'nn-navigator-row-detail', detail))
-      var arrow = el('span', 'nn-navigator-row-arrow', '→')
-      arrow.setAttribute('aria-hidden', 'true')
-      row.appendChild(arrow)
+      return row
+    }
+
+    function conceptRef(model, name) {
+      var cMeta = conceptMetaOf(schema.concepts, name)
+      return { model: String(model.id), concept: name, label: name, index: cMeta.index, color: cMeta.color }
+    }
+
+    function matrixRow(model, mx, concept) {
+      var slug = String(mx.slug || mx.name || 'matrix')
+      var row = navRow(
+        'matrix',
+        { model: String(model.id), name: slug, label: mx.name || slug },
+        (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
+        function () {
+          go({
+            focus: String(model.id),
+            concept: concept || mx.source || mx.target || '',
+            matrix: slug,
+            element: '',
+            field: '',
+          })
+        },
+      )
+      row.setAttribute('data-explorer-matrix', slug)
       return row
     }
 
@@ -25619,7 +25582,6 @@ if (typeof window !== 'undefined') {
       var hashStr = String((doc.location && doc.location.hash) || '')
       var next = {
         sub: 'browse',
-        scope: 'all',
         mode: 'cards',
         focus: '',
         concept: '',
@@ -25638,7 +25600,6 @@ if (typeof window !== 'undefined') {
       if (addressRoute) {
         Object.assign(next, resolveAddressState(addressRoute.address, addressRoute.params))
         if (VALID_MODES.indexOf(addressRoute.params.get('mode')) >= 0) next.mode = addressRoute.params.get('mode')
-        if (VALID_SCOPES.indexOf(addressRoute.params.get('scope')) >= 0) next.scope = addressRoute.params.get('scope')
       }
       var prefix = ['#navigator', '#explorer', '#files', '#matrices'].find(function (p) {
         return hashStr === p || hashStr.indexOf(p + '&') === 0 || hashStr.indexOf(p + '?') === 0
@@ -25652,8 +25613,6 @@ if (typeof window !== 'undefined') {
         var params = new URLSearchParams(paramStr)
         var sub = params.get('sub') || ''
         if (VALID_SUBS.indexOf(sub) >= 0) next.sub = sub
-        var scope = params.get('scope') || ''
-        if (VALID_SCOPES.indexOf(scope) >= 0) next.scope = scope
         var mode = params.get('mode') || ''
         if (VALID_MODES.indexOf(mode) >= 0) next.mode = mode
         next.focus = params.get('focus') || ''
@@ -25690,7 +25649,6 @@ if (typeof window !== 'undefined') {
     function hashOf(next) {
       var entries = []
       if (next.sub && next.sub !== 'browse') entries.push(['sub', next.sub])
-      if (next.scope && next.scope !== 'all') entries.push(['scope', next.scope])
       if (next.mode && next.mode !== 'cards') entries.push(['mode', next.mode])
       var address = next.sub === 'files' || next.sub === 'matrices' ? '' : canonicalNavigatorAddress(next)
       ;(address ? ['from', 'run', 'step', 'q', 'sort', 'g'] : ['focus', 'concept', 'element', 'field', 'matrix', 'from', 'run', 'step', 'q', 'sort', 'g']).forEach(
@@ -25710,7 +25668,6 @@ if (typeof window !== 'undefined') {
       var next = Object.assign(
         {
           sub: base.sub,
-          scope: base.scope,
           mode: base.mode,
           q: base.q,
           sort: base.sort,
@@ -25844,25 +25801,26 @@ if (typeof window !== 'undefined') {
 
     function renderModeToolbar(parent, activeMode, onModeChange) {
       var bar = el('div', 'nn-explorer-mode-bar')
-      var group = el('div', 'nn-viewmode')
-      group.setAttribute('role', 'group')
-      group.setAttribute('aria-label', 'Presentation mode')
-      ;[
-        ['sheets', 'Sheets'],
-        ['cards', 'Cards'],
-        ['badges', 'Badges'],
-        ['table', 'Table'],
-      ].forEach(function (pair) {
-        var b = el('button', 'nn-viewmode-btn' + (activeMode === pair[0] ? ' active' : ''), pair[1])
-        b.type = 'button'
-        b.setAttribute('data-explorer-mode', pair[0])
-        b.setAttribute('aria-pressed', activeMode === pair[0] ? 'true' : 'false')
-        b.addEventListener('click', function () {
-          if (pair[0] !== activeMode) onModeChange(pair[0])
-        })
-        group.appendChild(b)
-      })
-      bar.appendChild(group)
+      bar.appendChild(
+        UI.Tabs(
+          {
+            variant: 'segmented',
+            ariaLabel: 'Presentation mode',
+            active: activeMode,
+            items: ['sheets', 'cards', 'badges', 'table'].map(function (mode) {
+              return {
+                id: mode,
+                label: mode.charAt(0).toUpperCase() + mode.slice(1),
+                attrs: { 'data-explorer-mode': mode },
+              }
+            }),
+            onSelect: function (mode) {
+              if (mode !== activeMode) onModeChange(mode)
+            },
+          },
+          { doc: doc },
+        ),
+      )
       parent.appendChild(bar)
     }
 
@@ -25982,33 +25940,23 @@ if (typeof window !== 'undefined') {
       )
     }
 
-    function sheetSection(kind, label, core) {
+    function sheetSection(kind, label) {
       var section = el('section', 'nn-navigator-sheet nn-navigator-sheet--open')
       section.setAttribute('data-navigator-nature', natureOf(kind))
-      if (core) section.setAttribute('data-navigator-core', 'true')
       var head = el('div', 'nn-navigator-sheet-body')
       var title = el('div', 'nn-navigator-sheet-heading')
-      title.appendChild(levelBadge(kind, core))
-      if (UI && typeof UI.Ku === 'function') {
-        try {
-          title.appendChild(
-            UI.Ku(
-              kind,
-              {
-                label: label,
-                name: label,
-                concept: kind === 'section' ? label : undefined,
-                model: kind === 'domain' ? fallbackModelId : current.focus || '',
-              },
-              { doc: doc },
-            ),
-          )
-        } catch {
-          title.appendChild(el('strong', null, label))
-        }
-      } else {
-        title.appendChild(el('strong', null, label))
-      }
+      title.appendChild(
+        UI.Ku(
+          kind,
+          {
+            label: label,
+            name: label,
+            concept: kind === 'section' ? label : current.concept || undefined,
+            model: current.focus || '',
+          },
+          { doc: doc },
+        ),
+      )
       head.appendChild(title)
       section.appendChild(head)
       return { section: section, body: head }
@@ -26074,7 +26022,7 @@ if (typeof window !== 'undefined') {
     }
 
     function renderOnboarding(bodyHost) {
-      if (!onboardVisible || current.sub !== 'browse' || current.focus || current.q) return
+      if (!helpOpen || current.sub !== 'browse' || current.focus || current.q) return
       var box = el('section', 'nn-explorer-onboarding')
       box.setAttribute('data-explorer-onboarding', 'true')
       var contentModels = models.filter(function (m) {
@@ -26107,8 +26055,8 @@ if (typeof window !== 'undefined') {
             ' structure & records · ' +
             String(elements.length) +
             ' knowledge units' +
-            (hasFiles ? ' · ' + String(filesPayload.inventory.length) + ' files' : '') +
-            (hasMatrices ? ' · ' + String(matrices.length) + ' matrices' : ''),
+            (hasFiles ? ' · ' + plural(filesPayload.inventory.length, 'file') : '') +
+            (hasMatrices ? ' · ' + plural(matrices.length, 'matrix', 'matrices') : ''),
         ),
       )
       var actions = el('div', 'nn-explorer-onboarding-actions')
@@ -26143,7 +26091,7 @@ if (typeof window !== 'undefined') {
       box.appendChild(left)
       box.appendChild(
         button('Hide', function () {
-          onboardVisible = false
+          helpOpen = false
           render()
         }, 'nn-explorer-onboarding-hide'),
       )
@@ -26198,13 +26146,53 @@ if (typeof window !== 'undefined') {
       bodyHost.appendChild(panel)
     }
 
+    // The values the concept's elements hold in one field; each opens the elements holding it.
+    function fieldValues(model, concept, field) {
+      var counts = new Map()
+      inModelOf(model).forEach(function (e) {
+        if (!e || e.concept !== concept) return
+        var raw = e.fields ? e.fields[field] : null
+        ;(Array.isArray(raw) ? raw : [raw]).forEach(function (v) {
+          var text = v == null || typeof v === 'object' ? '' : String(v).trim()
+          if (text) counts.set(text, (counts.get(text) || 0) + 1)
+        })
+      })
+      var box = el('section', 'nn-explorer-values')
+      box.appendChild(el('h3', 'font-semibold mt-4', 'Values in use (' + counts.size + ')'))
+      if (!counts.size) {
+        box.appendChild(el('p', 'text-sm muted', 'No element fills this field.'))
+        return box
+      }
+      var list = el('div', 'nn-explorer-value-list')
+      var sorted = Array.from(counts).sort(function (a, b) {
+        return b[1] - a[1]
+      })
+      sorted.slice(0, 30).forEach(function (pair) {
+        var chip = el('button', 'nn-explorer-value', pair[0] + ' · ' + pair[1])
+        chip.type = 'button'
+        chip.title = pair[0]
+        chip.setAttribute('data-explorer-value', pair[0])
+        chip.addEventListener('click', function () {
+          go({ field: '', q: formatFacetToken(field, pair[0]) })
+        })
+        list.appendChild(chip)
+      })
+      box.appendChild(list)
+      if (sorted.length > 30)
+        box.appendChild(el('p', 'text-sm muted', sorted.length - 30 + ' more values not listed.'))
+      return box
+    }
+
     function renderBrowse(bodyHost) {
+      var backButton = null
       if (current.from) {
-        bodyHost.appendChild(
-          button('← Back', function () {
+        backButton = button(
+          '← Back',
+          function () {
             var back = String(current.from)
             doc.location.hash = back.charAt(0) === '#' ? back : '#' + back
-          }),
+          },
+          'nn-back',
         )
       }
       var chosen = models.find(function (m) {
@@ -26213,20 +26201,23 @@ if (typeof window !== 'undefined') {
 
       // 1. Domain Root
       if (!chosen) {
+        if (backButton) bodyHost.appendChild(backButton)
         if (current.element) {
           applyFilterScope({ active: false })
           bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
           return
         }
-        // The bar's universe is what the chosen scope shows: Content leaves the structural
-        // collections (and their blueprints) out of its counts and facets.
+        var queryScope = queryModelScope(current.q)
         var scopeAdmits = function (model) {
-          if (current.scope === 'all') return true
-          return current.scope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
+          if (queryScope === 'all') return true
+          return queryScope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
         }
         var scopedModels = models.filter(scopeAdmits)
         var scopedUniverse = elements.filter(function (e) {
           if (!e) return false
+          if (e.scope === 'content' || e.scope === 'structure') {
+            return queryScope === 'all' || e.scope === queryScope
+          }
           return scopeAdmits(
             models.find(function (m) {
               return String(m.id) === String(e.modelId || fallbackModelId)
@@ -26237,8 +26228,8 @@ if (typeof window !== 'undefined') {
         var domainHierarchy = domainAxes.length ? { axes: domainAxes, models: scopedModels } : null
         applyFilterScope({
           active: true,
-          elements: scopedUniverse,
-          models: scopedModels,
+          elements: elements,
+          models: models,
           sortable: true,
           hierarchy: domainHierarchy,
           scope: {
@@ -26256,31 +26247,6 @@ if (typeof window !== 'undefined') {
         renderHelpPanel(bodyHost)
         renderOnboarding(bodyHost)
 
-        var rootTop = el('div', 'nn-explorer-root-bar')
-        var scopeGroup = el('div', 'nn-viewmode nn-explorer-scope-group')
-        scopeGroup.setAttribute('role', 'group')
-        scopeGroup.setAttribute('aria-label', 'Model scope')
-        ;[
-          ['all', 'All'],
-          ['content', 'Content'],
-          ['structure', 'Structure'],
-        ].forEach(function (pair) {
-          var sb = el(
-            'button',
-            'nn-viewmode-btn' + (current.scope === pair[0] ? ' active' : ''),
-            pair[1],
-          )
-          sb.type = 'button'
-          sb.setAttribute('data-explorer-scope', pair[0])
-          sb.setAttribute('aria-pressed', current.scope === pair[0] ? 'true' : 'false')
-          sb.addEventListener('click', function () {
-            go({ scope: pair[0] })
-          })
-          scopeGroup.appendChild(sb)
-        })
-        rootTop.appendChild(scopeGroup)
-        bodyHost.appendChild(rootTop)
-
         var activeAxis =
           current.g &&
           domainAxes.find(function (ax) {
@@ -26293,17 +26259,18 @@ if (typeof window !== 'undefined') {
           return
         }
 
-        // Transversal KU search results right at root when `q` is active!
-        if (current.q) {
-          var scopedRootElements = elements.filter(function (e) {
-            if (!e) return false
-            if (current.scope === 'all') return true
-            var owner = models.find(function (m) {
-              return String(m.id) === String(e.modelId || fallbackModelId)
-            })
-            var isStruct = isStructuralModel(owner)
-            return current.scope === 'structure' ? isStruct : !isStruct
-          })
+        // A pure model-scope filter still browses the grouped model list (filtered below);
+        // any text/unit query shows the matching units at the root like every other filter.
+        var onlyScopeFilter = queryIsScopeOnly(current.q)
+        var asksForUsers = parseFilterQuery(current.q || '').operators.some(function (op) {
+          return op.key === 'concept' && String(op.val).toLowerCase() === 'user'
+        })
+        if (asksForUsers && !usersOf(elements).length) {
+          bodyHost.appendChild(usersGuidance())
+          return
+        }
+        if (current.q && !onlyScopeFilter) {
+          var scopedRootElements = elements
           var matchedRoot = filteredList(scopedRootElements)
           var searchHead = el('div', 'nn-explorer-section-head')
           searchHead.appendChild(
@@ -26327,7 +26294,7 @@ if (typeof window !== 'undefined') {
         var groupsWrap = el('div', 'nn-navigator-groups')
         bodyHost.appendChild(groupsWrap)
         var topModels = models.filter(function (m) {
-          return !parentModel(m)
+          return !parentModel(m) && scopeAdmits(m)
         })
         var collectionsBucket = []
         var contentBucket = []
@@ -26340,16 +26307,15 @@ if (typeof window !== 'undefined') {
 
         function buildBranch(m) {
           var children = models.filter(function (cand) {
-            return parentModel(cand) === m
+            return parentModel(cand) === m && scopeAdmits(cand)
           })
           var li = el('li', 'nn-navigator-tree-item')
           var detail =
             (m.storage && m.storage.concept ? m.storage.concept + ' · ' : '') +
-            String(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length) +
-            ' elements'
+            plural(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length, 'element')
           var row = navRow(
             'document',
-            m.title || m.id,
+            { id: String(m.id), model: String(m.id), label: m.title || m.id },
             detail,
             function () {
               go({ focus: String(m.id), concept: '', element: '', field: '', matrix: '' })
@@ -26405,7 +26371,7 @@ if (typeof window !== 'undefined') {
               if (open) shown = shown.concat(hiddenRows)
             }
           }
-          head.appendChild(el('span', 'nn-navigator-group-count', String(shown.length)))
+          head.appendChild(el('span', 'nn-navigator-group-count', shown.length + (shown.length < members.length ? ' of ' + members.length : '')))
           section.appendChild(head)
           var ul = el('ul', 'nn-navigator-tree')
           shown.forEach(function (m) {
@@ -26415,23 +26381,22 @@ if (typeof window !== 'undefined') {
           groupsWrap.appendChild(section)
         }
 
-        if (current.scope !== 'structure') {
-          appendGroup('collections', 'Collections', collectionsBucket)
-          appendGroup('content', 'Content', contentBucket)
-        }
-        if (current.scope !== 'content') {
-          appendGroup('records', 'Structure & Records', structureBucket, {
-            hidden: isCollapsedRecord,
-          })
-        }
+        appendGroup('collections', 'Collections', collectionsBucket)
+        appendGroup('content', 'Content', contentBucket)
+        appendGroup('records', 'Structure & Records', structureBucket, {
+          hidden: isCollapsedRecord,
+        })
         if (!groupsWrap.children.length) {
-          groupsWrap.appendChild(el('p', 'nn-navigator-empty', 'No models in this scope.'))
+          groupsWrap.appendChild(UI.EmptyState({ message: 'No models in this scope.' }, { doc: doc }))
         }
         return
       }
 
-      // Breadcrumb for all inner levels
-      bodyHost.appendChild(renderTrail(chosen))
+      // Breadcrumb for all inner levels, with the way back at its start.
+      var trailRow = el('div', 'nn-trail-row')
+      if (backButton) trailRow.appendChild(backButton)
+      trailRow.appendChild(renderTrail(chosen))
+      bodyHost.appendChild(trailRow)
       renderHelpPanel(bodyHost)
 
       var rawInModel = inModelOf(chosen)
@@ -26472,24 +26437,29 @@ if (typeof window !== 'undefined') {
           },
         })
 
-        var mSheetObj = sheetSection('document', chosen.title || chosen.id, isStructuralModel(chosen))
-        mSheetObj.section.setAttribute('data-explorer-model-sheet', String(chosen.id))
-        var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
-        var mHeading = mSheetObj.section.querySelector('.nn-navigator-sheet-heading')
-        if (chosenBlueprint && mHeading) {
-          var blueprintChip = el('span', 'nn-navigator-blueprint-chip', chosenBlueprint)
-          blueprintChip.setAttribute('data-navigator-blueprint-chip', chosenBlueprint)
-          mHeading.appendChild(blueprintChip)
-        }
-        var mBody = mSheetObj.body
-        bodyHost.appendChild(mSheetObj.section)
-
         // A chosen hierarchy axis lays the model and the models it contains out as one tree.
         var activeModelAxis =
           current.g &&
           modelAxes.find(function (ax) {
             return ax && String(ax.id) === String(current.g)
           })
+
+        var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
+        var modelCard = modelCardNode(doc, chosen, {
+          domId: 'model-card-' + String(chosen.id || 'model').replace(/[^a-zA-Z0-9_-]+/g, '-'),
+          payload: { schema: schema, model: model, meta: meta },
+          blueprintChip: chosenBlueprint || null,
+          // The Concepts and Elements sections follow the card, except under a tree axis.
+          listsBelow: !activeModelAxis,
+          collapsible: false,
+          open: true,
+        })
+        modelCard.setAttribute('data-explorer-model-sheet', String(chosen.id))
+        if (isStructuralModel(chosen)) modelCard.setAttribute('data-navigator-core', 'true')
+        bodyHost.appendChild(modelCard)
+        var mBody = el('div', 'nn-explorer-model-body')
+        bodyHost.appendChild(mBody)
+
         if (activeModelAxis) {
           var modelTreeBox = el('div', 'overflow-x-auto')
           mBody.appendChild(modelTreeBox)
@@ -26508,7 +26478,7 @@ if (typeof window !== 'undefined') {
           children.forEach(function (child) {
             var crow = navRow(
               'document',
-              child.title || child.id,
+              { id: String(child.id), model: String(child.id), label: child.title || child.id },
               (child.storage && child.storage.concept) || '',
               function () {
                 go({ focus: String(child.id), concept: '', element: '', field: '', matrix: '' })
@@ -26536,19 +26506,33 @@ if (typeof window !== 'undefined') {
         if (current.q) conceptNames = conceptNames.filter(function (c) { return conceptCounts[c] > 0 })
         if (conceptNames.length) {
           mBody.appendChild(el('h3', 'font-semibold mt-4', 'Concepts'))
-          var cWrap = el('div', 'nn-explorer-component-pills')
+          var conceptRow = function (cName) {
+            var count = conceptCounts[cName] || 0
+            var row = navRow('section', conceptRef(chosen, cName), plural(count, 'element'), function () {
+              go({ focus: String(chosen.id), concept: cName, element: '', field: '', matrix: '' })
+            })
+            row.setAttribute('data-explorer-concept', cName)
+            return row
+          }
+          var cWrap = el('div', 'nn-explorer-rows nn-explorer-concepts')
+          var emptyNames = []
           conceptNames.forEach(function (cName) {
-            var cBtn = button(
-              cName + ' (' + String(conceptCounts[cName] || 0) + ')',
-              function () {
-                go({ focus: String(chosen.id), concept: cName, element: '', field: '', matrix: '' })
-              },
-              'nn-explorer-component-pill',
-            )
-            cBtn.setAttribute('data-explorer-concept', cName)
-            cWrap.appendChild(cBtn)
+            if (conceptCounts[cName]) cWrap.appendChild(conceptRow(cName))
+            else emptyNames.push(cName)
           })
           mBody.appendChild(cWrap)
+          if (emptyNames.length) {
+            var emptyBox = el('details', 'nn-explorer-empty-concepts')
+            emptyBox.appendChild(
+              el('summary', null, plural(emptyNames.length, 'concept') + ' without elements'),
+            )
+            var emptyRows = el('div', 'nn-explorer-rows')
+            emptyNames.forEach(function (cName) {
+              emptyRows.appendChild(conceptRow(cName))
+            })
+            emptyBox.appendChild(emptyRows)
+            mBody.appendChild(emptyBox)
+          }
         }
 
         // Matrix components of this model
@@ -26558,23 +26542,7 @@ if (typeof window !== 'undefined') {
         if (modelMatrices.length) {
           mBody.appendChild(el('h3', 'font-semibold mt-4', 'Matrices'))
           modelMatrices.forEach(function (mx) {
-            var slug = String(mx.slug || mx.name || 'matrix')
-            var mxRow = navRow(
-              'matrix',
-              mx.name || slug,
-              (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
-              function () {
-                go({
-                  focus: String(chosen.id),
-                  concept: mx.source || mx.target || '',
-                  matrix: slug,
-                  element: '',
-                  field: '',
-                })
-              },
-            )
-            mxRow.setAttribute('data-explorer-matrix', slug)
-            mBody.appendChild(mxRow)
+            mBody.appendChild(matrixRow(chosen, mx))
           })
         }
 
@@ -26608,15 +26576,15 @@ if (typeof window !== 'undefined') {
           return f && f.name === current.field
         })
         var fObj = sheetSection('field', current.field)
-        fObj.body.appendChild(
-          el(
-            'p',
-            'text-sm mt-2',
-            fDef
-              ? (fDef.type || 'text') + (fDef.description ? ' · ' + fDef.description : '')
-              : 'Field definition not available.',
-          ),
-        )
+        if (fDef) {
+          fObj.body.appendChild(
+            conceptFieldNodes(doc, fDef, concept, schema, String(chosen.id)).dd,
+          )
+          fObj.body.appendChild(fieldValues(chosen, concept, current.field))
+        } else {
+          fObj.body.appendChild(el('p', 'text-sm mt-2', 'Field definition not available.'))
+        }
+        fObj.section.classList.add('nn-explorer-field')
         bodyHost.appendChild(fObj.section)
         return
       }
@@ -26688,13 +26656,18 @@ if (typeof window !== 'undefined') {
 
         if (fieldDefs.length) {
           cBody.appendChild(el('h3', 'font-semibold mt-4', 'Fields'))
-          var fWrap = el('div', 'nn-explorer-component-pills')
+          var fWrap = el('div', 'nn-explorer-rows')
           fieldDefs.forEach(function (fd) {
-            var fb = button(fd.name + (fd.type ? ' (' + fd.type + ')' : ''), function () {
-              go({ focus: String(chosen.id), concept: concept, field: fd.name, element: '', matrix: '' })
-            })
-            fb.setAttribute('data-explorer-field', fd.name)
-            fWrap.appendChild(fb)
+            var row = navRow(
+              'field',
+              { model: String(chosen.id), concept: concept, name: fd.name, label: fd.name },
+              fd.type || '',
+              function () {
+                go({ focus: String(chosen.id), concept: concept, field: fd.name, element: '', matrix: '' })
+              },
+            )
+            row.setAttribute('data-explorer-field', fd.name)
+            fWrap.appendChild(row)
           })
           cBody.appendChild(fWrap)
         }
@@ -26708,16 +26681,7 @@ if (typeof window !== 'undefined') {
         if (cMatrices.length) {
           cBody.appendChild(el('h3', 'font-semibold mt-4', 'Matrices'))
           cMatrices.forEach(function (mx) {
-            var slug = String(mx.slug || mx.name || 'matrix')
-            var mr = navRow(
-              'matrix',
-              mx.name || slug,
-              (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
-              function () {
-                go({ focus: String(chosen.id), concept: concept, matrix: slug, element: '', field: '' })
-              },
-            )
-            cBody.appendChild(mr)
+            cBody.appendChild(matrixRow(chosen, mx, concept))
           })
         }
 
@@ -26743,19 +26707,9 @@ if (typeof window !== 'undefined') {
         bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
         return
       }
-      var fields = Object.keys(item.fields || {}).map(function (key) {
-        return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) }
-      })
       var itemConceptDef = (schema.concepts || []).find(function (c) {
         return c.name === item.concept
       })
-      ;(itemConceptDef && Array.isArray(itemConceptDef.fields) ? itemConceptDef.fields : []).forEach(
-        function (def) {
-          if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
-          if (Object.prototype.hasOwnProperty.call(item.fields || {}, def.name)) return
-          fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
-        },
-      )
       var sheetOpts = current.step
         ? {
             payload: {
@@ -26768,18 +26722,14 @@ if (typeof window !== 'undefined') {
         : undefined
       var cardActions = buildCardActions()
       var card = UI.ElementCard(
-        {
-          id: item.id,
-          name: item.name,
-          conceptId: item.concept,
-          description: item.description,
-          fields: fields,
-          relations: item.relations || [],
-          incomingRelations: incoming[item.id] || [],
-          citations: item.citations,
-          tags: getElementEffectiveTags(item),
-          path: canonicalElementAddress(item, chosen.id) || null,
-        },
+        elementCardData(item, {
+          refs: refs,
+          concepts: schema.concepts,
+          schema: schema,
+          incoming: incoming[item.id],
+          modelId: chosen.id,
+          declaredFields: itemConceptDef && itemConceptDef.fields,
+        }),
         {
           doc: doc,
           domId: 'el-' + String(item.id || ''),
@@ -26794,6 +26744,24 @@ if (typeof window !== 'undefined') {
           isKnowledgeBound: cardActions.isKnowledgeBound,
           referenceIndex: (doc.__nnConsoleState && doc.__nnConsoleState.referenceIndex) || null,
           onReference: cardActions.onReference,
+          // A relation row opens its target, with the way back in the address.
+          onRelation: function (target) {
+            var address = String(target)
+            var hit =
+              elements.find(function (e) {
+                return (
+                  String(e.id) === address ||
+                  (e.modelId && e.modelId + '@' + (e.slug || e.id) === address)
+                )
+              }) || findElementByAddress(String(chosen.id), address)
+            if (hit)
+              go({
+                focus: String(hit.modelId || fallbackModelId),
+                concept: hit.concept,
+                element: String(hit.id),
+                from: hashOf(current),
+              })
+          },
           onRef: function (refId) {
             var target = refs && isObject(refs[String(refId)]) ? refs[String(refId)] : null
             if (target) renderRefDialog(doc, target)
@@ -26811,9 +26779,9 @@ if (typeof window !== 'undefined') {
         },
       )
       wireCardMedia(doc, card, item, conceptMetaOf(schema.concepts || [], item.concept).hexColor)
-      var cardHead = card.querySelector('.nn-card-head')
-      if (cardHead) cardHead.insertBefore(levelBadge('element', isStructuralModel(chosen)), cardHead.firstChild)
       bodyHost.appendChild(card)
+      var connections = connectionsSection(doc, String(item.id), elements, schema)
+      if (connections) bodyHost.appendChild(connections)
 
       if (item.concept === 'Artifact' && current.run) {
         var recorded = runRecordedForArtifact({ model: model }, item, current.run)
@@ -26836,15 +26804,25 @@ if (typeof window !== 'undefined') {
           containment.appendChild(el('h3', 'nn-navigator-relations-title', 'Containment'))
           if (parentM) {
             containment.appendChild(
-              navRow('document', parentM.title || parentM.id, 'Contained by', function () {
-                go({ focus: String(parentM.id), concept: '', element: '', field: '', matrix: '' })
-              }),
+              navRow(
+                'document',
+                { id: String(parentM.id), model: String(parentM.id), label: parentM.title || parentM.id },
+                'Contained by',
+                function () {
+                  go({ focus: String(parentM.id), concept: '', element: '', field: '', matrix: '' })
+                },
+              ),
             )
           }
           children.forEach(function (ch) {
-            var containedRow = navRow('document', ch.title || ch.id, 'Contains', function () {
+            var containedRow = navRow(
+              'document',
+              { id: String(ch.id), model: String(ch.id), label: ch.title || ch.id },
+              'Contains',
+              function () {
                 go({ focus: String(ch.id), concept: '', element: '', field: '', matrix: '' })
-              })
+              },
+            )
             containedRow.setAttribute('data-navigator-contained', String(ch.id))
             containment.appendChild(containedRow)
           })
@@ -26852,78 +26830,6 @@ if (typeof window !== 'undefined') {
         }
       }
 
-      // 1-hop Relations
-      var outgoing = []
-      var seenRel = {}
-      var atChar = String.fromCharCode(64)
-      ;(item.relations || []).forEach(function (edge) {
-        if (!edge || !edge.target) return
-        var tgt = String(edge.target)
-        var fullTgt = tgt.indexOf(atChar) >= 0 ? tgt : String(chosen.id) + atChar + tgt
-        var key = String(edge.field || '') + '\0' + fullTgt
-        if (seenRel[key]) return
-        seenRel[key] = true
-        outgoing.push({ field: edge.field || '', target: fullTgt })
-      })
-      Object.keys(item.fields || {}).forEach(function (key) {
-        var vals = Array.isArray(item.fields[key]) ? item.fields[key] : [item.fields[key]]
-        vals.forEach(function (v) {
-          if (typeof v !== 'string') return
-          var tr = v.trim()
-          if (tr.charAt(0) !== '@') return
-          var ref = tr.slice(1)
-          var fullRef = ref.indexOf(atChar) >= 0 ? ref : String(chosen.id) + atChar + ref
-          var k2 = key + '\0' + fullRef
-          if (!seenRel[k2]) {
-            seenRel[k2] = true
-            outgoing.push({ field: key, target: fullRef })
-          }
-        })
-      })
-      var incEdges = (incoming[item.id] || []).map(function (e) {
-        return { direction: 'in', field: e.field || 'link', address: e.target }
-      })
-      var relItems = outgoing
-        .map(function (e) {
-          return { direction: 'out', field: e.field || 'link', address: e.target }
-        })
-        .concat(incEdges)
-      if (relItems.length) {
-        var relBlock = el('section', 'nn-navigator-relations')
-        relBlock.setAttribute('data-navigator-graph', 'true')
-        relBlock.appendChild(el('h3', 'nn-navigator-relations-title', 'Relations'))
-        var rList = el('ul', 'nn-navigator-relations-list')
-        relItems.forEach(function (rel) {
-          var li = el('li', 'nn-navigator-relations-item')
-          li.setAttribute('data-navigator-direction', rel.direction)
-          li.appendChild(
-            el('span', 'nn-navigator-relations-dir', rel.direction === 'out' ? 'Points to' : 'Pointed to by'),
-          )
-          li.appendChild(el('span', 'nn-navigator-relations-field', rel.field))
-          var tgtEl = elements.find(function (e) {
-            var address = String(rel.address || '')
-            return String(e.id) === address ||
-              (e.modelId && String(e.modelId) + '@' + String(e.slug || e.id) === address)
-          })
-          if (tgtEl) {
-            var rb = button(tgtEl.name || tgtEl.id, function () {
-              go({
-                focus: String(tgtEl.modelId || fallbackModelId),
-                concept: tgtEl.concept,
-                element: String(tgtEl.id),
-                from: hashOf(current),
-              })
-            })
-            rb.classList.add('nn-navigator-relations-target')
-            li.appendChild(rb)
-          } else {
-            li.appendChild(el('span', 'nn-navigator-relations-target', rel.address || '(unresolved)'))
-          }
-          rList.appendChild(li)
-        })
-        relBlock.appendChild(rList)
-        bodyHost.appendChild(relBlock)
-      }
     }
 
     function render() {
@@ -26931,60 +26837,49 @@ if (typeof window !== 'undefined') {
       try {
         host.innerHTML = ''
         var subBar = el('div', 'nn-explorer-subbar')
-        var subNav = el('nav', 'nn-explorer-subtabs tabs tabs-bordered gap-1')
-        subNav.setAttribute('aria-label', 'Navigator views')
-        var subNavList = el('div', 'nn-explorer-subtabs-list')
-        ;[
-          { id: 'browse', label: 'Browse', show: true },
-          {
-            id: 'files',
-            label:
-              'Files' +
-              (filesPayload && Array.isArray(filesPayload.inventory)
-                ? ' (' + String(filesPayload.inventory.length) + ')'
-                : ''),
-            show: hasFiles,
-          },
-          {
-            id: 'matrices',
-            label: 'Matrices (' + String(matrices.length) + ')',
-            show: hasMatrices,
-          },
-        ].forEach(function (tabDef) {
-          if (!tabDef.show) return
-          var on = current.sub === tabDef.id
-          var btn = el(
-            'button',
-            'nn-view-tab nn-view-subtab nn-explorer-subtab' + (on ? ' active' : ''),
-            tabDef.label,
-          )
-          btn.type = 'button'
-          btn.setAttribute('data-explorer-subtab', tabDef.id)
-          btn.setAttribute('aria-current', on ? 'page' : 'false')
-          btn.addEventListener('click', function () {
-            go({ sub: tabDef.id })
+        var inventory = filesPayload && Array.isArray(filesPayload.inventory) ? filesPayload.inventory : null
+        subBar.appendChild(
+          UI.Tabs(
+            {
+              ariaLabel: 'Navigator views',
+              active: current.sub,
+              items: [
+                { id: 'browse', label: 'Browse', show: true },
+                { id: 'files', label: 'Files', count: inventory && inventory.length, show: hasFiles },
+                { id: 'matrices', label: 'Matrices', count: matrices.length, show: hasMatrices },
+              ]
+                .filter(function (tab) {
+                  return tab.show
+                })
+                .map(function (tab) {
+                  tab.attrs = { 'data-explorer-subtab': tab.id }
+                  return tab
+                }),
+              onSelect: function (id) {
+                go({ sub: id })
+              },
+            },
+            { doc: doc },
+          ),
+        )
+
+        if (current.sub === 'browse') {
+          var helpBtn = el('button', 'nn-explorer-info-btn' + (helpOpen ? ' active' : ''))
+          helpBtn.type = 'button'
+          helpBtn.setAttribute('data-explorer-info-btn', 'true')
+          helpBtn.setAttribute('aria-expanded', helpOpen ? 'true' : 'false')
+          helpBtn.setAttribute('aria-label', helpOpen ? 'Hide help' : 'Show help')
+          helpBtn.setAttribute('title', helpOpen ? 'Hide help' : 'Show help')
+          helpBtn.innerHTML = iconMarkup('info', 16) || '<span aria-hidden="true">i</span>'
+          helpBtn.addEventListener('click', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+            helpOpen = !helpOpen
+            render()
           })
-          subNavList.appendChild(btn)
-        })
-        subNav.appendChild(subNavList)
-        subBar.appendChild(subNav)
-
-        var subControls = el('div', 'nn-explorer-subcontrols')
-        var helpBtn = button('Search tips ?', function () {
-          helpOpen = !helpOpen
-          if (current.sub !== 'browse') go({ sub: 'browse' })
-          else render()
-        }, 'nn-explorer-help-btn' + (helpOpen ? ' active' : ''))
-        helpBtn.setAttribute('data-explorer-help-btn', 'true')
-        subControls.appendChild(helpBtn)
-
-        var guideBtn = button(onboardVisible ? 'Hide guide' : 'Show guide', function () {
-          onboardVisible = !onboardVisible
-          render()
-        }, 'nn-explorer-guide-btn')
-        guideBtn.setAttribute('data-explorer-onboarding-toggle', 'true')
-        subControls.appendChild(guideBtn)
-        subBar.appendChild(subControls)
+          var subControls = el('div', 'nn-explorer-subcontrols')
+          subControls.appendChild(helpBtn)
+          subBar.appendChild(subControls)
+        }
         host.appendChild(subBar)
 
         var bodyHost = el('div', 'nn-explorer-body')
@@ -26993,21 +26888,6 @@ if (typeof window !== 'undefined') {
         if (current.sub === 'files' && hasFiles) {
           applyFilterScope({ active: false })
           var filesHost = el('section', 'nn-explorer-files-host')
-          filesHost.innerHTML =
-            '<div class="nn-files-toolbar">' +
-            '<div class="nn-files-view-toggle">' +
-            '<button type="button" class="nn-btn nn-btn-sm active" data-mode="explorer">Browse files</button>' +
-            '<button type="button" class="nn-btn nn-btn-sm" data-mode="pipeline">Processing stages</button>' +
-            '</div>' +
-            '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
-            '</div>' +
-            '<div class="nn-files-view-container view-mode-explorer">' +
-            '<div class="nn-files-split">' +
-            '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
-            '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
-            '</div>' +
-            '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
-            '</div>'
           bodyHost.appendChild(filesHost)
           renderFilesTab(doc, filesPayload, {
             host: filesHost,
@@ -27033,8 +26913,7 @@ if (typeof window !== 'undefined') {
         renderBrowse(bodyHost)
       } finally {
         isRendering = false
-        // Review mode decorates cards (change state, proposal anchors) on this signal; the
-        // shell only emits it for #nn-content, so the view announces its own panel.
+        // Review mode decorates cards (change state, proposal anchors) on this signal.
         var RenderedEvent =
           (doc.defaultView && doc.defaultView.CustomEvent) ||
           (typeof CustomEvent !== 'undefined' ? CustomEvent : null)
@@ -27096,6 +26975,10 @@ if (typeof window !== 'undefined') {
     }
   }
 
+  // ---- Alerts: the one place for what is wrong in the domaiNN ---------------------
+  // Diagnostics of the last export, lineage warnings, model placement and file integrity,
+  // one row each: severity, message, the unit or file it is about, and what to do.
+
   function localAlertRows(meta) {
     var preflight = meta && meta.preflight
     var items = preflight && Array.isArray(preflight.items) ? preflight.items : []
@@ -27130,12 +27013,24 @@ if (typeof window !== 'undefined') {
     })
   }
 
-  function queuedLocalDiagnosticAck(doc, row) {
+  function draftsOfDocument(doc) {
     var st = (doc && doc.__nnConsoleState) || activeState
-    var drafts = st && st.store && typeof st.store.drafts === 'function' ? st.store.drafts() : []
-    return drafts.some(function (draft) {
+    return st && st.store && typeof st.store.drafts === 'function' ? st.store.drafts() : []
+  }
+
+  function queuedLocalDiagnosticAck(doc, row) {
+    return draftsOfDocument(doc).some(function (draft) {
       return draft && draft.kind === 'domain_alert_ack' && draft.fingerprint === row.fingerprint
     })
+  }
+
+  function queuedAcceptDraftFor(doc, modelId) {
+    var want = String(modelId || '')
+    return (
+      draftsOfDocument(doc).filter(function (d) {
+        return d && d.kind === 'accept_warnings' && String(d.target || d.knowledge_id || '') === want
+      })[0] || null
+    )
   }
 
   function refreshAlertDrafts(doc, render) {
@@ -27156,7 +27051,8 @@ if (typeof window !== 'undefined') {
           !change ||
           change.op !== 'comment' ||
           String(change.status || (changeset && changeset.status) || '') !== 'applied'
-        ) return
+        )
+          return
         var notes = String(change.notes || '')
         var match = notes.match(/^Domain diagnostic acknowledgement: (.+)$/)
         if (match) {
@@ -27179,202 +27075,408 @@ if (typeof window !== 'undefined') {
     return current
   }
 
-  function domainAlertActiveCount(meta, payload) {
-    var rows = localAlertRows(meta)
-    var acks = readAlertAcks(payload, rows)
-    var localCount = rows.filter(function (row) {
-      return !acks[row.id]
-    }).length
-    var lineageModels =
+  var SEVERITY = {
+    error: { label: 'Error', tone: 'error', rank: 0 },
+    warning: { label: 'Warning', tone: 'warn', rank: 1 },
+    info: { label: 'Note', tone: 'muted', rank: 2 },
+  }
+
+  function diagnosticSeverity(status) {
+    var key = String(status || '').toLowerCase()
+    if (/error|invalid|fail|block|missing/.test(key)) return 'error'
+    if (/^(info|ok)$/.test(key)) return 'info'
+    return 'warning'
+  }
+
+  /** What is wrong with one indexed file, in words; empty when nothing is. */
+  function fileProblems(entry) {
+    var out = []
+    var sidecar = entry && entry.sidecar
+    if (sidecar && sidecar.exists === false) out.push('No sidecar')
+    else if (sidecar && sidecar.valid === false) out.push('Sidecar is not valid')
+    else if (sidecar && sidecar.sha256Matches === false) out.push('Sidecar digest is stale')
+    if (entry && entry.uncited) out.push('Not cited by any knowledge unit or change')
+    return out
+  }
+
+  /**
+   * The open and the settled alerts of this console. A row is
+   * `{ key, severity, message, modelId | path, diagnostic | lineage, seen }`.
+   */
+  function alertsOf(meta, payload) {
+    var open = []
+    var settled = []
+    var seenKeys = Object.create(null)
+    function add(list, row) {
+      var key = [row.severity, row.code, row.message, row.modelId || row.path || ''].join('\u0000')
+      if (seenKeys[key]) return
+      seenKeys[key] = true
+      row.key = key
+      list.push(row)
+    }
+
+    var files = payload && payload.files
+    var inventory = files && Array.isArray(files.inventory) ? files.inventory : []
+    // Files a diagnostic already reports a sidecar problem for.
+    var diagnosed = Object.create(null)
+
+    var local = localAlertRows(meta)
+    var acks = readAlertAcks(payload, local)
+    local.forEach(function (row) {
+      var message = row.detail || row.name || row.status
+      var path = inventory
+        .map(function (entry) {
+          return String((entry && entry.path) || '')
+        })
+        .filter(function (candidate) {
+          return candidate && (row.name === candidate || row.detail.indexOf(candidate) !== -1)
+        })[0]
+      if (path && /sidecar/i.test(row.detail)) diagnosed[path] = true
+      // The file is named by its link; a subject that is no indexed file stays beside the code.
+      var code = [row.status, path || row.name === message ? '' : row.name]
+        .filter(Boolean)
+        .join(' · ')
+      if (!acks[row.id]) {
+        add(open, {
+          severity: diagnosticSeverity(row.status),
+          message: message,
+          code: code,
+          diagnostic: row,
+          path: path,
+        })
+        return
+      }
+      var note = 'Acknowledged in changeset ' + String(acks[row.id].changeId || '')
+      var at = new Date(acks[row.id].acknowledgedAt || '')
+      if (!isNaN(at.getTime())) note += ' · ' + at.toLocaleString()
+      add(settled, { severity: 'info', message: message, code: code, path: path, seen: note })
+    })
+
+    var lineage =
       meta && meta.lineageSummary && Array.isArray(meta.lineageSummary.models)
         ? meta.lineageSummary.models
         : []
-    return lineageModels.reduce(function (sum, item) {
-      return sum + (Number(item && item.total) || 0)
-    }, localCount)
+    lineage.forEach(function (item) {
+      if (!item) return
+      var codes = Object.keys(item.codes || {})
+        .sort()
+        .map(function (code) {
+          return code + ': ' + String(item.codes[code])
+        })
+        .join(' · ')
+      var accepted = Number(item.acknowledged) > 0 ? item.acknowledged + ' accepted' : ''
+      var total = Number(item.total) || 0
+      var row = {
+        severity: total ? 'warning' : 'info',
+        message: [
+          total ? plural(total, 'lineage warning') : 'Lineage warnings',
+          codes,
+          accepted,
+          item.archived ? 'archived' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        modelId: item.id,
+        title: item.title,
+      }
+      // A ledger may name a document by its path: show the model it is.
+      var named = summaryModels(meta).filter(function (m) {
+        return modelKey(m.id) === modelKey(item.id)
+      })[0]
+      if (named) {
+        row.modelId = named.id
+        row.title = named.title
+      }
+      if (total) {
+        row.lineage = item
+        add(open, row)
+      } else if (accepted) {
+        row.seen = 'Accepted'
+        add(settled, row)
+      }
+    })
+
+    summaryModels(meta).forEach(function (m) {
+      var storage = (m && m.storage) || {}
+      if (storage.placement === 'PLACEMENT_MISMATCH')
+        add(open, {
+          severity: 'warning',
+          message: 'PLACEMENT_MISMATCH: the document is outside the folder its concept declares',
+          modelId: m.id,
+          title: m.title,
+        })
+      if (storage.problem === 'mixed')
+        add(open, {
+          severity: 'warning',
+          message: 'Mixed storage: distributed elements are held in this document',
+          modelId: m.id,
+          title: m.title,
+        })
+    })
+
+    inventory.forEach(function (entry) {
+      var problems = fileProblems(entry).filter(function (problem) {
+        return !(diagnosed[entry.path] && /sidecar/i.test(problem))
+      })
+      if (!problems.length) return
+      add(open, {
+        severity: entry.uncited && problems.length === 1 ? 'info' : 'warning',
+        message: problems.join(' · '),
+        path: entry.path,
+      })
+    })
+
+    open.sort(function (a, b) {
+      return SEVERITY[a.severity].rank - SEVERITY[b.severity].rank
+    })
+    return { open: open, settled: settled }
+  }
+
+  /** The open alerts, less those already answered by a draft waiting to be sent. */
+  function domainAlertActiveCount(doc, meta, payload) {
+    return alertsOf(meta, payload).open.filter(function (row) {
+      if (row.diagnostic) return !queuedLocalDiagnosticAck(doc, row.diagnostic)
+      return !(row.lineage && queuedAcceptDraftFor(doc, row.lineage.id))
+    }).length
   }
 
   function updateAlertBadge(doc, meta, payload) {
-    var button = doc.querySelector('#nn-domain-subtabs .nn-view-tab[data-tab="alerts"]')
+    var button = doc.querySelector('#nn-domain-subtabs .nn-tab[data-tab="alerts"]')
     if (!button) return
     var existing = button.querySelector('.nn-alert-badge')
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
-    var count = domainAlertActiveCount(meta, payload)
-    if (count > 0) {
-      button.appendChild(el('span', 'nn-alert-badge badge badge-sm badge-neutral', String(count)))
-    }
+    var count = domainAlertActiveCount(doc, meta, payload)
+    if (count > 0) button.appendChild(el('span', 'nn-alert-badge nn-tab-count', String(count)))
+  }
+
+  function openAcceptWarningsModal(doc, meta, item, onQueued) {
+    if (!doc || !doc.body || !item) return
+    var st = (doc && doc.__nnConsoleState) || activeState
+    if (!st || !st.store || typeof st.store.addDraft !== 'function') return
+    var body = el('div', 'nn-dialog-pane')
+    body.appendChild(
+      el(
+        'p',
+        'text-sm opacity-80 mb-3',
+        'Records an accept_warnings change for "' +
+          item.id +
+          '". Only existing counts are acknowledged; any growth re-surfaces as a live warning.',
+      ),
+    )
+    var existing = queuedAcceptDraftFor(doc, item.id)
+    var selected = {}
+    var codeList = Object.keys((item && item.codes) || {})
+    codeList.forEach(function (c) {
+      selected[c] =
+        existing && Array.isArray(existing.codes) ? existing.codes.indexOf(c) !== -1 : true
+    })
+
+    var codesWrap = el('div', 'nn-accept-codes mb-3')
+    codeList.forEach(function (code) {
+      var label = el('label', 'nn-accept-code-item flex items-center gap-2 mb-1')
+      var cb = el('input')
+      cb.setAttribute('type', 'checkbox')
+      cb.setAttribute('value', code)
+      cb.checked = !!selected[code]
+      cb.addEventListener('change', function () {
+        selected[code] = cb.checked
+      })
+      label.appendChild(cb)
+      label.appendChild(doc.createTextNode(code + ' (' + String(item.codes[code] || 0) + ')'))
+      codesWrap.appendChild(label)
+    })
+    body.appendChild(codesWrap)
+
+    var reasonLabel = el('label', 'block text-sm font-semibold mb-1', 'Reason (notes)')
+    reasonLabel.setAttribute('for', 'nn-accept-reason')
+    body.appendChild(reasonLabel)
+    var reasonInput = el('textarea', 'nn-accept-reason w-full')
+    reasonInput.id = 'nn-accept-reason'
+    reasonInput.setAttribute('rows', '3')
+    reasonInput.setAttribute(
+      'placeholder',
+      'e.g. Imported historical model; content reviewed and accepted.',
+    )
+    reasonInput.value =
+      (existing && (existing.notes || existing.comment)) ||
+      'Reviewed lineage warnings in console; accepted at current snapshot.'
+    body.appendChild(reasonInput)
+
+    var errorEl = el('p', 'nn-accept-error text-sm mt-2')
+    errorEl.style.color = '#b91c1c'
+    errorEl.style.display = 'none'
+    body.appendChild(errorEl)
+
+    var cancelBtn = el('button', 'nn-btn btn btn-ghost btn-sm', 'Cancel')
+    cancelBtn.setAttribute('type', 'button')
+    var confirmBtn = el('button', 'nn-btn btn btn-primary btn-sm', 'Record acceptance')
+    confirmBtn.setAttribute('type', 'button')
+    confirmBtn.setAttribute('data-nn-action', 'confirm-accept-warnings')
+    var dialog = openDialog(doc, 'nn-accept-warnings-modal', {
+      title: 'Accept lineage warnings — ' + (item.title || item.id),
+      className: 'nn-accept-warnings-modal',
+      sticky: true,
+      body: [body],
+      footer: [cancelBtn, confirmBtn],
+    })
+
+    cancelBtn.addEventListener('click', function () {
+      dialog.dismiss()
+    })
+    confirmBtn.addEventListener('click', function () {
+      var chosen = codeList.filter(function (c) {
+        return !!selected[c]
+      })
+      var notes = String(reasonInput.value || '').trim()
+      if (chosen.length === 0 || !notes) {
+        errorEl.textContent = chosen.length
+          ? 'Enter a reason explaining the acceptance.'
+          : 'Select at least one warning code.'
+        errorEl.style.display = 'block'
+        return
+      }
+      st.store.addDraft({
+        kind: 'accept_warnings',
+        target: item.id,
+        knowledge_id: item.id,
+        codes: chosen,
+        notes: notes,
+      })
+      dialog.dismiss()
+      refreshAlertDrafts(doc, onQueued)
+    })
   }
 
   function mountAlerts(ctx) {
     var doc = ctx.doc
     var meta = (ctx.payload && ctx.payload.meta) || {}
+    var payload = ctx.payload && ctx.payload.model
     var host = ctx.container
-    var localRows = localAlertRows(meta)
-    var lineageModels =
-      meta.lineageSummary && Array.isArray(meta.lineageSummary.models)
-        ? meta.lineageSummary.models.filter(function (item) {
-            return item && (item.total > 0 || item.acknowledged > 0)
-          })
-        : []
-    var payloadModel = ctx.payload && ctx.payload.model
-    var changes = payloadModel && Array.isArray(payloadModel.changes) ? payloadModel.changes : []
-    var acks = readAlertAcks(payloadModel, localRows)
+
+    function actionButton(label, onClick) {
+      var button = el('button', 'nn-btn btn btn-xs btn-ghost', label)
+      button.setAttribute('type', 'button')
+      button.addEventListener('click', onClick)
+      return button
+    }
+
+    function subjectOf(row) {
+      var cell = el('span', 'nn-alert-subject')
+      if (row.modelId) {
+        cell.appendChild(
+          UI.Ku('document', { model: row.modelId, label: row.title || row.modelId }, { doc: doc }),
+        )
+      } else if (row.path) {
+        var link = el('a', 'nn-alert-file', row.path)
+        link.setAttribute('href', '#files&path=' + encodeURIComponent(row.path))
+        cell.appendChild(link)
+      }
+      return cell
+    }
+
+    function actionOf(row) {
+      if (row.seen) return el('span', 'nn-alert-seen', row.seen)
+      if (row.diagnostic) {
+        var queued = queuedLocalDiagnosticAck(doc, row.diagnostic)
+        var ack = actionButton(
+          queued ? 'Acknowledgement queued' : 'Queue acknowledgement',
+          function () {
+            queueLocalDiagnosticAck(doc, meta, row.diagnostic)
+            refreshAlertDrafts(doc, render)
+          },
+        )
+        ack.disabled = queued
+        return ack
+      }
+      if (row.lineage) {
+        var accept = actionButton(
+          queuedAcceptDraftFor(doc, row.lineage.id) ? 'Acceptance queued' : 'Accept warnings',
+          function () {
+            openAcceptWarningsModal(doc, meta, row.lineage, render)
+          },
+        )
+        accept.setAttribute('data-nn-action', 'accept-warnings')
+        return accept
+      }
+      if (row.path) {
+        var open = el('a', 'nn-btn btn btn-xs btn-ghost', 'Open file')
+        open.setAttribute('href', '#files&path=' + encodeURIComponent(row.path))
+        return open
+      }
+      return actionButton('Show in Navigator', function () {
+        revealInNavigator(doc, formatFacetToken('model', row.modelId))
+      })
+    }
+
+    function rowList(rows) {
+      var list = el('ul', 'nn-alerts-list')
+      rows.forEach(function (row) {
+        var li = el('li', 'nn-alert-item')
+        var severity = SEVERITY[row.severity]
+        li.appendChild(
+          UI.StatusBadge(
+            { status: row.severity, label: severity.label, tone: severity.tone },
+            { doc: doc },
+          ),
+        )
+        var text = el('div', 'nn-alert-body')
+        text.appendChild(el('span', 'nn-alert-item-text', row.message))
+        if (row.code) text.appendChild(el('span', 'nn-alert-code', row.code))
+        text.appendChild(subjectOf(row))
+        li.appendChild(text)
+        li.appendChild(actionOf(row))
+        list.appendChild(li)
+      })
+      return list
+    }
 
     function render() {
       host.innerHTML = ''
-      var activeLocal = localRows.filter(function (row) {
-        return !acks[row.id]
-      })
-      var seenLocal = localRows.filter(function (row) {
-        return !!acks[row.id]
-      })
-      var activeLineage = lineageModels.filter(function (item) {
-        return Number(item.total) > 0
-      })
-      var activeLineageCount = activeLineage.reduce(function (sum, item) {
-        return sum + (Number(item.total) || 0)
-      }, 0)
-      var acceptedLineageCount = lineageModels.reduce(function (sum, item) {
-        return sum + (Number(item.acknowledged) || 0)
-      }, 0)
-      var totalActive = activeLocal.length + activeLineageCount
-      var totalSeen = seenLocal.length + acceptedLineageCount
+      var alerts = alertsOf(meta, payload)
       var root = el('div', 'nn-domain-alerts')
       root.appendChild(el('h2', 'nn-summary-title', 'Alerts'))
       root.appendChild(
         el(
           'p',
           'nn-alerts-summary',
-          totalActive + ' active diagnostics · ' + totalSeen + ' acknowledged or accepted',
+          plural(alerts.open.length, 'open alert') +
+            ', as of the last export. Acknowledging or accepting one records a change to send.',
         ),
       )
-
-      var sourceNote = el(
-        'p',
-        'nn-alerts-note',
-        'Local diagnostics reflect the last console export. Acknowledge records a comment change in this domaiNN; a changed diagnostic fingerprint becomes active again.',
-      )
-      root.appendChild(sourceNote)
-
-      var localSection = el('section', 'nn-alerts-section')
-      localSection.appendChild(el('h3', 'nn-summary-section', 'Local diagnostics'))
-      if (activeLocal.length) {
-        var acknowledgeAll = el(
-          'button',
-          'nn-btn btn btn-sm btn-ghost',
-          'Queue acknowledgements in changeset',
-        )
-        acknowledgeAll.setAttribute('type', 'button')
-        acknowledgeAll.addEventListener('click', function () {
-          activeLocal.forEach(function (row) {
-            queueLocalDiagnosticAck(doc, meta, row)
-          })
-          refreshAlertDrafts(doc, render)
-          render()
-        })
-        localSection.appendChild(acknowledgeAll)
-        var activeList = el('ul', 'nn-alerts-list')
-        activeLocal.forEach(function (row) {
-          var li = el('li', 'nn-alert-item')
-          var text = [row.status, row.name, row.detail].filter(Boolean).join(' — ')
-          li.appendChild(el('span', 'nn-alert-item-text', text))
-          var alreadyQueued = queuedLocalDiagnosticAck(doc, row)
-          var button = el(
-            'button',
-            'nn-btn btn btn-xs btn-ghost',
-            alreadyQueued ? 'Acknowledgement queued' : 'Queue acknowledgement',
-          )
-          button.setAttribute('type', 'button')
-          button.disabled = alreadyQueued
-          button.addEventListener('click', function () {
-            queueLocalDiagnosticAck(doc, meta, row)
+      var unacknowledged = alerts.open.filter(function (row) {
+        return row.diagnostic && !queuedLocalDiagnosticAck(doc, row.diagnostic)
+      })
+      if (unacknowledged.length > 1) {
+        root.appendChild(
+          actionButton('Queue all acknowledgements', function () {
+            unacknowledged.forEach(function (row) {
+              queueLocalDiagnosticAck(doc, meta, row.diagnostic)
+            })
             refreshAlertDrafts(doc, render)
-            render()
-          })
-          li.appendChild(button)
-          activeList.appendChild(li)
-        })
-        localSection.appendChild(activeList)
-      } else {
-        localSection.appendChild(el('p', 'nn-alerts-empty', 'No unacknowledged local diagnostics.'))
-      }
-      if (seenLocal.length) {
-        var seenDetails = el('details', 'nn-alerts-acknowledged')
-        seenDetails.appendChild(
-          el('summary', '', 'Acknowledged local diagnostics (' + seenLocal.length + ')'),
+          }),
         )
-        var seenList = el('ul', 'nn-alerts-list')
-        seenLocal.forEach(function (row) {
-          var li = el('li', 'nn-alert-item nn-alert-item-acknowledged')
-          li.appendChild(
-            el(
-              'span',
-              'nn-alert-item-text',
-              [row.status, row.name, row.detail].filter(Boolean).join(' — '),
-            ),
-          )
-          var seenAt = acks[row.id] && acks[row.id].acknowledgedAt
-          var seenLabel = 'Acknowledged in changeset ' + String((acks[row.id] && acks[row.id].changeId) || '')
-          if (seenAt) {
-            var seenDate = new Date(seenAt)
-            if (!isNaN(seenDate.getTime())) seenLabel += ' · ' + seenDate.toLocaleString()
-          }
-          li.appendChild(el('span', 'nn-alert-seen', seenLabel))
-          seenList.appendChild(li)
-        })
-        seenDetails.appendChild(seenList)
-        localSection.appendChild(seenDetails)
       }
-      root.appendChild(localSection)
-
-      var lineageSection = el('section', 'nn-alerts-section')
-      lineageSection.appendChild(el('h3', 'nn-summary-section', 'Lineage warnings'))
-      if (!lineageModels.length) {
-        lineageSection.appendChild(el('p', 'nn-alerts-empty', 'No lineage warnings in this export.'))
-      } else {
-        var lineageList = el('ul', 'nn-alerts-list')
-        lineageModels.forEach(function (item) {
-          var li = el('li', 'nn-alert-item')
-          var codes = Object.keys(item.codes || {})
-            .sort()
-            .map(function (code) {
-              return code + ': ' + String(item.codes[code])
-            })
-          var label =
-            (item.title && item.title !== item.id ? item.title + ' (' + item.id + ')' : item.id) +
-            (item.archived ? ' [archived]' : '') +
-            ' — ' +
-            (codes.join(' · ') || 'no active warning codes') +
-            (Number(item.acknowledged) > 0 ? ' · ' + item.acknowledged + ' accepted' : '')
-          li.appendChild(el('span', 'nn-alert-item-text', label))
-          if (Number(item.total) > 0) {
-            var queued = queuedAcceptDraftFor(doc, item.id)
-            var acceptBtn = el(
-              'button',
-              'nn-btn btn btn-xs btn-ghost',
-              queued ? 'Acceptance queued' : 'Accept warnings',
-            )
-            acceptBtn.setAttribute('type', 'button')
-            acceptBtn.setAttribute('data-nn-action', 'accept-warnings')
-            acceptBtn.addEventListener('click', function () {
-              openAcceptWarningsModal(doc, meta, item)
-            })
-            li.appendChild(acceptBtn)
-          } else {
-            li.appendChild(el('span', 'nn-alert-seen', 'Accepted'))
-          }
-          lineageList.appendChild(li)
-        })
-        lineageSection.appendChild(lineageList)
+      root.appendChild(
+        alerts.open.length
+          ? rowList(alerts.open)
+          : UI.EmptyState({ message: 'Nothing is wrong in this export.' }, { doc: doc }),
+      )
+      if (alerts.settled.length) {
+        var details = el('details', 'nn-alerts-acknowledged')
+        details.appendChild(
+          el('summary', '', 'Acknowledged or accepted (' + alerts.settled.length + ')'),
+        )
+        details.appendChild(rowList(alerts.settled))
+        root.appendChild(details)
       }
-      root.appendChild(lineageSection)
       host.appendChild(root)
-      updateAlertBadge(doc, meta, payloadModel)
+      updateAlertBadge(doc, meta, payload)
     }
 
     render()
     return { onShow: render }
   }
+
 
   function builtinViews(doc, config, model, meta, shell, schema) {
     var views = []
@@ -27430,40 +27532,6 @@ if (typeof window !== 'undefined') {
         external: true,
         source: 'built-in',
         mount: mountAlerts,
-      })
-    }
-    if (summaryModels(meta).length > 0) {
-      views.push({
-        id: 'users',
-        title: 'Users',
-        icon: 'user',
-        order: 49,
-        tone: 'core',
-        panelId: 'nn-tab-users',
-      })
-    }
-    if (meta && meta.versions && typeof meta.versions === 'object') {
-      views.push({
-        id: 'versions',
-        title: 'Versions',
-        icon: 'milestone',
-        order: 50,
-        tone: 'core',
-        panelId: 'nn-tab-versions',
-      })
-    }
-    if (
-      summaryModels(meta).length > 0 &&
-      Array.isArray(model && model.elements) &&
-      model.elements.length > 0
-    ) {
-      views.push({
-        id: 'map',
-        title: 'Map',
-        icon: 'network',
-        order: 15,
-        tone: 'core',
-        panelId: 'nn-tab-map',
       })
     }
     if (schema && Array.isArray(schema.concepts) && schema.concepts.length) {
@@ -27562,6 +27630,32 @@ if (typeof window !== 'undefined') {
     return parts.length ? '#' + parts.join('&') : ''
   }
 
+  /**
+   * Links to views the console no longer has keep landing somewhere: the Map is the Schema
+   * (or, with `element=`, that element in the Navigator), Users is the Navigator filtered to
+   * the User concept, and Versions opens the About dialog.
+   */
+  function redirectRemovedViewHash(doc, meta) {
+    var location = doc.location
+    var raw = String((location && location.hash) || '').replace(/^#/, '')
+    var head = /^(map|users|versions)(?=$|[&?])/.exec(raw)
+    if (!head) return
+    var params = new URLSearchParams(raw.slice(head[0].length + 1))
+    var next = ''
+    if (head[1] === 'users') next = '#navigator&q=' + encodeURIComponent('concept:User')
+    else if (head[1] === 'map') {
+      var element = params.get('element')
+      next = element ? '#' + element : '#metamodel'
+    }
+    var history = doc.defaultView && doc.defaultView.history
+    try {
+      history.replaceState(null, '', next || location.pathname + location.search)
+    } catch {
+      location.hash = next
+    }
+    if (head[1] === 'versions') openAboutDialog(doc, meta)
+  }
+
   // Builds the tabs once from built-ins plus registered views. Panels are
   // created here; a registered view's mount runs on first activation only.
   function mountTabs(doc, opts) {
@@ -27577,12 +27671,6 @@ if (typeof window !== 'undefined') {
       bootErrors.push({ id: id, sources: sources, reason: reason })
     }
     var scopedView = consoleScopeOf(opts.meta)
-    // The Knowledge panel is retired with its tab: Navigator is the one place elements are
-    // browsed, so the shell's old explorer panel never stays on screen beside it.
-    if (shell.explorer) {
-      shell.explorer.classList.remove('active')
-      if (shell.explorer.parentNode) shell.explorer.parentNode.removeChild(shell.explorer)
-    }
     registry.list().forEach(function (v) {
       if (scopedView && v.id !== scopedView) return
       if (
@@ -27630,7 +27718,7 @@ if (typeof window !== 'undefined') {
         )
       }
     })
-    // Band order is fixed: core (Domain · Knowledge · Matrices · Procedures) →
+    // Band order is fixed: core (Navigator · Domain · Procedures) →
     // blueprint views → domain custom views; `order` only breaks ties in a band.
     var TONE_RANK = { core: 0, blueprint: 1, custom: 2 }
     tabs.sort(function (a, b) {
@@ -27638,17 +27726,12 @@ if (typeof window !== 'undefined') {
       var rb = TONE_RANK[b.tone] == null ? 2 : TONE_RANK[b.tone]
       return ra - rb || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     })
-    // Change B: the bespoke `Changes` tab is retired — the `changes` collection now
-    // surfaces as an ordinary model (one unit per Change). The shell's review panel
-    // still hosts the changeset bar; it is no longer a tab.
-
     tabs.forEach(function (t) {
-      if (t.id === 'explorer' || t.id === 'review') return
       if (doc.getElementById(t.panelId) || !shell.main) return
       var panel = el('div', 'nn-tab-panel')
       panel.id = t.panelId
       if (t.external) panel.setAttribute('data-nn-view', t.id)
-      shell.main.insertBefore(panel, shell.review)
+      shell.main.appendChild(panel)
     })
 
     // A view group is one top-level button whose children are shown in a sub-tab strip.
@@ -27664,15 +27747,6 @@ if (typeof window !== 'undefined') {
         aria: 'Domain views',
         css: 'nn-domain-subtabs',
         navId: 'nn-domain-subtabs',
-      },
-      {
-        id: 'explorer',
-        owner: 'explorer',
-        subviews: KNOWLEDGE_SUBVIEWS,
-        ownerTitle: 'Elements',
-        aria: 'Knowledge views',
-        css: 'nn-knowledge-subtabs',
-        navId: 'nn-knowledge-subtabs',
       },
     ]
     var hasId = function (id) {
@@ -27694,31 +27768,39 @@ if (typeof window !== 'undefined') {
       if (old && old.parentNode) old.parentNode.removeChild(old)
     })
 
-    function tabButton(t, title, extraClass) {
-      var btn = el(
-        'button',
-        'nn-view-tab tab flex items-center gap-2' + (extraClass ? ' ' + extraClass : ''),
+    function tabStrip(list, ariaLabel, titleOf) {
+      return UI.Tabs(
+        {
+          ariaLabel: ariaLabel,
+          items: list.map(function (t) {
+            return {
+              id: t.id,
+              label: titleOf(t),
+              icon: TAB_ICONS[t.icon] || t.icon,
+              attrs: { 'data-tab': t.id },
+            }
+          }),
+          onSelect: function (id) {
+            select(id, false)
+          },
+        },
+        { doc: doc },
       )
-      btn.setAttribute('type', 'button')
-      btn.dataset.tab = t.id
-      btn.classList.add('tone-' + (t.tone || 'custom'))
-      var label = el('span', null, title)
-      btn.innerHTML = UI.icon(TAB_ICONS[t.icon] || t.icon, 15)
-      btn.appendChild(label)
-      btn.addEventListener('click', function () {
-        select(t.id, false)
-      })
-      return btn
     }
 
     nav.innerHTML = ''
     nav.style.display = 'flex'
-    nav.className = 'nn-view-tabs gap-1 mb-4 inline-flex'
-    tabs.forEach(function (t) {
-      if (t.id === 'review' || t.id === 'changes') return
-      if (inGroup(t.id)) return
-      nav.appendChild(tabButton(t, t.title))
-    })
+    nav.className = 'nn-view-tabs'
+    var mainStrip = tabStrip(
+      tabs.filter(function (t) {
+        return t.id !== 'changes' && !inGroup(t.id)
+      }),
+      'Console views',
+      function (t) {
+        return t.title
+      },
+    )
+    nav.appendChild(mainStrip)
     VIEW_GROUPS.forEach(function (g) {
       if (!g.active) return
       var grouped = g.subviews
@@ -27729,13 +27811,12 @@ if (typeof window !== 'undefined') {
         })
         .filter(Boolean)
       if (grouped.length < 2) return
-      var strip = el('nav', g.css + ' tabs tabs-bordered gap-1 mb-3')
-      strip.id = g.navId
-      strip.setAttribute('aria-label', g.aria)
-      strip.style.display = 'none'
-      grouped.forEach(function (t) {
-        strip.appendChild(tabButton(t, t.id === g.owner ? g.ownerTitle : t.title, 'nn-view-subtab'))
+      var strip = tabStrip(grouped, g.aria, function (t) {
+        return t.id === g.owner ? g.ownerTitle : t.title
       })
+      strip.classList.add(g.css)
+      strip.id = g.navId
+      strip.style.display = 'none'
       subnavs[g.owner] = strip
       // Above the group's own content, not in the header next to the main tabs.
       var firstPanel = shell.main && shell.main.querySelector('.nn-tab-panel')
@@ -27743,8 +27824,7 @@ if (typeof window !== 'undefined') {
       else nav.parentNode.insertBefore(strip, nav.nextSibling)
     })
 
-    updateTabBadges(doc, opts.state)
-    updateAlertBadge(doc, opts.meta)
+    updateAlertBadge(doc, opts.meta, opts.model)
 
     var current = ''
     var mounted = {}
@@ -28245,7 +28325,6 @@ if (typeof window !== 'undefined') {
       var toolbar = doc.querySelector('.nn-toolbar')
       if (!toolbar) return
       toolbar.style.display =
-        current === 'explorer' ||
         usesFilter(current)
           ? ''
           : 'none'
@@ -28339,35 +28418,15 @@ if (typeof window !== 'undefined') {
       VIEW_GROUPS.forEach(function (g) {
         if (g.active && g.subviews.indexOf(tabId) >= 0) openGroup = g.owner
       })
-      // Two tabs may own the same panel (Knowledge and Structure share the explorer),
-      // so the lit set is decided first and applied once: toggling per tab would let
-      // the later tab switch the shared panel off again.
-      var litPanels = {}
-      tabs.forEach(function (t) {
-        if (t.id === tabId) litPanels[t.panelId] = true
+      // A group owner stays lit while one of its sub-tabs is showing; a sub-view lives in
+      // its group's strip, so every strip is repainted.
+      mainStrip.select(openGroup || tabId)
+      Object.keys(subnavs).forEach(function (owner) {
+        subnavs[owner].select(tabId)
       })
       tabs.forEach(function (t) {
-        var btn = nav.querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
         var panel = doc.getElementById(t.panelId)
-        // The Domain button stays lit while one of its sub-tabs is showing.
-        // A group owner stays lit while one of its sub-tabs is showing.
-        var lit = t.id === tabId || (openGroup !== '' && t.id === openGroup)
-        if (btn) {
-          btn.classList.toggle('active', lit)
-          btn.classList.toggle('tab-active', lit)
-          btn.setAttribute('aria-current', lit ? 'page' : 'false')
-        }
-        // A sub-view lives in its group's strip, not in a strip keyed by its own id: look
-        // across every strip so Schema, Structure, Files and Matrices light up too.
-        Object.keys(subnavs).forEach(function (owner) {
-          var sub = subnavs[owner].querySelector('.nn-view-tab[data-tab="' + t.id + '"]')
-          if (!sub) return
-          var on = t.id === tabId
-          sub.classList.toggle('active', on)
-          sub.classList.toggle('tab-active', on)
-          sub.setAttribute('aria-current', on ? 'page' : 'false')
-        })
-        if (panel) panel.classList.toggle('active', !!litPanels[t.panelId])
+        if (panel) panel.classList.toggle('active', t.id === tabId)
       })
       // A strip is drawn only while its group owns the active view.
       VIEW_GROUPS.forEach(function (g) {
@@ -28375,11 +28434,7 @@ if (typeof window !== 'undefined') {
         if (!strip) return
         strip.style.display = openGroup === g.owner ? 'flex' : 'none'
       })
-      var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
-      if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
       if (prev) hook(prev, 'onHide')
-      if (tabId === 'review' && opts.state)
-        renderReviewTab(doc, opts.state, opts.config, opts.onRefresh)
       if (next.external) {
         if (mounted[tabId]) hook(tabId, 'onShow')
         else mountView(next)
@@ -28415,7 +28470,7 @@ if (typeof window !== 'undefined') {
       return ''
     }
 
-    // First tab shown on a fresh load: the model explorer is the domain
+    // First tab shown on a fresh load: the Navigator is the domain
     // console's primary content, so it wins over the registry order (a
     // blueprint's `procedure` view otherwise lands first and becomes the
     // default). A `config.defaultView` from #nn-config overrides it.
@@ -28426,7 +28481,7 @@ if (typeof window !== 'undefined') {
         })
       }
       if (scopedView && has(scopedView)) return scopedView
-      // A search in the URL is a question for the explorer: show its answer there
+      // A search in the URL is a question for the Navigator: show its answer there
       // even when the console lands elsewhere by default.
       if (has('navigator') && parseViewHash(doc.location ? doc.location.hash : '').q)
         return 'navigator'
@@ -28465,26 +28520,6 @@ if (typeof window !== 'undefined') {
       activateInitial: function () {
         if (!current) select(tabFromHash() || defaultTabId(), true)
       },
-    }
-  }
-
-  function updateTabBadges(doc, state) {
-    var btn = doc.querySelector('.nn-view-tab[data-tab="review"]')
-    var dockBtn = doc.querySelector('[data-nn="dock-changes"]')
-    var n = state && state.store ? state.store.drafts().length : 0
-    if (btn) {
-      var old = btn.querySelector('.nn-rail-badge')
-      if (old && old.parentNode) old.parentNode.removeChild(old)
-      if (n > 0)
-        btn.appendChild(el('span', 'nn-rail-badge badge badge-sm badge-neutral', String(n)))
-    }
-    if (dockBtn) {
-      var oldDockBadge = dockBtn.querySelector('.nn-dock-badge')
-      if (oldDockBadge && oldDockBadge.parentNode) oldDockBadge.parentNode.removeChild(oldDockBadge)
-      if (n > 0)
-        dockBtn.appendChild(
-          el('span', 'nn-dock-badge badge badge-sm badge-neutral ml-1', String(n)),
-        )
     }
   }
 
@@ -28528,15 +28563,6 @@ if (typeof window !== 'undefined') {
     }
     return null
   }
-
-  function targetFieldOf(target) {
-    var t = String(target || '')
-    var at = t.indexOf('@')
-    var rest = at === -1 ? t : t.slice(at + 1)
-    var segs = rest.split('&')
-    return segs.length > 1 ? segs[1].trim() : ''
-  }
-
   /* ---------------------------------------------------------------------------
      Files view.
      Read-only inventory explorer over `model.files` (precomputed by
@@ -28603,27 +28629,34 @@ if (typeof window !== 'undefined') {
     return Math.round((Number(rate) || 0) * 100) + '%'
   }
 
+  // The Files view's frame, the same inside the Navigator and in a standalone Files console.
+  var FILES_FRAME =
+    '<div class="nn-files-toolbar">' +
+    '<div class="nn-files-view-toggle"></div>' +
+    '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
+    '</div>' +
+    '<div class="nn-files-view-container view-mode-explorer">' +
+    '<div class="nn-files-split">' +
+    '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
+    '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
+    '</div>' +
+    '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
+    '</div>'
+
   function renderFilesTab(doc, files, opts) {
     opts = opts || {}
     var customHost = opts.host && opts.host.nodeType === 1 ? opts.host : null
     var host = customHost || doc.getElementById('nn-tab-files')
     if (!host || !files || !Array.isArray(files.inventory)) return
     host.removeAttribute('hidden')
+    host.innerHTML = FILES_FRAME
 
-    var sidebar = customHost ? customHost.querySelector('.nn-files-sidebar') : doc.getElementById('nn-files-sidebar')
-    var detail = customHost ? customHost.querySelector('.nn-files-detail') : doc.getElementById('nn-files-detail')
-    var pipeline = customHost ? customHost.querySelector('.nn-files-pipeline') : doc.getElementById('nn-files-pipeline')
+    var sidebar = host.querySelector('.nn-files-sidebar')
+    var detail = host.querySelector('.nn-files-detail')
+    var pipeline = host.querySelector('.nn-files-pipeline')
     var split = host.querySelector('.nn-files-split')
-    var statPill = customHost
-      ? customHost.querySelector('.nn-files-stat-pill')
-      : doc.getElementById('nn-files-active-stat')
-    var explorerBtn = customHost
-      ? customHost.querySelector('[data-mode="explorer"]')
-      : doc.getElementById('nn-files-mode-explorer')
-    var pipelineBtn = customHost
-      ? customHost.querySelector('[data-mode="pipeline"]')
-      : doc.getElementById('nn-files-mode-pipeline')
-    var dialog = doc.getElementById('nn-file-preview-dialog')
+    var statPill = host.querySelector('.nn-files-stat-pill')
+    var toggle = host.querySelector('.nn-files-view-toggle')
 
     var inventory = files.inventory
     var stats = files.stats || {}
@@ -28796,18 +28829,21 @@ if (typeof window !== 'undefined') {
       if (!sidebar) return
       sidebar.innerHTML = ''
 
-      var search = doc.createElement('input')
-      search.type = 'search'
-      search.className = 'nn-input'
-      search.setAttribute('placeholder', 'Filter files by path\u2026')
-      search.setAttribute('aria-label', 'Filter files by path')
-      search.value = state.query
-      search.addEventListener('input', function () {
-        state.query = String(search.value || '')
-          .toLowerCase()
-          .trim()
-        renderSidebar()
-      })
+      var search = UI.SearchInput(
+        {
+          value: state.query,
+          placeholder: 'Filter files by path\u2026',
+          ariaLabel: 'Filter files by path',
+          onInput: function (value) {
+            state.query = value.toLowerCase().trim()
+            renderSidebar()
+            var next = sidebar.querySelector('.nn-search-input')
+            next.focus()
+            if (next.setSelectionRange) next.setSelectionRange(next.value.length, next.value.length)
+          },
+        },
+        { doc: doc },
+      )
       sidebar.appendChild(search)
 
       var anyGroup = false
@@ -28883,7 +28919,9 @@ if (typeof window !== 'undefined') {
         sidebar.appendChild(group)
       })
 
-      if (!anyGroup) sidebar.appendChild(el('p', 'nn-files-empty', 'No files match this filter.'))
+      if (!anyGroup) sidebar.appendChild(
+        UI.EmptyState({ message: 'No files match this filter.' }, { doc: doc }),
+      )
     }
 
     /* ---- workspace dashboard ---------------------------------------------- */
@@ -28893,18 +28931,18 @@ if (typeof window !== 'undefined') {
       detail.innerHTML = ''
       var dash = el('div', 'nn-files-dashboard')
 
-      var kpis = el('div', 'nn-files-kpis')
-      function kpi(label, value, sub) {
-        kpis.appendChild(kpiCard(label, value, sub))
+      var items = []
+      function addStat(label, value, hint) {
+        items.push({ label: label, value: value, hint: hint })
       }
-      kpi('Files', String(stats.totalFiles || inventory.length), 'indexed in this workspace')
-      kpi('Footprint', filesFmtBytes(stats.totalBytes || 0), 'total bytes on disk')
-      kpi(
+      addStat('Files', String(stats.totalFiles || inventory.length), 'indexed in this workspace')
+      addStat('Footprint', filesFmtBytes(stats.totalBytes || 0), 'total bytes on disk')
+      addStat(
         'Source coverage',
         filesPct(stats.sourceCoverageRate),
         (stats.uncitedSourceCount || 0) + ' uncited',
       )
-      kpi(
+      addStat(
         'Sidecars',
         String(
           (stats.sidecarMissingCount || 0) +
@@ -28913,97 +28951,101 @@ if (typeof window !== 'undefined') {
         ),
         'missing, invalid or stale',
       )
-      dash.appendChild(kpis)
+      dash.appendChild(UI.KpiGrid({ items: items }, { doc: doc }))
 
       var byCategory = stats.storageByCategory || {}
-      var segments = el('div', 'nn-storage-bar')
-      var legend = el('div', 'nn-storage-legend')
       var palette = ['#3b82f6', '#8b5cf6', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444']
-      FILES_CATEGORIES.forEach(function (cat, i) {
-        var bytes = byCategory[cat.id] || 0
-        if (!bytes) return
-        var pct = stats.totalBytes ? (bytes / stats.totalBytes) * 100 : 0
-        var seg = el('div', 'nn-storage-segment')
-        seg.style.width = pct.toFixed(2) + '%'
-        seg.style.background = palette[i % palette.length]
-        seg.setAttribute('title', cat.title + ': ' + filesFmtBytes(bytes))
-        segments.appendChild(seg)
-        var item = el('span', 'nn-storage-legend-item')
-        var dot = el('span', 'nn-storage-legend-dot')
-        dot.style.background = palette[i % palette.length]
-        item.appendChild(dot)
-        item.appendChild(el('span', null, cat.title + ' ' + filesFmtBytes(bytes)))
-        legend.appendChild(item)
-      })
-      var storageWrap = el('div', 'nn-storage-bar-wrap')
+      var storageWrap = el('div', 'nn-files-section')
       storageWrap.appendChild(el('h3', 'nn-files-section-title', 'Storage distribution'))
-      storageWrap.appendChild(segments)
-      storageWrap.appendChild(legend)
+      storageWrap.appendChild(
+        UI.StackedBar(
+          {
+            ariaLabel: 'Storage by category',
+            segments: FILES_CATEGORIES.map(function (cat, i) {
+              var bytes = byCategory[cat.id] || 0
+              return {
+                label: cat.title,
+                value: bytes,
+                display: filesFmtBytes(bytes),
+                color: palette[i % palette.length],
+              }
+            }),
+          },
+          { doc: doc },
+        ),
+      )
       dash.appendChild(storageWrap)
 
       if (origins.length) {
-        var table = doc.createElement('table')
-        table.className = 'nn-origins-table'
-        // Origin rows are filesystem facts, not knowledge-unit references, so
-        // the Ku tree guard's exemption marker applies to the whole table.
+        var table = UI.DataTable(
+          {
+            columns: [
+              {
+                key: 'alias',
+                label: 'Origin',
+                sortable: true,
+                value: function (o) {
+                  return String(o.alias || o.id)
+                },
+                render: function (name, o) {
+                  var cell = el('span')
+                  cell.appendChild(el('code', null, name))
+                  if (o.origin) cell.appendChild(el('span', null, ' ' + String(o.origin)))
+                  return cell
+                },
+              },
+              {
+                key: 'state',
+                label: 'State',
+                sortable: true,
+                value: function (o) {
+                  return String(o.state || 'adhoc')
+                },
+                render: function (state) {
+                  var cell = el('span')
+                  cell.appendChild(el('span', 'nn-origin-state-dot ' + state))
+                  cell.appendChild(el('span', null, ' ' + state))
+                  return cell
+                },
+              },
+              {
+                key: 'files',
+                label: 'Files',
+                sortable: true,
+                value: function (o) {
+                  return (o.files || []).length
+                },
+              },
+            ],
+            rows: origins,
+          },
+          { doc: doc },
+        )
+        table.classList.add('nn-origins-table')
+        // Origin rows are filesystem facts, not knowledge-unit references.
         table.setAttribute('data-ku-exempt', '1')
-        var thead = doc.createElement('thead')
-        var hr = doc.createElement('tr')
-        ;['Origin', 'State', 'Files'].forEach(function (h) {
-          hr.appendChild(el('th', null, h))
-        })
-        thead.appendChild(hr)
-        table.appendChild(thead)
-        var tbody = doc.createElement('tbody')
-        origins.forEach(function (o) {
-          var tr = doc.createElement('tr')
-          var tdOrigin = doc.createElement('td')
-          tdOrigin.appendChild(el('code', null, String(o.alias || o.id)))
-          if (o.origin) tdOrigin.appendChild(el('span', null, ' ' + String(o.origin)))
-          tr.appendChild(tdOrigin)
-          var tdState = doc.createElement('td')
-          tdState.appendChild(el('span', 'nn-origin-state-dot ' + (o.state || 'adhoc')))
-          tdState.appendChild(el('span', null, ' ' + String(o.state || 'adhoc')))
-          tr.appendChild(tdState)
-          tr.appendChild(el('td', null, String((o.files || []).length)))
-          tbody.appendChild(tr)
-        })
-        table.appendChild(tbody)
         var originsWrap = el('div', 'nn-files-origins')
         originsWrap.appendChild(el('h3', 'nn-files-section-title', 'Origins'))
         originsWrap.appendChild(table)
         dash.appendChild(originsWrap)
       }
 
-      var alerts = el('div', 'nn-files-alerts')
-      function alert(count, one, many) {
-        if (!count) return
-        var card = el('div', 'nn-integrity-alert')
-        card.appendChild(el('strong', null, String(count)))
-        card.appendChild(el('span', null, ' ' + (count === 1 ? one : many)))
-        alerts.appendChild(card)
-      }
-      alert(
-        stats.uncitedSourceCount,
-        'source file is never cited by a knowledge unit or a change',
-        'source files are never cited by a knowledge unit or a change',
+      // Alerts holds what is wrong with each file; here is only how many there are.
+      var flagged = {}
+      alertsOf(consoleMeta || {}, { files: files, changes: opts.changes }).open.forEach(
+        function (row) {
+          if (row.path) flagged[row.path] = true
+        },
       )
-      alert(stats.sidecarMissingCount, 'file has no sidecar', 'files have no sidecar')
-      alert(
-        stats.sidecarInvalidCount,
-        'sidecar has an invalid frontmatter',
-        'sidecars have an invalid frontmatter',
-      )
-      alert(
-        stats.sidecarMismatchCount,
-        'sidecar digest no longer matches its file',
-        'sidecar digests no longer match their file',
-      )
-      if (alerts.childNodes.length) {
-        var alertsWrap = el('div', 'nn-files-section')
-        alertsWrap.appendChild(el('h3', 'nn-files-section-title', 'Integrity signals'))
-        alertsWrap.appendChild(alerts)
-        dash.appendChild(alertsWrap)
+      var flaggedCount = Object.keys(flagged).length
+      if (flaggedCount) {
+        var text =
+          plural(flaggedCount, 'file has', 'files have') + ' an integrity alert.'
+        // A standalone Files console has no Alerts view to open.
+        var note = doc.documentElement.hasAttribute('data-nn-scope')
+          ? el('p', 'nn-files-hint', text)
+          : hashLink('#alerts', text, 'nn-summary-warning-link')
+        dash.appendChild(note)
       }
 
       detail.appendChild(dash)
@@ -29016,17 +29058,23 @@ if (typeof window !== 'undefined') {
       detail.innerHTML = ''
       var card = el('div', 'nn-file-detail-card')
 
-      var crumb = el('div', 'nn-file-detail-breadcrumb')
-      var back = doc.createElement('a')
-      back.setAttribute('href', '#files')
-      back.textContent = 'Workspace overview'
-      back.addEventListener('click', function (ev) {
-        ev.preventDefault()
-        selectFile('')
-      })
-      crumb.appendChild(back)
-      crumb.appendChild(el('span', null, ' / ' + entry.path))
-      card.appendChild(crumb)
+      card.appendChild(
+        UI.Breadcrumb(
+          {
+            items: [
+              {
+                label: 'Workspace overview',
+                href: '#files',
+                onSelect: function () {
+                  selectFile('')
+                },
+              },
+              { label: entry.path },
+            ],
+          },
+          { doc: doc },
+        ),
+      )
 
       var header = el('div', 'nn-file-detail-header')
       header.appendChild(el('h2', 'nn-file-detail-title', filesBaseName(entry.path)))
@@ -29056,7 +29104,7 @@ if (typeof window !== 'undefined') {
       copy.addEventListener('click', function () {
         var text = String(entry.sha256 || '')
         var view = doc.defaultView
-        copyTextToClipboard(doc, text).then(function (ok) {
+        UI.copyText(text, doc).then(function (ok) {
           if (ok) {
             copy.textContent = 'copied'
             if (view && view.setTimeout) {
@@ -29178,24 +29226,47 @@ if (typeof window !== 'undefined') {
         card.appendChild(changeSection)
       }
 
+      // The lineage repeats nothing already listed above.
       var line = lineage[entry.path]
       if (line) {
-        var tiers = el('div', 'nn-lineage-tier')
-        tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
-        var chain = el('div', 'nn-lineage-units')
-        ;(line.unitIds || []).forEach(function (uid) {
-          chain.appendChild(kuBadge(uid))
+        var canonical = function (id) {
+          return (elementsById[id] && elementsById[id].id) || id
+        }
+        var listed = {}
+        citedUnits.forEach(function (uid) {
+          listed[canonical(uid)] = true
         })
-        tiers.appendChild(chain)
-        if ((line.changesetIds || []).length) {
-          tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + line.changesetIds.join(', ')))
+        var units = line.unitIds || []
+        var moreUnits = units.some(function (uid) {
+          return !listed[canonical(uid)]
+        })
+        var changeIds = line.changesetIds || []
+        var moreChanges = changeIds.some(function (id) {
+          return citedChanges.indexOf(id) === -1
+        })
+        var sourcePaths = (line.sourcePaths || []).filter(function (p) {
+          return p !== entry.path
+        })
+        if (moreUnits || moreChanges || sourcePaths.length) {
+          var tiers = el('div', 'nn-lineage-tier')
+          tiers.appendChild(el('h3', 'nn-lineage-tier-title', 'Reverse lineage'))
+          if (moreUnits) {
+            var chain = el('div', 'nn-lineage-units')
+            units.forEach(function (uid) {
+              chain.appendChild(kuBadge(uid))
+            })
+            tiers.appendChild(chain)
+          }
+          if (moreChanges) {
+            tiers.appendChild(el('p', 'nn-lineage-sub', 'Changes: ' + changeIds.join(', ')))
+          }
+          if (sourcePaths.length) {
+            tiers.appendChild(
+              el('p', 'nn-lineage-sub', 'Original files: ' + sourcePaths.join(', ')),
+            )
+          }
+          card.appendChild(tiers)
         }
-        if ((line.sourcePaths || []).length) {
-          tiers.appendChild(
-            el('p', 'nn-lineage-sub', 'Original files: ' + line.sourcePaths.join(', ')),
-          )
-        }
-        card.appendChild(tiers)
       }
 
       var actions = el('div', 'nn-file-actions')
@@ -29274,7 +29345,7 @@ if (typeof window !== 'undefined') {
           return {
             id: 'origin:' + o.id,
             name: o.alias || o.id,
-            sub: (o.files || []).length + ' files · ' + (o.state || 'adhoc'),
+            sub: plural((o.files || []).length, 'file') + ' · ' + (o.state || 'adhoc'),
           }
         }),
         sources: sourcesStage.map(function (f) {
@@ -29554,17 +29625,7 @@ if (typeof window !== 'undefined') {
     /* ---- preview dialog --------------------------------------------------- */
 
     function openPreview(entry) {
-      if (!dialog) return
-      var title = doc.getElementById('nn-file-preview-title')
-      var badge = doc.getElementById('nn-file-preview-badge')
-      var size = doc.getElementById('nn-file-preview-size')
-      var body = doc.getElementById('nn-file-preview-body')
-      if (title) title.textContent = filesBaseName(entry.path)
-      if (badge) badge.textContent = FILES_CATEGORY_LABEL[entry.category] || entry.category
-      if (size) size.textContent = filesFmtBytes(entry.size)
-      if (!body) return
-      body.innerHTML = ''
-
+      var body = el('div', 'nn-dialog-pane nn-file-preview-body')
       var mime = String(entry.mimeType || '')
       var truncated = entry.snippetTruncated === true
       if (typeof entry.snippet === 'string' && mime.indexOf('image/') !== 0) {
@@ -29591,47 +29652,60 @@ if (typeof window !== 'undefined') {
         body.appendChild(card)
       }
 
-      var copyBtn = doc.getElementById('nn-file-preview-copy')
-      if (copyBtn) {
-        copyBtn.onclick = function () {
-          if (typeof entry.snippet === 'string') {
-            copyTextToClipboard(doc, entry.snippet)
-          }
-        }
-      }
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    }
-
-    function closePreview() {
-      if (!dialog) return
-      if (typeof dialog.close === 'function') dialog.close()
-      else dialog.removeAttribute('open')
-    }
-
-    if (dialog && !dialog.getAttribute('data-nn-bound')) {
-      dialog.setAttribute('data-nn-bound', '1')
-      var closeBtn = doc.getElementById('nn-file-preview-close')
-      var dismissBtn = doc.getElementById('nn-file-preview-dismiss')
-      if (closeBtn) closeBtn.addEventListener('click', closePreview)
-      if (dismissBtn) dismissBtn.addEventListener('click', closePreview)
-      dialog.addEventListener('click', function (ev) {
-        if (ev.target === dialog) closePreview()
+      var copyBtn = el('button', 'nn-edit-btn nn-edit-btn-secondary', 'Copy Content')
+      copyBtn.type = 'button'
+      copyBtn.id = 'nn-file-preview-copy'
+      copyBtn.addEventListener('click', function () {
+        if (typeof entry.snippet === 'string') UI.copyText(entry.snippet, doc)
       })
+      var closeBtn = el('button', 'nn-edit-btn nn-edit-btn-secondary', 'Close')
+      closeBtn.type = 'button'
+      var dialog = openDialog(doc, 'nn-file-preview-dialog', {
+        title: filesBaseName(entry.path),
+        className: 'nn-dialog-wide',
+        head: [
+          el('span', 'nn-badge', FILES_CATEGORY_LABEL[entry.category] || entry.category),
+          el('span', 'nn-file-preview-size', filesFmtBytes(entry.size)),
+        ],
+        body: [body],
+        footer: [copyBtn, closeBtn],
+      })
+      closeBtn.addEventListener('click', dialog.cancel)
     }
 
     /* ---- state ------------------------------------------------------------ */
 
+    var modeTabs = null
+    if (toggle) {
+      modeTabs = UI.Tabs(
+        {
+          variant: 'segmented',
+          ariaLabel: 'Files view',
+          items: [
+            ['explorer', 'Browse files'],
+            ['pipeline', 'Processing stages'],
+          ].map(function (pair) {
+            return { id: pair[0], label: pair[1], attrs: { 'data-mode': pair[0] } }
+          }),
+          onSelect: function (mode) {
+            setMode(mode)
+          },
+        },
+        { doc: doc },
+      )
+      toggle.textContent = ''
+      toggle.appendChild(modeTabs)
+    }
+
     function setMode(mode) {
       state.mode = mode === 'pipeline' ? 'pipeline' : 'explorer'
-      if (explorerBtn) explorerBtn.classList.toggle('active', state.mode === 'explorer')
-      if (pipelineBtn) pipelineBtn.classList.toggle('active', state.mode === 'pipeline')
+      if (modeTabs) modeTabs.select(state.mode)
       if (split) split.style.display = state.mode === 'explorer' ? 'flex' : 'none'
       if (pipeline) pipeline.style.display = state.mode === 'pipeline' ? 'flex' : 'none'
       if (statPill) {
         statPill.textContent =
           state.mode === 'explorer'
-            ? String(inventory.length) + ' files'
+            ? plural(inventory.length, 'file')
             : String(FILES_PIPELINE_STAGES.length) + ' stages'
       }
     }
@@ -29661,14 +29735,6 @@ if (typeof window !== 'undefined') {
       renderSidebar()
     }
 
-    if (explorerBtn)
-      explorerBtn.addEventListener('click', function () {
-        setMode('explorer')
-      })
-    if (pipelineBtn)
-      pipelineBtn.addEventListener('click', function () {
-        setMode('pipeline')
-      })
 
     renderSidebar()
     renderDashboard()
@@ -29696,23 +29762,14 @@ if (typeof window !== 'undefined') {
     if (initial && byPath[initial]) selectFile(initial)
   }
 
-  // One Changes tab: Unsent on top (the only change signal a model view carries),
-  // the applied history below. The history reads the payload `changes` collection.
-  function renderReviewTab(doc, state, config, onRefresh, container) {
-    var host =
-      container ||
-      (doc && typeof doc.getElementById === 'function' ? doc.getElementById('nn-tab-review') : null)
-    var inDialog = !!container
+  // The unsent changes, listed in the Copy changes dialog: what is about to be copied.
+  function renderPendingList(doc, state, onRefresh, host) {
     if (!host) return
     host.innerHTML = ''
 
     var drafts = state && state.store ? state.store.drafts() : []
-    var changes = state && Array.isArray(state.changes) ? state.changes : []
     var byId = elementsByIdOf(state)
-    var root = el(
-      'div',
-      inDialog ? 'nn-review-tab-content' : 'nn-review-tab-content p-6 max-w-5xl mx-auto',
-    )
+    var root = el('div', 'nn-review-tab-content')
     if (!root) return
 
     var head = el(
@@ -29721,8 +29778,6 @@ if (typeof window !== 'undefined') {
     )
     if (head) {
       var titleWrap = el('div')
-      if (!inDialog)
-        titleWrap.appendChild(el('h2', 'text-2xl font-bold tracking-tight', UI.COPY.changes))
       var count = el(
         'p',
         'nn-review-count text-sm opacity-70 mt-1',
@@ -29748,70 +29803,15 @@ if (typeof window !== 'undefined') {
       }
       head.appendChild(titleWrap)
 
-      if (drafts.length > 0 && !inDialog) {
-        var exportBtn = el(
-          'button',
-          'nn-btn nn-tab-export-btn btn btn-primary btn-sm flex items-center gap-2 shadow-sm',
-          'Export changes',
-        )
-        if (exportBtn) {
-          exportBtn.setAttribute('type', 'button')
-          if (typeof nnIcons !== 'undefined' && typeof nnIcons.getSvg === 'function') {
-            exportBtn.innerHTML =
-              nnIcons.getSvg('download', { size: 14 }) + '<span>Export changes</span>'
-          }
-          exportBtn.addEventListener('click', function () {
-            openExportModal(doc, state)
-          })
-          head.appendChild(exportBtn)
-        }
-      }
       root.appendChild(head)
     }
 
     function goTo(rawElementId) {
-      if (inDialog) {
-        var dialog = host.closest('dialog')
-        if (dialog && typeof dialog.close === 'function') dialog.close()
-        else if (dialog) dialog.removeAttribute('open')
-      }
+      var dialog = host.closest('dialog')
+      if (dialog && typeof dialog.close === 'function') dialog.close()
+      else if (dialog) dialog.removeAttribute('open')
       var elRec = findElementForTarget(state && state.elements, rawElementId)
       focusElementCard(doc, elRec ? elRec.id : rawElementId)
-    }
-
-    // Revert an applied update_field: one unsent change on the same element and
-    // field, from the current value back to the change's `from` (or a clear).
-    function revertChange(entry) {
-      if (!state || !state.store || !entry) return
-      var elRec = findElementForTarget(state.elements, entry.target)
-      var field = entry.field || targetFieldOf(entry.target)
-      if (!elRec || !field) return
-      var current =
-        field === 'name'
-          ? elRec.name
-          : field === 'description'
-            ? elRec.description
-            : elRec.fields
-              ? elRec.fields[field]
-              : undefined
-      var draft = {
-        element_id: elRec.id,
-        concept: elRec.concept,
-        element: elRec.name,
-        kind: 'correction',
-        field: field,
-        original: current,
-        proposed: entry.from != null ? entry.from : '',
-        base_hash: elRec.hash,
-      }
-      // A domain element's id is already `<model>@<slug>`: hand the store its parts so
-      // the draft's address matches the unit exactly, as saveDraft does.
-      if (elRec.modelId && elRec.slug) {
-        draft.knowledge_id = elRec.modelId
-        draft.element_slug = elRec.slug
-      }
-      state.store.addDraft(draft)
-      if (typeof onRefresh === 'function') onRefresh()
     }
 
     function openSource(source) {
@@ -29851,37 +29851,14 @@ if (typeof window !== 'undefined') {
         var note = el('p', 'nn-changes-banner-note text-sm opacity-70 mb-3', UI.COPY.bannerShort)
         if (note) note.setAttribute('data-nn', 'publication-note')
         unsent.appendChild(note)
-        unsent.appendChild(
-          el(
-            'div',
-            'empty-state nn-review-empty text-sm p-4 rounded-lg',
-            'No unsent changes. Edit an element to record one.',
-          ),
+        var none = UI.EmptyState(
+          { message: 'No unsent changes. Edit an element to record one.' },
+          { doc: doc },
         )
+        none.classList.add('nn-review-empty')
+        unsent.appendChild(none)
       }
       root.appendChild(unsent)
-    }
-
-    // The dialog lists what is about to be copied; the applied history is the Changes tab's.
-    var applied = inDialog ? null : el('section', 'nn-changes-applied')
-    if (applied) {
-      applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
-      var history = UI.ChangeHistory(
-        { changes: changes, byId: byId },
-        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource, userOf: userNamed, renderAvatar: renderAvatar },
-      )
-      if (history && history.children.length > 0) {
-        applied.appendChild(history)
-      } else {
-        applied.appendChild(
-          el(
-            'div',
-            'empty-state nn-review-empty text-sm p-4 rounded-lg',
-            'No applied changes yet.',
-          ),
-        )
-      }
-      root.appendChild(applied)
     }
 
     host.appendChild(root)
@@ -29894,8 +29871,8 @@ if (typeof window !== 'undefined') {
     // 1. Open the Navigator on the element: its canonical address is the one link form.
     var tabsNav = doc.getElementById('nn-view-tabs')
     if (tabsNav) {
-      var navigatorBtn = tabsNav.querySelector('.nn-view-tab[data-tab="navigator"]')
-      var openTab = navigatorBtn || tabsNav.querySelector('.nn-view-tab')
+      var navigatorBtn = tabsNav.querySelector('.nn-tab[data-tab="navigator"]')
+      var openTab = navigatorBtn || tabsNav.querySelector('.nn-tab')
       if (openTab && typeof openTab.click === 'function') openTab.click()
     }
     var state = doc.__nnConsoleState
@@ -29915,20 +29892,6 @@ if (typeof window !== 'undefined') {
     }
     // 2. Find card by id (cards carry the `el-` prefixed domId, matching `#el-` hrefs)
     var card = doc.getElementById('el-' + String(elementId))
-    // The card can sit in a page the progressive render window has not mounted yet:
-    // mount that one page first, then focus and scroll it. A card the current view
-    // does not carry at all leaves the DOM untouched (stale link, wrong view).
-    if (!card) {
-      var content = doc.getElementById('nn-content')
-      var cardWindow = content && content.__nnCardWindow
-      if (
-        cardWindow &&
-        typeof cardWindow.revealElement === 'function' &&
-        cardWindow.revealElement(elementId)
-      ) {
-        card = doc.getElementById('el-' + String(elementId))
-      }
-    }
     if (card) {
       if (typeof card.setOpen === 'function' && card.getAttribute('data-open') === 'false') {
         card.setOpen(true)
@@ -29955,21 +29918,6 @@ if (typeof window !== 'undefined') {
 
   function renderRefDialog(doc, element) {
     if (!doc || !element) return
-    var dialog = doc.getElementById('nn-ref-dialog')
-    if (!dialog || typeof dialog.showModal !== 'function') return
-    dialog.innerHTML = ''
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, String(element.name || 'Element'))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
     var body = el('div', 'nn-ref-body')
     var refModel = element.modelId || ''
     var tag =
@@ -30022,9 +29970,10 @@ if (typeof window !== 'undefined') {
       })
       if (dl.children.length) body.appendChild(dl)
     }
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    dialog.showModal()
+    openDialog(doc, 'nn-ref-dialog', {
+      title: String(element.name || 'Element'),
+      body: [body],
+    })
   }
 
   // ---- Media preview (lightbox) --------------------------------------------
@@ -30098,30 +30047,15 @@ if (typeof window !== 'undefined') {
 
   function renderMediaDialog(doc, items, start) {
     if (!doc || !Array.isArray(items) || !items.length) return
-    var dialog = doc.getElementById('nn-media-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-media-dialog'
-      dialog.setAttribute('aria-label', 'Media preview')
-      if (doc.body) doc.body.appendChild(dialog)
-    }
     var index = typeof start === 'number' && start >= 0 && start < items.length ? start : 0
 
+    var view = el('div')
+    var dialog
     function render() {
-      dialog.innerHTML = ''
+      view.innerHTML = ''
       var item = items[index] || { name: '', value: '' }
-      var head = el('div', 'nn-ref-head')
-      var h = el('h2', null, item.name || 'Media')
-      var close = el('button', 'nn-ref-close', '×')
-      if (close) {
-        close.setAttribute('type', 'button')
-        close.setAttribute('aria-label', 'Close')
-        close.addEventListener('click', function () {
-          if (typeof dialog.close === 'function') dialog.close()
-        })
-      }
-      if (head && h) head.appendChild(h)
-      if (head && close) head.appendChild(close)
+      var title = dialog && dialog.querySelector('.nn-dialog-title')
+      if (title) title.textContent = item.name || 'Media'
 
       var body = el('div', 'nn-media-body')
       var img = doc.createElement('img')
@@ -30177,30 +30111,24 @@ if (typeof window !== 'undefined') {
       if (bar) bar.appendChild(dl)
       if (body) body.appendChild(bar)
 
-      dialog.appendChild(head)
-      dialog.appendChild(body)
+      view.appendChild(body)
     }
 
-    if (!dialog.__innfoMediaKeys) {
-      dialog.__innfoMediaKeys = true
-      dialog.addEventListener('keydown', function (e) {
-        if (!e) return
-        if (e.key === 'ArrowLeft' && index > 0) {
-          index -= 1
-          render()
-        } else if (e.key === 'ArrowRight' && index < items.length - 1) {
-          index += 1
-          render()
-        }
-      })
-    }
     render()
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    } catch {
-      dialog.setAttribute('open', 'open')
-    }
+    dialog = openDialog(doc, 'nn-media-dialog', {
+      title: (items[index] && items[index].name) || 'Media',
+      className: 'nn-dialog-wide',
+      body: [view],
+    })
+    dialog.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft' && index > 0) {
+        index -= 1
+        render()
+      } else if (e.key === 'ArrowRight' && index < items.length - 1) {
+        index += 1
+        render()
+      }
+    })
   }
 
   // Read-only field-detail dialog, opened by double-clicking a table cell
@@ -30208,26 +30136,6 @@ if (typeof window !== 'undefined') {
   // type-aware FieldValue renderer.
   function renderFieldDetailDialog(doc, field) {
     if (!doc || !field) return
-    var dialog = doc.getElementById('nn-field-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-field-dialog'
-      dialog.setAttribute('aria-label', 'Field detail')
-      if (doc.body) doc.body.appendChild(dialog)
-    }
-    dialog.innerHTML = ''
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, String(field.name || 'Field'))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
     var body = el('div', 'nn-field-detail-body')
     if (field.elementName)
       body.appendChild(el('p', 'nn-field-detail-meta', String(field.elementName)))
@@ -30254,14 +30162,11 @@ if (typeof window !== 'undefined') {
       var textVal = displayCellText(field.value)
       body.appendChild(el('pre', 'nn-field-detail-value', textVal !== '' ? textVal : '(empty)'))
     }
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    } catch {
-      dialog.setAttribute('open', 'open')
-    }
+    openDialog(doc, 'nn-field-dialog', {
+      title: String(field.name || 'Field'),
+      className: 'nn-dialog-wide',
+      body: [body],
+    })
   }
 
   // Lightweight metamodel map: concepts as circular nodes, matrices as edges.
@@ -30273,7 +30178,10 @@ if (typeof window !== 'undefined') {
         .map(function (c) {
           return typeof c === 'string' ? c : c && c.name
         })
-        .filter(Boolean)
+        .filter(function (name, i, all) {
+          // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat.
+          return name && all.indexOf(name) === i
+        })
     }
     var seen = {}
     var out = []
@@ -30299,10 +30207,6 @@ if (typeof window !== 'undefined') {
     return whole > 0 ? Math.round((part / whole) * 100) : 0
   }
 
-  function plural(n, one, many) {
-    return n + ' ' + (n === 1 ? one : many)
-  }
-
   // Declared vs filled fields over a set of elements. A field counts as declared
   // when the schema lists it for the element's concept.
   function fieldFill(elements, schema) {
@@ -30322,18 +30226,6 @@ if (typeof window !== 'undefined') {
       })
     })
     return { total: total, filled: filled }
-  }
-
-  // A concept name that opens Knowledge filtered by that concept.
-  function conceptLink(doc, concept, label) {
-    var a = el('a', 'nn-concept-link', label || concept)
-    a.setAttribute('href', '#explorer')
-    a.setAttribute('data-concept', concept)
-    a.addEventListener('click', function (event) {
-      if (event && event.preventDefault) event.preventDefault()
-      revealInKnowledge(doc, formatFacetToken('concept', concept))
-    })
-    return a
   }
 
   // A concept as the console's own concept badge: clicking its name opens the concept
@@ -30410,147 +30302,29 @@ if (typeof window !== 'undefined') {
     return null
   }
 
-  function queuedAcceptDraftFor(doc, modelId) {
-    var st = (doc && doc.__nnConsoleState) || activeState
-    var drafts = st && st.store && typeof st.store.drafts === 'function' ? st.store.drafts() : []
-    var want = String(modelId || '')
-    for (var i = 0; i < drafts.length; i++) {
-      var d = drafts[i]
-      if (
-        d &&
-        d.kind === 'accept_warnings' &&
-        String(d.target || d.knowledge_id || '') === want
-      ) {
-        return d
-      }
-    }
-    return null
+  // The open lineage warnings of one model card or row: the export's summary entries that
+  // name the model, however they spell its id.
+  function lineageWarningsOf(meta, m) {
+    var summary = meta && meta.lineageSummary && meta.lineageSummary.models
+    var key = modelKey(m.id)
+    var found = (Array.isArray(summary) ? summary : []).filter(function (item) {
+      return item && item.total > 0 && modelKey(item.id) === key
+    })
+    if (found.length) return found
+    var own = m.lineageWarnings
+    return own && own.total > 0 ? [{ id: m.id, total: own.total, codes: own.codes }] : []
   }
 
-  function openAcceptWarningsModal(doc, meta, item) {
-    if (!doc || !doc.body || !item) return
-    var st = (doc && doc.__nnConsoleState) || activeState
-    if (!st || !st.store || typeof st.store.addDraft !== 'function') return
-    var prev = doc.getElementById('nn-accept-warnings-modal')
-    if (prev && prev.parentNode) prev.parentNode.removeChild(prev)
+  /** A link to another place of this console. */
+  function hashLink(hash, text, cls) {
+    var a = el('a', cls || 'nn-summary-link', text)
+    a.setAttribute('href', hash)
+    return a
+  }
 
-    var dialog = el('dialog', 'nn-export-modal nn-accept-warnings-modal')
-    dialog.id = 'nn-accept-warnings-modal'
-    dialog.setAttribute('aria-modal', 'true')
-    var content = el('div', 'nn-modal-content')
-    var header = el('div', 'nn-modal-header')
-    header.appendChild(el('h2', '', 'Accept lineage warnings — ' + (item.title || item.id)))
-    var closeBtn = el('button', 'nn-modal-close', '×')
-    closeBtn.setAttribute('type', 'button')
-    closeBtn.setAttribute('aria-label', 'Close')
-    header.appendChild(closeBtn)
-    content.appendChild(header)
-
-    var body = el('div', 'nn-modal-body')
-    body.appendChild(
-      el(
-        'p',
-        'text-sm opacity-80 mb-3',
-        'Records an accept_warnings change for "' +
-          item.id +
-          '". Only existing counts are acknowledged; any growth re-surfaces as a live warning.',
-      ),
-    )
-    var existing = queuedAcceptDraftFor(doc, item.id)
-    var selected = {}
-    var codeList = Object.keys((item && item.codes) || {})
-    codeList.forEach(function (c) {
-      selected[c] = existing && Array.isArray(existing.codes) ? existing.codes.indexOf(c) !== -1 : true
-    })
-
-    var codesWrap = el('div', 'nn-accept-codes mb-3')
-    codeList.forEach(function (code) {
-      var label = el('label', 'nn-accept-code-item flex items-center gap-2 mb-1')
-      var cb = el('input')
-      cb.setAttribute('type', 'checkbox')
-      cb.setAttribute('value', code)
-      cb.checked = !!selected[code]
-      cb.addEventListener('change', function () {
-        selected[code] = cb.checked
-      })
-      label.appendChild(cb)
-      label.appendChild(
-        doc.createTextNode(code + ' (' + String(item.codes[code] || 0) + ')'),
-      )
-      codesWrap.appendChild(label)
-    })
-    body.appendChild(codesWrap)
-
-    var reasonLabel = el('label', 'block text-sm font-semibold mb-1', 'Reason (notes)')
-    reasonLabel.setAttribute('for', 'nn-accept-reason')
-    body.appendChild(reasonLabel)
-    var reasonInput = el('textarea', 'nn-accept-reason w-full')
-    reasonInput.id = 'nn-accept-reason'
-    reasonInput.setAttribute('rows', '3')
-    reasonInput.setAttribute(
-      'placeholder',
-      'e.g. Imported historical model; content reviewed and accepted.',
-    )
-    reasonInput.value =
-      (existing && (existing.notes || existing.comment)) ||
-      'Reviewed lineage warnings in console; accepted at current snapshot.'
-    body.appendChild(reasonInput)
-
-    var errorEl = el('p', 'nn-accept-error text-sm mt-2')
-    errorEl.style.color = '#b91c1c'
-    errorEl.style.display = 'none'
-    body.appendChild(errorEl)
-    content.appendChild(body)
-
-    var footer = el('div', 'nn-modal-footer flex justify-end gap-2')
-    var cancelBtn = el('button', 'nn-btn btn btn-ghost btn-sm', 'Cancel')
-    cancelBtn.setAttribute('type', 'button')
-    var confirmBtn = el('button', 'nn-btn btn btn-primary btn-sm', 'Record acceptance')
-    confirmBtn.setAttribute('type', 'button')
-    confirmBtn.setAttribute('data-nn-action', 'confirm-accept-warnings')
-    footer.appendChild(cancelBtn)
-    footer.appendChild(confirmBtn)
-    content.appendChild(footer)
-    dialog.appendChild(content)
-    doc.body.appendChild(dialog)
-
-    function closeDialog() {
-      if (typeof dialog.close === 'function' && dialog.open) dialog.close()
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
-    }
-    closeBtn.addEventListener('click', closeDialog)
-    cancelBtn.addEventListener('click', closeDialog)
-    confirmBtn.addEventListener('click', function () {
-      var chosen = codeList.filter(function (c) {
-        return !!selected[c]
-      })
-      var notes = String(reasonInput.value || '').trim()
-      if (chosen.length === 0) {
-        errorEl.textContent = 'Select at least one warning code.'
-        errorEl.style.display = 'block'
-        return
-      }
-      if (!notes) {
-        errorEl.textContent = 'Enter a reason explaining the acceptance.'
-        errorEl.style.display = 'block'
-        return
-      }
-      st.store.addDraft({
-        kind: 'accept_warnings',
-        target: item.id,
-        knowledge_id: item.id,
-        codes: chosen,
-        notes: notes,
-      })
-      closeDialog()
-      if (typeof st.onDraftsChanged === 'function') st.onDraftsChanged()
-      var ctrl = st.controller || null
-      if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh()
-      renderSummaryView(doc, st.model, st.schema, meta)
-    })
-
-    if (typeof dialog.showModal === 'function') dialog.showModal()
-    else dialog.setAttribute('open', 'open')
+  /** The sentence that says something is wrong, as the way to the Alerts that hold it. */
+  function alertLink(text, extra) {
+    return hashLink('#alerts', text, 'nn-summary-warning-link' + (extra ? ' ' + extra : ''))
   }
 
   function renderInstanceRow(doc, m, elements, schema, meta) {
@@ -30564,62 +30338,28 @@ if (typeof window !== 'undefined') {
       rootEl && (rootEl.status || (rootEl.fields && (rootEl.fields.status || rootEl.fields.state)))
 
     var idCol = el('div', 'nn-summary-instance-id-col')
-    var code = el('code', 'nn-summary-instance-id', m.id)
-    idCol.appendChild(code)
-    if (m.title && m.title !== m.id && m.title !== (m.storage && m.storage.slug)) {
-      idCol.appendChild(el('span', 'nn-summary-instance-title', m.title))
-    }
+    idCol.appendChild(
+      UI.Ku('document', { model: m.id, label: m.title || m.id }, { doc: doc }),
+    )
     row.appendChild(idCol)
 
     var metaCol = el('div', 'nn-summary-instance-meta-col')
-    metaCol.appendChild(
-      el('span', 'nn-summary-instance-elements', plural(ownCount, 'element', 'elements')),
-    )
-    if (status) {
-      var statusBadge = el('span', 'nn-summary-instance-status', String(status))
-      statusBadge.setAttribute('data-status', String(status).toLowerCase())
-      metaCol.appendChild(statusBadge)
-    }
+    metaCol.appendChild(el('span', 'nn-summary-instance-elements', plural(ownCount, 'element')))
+    if (status) metaCol.appendChild(UI.StatusBadge({ status: String(status) }, { doc: doc }))
     if (m.storage && m.storage.placement === 'PLACEMENT_MISMATCH') {
-      var placementWarn = el('span', 'nn-summary-instance-warning-badge', 'PLACEMENT_MISMATCH')
-      metaCol.appendChild(placementWarn)
+      metaCol.appendChild(alertLink('PLACEMENT_MISMATCH'))
     }
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
-      var lwBadge = el(
-        'span',
-        'nn-summary-instance-warning-badge nn-lineage-badge',
-        String(m.lineageWarnings.total) +
-          (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
-      )
-      metaCol.appendChild(lwBadge)
-    }
+    lineageWarningsOf(meta, m).forEach(function (item) {
+      metaCol.appendChild(alertLink(plural(item.total, 'lineage warning'), 'nn-lineage-badge'))
+    })
     row.appendChild(metaCol)
 
     var actionsCol = el('div', 'nn-summary-instance-actions')
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
-      var queuedInst = queuedAcceptDraftFor(doc, m.id)
-      var acceptInstBtn = el(
-        'button',
-        'nn-summary-instance-open nn-accept-warnings-btn',
-        queuedInst ? 'Acceptance queued' : 'Accept warnings',
-      )
-      acceptInstBtn.setAttribute('type', 'button')
-      acceptInstBtn.setAttribute('data-nn-action', 'accept-warnings')
-      acceptInstBtn.setAttribute('data-model-id', m.id)
-      acceptInstBtn.addEventListener('click', function () {
-        openAcceptWarningsModal(doc, meta, {
-          id: m.id,
-          title: m.title || m.id,
-          codes: m.lineageWarnings.codes || {},
-        })
-      })
-      actionsCol.appendChild(acceptInstBtn)
-    }
-    var openBtn = el('button', 'nn-summary-instance-open', 'Knowledge')
+    var openBtn = el('button', 'nn-summary-instance-open', 'Navigator')
     openBtn.setAttribute('type', 'button')
-    openBtn.setAttribute('title', 'Open in Knowledge')
+    openBtn.setAttribute('title', 'Open in Navigator')
     openBtn.addEventListener('click', function () {
-      revealInKnowledge(doc, formatFacetToken('model', m.id))
+      revealInNavigator(doc, formatFacetToken('model', m.id))
     })
     actionsCol.appendChild(openBtn)
 
@@ -30634,7 +30374,7 @@ if (typeof window !== 'undefined') {
 
   // Each model card: title, bluepriNNt, size, completeness and a stacked bar of its
   // elements by concept (CSS segments; the card still reads without them).
-  function renderSummaryModelCard(doc, m, elements, schema, meta) {
+  function renderSummaryModelCard(doc, m, elements, schema, meta, fullModel) {
     var own = elements.filter(function (e) {
       return e.modelId === m.id
     })
@@ -30650,6 +30390,7 @@ if (typeof window !== 'undefined') {
     head.appendChild(el('h3', 'nn-summary-model-title', m.title || m.id))
     head.appendChild(el('span', 'nn-summary-model-blueprint', m.blueprint || ''))
     card.appendChild(head)
+    var body = el('div', 'nn-summary-model-body')
 
     var holdsDistributed = (m.conceptNames || []).some(function (cName) {
       var cDef = ((schema && schema.concepts) || []).find(function (c) {
@@ -30664,111 +30405,109 @@ if (typeof window !== 'undefined') {
     var isMixed = (m.storage && m.storage.problem === 'mixed') || holdsDistributed
     if (isMixed) {
       var warnBox = el('div', 'nn-summary-model-warning')
-      warnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
-      warnBox.appendChild(el('span', 'nn-summary-warning-text', 'Holds distributed elements (mixed storage)'))
-      card.appendChild(warnBox)
+      warnBox.appendChild(alertLink('Holds distributed elements (mixed storage)'))
+      body.appendChild(warnBox)
     }
-    if (m.lineageWarnings && m.lineageWarnings.total > 0) {
+    lineageWarningsOf(meta, m).forEach(function (item) {
       var lineageWarnBox = el('div', 'nn-summary-model-warning nn-summary-lineage-warning')
-      lineageWarnBox.appendChild(el('span', 'nn-warning-icon', '⚠'))
-      lineageWarnBox.appendChild(
-        el(
-          'span',
-          'nn-summary-warning-text',
-          String(m.lineageWarnings.total) +
-            (m.lineageWarnings.total === 1 ? ' lineage warning' : ' lineage warnings'),
-        ),
-      )
-      var queuedCard = queuedAcceptDraftFor(doc, m.id)
-      var acceptCardBtn = el(
-        'button',
-        'nn-summary-instance-open nn-accept-warnings-btn nn-summary-warning-action',
-        queuedCard ? 'Acceptance queued' : 'Accept warnings',
-      )
-      acceptCardBtn.setAttribute('type', 'button')
-      acceptCardBtn.setAttribute('data-nn-action', 'accept-warnings')
-      acceptCardBtn.setAttribute('data-model-id', m.id)
-      acceptCardBtn.addEventListener('click', function () {
-        openAcceptWarningsModal(doc, meta, {
-          id: m.id,
-          title: m.title || m.id,
-          codes: m.lineageWarnings.codes || {},
-        })
-      })
-      lineageWarnBox.appendChild(acceptCardBtn)
-      card.appendChild(lineageWarnBox)
-    }
+      lineageWarnBox.appendChild(alertLink(plural(item.total, 'lineage warning')))
+      body.appendChild(lineageWarnBox)
+    })
 
-    card.appendChild(
+    body.appendChild(
       el(
         'p',
         'nn-summary-model-stats',
-        plural(own.length, 'element', 'elements') +
+        plural(own.length, 'element') +
           ' · ' +
-          plural(concepts.length, 'concept', 'concepts') +
+          plural(concepts.length, 'concept') +
           ' · ' +
           pct(fill.filled, fill.total) +
           '% fields filled',
       ),
     )
-    var chartHost = el('div', 'nn-summary-model-chart')
-    card.appendChild(chartHost)
-    // Every concept the model's bluepriNNt declares, the empty ones too, then any
-    // concept that only appears in the data.
-    var listed = (Array.isArray(m.declaredConcepts) ? m.declaredConcepts.slice() : []).filter(
-      function (c, i, all) {
+    // One segment per concept that has elements, the bluepriNNt's order first.
+    var listed = (Array.isArray(m.declaredConcepts) ? m.declaredConcepts : [])
+      .concat(concepts)
+      .filter(function (c, i, all) {
         return all.indexOf(c) === i
-      },
-    )
-    concepts.forEach(function (c) {
-      if (listed.indexOf(c) < 0) listed.push(c)
-    })
-    var legend = el('ul', 'nn-summary-model-legend')
-    listed.forEach(function (c) {
-      var li = el('li')
-      li.setAttribute('data-concept', c)
-      var dot = el('span', 'nn-summary-dot')
-      dot.style.background = conceptMetaOf(schema && schema.concepts, c).hexColor
-      li.appendChild(dot)
-      li.appendChild(conceptBadge(doc, m.id, c, schema))
-      li.appendChild(el('span', 'nn-summary-count', String(byConcept[c] || 0)))
-      legend.appendChild(li)
-    })
-    card.appendChild(legend)
-    var open = el('button', 'nn-summary-model-open', 'Open in Knowledge')
+      })
+    if (own.length) {
+      body.appendChild(
+        UI.StackedBar(
+          {
+            ariaLabel: 'Elements by concept',
+            segments: listed.map(function (c) {
+              return {
+                label: c,
+                value: byConcept[c] || 0,
+                color: conceptMetaOf(schema && schema.concepts, c).hexColor,
+                legend: conceptBadge(doc, m.id, c, schema),
+              }
+            }),
+            onPick: function (segment, row) {
+              openConceptWindow(row)
+            },
+          },
+          { doc: doc },
+        ),
+      )
+    }
+    var open = el('button', 'nn-summary-model-open', 'Open in Navigator')
     open.setAttribute('type', 'button')
     open.addEventListener('click', function () {
-      revealInKnowledge(doc, formatFacetToken('model', m.id))
+      revealInNavigator(doc, formatFacetToken('model', m.id))
     })
-    card.appendChild(open)
-    if (concepts.length && own.length) {
-      chartHost.innerHTML = ''
-      var barWrap = el('div', 'nn-summary-bar-track')
-      barWrap.style.display = 'flex'
-      barWrap.style.height = '18px'
-      barWrap.style.borderRadius = '4px'
-      barWrap.style.overflow = 'hidden'
-      barWrap.style.margin = '4px 0'
-      concepts.forEach(function (c) {
-        var count = byConcept[c] || 0
-        if (!count) return
-        var pct = (count / own.length) * 100
-        var seg = el('span', 'nn-summary-bar-seg')
-        seg.style.width = pct + '%'
-        seg.style.height = '100%'
-        seg.style.background = conceptMetaOf(schema && schema.concepts, c).hexColor
-        seg.style.cursor = 'pointer'
-        seg.setAttribute('title', c + ': ' + count)
-        seg.setAttribute('data-concept', c)
-        seg.addEventListener('click', function () {
-          var row = legend.querySelector('li[data-concept="' + String(c).replace(/"/g, '') + '"]')
-          openConceptWindow(row)
-        })
-        barWrap.appendChild(seg)
-      })
-      chartHost.appendChild(barWrap)
+    body.appendChild(open)
+    var sheetMount =
+      typeof modelSheetMount === 'function'
+        ? modelSheetMount(doc, m, {
+            payload: {
+              schema: schema,
+              model: fullModel || { elements: elements, matrices: [], meta: meta },
+              meta: meta,
+            },
+          })
+        : null
+    if (sheetMount) {
+      var sheetHost = el('div', 'nn-card-sheet nn-summary-model-sheet')
+      card.appendChild(sheetHost)
+      sheetMount(sheetHost, body)
+    } else {
+      card.appendChild(body)
     }
     return card
+  }
+
+  /** How many procedure steps and run handoffs wait on a person: what Procedures > Pending lists. */
+  function pendingStepCount(doc, model) {
+    var stepper =
+      (doc.defaultView && doc.defaultView.nnProcedureStepper) ||
+      (typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null)
+    if (!stepper || typeof stepper.inboxOf !== 'function') return 0
+    var st = doc.__nnConsoleState || activeState
+    var drafts = st && st.store && typeof st.store.drafts === 'function' ? st.store.drafts() : []
+    return stepper.inboxOf(model && model.procedureGraphs, drafts).length
+  }
+
+  /** Procedures listed by the Procedures view: graphs plus the blueprint ones without a graph. */
+  function procedureCount(model, schema) {
+    var graphs = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    var drawn = {}
+    graphs.forEach(function (g) {
+      if (g && g.file) drawn[g.file] = true
+    })
+    var listed = (Array.isArray(schema && schema.procedures) ? schema.procedures : []).filter(
+      function (p) {
+        if (!p || p.status === 'shadowed') return false
+        // A shipped procedure's graph is filed under its bluepriNNt scope.
+        var scope = String((p.def && p.def.scope) || p.source || '')
+        var path = String((p.def && p.def.doc) || p.path || '')
+        var key = scope.indexOf('bluepriNNt:') === 0 && path ? scope + '/' + path : path
+        return !drawn[key] && !drawn[p.path]
+      },
+    )
+    return graphs.length + listed.length
   }
 
   function renderSummaryView(doc, model, schema, meta) {
@@ -30796,7 +30535,6 @@ if (typeof window !== 'undefined') {
     var pending = changes.filter(function (c) {
       return c && c.status === 'proposed'
     }).length
-    var fill = fieldFill(elements, schema)
     var domain = (meta && meta.domain) || {}
 
     // One classification for every view. A derived catalog (procedures, sources, the changes
@@ -30806,7 +30544,15 @@ if (typeof window !== 'undefined') {
     // where 5 are. The same split the Navigator uses, so the numbers finally agree.
     var split = classifyModels(models)
     var records = split.records
-    var instanceModels = records.concat(split.collections)
+    // An instance is a document stored as one instance of a distributed concept. The other
+    // records (procedure and artifact catalogs) are derived documents, not instances.
+    var isInstance = function (m) {
+      return !!(m.storage && m.storage.kind === 'instance')
+    }
+    var instanceModels = records.concat(split.collections).filter(isInstance)
+    var derivedDocuments = records.filter(function (m) {
+      return !isInstance(m)
+    })
     var compactModels = split.content
 
     // Distributed concepts declared in schema or present on instance models
@@ -30863,57 +30609,99 @@ if (typeof window !== 'undefined') {
     var root = el('div', 'nn-summary')
     if (domain.title) root.appendChild(el('h2', 'nn-summary-title', domain.title))
 
-    var kpis = el('div', 'nn-files-kpis nn-summary-kpis')
-    kpis.appendChild(kpiCard('Models', String(compactModels.length), 'structural documents'))
+    function scrollTo(id) {
+      return function () {
+        var target = doc.getElementById(id)
+        if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView()
+      }
+    }
 
     var instanceCounts = {}
     instanceModels.forEach(function (m) {
-      var c = (m.storage && m.storage.concept) || 'Unknown'
+      var c = m.storage.concept || m.blueprint || m.id
       instanceCounts[c] = (instanceCounts[c] || 0) + 1
     })
     var instanceSubParts = []
-    allDistConceptNames.forEach(function (cName) {
-      if (instanceCounts[cName]) {
-        instanceSubParts.push(cName + ' ' + instanceCounts[cName])
-      }
-    })
-    Object.keys(instanceCounts).forEach(function (c) {
-      if (allDistConceptNames.indexOf(c) === -1) {
+    allDistConceptNames
+      .concat(Object.keys(instanceCounts))
+      .filter(function (c, i, all) {
+        return all.indexOf(c) === i && instanceCounts[c]
+      })
+      .forEach(function (c) {
         instanceSubParts.push(c + ' ' + instanceCounts[c])
-      }
-    })
-    var instanceSub = instanceSubParts.length ? instanceSubParts.join(' · ') : '0 instances'
-    kpis.appendChild(kpiCard('Instances', String(instanceModels.length), instanceSub))
-
-    kpis.appendChild(kpiCard('Concepts', String(conceptNames.length), 'types of card'))
-    kpis.appendChild(
-      kpiCard(
-        'Elements',
-        String(elements.length),
-        derivedElements > 0 ? derivedElements + ' in derived documents' : 'cards of content models',
+      })
+    var inventory = model && model.files && model.files.inventory
+    var hasFiles = Array.isArray(inventory) && inventory.length > 0
+    root.appendChild(
+      UI.KpiGrid(
+        {
+          items: [
+            {
+              label: 'Models',
+              value: compactModels.length,
+              hint: derivedDocuments.length
+                ? plural(derivedDocuments.length, 'derived document') + ' aside'
+                : 'structural documents',
+              onClick: compactModels.length ? scrollTo('nn-summary-models') : null,
+            },
+            {
+              label: 'Instances',
+              value: instanceModels.length,
+              hint: instanceSubParts.join(' · ') || 'none yet',
+              onClick: instanceModels.length ? scrollTo('nn-summary-instance-models') : null,
+            },
+            {
+              label: 'Elements',
+              value: elements.length,
+              hint:
+                derivedElements > 0
+                  ? derivedElements + ' in derived documents'
+                  : plural(conceptNames.length, 'concept'),
+              href: '#navigator&q=scope%3Acontent',
+            },
+            {
+              label: 'Sources',
+              value: Number(domain.sourceCount) || 0,
+              hint: hasFiles ? plural(inventory.length, 'file') + ' indexed' : 'cited by the models',
+              href: hasFiles ? '#files' : null,
+            },
+          ],
+        },
+        { doc: doc },
       ),
     )
-    kpis.appendChild(
-      kpiCard('Sources', String(Number(domain.sourceCount) || 0), 'documents the models cite'),
-    )
-    kpis.appendChild(kpiCard('Pending changes', String(pending), 'proposed, not yet applied'))
-    kpis.appendChild(
-      kpiCard(
-        'Fields filled',
-        pct(fill.filled, fill.total) + '%',
-        fill.filled + ' of ' + fill.total,
-      ),
-    )
-    root.appendChild(kpis)
 
-    // What to look at: the gaps a newcomer should know about, each a link.
+    // What to look at: what waits on a person first, then what is wrong, then the gaps.
     var hints = []
-    var counts = {}
-    elements.forEach(function (e) {
-      counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var waiting = pendingStepCount(doc, model)
+    if (waiting)
+      hints.push({
+        href: '#procedure&tab=pending',
+        text: plural(waiting, 'procedure step is', 'procedure steps are') + ' waiting on you.',
+      })
+    var alerts = domainAlertActiveCount(doc, meta, model)
+    if (alerts)
+      hints.push({ href: '#alerts', text: plural(alerts, 'alert is', 'alerts are') + ' open.' })
+    if (pending)
+      hints.push({
+        href: (meta.models || []).some(function (m) {
+          return m && m.id === 'changes'
+        })
+          ? '#navigator&q=model%3Achanges'
+          : '',
+        text: plural(pending, 'change is', 'changes are') + ' waiting for review.',
+      })
+    if (upgradableBlueprints(meta).length)
+      hints.push({
+        href: '#versions',
+        text:
+          plural(upgradableBlueprints(meta).length, 'bluepriNNt has', 'bluepriNNts have') +
+          ' an update available.',
+      })
+    var counts = conceptElementCounts(elements)
+    var usage = conceptElementCounts(allElements)
     var empty = conceptNames.filter(function (c) {
-      return !counts[c]
+      return !usage[c]
     })
     if (empty.length === 1) hints.push({ concepts: empty, text: ' has no elements yet.' })
     else if (empty.length > 1) hints.push({ concepts: empty, text: ' have no elements yet.' })
@@ -30929,11 +30717,10 @@ if (typeof window !== 'undefined') {
       if (f.total > 0 && p < 50)
         hints.push({ concepts: [c], text: ': only ' + p + '% of its fields are filled.' })
     })
-    if (pending)
-      hints.push({ text: plural(pending, 'change is', 'changes are') + ' waiting for review.' })
-    if (hints.length) {
-      var attention = el('section', 'nn-summary-attention')
-      attention.appendChild(el('h3', null, 'What to look at'))
+    var attention = el('section', 'nn-summary-attention')
+    attention.appendChild(el('h3', null, 'What to look at'))
+    if (!hints.length) attention.appendChild(el('p', 'nn-summary-clear', 'Nothing needs you now.'))
+    else {
       var list = el('ul')
       hints.forEach(function (h) {
         var li = el('li')
@@ -30941,12 +30728,12 @@ if (typeof window !== 'undefined') {
           if (i) li.appendChild(doc.createTextNode(i === h.concepts.length - 1 ? ' and ' : ', '))
           li.appendChild(conceptBadge(doc, conceptHome(c), c, schema))
         })
-        li.appendChild(doc.createTextNode(h.text))
+        li.appendChild(h.href ? hashLink(h.href, h.text) : doc.createTextNode(h.text))
         list.appendChild(li)
       })
       attention.appendChild(list)
-      root.appendChild(attention)
     }
+    root.appendChild(attention)
 
     // Two sections when distributed concepts or instance models exist, single section when none or scoped
     var isScoped =
@@ -30962,15 +30749,16 @@ if (typeof window !== 'undefined') {
       if (compactModels.length > 0) {
         root.appendChild(el('h3', 'nn-summary-section', 'Models'))
         var grid = el('div', 'nn-summary-models')
+        grid.id = 'nn-summary-models'
         root.appendChild(grid)
         compactModels.forEach(function (m) {
-          grid.appendChild(renderSummaryModelCard(doc, m, elements, schema))
+          grid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
-      } else if (instanceModels.length > 0) {
+      } else if (records.length > 0) {
         var instContainer = el('div', 'nn-summary-instances')
         root.appendChild(instContainer)
-        instanceModels.forEach(function (m) {
-          instContainer.appendChild(renderInstanceRow(doc, m, elements, schema))
+        records.forEach(function (m) {
+          instContainer.appendChild(renderInstanceRow(doc, m, elements, schema, meta))
         })
       }
     } else {
@@ -30982,14 +30770,15 @@ if (typeof window !== 'undefined') {
           el(
             'span',
             'nn-summary-section-meta',
-            plural(compactModels.length, 'structural document', 'structural documents'),
+            plural(compactModels.length, 'structural document'),
           ),
         )
         root.appendChild(modelsHead)
         var compactGrid = el('div', 'nn-summary-models')
+        compactGrid.id = 'nn-summary-models'
         root.appendChild(compactGrid)
         compactModels.forEach(function (m) {
-          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta))
+          compactGrid.appendChild(renderSummaryModelCard(doc, m, elements, schema, meta, model))
         })
       }
 
@@ -31000,14 +30789,15 @@ if (typeof window !== 'undefined') {
         el(
           'span',
           'nn-summary-section-meta',
-          plural(instanceModels.length, 'document', 'documents') +
+          plural(instanceModels.length, 'document') +
             ' · ' +
-            plural(allDistConceptNames.length, 'distributed concept', 'distributed concepts'),
+            plural(allDistConceptNames.length, 'distributed concept'),
         ),
       )
       root.appendChild(instHead)
 
       var instHost = el('div', 'nn-summary-instances')
+      instHost.id = 'nn-summary-instance-models'
       root.appendChild(instHost)
 
       // Unplaced detection
@@ -31057,7 +30847,7 @@ if (typeof window !== 'undefined') {
         var summary = el('summary', 'nn-summary-instance-group-head')
         summary.appendChild(groupConceptBadge(rcName))
         summary.appendChild(
-          el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance', 'instances')),
+          el('span', 'nn-summary-group-count', plural(rcInstances.length, 'instance')),
         )
         if (bpName) summary.appendChild(el('span', 'nn-summary-group-blueprint', bpName))
         group.appendChild(summary)
@@ -31093,7 +30883,7 @@ if (typeof window !== 'undefined') {
                   el(
                     'span',
                     'nn-summary-group-count',
-                    plural(childInstances.length, 'instance', 'instances'),
+                    plural(childInstances.length, 'instance'),
                   ),
                 )
                 childGroup.appendChild(childSummary)
@@ -31121,7 +30911,7 @@ if (typeof window !== 'undefined') {
         warnSummary.appendChild(el('span', 'nn-summary-group-warning-icon', '⚠'))
         warnSummary.appendChild(el('span', 'nn-summary-group-title', 'Unplaced instances'))
         warnSummary.appendChild(
-          el('span', 'nn-summary-group-count', plural(unplaced.length, 'instance', 'instances')),
+          el('span', 'nn-summary-group-count', plural(unplaced.length, 'instance')),
         )
         warnGroup.appendChild(warnSummary)
         unplaced.forEach(function (uInst) {
@@ -31131,46 +30921,18 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    // Blueprint procedures: the first page a person sees after installing a blueprint must
-    // name the procedures that tell them how to start. The exporter aggregates the model's
-    // parent_spec catalog here (schema.procedures), so they exist even before any run or
-    // procedure graph does.
-    var bpProcedures = (Array.isArray(schema && schema.procedures) ? schema.procedures : []).filter(
-      function (p) {
-        return p && p.status !== 'shadowed'
-      },
-    )
-    if (bpProcedures.length) {
-      var bpSection = el('section', 'nn-summary-procedures')
-      bpSection.setAttribute('data-nn-summary-procedures', '')
-      bpSection.appendChild(el('h3', 'nn-summary-section', 'Blueprint procedures'))
-      var bpList = el('ul', 'nn-summary-procedure-list')
-      bpProcedures
-        .slice()
-        .sort(function (a, b) {
-          var aGuide = a.guide || a.id === 'usage'
-          var bGuide = b.guide || b.id === 'usage'
-          if (aGuide === bGuide) return 0
-          return aGuide ? -1 : 1
-        })
-        .forEach(function (p) {
-          var li = el('li', 'nn-summary-procedure')
-          li.setAttribute('data-procedure-id', p.id || '')
-          li.appendChild(el('span', 'nn-summary-procedure-name', p.name || p.id || p.path || ''))
-          if (p.path) li.appendChild(el('code', 'nn-summary-procedure-path', p.path))
-          var by = String(p.source || '')
-          if (by.indexOf('bluepriNNt:') === 0) by = by.slice('bluepriNNt:'.length)
-          if (by) li.appendChild(el('span', 'nn-summary-procedure-source', by))
-          bpList.appendChild(li)
-        })
-      bpSection.appendChild(bpList)
-      root.appendChild(bpSection)
+    // One way to the procedures: the first thing to run after installing a blueprint.
+    var procedures = procedureCount(model, schema)
+    if (procedures && doc.querySelector('.nn-tab[data-tab="procedure"]')) {
+      var line = el('p', 'nn-summary-procedures')
+      line.appendChild(hashLink('#procedure', plural(procedures, 'procedure') + ' available'))
+      root.appendChild(line)
     }
 
     host.appendChild(root)
   }
 
-  // ---- Versions tab: which bluepriNNts, whether they are current, what is installed ----
+  // ---- Versions: which bluepriNNts, whether they are current, what is installed ----
 
   var VERSION_STATUS = {
     current: ['Up to date', 'ok'],
@@ -31202,33 +30964,26 @@ if (typeof window !== 'undefined') {
   }
 
   function versionsTable(cls, headers, rows) {
-    var table = el('table', 'nn-versions-table ' + cls)
+    var table = UI.DataTable(
+      {
+        columns: headers.map(function (header, i) {
+          return {
+            key: String(i),
+            label: header,
+            value: function (cells) {
+              var cell = cells[i]
+              if (cell && cell.nodeType) return cell
+              var text = cell == null || cell === '' ? '—' : String(cell)
+              return VERSION_COLUMNS[header] ? versionText(text) : text
+            },
+          }
+        }),
+        rows: rows,
+      },
+    )
+    table.classList.add(cls)
     // Software versions, not kNNowledge: no cell is an addressable unit.
     table.setAttribute('data-ku-exempt', '1')
-    var thead = el('thead')
-    var htr = el('tr')
-    headers.forEach(function (h) {
-      htr.appendChild(el('th', null, h))
-    })
-    thead.appendChild(htr)
-    table.appendChild(thead)
-    var tbody = el('tbody')
-    rows.forEach(function (cells) {
-      var tr = el('tr')
-      cells.forEach(function (cell, i) {
-        if (cell && cell.nodeType) {
-          var td = el('td')
-          td.appendChild(cell)
-          tr.appendChild(td)
-        } else {
-          var text = cell == null || cell === '' ? '—' : String(cell)
-          if (VERSION_COLUMNS[headers[i]]) text = versionText(text)
-          tr.appendChild(el('td', null, text))
-        }
-      })
-      tbody.appendChild(tr)
-    })
-    table.appendChild(tbody)
     return table
   }
 
@@ -31239,11 +30994,7 @@ if (typeof window !== 'undefined') {
   }
 
 
-  // ---- Users tab: who curates this domaiNN and how to add them ---------------------
-  // Users are ordinary kNNowledge elements of the core `users` bluepriNNt (concept
-  // `User`: slug = username, name = display name, role, avatar, steward_of). An empty
-  // tab explains the model and hands over a prompt to paste into the AI, because the
-  // console does not create users by itself.
+  // How a domaiNN without users gets them: the console does not create users by itself.
   var USERS_ADD_PROMPT =
     'Create the users of this domaiNN as a kNNowledge document of the users bluepriNNt ' +
     '(one User element per person, slug = username). For each user set role ' +
@@ -31252,87 +31003,113 @@ if (typeof window !== 'undefined') {
     'PNG, JPEG, GIF or WebP image of at most 48 KB. Use the nn-innfo skill and the ' +
     'users blueprint spec; do not edit the console or the tokens by hand.'
 
-  function renderUsersView(doc, meta, model, elements, options) {
-    var host = doc.getElementById('nn-tab-users')
-    if (!host) return
-    host.innerHTML = ''
-    var root = el('div', 'nn-users-view')
-    var users = usersOf(Array.isArray(elements) ? elements : [])
-    if (!users.length) {
-      var empty = el('section', 'nn-users-empty')
-      empty.appendChild(el('h3', null, 'No users yet'))
-      empty.appendChild(
-        el(
-          'p',
-          'nn-users-hint',
-          'A domaiNN declares its users as ordinary kNNowledge: one User element per person in a ' +
-            'document of the core users bluepriNNt. The console uses them for the reviewer identity, ' +
-            'attribution on changes and runs, avatars, stewardship and the My content filter. ' +
-            'Users are declarative only: they grant and enforce nothing.',
-        ),
-      )
-      var how = el('ul', 'nn-users-how')
-      ;[
-        'Add a document of the users bluepriNNt to this domaiNN (kNNNowledge/users_NN.md) with one User element per person.',
-        'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
-        'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
-        'Export the console again to see the users here and pick one in the top bar.',
-      ].forEach(function (line) {
-        how.appendChild(el('li', null, line))
-      })
-      empty.appendChild(how)
-      empty.appendChild(
-        el(
-          'p',
-          'nn-users-hint',
-          'Ask the AI to create them for you. Paste this prompt into your AI session:',
-        ),
-      )
-      var pre = el('pre', 'nn-users-prompt', USERS_ADD_PROMPT)
-      pre.setAttribute('data-nn', 'users-prompt')
-      empty.appendChild(pre)
-      root.appendChild(empty)
-      host.appendChild(root)
-      return
-    }
-    root.appendChild(
-      el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.'),
+  /** What the Navigator shows for `concept:User` in a domaiNN that declares none. */
+  function usersGuidance() {
+    var empty = el('section', 'nn-users-empty')
+    empty.appendChild(el('h3', null, 'No users yet'))
+    empty.appendChild(
+      el(
+        'p',
+        'nn-users-hint',
+        'A domaiNN declares its users as ordinary kNNowledge: one User element per person in a ' +
+          'document of the core users bluepriNNt. The console uses them for the reviewer identity, ' +
+          'attribution on changes and runs, avatars, stewardship and the My content filter. ' +
+          'Users are declarative only: they grant and enforce nothing.',
+      ),
     )
-    var listedUsers = {}
-    users.forEach(function (user) {
-      listedUsers[user.username] = true
+    var how = el('ul', 'nn-users-how')
+    ;[
+      'Add a document of the users bluepriNNt to this domaiNN (kNNowledge/users_NN.md) with one User element per person.',
+      'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
+      'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the card shows the User icon.',
+      'Export the console again to see the users here and pick one in the header menu.',
+    ].forEach(function (line) {
+      how.appendChild(el('li', null, line))
     })
-    var userElements = (Array.isArray(elements) ? elements : []).filter(function (element) {
-      var username = String((element && (element.slug || element.id)) || '').trim()
-      return element && element.concept === 'User' && listedUsers[username]
-    })
-    var modelId = String((userElements[0] && userElements[0].modelId) || '')
-    var sheets = el('div', 'nn-users-sheets')
-    root.appendChild(sheets)
-    var userOptions = options || {}
-    mountElementCards(
-      doc,
-      userElements,
-      userOptions.drafts || [],
-      userOptions.refs,
-      userOptions.concepts || [],
-      userOptions.schema || {},
-      userOptions.incomingById || {},
-      null,
-      userOptions.actions,
-      modelId,
-      userOptions.referenceIndex,
-      userOptions.sortState || { key: '', dir: 'asc' },
-      { target: sheets, universe: userElements, query: '', scopeConcepts: ['User'] },
+    empty.appendChild(how)
+    empty.appendChild(
+      el(
+        'p',
+        'nn-users-hint',
+        'Ask the AI to create them for you. Paste this prompt into your AI session:',
+      ),
     )
-    host.appendChild(root)
+    var pre = el('pre', 'nn-users-prompt', USERS_ADD_PROMPT)
+    pre.setAttribute('data-nn', 'users-prompt')
+    empty.appendChild(pre)
+    return empty
   }
 
-  function renderVersionsView(doc, meta) {
-    if (!(meta && meta.versions && typeof meta.versions === 'object')) return
-    var host = doc.getElementById('nn-tab-versions')
-    if (!host) return
-    host.innerHTML = ''
+  // ---- About: what this console is, and what its domaiNN runs on -----------------
+
+  function upgradableBlueprints(meta) {
+    var rows = meta && meta.versions && meta.versions.blueprints
+    return (Array.isArray(rows) ? rows : []).filter(function (row) {
+      return row && row.status === 'update-available'
+    })
+  }
+
+  function generatedStamp(meta) {
+    return String((meta && meta.generated) || '')
+      .replace('T', ' ')
+      .replace(/\..*/, '')
+      .replace(/Z$/, '')
+      .trim()
+  }
+
+  /** The facts of this export: domaiNN, bluepriNNt, when and from where. */
+  function aboutFacts(doc, meta) {
+    var list = el('dl', 'nn-about-facts')
+    function fact(term, value) {
+      if (value === undefined || value === null || value === '') return
+      list.appendChild(el('dt', null, term))
+      var dd = el('dd')
+      if (value.nodeType) dd.appendChild(value)
+      else dd.textContent = String(value)
+      list.appendChild(dd)
+    }
+    var models = Array.isArray(meta.models) ? meta.models : []
+    var first = models[0] || null
+    fact('domaiNN', (meta.domain && meta.domain.title) || meta.title || meta.model)
+    fact('bluepriNNt', (first && first.blueprint) || meta.template)
+    fact('Version', first && first.version)
+    if (meta.generated) fact('Generated', generatedStamp(meta) + ' UTC')
+    var origin = originOfDocument(doc)
+    if (origin) {
+      fact('Copy root', origin.root)
+      fact('Worktree', origin.worktree)
+      fact('Branch', origin.branch)
+      fact('HEAD', origin.head)
+      if (typeof origin.dirty === 'number') fact('Uncommitted', origin.dirty)
+    }
+    if (meta.sourceUrl) {
+      var href = safeSourceHref(meta.sourceUrl)
+      if (href) {
+        var link = el('a', 'nn-source-link', 'source')
+        link.setAttribute('href', href)
+        link.setAttribute('target', '_blank')
+        link.setAttribute('rel', 'noopener')
+        fact('Source', link)
+      } else {
+        // Unsafe or absent scheme: shown as plain text, never a link.
+        fact('Source', String(meta.sourceUrl).trim())
+      }
+    }
+    return list
+  }
+
+  /** The documents that follow a bluepriNNt; a long list stays folded. */
+  function usedByCell(titles) {
+    if (titles.length <= 3) return titles.join(', ')
+    var details = el('details', 'nn-versions-used-by')
+    details.appendChild(el('summary', '', titles.length + ' documents'))
+    details.appendChild(el('span', '', titles.join(', ')))
+    return details
+  }
+
+  /** The bluepriNNt and component versions the export recorded; empty when it recorded none. */
+  function versionSections(doc, meta) {
+    if (!(meta.versions && typeof meta.versions === 'object')) return []
     var versions = (meta && meta.versions) || {}
     var root = el('div', 'nn-versions')
     var checked = meta && meta.generated ? String(meta.generated).slice(0, 10) : ''
@@ -31365,11 +31142,18 @@ if (typeof window !== 'undefined') {
         ['BluepriNNt', 'Used by', 'Pinned', 'Latest', 'Status', 'Origin'],
         blueprints.map(function (row) {
           var label = versionStatusLabel(row)
-          var badge = el('span', 'nn-versions-status nn-versions-status--' + label.tone, label.text)
+          var badge = UI.StatusBadge({ status: row.status, label: label.text, tone: label.tone })
           var usedBy = (row.models || []).map(function (id) {
             return titleById[id] || id
           })
-          return [row.name, usedBy.join(', '), row.pinned, row.adopted, badge, versionOrigin(row)]
+          return [
+            row.name,
+            usedByCell(usedBy),
+            row.pinned,
+            row.adopted,
+            badge,
+            versionOrigin(row),
+          ]
         }),
       ),
     )
@@ -31431,17 +31215,29 @@ if (typeof window !== 'undefined') {
     inst.appendChild(check)
     root.appendChild(inst)
 
-    var about = el('section', 'nn-versions-section nn-versions-about')
-    about.appendChild(el('h3', null, 'About this domaiNN'))
-    about.innerHTML += vocabularyLegendHtml() + upgradeContractNoteHtml()
-    root.appendChild(about)
-    host.appendChild(root)
+    return [root]
   }
 
-  // ---- Map tab: how the domaiNN is built and what one element is linked to -------
-  // A treemap nests models, concepts and elements by size; below it, one element and
-  // its links one hop away (never the whole element graph: a force layout with a
-  // couple of thousand nodes blocks the page for many seconds).
+  function openAboutDialog(doc, meta) {
+    meta = meta || {}
+    var body = el('div', 'nn-dialog-pane')
+    body.appendChild(aboutFacts(doc, meta))
+    versionSections(doc, meta).forEach(function (node) {
+      body.appendChild(node)
+    })
+    var foot = el('div', 'nn-about-terms')
+    foot.innerHTML = vocabularyLegendHtml() + upgradeContractNoteHtml()
+    body.appendChild(foot)
+    var title = (meta.domain && meta.domain.title) || meta.title || meta.model || 'this console'
+    return openDialog(doc, 'nn-about-dialog', {
+      title: 'About ' + title,
+      className: 'nn-about-dialog',
+      body: [body],
+    })
+  }
+  // ---- One element and what it is linked to, one hop away -------------------------
+  // Never the whole element graph: a force layout with a couple of thousand nodes
+  // blocks the page for many seconds.
 
   // Links between elements: `relations` from the payload, plus field values that
   // address another element (`model@slug`, a slug of the same model, or `[[Name]]`).
@@ -31486,424 +31282,100 @@ if (typeof window !== 'undefined') {
     return { byId: byId, out: out, inc: inc }
   }
 
-  function renderMapTree(host, domainTitle, models, elements, schema, onPick) {
-    var tree = models.map(function (m) {
-      var own = elements.filter(function (e) {
-        return e.modelId === m.id
-      })
-      var byConcept = {}
-      own.forEach(function (e) {
-        ;(byConcept[e.concept] = byConcept[e.concept] || []).push(e)
-      })
-      return {
-        id: m.id,
-        title: m.title || m.id,
-        name: (m.title || m.id) + (m.blueprint ? ' · ' + m.blueprint : ''),
-        children: Object.keys(byConcept).map(function (c) {
+  /**
+   * Draws element `id` with its direct links into `host`; a neighbour clicked calls
+   * `opts.onPick(id)`. Returns the number of linked elements: 0 draws nothing.
+   */
+  function renderNeighbourhood(host, id, elements, schema, opts) {
+    var links = elementLinks(
+      elements.filter(function (e) {
+        return e && e.id && e.modelId !== 'changes'
+      }),
+    )
+    var outs = links.out[id] || []
+    var ins = links.inc[id] || []
+    var ids = [id]
+    outs.concat(ins).forEach(function (n) {
+      if (ids.indexOf(n.id) < 0) ids.push(n.id)
+    })
+    if (ids.length === 1 || !host) return ids.length - 1
+    Studio.renderGraph(
+      host,
+      {
+        layout: 'circular',
+        height: 340,
+        nodes: ids.map(function (nid) {
+          var e = links.byId[nid]
+          var isCenter = nid === id
           return {
-            name: c,
-            color: conceptMetaOf(schema && schema.concepts, c).hexColor,
-            children: byConcept[c].map(function (e) {
-              return { name: e.name || e.id, elementId: e.id }
-            }),
+            id: nid,
+            shape: 'circle',
+            center: isCenter,
+            label: e.name || e.id,
+            fill: conceptMetaOf(schema && schema.concepts, e.concept).hexColor,
+            stroke: isCenter ? '#111827' : '#ffffff',
+            strokeWidth: isCenter ? 3 : 1,
           }
         }),
-      }
-    })
-
-    host.innerHTML = ''
-    var nav = el('div', 'nn-map-tree-nav')
-    var chartBox = el('div', 'nn-map-tree-box')
-    chartBox.style.minHeight = '360px'
-    host.appendChild(nav)
-    host.appendChild(chartBox)
-
-    var currentModelIdx = null
-    var currentConcept = null
-
-    function updateNav() {
-      nav.innerHTML = ''
-      var rootCrumb = el(
-        'button',
-        'nn-map-crumb' + (currentModelIdx === null ? ' current' : ''),
-        '🏠 ' + (domainTitle || 'All models'),
-      )
-      rootCrumb.addEventListener('click', function () {
-        if (currentModelIdx === null) return
-        currentModelIdx = null
-        currentConcept = null
-        renderLevel()
-      })
-      nav.appendChild(rootCrumb)
-
-      if (currentModelIdx !== null) {
-        var sep1 = el('span', 'nn-map-sep', '/')
-        nav.appendChild(sep1)
-        var mNode = tree[currentModelIdx]
-        var modelCrumb = el(
-          'button',
-          'nn-map-crumb' + (currentConcept === null ? ' current' : ''),
-          mNode.title || mNode.name,
-        )
-        modelCrumb.addEventListener('click', function () {
-          if (currentConcept === null) return
-          currentConcept = null
-          renderLevel()
-        })
-        nav.appendChild(modelCrumb)
-      }
-
-      if (currentConcept !== null) {
-        var sep2 = el('span', 'nn-map-sep', '/')
-        nav.appendChild(sep2)
-        var conceptCrumb = el('span', 'nn-map-crumb current', currentConcept)
-        nav.appendChild(conceptCrumb)
-      }
-
-      var hint = el(
-        'span',
-        'nn-map-dive-hint',
-        currentModelIdx === null
-          ? 'Click a model box to dive in'
-          : currentConcept === null
-            ? 'Click a concept box to dive in'
-            : 'Viewing elements',
-      )
-      nav.appendChild(hint)
-    }
-
-    // One record per element, the way the treemap plugin groups them: l0 is the model's
-    // name, l1 the concept. A cell's colour is its concept's.
-    var conceptColor = {}
-    var records = []
-    tree.forEach(function (m) {
-      ;(m.children || []).forEach(function (c) {
-        conceptColor[c.name] = c.color
-        ;(c.children || []).forEach(function (e) {
-          records.push({ l0: m.name, l1: c.name, name: e.name, value: 1, elementId: e.elementId })
-        })
-      })
-    })
-
-    var chart = null
-
-    function renderLevel() {
-      updateNav()
-      // The deepest level is no longer a map: it is a handful of elements. Draw them as real
-      // buttons, so each one carries its badge and is reachable by keyboard, instead of areas
-      // whose only affordance is a pixel region.
-      if (currentModelIdx !== null && currentConcept !== null) {
-        var leafModel = tree[currentModelIdx]
-        var conceptNode = (leafModel.children || []).filter(function (child) {
-          return child.name === currentConcept
-        })[0]
-        var leaves = (conceptNode && conceptNode.children) || []
-        if (leaves.length) {
-          // Painting here would remove the canvas while its own click is still being
-          // dispatched, and the treemap plugin then reads a detached element and throws.
-          // One frame later the event is over and the swap is safe.
-          var paintLeaves = function () {
-            if (chart) chart.destroy()
-            chart = null
-            chartBox.innerHTML = ''
-            var leafGrid = el('div', 'nn-map-leaves')
-            leaves.forEach(function (leaf) {
-              var leafBtn = el('button', 'nn-map-leaf')
-              leafBtn.setAttribute('type', 'button')
-              leafBtn.setAttribute('data-element', leaf.elementId || '')
-              leafBtn.appendChild(el('span', 'nn-badge', currentConcept))
-              leafBtn.appendChild(el('span', 'nn-map-leaf-name', leaf.name || leaf.elementId || ''))
-              leafBtn.addEventListener('click', function () {
-                if (leaf.elementId) onPick(leaf.elementId)
-              })
-              leafGrid.appendChild(leafBtn)
-            })
-            chartBox.appendChild(leafGrid)
-          }
-          if (typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(paintLeaves)
-          } else {
-            setTimeout(paintLeaves, 0)
-          }
-          return
-        }
-      }
-
-      var rows =
-        currentModelIdx === null
-          ? records
-          : records.filter(function (r) {
-              return r.l0 === tree[currentModelIdx].name
-            })
-      chart = Studio.renderChart(
-        chartBox,
-        {
-          type: 'treemap',
-          data: {
-            datasets: [
-              {
-                label: domainTitle,
-                tree: rows,
-                key: 'value',
-                groups: ['l0', 'l1'],
-                borderColor: '#ffffff',
-                borderWidth: 2,
-                spacing: 1,
-                backgroundColor: function (ctx) {
-                  if (ctx.type !== 'data') return 'transparent'
-                  var d = ctx.raw && ctx.raw._data
-                  return (d && d.l1 && conceptColor[d.l1]) || '#2563eb'
-                },
-                captions: { display: true, color: '#ffffff', font: { size: 12, weight: 'bold' } },
-                labels: {
-                  display: true,
-                  color: '#ffffff',
-                  font: { size: 11, weight: 'bold' },
-                  formatter: function (ctx) {
-                    return (ctx.raw && ctx.raw.g) || ''
-                  },
-                },
-              },
-            ],
-          },
-          options: { plugins: { legend: { display: false } } },
-        },
-        {
-          onPick: function (d) {
-            if (!d) return
-            if (currentModelIdx === null) {
-              // The model's own name, exactly: one title can be the start of another.
-              var idx = tree.findIndex(function (item) {
-                return item.name === d.l0
-              })
-              if (idx >= 0) {
-                currentModelIdx = idx
-                currentConcept = null
-                renderLevel()
-              }
-              return
-            }
-            if (currentConcept === null && d.l1) {
-              currentConcept = d.l1
-              renderLevel()
-            }
-          },
-        },
-      )
-    }
-
-    renderLevel()
-  }
-
-  function renderMapView(doc, model, schema, meta) {
-    if (
-      !summaryModels(meta).length ||
-      !(Array.isArray(model && model.elements) && model.elements.length)
-    )
-      return
-    var host = doc.getElementById('nn-tab-map')
-    if (!host) return
-    host.innerHTML = ''
-    // The map shows the architecture a person builds: content and the collections that nest
-    // under it. A record the system keeps (procedure catalogs, the changes ledger, finished
-    // runs) would drown the treemap in scaffolding, so it is left for the Navigator records
-    // group, which is where a person goes to read it.
-    var mapSplit = classifyModels(summaryModels(meta))
-    var models = mapSplit.content.concat(mapSplit.collections)
-    var mapModelIds = {}
-    models.forEach(function (m) {
-      mapModelIds[String(m.id)] = true
-    })
-    var elements = (model && Array.isArray(model.elements) ? model.elements : []).filter(
-      function (e) {
-        return e && e.id && e.modelId !== 'changes' && mapModelIds[String(e.modelId)] === true
-      },
-    )
-    var titleOf = {}
-    models.forEach(function (m) {
-      titleOf[m.id] = m.title || m.id
-    })
-    var links = elementLinks(elements)
-    function linkCount(id) {
-      return (links.out[id] || []).length + (links.inc[id] || []).length
-    }
-
-    var root = el('div', 'nn-map')
-    root.appendChild(el('h3', 'nn-map-title', 'How the domaiNN is built'))
-    root.appendChild(
-      el(
-        'p',
-        'nn-map-hint',
-        'Each box is a model; inside it, its concepts; inside those, their elements. Bigger means more elements. Click a box to go in, the bar at the bottom to come back out, and an element to see its links below.',
-      ),
-    )
-    var treeHost = el('div', 'nn-map-tree')
-    root.appendChild(treeHost)
-
-    root.appendChild(el('h3', 'nn-map-title', 'Around one element'))
-    var picker = el('label', 'nn-map-picker', 'Element ')
-    var select = el('select', 'nn-map-pick')
-    models.forEach(function (m) {
-      var group = el('optgroup')
-      group.setAttribute('label', titleOf[m.id])
-      elements
-        .filter(function (e) {
-          return e.modelId === m.id
-        })
-        .forEach(function (e) {
-          var opt = el('option', null, (e.name || e.id) + ' (' + e.concept + ')')
-          opt.value = e.id
-          group.appendChild(opt)
-        })
-      select.appendChild(group)
-    })
-    picker.appendChild(select)
-    root.appendChild(picker)
-    var wordsHost = el('p', 'nn-map-words')
-    root.appendChild(wordsHost)
-    var egoHost = el('div', 'nn-map-ego')
-    root.appendChild(egoHost)
-    var open = el('button', 'nn-summary-model-open', 'Open in Knowledge')
-    open.setAttribute('type', 'button')
-    root.appendChild(open)
-    host.appendChild(root)
-
-    function nameOf(id) {
-      var e = links.byId[id]
-      return e ? e.name || e.id : id
-    }
-
-    function linkList(items) {
-      var span = el('span')
-      items.forEach(function (item, i) {
-        if (i) span.appendChild(doc.createTextNode(', '))
-        var a = el('a', 'nn-concept-link', nameOf(item.id))
-        a.setAttribute('href', '#map')
-        a.setAttribute('data-element', item.id)
-        a.addEventListener('click', function (event) {
-          if (event && event.preventDefault) event.preventDefault()
-          show(item.id)
-        })
-        span.appendChild(a)
-        if (item.field) span.appendChild(doc.createTextNode(' (' + item.field + ')'))
-      })
-      return span
-    }
-
-    function show(id) {
-      var center = links.byId[id]
-      if (!center) return
-      select.value = id
-      var outs = links.out[id] || []
-      var ins = links.inc[id] || []
-      wordsHost.innerHTML = ''
-      wordsHost.appendChild(
-        doc.createTextNode(
-          nameOf(id) +
-            ' (' +
-            center.concept +
-            ', ' +
-            (titleOf[center.modelId] || center.modelId) +
-            ') ',
-        ),
-      )
-      if (outs.length) {
-        wordsHost.appendChild(doc.createTextNode('points to: '))
-        wordsHost.appendChild(linkList(outs))
-        wordsHost.appendChild(doc.createTextNode('. '))
-      } else {
-        wordsHost.appendChild(doc.createTextNode('points to nothing. '))
-      }
-      if (ins.length) {
-        wordsHost.appendChild(doc.createTextNode('Pointed to by: '))
-        wordsHost.appendChild(linkList(ins))
-        wordsHost.appendChild(doc.createTextNode('.'))
-      } else {
-        wordsHost.appendChild(doc.createTextNode('Nothing points to it.'))
-      }
-
-      var ids = [id]
-      outs.concat(ins).forEach(function (n) {
-        if (ids.indexOf(n.id) < 0) ids.push(n.id)
-      })
-      Studio.renderGraph(
-        egoHost,
-        {
-          layout: 'circular',
-          height: 340,
-          nodes: ids.map(function (nid) {
-            var e = links.byId[nid]
-            var isCenter = nid === id
+        edges: outs
+          .map(function (n) {
+            return { source: id, target: n.id, field: n.field }
+          })
+          .concat(
+            ins.map(function (n) {
+              return { source: n.id, target: id, field: n.field }
+            }),
+          )
+          .map(function (l) {
             return {
-              id: nid,
-              shape: 'circle',
-              center: isCenter,
-              label: nameOf(nid),
-              fill: conceptMetaOf(schema && schema.concepts, e.concept).hexColor,
-              stroke: isCenter ? '#111827' : '#ffffff',
-              strokeWidth: isCenter ? 3 : 1,
+              source: l.source,
+              target: l.target,
+              color: '#64748b',
+              width: 1.5,
+              curveness: 0.1,
+              label: l.field || '',
+              labelColor: '#334155',
             }
           }),
-          edges: outs
-            .map(function (n) {
-              return { source: id, target: n.id, field: n.field }
-            })
-            .concat(
-              ins.map(function (n) {
-                return { source: n.id, target: id, field: n.field }
-              }),
-            )
-            .map(function (l) {
-              return {
-                source: l.source,
-                target: l.target,
-                color: '#64748b',
-                width: 1.5,
-                curveness: 0.1,
-                label: l.field || '',
-                labelColor: '#334155',
-              }
-            }),
+      },
+      {
+        onPick: function (node) {
+          if (node.id !== id && opts && opts.onPick) opts.onPick(node.id)
         },
-        {
-          onPick: function (node) {
-            if (node.id !== id) show(node.id)
-          },
-        },
-      )
-    }
-
-    open.addEventListener('click', function () {
-      if (select.value) focusElementCard(doc, select.value)
-    })
-    select.addEventListener('change', function () {
-      show(select.value)
-    })
-
-    renderMapTree(
-      treeHost,
-      (meta && meta.domain && meta.domain.title) || 'domaiNN',
-      models,
-      elements,
-      schema,
-      show,
+      },
     )
-
-    var start = elements.reduce(function (best, e) {
-      return !best || linkCount(e.id) > linkCount(best.id) ? e : best
-    }, null)
-    if (start) show(start.id)
+    return ids.length - 1
   }
 
-  // ---- Schema tab: the concepts as an entity-relationship diagram ----------------
-  // One box per concept with its fields, grouped by the bluepriNNt that declares it;
-  // solid lines are matrices, dashed lines are fields that point to another concept.
-  // The same schema is also told in words below the chart, so it reads without it.
+  /** The collapsible "Connections" section of an element page, or null when nothing links it. */
+  function connectionsSection(doc, id, elements, schema) {
+    var count = renderNeighbourhood(null, id, elements, schema)
+    if (!count) return null
+    var section = el('details', 'nn-connections')
+    section.appendChild(el('summary', null, 'Connections (' + count + ')'))
+    var host = el('div', 'nn-connections-graph')
+    section.appendChild(host)
+    // Drawn on first opening: a hidden host has no width to lay the graph out in.
+    section.addEventListener('toggle', function () {
+      if (!section.open || host.firstChild) return
+      renderNeighbourhood(host, id, elements, schema, {
+        onPick: function (picked) {
+          focusElementCard(doc, picked)
+        },
+      })
+    })
+    return section
+  }
+
+  // ---- Schema tab: the concepts, how they connect and what one of them holds -----
+  // A list of every concept, grouped by the bluepriNNt that declares it; one box per
+  // concept in a diagram (solid lines are matrices, dashed lines are reference fields); and
+  // the details of the selected concept, the same ones the concept guide shows.
 
   var SCHEMA_BOX_WIDTH = 230
-  var SCHEMA_GAP_X = 100
-  var SCHEMA_GAP_Y = 110
-  var SCHEMA_MAX_COLS = 4
+  var SCHEMA_GAP_X = 140
+  var SCHEMA_GAP_Y = 56
+  var SCHEMA_MAX_COLS = 2
   var SCHEMA_MAX_FIELDS = 8
   var SCHEMA_LINE = 17
   var SCHEMA_HEADER = 34
@@ -31959,80 +31431,16 @@ if (typeof window !== 'undefined') {
     return 'Other'
   }
 
-  function renderSchemaInWords(doc, groups, fieldsOf, counts, edges) {
-    var words = el('section', 'nn-schema-words')
-    words.appendChild(el('h3', 'nn-schema-words-title', 'The schema in words'))
-    groups.forEach(function (g) {
-      var group = el('div', 'nn-schema-group')
-      group.appendChild(el('h3', null, g.family))
-      var list = el('ul')
-      g.concepts.forEach(function (c) {
-        var li = el('li', 'nn-schema-concept')
-        li.appendChild(conceptLink(doc, c))
-        var text = ' — ' + plural(counts[c] || 0, 'element', 'elements') + '.'
-        var fields = fieldsOf[c] || []
-        if (fields.length) {
-          text +=
-            ' Fields: ' +
-            fields
-              .map(function (f) {
-                return f.name + ' (' + (f.type || 'text') + ')'
-              })
-              .join(', ') +
-            '.'
-        }
-        var refs = edges.filter(function (e) {
-          return e.kind === 'reference' && e.source === c
-        })
-        if (refs.length) {
-          text +=
-            ' Points to ' +
-            refs
-              .map(function (e) {
-                return e.target + (e.label ? ' (' + e.label + ')' : '')
-              })
-              .join(', ') +
-            '.'
-        }
-        var mats = edges.filter(function (e) {
-          return e.kind === 'matrix' && e.source === c
-        })
-        if (mats.length) {
-          text +=
-            ' Matrix with ' +
-            mats
-              .map(function (e) {
-                return e.target + (e.label ? ' (' + e.label + ')' : '')
-              })
-              .join(', ') +
-            '.'
-        }
-        li.appendChild(doc.createTextNode(text))
-        list.appendChild(li)
-      })
-      group.appendChild(list)
-      words.appendChild(group)
-    })
-    return words
-  }
-
   function renderMetamodelView(doc, schema, matrices, elements) {
     var host = doc.getElementById('nn-tab-metamodel')
     if (!host) return
     host.innerHTML = ''
-    // A domaiNN schema keeps one concept per bluepriNNt, so a name can repeat; the
-    // diagram shows it once (graph nodes are keyed by name).
-    var conceptNames = metamodelConceptNames(schema, elements).filter(function (c, i, all) {
-      return all.indexOf(c) === i
-    })
+    var conceptNames = metamodelConceptNames(schema, elements)
     if (!conceptNames.length) {
-      host.appendChild(el('p', 'empty-state', 'No concepts to map.'))
+      host.appendChild(UI.EmptyState({ message: 'No concepts to map.' }, { doc: doc }))
       return
     }
-    var counts = {}
-    ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
-      if (e && e.concept) counts[e.concept] = (counts[e.concept] || 0) + 1
-    })
+    var counts = conceptElementCounts(elements)
     var fieldsOf = {}
     ;(schema && Array.isArray(schema.fields) ? schema.fields : []).forEach(function (f) {
       if (f && f.concept && f.name) (fieldsOf[f.concept] = fieldsOf[f.concept] || []).push(f)
@@ -32050,20 +31458,88 @@ if (typeof window !== 'undefined') {
     var edges = schemaEdges(schema, matrices, elements, conceptNames)
 
     var root = el('div', 'nn-schema')
-    var legend = el('p', 'nn-schema-legend')
-    legend.textContent =
-      'Each box is a concept with its fields, grouped by bluepriNNt. A solid line is a matrix; a dashed line is a field that points to another concept. Click a box to see its elements.'
-    root.appendChild(legend)
+    var index = el('nav', 'nn-schema-index')
+    index.setAttribute('aria-label', 'Concepts')
+    var buttons = {}
+    groups.forEach(function (g) {
+      var group = el('div', 'nn-schema-group')
+      group.appendChild(el('h3', null, g.family))
+      g.concepts.forEach(function (c) {
+        var button = el('button', 'nn-schema-concept')
+        button.setAttribute('type', 'button')
+        button.setAttribute('data-concept', c)
+        var dot = el('span', 'nn-schema-dot')
+        dot.style.background = conceptMetaOf(schema && schema.concepts, c).hexColor
+        button.appendChild(dot)
+        button.appendChild(el('span', 'nn-schema-concept-name', c))
+        button.appendChild(el('span', 'nn-schema-concept-count', counts[c] || 0))
+        button.addEventListener('click', function () {
+          select(c)
+        })
+        buttons[c] = button
+        group.appendChild(button)
+      })
+      index.appendChild(group)
+    })
+    root.appendChild(index)
+
+    var diagram = el('figure', 'nn-schema-diagram')
+    var scroller = el('div', 'nn-schema-scroll')
     var chartHost = el('div', 'nn-schema-chart')
-    root.appendChild(chartHost)
-    root.appendChild(renderSchemaInWords(doc, groups, fieldsOf, counts, edges))
+    scroller.appendChild(chartHost)
+    diagram.appendChild(scroller)
+    diagram.appendChild(
+      el('figcaption', 'nn-schema-legend', 'Solid line: matrix. Dashed line: reference field.'),
+    )
+    root.appendChild(diagram)
+
+    var detail = el('section', 'nn-schema-detail')
+    detail.setAttribute('aria-live', 'polite')
+    root.appendChild(detail)
     host.appendChild(root)
+
+    function markSelected(name) {
+      Object.keys(buttons).forEach(function (c) {
+        buttons[c].setAttribute('aria-pressed', c === name ? 'true' : 'false')
+      })
+      chartHost.querySelectorAll('[data-node-id]').forEach(function (node) {
+        node.classList.toggle('is-selected', node.getAttribute('data-node-id') === name)
+      })
+    }
+
+    var selected = ''
+    function select(name) {
+      selected = name
+      var concept = conceptByName(schema && schema.concepts, name) || { name: name }
+      if (concept.name !== name) concept = { name: name }
+      var modelId = (consoleMeta && (consoleMeta.modelId || consoleMeta.model)) || ''
+      detail.innerHTML = ''
+      var head = el('div', 'nn-guide-head')
+      head.appendChild(conceptHeadBadge(doc, name, schema, modelId))
+      var count = counts[name] || 0
+      var show = el('button', 'nn-schema-show', 'Show ' + plural(count, 'element'))
+      show.setAttribute('type', 'button')
+      show.disabled = !count
+      show.addEventListener('click', function () {
+        revealInNavigator(doc, formatFacetToken('concept', name))
+      })
+      head.appendChild(show)
+      detail.appendChild(head)
+      conceptDetailSections(doc, concept, schema, matrices, modelId).forEach(function (node) {
+        detail.appendChild(node)
+      })
+      markSelected(name)
+    }
 
     // Layout: each bluepriNNt starts a new band of rows; boxes keep their real size
     // because the chart is sized to the layout instead of squeezing it into the view.
     var nodes = []
     var y = 0
     var cols = 1
+    // The column gap holds the longest relation name, so it never lands on a box.
+    var gapX = edges.reduce(function (most, e) {
+      return Math.max(most, String(e.label || '').length * 6 + 36)
+    }, SCHEMA_GAP_X)
     groups.forEach(function (g) {
       for (var i = 0; i < g.concepts.length; i += SCHEMA_MAX_COLS) {
         var row = g.concepts.slice(i, i + SCHEMA_MAX_COLS)
@@ -32078,14 +31554,14 @@ if (typeof window !== 'undefined') {
           nodes.push({
             name: c,
             h: heights[k],
-            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + SCHEMA_GAP_X),
+            x: SCHEMA_PAD + SCHEMA_BOX_WIDTH / 2 + k * (SCHEMA_BOX_WIDTH + gapX),
             y: SCHEMA_PAD + y + heights[k] / 2,
           })
         })
         y += rowHeight + SCHEMA_GAP_Y
       }
     })
-    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * SCHEMA_GAP_X + 2 * SCHEMA_PAD
+    var width = cols * SCHEMA_BOX_WIDTH + (cols - 1) * gapX + 2 * SCHEMA_PAD
     var height = Math.max(200, y - SCHEMA_GAP_Y + 2 * SCHEMA_PAD)
     chartHost.style.height = height + 'px'
     chartHost.style.width = width + 'px'
@@ -32139,15 +31615,16 @@ if (typeof window !== 'undefined') {
         },
         {
           onPick: function (node) {
-            revealInKnowledge(doc, formatFacetToken('concept', node.id))
+            select(node.id)
           },
         },
       )
     } catch (err) {
-      // The schema in words below still explains the domaiNN without the diagram.
+      // The concept list and the details still explain the domaiNN without the diagram.
       if (typeof console !== 'undefined' && console.warn)
         console.warn('nn-console: schema diagram failed', err)
     }
+    select(selected || conceptNames[0])
   }
 
   // Citation detail dialog (Console Citation Icons / Tanda C). Reuses the
@@ -32173,30 +31650,6 @@ if (typeof window !== 'undefined') {
 
   function renderCitationDialog(doc, fieldName, entries, subject) {
     if (!doc || !Array.isArray(entries)) return
-    var dialog = doc.getElementById('nn-citation-dialog')
-    if (!dialog) {
-      dialog = doc.createElement('dialog')
-      dialog.id = 'nn-citation-dialog'
-      dialog.setAttribute('aria-label', 'Citation details')
-      var host = doc.body
-      if (host) host.appendChild(dialog)
-    }
-    if (typeof dialog.showModal !== 'function') return
-    dialog.innerHTML = ''
-
-    var head = el('div', 'nn-ref-head')
-    var h = el('h2', null, 'Citations: ' + String(fieldName || ''))
-    var close = el('button', 'nn-ref-close', '×')
-    if (close) {
-      close.setAttribute('type', 'button')
-      close.setAttribute('aria-label', 'Close')
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-      })
-    }
-    if (head && h) head.appendChild(h)
-    if (head && close) head.appendChild(close)
-
     var body = el('div', 'nn-ref-body')
     entries.forEach(function (entry) {
       if (!entry || !body) return
@@ -32279,7 +31732,7 @@ if (typeof window !== 'undefined') {
           copy.setAttribute('type', 'button')
           copy.setAttribute('title', 'Copy a prompt that asks the agent to read this source')
           copy.addEventListener('click', function () {
-            copyTextToClipboard(doc, citationPrompt(entry, subject)).then(function () {
+            UI.copyText(citationPrompt(entry, subject), doc).then(function () {
               copy.textContent = 'Copied'
             })
           })
@@ -32288,131 +31741,9 @@ if (typeof window !== 'undefined') {
       }
     })
 
-    dialog.appendChild(head)
-    dialog.appendChild(body)
-    dialog.showModal()
-  }
-
-  // Generic readable-document renderer for a chain of elements (concept-agnostic).
-  // `chain` is an array of tree nodes (from buildTree/chainOf) with .el/.fields.
-  // The first element is treated as the root; the rest are rendered as steps.
-  function renderDocument(doc, chain, opts) {
-    if (!doc || !chain) return
-    var host = doc.getElementById('nn-doc')
-    if (!host) return
-    var append = opts && opts.append
-    if (!append) host.innerHTML = ''
-    var colorOf = opts && opts.colorOf ? opts.colorOf : null
-    var iconOf = opts && opts.iconOf ? opts.iconOf : null
-    chain.forEach(function (step, i) {
-      var isRoot = i === 0
-      var block = el(isRoot ? 'article' : 'section', isRoot ? 'doc-root' : 'doc-step')
-      if (!block) return
-      var h = el(isRoot ? 'h2' : 'h3', null, null)
-      var col = colorOf ? colorOf(step.el.concept, step.el) : null
-      var iconName = step.fields && step.fields.step_type ? step.fields.step_type : null
-      var svg = iconOf ? iconOf(iconName) : ''
-      if (col) h.style.color = col
-      var iconSpan = el('span', 'doc-icon', null)
-      if (iconSpan) iconSpan.innerHTML = svg || (isRoot ? '◆' : '·')
-      h.appendChild(iconSpan)
-      var docModel = (opts && opts.modelId) || step.el.modelId || ''
-      if (UI && typeof UI.Ku === 'function') {
-        var docUnit = UI.Ku(
-          'element',
-          {
-            model: docModel,
-            id: step.el.slug || step.el.id,
-            label: String(step.el.name || (isRoot ? 'Root' : 'Step')),
-          },
-          { doc: doc },
-        )
-        h.appendChild(docUnit)
-      } else {
-        h.appendChild(doc.createTextNode(' ' + String(step.el.name || (isRoot ? 'Root' : 'Step'))))
-      }
-      block.appendChild(h)
-      if (step.el.description) {
-        var p = el('p', 'desc', step.el.description)
-        if (p) block.appendChild(p)
-      }
-      if (!isRoot && isObject(step.fields)) {
-        var dl = el('dl', 'doc-fields', null)
-        Object.keys(step.fields).forEach(function (k) {
-          if (k === 'parent' || k === 'next') return
-          var dt = el('dt', null, null)
-          var dd = el('dd', null, null)
-          if (UI && typeof UI.Ku === 'function') {
-            dt.appendChild(
-              UI.Ku(
-                'field',
-                { family: docModel, model: docModel, concept: step.el.concept, name: k, label: k },
-                { doc: doc },
-              ),
-            )
-            dd.appendChild(
-              UI.Ku(
-                'value',
-                {
-                  model: docModel,
-                  element: step.el.slug || step.el.id,
-                  field: k,
-                  label: String(step.fields[k]),
-                },
-                { doc: doc },
-              ),
-            )
-          } else {
-            dt.textContent = k
-            dd.textContent = String(step.fields[k])
-          }
-          dl.appendChild(dt)
-          dl.appendChild(dd)
-        })
-        if (dl && dl.children.length) block.appendChild(dl)
-      }
-      host.appendChild(block)
-    })
-  }
-
-  // Renders the generic document view: builds the tree from all elements,
-  // picks roots that have children (procedures/trees), and renders each chain.
-  function renderDocumentView(doc, elements, concepts, modelId) {
-    var host = doc.getElementById('nn-doc')
-    if (!host) return
-    var visuals = typeof self !== 'undefined' && self.nnVisuals ? self.nnVisuals : null
-    var conceptColorByName = {}
-    ;(Array.isArray(concepts) ? concepts : []).forEach(function (c) {
-      if (c && c.name) conceptColorByName[c.name] = c.color
-    })
-    function colorOf(conceptName) {
-      var colorName = conceptColorByName[conceptName]
-      if (colorName && visuals && typeof visuals.getHexColor === 'function') {
-        return visuals.getHexColor(colorName)
-      }
-      return '#171717'
-    }
-    function iconOf(iconName) {
-      if (iconName && visuals && typeof visuals.iconSvg === 'function') {
-        return visuals.iconSvg(iconName, 14)
-      }
-      return ''
-    }
-    var tree = buildTree(elements)
-    var roots = tree.roots.filter(function (r) {
-      return r.children && r.children.length > 0
-    })
-    if (!roots.length) {
-      host.innerHTML = ''
-      return
-    }
-    roots.forEach(function (root) {
-      renderDocument(doc, chainOf(root), {
-        colorOf: colorOf,
-        iconOf: iconOf,
-        append: true,
-        modelId: modelId || (elements[0] && elements[0].modelId) || '',
-      })
+    openDialog(doc, 'nn-citation-dialog', {
+      title: 'Citations: ' + String(fieldName || ''),
+      body: [body],
     })
   }
 
@@ -32428,53 +31759,15 @@ if (typeof window !== 'undefined') {
     var root = active.createElement('div')
     root.setAttribute('data-nn-feedback-root', '')
 
-    // The modal shell and its list are styled by nn-ui.css (the stylesheet of
-    // record) and by the shared dialog classes in the kit: no per-render <style>
-    // and no second visual language to keep in sync.
-
-    // Banner
-    var banner = active.createElement('header')
-    banner.id = 'nn-feedback-banner'
-    banner.setAttribute('aria-label', 'Console review banner')
-
-    var title = active.createElement('strong')
-    title.textContent = state ? state.modelTitle : 'iNNfo Console'
-    banner.appendChild(title)
-
-    var version = active.createElement('span')
-    version.className = 'nn-banner-version'
-    version.textContent = ' ' + (state ? state.modelVersion : '')
-    banner.appendChild(version)
-
-    var draftsBadge = active.createElement('span')
-    draftsBadge.className = 'nn-banner-drafts'
-    draftsBadge.setAttribute('data-nn', 'draft-count')
-    draftsBadge.textContent = ' unsent: 0'
-    banner.appendChild(draftsBadge)
-
-    root.appendChild(banner)
-
-    // Modal: shared dialog chrome (head/body/actions) + one change sheet per
-    // unsent draft inside it. The root keeps its OWN class, never .nn-edit-modal:
-    // that class identifies the element edit dialog, and the export dialog is in
-    // the DOM from boot, so sharing it would hijack every global
+    // The dialog's inner list is styled by nn-ui.css. The root keeps its OWN class, never
+    // .nn-edit-modal: that class identifies the element edit dialog, and the export dialog
+    // is in the DOM from boot, so sharing it would hijack every global
     // querySelector('.nn-edit-modal').
-    var modal = active.createElement('dialog')
-    modal.id = 'nn-feedback-modal'
-    modal.className = 'nn-export-modal'
-    modal.setAttribute('aria-label', 'Changes')
-    modal.innerHTML =
-      '<header class="nn-export-head">' +
-      '<h2>Copy changes</h2>' +
+    var holder = active.createElement('div')
+    holder.innerHTML =
       '<span class="nn-export-count" data-nn="draft-badge"></span>' +
-      '<button class="nn-export-close" data-nn="close" type="button" aria-label="Close">\u00d7</button>' +
-      '</header>' +
-      '<div class="nn-export-tabs" role="tablist" aria-label="Copy and review">' +
-      '<button class="nn-export-tab" id="nn-export-tab-send" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="send" aria-controls="nn-export-panel-send">Copy</button>' +
-      '<button class="nn-export-tab" id="nn-export-tab-review" type="button" role="tab" data-nn="export-tab" data-nn-tab-value="review" aria-controls="nn-export-panel-review">Review what you copy</button>' +
-      '</div>' +
       '<div class="nn-export-body">' +
-      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" aria-labelledby="nn-export-tab-send" data-nn="export-panel">' +
+      '<section class="nn-export-panel" id="nn-export-panel-send" role="tabpanel" data-nn="export-panel">' +
       '<p class="nn-export-flow" data-nn="export-flow"><span data-nn="handoff-context"></span>' + UI.COPY.exportFlow + '</p>' +
       '<div class="nn-export-reviewer" data-nn="reviewer-slot"></div>' +
       '<p class="nn-export-flow nn-export-copy-success" data-nn="copy-success" role="status" hidden></p>' +
@@ -32488,7 +31781,7 @@ if (typeof window !== 'undefined') {
       '</div>' +
       '</details>' +
       '</section>' +
-      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" aria-labelledby="nn-export-tab-review" data-nn="export-panel">' +
+      '<section class="nn-export-panel" id="nn-export-panel-review" role="tabpanel" data-nn="export-panel">' +
       '<div class="nn-change-sheets" data-nn="preview"></div>' +
       '<div data-nn="errors" style="display: none;"></div>' +
       '<details class="nn-modal-details">' +
@@ -32502,15 +31795,54 @@ if (typeof window !== 'undefined') {
       '</details>' +
       '</section>' +
       '</div>' +
-      '<footer class="nn-export-actions">' +
       '<button class="nn-export-btn nn-export-inspect-btn" data-nn="inspect-drafts" type="button" style="display: none;">Review changes</button>' +
       '<button class="nn-export-btn nn-export-discard" data-nn="discard-all" type="button">Discard Changes</button>' +
       '<span class="nn-export-spacer"></span>' +
       '<span data-nn="copy-status" role="status" aria-live="polite"></span>' +
       '<button class="nn-export-btn nn-export-primary" data-nn="send" type="button" title="Copy the pending changes and save this console file to attach to your AI agent">' +
       '<span data-nn="send-label">Copy changes</span>' +
-      '</button>' +
-      '</footer>'
+      '</button>'
+    var badge = holder.firstChild
+    var body = badge.nextSibling
+    var footer = []
+    while (body.nextSibling) footer.push(holder.removeChild(body.nextSibling))
+    var exportTabs = UI.Tabs(
+      {
+        ariaLabel: 'Copy and review',
+        items: [
+          ['send', 'Copy'],
+          ['review', 'Review what you copy'],
+        ].map(function (pair) {
+          return {
+            id: pair[0],
+            label: pair[1],
+            attrs: {
+              id: 'nn-export-tab-' + pair[0],
+              'data-nn': 'export-tab',
+              'data-nn-tab-value': pair[0],
+              'aria-controls': 'nn-export-panel-' + pair[0],
+            },
+          }
+        }),
+        onSelect: function (value) {
+          selectExportTab(modal, value)
+        },
+      },
+      { doc: active },
+    )
+    var modal = UI.Dialog(
+      {
+        title: 'Copy changes',
+        head: [badge],
+        body: [exportTabs, body],
+        footer: footer,
+        className: 'nn-export-modal',
+        keep: true,
+      },
+      { doc: active },
+    )
+    modal.id = 'nn-feedback-modal'
+    modal.querySelector('.nn-dialog-close').setAttribute('data-nn', 'close')
 
     var reviewerSlot = modal.querySelector('[data-nn="reviewer-slot"]')
     var reviewerChip = buildReviewerChip(active)
@@ -32524,15 +31856,7 @@ if (typeof window !== 'undefined') {
     var inspectDraftsBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectDraftsBtn) {
       inspectDraftsBtn.addEventListener('click', function () {
-        if (typeof modal.close === 'function') {
-          try {
-            modal.close()
-          } catch {
-            modal.removeAttribute('open')
-          }
-        } else {
-          modal.removeAttribute('open')
-        }
+        modal.dismiss()
         var currentState = active.__nnConsoleState || state
         if (currentState && currentState.tabs && typeof currentState.tabs.select === 'function') {
           currentState.tabs.select('navigator', true)
@@ -32542,7 +31866,7 @@ if (typeof window !== 'undefined') {
         if (currentState && typeof currentState.applyFilterQuery === 'function') {
           currentState.applyFilterQuery('is:draft')
         } else if (active.location) {
-          active.location.hash = '#explorer&q=is%3Adraft'
+          active.location.hash = '#navigator&q=is%3Adraft'
         }
       })
     }
@@ -33701,32 +33025,14 @@ if (typeof window !== 'undefined') {
       return { ok: false, errors: composed.errors || [] }
     }
     var text = composed.changesetText
-    var win = (active && active.defaultView) || (typeof window !== 'undefined' ? window : null)
-    var clip = win && win.navigator && win.navigator.clipboard
-    if (clip && typeof clip.writeText === 'function') {
-      return clip.writeText(text).then(
-        function () {
-          announce(
-            'Copied. Now paste it into your AI agent chat; reload this console after the agent confirms.',
-          )
-          return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
-        },
-        function () {
-          var ok = execCopyFallback(active, text)
-          announce(
-            ok
-              ? 'Copied the changeset to the clipboard.'
-              : 'Copy failed. Select the text and press Ctrl+C.',
-          )
-          return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
-        },
+    return UI.copyText(text, active).then(function (ok) {
+      announce(
+        ok
+          ? 'Copied. Now paste it into your AI agent chat; reload this console after the agent confirms.'
+          : 'Copy failed. Select the text and press Ctrl+C.',
       )
-    }
-    var ok = execCopyFallback(active, text)
-    announce(
-      ok ? 'Copied the changeset to the clipboard.' : 'Copy failed. Select the text and press Ctrl+C.',
-    )
-    return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+      return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+    })
   }
 
   /**
@@ -33890,70 +33196,10 @@ if (typeof window !== 'undefined') {
     // The clipboard receives exactly the changeset bytes the download would
     // contain — never a wrapper prompt.
     var changesetText = composed.changesetText
-    try {
-      if (
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard &&
-        typeof navigator.clipboard.writeText === 'function'
-      ) {
-        navigator.clipboard.writeText(changesetText).then(
-          function () {
-            announce('Copied changeset to clipboard.')
-          },
-          function () {
-            announce(fallbackCopy(doc, textarea, changesetText))
-          },
-        )
-        return composed
-      }
-      announce(fallbackCopy(doc, textarea, changesetText))
-    } catch {
-      announce('Copy failed. Select the text and press Ctrl+C.')
-    }
+    UI.copyText(changesetText, doc).then(function (ok) {
+      announce(ok ? 'Copied changeset to clipboard.' : selectForManualCopy(textarea, changesetText))
+    })
     return composed
-  }
-
-  function copyTextToClipboard(doc, text) {
-    var win = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null)
-    var nav =
-      typeof navigator !== 'undefined' && navigator.clipboard
-        ? navigator
-        : win && win.navigator
-          ? win.navigator
-          : typeof navigator !== 'undefined'
-            ? navigator
-            : null
-    if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
-      return nav.clipboard.writeText(text).then(
-        function () {
-          return true
-        },
-        function () {
-          return execCopyFallback(doc, text)
-        },
-      )
-    }
-    return Promise.resolve(execCopyFallback(doc, text))
-  }
-
-  function execCopyFallback(doc, text) {
-    if (!doc || !doc.body) return false
-    var ta = doc.createElement('textarea')
-    ta.value = text
-    ta.style.position = 'fixed'
-    ta.style.left = '-9999px'
-    ta.style.top = '0'
-    doc.body.appendChild(ta)
-    ta.focus()
-    ta.select()
-    var ok = false
-    try {
-      ok = typeof doc.execCommand === 'function' ? doc.execCommand('copy') : false
-    } catch {
-      ok = false
-    }
-    ta.remove()
-    return !!ok
   }
 
   function composeAgentPrompt(state) {
@@ -34187,7 +33433,7 @@ if (typeof window !== 'undefined') {
     var promptText = composeAgentPrompt(state)
     var draftsCount = state && state.store ? state.store.drafts().length : 0
 
-    return copyTextToClipboard(active, promptText).then(function (ok) {
+    return UI.copyText(promptText, active).then(function (ok) {
       if (ok) {
         showToast(active, 'Copied! Prompt for AI agent is ready in clipboard.', 'success')
       } else {
@@ -34235,7 +33481,7 @@ if (typeof window !== 'undefined') {
       activeTab:
         state && state.tabs && typeof state.tabs.current === 'function'
           ? state.tabs.current()
-          : saved.activeTab || 'explorer',
+          : saved.activeTab || 'navigator',
       searchQuery: searchEl ? searchEl.value : (state && state.activeSearchQuery) || '',
       reviewer: getReviewerName(),
       selectedElementId: (state && state.focusedElementId) || null,
@@ -34474,7 +33720,7 @@ if (typeof window !== 'undefined') {
         'flex:none;padding:4px 10px;border-radius:4px;border:1px solid #ffffff55;' +
         'background:transparent;color:#ffffff;font:inherit;cursor:pointer;'
       btn.addEventListener('click', function () {
-        copyTextToClipboard(doc, text).then(function (ok) {
+        UI.copyText(text, doc).then(function (ok) {
           showToast(doc, ok ? 'Copied!' : 'Copy failed. Select the text and copy manually.', ok ? 'success' : 'error')
         })
       })
@@ -34848,98 +34094,6 @@ if (typeof window !== 'undefined') {
     return writeThroughPicker(active, drafts, htmlContent, suggestedName, win, store, key)
   }
 
-  /**
-   * The one header control's menu, in the order a person needs it: send the file, copy
-   * the prompt when a file cannot be attached, then read what will be sent. Each entry
-   * carries its icon and the line that says what it produces, so the choice never rests
-   * on an internal artifact name.
-   */
-  function menuIconSvg(name) {
-    var svg = UI && typeof UI.icon === 'function' ? UI.icon(name, 14) : ''
-    if (svg) return svg
-    var icons =
-      typeof nnIcons !== 'undefined' && nnIcons && typeof nnIcons.getSvg === 'function'
-        ? nnIcons
-        : null
-    if (icons) return icons.getSvg(name, { size: 14 }) || ''
-    return ''
-  }
-
-  function exportMenuItemsOf(summary, hasBlockingProblem, direct) {
-    var pending = summary.total > 0
-    var changes = summary.changes > 0
-    var canWrite = Boolean(direct && direct.available)
-    // A changeset names its author. Say so beside the item instead of refusing after the
-    // click, which is where the person used to learn the field existed at all.
-    var identifierProblem = reviewerIdentifierProblem()
-    var items = [
-      {
-        key: 'copy-changeset',
-        label: 'Copy changeset',
-        icon: menuIconSvg('clipboard-copy'),
-        help: !pending
-          ? 'Nothing is pending: add a change or request a run first.'
-          : hasBlockingProblem
-            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-            : 'Put the pending changeset .md (changes and run requests) on the clipboard to paste to your AI assistant.',
-        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
-      },
-      {
-        key: 'download-changeset',
-        label: 'Download changeset .md',
-        icon: menuIconSvg('download'),
-        help: !pending
-          ? 'Nothing is pending: add a change or request a run first.'
-          : hasBlockingProblem
-            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-            : 'Save the pending changeset .md as a file to attach or keep.',
-        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
-      },
-      {
-        key: 'save-to-changes',
-        label: 'Save Changes',
-        icon: menuIconSvg('folder-check'),
-        help: !canWrite
-          ? (direct && direct.reason) || 'Direct save is not available here: use Send instead.'
-          : identifierProblem
-            ? identifierProblem
-            : !changes
-              ? 'No model change is pending.'
-              : hasBlockingProblem
-                ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-                : 'Write the changes straight into the domaiNN folder, one file per model: nothing to attach or paste.',
-        disabled: !canWrite || !changes || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
-      },
-      {
-        key: 'send',
-        label: 'Send',
-        icon: menuIconSvg('upload'),
-        help: !pending
-          ? 'Nothing is pending: add a change or request a run first.'
-          : hasBlockingProblem
-            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
-            : 'Write this console, with ' +
-              pendingSendLabel(summary.changes, summary.actions).replace(/^Send /, '') +
-              ', as the one file the agent imports.',
-        disabled: !pending || Boolean(hasBlockingProblem),
-      },
-      {
-        key: 'copy-agent-prompt',
-        label: 'Copy prompt',
-        icon: menuIconSvg('sparkles'),
-        help: 'Fallback for when you cannot attach a file: instructions plus the change document, for your agent.',
-        disabled: false,
-      },
-      {
-        key: 'review',
-        label: 'Review what you copy · ' + summary.total,
-        icon: menuIconSvg('review'),
-        help: 'Read-only list of what will be copied, with per-item discard and the generated change document.',
-        disabled: false,
-      },
-    ]
-    return items
-  }
 
   // ---- The connected domaiNN folder: panel and "Reload from disk" ---------------------
 
@@ -35338,10 +34492,9 @@ if (typeof window !== 'undefined') {
     var target = active.getElementById('nn-navbar-actions')
     if (!target) {
       // The artifact shell always carries a navbar; a shell without one still gets the
-      // actions, in the banner the export surface already owns.
+      // actions.
       var host =
         (active.querySelector && active.querySelector('.nn-navbar')) ||
-        active.getElementById('nn-feedback-banner') ||
         active.body
       if (host) {
         target = active.createElement('div')
@@ -35356,59 +34509,18 @@ if (typeof window !== 'undefined') {
       target.removeChild(newElementButton)
     target.innerHTML = ''
     var summary = pendingSummaryOf(state)
-    var blocking = pendingBlockingProblem(state)
-    var actionsEl = UI.TopBarActions(
-      {
-        draftsCount: summary.total,
-        sendLabel: summary.label,
-        menuItems: exportMenuItemsOf(summary, blocking, directSaveSupport(state, active.defaultView)),
-      },
-      {
-        doc: active,
-        beforeItems: function () {
-          return buildReviewerMenuField(active)
+    target.appendChild(buildIdentityMenu(active))
+    target.appendChild(
+      UI.TopBarActions(
+        { draftsCount: summary.total, sendLabel: summary.label },
+        {
+          doc: active,
+          onOpen: function () {
+            openExportModal(active, state, { startTab: 'send' })
+          },
         },
-        onSelect: function (key) {
-          if (key === 'save-to-changes') saveChangesToDomain(active, state)
-          else if (key === 'send') sendPending(active, state)
-          else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
-          else if (key === 'review') openExportModal(active, state)
-          else if (key === 'copy-changeset') copyPendingChangeset(active, state, { identifier: getReviewerName() })
-          else if (key === 'download-changeset')
-            downloadPendingChangeset(active, state, { identifier: getReviewerName() })
-        },
-        onOpenModal: function () {
-          return openExportModal(active, state, { startTab: 'send' })
-        },
-      },
+      ),
     )
-    var identity = buildNavbarIdentity(active)
-    if (identity) target.appendChild(identity)
-    if (actionsEl) {
-      // Save Changes and the domaiNN folder are ONE section: saving needs a folder, and the
-      // folder row only means something as the second half of the save. They are wrapped in
-      // a single `nn-actions-menu-section` so the menu reads them as one block instead of two
-      // sibling entries. The panel stays a sibling of the button (a button may not nest
-      // interactive controls), inside the wrapper the layout carries the grouping.
-      var menu = actionsEl.querySelector('.nn-navbar-actions-menu')
-      var saveItem = menu ? menu.querySelector('[data-nn-menu="save-to-changes"]') : null
-      var folderPanel = menu ? buildFolderPanel(active, state) : null
-      if (folderPanel) {
-        folderPanel.classList.add('nn-actions-menu-folder')
-        var section = active.createElement('div')
-        section.className = 'nn-actions-menu-section'
-        section.setAttribute('data-nn', 'save-section')
-        if (saveItem && saveItem.parentNode) {
-          saveItem.parentNode.insertBefore(section, saveItem)
-          section.appendChild(saveItem)
-          section.appendChild(folderPanel)
-        } else {
-          section.appendChild(folderPanel)
-          menu.insertBefore(section, menu.firstChild)
-        }
-      }
-      target.appendChild(actionsEl)
-    }
     var exportOptions = active.querySelector('#nn-feedback-modal .nn-export-more-actions')
     if (exportOptions) {
       var previousSection = exportOptions.querySelector('[data-nn="save-section"]')
@@ -35429,13 +34541,6 @@ if (typeof window !== 'undefined') {
         section.appendChild(folderPanel)
       }
     }
-    // The one Changes entry keeps its id: it is the menu's read-only review link, not a
-    // second export control beside the action.
-    var reviewItem = target.querySelector('[data-nn-menu="review"]')
-    if (reviewItem) {
-      reviewItem.id = 'nn-feedback-open'
-      reviewItem.setAttribute('data-nn-bound', '1')
-    }
     // Keep creation actions in the application header; moving this button into the
     // export dialog makes it look like part of the send/review workflow.
     if (newElementButton && newElementButton.parentNode !== target) {
@@ -35452,35 +34557,26 @@ if (typeof window !== 'undefined') {
     renderCitationDialog(doc, 'sources', [UI.citationOfEvidence(source, 'sources')])
   }
 
-  // Renders the pending changes as change sheets — one ElementCard per draft,
-  // collapsed except the newest — and refreshes the modal's counts.
-  // The reviewer identifier belongs where Save already is. Save composes a changeset, and
-  // a changeset without a real author is refused at the end of the click; the field that
-  // refusal asks for used to live only in the header and the Review dialog, so the menu
-  // could reject work with nowhere to sign it. The menu now carries the field, and the
-  // items that need it say so before they are pressed.
-  function reviewerIdentifierProblem() {
-    var name = getReviewerName()
-    return !name || name === DEFAULT_REVIEWER_NAME
-      ? 'Set your reviewer identifier above: a change must name who proposed it.'
-      : ''
-  }
-
-  // The identity a person sees top right (#1637): the chosen user's avatar beside a field
-  // that offers the domaiNN users and still takes free text. The header chip lives in
-  // #nn-feedback-banner, which the shell hides, so this is the visible one. Only a domaiNN
-  // that declares users gets it; every other console keeps the field inside the menu.
-  function buildNavbarIdentity(doc) {
-    if (!doc || !consoleUsers.length) return null
+  // The identity a person sees top right (#1637): a header menu that says who signs the
+  // changes and lets them say it, offering the domaiNN users when it declares any. The same
+  // stored name the Export dialog reads and the send prompt writes.
+  function buildIdentityMenu(doc) {
+    var menu = doc.createElement('details')
+    menu.className = 'nn-identity-menu'
+    menu.setAttribute('data-nn', 'identity-menu')
+    var summary = doc.createElement('summary')
+    summary.className = 'nn-navbar-action-btn nn-identity-summary'
     var box = doc.createElement('label')
     box.className = 'nn-navbar-identity'
     box.setAttribute('data-nn', 'navbar-identity')
-    box.setAttribute('title', 'Who is reviewing: pick a user of this domaiNN or type a name')
+    var caption = doc.createElement('span')
+    caption.textContent = 'Your name, signed on what you send'
     var input = offerUsers(doc.createElement('input'))
     input.type = 'text'
     input.className = 'nn-navbar-identity-input'
-    input.setAttribute('aria-label', 'Your user')
     input.placeholder = 'Who are you?'
+    box.appendChild(caption)
+    box.appendChild(input)
     function paint() {
       var name = getReviewerName()
       input.value = name === DEFAULT_REVIEWER_NAME ? '' : name
@@ -35488,6 +34584,12 @@ if (typeof window !== 'undefined') {
       if (old) old.remove()
       var user = input.value ? userNamed(input.value) : null
       if (user) box.insertBefore(renderAvatar(doc, user, 22), input)
+      summary.innerHTML = ''
+      if (user) summary.appendChild(renderAvatar(doc, user, 18))
+      else summary.innerHTML = UI.icon('user', 14)
+      var said = input.value ? 'Signed as ' + input.value : 'Your name'
+      summary.setAttribute('aria-label', said)
+      summary.setAttribute('title', said)
     }
     input.addEventListener('change', function () {
       setReviewerName(input.value)
@@ -35495,48 +34597,13 @@ if (typeof window !== 'undefined') {
       var st = doc.__nnConsoleState
       if (st && typeof st.refreshUi === 'function') st.refreshUi()
     })
-    box.appendChild(input)
-    paint()
-    return box
-  }
-
-  // The inline field the menu renders above Save: one place to sign, next to the item
-  // that needs the signature. It writes the same stored identifier the header chip and the
-  // Review dialog read, so the three never disagree.
-  function buildReviewerMenuField(doc) {
-    var active = doc || (typeof document !== 'undefined' ? document : null)
-    if (!active) return null
-    var field = active.createElement('div')
-    field.className = 'nn-actions-menu-reviewer'
-    field.setAttribute('data-nn', 'reviewer-menu-field')
-
-    var label = active.createElement('label')
-    label.className = 'nn-actions-menu-reviewer-label'
-    label.setAttribute('for', 'nn-menu-reviewer-name')
-    label.textContent = 'Reviewer'
-    var input = active.createElement('input')
-    input.id = 'nn-menu-reviewer-name'
-    input.className = 'nn-actions-menu-reviewer-input'
-    input.type = 'text'
-    input.setAttribute('data-nn', 'reviewer-menu-input')
-    offerUsers(input)
-    input.setAttribute('aria-label', 'Reviewer identifier')
-    input.placeholder = 'your name'
-    var current = getReviewerName()
-    input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
-    input.addEventListener('change', function () {
-      setReviewerName(input.value)
-      input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
-      // A full repaint re-mounts this field, so the only state to settle here is the one
-      // that repaint reads: the stored identifier. The dialog's own field follows it.
-      var modalInput = active.querySelector('#nn-feedback-modal [data-nn="identifier"]')
-      if (modalInput && input.value) modalInput.value = input.value
-      var st = active.__nnConsoleState
-      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    menu.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') menu.open = false
     })
-    field.appendChild(label)
-    field.appendChild(input)
-    return field
+    menu.appendChild(summary)
+    menu.appendChild(box)
+    paint()
+    return menu
   }
 
   function updateExportPreview(doc, state) {
@@ -35556,12 +34623,6 @@ if (typeof window !== 'undefined') {
     }
     var reviewTab = modal.querySelector('[data-nn-tab-value="review"]')
     if (reviewTab) reviewTab.textContent = 'Review what you copy · ' + drafts.length
-    var countLabel = modal.querySelector('[data-nn="draft-count"]')
-    if (countLabel) {
-      countLabel.textContent = drafts.length
-        ? drafts.length + ' of ' + drafts.length + ' selected'
-        : ''
-    }
     var instructions = modal.querySelector('[data-nn="instructions"]')
     if (instructions) {
       instructions.textContent =
@@ -35572,10 +34633,9 @@ if (typeof window !== 'undefined') {
 
     var preview = modal.querySelector('[data-nn="preview"]')
     if (preview)
-      renderReviewTab(
+      renderPendingList(
         doc,
         state,
-        null,
         function () {
           if (state && typeof state.refreshUi === 'function') state.refreshUi()
           updateExportPreview(doc, state)
@@ -35604,6 +34664,8 @@ if (typeof window !== 'undefined') {
       else sendBtn.textContent = summary.label
       sendBtn.disabled = summary.total === 0 || Boolean(blocking)
     }
+    var discardBtn = modal.querySelector('[data-nn="discard-all"]')
+    if (discardBtn) discardBtn.style.display = drafts.length ? '' : 'none'
     var inspectBtn = modal.querySelector('[data-nn="inspect-drafts"]')
     if (inspectBtn) {
       var hasElementDrafts = drafts.some(function (d) {
@@ -35651,18 +34713,21 @@ if (typeof window !== 'undefined') {
     return input && input.value ? String(input.value) : ''
   }
 
-  function fallbackCopy(doc, textarea, text) {
-    try {
-      if (textarea) {
-        textarea.value = text
-        if (typeof textarea.select === 'function') textarea.select()
-      }
-      var ok = typeof doc.execCommand === 'function' ? doc.execCommand('copy') : false
-      if (ok) return 'Copied changeset to clipboard.'
-      return 'Select the changeset and press Ctrl+C to copy.'
-    } catch {
-      return 'Copy failed. Select the changeset and press Ctrl+C.'
+  /** Where the clipboard is unavailable: the changeset, selected in its box, for Ctrl+C. */
+  function selectForManualCopy(textarea, text) {
+    if (textarea) {
+      textarea.value = text
+      if (typeof textarea.select === 'function') textarea.select()
     }
+    return 'Select the changeset and press Ctrl+C to copy.'
+  }
+
+  /** Shows one tab of the hand-off dialog and its panel. */
+  function selectExportTab(modal, value) {
+    modal.querySelector('[role="tablist"]').select(value)
+    modal.querySelectorAll('[data-nn="export-panel"]').forEach(function (panel) {
+      panel.hidden = panel.id !== 'nn-export-panel-' + value
+    })
   }
 
   function openExportModal(doc, state, options) {
@@ -35698,36 +34763,7 @@ if (typeof window !== 'undefined') {
 
     updateExportPreview(doc, state)
 
-    function selectExportTab(value) {
-      var tabs = modal.querySelectorAll('[data-nn="export-tab"]')
-      var panels = modal.querySelectorAll('[data-nn="export-panel"]')
-      tabs.forEach(function (tab) {
-        var selected = tab.getAttribute('data-nn-tab-value') === value
-        tab.setAttribute('aria-selected', selected ? 'true' : 'false')
-        tab.tabIndex = selected ? 0 : -1
-      })
-      panels.forEach(function (panel) {
-        var selected = panel.id === 'nn-export-panel-' + value
-        panel.hidden = !selected
-      })
-    }
-    var exportTabs = modal.querySelectorAll('[data-nn="export-tab"]')
-    exportTabs.forEach(function (tab) {
-      if (tab.getAttribute('data-nn-bound')) return
-      tab.setAttribute('data-nn-bound', '1')
-      tab.addEventListener('click', function () {
-        selectExportTab(tab.getAttribute('data-nn-tab-value'))
-      })
-      tab.addEventListener('keydown', function (ev) {
-        if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return
-        ev.preventDefault()
-        var next = tab.getAttribute('data-nn-tab-value') === 'send' ? 'review' : 'send'
-        selectExportTab(next)
-        var nextTab = modal.querySelector('[data-nn-tab-value="' + next + '"]')
-        if (nextTab) nextTab.focus()
-      })
-    })
-    selectExportTab(opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
+    selectExportTab(modal, opts.handoffLead || opts.startTab === 'send' ? 'send' : 'review')
     modal.querySelectorAll('[data-nn-export-option]').forEach(function (button) {
       if (button.getAttribute('data-nn-bound')) return
       button.setAttribute('data-nn-bound', '1')
@@ -35742,41 +34778,7 @@ if (typeof window !== 'undefined') {
       })
     })
 
-    function closeModal() {
-      if (typeof modal.close === 'function') {
-        try {
-          if (modal.open) modal.close()
-          else modal.removeAttribute('open')
-        } catch {
-          modal.removeAttribute('open')
-        }
-      } else modal.removeAttribute('open')
-    }
-
-    if (typeof modal.showModal === 'function') {
-      if (!modal.open) modal.showModal()
-    } else {
-      modal.setAttribute('open', 'open')
-    }
-
-    var closeBtn = modal.querySelector('[data-nn="close"]')
-    if (closeBtn && !closeBtn.getAttribute('data-nn-bound')) {
-      closeBtn.setAttribute('data-nn-bound', '1')
-      closeBtn.addEventListener('click', function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation()
-        closeModal()
-      })
-    }
-    if (!modal.getAttribute('data-nn-dismiss-bound')) {
-      modal.setAttribute('data-nn-dismiss-bound', '1')
-      modal.addEventListener('click', function (ev) {
-        if (ev && ev.target === modal) closeModal()
-      })
-      modal.addEventListener('cancel', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault()
-        closeModal()
-      })
-    }
+    modal.present()
 
     if (identifierInput && !identifierInput.getAttribute('data-nn-bound')) {
       identifierInput.setAttribute('data-nn-bound', '1')
@@ -35798,12 +34800,12 @@ if (typeof window !== 'undefined') {
         var named = identifier && identifier.toLowerCase() !== DEFAULT_REVIEWER_NAME
         if (!named && getReviewerName() === DEFAULT_REVIEWER_NAME) {
           // The name field lives on the Copy tab: show it, or the press looks ignored.
-          selectExportTab('send')
+          selectExportTab(modal, 'send')
           showReviewerRequired(modal, identifierInput)
           return
         }
         if (named) setReviewerName(identifier)
-        closeModal()
+        modal.dismiss()
         // The dialog closes with the press, so the result is said where the person still is:
         // the console's own toast.
         Promise.resolve(
@@ -36010,7 +35012,7 @@ if (typeof window !== 'undefined') {
         })[0]
       : null
     if (scopedView) {
-      // The search toolbar only serves the explorer, which a scoped console does not show.
+      // The search toolbar only serves the Navigator, which a scoped console does not show.
       // Removed, not hidden: its CSS would override [hidden].
       var scopedToolbar = active.querySelector('.nn-toolbar')
       if (scopedToolbar && scopedToolbar.parentNode)
@@ -36099,8 +35101,7 @@ if (typeof window !== 'undefined') {
         focusId = String(uiState.selectedElementId)
       }
     }
-    // Model Explorer view mode ('cards' | 'table') and the table sort state.
-    var explorerView = 'sheets'
+    // The table sort state.
     var initialHashState = parseViewHash(active.location ? active.location.hash : '')
     var sortState = { key: initialHashState.sort, dir: initialHashState.dir }
 
@@ -36222,20 +35223,13 @@ if (typeof window !== 'undefined') {
     function updateDraftSurfaces() {
       var currentDrafts = state.store.drafts()
       var n = currentDrafts.length
-      var bannerCount = active.querySelector('.nn-banner-drafts')
-      if (bannerCount) bannerCount.textContent = ' unsent: ' + n
-      var dockCount = active.querySelector('#nn-review-dock .nn-dock-drafts')
-      if (dockCount) dockCount.textContent = 'Unsent: ' + n
       var dialog = active.getElementById('nn-feedback-modal')
       if (dialog && dialog.hasAttribute('open')) updateExportPreview(active, state)
-      updateTabBadges(active, state)
       mountNavbarActions(active, state)
       applyUnsentSignal(active, n)
       setUnloadGuard(activeWindow, n > 0)
-      renderReviewTab(active, state, config, function () {
-        refresh(activeSearchQuery)
-      })
       renderSummaryView(active, model, schema, meta)
+      updateAlertBadge(active, meta, model)
     }
 
     // A listener may propose or remove drafts, which re-enters this function.
@@ -36272,7 +35266,7 @@ if (typeof window !== 'undefined') {
     }
 
     // keepTab: the caller already chose the tab (hash navigation), so a
-    // changed query must not switch to Explorer.
+    // changed query must not switch tabs.
     var pendingHashWrite = null
     cleanups.push(function () {
       if (pendingHashWrite !== null && active.defaultView) active.defaultView.clearTimeout(pendingHashWrite)
@@ -36343,82 +35337,7 @@ if (typeof window !== 'undefined') {
       if (tabs && typeof tabs.notifyFilter === 'function') {
         tabs.notifyFilter(filteredElements, activeSearchQuery || '', filterMeta, filterCtx)
       }
-      if (scopedView === 'explorer' && elements.length) {
-        renderExplorerToolbar(active, explorerView, function (mode) {
-          if (mode === explorerView) return
-          explorerView = mode
-          refresh(activeSearchQuery)
-        })
-      }
-      var incomingById = incomingRelationsMap(elements)
-      if (scopedView === 'explorer' && explorerView === 'table') {
-        mountElementTable(
-          active,
-          filteredElements,
-          currentDrafts,
-          concepts,
-          sortState,
-          schema,
-          function (key) {
-            if (sortState.key === key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc'
-            else {
-              sortState.key = key
-              sortState.dir = 'asc'
-            }
-            refresh(activeSearchQuery)
-          },
-          (meta && (meta.modelId || meta.model)) || '',
-        )
-      } else if (scopedView === 'explorer' && explorerView === 'badges') {
-        mountElementBadges(
-          active,
-          filteredElements,
-          currentDrafts,
-          concepts,
-          refs,
-          (meta && (meta.modelId || meta.model)) || '',
-          sortState,
-        )
-      } else if (scopedView === 'explorer' && explorerView === 'cards') {
-        mountElementMiniCards(
-          active,
-          filteredElements,
-          currentDrafts,
-          concepts,
-          refs,
-          incomingById,
-          cardActions,
-          (meta && (meta.modelId || meta.model)) || '',
-          sortState,
-        )
-      } else if (scopedView === 'explorer') {
-        mountElementCards(
-          active,
-          filteredElements,
-          currentDrafts,
-          refs,
-          concepts,
-          schema,
-          incomingById,
-          focusId,
-          cardActions,
-          (meta && (meta.modelId || meta.model)) || '',
-          state.referenceIndex,
-          sortState,
-        )
-        focusId = null
-      }
       renderActiveFilterBar()
-      renderBanner(
-        active,
-        meta,
-        config.needs,
-        currentDrafts.length,
-        function () {
-          refresh(activeSearchQuery)
-        },
-        state,
-      )
       mountNavbarActions(active, state)
       applyUnsentSignal(active, currentDrafts.length)
       setUnloadGuard(activeWindow, currentDrafts.length > 0)
@@ -36433,17 +35352,7 @@ if (typeof window !== 'undefined') {
         )
       }
 
-      // Document overview tree remains hidden while filtering elements so filtered cards are immediately visible
-      var docHost = active.getElementById('nn-doc')
-      if (docHost) {
-        docHost.style.display = activeSearchQuery ? 'none' : ''
-      }
-
-      renderReviewTab(active, state, config, function () {
-        refresh(activeSearchQuery)
-      })
       renderSummaryView(active, model, schema, meta)
-      updateTabBadges(active, state)
 
       var hist =
         active.defaultView && active.defaultView.history
@@ -36456,9 +35365,7 @@ if (typeof window !== 'undefined') {
           pendingHashWrite = null
           var shownTab = tabs ? tabs.current() || tabs.hashTab() : ''
           var activeCfg = tabs && typeof tabs.activeFilterConfig === 'function' ? tabs.activeFilterConfig() : null
-          var isSortableTab =
-            shownTab === 'explorer' ||
-            Boolean(activeCfg && activeCfg.sortable !== false)
+          var isSortableTab = Boolean(activeCfg && activeCfg.sortable !== false)
           var sortUpdates = isSortableTab ? { sort: sortState.key, dir: sortState.key ? sortState.dir : '' } : null
           var nextHash = buildViewHash(shownTab, activeSearchQuery, active.location.hash, sortUpdates)
           if (activeSearchQuery || parseViewHash(active.location.hash).q || (isSortableTab && (sortState.key || parseViewHash(active.location.hash).sort))) {
@@ -36478,14 +35385,14 @@ if (typeof window !== 'undefined') {
         else writeHash()
       }
 
-      var content = active.getElementById('nn-content') || active.getElementById('content')
-      if (content) {
-        var Evt =
-          (active.defaultView && active.defaultView.CustomEvent) ||
-          (typeof CustomEvent !== 'undefined' ? CustomEvent : null)
-        if (Evt) {
-          active.dispatchEvent(new Evt('nn:rendered', { detail: { root: content } }))
-        }
+      // The filter bar was just rebuilt: review mode re-applies its change state and progress
+      // marks on this signal.
+      var RenderedEvent =
+        (active.defaultView && active.defaultView.CustomEvent) ||
+        (typeof CustomEvent !== 'undefined' ? CustomEvent : null)
+      if (RenderedEvent) {
+        var filterScope = active.getElementById('nn-filter-scope')
+        active.dispatchEvent(new RenderedEvent('nn:rendered', { detail: { root: filterScope } }))
       }
     }
 
@@ -36494,6 +35401,7 @@ if (typeof window !== 'undefined') {
     }
 
     var initialQuery = ''
+    redirectRemovedViewHash(active, meta)
     if (
       !scopedView &&
       typeof active.location !== 'undefined' &&
@@ -36662,7 +35570,7 @@ if (typeof window !== 'undefined') {
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
         copyText: function (text) {
-          return copyTextToClipboard(active, text)
+          return UI.copyText(text, active)
         },
         userOf: userNamed,
         renderAvatar: renderAvatar,
@@ -36721,17 +35629,21 @@ if (typeof window !== 'undefined') {
         var used = list.filter(function (el) {
           return el && String(el.concept || '') === String(desc.label || '')
         }).length
-        if (used) facts['Used by'] = used + (used === 1 ? ' element' : ' elements')
+        if (used) facts['Used by'] = plural(used, 'element')
       } else if (kind === 'field') {
         var withField = list.filter(function (el) {
           return el && el.fields && el.fields[desc.label] != null
         }).length
-        if (withField) facts['Used by'] = withField + (withField === 1 ? ' element' : ' elements')
+        if (withField) facts['Used by'] = plural(withField, 'element')
       } else if (kind === 'document') {
-        facts['Elements'] = String(list.length)
+        facts['Elements'] = String(
+          list.filter(function (el) {
+            return el && String(el.modelId || (meta && meta.modelId) || '') === desc.address
+          }).length,
+        )
       } else if (kind === 'domain') {
-        var models = meta && Array.isArray(meta.models) ? meta.models.length : 0
-        if (models > 1) facts['Models'] = String(models)
+        var documents = summaryModels(meta).length
+        if (documents > 1) facts['Documents'] = String(documents)
       } else if (kind === 'matrix') {
         var defs = schema && Array.isArray(schema.matrices) ? schema.matrices : []
         var mdef = defs.filter(function (m) {
@@ -36744,6 +35656,38 @@ if (typeof window !== 'undefined') {
         }
       }
       return facts
+    }
+
+    // The changes the payload records against a unit, as changesets ChangeHistory reads;
+    // null for a unit kind the ledger cannot address (a matrix, a source).
+    function unitChanges(desc) {
+      var label = String(desc.label || '')
+      var ledger = model && Array.isArray(model.changes) ? model.changes : []
+      if (desc.kind === 'domain') return ledger
+      if (desc.kind === 'document') {
+        return ledger.map(function (cs) {
+          return Object.assign({}, cs, {
+            changes: ((cs && cs.changes) || []).filter(function (c) {
+              return modelKey(String((c && c.target) || '').split('@')[0]) === modelKey(desc.address)
+            }),
+          })
+        })
+      }
+      if (desc.kind !== 'concept' && desc.kind !== 'section' && desc.kind !== 'field') return null
+      // A field address ends in `@concept:<slug>&<field>`; its label is the field name.
+      var conceptSlug = String(desc.address || '').split('@concept:')[1]
+      if (desc.kind === 'field') conceptSlug = String(conceptSlug || '').split('&')[0]
+      var entries = []
+      ;(Array.isArray(elements) ? elements : []).forEach(function (e) {
+        if (!e || !Array.isArray(e.history)) return
+        var wanted = conceptSlug || slugify(label)
+        if (slugify(e.concept) !== wanted) return
+        e.history.forEach(function (entry) {
+          var field = String((entry && (entry.field || String(entry.target || '').split('&')[1])) || '')
+          if (desc.kind !== 'field' || field === label) entries.push(entry)
+        })
+      })
+      return [{ changes: entries }]
     }
 
     // Ku actions are delegated once per document, never per component.
@@ -36769,13 +35713,15 @@ if (typeof window !== 'undefined') {
               ),
             })
             var panel = UI.KuInfoPanel(withFacts, {
+              changes: unitChanges(withFacts) || undefined,
+              historyOmitted: !!(meta && meta.changesOmitted),
+              userOf: userNamed,
+              renderAvatar: renderAvatar,
               onReveal: function () {
                 revealUnit(descriptor)
               },
             })
-            if (active.body) active.body.appendChild(panel)
-            if (panel && typeof panel.showModal === 'function') panel.showModal()
-            else if (panel) panel.setAttribute('open', 'true')
+            panel.present()
           }
         },
       })
@@ -36784,29 +35730,6 @@ if (typeof window !== 'undefined') {
     // The first view mounts here, after the initial search had its say.
     if (tabs) tabs.activateInitial()
 
-    if (hasNeed(config, 'document-view')) {
-      var hasProcTab = !!(
-        tabs &&
-        Array.isArray(tabs.tabs) &&
-        tabs.tabs.some(function (t) {
-          return t && t.id === 'procedure'
-        })
-      )
-      var docElements = hasProcTab
-        ? Array.isArray(elements)
-          ? elements.filter(function (e) {
-              return !e || e.concept !== 'Work'
-            })
-          : []
-        : elements
-      renderDocumentView(
-        active,
-        docElements,
-        concepts,
-        (meta && (meta.modelId || meta.model)) || '',
-      )
-    }
-    renderMatrices(active, matrices, concepts, (meta && (meta.modelId || meta.model)) || '')
     // Files lives in Navigator; only a standalone Files console keeps its own panel.
     if (consoleScopeOf(meta) === 'files') {
       renderFilesTab(active, model && model.files, {
@@ -36819,35 +35742,11 @@ if (typeof window !== 'undefined') {
     }
     renderMetamodelView(active, schema, matrices, elements)
     renderSummaryView(active, model, schema, meta)
-    renderUsersView(active, meta, model, elements, {
-      drafts: state.store.drafts(),
-      refs: refs,
-      concepts: concepts,
-      schema: schema,
-      incomingById: incomingRelationsMap(elements),
-      actions: cardActions,
-      referenceIndex: referenceIndex,
-      sortState: sortState,
-    })
-    renderVersionsView(active, meta)
-    renderMapView(active, model, schema, meta)
-
     var searchBox = active.getElementById('nn-search')
     if (searchBox) {
       listen(searchBox, 'input', function (event) {
         refresh(event.target && event.target.value ? event.target.value : '', false, true)
       })
-    }
-
-    if (hasNeed(config, 'feedback-export')) {
-      var exportBtn =
-        active.getElementById('nn-feedback-open') || active.getElementById('nn-export-open')
-      if (exportBtn && !exportBtn.getAttribute('data-nn-bound')) {
-        exportBtn.setAttribute('data-nn-bound', '1')
-        exportBtn.addEventListener('click', function () {
-          openExportModal(active, state)
-        })
-      }
     }
 
     // "Reveal in context": navigate via the unit's canonical address in Navigator.
@@ -36866,6 +35765,7 @@ if (typeof window !== 'undefined') {
     }
 
     function onHash() {
+      redirectRemovedViewHash(active, meta)
       if (active.defaultView) active.defaultView.dispatchEvent(new active.defaultView.Event('nn:hashchange'))
       var raw = String(active.location ? active.location.hash || '' : '').replace(/^#/, '')
       var parsed = parseViewHash(active.location ? active.location.hash : '')
@@ -36993,7 +35893,6 @@ if (typeof window !== 'undefined') {
     buildRefsByName: buildRefsByName,
     renderRefDialog: renderRefDialog,
     renderCitationDialog: renderCitationDialog,
-    renderBanner: renderBanner,
     renderNavbarIdentity: renderNavbarIdentity,
     safeSourceHref: safeSourceHref,
     parseOriginSlot: parseOriginSlot,
@@ -37008,20 +35907,15 @@ if (typeof window !== 'undefined') {
     mountElementBadges: mountElementBadges,
     mountElementMiniCards: mountElementMiniCards,
     mountElementCards: mountElementCards,
-    renderExplorerToolbar: renderExplorerToolbar,
     sortElements: sortElements,
     sortTableElements: sortTableElements,
     renderMediaDialog: renderMediaDialog,
     renderFieldDetailDialog: renderFieldDetailDialog,
     renderMetamodelView: renderMetamodelView,
     incomingRelationsMap: incomingRelationsMap,
-    renderDocument: renderDocument,
-    renderDocumentView: renderDocumentView,
-    buildTree: buildTree,
     resolveParentId: resolveParentId,
     resolveAxisParent: resolveAxisParent,
     inferHierarchyAxes: inferHierarchyAxes,
-    chainOf: chainOf,
     compileChartSeries: compileChartSeries,
     monthAxis: monthAxis,
     renderChart: renderChart,
@@ -37034,11 +35928,11 @@ if (typeof window !== 'undefined') {
     sheetRegistrar: defaultSheetRegistry.registrar,
     defaultSheetRegistry: defaultSheetRegistry,
     elementSheetMount: elementSheetMount,
+    modelSheetMount: modelSheetMount,
     registerView: defaultViewRegistry.register,
     viewRegistrar: defaultViewRegistry.registrar,
     mountTabs: mountTabs,
-    updateTabBadges: updateTabBadges,
-    renderReviewTab: renderReviewTab,
+    renderPendingList: renderPendingList,
     focusElementCard: focusElementCard,
     openInNavigator: openInNavigator,
     formatNavigatorHash: formatNavigatorHash,
@@ -37054,7 +35948,6 @@ if (typeof window !== 'undefined') {
     composePendingChangeset: composePendingChangeset,
     copyPendingChangeset: copyPendingChangeset,
     downloadPendingChangeset: downloadPendingChangeset,
-    copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,
     changeGroupsOf: changeGroupsOf,
@@ -37062,7 +35955,6 @@ if (typeof window !== 'undefined') {
     reloadFromDisk: reloadFromDisk,
     buildFolderPanel: buildFolderPanel,
     savedChangesTexts: savedChangesTexts,
-    exportMenuItemsOf: exportMenuItemsOf,
     // What the one Send action would carry right now: counts, label, and one line per
     // item. A host shell (and the run banner) reads it instead of re-deriving the split.
     pendingSummary: function () {
@@ -37096,25 +35988,25 @@ if (typeof window !== 'undefined') {
 /* global module: writable */
 ;(function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory()
+    module.exports = factory(require('./ui-kit.js'))
   } else {
-    root.nnProcedureStepper = factory()
+    root.nnProcedureStepper = factory(root.nnUI)
   }
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (KIT) {
   'use strict'
 
   /*
-   * Procedure runner view. It shows what nn-core derived at export time: `payload.model.
-   * procedureGraphs` holds one entry per procedure document, with the graph from
+   * Procedure, run and step sheets. They show what nn-core derived at export time:
+   * `payload.model.procedureGraphs` holds one entry per procedure document, with the graph from
    * `procedureGraph` and every run of the domaiNN (`runs/<run>/`) folded by `foldRun`.
    *
    * A person runs the HUMAN steps from here (decide, complete, fail, ask for a new run). Each
    * answer is a draft (a `Step Request`, or a `run_start`), never a write to the run: the
    * console travels as a standalone file, the person saves it with the drafts inside and sends
-   * it back, and the domain owner's agent imports it (`import_console`). Until then the view
+   * it back, and the domain owner's agent imports it (`import_console`). Until then the sheet
    * projects the run "as if my answers were applied" with the same `foldRun` (the
    * `nnProcedureCore` slot), so the run visibly advances and every answer can be undone.
-   * Engine and agent steps never run in the browser: the view says so.
+   * Engine and agent steps never run in the browser: the sheet says so.
    */
 
   var GLOBAL =
@@ -37214,28 +36106,6 @@ if (typeof window !== 'undefined') {
     chip.appendChild(makeNode(doc, 'span', 'proc-scope-label', text))
     return chip
   }
-
-  var MARK_SYMBOLS = {
-    done: '✓',
-    failed: '✕',
-    waiting: '◍',
-    pending: '○',
-    active: '▶',
-    definition: '·',
-    off_path: '—',
-  }
-
-  /** The slot types a start form can draw: the editor's own field types. */
-  var START_TYPES = [
-    'string',
-    'number',
-    'boolean',
-    'select',
-    'multiselect',
-    'reference',
-    'markdown',
-    'markdown_inline',
-  ]
 
   /** The sentence an engine or agent step shows: the browser never runs it (S2). */
   var SYSTEM_STEP_NOTE =
@@ -37340,6 +36210,7 @@ if (typeof window !== 'undefined') {
         baseSeq: fields.base_seq,
         outcome: fields.requested_outcome,
         value: fields.requested_value,
+        outputs: fields.requested_outputs,
         isDraft: true,
       })
     })
@@ -37472,15 +36343,7 @@ if (typeof window !== 'undefined') {
   // without that sheet both draw a step with `renderStepDefinition`. What a run adds (the
   // state, the answer, the request) is the view's, and never part of the definition.
 
-  /** The id the bluepriNNt's step sheet registers under: its file is `console-sheet-step.js`. */
-  var STEP_SHEET_ID = 'step'
-
-  function makeNode(doc, tag, className, text) {
-    var n = doc.createElement(tag)
-    if (className) n.className = className
-    if (text !== undefined && text !== null) n.textContent = String(text)
-    return n
-  }
+  var makeNode = KIT.makeEl
 
   /**
    * The label of the edge `from -> to`, written on the step that branches (`next:: [bind → @x]`):
@@ -38315,25 +37178,10 @@ if (typeof window !== 'undefined') {
     // (not inside the console chrome) the drafts come from the sheet's own store, passed in.
     if (Array.isArray(opts.drafts) && doc) doc.__nnSheetDrafts = opts.drafts.slice()
     var composedState = doc
-    var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
-    dialog.setAttribute('data-proc-send-handoff', '')
-    dialog.setAttribute('role', 'dialog')
-    dialog.setAttribute('aria-modal', 'true')
-    dialog.setAttribute('aria-label', 'Copy your changes to continue')
-    var titleId = 'proc-send-dialog-title'
-    var head = makeNode(doc, 'div', 'nn-edit-modal-head')
-    var title = makeNode(doc, 'h2', null, 'Copy your changes to continue')
-    title.id = titleId
-    dialog.setAttribute('aria-labelledby', titleId)
-    head.appendChild(title)
-    var x = makeNode(doc, 'button', 'nn-edit-modal-close', '\u00d7')
-    x.type = 'button'
-    x.setAttribute('aria-label', 'Close dialog')
-    x.addEventListener('click', function () { dismiss() })
-    head.appendChild(x)
-    dialog.appendChild(head)
+    var composedState = doc
+    var ui = (host && host.nnUI) || KIT
 
-    var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
+    var body = makeNode(doc, 'div', 'nn-dialog-pane proc-send-handoff-body')
     var lead =
       opts.lead ||
       'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to someone with access to this domain.'
@@ -38349,17 +37197,14 @@ if (typeof window !== 'undefined') {
       copyPrompt.type = 'button'
       copyPrompt.setAttribute('data-proc-agent-prompt-copy', '')
       copyPrompt.addEventListener('click', function () {
-        var clipboard = host && host.navigator && host.navigator.clipboard
-        if (clipboard && typeof clipboard.writeText === 'function') {
-          clipboard.writeText(prompt.value).then(
-            function () { status.textContent = 'Copied the agent prompt.' },
-            function () { prompt.focus(); prompt.select(); status.textContent = 'Select the prompt and press Ctrl+C.' },
-          )
-        } else {
-          prompt.focus()
-          prompt.select()
-          status.textContent = 'Select the prompt and press Ctrl+C.'
-        }
+        ui.copyText(prompt.value, doc).then(function (ok) {
+          if (ok) status.textContent = 'Copied the agent prompt.'
+          else {
+            prompt.focus()
+            prompt.select()
+            status.textContent = 'Select the prompt and press Ctrl+C.'
+          }
+        })
       })
       body.appendChild(copyPrompt)
     }
@@ -38389,9 +37234,8 @@ if (typeof window !== 'undefined') {
     status.setAttribute('aria-live', 'polite')
     status.setAttribute('data-proc-send-status', '')
     body.appendChild(status)
-    dialog.appendChild(body)
 
-    var actions = makeNode(doc, 'div', 'nn-edit-modal-actions proc-send-actions')
+    var actions = []
     var copy = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Copy changeset')
     copy.type = 'button'
     copy.setAttribute('data-proc-send-copy', '')
@@ -38422,7 +37266,7 @@ if (typeof window !== 'undefined') {
         status.textContent = 'Copied the changeset to the clipboard.'
       }
     })
-    actions.appendChild(copy)
+    actions.push(copy)
 
     var download = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Download .md')
     download.type = 'button'
@@ -38454,7 +37298,7 @@ if (typeof window !== 'undefined') {
         status.textContent = 'Downloaded ' + ((res && res.filename) || 'the changeset') + '.'
       }
     })
-    actions.appendChild(download)
+    actions.push(download)
 
     var discard = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Discard changes')
     discard.type = 'button'
@@ -38474,7 +37318,7 @@ if (typeof window !== 'undefined') {
       dismiss()
       if (typeof state.refreshUi === 'function') state.refreshUi()
     })
-    actions.appendChild(discard)
+    actions.push(discard)
 
     if (rt && typeof rt.sendPending === 'function') {
       var sendFile = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Send console file')
@@ -38489,7 +37333,7 @@ if (typeof window !== 'undefined') {
           /* ignore */
         }
       })
-      actions.appendChild(sendFile)
+      actions.push(sendFile)
     }
     if (rt && typeof rt.openExportReview === 'function') {
       var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review changes')
@@ -38504,44 +37348,28 @@ if (typeof window !== 'undefined') {
           /* ignore */
         }
       })
-      actions.appendChild(review)
+      actions.push(review)
     }
     var close = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Close')
     close.type = 'button'
     close.setAttribute('data-proc-send-close', '')
     close.addEventListener('click', function () { dismiss() })
-    actions.appendChild(close)
-    dialog.appendChild(actions)
+    actions.push(close)
 
+    var dialog = ui.Dialog(
+      {
+        title: 'Copy your changes to continue',
+        className: 'nn-edit-modal proc-send-handoff',
+        body: [body],
+        footer: actions,
+      },
+      { doc: doc },
+    )
+    dialog.setAttribute('data-proc-send-handoff', '')
     function dismiss() {
-      if (typeof dialog.close === 'function') {
-        try {
-          if (dialog.open) dialog.close()
-          else dialog.removeAttribute('open')
-        } catch (e) {
-          dialog.removeAttribute('open')
-        }
-      } else dialog.removeAttribute('open')
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+      dialog.dismiss()
     }
-    dialog.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape') return
-      ev.preventDefault()
-      dismiss()
-    })
-    dialog.addEventListener('click', function (ev) {
-      if (ev.target === dialog) dismiss()
-    })
-    dialog.addEventListener('close', function () {
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
-    })
-    ;(doc.body || doc.documentElement).appendChild(dialog)
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', 'open')
-    } catch (e) {
-      dialog.setAttribute('open', 'open')
-    }
+    dialog.present()
     if (typeof copy.focus === 'function') {
       try {
         copy.focus()
@@ -38552,4185 +37380,6 @@ if (typeof window !== 'undefined') {
     return dialog
   }
 
-
-  function mount(container, payload, viewCtx) {
-    if (!container || typeof container.querySelector !== 'function') {
-      return { ok: false, reason: 'no-container' }
-    }
-    // `document` is shadowed with the container's own document, so every element below
-    // stays inside this view's DOM tree.
-    var document =
-      container.ownerDocument || (typeof globalThis !== 'undefined' ? globalThis.document : null)
-    var host = (document && document.defaultView) || GLOBAL
-    var schema = (payload && payload.schema) || {}
-    var model = (payload && payload.model) || {}
-    var elements = Array.isArray(model.elements) ? model.elements : []
-    var matrices = Array.isArray(model.matrices) ? model.matrices : []
-    var meta = model.meta || {}
-    var entries = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
-
-    // The console hands an editable view a `store` facade when a human may propose. A
-    // console without it is read-only: the view renders, and offers no write.
-    var store =
-      viewCtx && viewCtx.store && typeof viewCtx.store.propose === 'function' ? viewCtx.store : null
-
-    var runtime = host.nnConsole || GLOBAL.nnConsole
-    if (!runtime) {
-      container.innerHTML =
-        '<div class="nn-empty-state"><p>Procedure runtime is not available.</p></div>'
-      return {
-        ok: false,
-        unmount: function () {
-          container.innerHTML = ''
-        },
-      }
-    }
-
-    var concepts = (schema.concepts || []).slice()
-
-    function make(tag, className, text) {
-      var n = document.createElement(tag)
-      if (className) n.className = className
-      if (text !== undefined && text !== null) n.textContent = String(text)
-      return n
-    }
-
-    function button(className, text, onClick, attrs) {
-      var b = make('button', className, text)
-      b.setAttribute('type', 'button')
-      Object.keys(attrs || {}).forEach(function (k) {
-        b.setAttribute(k, attrs[k])
-      })
-      if (onClick) b.addEventListener('click', onClick)
-      return b
-    }
-
-    function core() {
-      var c = host.nnProcedureCore || GLOBAL.nnProcedureCore
-      if (
-        c &&
-        typeof c.useFromDocument === 'function' &&
-        typeof c.available === 'function' &&
-        !c.available()
-      ) {
-        c.useFromDocument(document)
-      }
-      return c && typeof c.project === 'function' ? c : null
-    }
-
-    function allDrafts() {
-      if (!store || typeof store.drafts !== 'function') return []
-      var list = store.drafts()
-      return Array.isArray(list) ? list : []
-    }
-
-    container.innerHTML = ''
-    var root = make('div', 'nn-procedure-view')
-    container.appendChild(root)
-
-    var runCount = entries.reduce(function (n, e) {
-      return n + (Array.isArray(e.runs) ? e.runs.length : 0)
-    }, 0)
-    // The counts moved onto the view tabs; the strip keeps only the defect notice, and it
-    // stays out of the layout entirely when there is nothing to report.
-    var strip = make('div', 'proc-structure-strip')
-    var defectsEl = make('div', 'proc-structure-defects')
-    strip.appendChild(defectsEl)
-    root.appendChild(strip)
-
-    if (entries.length === 0) {
-      root.appendChild(make('div', 'empty-state', 'No procedures in this export.'))
-      return {
-        ok: true,
-        procedures: 0,
-        steps: 0,
-        matrices: matrices.length,
-        unmount: function () {
-          container.innerHTML = ''
-        },
-      }
-    }
-
-    var responseHost = make('div', 'proc-response-host')
-    root.appendChild(responseHost)
-    var inboxHost = make('div', 'proc-inbox-host')
-    root.appendChild(inboxHost)
-    var tabsHost = make('div', 'proc-tabs')
-    var body = make('div', 'proc-body')
-    root.appendChild(body)
-
-    var active = entries[0]
-    var activeRun = null
-    var selectedStep = null
-    var activeTab = 'flow'
-    var procedureView = 'procedures'
-    var procedurePage = 'definition'
-    var procedureTreeSearch = ''
-    var procedureTreeExpanded = {}
-    var procedurePickerOpen = false
-    var pickerSeq = 0
-    var allRunsSearch = ''
-    var allRunsFilter = 'all'
-    var allRunsSort = { key: '', dir: 'asc' }
-    var runFilter = 'all'
-    var runSearch = ''
-    var runTableSort = { key: '', dir: 'asc' }
-    // The modal that requests a new run, while it is open. It lives outside `body`, so a
-    // render() (a draft changed elsewhere) never wipes what the person is typing.
-    var startDialog = null
-    var savedNote = null
-    var actionError = ''
-    // What the person wrote for a step's outputs, by run, step and artifact: render() rebuilds
-    // the DOM, and an unsent deliverable must survive it.
-    var outputDrafts = {}
-
-    // A procedure opens on its Definition. A run is only selected when the person (or the
-    // inbox) names one.
-    function selectEntry(entry, run) {
-      active = entry
-      activeRun = run || null
-      selectedStep = null
-      procedurePage = 'definition'
-      runSearch = ''
-      runTableSort = { key: '', dir: 'asc' }
-      closeStartForm()
-    }
-
-    function stepsOf(entry) {
-      return entry && entry.graph && entry.graph.steps ? entry.graph.steps : {}
-    }
-
-    // ---- Requests: what a person asked the runner to record ----
-    // A request is intent, never state (runs spec, "Requests, not writes"). The view
-    // reads the `Step Request` rows the run model holds and the drafts this console holds, and
-    // shows what happened to each one. Only procedure_record consumes a request.
-    function requestsOf(run) {
-      return recordedRequestsOf(run)
-    }
-
-    function draftRequestsOf(run) {
-      if (!store || !run) return []
-      return draftRequestsFor(allDrafts(), run.id)
-    }
-
-    /** The pending request for one step, if a person already asked for something there. */
-    function pendingRequestFor(run, step) {
-      var inRun = requestsOf(run).filter(function (r) {
-        return r.status === 'pending' && r.step === step
-      })[0]
-      if (inRun) return inRun
-      var inDrafts = draftRequestsOf(run).filter(function (r) {
-        return r.status === 'pending' && r.step === step
-      })[0]
-      return inDrafts || null
-    }
-
-    /** The run as the person's unsent answers would leave it, or null when nothing is unsent. */
-    function projectedStateOf(entry, run) {
-      if (!run || !entry || !entry.graph) return null
-      var drafts = draftRequestsOf(run)
-      if (!drafts.length) return null
-      return projectRun(core(), entry.graph, run, drafts)
-    }
-
-    /** The state every part of the view reads: the projection when there is one. */
-    function viewState() {
-      if (!activeRun) return null
-      return projectedStateOf(active, activeRun) || activeRun.state || null
-    }
-
-    function stepName(slug) {
-      var s = stepsOf(active)[slug]
-      return s ? s.name || slug : slug
-    }
-
-    function values() {
-      return slotValuesOf(activeRun)
-    }
-
-    function elementOf(slug) {
-      for (var i = 0; i < elements.length; i++) {
-        var el = elements[i]
-        if (el && el.slug === slug && el.modelFile === active.file) return el
-      }
-      return null
-    }
-
-    // ---- Blueprint procedure catalog (parent + includes): `usage` first, shadowed ones hidden ----
-    /** The exported definition document a catalog procedure points at, when this export has it. */
-    function entryForProcedure(p) {
-      var key = String((p && p.id) || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim()
-      if (!key) return null
-      for (var i = 0; i < entries.length; i++) {
-        var hay = (String(entries[i].file || '') + ' ' + String(entries[i].title || ''))
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, ' ')
-        if (hay.indexOf(key) !== -1) return entries[i]
-      }
-      return null
-    }
-
-    function renderBlueprintList(hostEl) {
-      var list = Array.isArray(schema.procedures)
-        ? schema.procedures.filter(function (p) {
-            return p && p.status !== 'shadowed'
-          })
-        : []
-      if (!list.length) return
-      list.sort(function (a, b) {
-        var aGuide = a.guide || a.id === 'usage'
-        var bGuide = b.guide || b.id === 'usage'
-        if (aGuide === bGuide) return 0
-        return aGuide ? -1 : 1
-      })
-      var listEl = make('div', 'proc-blueprint-list')
-      listEl.setAttribute('data-nn-procedures', 'blueprint')
-      listEl.appendChild(make('span', 'proc-blueprint-label', 'In the bluepriNNt'))
-      list.forEach(function (p) {
-        // A pill that looks selectable must select something: when this export carries the
-        // definition document, clicking opens it; when it does not, the pill is a plain label
-        // instead of a dead control.
-        var target = entryForProcedure(p)
-        var item = make(
-          'span',
-          'proc-blueprint-item' +
-            (p.guide || p.id === 'usage' ? ' proc-blueprint-usage' : '') +
-            (target ? ' is-link' : ' is-orphan'),
-          p.id === 'usage' ? 'Getting started' : p.name || p.id,
-        )
-        item.setAttribute('data-procedure-id', p.id)
-        if (target) {
-          var open = function () {
-            selectEntry(target)
-            render()
-          }
-          item.setAttribute('role', 'button')
-          item.setAttribute('tabindex', '0')
-          item.addEventListener('click', open)
-          item.addEventListener('keydown', function (ev) {
-            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
-              if (ev.preventDefault) ev.preventDefault()
-              open()
-            }
-          })
-        } else {
-          item.setAttribute(
-            'title',
-            'Listed by the bluepriNNt; this export carries no definition document for it.',
-          )
-        }
-        listEl.appendChild(item)
-      })
-      hostEl.appendChild(listEl)
-    }
-
-    // ---- Reference pills ----
-    function openRef(element) {
-      var rt = host.nnConsole || GLOBAL.nnConsole
-      if (rt && typeof rt.renderRefDialog === 'function') rt.renderRefDialog(document, element)
-    }
-
-    var prose = proseKit(document, model, schema, openRef)
-
-    function appendMarkdown(hostEl, rawText, plainOnly) {
-      prose.appendMarkdown(hostEl, rawText, plainOnly)
-    }
-
-    // ---- Pending answer notice: sending lives solely in the header ----
-    function reviewerName() {
-      var name =
-        runtime && typeof runtime.getReviewerName === 'function' ? runtime.getReviewerName() : ''
-      return name && name !== 'reviewer' ? name : ''
-    }
-
-    // A scoped view holds its drafts itself, so the pending preview list is built from
-    // those via the runtime's shared summary helper.
-    function pendingSummary() {
-      var drafts = allDrafts()
-      if (runtime && typeof runtime.summarizePending === 'function')
-        return runtime.summarizePending(drafts)
-      return null
-    }
-
-    function renderResponseBar() {
-      responseHost.innerHTML = ''
-      if (!store) return
-      var summary = pendingSummary()
-      var count = summary ? summary.total : allDrafts().length
-      if (!count && !savedNote) return
-      var bar = make('section', 'proc-response')
-      bar.setAttribute('data-proc-response', '')
-      responseHost.appendChild(bar)
-      if (!count && savedNote) {
-        bar.appendChild(make('div', 'proc-response-saved', savedNote))
-        return
-      }
-      var text = make('div', 'proc-response-text')
-      text.appendChild(
-        make(
-          'strong',
-          null,
-          count === 1 ? '1 answer not sent yet' : count + ' answers not sent yet',
-        ),
-      )
-      text.appendChild(
-        make(
-          'span',
-          'proc-response-hint',
-          'Use Send in the header: one file carries this answer and everything else pending. Attach that file to your reply.',
-        ),
-      )
-      bar.appendChild(text)
-
-      // One line per pending item — including the model changes — so pressing Send in the
-      // header never carries something the person has not seen.
-      if (summary && summary.items && summary.items.length) {
-        var list = make('ul', 'proc-response-list')
-        list.setAttribute('data-proc-pending-list', '')
-        summary.items.forEach(function (item) {
-          var li = make('li', null, item.label)
-          li.setAttribute('data-nn-pending-kind', item.kind)
-          list.appendChild(li)
-        })
-        bar.appendChild(list)
-      }
-
-      var nameRow = make('div', 'proc-response-name')
-      var current = reviewerName()
-      var nameField = make('input', 'proc-response-name-input')
-      nameField.setAttribute('type', 'text')
-      nameField.setAttribute('data-proc-reviewer', '')
-      nameField.setAttribute('aria-label', 'Your name')
-      nameField.setAttribute('placeholder', 'Your name')
-      nameField.value = current
-      var syncReviewer = function () {
-        if (runtime && typeof runtime.setReviewerName === 'function')
-          runtime.setReviewerName(nameField.value)
-      }
-      nameField.addEventListener('change', syncReviewer)
-      nameField.addEventListener('input', syncReviewer)
-      nameRow.appendChild(make('label', 'proc-response-name-label', 'Answering as'))
-      nameRow.appendChild(nameField)
-      bar.appendChild(nameRow)
-
-      if (savedNote) {
-        var note = make('div', 'proc-response-saved', savedNote)
-        note.setAttribute('data-proc-saved-note', '')
-        bar.appendChild(note)
-      }
-    }
-
-    // ---- "Your turn": runs waiting on a person (S9) ----
-    function renderInbox() {
-      inboxHost.innerHTML = ''
-      if (!store) return
-      var items = inboxOf(entries, allDrafts())
-      if (!items.length) return
-      var box = make('section', 'proc-inbox')
-      box.setAttribute('data-proc-inbox', '')
-      var head = make('div', 'proc-inbox-head')
-      head.appendChild(make('span', 'proc-inbox-title', 'Your turn'))
-      head.appendChild(make('span', 'proc-inbox-count', String(items.length)))
-      box.appendChild(head)
-      var list = make('ul', 'proc-inbox-list')
-      items.forEach(function (item) {
-        var li = make('li', 'proc-inbox-item' + (item.run === activeRun ? ' active' : ''))
-        li.setAttribute('data-proc-inbox-item', '')
-        li.setAttribute('data-run-id', item.run.id)
-        li.setAttribute('data-step', item.step)
-        var open = button('proc-inbox-open', null, function () {
-          selectEntry(item.entry, item.run)
-          render()
-        })
-        open.appendChild(make('span', 'proc-inbox-step', item.stepName))
-        open.appendChild(
-          make(
-            'span',
-            'proc-inbox-run',
-            (item.entry.title || item.entry.file) + ' · ' + item.run.id,
-          ),
-        )
-        if (item.question) open.appendChild(make('span', 'proc-inbox-question', item.question))
-        li.appendChild(open)
-        list.appendChild(li)
-      })
-      box.appendChild(list)
-      inboxHost.appendChild(box)
-    }
-
-    // ---- Tabs: one per procedure document ----
-    function renderTabs(hostEl) {
-      var target = hostEl || tabsHost
-      target.innerHTML = ''
-      if (entries.length <= 1) return
-      entries.forEach(function (entry) {
-        target.appendChild(
-          button(
-            'proc-tab' + (entry === active ? ' active' : ''),
-            entry.title || entry.file,
-            function () {
-              selectEntry(entry)
-              render()
-            },
-          ),
-        )
-      })
-    }
-
-    function renderDiagnostics() {
-      defectsEl.innerHTML = ''
-      var list =
-        active.graph && Array.isArray(active.graph.diagnostics) ? active.graph.diagnostics : []
-      list.forEach(function (d) {
-        var item = make('div', 'proc-defect-item', d.code + ': ' + d.detail)
-        item.setAttribute('data-defect-kind', d.code)
-        item.setAttribute('data-severity', d.severity)
-        defectsEl.appendChild(item)
-      })
-    }
-
-    // ---- Ficha: the Procedure header of the active document ----
-    // A procedure document holds exactly one `Procedure` element, its header; a document
-    // without one is malformed and the validator reports it, so the ficha shows nothing.
-    function renderFicha(hostEl) {
-      var header = null
-      elements.forEach(function (el) {
-        if (el && el.concept === 'Procedure' && el.modelFile === active.file) header = header || el
-      })
-      if (!header) return
-      var f = header.fields || {}
-      var ficha = make('div', 'proc-ficha')
-      if (f.summary) ficha.appendChild(make('div', 'proc-ficha-summary', f.summary))
-      ;[['category', 'Category']].forEach(function (pair) {
-        if (f[pair[0]])
-          ficha.appendChild(make('div', 'proc-ficha-' + pair[0], pair[1] + ': ' + f[pair[0]]))
-      })
-      hostEl.appendChild(ficha)
-    }
-
-    function procedureChoices() {
-      const here = []
-      const upstream = []
-      entries.forEach(function (entry) {
-        here.push({ entry: entry, label: entry.title || entry.file })
-      })
-      var listed = Array.isArray(schema.procedures)
-        ? schema.procedures.filter(function (p) {
-            return p && p.status !== 'shadowed'
-          })
-        : []
-      listed.forEach(function (p) {
-        var target = entryForProcedure(p)
-        var scope = p.def && p.def.scope ? String(p.def.scope) : 'an upstream package'
-        if (target) return
-        var name = p.id === 'usage' ? 'Getting started' : p.name || p.id
-        upstream.push({ label: name + ' - ' + scope })
-      })
-      return { here: here, upstream: upstream }
-    }
-
-    function procedureTreeModel() {
-      var children = {}
-      var parents = {}
-      entries.forEach(function (entry) {
-        children[entry.file] = []
-      })
-      entries.forEach(function (entry) {
-        var steps = (entry.graph && entry.graph.steps) || {}
-        Object.keys(steps).forEach(function (slug) {
-          var targetName = steps[slug] && steps[slug].call
-          if (!targetName || /^\{[^{}]+\}$/.test(String(targetName))) return
-          var target = entryForCall(targetName, entry)
-          if (!target || target === entry) return
-          if (children[entry.file].indexOf(target) === -1) children[entry.file].push(target)
-          parents[target.file] = true
-        })
-      })
-      var roots = entries.filter(function (entry) {
-        return !parents[entry.file]
-      })
-      var reachable = {}
-      function mark(entry, path) {
-        if (!entry || path[entry.file]) return
-        reachable[entry.file] = true
-        var nextPath = Object.assign({}, path)
-        nextPath[entry.file] = true
-        ;(children[entry.file] || []).forEach(function (child) {
-          mark(child, nextPath)
-        })
-      }
-      roots.forEach(function (entry) {
-        mark(entry, {})
-      })
-      entries.forEach(function (entry) {
-        // A closed call cycle has no natural root; expose its first unseen definition as one.
-        if (!reachable[entry.file]) {
-          roots.push(entry)
-          mark(entry, {})
-        }
-      })
-      return { children: children, roots: roots }
-    }
-
-    function procedureTreeMatches(entry, query, tree, path) {
-      if (!query) return true
-      if (String(entry.title || entry.file).toLowerCase().indexOf(query) !== -1) return true
-      if (path[entry.file]) return false
-      var nextPath = Object.assign({}, path)
-      nextPath[entry.file] = true
-      return (tree.children[entry.file] || []).some(function (child) {
-        return procedureTreeMatches(child, query, tree, nextPath)
-      })
-    }
-
-    // The origin the export recorded for a procedure document (`procedureOriginOf`): the
-    // domaiNN's own document, a bluepriNNt the domaiNN owns, or an installed package. An entry
-    // without one claims no origin, so nothing is drawn rather than a guess.
-    function procedureOriginBadge(entry) {
-      var origin = entry && entry.origin
-      if (!origin || typeof origin !== 'object') return null
-      var kind, text, title
-      if (origin.kind === 'domain') {
-        kind = 'domain'
-        text = 'domaiNN'
-        title = 'Procedure document of this domaiNN'
-      } else if (origin.kind === 'blueprint' && origin.blueprint) {
-        kind = origin.installed ? 'installed' : 'blueprint'
-        text = origin.installed ? origin.blueprint + ' · installed' : String(origin.blueprint)
-        title = origin.installed
-          ? 'Defined by the installed bluepriNNt package ' +
-            origin.blueprint +
-            (origin.version ? ' ' + origin.version : '')
-          : 'Defined by the bluepriNNt ' + origin.blueprint + ', owned by this domaiNN'
-      } else return null
-      var badge = make('span', 'proc-origin-badge proc-origin-' + kind, text)
-      badge.setAttribute('data-procedure-origin', kind)
-      badge.setAttribute('title', title)
-      return badge
-    }
-
-    function renderProcedureTreeEntry(entry, treeHost, tree, query, path, depth) {
-      var node = make('div', 'proc-tree-node')
-      node.setAttribute('data-procedure-tree-item', entry.file)
-      node.style.setProperty('--proc-tree-depth', String(depth))
-      var row = make('div', 'proc-tree-row')
-      var children = tree.children[entry.file] || []
-      var expanded = Boolean(query) || procedureTreeExpanded[entry.file] === true
-      if (children.length) {
-        row.appendChild(
-          button(
-            'proc-tree-disclosure',
-            expanded ? '▾' : '▸',
-            function () {
-              procedureTreeExpanded[entry.file] = !expanded
-              renderProcedureTree()
-            },
-            {
-              'aria-label': (expanded ? 'Collapse ' : 'Expand ') + (entry.title || entry.file),
-              'aria-expanded': String(expanded),
-            },
-          ),
-        )
-      } else row.appendChild(make('span', 'proc-tree-spacer', ''))
-      row.appendChild(
-        button(
-          'proc-tree-select' + (entry === active ? ' active' : ''),
-          procedureDisplayName(entry),
-          function () {
-            procedureView = 'procedures'
-            procedurePickerOpen = false
-            selectEntry(entry)
-            render()
-          },
-          {
-            'data-procedure-tree-select': entry.file,
-            'aria-current': entry === active ? 'page' : 'false',
-          },
-        ),
-      )
-      var originBadge = procedureOriginBadge(entry)
-      if (originBadge) row.appendChild(originBadge)
-      node.appendChild(row)
-      if (children.length && expanded) {
-        var nextPath = Object.assign({}, path)
-        nextPath[entry.file] = true
-        var childList = make('div', 'proc-tree-children')
-        children
-          .filter(function (child) {
-            return procedureTreeMatches(child, query, tree, nextPath)
-          })
-          .forEach(function (child) {
-            if (nextPath[child.file]) {
-              var cycle = make(
-                'div',
-                'proc-tree-cycle',
-                (child.title || child.file) + ' · already listed above',
-              )
-              cycle.setAttribute('data-procedure-cycle-reference', child.file)
-              childList.appendChild(cycle)
-            } else {
-              childList.appendChild(
-                renderProcedureTreeEntry(child, treeHost, tree, query, nextPath, depth + 1),
-              )
-            }
-          })
-        node.appendChild(childList)
-      }
-      return node
-    }
-
-    var procedureTreeHost = null
-    function renderProcedureTree() {
-      if (!procedureTreeHost) return
-      procedureTreeHost.innerHTML = ''
-      var tree = procedureTreeModel()
-      var query = procedureTreeSearch.trim().toLowerCase()
-      var roots = tree.roots.filter(function (entry) {
-        return procedureTreeMatches(entry, query, tree, {})
-      })
-      roots.forEach(function (entry) {
-        procedureTreeHost.appendChild(renderProcedureTreeEntry(entry, procedureTreeHost, tree, query, {}, 0))
-      })
-      if (!roots.length)
-        procedureTreeHost.appendChild(make('div', 'proc-tree-empty', 'No procedures match this search.'))
-    }
-
-    // A procedure's human name: its title when the export carries one, else the file name
-    // without the blueprint prefix and the _NN.md suffix, so the picker reads like a name
-    // and not like a path.
-    function procedureDisplayName(entry) {
-      if (!entry) return ''
-      var raw = String(entry.title || entry.file || '')
-      // An export often stores the file address as the title too. A value that still looks
-      // like an address is reduced to its last segment so the picker reads as a name.
-      var looksLikePath = /::|\.md$|\//.test(raw)
-      if (!looksLikePath) return raw
-      var base = raw.indexOf('::') >= 0 ? raw.slice(raw.indexOf('::') + 2) : raw
-      base = base.slice(base.lastIndexOf('/') + 1)
-      base = base.replace(/_NN\.md$/, '').replace(/\.md$/, '')
-      return base.replace(/_/g, ' ').replace(/^\w/, function (ch) { return ch.toUpperCase() })
-    }
-
-    // The picker: a collapsed row names the active procedure; opening it drops a
-    // full-width panel with the tree and its search over the runner.
-    // procedurePickerOpen survives a render so filtering the tree does not collapse it.
-    function renderProcedureNavigator(hostEl) {
-      var picker = make('div', 'proc-picker')
-      picker.setAttribute('data-procedure-picker', '')
-      picker.setAttribute('data-open', String(procedurePickerOpen))
-
-      var trigger = make('button', 'proc-picker-trigger')
-      trigger.setAttribute('type', 'button')
-      trigger.setAttribute('aria-expanded', String(procedurePickerOpen))
-      trigger.setAttribute('aria-controls', panelId)
-      trigger.setAttribute('data-procedure-picker-trigger', '')
-      var caret = make('span', 'proc-picker-caret')
-      caret.innerHTML = vIcon('chevron-down', 16)
-      trigger.appendChild(caret)
-      var activeLabel = make('span', 'proc-picker-label', procedureDisplayName(active))
-      // The picker is the one place that names the selected procedure now, so it carries the
-      // same hook the removed page title used to expose.
-      activeLabel.setAttribute('data-procedure-title', '')
-      trigger.appendChild(activeLabel)
-      trigger.addEventListener('click', function () {
-        procedurePickerOpen = !procedurePickerOpen
-        picker.setAttribute('data-open', String(procedurePickerOpen))
-        trigger.setAttribute('aria-expanded', String(procedurePickerOpen))
-        panel.hidden = !procedurePickerOpen
-        if (procedurePickerOpen) search.focus()
-      })
-
-      var panel = make('div', 'proc-picker-panel')
-      // The view renders into a host page it does not own, so it carries no id: a shared
-      // counter keeps aria-controls pointing at this instance's panel only.
-      var panelId = 'proc-picker-panel-' + ++pickerSeq
-      panel.setAttribute('data-procedure-picker-panel', '')
-      panel.hidden = !procedurePickerOpen
-      var nav = make('aside', 'proc-navigator')
-      nav.setAttribute('aria-label', 'Procedure definitions')
-      nav.setAttribute('data-procedure-tree', '')
-      nav.appendChild(make('h2', 'proc-navigator-title', 'Procedures'))
-      var search = make('input', 'proc-navigator-search')
-      search.type = 'search'
-      search.value = procedureTreeSearch
-      search.placeholder = 'Find a procedure'
-      search.setAttribute('aria-label', 'Find a procedure')
-      search.setAttribute('data-procedure-tree-search', '')
-      nav.appendChild(search)
-      procedureTreeHost = make('div', 'proc-tree')
-      nav.appendChild(procedureTreeHost)
-      search.addEventListener('input', function () {
-        procedureTreeSearch = search.value
-        renderProcedureTree()
-      })
-      renderProcedureTree()
-      panel.appendChild(nav)
-      picker.appendChild(trigger)
-      picker.appendChild(panel)
-      hostEl.appendChild(picker)
-    }
-    function renderProcedureModeTabs(hostEl) {
-      var bar = make('nav', 'proc-mode-tabs')
-      bar.setAttribute('aria-label', 'Procedure views')
-      // The counters sit on the tabs that own the lists, replacing the old summary strip:
-      // Procedures counts the definitions, Runs counts every run in the export.
-      ;[
-        { id: 'procedures', label: 'Procedures', count: entries.length },
-        { id: 'runs', label: 'Runs', count: runCount },
-      ].forEach(function (view) {
-        var selected = procedureView === view.id
-        var tab = button(
-          'proc-mode-tab' + (selected ? ' active' : ''),
-          view.label,
-          function () {
-            procedureView = view.id
-            render()
-          },
-          { 'data-procedure-mode': view.id, 'aria-pressed': String(selected) },
-        )
-        var count = make('span', 'proc-mode-count', String(view.count))
-        count.setAttribute('data-procedure-mode-count', view.id)
-        tab.appendChild(count)
-        bar.appendChild(tab)
-      })
-      hostEl.appendChild(bar)
-    }
-
-    function renderProcedurePageTabs(hostEl) {
-      var nav = make('nav', 'proc-page-tabs')
-      nav.setAttribute('aria-label', 'Selected procedure')
-      ;[
-        { id: 'definition', label: 'Steps & flow' },
-        {
-          id: 'runs',
-          label: 'Runs' + (active.runs && active.runs.length ? ' (' + active.runs.length + ')' : ''),
-        },
-      ].forEach(function (page) {
-        var selected = procedurePage === page.id
-        nav.appendChild(
-          button(
-            'proc-page-tab' + (selected ? ' active' : ''),
-            page.label,
-            function () {
-              procedurePage = page.id
-              render()
-            },
-            { 'data-procedure-page': page.id, 'aria-pressed': String(selected) },
-          ),
-        )
-      })
-      hostEl.appendChild(nav)
-    }
-
-    // scope narrows the table to one procedure: the same rows, columns and pick action,
-    // pre-filtered. Without it the table covers every procedure in the export.
-    function renderAllRuns(hostEl, scope) {
-      var scopedEntry = scope && scope.entry ? scope.entry : null
-      var view = make('section', 'proc-all-runs')
-      view.setAttribute('data-all-runs', '')
-      if (!scopedEntry) {
-        view.appendChild(make('h1', 'proc-all-runs-title', 'Runs'))
-        view.appendChild(
-          make('p', 'proc-all-runs-help', 'Browse and open runs across every procedure.'),
-        )
-      }
-      var search = make('input', 'proc-all-runs-search')
-      search.type = 'search'
-      search.value = allRunsSearch
-      search.placeholder = 'Search runs'
-      search.setAttribute('aria-label', 'Search all runs')
-      search.setAttribute('data-all-runs-search', '')
-      view.appendChild(search)
-      var tableHost = make('div', 'proc-all-runs-table')
-      view.appendChild(tableHost)
-
-      function refresh() {
-        var owners = {}
-        var rows = []
-        ;(scopedEntry ? [scopedEntry] : entries).forEach(function (entry) {
-          ;(Array.isArray(entry.runs) ? entry.runs : []).forEach(function (run) {
-            owners[String(run.id || '')] = { entry: entry, run: run }
-            var state = run.state || {}
-            var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
-            rows.push({
-              id: String(run.id || ''),
-              name: runLabel(run, entry),
-              concept: 'Execution',
-              modelId: String(meta.modelId || meta.model || ''),
-              fields: {
-                procedure: entry.title || entry.file,
-                status: statusLabel(run),
-                status_code: runStatus(run),
-                current_step: state.currentStep || '',
-                started: runStamp(run) || run.id,
-                seq: seq === undefined || seq === null ? '' : String(seq),
-                waiting_for: waitsOnMe(run, entry) ? 'Your turn' : '',
-              },
-            })
-          })
-        })
-        var filtered = runtime.filterElements(rows, allRunsSearch, { schema: schema })
-        runtime.mountElementTable(
-          document,
-          filtered,
-          [],
-          concepts,
-          allRunsSort,
-          schema,
-          function (key) {
-            if (allRunsSort.key === key) allRunsSort.dir = allRunsSort.dir === 'asc' ? 'desc' : 'asc'
-            else {
-              allRunsSort.key = key
-              allRunsSort.dir = 'asc'
-            }
-            refresh()
-          },
-          String(meta.modelId || meta.model || ''),
-          {
-            target: tableHost,
-            actionLabel: 'Open',
-            actionClass: 'proc-all-execution-open',
-            actionAttributes: function (element) {
-              return {
-                'data-all-run-open': element.id,
-                'data-run-id': element.id,
-                'aria-label': 'Open run ' + element.id,
-              }
-            },
-            onPick: function (element) {
-              var owner = owners[String(element.id)]
-              if (!owner) return
-              procedureView = 'procedures'
-              selectEntry(owner.entry, owner.run)
-              render()
-            },
-          },
-        )
-        if (!rows.length) tableHost.appendChild(make('div', 'proc-runs-empty', 'No runs recorded yet.'))
-      }
-
-      search.addEventListener('input', function () {
-        allRunsSearch = search.value
-        refresh()
-      })
-      refresh()
-      hostEl.appendChild(view)
-    }
-
-    function startBlockedReason() {
-      if (!store) return 'This console is read-only, so it cannot hold a run request.'
-      if (!active.graph) {
-        return (
-          'This export carries no definition document for ' +
-          (active.title || active.file) +
-          ', so there is nothing to request a run of.'
-        )
-      }
-      return ''
-    }
-    function startRunButton(className) {
-      const reason = startBlockedReason()
-      const b = button(
-        className + ' proc-start-run',
-        'Start a run',
-        function () {
-          openStartForm()
-        },
-        { 'data-proc-start-run': '' },
-      )
-      if (reason) {
-        b.disabled = true
-        b.setAttribute('aria-disabled', 'true')
-        b.setAttribute('data-proc-start-blocked', reason)
-        b.setAttribute('title', reason)
-      }
-      return b
-    }
-    function startBlockedNote(hostEl) {
-      const reason = startBlockedReason()
-      if (!reason) return
-      hostEl.appendChild(make('span', 'proc-start-blocked', reason))
-    }
-
-    // ---- Runs of the active procedure: filters, list, "Start a run" ----
-    function runStatus(run) {
-      return run.state ? run.state.status : 'unknown'
-    }
-
-    function waitsOnMe(run, entry) {
-      return inboxOf([entry || active], allDrafts()).some(function (i) {
-        return i.run === run
-      })
-    }
-
-    /** The status in words; a run whose state the export does not carry says so. */
-    function statusLabel(run) {
-      return run.state && run.state.status
-        ? labelOfToken(run.state.status)
-        : 'State not recorded in this export'
-    }
-
-    /** "20261204T0930" in a run id -> "2026-12-04 09:30"; empty when the id carries no stamp. */
-    function runStamp(run) {
-      var m = /(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})/i.exec(String(run.id || ''))
-      return m ? m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] : ''
-    }
-
-    /** What the person reads on the chip: the procedure and when it started, else the run id. */
-    function runLabel(run, entry) {
-      var stamp = runStamp(run)
-      var owner = entry || active
-      return stamp ? (owner.title || owner.file) + ' · ' + stamp : run.id
-    }
-
-    var FILTERS = [
-      ['all', 'All'],
-      ['mine', 'Waiting for me'],
-      ['open', 'In progress'],
-      ['closed', 'Closed'],
-    ]
-
-    function passesFilter(run, which) {
-      var filter = which || runFilter
-      var closed = run.closed || TERMINAL_RUN[runStatus(run)]
-      if (filter === 'closed') return !!closed
-      if (filter === 'open') return !closed
-      if (filter === 'mine') return waitsOnMe(run)
-      return true
-    }
-
-    function runStartDrafts() {
-      return allDrafts().filter(function (d) {
-        return d && d.kind === 'run_start' && d.procedure === active.file
-      })
-    }
-
-    function removeDraft(id) {
-      if (store && typeof store.remove === 'function' && id !== undefined) store.remove(id)
-      savedNote = null
-      render()
-    }
-
-    function renderRunList(hostEl) {
-      var runs = Array.isArray(active.runs) ? active.runs : []
-      var bar = make('div', 'proc-runs')
-      // Three jobs, three places: the head holds the filter and the one action, the list below
-      // is the choice between the definition and a run. They used to wrap as one row of chips.
-      var head = make('div', 'proc-runs-head')
-      head.appendChild(make('span', 'proc-runs-label', 'Runs'))
-      if (runs.length) {
-        var filters = make('div', 'proc-run-filters')
-        FILTERS.forEach(function (f) {
-          var count = runs.filter(function (run) {
-            return passesFilter(run, f[0])
-          }).length
-          var filterBtn = button(
-            'proc-run-filter' + (runFilter === f[0] ? ' active' : ''),
-            f[1],
-            function () {
-              runFilter = f[0]
-              render()
-            },
-            { 'data-proc-filter': f[0] },
-          )
-          filterBtn.appendChild(make('span', 'proc-run-filter-count', ' ' + count))
-          filters.appendChild(filterBtn)
-        })
-        head.appendChild(filters)
-      }
-      bar.appendChild(head)
-      var list = make('div', 'proc-run-list')
-      var definitionButton = button(
-        'proc-run proc-run-definition' + (activeRun ? '' : ' active'),
-        'Definition',
-        function () {
-          activeRun = null
-          selectedStep = null
-          render()
-        },
-      )
-      definitionButton.insertBefore(buildScopeIcon(document, 'definition'), definitionButton.firstChild)
-      list.appendChild(definitionButton)
-      var visibleRuns = runs.filter(function (run) {
-        return passesFilter(run)
-      })
-      if (runs.length) {
-        var search = make('input', 'proc-runs-search')
-        search.type = 'search'
-        search.value = runSearch
-        search.placeholder = 'Filter runs'
-        search.setAttribute('aria-label', 'Filter runs for this procedure')
-        search.setAttribute('data-proc-runs-search', '')
-        list.appendChild(search)
-        var tableHost = make('div', 'proc-runs-table')
-        tableHost.setAttribute('data-proc-runs-table', '')
-        list.appendChild(tableHost)
-
-        function refreshRunTable() {
-          var rows = visibleRuns.map(function (run) {
-            var state = run.state || {}
-            var seq = run.seq !== undefined ? run.seq : run.model && run.model.seq
-            return {
-              id: String(run.id || ''),
-              name: runLabel(run),
-              concept: 'Execution',
-              modelId: String(meta.modelId || meta.model || ''),
-              fields: {
-                procedure: active.file,
-                status: statusLabel(run),
-                status_code: runStatus(run),
-                current_step: state.currentStep || '',
-                started: runStamp(run) || run.id,
-                seq: seq === undefined || seq === null ? '' : String(seq),
-                waiting_for: waitsOnMe(run) ? 'Your turn' : '',
-              },
-            }
-          })
-          var filteredRows = runtime.filterElements(rows, runSearch, { schema: schema })
-          runtime.mountElementTable(
-            document,
-            filteredRows,
-            [],
-            concepts,
-            runTableSort,
-            schema,
-            function (key) {
-              if (runTableSort.key === key)
-                runTableSort.dir = runTableSort.dir === 'asc' ? 'desc' : 'asc'
-              else {
-                runTableSort.key = key
-                runTableSort.dir = 'asc'
-              }
-              refreshRunTable()
-            },
-            String(meta.modelId || meta.model || ''),
-            {
-              target: tableHost,
-              actionLabel: 'Open',
-              actionClass: 'proc-run proc-run-table-open',
-              selectedId: activeRun && activeRun.id,
-              actionAttributes: function (element) {
-                var matching = runs.filter(function (run) {
-                  return String(run.id) === String(element.id)
-                })[0]
-                return {
-                  'data-proc-execution-open': element.id,
-                  'data-run-id': element.id,
-                  'data-status': element.fields.status_code,
-                  'aria-label': matching
-                    ? 'Open ' + runLabel(matching) + ', ' + statusLabel(matching)
-                    : 'Open execution ' + element.id,
-                }
-              },
-              onPick: function (element) {
-                var selected = runs.filter(function (run) {
-                  return String(run.id) === String(element.id)
-                })[0]
-                if (!selected) return
-                activeRun = selected
-                selectedStep = null
-                render()
-              },
-            },
-          )
-          // The table is generic, so each run row is dressed after it mounts: the play icon
-          // before the action, the status mark after it.
-          Array.prototype.forEach.call(
-            tableHost.querySelectorAll('[data-proc-execution-open]'),
-            function (openBtn) {
-              if (openBtn.querySelector('[data-scope-icon]')) return
-              openBtn.insertBefore(buildScopeIcon(document, 'run'), openBtn.firstChild)
-              var rowMark = buildStatusMark(document, openBtn.getAttribute('data-status'))
-              if (rowMark) openBtn.appendChild(rowMark)
-            },
-          )
-        }
-
-        search.addEventListener('input', function () {
-          runSearch = search.value
-          refreshRunTable()
-        })
-        refreshRunTable()
-      }
-      runStartDrafts().forEach(function (d) {
-        var chip = make('span', 'proc-run proc-run-requested')
-        chip.setAttribute('data-proc-run-request', d.id || '')
-        chip.appendChild(
-          make('span', null, 'New run · Requested · starts when you send your response'),
-        )
-        chip.appendChild(
-          button(
-            'proc-undo',
-            'Undo',
-            function () {
-              removeDraft(d.id)
-            },
-            { 'data-proc-undo': d.id || '' },
-          ),
-        )
-        list.appendChild(chip)
-      })
-      if (!runs.length) list.appendChild(make('span', 'proc-runs-empty', 'No run recorded yet.'))
-      else if (!visibleRuns.length) list.appendChild(make('span', 'proc-runs-empty', 'No run matches.'))
-      // The filter also owns the selection: a panel that keeps showing the run the list just
-      // hid is the same lie as a filter that does not filter.
-      if (activeRun && !passesFilter(activeRun)) {
-        activeRun = null
-        selectedStep = null
-      }
-      bar.appendChild(list)
-      hostEl.appendChild(bar)
-    }
-
-    /** The slots a run of the active procedure needs, from its frontmatter declaration. */
-    function slotsOfActive() {
-      var declared = Array.isArray(active.slots) ? active.slots : []
-      var names = {}
-      declared.forEach(function (s) {
-        if (s && s.name) names[s.name] = true
-      })
-      // A placeholder the frontmatter never declared still needs a value.
-      var extra = (active.graph && Array.isArray(active.graph.slots) ? active.graph.slots : [])
-        .filter(function (n) {
-          return n !== 'run' && !names[n]
-        })
-        .map(function (n) {
-          return { name: n, kind: 'value', required: true }
-        })
-      return declared.concat(extra)
-    }
-
-    function startUI() {
-      return host.nnUI || GLOBAL.nnUI
-    }
-
-    /** The input widget for a slot: the editor's own widget for a typed one, plain text otherwise. */
-    function startWidget(slot, options) {
-      var ui = startUI()
-      var value = slot.default
-      if (!slot.type || !ui) {
-        var plain = make('input', 'proc-start-input')
-        plain.setAttribute('type', 'text')
-        plain.setAttribute('name', slot.name)
-        if (value !== undefined) plain.value = value
-        return plain
-      }
-      var opts = { doc: document }
-      if (slot.type === 'number') {
-        var number = ui.FieldNumberWidget(value, opts)
-        number.step = 'any'
-        return number
-      }
-      if (slot.type === 'boolean') return ui.FieldBooleanWidget(value, opts)
-      if (slot.type === 'select') return ui.FieldSelectWidget(value, options, opts)
-      if (slot.type === 'multiselect') return ui.FieldMultiSelectWidget(value, options, opts)
-      if (slot.type === 'reference') {
-        var index = ui.buildReferenceIndex({
-          models: meta.models,
-          collections: model.collections,
-          elements: elements,
-        })
-        return ui.FieldReferenceWidget(value, index.list, opts)
-      }
-      if (slot.type === 'markdown' || slot.type === 'markdown_inline')
-        return ui.FieldMarkdownWidget(value, opts)
-      return ui.FieldStringWidget(value, opts)
-    }
-
-    /** What a slot's widget holds, as the typed JSON value the run records; undefined when empty. */
-    function startValue(widget, slot) {
-      if (slot.type === 'boolean') {
-        var checkbox = widget.querySelector('input')
-        return checkbox ? checkbox.checked : undefined
-      }
-      if (slot.type === 'multiselect') {
-        var selected = Array.from(widget.querySelectorAll('input:checked'), function (input) {
-          return input.value
-        })
-        return selected.length ? selected : undefined
-      }
-      var control = slot.type === 'reference' ? widget.querySelector('input') : widget
-      var raw = control && String(control.value == null ? '' : control.value).trim()
-      if (!raw) return undefined
-      if (slot.type === 'number') return Number.isFinite(Number(raw)) ? Number(raw) : undefined
-      if (slot.output) {
-        var slug = raw
-          .normalize('NFKD')
-          .toLowerCase()
-          .replace(/[̀-ͯ]/g, '')
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '')
-        return slug ? slot.output.directory + '/' + slug + slot.output.suffix : undefined
-      }
-      return raw
-    }
-
-    /** True when a file or procedure of this export already sits at the path (case-insensitive). */
-    function pathExistsInExport(path) {
-      var lower = path.toLowerCase()
-      var files = model.files && Array.isArray(model.files.inventory) ? model.files.inventory : []
-      return (
-        files.some(function (f) {
-          return f && typeof f.path === 'string' && f.path.toLowerCase() === lower
-        }) ||
-        entries.some(function (entry) {
-          return entry.file.toLowerCase() === lower
-        })
-      )
-    }
-
-    function renderStartForm(hostEl) {
-      var form = make('form', 'proc-start-form')
-      form.setAttribute('data-proc-start-form', '')
-      var slots = slotsOfActive()
-      var blocked = slots.filter(function (s) {
-        return s.kind !== 'value' && s.required && s.default === undefined
-      })
-      var fields = Object.create(null)
-      var inventory =
-        model.files && Array.isArray(model.files.inventory) ? model.files.inventory : []
-      var missingSources = false
-      slots.forEach(function (s) {
-        if (s.kind !== 'value') return
-        if (s.type && (START_TYPES.indexOf(s.type) === -1 || !startUI())) {
-          // A type this console cannot draw: the person cannot supply it here.
-          if (s.required) blocked.push(s)
-          return
-        }
-        var row = make('div', 'proc-start-field')
-        var label = make(
-          'span',
-          'proc-start-label',
-          (s.label || labelOfToken(s.name)) + (s.required ? '' : ' (optional)'),
-        )
-        row.appendChild(label)
-        if (s.description) row.appendChild(make('small', 'proc-start-note', s.description))
-        var files =
-          s.source === 'markdown-files'
-            ? inventory.filter(function (f) {
-                return (
-                  f &&
-                  typeof f.path === 'string' &&
-                  /\.md$/i.test(f.path) &&
-                  !/_NN\.md$/i.test(f.path)
-                )
-              })
-            : null
-        var options = files
-          ? files.map(function (f) {
-              return f.path
-            })
-          : s.options
-        var input = startWidget(s, options)
-        input.setAttribute('data-proc-slot', s.name)
-        input.setAttribute('aria-label', label.textContent)
-        if (s.type !== 'multiselect')
-          Array.from(input.querySelectorAll('input')).forEach(function (control) {
-            control.setAttribute('aria-label', label.textContent)
-          })
-        fields[s.name] = { input: input, slot: s, options: options }
-        row.appendChild(input)
-        if (files) {
-          var preview = make('details', 'proc-start-preview')
-          preview.appendChild(make('summary', null, 'View excerpt'))
-          var excerpt = make('pre', null)
-          preview.appendChild(excerpt)
-          row.appendChild(preview)
-          var showExcerpt = function () {
-            var file = files.find(function (f) {
-              return f.path === input.value
-            })
-            preview.hidden = !file
-            excerpt.textContent =
-              file && file.snippet
-                ? file.snippet + (file.snippetTruncated ? '…' : '')
-                : 'No excerpt was included in this export.'
-          }
-          input.addEventListener('change', showExcerpt)
-          showExcerpt()
-          if (!files.length) {
-            if (s.required) missingSources = true
-            input.disabled = true
-            row.appendChild(
-              make(
-                'p',
-                'proc-start-note',
-                'No compatible files were exported. Add a Markdown brief under sources/ and export again with files included.',
-              ),
-            )
-          }
-        }
-        if (s.output) {
-          var destination = make('p', 'proc-start-note')
-          destination.setAttribute('aria-live', 'polite')
-          var showDestination = function () {
-            var path = startValue(input, s)
-            destination.textContent = path
-              ? 'Destination once the procedure runs: ' + path
-              : 'Enter a name to see the destination.'
-          }
-          input.addEventListener('input', showDestination)
-          showDestination()
-          row.appendChild(destination)
-        }
-        form.appendChild(row)
-      })
-      if (!slots.length)
-        form.appendChild(make('div', 'proc-start-note', 'This procedure needs no values to start.'))
-      if (blocked.length) {
-        form.appendChild(
-          make(
-            'div',
-            'proc-start-note',
-            'Only the domain owner can start this procedure: it needs ' +
-              blocked
-                .map(function (s) {
-                  return s.name
-                })
-                .join(', ') +
-              ', which this form cannot provide.',
-          ),
-        )
-      }
-      var err = make('div', 'proc-action-error')
-      var submit = button('proc-start-submit', 'Request the run', null, {
-        'data-proc-start-submit': '',
-      })
-      submit.setAttribute('type', 'submit')
-      if (blocked.length || missingSources) submit.disabled = true
-      form.addEventListener('submit', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault()
-        err.textContent = ''
-        if (blocked.length || missingSources) return
-        var params = Object.create(null)
-        var missing = []
-        var conflicts = []
-        Object.keys(fields).forEach(function (name) {
-          var field = fields[name]
-          var v = startValue(field.input, field.slot)
-          if (
-            field.slot.type === 'select' &&
-            v !== undefined &&
-            Array.isArray(field.options) &&
-            field.options.indexOf(v) === -1
-          )
-            v = undefined
-          // The export cannot see files created since, so this only catches what it knows;
-          // the procedure itself must still check before it writes.
-          if (field.slot.output && v && pathExistsInExport(v)) conflicts.push(v)
-          if (v !== undefined) params[name] = v
-          else if (field.slot.required) missing.push(field.slot.label || name)
-        })
-        if (conflicts.length) {
-          err.textContent = 'Choose a different name: ' + conflicts.join(', ') + ' already exists.'
-          return
-        }
-        if (missing.length) {
-          err.textContent = 'Fill in ' + missing.join(', ') + ' to request the run.'
-          return
-        }
-        try {
-          // The draft names the procedure the way `procedure_start` resolves it: a
-          // domain-relative document path. The bare file stem (the deliverable's own name) is
-          // neither a procedure id nor a path, so the agent reads it as PROCEDURE_NOT_FOUND.
-          var startCaller = callerForRun(document, model, active.file)
-          store.propose({
-            kind: 'run_start',
-            procedure: active.file,
-            params: { ...params },
-            ...(startCaller ? { caller: startCaller } : {}),
-          })
-        } catch (e) {
-          err.textContent =
-            'The console refused this request: ' + String(e && e.message ? e.message : e)
-          return
-        }
-        closeStartForm()
-        savedNote = null
-        render()
-      })
-      form.appendChild(err)
-      var actions = make('div', 'proc-start-actions')
-      actions.appendChild(submit)
-      actions.appendChild(button('proc-start-cancel', 'Cancel', closeStartForm))
-      form.appendChild(actions)
-      hostEl.appendChild(form)
-    }
-
-    /** Close the start dialog, if one is open, and hand the focus back to "Start a run". */
-    function closeStartForm() {
-      if (!startDialog) return
-      var dialog = startDialog
-      startDialog = null
-      try {
-        if (typeof dialog.close === 'function' && dialog.hasAttribute('open')) dialog.close()
-      } catch (e) {
-        // jsdom-style environments: the attribute below is the whole state.
-      }
-      dialog.removeAttribute('open')
-      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
-      var again = root.querySelector('[data-proc-start-run]')
-      if (again && typeof again.focus === 'function') again.focus()
-    }
-
-    /** Request a new run in a modal <dialog> that holds the typed start form. */
-    function openStartForm() {
-      if (startBlockedReason()) return
-      closeStartForm()
-      var dialog = make('dialog', 'nn-edit-modal proc-start-dialog')
-      dialog.setAttribute('data-proc-start-dialog', '')
-      dialog.setAttribute('role', 'dialog')
-      dialog.setAttribute('aria-modal', 'true')
-      var head = make('div', 'nn-edit-modal-head')
-      var title = make('h2', 'proc-start-title', 'Request a new run of ' + (active.title || active.file))
-      head.appendChild(title)
-      head.appendChild(
-        button('nn-edit-modal-close', '×', closeStartForm, { 'aria-label': 'Close dialog' }),
-      )
-      dialog.setAttribute('aria-label', title.textContent)
-      dialog.appendChild(head)
-      var bodyEl = make('div', 'nn-edit-modal-body proc-start-dialog-body')
-      renderStartForm(bodyEl)
-      dialog.appendChild(bodyEl)
-      dialog.addEventListener('keydown', function (ev) {
-        if (ev.key !== 'Escape') return
-        ev.preventDefault()
-        closeStartForm()
-      })
-      dialog.addEventListener('click', function (ev) {
-        if (ev.target === dialog) closeStartForm()
-      })
-      // A native close (the browser's own Escape) still clears the state.
-      dialog.addEventListener('close', function () {
-        if (startDialog === dialog) closeStartForm()
-      })
-      startDialog = dialog
-      root.appendChild(dialog)
-      try {
-        if (typeof dialog.showModal === 'function') dialog.showModal()
-        else dialog.setAttribute('open', 'open')
-      } catch (e) {
-        dialog.setAttribute('open', 'open')
-      }
-      var first = bodyEl.querySelector('input, select, textarea, button')
-      if (first && typeof first.focus === 'function') first.focus()
-    }
-
-    /**
-     * The loop back-edges of the graph: an edge into a step still open on the depth-first
-     * walk from the start (a revise step returning to its review). The layout skips them, so
-     * a loop never pushes its decision below the steps it branches to.
-     */
-    function backEdgesOf(graph) {
-      var steps = graph.steps
-      var back = {}
-      var state = {}
-      function visit(s) {
-        state[s] = 'open'
-        ;(steps[s].next || []).forEach(function (t) {
-          if (!steps[t]) return
-          if (state[t] === 'open') back[s + '>' + t] = true
-          else if (state[t] === undefined) visit(t)
-        })
-        state[s] = 'done'
-      }
-      if (graph.start && steps[graph.start]) visit(graph.start)
-      return back
-    }
-
-    // ---- Graph layout: a step's layer is its longest distance from the start, loops aside ----
-    function layersOf(graph) {
-      var steps = graph.steps
-      var order = Object.keys(steps)
-      var back = backEdgesOf(graph)
-      var layer = {}
-      var queue = graph.start ? [graph.start] : []
-      if (graph.start) layer[graph.start] = 0
-      var guard = order.length * order.length + 1
-      while (queue.length && guard-- > 0) {
-        var s = queue.shift()
-        steps[s].next.forEach(function (t) {
-          if (back[s + '>' + t]) return
-          if (layer[t] === undefined || layer[t] < layer[s] + 1) {
-            // A cycle never settles; its depth is capped at the step count.
-            if (layer[s] + 1 >= order.length) return
-            layer[t] = layer[s] + 1
-            queue.push(t)
-          }
-        })
-      }
-      var max = -1
-      order.forEach(function (s) {
-        if (layer[s] !== undefined && layer[s] > max) max = layer[s]
-      })
-      order.forEach(function (s) {
-        if (layer[s] === undefined) layer[s] = ++max
-      })
-      var rows = []
-      order.forEach(function (s) {
-        ;(rows[layer[s]] = rows[layer[s]] || []).push(s)
-      })
-      var banded = rows.filter(Boolean)
-      /**
-       * Lanes: a step keeps the lane of the first step that leads to it, so one branch runs
-       * down a straight rail instead of drifting toward the middle on every layer. A
-       * convergence takes the rail of its lowest predecessor -- the run arrives by one of
-       * them, never both, so the two rails meeting is the whole story.
-       */
-      var lane = {}
-      var lanes = 0
-      banded.forEach(function (row) {
-        var used = {}
-        row.forEach(function (slug) {
-          var from = order.filter(function (s) {
-            return lane[s] !== undefined && (steps[s].next || []).indexOf(slug) !== -1
-          })
-          var pick
-          from.forEach(function (s) {
-            if (pick === undefined || lane[s] < pick) pick = lane[s]
-          })
-          if (pick === undefined || used[pick]) {
-            pick = 0
-            while (used[pick]) pick++
-          }
-          lane[slug] = pick
-          used[pick] = true
-          if (pick + 1 > lanes) lanes = pick + 1
-        })
-      })
-      return { layer: layer, rows: banded, lane: lane, lanes: lanes }
-    }
-
-    function stepStatusIn(state, slug) {
-      if (!activeRun || !state) return 'definition'
-      var st = state.steps[slug]
-      return st ? st.status : 'pending'
-    }
-
-    function stepStatus(slug) {
-      return stepStatusIn(viewState(), slug)
-    }
-
-    /** True when the projection moved this step away from what the run recorded. */
-    function isProjected(slug) {
-      var projected = activeRun ? projectedStateOf(active, activeRun) : null
-      if (!projected || !activeRun.state) return false
-      if (stepStatusIn(projected, slug) !== stepStatusIn(activeRun.state, slug)) return true
-      return slug === projected.currentStep && slug !== activeRun.state.currentStep
-    }
-
-    /** The outcome token on the edge `from -> to`, or '' when it has none. */
-    function outcomeTokenOf(from, to) {
-      return outcomeTokenOn(stepsOf(active), from, to)
-    }
-
-    /**
-     * Picks a step for the card. The active step is followed (no pin), so the card moves on
-     * when the Runner does; any other step is a manual inspection that stays put.
-     */
-    function selectStep(slug) {
-      var state = viewState()
-      selectedStep =
-        state && !TERMINAL_RUN[state.status] && state.currentStep === slug ? null : slug
-      render()
-    }
-
-    /** What the edge `slug -> t` looks like in the flow node list (`buildNativeGraph`). */
-    function edgeFacts(state, current, slug, t) {
-      var graph = active.graph
-      var tStatus = stepStatus(t)
-      var stepState = state && state.steps && state.steps[slug]
-      var isTaken =
-        (stepState && stepState.next === t) ||
-        (isProjected(slug) &&
-          stepStatus(slug) === 'done' &&
-          ((stepState && stepState.next === t) || t === current))
-      var token = ''
-      if (graph.steps[slug].next.length > 1) {
-        // The token alone: every branch target has its own column, so two never share a spot.
-        token = outcomeTokenOf(slug, t) || artifactLabelOn(graph.steps, slug, t)
-      }
-      return {
-        status: tStatus,
-        taken: !!isTaken,
-        off: tStatus === 'off_path',
-        projected: isProjected(t) || (isProjected(slug) && !!isTaken),
-        token: token,
-      }
-    }
-
-    /** The sentence a screen reader gets for the whole graph (the chart itself is hidden). */
-    function graphSummary(state, current) {
-      var graph = active.graph
-      var slugs = Object.keys(graph.steps)
-      var branches = slugs.filter(function (s) {
-        return graph.steps[s].next.length > 1
-      }).length
-      var text =
-        'Procedure flow graph: ' +
-        slugs.length +
-        ' steps' +
-        (branches ? ', ' + branches + (branches === 1 ? ' branch point' : ' branch points') : '') +
-        '.'
-      if (state && current && graph.steps[current]) {
-        text += ' Current step: ' + stepName(current) + ' (' + stepStatus(current) + ').'
-      } else if (!activeRun) {
-        text += ' The definition, no run selected.'
-      }
-      return (
-        text +
-        ' Use the arrow keys to move between connected steps and Enter or Space to open the' +
-        ' focused step. The same steps are listed below as a list.'
-      )
-    }
-
-    /** One step said in words: the live-region text for the focused node. */
-    function announceStep(slug) {
-      var step = active.graph.steps[slug]
-      var status = stepStatus(slug)
-      var out = step.next.filter(function (t) {
-        return !!active.graph.steps[t]
-      })
-      return (
-        stepName(slug) +
-        ', ' +
-        (step.stepType || 'task') +
-        ' step' +
-        (step.executor ? ', ' + step.executor : '') +
-        (status !== 'definition' ? ', ' + status : '') +
-        (out.length ? '. Leads to ' + out.map(stepName).join(', ') : '. Last step') +
-        '.'
-      )
-    }
-
-    // ---- Flow graph ----
-    // One renderer: the step list the DOM draws (`.dag-node`, data-step, data-status,
-    // data-layer, current/selected, role=button, arrow keys, Enter/Space). It used to share
-    // this job with a chart drawn through the shared chart API, which after the ECharts
-    // removal left behind a second, unmaintained layout path: `renderChart` only accepts a
-    // Chart.js config now, so the old ECharts option it was handed threw, and the throw
-    // escaped the whole view mount. The graph node is also a real element here, which is
-    // what lets the same vertical rhythm apply to it and to the timeline row (S7).
-    var graphFocusSlug = null
-    var refocusGraph = false
-
-    /** Nodes get as wide as the host allows, up to the native 200, down to a readable 84. */
-    function flowGeometry(lay, widthPx, steps) {
-      var widest = lay.rows.reduce(function (n, r) {
-        return Math.max(n, r.length)
-      }, 1)
-      // A branch keeps its rail for the whole flow, so the rails -- not the longest layer --
-      // are what the boxes have to fit across.
-      var slots = Math.max(widest, lay.lanes || 1)
-      var nodeW = Math.max(84, Math.min(200, Math.floor(widthPx / slots) - 10))
-      var compact = nodeW < 140
-      // The box has to hold the whole step name. Instead of cutting the name by a made-up
-      // characters-per-line ratio, wrap it and let the tallest name set the height of every
-      // box: rows stay aligned and no name is ever truncated on a short procedure.
-      var titleSize = compact ? 11 : 13
-      var inner = nodeW - 16
-      var perLine = Math.max(8, Math.floor(inner / (titleSize * 0.54)))
-      var lines = 1
-      Object.keys(steps || {}).forEach(function (slug) {
-        var name = String((steps[slug] && steps[slug].name) || slug)
-        var need = Math.ceil(name.length / perLine)
-        if (need > lines) lines = need
-      })
-      lines = Math.max(1, Math.min(4, lines))
-      var subLineH = 15
-      var titleLineH = 18
-      var nodeH = 9 + lines * titleLineH + subLineH + 9
-      var rowH = nodeH + 30
-      var pos = {}
-      lay.rows.forEach(function (row, r) {
-        row.forEach(function (slug) {
-          var lane = lay.lane && lay.lane[slug] !== undefined ? lay.lane[slug] : 0
-          pos[slug] = { x: 0.5 + (lane - (slots - 1) / 2) / slots, y: r }
-        })
-      })
-      return {
-        nodeW: nodeW,
-        nodeH: nodeH,
-        lines: lines,
-        compact: compact,
-        pos: pos,
-        rows: lay.rows.length,
-        rowH: rowH,
-        height: lay.rows.length * rowH,
-      }
-    }
-
-    function reducedMotion() {
-      return !!(host.matchMedia && host.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    }
-
-    /** The current step pulses, whatever its status, unless motion is reduced. */
-    function pulseOf(current) {
-      return reducedMotion() || !current ? 'off' : 'on'
-    }
-
-    /**
-     * The flow graph: the walk as a list of buttons, so a step reads whole and every node is a
-     * real element the DOM and the CSS can address. It keeps the node contract the svg had --
-     * `.dag-node`, data-step, data-status, data-layer, current/selected, role=button,
-     * Enter/Space -- so nothing downstream can tell them apart, and the step name is never cut.
-     *
-     * The arrow keys move a focus ring over the graph without selecting anything, and Ctrl+Enter
-     * or Space opens the step under it: walking the flow must not be a navigation. The focused
-     * node is published as `data-focused` on the group, which is what the keyboard tests read.
-     */
-    function buildNativeGraph(lay, current) {
-      var graph = active.graph
-      var state = viewState()
-      var box = document.createElement('div')
-      box.setAttribute('class', 'dag-canvas dag-list')
-      box.setAttribute('data-proc-graph', '')
-      box.setAttribute('data-pulse', pulseOf(current))
-      box.setAttribute('role', 'group')
-      box.setAttribute('tabindex', '0')
-      box.setAttribute('aria-label', graphSummary(state, current))
-      var live = document.createElement('div')
-      live.setAttribute('class', 'dag-live')
-      live.setAttribute('aria-live', 'polite')
-      live.setAttribute('aria-atomic', 'true')
-      var firstStep = current || graph.start || Object.keys(graph.steps)[0]
-      var setFocus = function (slug) {
-        if (!slug || !graph.steps[slug]) return
-        graphFocusSlug = slug
-        box.setAttribute('data-focused', slug)
-        nodes[slug].setAttribute('tabindex', '0')
-        live.textContent = announceStep(slug)
-      }
-      var nodes = {}
-      lay.rows.forEach(function (row, layer) {
-        var rowEl = document.createElement('div')
-        rowEl.setAttribute('class', 'dag-layer')
-        row.forEach(function (slug) {
-          var step = graph.steps[slug]
-          var status = stepStatus(slug)
-          var node = document.createElement('button')
-          node.setAttribute('type', 'button')
-          node.setAttribute(
-            'class',
-            'dag-node ' +
-              status +
-              (step.stepType === 'decision' ? ' decision' : '') +
-              (slug === current ? ' current' : '') +
-              (isProjected(slug) ? ' projected' : '') +
-              (slug === selectedStep ? ' selected' : ''),
-          )
-          node.setAttribute('data-step', slug)
-          node.setAttribute('data-status', status)
-          node.setAttribute('data-layer', String(layer))
-          node.setAttribute('aria-label', announceStep(slug))
-          nodes[slug] = node
-          node.addEventListener('click', function () {
-            selectStep(slug)
-          })
-          // jsdom does not turn Enter on a button into a click, so the key is handled here
-          // exactly as it was for the svg.
-          node.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
-              if (ev.preventDefault) ev.preventDefault()
-              selectStep(slug)
-            }
-          })
-          var dot = document.createElement('span')
-          dot.setAttribute('class', 'node-dot')
-          node.appendChild(dot)
-          var text = document.createElement('span')
-          text.setAttribute('class', 'node-text')
-          var sub = document.createElement('span')
-          sub.setAttribute('class', 'node-sub')
-          sub.textContent =
-            (step.stepType || 'task').toUpperCase() +
-            (step.executor ? ' · ' + step.executor : '') +
-            (status !== 'definition' ? ' · ' + status : '')
-          var title = document.createElement('span')
-          title.setAttribute('class', 'node-title')
-          title.textContent = step.name || slug
-          text.appendChild(sub)
-          text.appendChild(title)
-          node.appendChild(text)
-          var stepMark = buildStatusMark(document, status)
-          if (stepMark) {
-            node.appendChild(stepMark)
-            node.className += ' has-status-mark'
-          }
-          rowEl.appendChild(node)
-        })
-        box.appendChild(rowEl)
-      })
-      box.appendChild(live)
-      box.addEventListener('focus', function () {
-        setFocus(graphFocusSlug && graph.steps[graphFocusSlug] ? graphFocusSlug : firstStep)
-      })
-      box.addEventListener('keydown', function (ev) {
-        var k = ev.key
-        var slug = graphFocusSlug || firstStep
-        var target = null
-        if (k === 'ArrowDown') {
-          target = (graph.steps[slug].next || []).filter(function (t) {
-            return !!graph.steps[t]
-          })[0]
-        } else if (k === 'ArrowUp') {
-          target = Object.keys(graph.steps).filter(function (s) {
-            return (graph.steps[s].next || []).indexOf(slug) !== -1
-          })[0]
-        } else if (k === 'ArrowRight' || k === 'ArrowLeft') {
-          var row =
-            lay.rows.filter(function (r) {
-              return r.indexOf(slug) !== -1
-            })[0] || []
-          target = row[row.indexOf(slug) + (k === 'ArrowRight' ? 1 : -1)]
-        } else {
-          return
-        }
-        if (ev.preventDefault) ev.preventDefault()
-        setFocus(target)
-      })
-      if (refocusGraph) {
-        refocusGraph = false
-        var back = graphFocusSlug && nodes[graphFocusSlug] ? nodes[graphFocusSlug] : null
-        if (back && back.focus) back.focus()
-      }
-      return box
-    }
-
-    /**
-     * The graph's own key. Four marks carry the whole drawing: the rail the run walked, the
-     * rail it did not take, a step two branches reach, and the run's cursor.
-     */
-    function flowLegend() {
-      var box = make('div', 'dag-legend')
-      ;[
-        ['taken', 'walked'],
-        ['off', 'not taken'],
-        ['join', '2 in · takes 1'],
-        ['ref', 'HEAD · def_rev'],
-      ].forEach(function (pair) {
-        var item = make('span', 'dag-legend-item')
-        item.appendChild(make('span', 'dag-legend-swatch ' + pair[0]))
-        item.appendChild(make('span', 'dag-legend-label', pair[1]))
-        box.appendChild(item)
-      })
-      return box
-    }
-
-    function renderGraph(hostEl) {
-      var graph = active.graph
-      var state = viewState()
-      var lay = layersOf(graph)
-      var current = state ? state.currentStep : null
-      var col = make('div', 'exec-dag-col flowcard card')
-      var head = make('div', 'col-head exec-col-header')
-      head.innerHTML = '<span>' + vIcon('workflow', 14) + ' Flow</span>'
-      head.appendChild(
-        make('span', 'count-badge count', Object.keys(graph.steps).length + ' steps'),
-      )
-      // The definition revision the run is pinned to, as a tag: a run that moved past it says
-      // so here, in the same place Git shows a ref, instead of in a paragraph further down.
-      var defRev = graph.defRev
-      if (defRev) {
-        var drift = state && state.drift
-        head.appendChild(
-          make(
-            'span',
-            'proc-flow-refs' + (drift ? ' drifted' : ''),
-            'def_rev ' + defRev + (drift ? ' \u2192 ' + drift.current : ''),
-          ),
-        )
-      }
-      col.appendChild(head)
-      var view = make('div', 'exec-dag-view graphbox')
-      col.appendChild(view)
-      var hint = make(
-        'div',
-        'rail-hint hint',
-        !activeRun
-          ? 'The shape of the procedure. It stays visible on every tab.'
-          : 'The selected node is the one that opens below. It stays visible on every tab.',
-      )
-      col.appendChild(hint)
-      hostEl.appendChild(col)
-      view.appendChild(buildNativeGraph(lay, current))
-      col.insertBefore(flowLegend(), hint)
-    }
-
-    // ---- Step card ----
-    function guardText(guard) {
-      if (!guard || guard.kind === 'none') return 'always'
-      if (guard.kind === 'outcome') return 'outcome == ' + guard.token
-      if (guard.kind === 'artifact')
-        return guard.artifact + ' validated (' + (guard.holds ? 'holds' : 'not yet') + ')'
-      return guard.text
-    }
-
-    function embedOf(slug) {
-      return activeRun && activeRun.embeds && activeRun.embeds[slug] ? activeRun.embeds[slug] : null
-    }
-
-    /**
-     * One artifact as a chip: its name, the state the fold gave it, the step that produced it,
-     * and a way to read it. The file travels inside the console when it fit; otherwise it is
-     * on the domain owner's machine and the chip says so.
-     */
-    function artifactChip(slug) {
-      var def = active.graph.artifacts[slug] || {}
-      var state = viewState()
-      var st = state ? state.artifacts[slug] : null
-      var chip = make('div', 'proc-artifact')
-      chip.setAttribute('data-proc-artifact', slug)
-      if (st) chip.setAttribute('data-status', st.status)
-      var top = make('div', 'proc-artifact-top')
-      top.appendChild(make('span', 'proc-artifact-name', def.name || slug))
-      var artifactMark = st ? buildStatusMark(document, st.status) : null
-      if (artifactMark) top.appendChild(artifactMark)
-      if (st) {
-        var stateEl = make(
-          'span',
-          'proc-artifact-state',
-          st.status + (st.rev ? ' · rev ' + shortHash(st.rev) : ''),
-        )
-        if (st.rev) stateEl.setAttribute('title', 'rev ' + st.rev)
-        top.appendChild(stateEl)
-      }
-      chip.appendChild(top)
-
-      var links = make('div', 'proc-artifact-links')
-      var producer = (def.producers || [])[0] || (st && st.step) || null
-      if (producer && stepsOf(active)[producer]) {
-        links.appendChild(
-          button('proc-artifact-producer', 'produced by ' + stepName(producer), function () {
-            selectedStep = producer
-            render()
-          }),
-        )
-      }
-      var path = filePathOf(slug, def)
-      var embed = embedOf(slug)
-      // An artifact the run has not produced yet has no file to open: offering one invites a
-      // click that can only fail. The name and the state already say it is still expected.
-      var exists = st && st.status !== 'expected' && st.status !== 'not_required'
-      if (path && exists) {
-        var hasContent = embed && (embed.text !== undefined || embed.data !== undefined)
-        var open = button('proc-artifact-open', 'Open ' + path, function () {
-          if (hasContent) showArtifact(def, path, embed)
-          else openArtifactFile(path, open)
-        })
-        open.setAttribute(
-          'title',
-          hasContent ? 'Open ' + path : 'Open ' + path + ' from the domain folder',
-        )
-        links.appendChild(open)
-        if (embed && embed.omitted)
-          links.appendChild(
-            make('span', 'proc-artifact-remote', "Available on the domain owner's machine"),
-          )
-      } else if (path) {
-        links.appendChild(make('span', 'proc-artifact-pending', 'not produced yet'))
-      }
-      if (links.children.length) chip.appendChild(links)
-      return chip
-    }
-
-    /** The file an artifact names, when its `verify` points at one. */
-    function verifyPathOf(def) {
-      if (!def || typeof def.verify !== 'string') return ''
-      var m = /^file:\s*(.+)$/.exec(def.verify.trim())
-      return m ? m[1].trim() : ''
-    }
-
-    /** The artifact's file for this run: the path the run recorded, else its resolved verify. */
-    function filePathOf(slug, def) {
-      var embed = embedOf(slug)
-      if (embed && embed.path) return embed.path
-      var row =
-        activeRun && activeRun.model && activeRun.model.artifacts
-          ? activeRun.model.artifacts[slug]
-          : null
-      if (row && typeof row.value === 'string' && row.value && (!row.kind || row.kind === 'file'))
-        return row.value
-      var path = verifyPathOf(def)
-      return path ? fillSlots(path, values()) : ''
-    }
-
-    /**
-     * Opens the artifact's file from the domain folder. The console is static HTML, so it
-     * cannot read a local path on its own: it opens the domain folder once through the same
-     * picker the changeset writer uses, then reads and shows that one file. This is the domain
-     * owner's path; a recipient reads the copy embedded at export time.
-     */
-    function openArtifactFile(path, btn) {
-      // The page this view is mounted in owns the picker, not whatever global the module was
-      // first loaded under: a view can be mounted into a different document.
-      var fsa = host.nnFsa
-      var rt = host.nnConsole
-      var writer = null
-      if (fsa && typeof fsa.createWriter === 'function') {
-        writer = fsa.createWriter({ win: host })
-      } else if (rt && typeof rt.fsaWriter === 'function') {
-        writer = rt.fsaWriter()
-      }
-      if (!writer || typeof writer.connect !== 'function') {
-        btn.textContent = 'Open ' + path + ' — folder access is not available in this browser'
-        btn.disabled = true
-        return
-      }
-      btn.disabled = true
-      btn.textContent = 'Opening ' + path + '…'
-      writer
-        .connect(meta.domainId)
-        .then(function (res) {
-          if (!res || !res.ok) {
-            btn.textContent = 'Open ' + path + ' — ' + ((res && res.reason) || 'failed')
-            btn.disabled = false
-            return
-          }
-          return readDomainFile(res.handle, path).then(function (text) {
-            // The chip already knows which artifact this is; deriving it from the file name
-            // would guess (a file `draft.md` can back an artifact named `draft-doc`).
-            showArtifact(defOfArtifact(btn) || null, path, { kind: 'text', text: text })
-            btn.textContent = 'Open ' + path
-            btn.disabled = false
-          })
-        })
-        .catch(function () {
-          btn.textContent = 'Open ' + path + ' — could not read it'
-          btn.disabled = false
-        })
-    }
-
-    /** The artifact definition the chip that owns this button was built for. */
-    function defOfArtifact(btn) {
-      var chip = btn.parentNode
-      while (chip && chip.getAttribute && !chip.getAttribute('data-proc-artifact'))
-        chip = chip.parentNode
-      var slug = chip && chip.getAttribute && chip.getAttribute('data-proc-artifact')
-      return slug && active.graph.artifacts ? active.graph.artifacts[slug] : null
-    }
-
-    /** Reads one file under the connected domain folder, by its `/`-separated path. */
-    function readDomainFile(handle, path) {
-      var parts = String(path)
-        .split('/')
-        .filter(function (p) {
-          return p && p !== '.'
-        })
-      var name = parts.pop()
-      // The chain must thread the resolved directory through, not close over a mutated var:
-      // a `var` in a `.then` callback reads its final value, so every hop would look at the
-      // last path segment.
-      var dir = parts.reduce(function (p, segment) {
-        return p.then(function (d) {
-          return d.getDirectoryHandle(segment)
-        })
-      }, Promise.resolve(handle))
-      return dir
-        .then(function (d) {
-          return d.getFileHandle(name)
-        })
-        .then(function (f) {
-          return f.getFile()
-        })
-        .then(function (file) {
-          return file.text()
-        })
-    }
-
-    /** A blob URL for embedded media: the console's CSP allows `blob:` media, not `data:`. */
-    function blobUrlOf(embed) {
-      try {
-        var bin = host.atob(embed.data)
-        var bytes = new Uint8Array(bin.length)
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-        var blob = new host.Blob([bytes], { type: embed.mime || 'application/octet-stream' })
-        return host.URL.createObjectURL(blob)
-      } catch {
-        return ''
-      }
-    }
-
-    /** The embedded content itself: text, Markdown, an image or a player. */
-    function embedBody(embed, path) {
-      if (embed.text !== undefined) {
-        if (/\.md$/i.test(path)) {
-          var md = make('div', 'proc-artifact-view-body proc-embed-markdown')
-          appendMarkdown(md, embed.text, true)
-          return md
-        }
-        return make(
-          'pre',
-          'proc-artifact-view-body',
-          embed.text === '' ? '(empty file)' : embed.text,
-        )
-      }
-      if (embed.data !== undefined && embed.kind === 'image') {
-        var img = make('img', 'proc-embed-image')
-        img.setAttribute('alt', path)
-        img.setAttribute('src', 'data:' + embed.mime + ';base64,' + embed.data)
-        return img
-      }
-      if (embed.data !== undefined && (embed.kind === 'audio' || embed.kind === 'video')) {
-        var player = make(embed.kind, 'proc-embed-media')
-        player.setAttribute('controls', '')
-        var url = blobUrlOf(embed)
-        if (url) player.setAttribute('src', url)
-        return player
-      }
-      return make(
-        'div',
-        'proc-artifact-remote',
-        embed.omitted === 'too-large' || embed.omitted === 'budget'
-          ? "Too large to travel in this console: available on the domain owner's machine."
-          : "Available on the domain owner's machine.",
-      )
-    }
-
-    /** Shows the file's content in a modal dialog: it reads, it never writes. */
-    function showArtifact(def, path, embed) {
-      var panel = container.querySelector('.proc-artifact-view')
-      if (!panel) {
-        panel = make('dialog', 'proc-artifact-view')
-        root.appendChild(panel)
-      }
-      panel.innerHTML = ''
-      var head = make('div', 'proc-artifact-view-head')
-      head.appendChild(make('span', 'proc-artifact-view-title', (def && def.name) || path))
-      head.appendChild(
-        button('proc-artifact-view-close', 'Close', function () {
-          if (typeof panel.close === 'function' && panel.open) panel.close()
-          panel.remove()
-        }),
-      )
-      panel.appendChild(head)
-      panel.appendChild(make('div', 'proc-artifact-view-path', path))
-      panel.appendChild(embedBody(embed || { kind: 'text', text: '' }, path))
-      if (typeof panel.showModal === 'function' && !panel.open) panel.showModal()
-      if (panel.scrollIntoView) {
-        try {
-          panel.scrollIntoView({ block: 'nearest' })
-        } catch {
-          /* jsdom */
-        }
-      }
-    }
-
-    /**
-     * A labeled row of artifact chips. A step with no artifacts prints nothing, so the card
-     * never shows an empty "Inputs:" line that reads like a missing value.
-     */
-    function renderArtifactRow(hostEl, label, slugs) {
-      if (!Array.isArray(slugs) || !slugs.length) return
-      var row = make('div', 'proc-artifact-row')
-      row.setAttribute('data-proc-artifact-row', label.toLowerCase())
-      row.appendChild(make('div', 'proc-artifact-row-label', label))
-      var list = make('div', 'proc-artifact-list')
-      slugs.forEach(function (slug) {
-        list.appendChild(artifactChip(slug))
-      })
-      row.appendChild(list)
-      hostEl.appendChild(row)
-    }
-
-    /** What the person reviews, shown in the card: the step's inputs that travel inline. */
-    function renderReviewMaterial(card, step) {
-      var slugs = Array.isArray(step.inputs) ? step.inputs : []
-      slugs.forEach(function (slug) {
-        var embed = embedOf(slug)
-        if (!embed) return
-        var def = active.graph.artifacts[slug] || {}
-        var box = make('details', 'proc-embed')
-        box.setAttribute('data-proc-embed', slug)
-        if (embed.text !== undefined || embed.data !== undefined) box.setAttribute('open', '')
-        box.appendChild(
-          make('summary', 'proc-embed-title', (def.name || slug) + ' · ' + embed.path),
-        )
-        box.appendChild(embedBody(embed, embed.path))
-        card.appendChild(box)
-      })
-    }
-
-    /** Command and similar technical facts: collapsed, for whoever needs them. */
-    function detailsBox(cls) {
-      var d = make('details', 'proc-details' + (cls ? ' ' + cls : ''))
-      d.appendChild(make('summary', 'proc-details-summary', 'Details'))
-      return d
-    }
-
-    function renderStepCard(hostEl) {
-      var graph = active.graph
-      var state = viewState()
-      if (activeRun && !selectedStep && state && TERMINAL_RUN[state.status]) {
-        renderRunSummary(hostEl, state)
-        return
-      }
-      var slug =
-        selectedStep || (state && state.currentStep) || graph.start || Object.keys(graph.steps)[0]
-      if (!slug || !graph.steps[slug]) {
-        hostEl.appendChild(make('div', 'empty-state', 'No steps in this procedure.'))
-        return
-      }
-      var step = graph.steps[slug]
-      var status = stepStatus(slug)
-      var badge = make(
-        'span',
-        'step-state-badge state-' + status,
-        status === 'definition' ? 'Definition' : status,
-      )
-      var card = stepSheetCard(slug, badge)
-      var viaSheet = !!card
-      if (!card) card = stepPlainCard(slug, step, badge)
-      card.setAttribute('data-step', slug)
-      renderStepRun(card, slug, step, state, viaSheet)
-      hostEl.appendChild(card)
-    }
-
-    /**
-     * The open step as its Work element card, the way every surface opens an element: the
-     * bluepriNNt's Step sheet leads and the element's fields are the Generic tab. Null when
-     * the page has no sheet for Work (or no UI kit): the view then draws its plain card.
-     */
-    function stepSheetCard(slug, badge) {
-      var UI = GLOBAL.nnUI
-      var el = elementOf(slug)
-      if (!el || !UI || typeof UI.ElementCard !== 'function') return null
-      if (!runtime || typeof runtime.elementSheetMount !== 'function') return null
-      // The sheet reads the run's slot values from its own viewData entry.
-      var viewData = {}
-      viewData[STEP_SHEET_ID] = { values: values() }
-      var sheet = runtime.elementSheetMount(document, el, null, {
-        payload: { schema: schema, model: model, viewData: viewData },
-      })
-      if (!sheet) return null
-      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
-      var card = UI.ElementCard(
-        {
-          id: el.id,
-          name: el.name,
-          conceptId: el.concept,
-          description: el.description,
-          fields: Object.keys(fields).map(function (k) {
-            return { name: k, value: fields[k] }
-          }),
-          relations: el.relations || [],
-          citations: el.citations,
-        },
-        {
-          doc: document,
-          modelId: el.modelId || meta.modelId || '',
-          collapsible: false,
-          open: true,
-          head: [badge],
-          sheet: sheet,
-        },
-      )
-      card.classList.add('exec-step-card')
-      return card
-    }
-
-    /** The plain card: the same definition, on a page with no Step sheet to draw it. */
-    function stepPlainCard(slug, step, badge) {
-      var card = make('article', 'exec-step-card nn-card')
-      card.setAttribute('data-nn-component', 'element-card')
-      var el = elementOf(slug)
-      var drawn = renderStepDefinition({
-        doc: document,
-        step: step,
-        steps: stepsOf(active),
-        artifacts: active.graph.artifacts || {},
-        file: active.file,
-        matrices: matrices,
-        model: model,
-        description: el && el.description,
-        values: values(),
-        prose: prose,
-        artifactRow: renderArtifactRow,
-      })
-      drawn.head.appendChild(badge)
-      card.appendChild(drawn.node)
-      return card
-    }
-
-    /**
-     * What the run adds to the open step, below its definition and never inside a sheet tab:
-     * a tab switch never hides the answer. `liveArtifacts` adds the run's artifact chips when
-     * the definition above drew only their names (the sheet).
-     */
-    function renderStepRun(card, slug, step, state, liveArtifacts) {
-      var st = state ? state.steps[slug] : null
-      var status = stepStatus(slug)
-      var running = activeRun && state && !TERMINAL_RUN[state.status]
-      // The step the person's unsent answer led to: the export itself is still at the previous one.
-      var previewOnly =
-        running &&
-        !!activeRun.state &&
-        slug === state.currentStep &&
-        slug !== activeRun.state.currentStep
-      var run = make('div', 'exec-step-run')
-      if (
-        !previewOnly &&
-        isSystemStep(step) &&
-        running &&
-        status !== 'done' &&
-        status !== 'off_path'
-      ) {
-        var note = make('div', 'proc-system-note', SYSTEM_STEP_NOTE + (store ? SYSTEM_STEP_SEND_NOTE : ''))
-        note.setAttribute('data-proc-system-note', '')
-        run.appendChild(note)
-      }
-      if (activeRun) renderReviewMaterial(run, step)
-
-      var facts = make('div', 'exec-step-facts')
-      function fact(label, value, hostFacts) {
-        if (value === undefined || value === null || value === '') return
-        ;(hostFacts || facts).appendChild(make('div', 'exec-step-fact', label + ': ' + value))
-      }
-      if (activeRun && liveArtifacts) {
-        renderArtifactRow(facts, 'Inputs', step.inputs)
-        renderArtifactRow(facts, 'Outputs', step.outputs)
-      }
-      if (st) {
-        fact('Waiting on', st.waitingOn)
-        fact('Failure', st.failure)
-        if (st.outcome || st.next)
-          fact('Outcome', (st.outcome || '—') + (st.next ? ' → ' + stepName(st.next) : ''))
-      }
-      if (facts.children.length) run.appendChild(facts)
-
-      if (activeRun) renderDecided(run, slug)
-      if (activeRun && slug === (activeRun.state && activeRun.state.currentStep)) {
-        renderActions(run, activeRun.state)
-      } else if (previewOnly) {
-        renderPreviewHandoff(run)
-      }
-      renderRequestBox(run, slug)
-      renderCall(run, step)
-      if (st && st.attempt) {
-        var details = detailsBox()
-        fact('Attempt', String(st.attempt), details)
-        run.appendChild(details)
-      }
-      if (run.children.length) card.appendChild(run)
-    }
-
-    /**
-     * What a step reached only through the person's unsent answers shows instead of actions:
-     * nothing here can be completed until the Runner has recorded the answer before it.
-     * Sending lives solely in the header control; this view carries no second send button.
-     */
-    function renderPreviewHandoff(card) {
-      var handoff = make('div', 'proc-actions proc-preview-handoff')
-      handoff.setAttribute('data-proc-preview-handoff', '')
-      handoff.appendChild(make('strong', null, 'Next action: copy your changes'))
-      handoff.appendChild(
-        make(
-          'p',
-          null,
-          'Your human task is complete. Copy your changes and paste them into your AI agent, or give the saved console file to the people responsible for this domain before the agent or processor continues. Preview only: the Runner has not confirmed the previous answer, so there is nothing to complete on this step yet.',
-        ),
-      )
-      var lead = 'Your human task is complete.'
-      var reviewLink = make('a', 'proc-action proc-preview-send-link', 'Review changes')
-      reviewLink.href = '#send-changes'
-      reviewLink.setAttribute('data-proc-preview-send-link', '')
-      reviewLink.setAttribute('aria-haspopup', 'dialog')
-      reviewLink.addEventListener('click', function (event) {
-        if (event && typeof event.preventDefault === 'function') event.preventDefault()
-        openSendHandoff(card.ownerDocument, host, { lead: lead })
-      })
-      handoff.appendChild(reviewLink)
-      var sendButton = make('button', 'proc-action proc-preview-send-button', 'Copy changes')
-      sendButton.type = 'button'
-      sendButton.setAttribute('data-proc-preview-send-button', '')
-      sendButton.setAttribute('aria-haspopup', 'dialog')
-      sendButton.addEventListener('click', function () {
-        openSendHandoff(card.ownerDocument, host, { lead: lead })
-      })
-      handoff.appendChild(sendButton)
-      card.appendChild(handoff)
-    }
-
-    /** "Decided: approve · not sent yet", with Undo, on a step the person answered. */
-    function renderDecided(card, slug) {
-      var mine = draftRequestsOf(activeRun).filter(function (r) {
-        return r.step === slug
-      })
-      mine.forEach(function (r) {
-        var box = make('div', 'proc-decided')
-        box.setAttribute('data-proc-decided', r.action)
-        var what =
-          r.action === 'complete'
-            ? r.outcome
-              ? 'Decided: ' + r.outcome
-              : 'Marked as done'
-            : r.action === 'fail'
-              ? 'Failed: ' + (r.value || '')
-              : r.action === 'wait'
-                ? 'Waiting on: ' + (r.value || '')
-                : 'Asked to start'
-        box.appendChild(make('span', 'proc-decided-what', what))
-        box.appendChild(make('span', 'proc-decided-state', 'not sent yet'))
-        if (r.action === 'complete' && r.value)
-          box.appendChild(make('span', 'proc-decided-reason', r.value))
-        box.appendChild(
-          button(
-            'proc-undo',
-            'Undo',
-            function () {
-              removeDraft(r.draftId)
-            },
-            { 'data-proc-undo': r.draftId || '' },
-          ),
-        )
-        card.appendChild(box)
-      })
-    }
-
-    /**
-     * The request a person made on this step, and what became of it. A step with no request
-     * prints nothing. The badge is the answer the runner gave: pending means nobody consumed
-     * it, done means the action landed, stale and rejected carry the reason.
-     */
-    function renderRequestBox(card, slug) {
-      var mine = requestsOf(activeRun).filter(function (r) {
-        return r.step === slug
-      })
-      if (!mine.length) return
-      var box = make('div', 'proc-request-box')
-      box.setAttribute('data-proc-request', slug)
-      mine.forEach(function (r) {
-        var row = make('div', 'proc-request')
-        row.setAttribute('data-proc-request-status', r.status)
-        var head = make('div', 'proc-request-head')
-        head.appendChild(make('span', 'proc-request-action', r.action))
-        head.appendChild(make('span', 'proc-request-status status-' + r.status, r.status))
-        row.appendChild(head)
-        var bits = []
-        if (r.value) bits.push(r.value)
-        if (r.outcome) bits.push('outcome ' + r.outcome)
-        if (r.baseSeq !== undefined) bits.push('seq ' + r.baseSeq)
-        if (r.reason) bits.push(r.reason)
-        if (bits.length) row.appendChild(make('div', 'proc-request-detail', bits.join(' · ')))
-        box.appendChild(row)
-      })
-      card.appendChild(box)
-    }
-
-    // ---- Call steps: a step that runs another procedure ----
-    /** The exported procedure a `call` names: a document file name of the caller's folder. */
-    // A call names the called document's Procedure slug, resolved in the caller's folder.
-    function entryForCall(target, callerEntry) {
-      return procedureEntryForCall(entries, target, (callerEntry || active || {}).file)
-    }
-
-    function renderCall(card, step) {
-      if (!step.call) return
-      var box = make('div', 'exec-step-call')
-      box.setAttribute('data-proc-call', step.call)
-      box.appendChild(make('span', 'exec-step-call-label', 'Calls: '))
-      var slot = /^\{([^{}]+)\}$/.exec(step.call)
-      var target = slot ? null : entryForCall(step.call)
-      if (target) {
-        box.appendChild(
-          button(
-            'exec-step-call-link',
-            target.title || target.file,
-            function () {
-              rememberFollowedCall(target.file, activeRun && activeRun.id, step.slug)
-              selectEntry(target)
-              render()
-            },
-            { 'data-proc-call-target': target.file },
-          ),
-        )
-      } else {
-        box.appendChild(make('span', 'exec-step-call-target', slot ? slot[1] : step.call))
-      }
-      card.appendChild(box)
-    }
-
-    // ---- Closed run: what came out of it ----
-    function runDates(run) {
-      var stamps = []
-      var steps = (run.model && run.model.steps) || {}
-      Object.keys(steps).forEach(function (s) {
-        if (steps[s] && steps[s].claimedAt) stamps.push(String(steps[s].claimedAt))
-      })
-      stamps.sort()
-      return stamps.length ? { first: stamps[0], last: stamps[stamps.length - 1] } : null
-    }
-
-    function dateText(iso) {
-      var d = new Date(iso)
-      if (isNaN(d.getTime())) return String(iso)
-      return d
-        .toISOString()
-        .replace('T', ' ')
-        .replace(/:\d\d\.\d+Z$|:\d\dZ$/, ' UTC')
-    }
-
-    function renderRunSummary(hostEl, state) {
-      var card = make('article', 'exec-step-card nn-card proc-run-summary')
-      card.setAttribute('data-proc-run-summary', state.status)
-      var head = make('div', 'exec-step-head')
-      head.appendChild(
-        make('span', 'step-state-badge state-' + state.status, labelOfToken(state.status)),
-      )
-      card.appendChild(head)
-      card.appendChild(make('h2', 'exec-step-title', 'Run ' + activeRun.id + ' · ' + state.status))
-      var facts = make('div', 'exec-step-facts')
-      var decisions = state.path
-        .map(function (slug) {
-          var row = state.steps[slug]
-          return row && row.outcome ? stepName(slug) + ': ' + row.outcome : ''
-        })
-        .filter(Boolean)
-      if (decisions.length)
-        facts.appendChild(
-          make(
-            'div',
-            'exec-step-fact proc-summary-decisions',
-            'Decisions: ' + decisions.join(' · '),
-          ),
-        )
-      facts.appendChild(
-        make('div', 'exec-step-fact', 'Path: ' + state.path.map(stepName).join(' → ')),
-      )
-      var params = slotValuesOf(activeRun)
-      var keys = Object.keys(params).filter(function (k) {
-        return k !== 'run'
-      })
-      if (keys.length)
-        facts.appendChild(
-          make(
-            'div',
-            'exec-step-fact',
-            'Values: ' +
-              keys
-                .map(function (k) {
-                  return k + ' = ' + params[k]
-                })
-                .join(', '),
-          ),
-        )
-      var dates = runDates(activeRun)
-      if (dates) {
-        facts.appendChild(make('div', 'exec-step-fact', 'Started: ' + dateText(dates.first)))
-        facts.appendChild(make('div', 'exec-step-fact', 'Last step: ' + dateText(dates.last)))
-      }
-      card.appendChild(facts)
-      var produced = Object.keys(state.artifacts).filter(function (slug) {
-        var a = state.artifacts[slug]
-        return a && a.status !== 'expected' && a.status !== 'not_required'
-      })
-      renderArtifactRow(card, 'Artifacts', produced)
-      hostEl.appendChild(card)
-      if (state.status === 'completed' && store) renderHandoff(hostEl)
-    }
-
-    // ---- Final handoff of a completed run (a DRAFT, like every answer) ----
-    var HANDOFF_CHOICES = [
-      ['administrator', 'Send to the administrator'],
-      ['agent', 'Register with the agent'],
-    ]
-
-    function handoffDraftOf(run) {
-      return (
-        allDrafts().filter(function (d) {
-          return d && d.kind === 'run_handoff' && d.run === run.id
-        })[0] || null
-      )
-    }
-
-    /** The ready-to-paste prompt for the person's AI agent. It says only what import_console does. */
-    function handoffAgentPrompt(runId) {
-      return [
-        'Import the cogNNitive console I saved, with the import_console MCP tool and apply set to true, so the final handoff of run "' +
-          runId +
-          '" is registered.',
-        'The saved console HTML file is at: (write the path of the saved file here)',
-        'It carries one draft: { "kind": "run_handoff", "run": "' +
-          runId +
-          '", "choice": "agent" } (Register with the agent).',
-        'import_console with apply records that choice once beside the run (runs/' +
-          runId +
-          '/handoff.json, which procedure_state shows as handoff). It adds nothing to the models of the domaiNN and does nothing else with the run.',
-        'The outputs written in this run are private to it, under runs/' +
-          runId +
-          '/outputs/. After the choice is recorded, publish them where the procedure declares them (the location of each output artifact). If that folder holds nothing, there is nothing to publish.',
-        'Then tell me what import_console returned for the handoff, including any refusal (for example RUN_NOT_COMPLETED or HANDOFF_CONFLICT). If it asks who signs the changes, ask me for my name.',
-      ].join('\n\n')
-    }
-
-    var handoffDialog = null
-
-    /**
-     * Guidance for a handoff choice, in the console's own modal (a <dialog> with the kit's
-     * nn-edit-modal classes). It explains what the person does next and writes nothing: the
-     * choice itself is the `run_handoff` draft. Escape and Close dismiss it, and focus returns
-     * to the handoff card the modal was opened from.
-     */
-    function openHandoffDialog(choice) {
-      var entry = HANDOFF_CHOICES.filter(function (c) {
-        return c[0] === choice
-      })[0]
-      if (!entry || !activeRun) return
-      if (handoffDialog && handoffDialog.parentNode)
-        handoffDialog.parentNode.removeChild(handoffDialog)
-      var dialog = make('dialog', 'nn-edit-modal proc-handoff-dialog')
-      handoffDialog = dialog
-      dialog.setAttribute('data-proc-handoff-dialog', choice)
-      dialog.setAttribute('role', 'dialog')
-      dialog.setAttribute('aria-modal', 'true')
-      dialog.setAttribute('aria-labelledby', 'proc-handoff-dialog-title')
-
-      function restoreFocus() {
-        var target =
-          container.querySelector('[data-proc-handoff-open]') ||
-          container.querySelector('[data-proc-handoff]')
-        if (!target) return
-        if (!/^(button|a|input)$/i.test(target.tagName)) target.setAttribute('tabindex', '-1')
-        if (typeof target.focus === 'function') target.focus()
-      }
-      function dismiss() {
-        if (!dialog.hasAttribute('open')) return
-        if (typeof dialog.close === 'function') dialog.close()
-        dialog.removeAttribute('open')
-        restoreFocus()
-      }
-      dialog.addEventListener('keydown', function (ev) {
-        if (ev.key !== 'Escape') return
-        ev.preventDefault()
-        dismiss()
-      })
-      dialog.addEventListener('click', function (ev) {
-        if (ev.target === dialog) dismiss()
-      })
-      // A native close (for example the browser's own Escape) still returns the focus.
-      dialog.addEventListener('close', function () {
-        if (dialog.hasAttribute('open')) return
-        restoreFocus()
-      })
-
-      var head = make('div', 'nn-edit-modal-head')
-      var title = make('h2', null, entry[1])
-      title.id = 'proc-handoff-dialog-title'
-      head.appendChild(title)
-      var x = button('nn-edit-modal-close', '×', dismiss, { 'aria-label': 'Close dialog' })
-      head.appendChild(x)
-      dialog.appendChild(head)
-
-      var bodyEl = make('div', 'nn-edit-modal-body proc-handoff-dialog-body')
-      var copyBtn = null
-      if (choice === 'administrator') {
-        bodyEl.appendChild(
-          make(
-            'p',
-            null,
-            'Your choice is recorded as an answer in this console. Nothing has been sent yet. To hand this run to the administrator:',
-          ),
-        )
-        var steps = make('ol', 'proc-handoff-steps')
-        steps.appendChild(
-          make(
-            'li',
-            null,
-            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
-          ),
-        )
-        steps.appendChild(
-          make(
-            'li',
-            null,
-            'Send or share the saved HTML file with the cogNNitive administrator, by whatever means you use.',
-          ),
-        )
-        bodyEl.appendChild(steps)
-        bodyEl.appendChild(
-          make(
-            'p',
-            'proc-hint',
-            'When the administrator imports the saved file, your choice is recorded with the run. Nothing else is added to the domaiNN.',
-          ),
-        )
-        bodyEl.appendChild(
-          make(
-            'p',
-            'proc-hint',
-            'The outputs written in this run stay private to it, under runs/' +
-              activeRun.id +
-              '/outputs/: they travel with the run to the administrator.',
-          ),
-        )
-      } else {
-        bodyEl.appendChild(
-          make(
-            'p',
-            null,
-            'Your choice is recorded as an answer in this console. Nothing has been sent yet. To register this run with your AI agent:',
-          ),
-        )
-        var agentSteps = make('ol', 'proc-handoff-steps')
-        agentSteps.appendChild(
-          make(
-            'li',
-            null,
-            'Press Copy in the top bar: it copies your answer and your choice and saves the console file.',
-          ),
-        )
-        agentSteps.appendChild(
-          make(
-            'li',
-            null,
-            'Copy the prompt below and paste it to your AI agent, filling in where you saved the file.',
-          ),
-        )
-        bodyEl.appendChild(agentSteps)
-        var area = make('textarea', 'proc-handoff-prompt')
-        area.value = handoffAgentPrompt(activeRun.id)
-        area.readOnly = true
-        area.setAttribute('rows', '10')
-        area.setAttribute('aria-label', 'Prompt for the AI agent')
-        area.setAttribute('data-proc-handoff-prompt', '')
-        bodyEl.appendChild(area)
-        var status = make('div', 'proc-hint')
-        status.setAttribute('role', 'status')
-        status.setAttribute('aria-live', 'polite')
-        status.setAttribute('data-proc-handoff-status', '')
-        bodyEl.appendChild(status)
-        var selectToCopy = function () {
-          area.focus()
-          area.select()
-          if (typeof area.setSelectionRange === 'function')
-            area.setSelectionRange(0, area.value.length)
-          var ok = false
-          try {
-            ok = typeof document.execCommand === 'function' && document.execCommand('copy') === true
-          } catch (e) {
-            ok = false
-          }
-          status.textContent = ok
-            ? 'Copied to the clipboard.'
-            : 'Select and copy: the prompt is selected, press Ctrl+C (Cmd+C on a Mac).'
-        }
-        copyBtn = button(
-          'nn-edit-btn nn-edit-btn-save',
-          'Copy prompt',
-          function () {
-            var win = document.defaultView || GLOBAL
-            var clip = win.navigator && win.navigator.clipboard
-            if (clip && typeof clip.writeText === 'function') {
-              var pending
-              try {
-                pending = Promise.resolve(clip.writeText(area.value))
-              } catch (e) {
-                pending = Promise.reject(e)
-              }
-              pending.then(function () {
-                status.textContent = 'Copied to the clipboard.'
-              }, selectToCopy)
-            } else {
-              selectToCopy()
-            }
-          },
-          { 'data-proc-handoff-copy': '' },
-        )
-      }
-      dialog.appendChild(bodyEl)
-
-      var actions = make('div', 'nn-edit-modal-actions')
-      if (copyBtn) actions.appendChild(copyBtn)
-      var rtHandoff = runtime && typeof runtime.copyPendingChangeset === 'function' ? runtime : null
-      if (rtHandoff) {
-        var handoffStatus = bodyEl.querySelector('[data-proc-handoff-status]')
-        var say = function (msg) {
-          if (handoffStatus) handoffStatus.textContent = msg
-        }
-        actions.appendChild(
-          button(
-            'nn-edit-btn nn-edit-btn-secondary',
-            'Copy changeset',
-            function () {
-              var res = rtHandoff.copyPendingChangeset(document, undefined, { onStatus: say })
-              if (res && typeof res.then === 'function') res.then(function () {}, function () {
-                say('Copy failed. Select the text and press Ctrl+C.')
-              })
-            },
-            { 'data-proc-handoff-copy-changeset': '' },
-          ),
-        )
-        actions.appendChild(
-          button(
-            'nn-edit-btn nn-edit-btn-secondary',
-            'Download .md',
-            function () {
-              var res = rtHandoff.downloadPendingChangeset(document, undefined, { onStatus: say })
-              if (res && typeof res.then === 'function') res.then(function () {}, function () {
-                say('Download failed.')
-              })
-            },
-            { 'data-proc-handoff-download-changeset': '' },
-          ),
-        )
-      }
-      actions.appendChild(
-        button('nn-edit-btn nn-edit-btn-cancel', 'Close', dismiss, {
-          'data-proc-handoff-close': '',
-        }),
-      )
-      dialog.appendChild(actions)
-
-      ;(document.body || container).appendChild(dialog)
-      try {
-        if (typeof dialog.showModal === 'function') dialog.showModal()
-        else dialog.setAttribute('open', 'open')
-      } catch (e) {
-        dialog.setAttribute('open', 'open')
-      }
-      var first = copyBtn || actions.lastChild
-      if (first && typeof first.focus === 'function') first.focus()
-    }
-
-    /**
-     * The run is complete: the person chooses what happens to its result. The choice is one
-     * draft; nothing is written until the saved response is imported, and what is recorded is
-     * the choice itself. Each choice also opens a modal that says what to do next (guidance
-     * only: it writes nothing).
-     */
-    function renderHandoff(hostEl) {
-      var box = make('section', 'exec-step-card nn-card proc-handoff')
-      box.setAttribute('data-proc-handoff', activeRun.id)
-      box.appendChild(make('h3', 'exec-step-title', 'Hand off this run'))
-      var recorded = activeRun.handoff
-      var draft = handoffDraftOf(activeRun)
-      if (recorded) {
-        // An import already recorded the choice: it is done, and it is never offered again.
-        var done = HANDOFF_CHOICES.filter(function (c) {
-          return c[0] === recorded.choice
-        })[0]
-        box.appendChild(
-          make(
-            'div',
-            'exec-step-fact',
-            'Handed off: ' +
-              (done ? done[1] : recorded.choice) +
-              ' (recorded by ' +
-              recorded.by +
-              ', ' +
-              dateText(recorded.at) +
-              ').',
-          ),
-        )
-      } else if (draft) {
-        var label = HANDOFF_CHOICES.filter(function (c) {
-          return c[0] === draft.choice
-        })[0]
-        var chosen = make('div', 'exec-step-fact')
-        chosen.appendChild(
-          make(
-            'span',
-            null,
-            'Your choice: ' + (label ? label[1] : draft.choice) + ' (not sent yet). ',
-          ),
-        )
-        chosen.appendChild(
-          button(
-            'proc-undo',
-            'Undo',
-            function () {
-              removeDraft(draft.id)
-            },
-            { 'data-proc-undo': draft.id || '' },
-          ),
-        )
-        chosen.appendChild(
-          button(
-            'proc-response-secondary',
-            'Show instructions',
-            function () {
-              openHandoffDialog(draft.choice)
-            },
-            {
-              'data-proc-handoff-open': draft.choice,
-              'aria-label': 'Show instructions for: ' + (label ? label[1] : draft.choice),
-            },
-          ),
-        )
-        box.appendChild(chosen)
-        box.appendChild(make('div', 'proc-hint', 'Send to carry your choice with the rest of it.'))
-      } else {
-        box.appendChild(
-          make(
-            'div',
-            'proc-hint',
-            'This run is complete. Choose what happens with its result. Nothing is added to the domaiNN until you send and the owner of the domaiNN imports the file.',
-          ),
-        )
-        var actions = make('div', 'proc-actions')
-        HANDOFF_CHOICES.forEach(function (c) {
-          actions.appendChild(
-            button(
-              'proc-action',
-              c[1],
-              function () {
-                try {
-                  store.propose({ kind: 'run_handoff', run: activeRun.id, choice: c[0] })
-                } catch (e) {
-                  savedNote =
-                    'The console refused this choice: ' + String(e && e.message ? e.message : e)
-                }
-                render()
-                if (handoffDraftOf(activeRun)) openHandoffDialog(c[0])
-              },
-              { 'data-proc-handoff-choice': c[0] },
-            ),
-          )
-        })
-        box.appendChild(actions)
-      }
-      hostEl.appendChild(box)
-    }
-
-    // ---- Actions a human may record (a DRAFT, never an apply) ----
-    // This mirrors what `procedure_record` would accept for the step the fold points at.
-    // It is a client-side guard only: it stops a draft that `apply_change` would reject.
-    // `finish` and `cancel` are absent on purpose — closing a run needs `close_model`,
-    // which a console draft cannot emit.
-    var ACTION_LABEL = {
-      start: 'Start this step',
-      wait: 'Mark waiting',
-      complete: 'Mark as done',
-      fail: 'Fail step',
-      pause: 'Pause run',
-      resume: 'Resume run',
-      rebase: 'Rebase onto current definition',
-    }
-
-    function allowedActionsOf(state, run) {
-      if (!state || run.closed || TERMINAL_RUN[state.status]) return []
-      if (state.drift) return ['rebase']
-      if (state.paused) return ['resume']
-      var out = []
-      var current = state.currentStep
-      if (current && stepsOf(active)[current]) {
-        var status = state.steps[current] ? state.steps[current].status : 'pending'
-        if (status === 'active' || status === 'waiting') {
-          if (status === 'active') out.push('wait')
-          out.push('complete', 'fail')
-        }
-        if (status !== 'active' && status !== 'waiting') out.push('start')
-      }
-      if (!state.paused) out.push('pause')
-      return out
-    }
-
-    /** The next free request id on a run: never reuses one a draft or the run holds. */
-    function nextRequestId(run) {
-      var max = 0
-      requestsOf(run)
-        .concat(draftRequestsOf(run))
-        .forEach(function (r) {
-          var m = /^q-(\d+)$/.exec(String(r.id))
-          if (m) max = Math.max(max, Number(m[1]))
-        })
-      return 'q-' + String(max + 1).padStart(3, '0')
-    }
-
-    /**
-     * Records a `Step Request` for the runner to consume. This is a proposal, not a write to
-     * the run: the row is intent, and only `procedure_record` acts on it. The `base_seq` pins
-     * the state the person saw, so a request that arrives late is marked stale, not applied.
-     */
-    function runRequest(run, fields) {
-      var name = nextRequestId(run)
-      return store.propose({
-        kind: 'new',
-        knowledge_id: run.id,
-        concept: 'Step Request',
-        element: name,
-        proposed: JSON.stringify(fields),
-        element_slug: name,
-      })
-    }
-
-    /** The outcome choices a branching step offers, one per guard that can be evaluated. */
-    function outcomeChoices(state) {
-      var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
-      var choices = []
-      targets.forEach(function (t) {
-        if (!t.guard || t.guard.kind !== 'outcome') return
-        choices.push({ outcome: t.guard.token, next: t.to, label: labelOfToken(t.guard.token) })
-      })
-      return choices
-    }
-
-    /** The run's write counter: the seq a request pins, 0 when the export carried none. */
-    function runSeq() {
-      if (activeRun && typeof activeRun.seq === 'number') return activeRun.seq
-      if (activeRun && activeRun.model && typeof activeRun.model.seq === 'number')
-        return activeRun.model.seq
-      return 0
-    }
-
-    /**
-     * Records the person's request. `startFirst` is for a manual step the Runner has not started
-     * yet: the answer is then two requests saved together, the start and the completion, so
-     * one response is enough. A refused completion takes its start back; nothing is left unsent.
-     */
-    function recordAction(action, state, errorEl, pickedOutcome, hostEl, startFirst) {
-      actionError = ''
-      if (errorEl) errorEl.textContent = ''
-      var step = state.currentStep
-      var fields = {
-        status: 'pending',
-        action: action,
-        step: step,
-        base_seq: runSeq(),
-      }
-      var field =
-        hostEl && hostEl.querySelector ? hostEl.querySelector('[data-proc-request-value]') : null
-      var given = field && field.value ? String(field.value).trim() : ''
-      if (action === 'fail' || action === 'wait') {
-        // The value the runner needs (who it waits on, why it failed) comes from the note
-        // field. A missing one refuses the request instead of sending a blank one.
-        if (!given) {
-          if (errorEl)
-            errorEl.textContent =
-              action === 'wait'
-                ? 'A waiting step names who or what it waits on: write it in the note.'
-                : 'A failed step names why it failed: write it in the note.'
-          if (field && field.focus) field.focus()
-          return
-        }
-        fields.requested_value = given
-      }
-      if (action === 'complete') {
-        var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
-        if (targets.length > 1) {
-          if (!pickedOutcome) {
-            if (errorEl)
-              errorEl.textContent =
-                'This step branches: choose which branch the outcome takes before completing it.'
-            return
-          }
-          var chosen = outcomeChoices(state).filter(function (c) {
-            return c.outcome === pickedOutcome
-          })[0]
-          if (!chosen) {
-            if (errorEl)
-              errorEl.textContent =
-                '"' + pickedOutcome + '" does not select a known branch of this step.'
-            return
-          }
-          fields.requested_outcome = chosen.outcome
-        }
-        // The note travels with the decision: it stays on the request row as its reason.
-        if (given) fields.requested_value = given
-        // The template's fields the person filled travel with the completion, so the runner
-        // records them as the run inputs the next step reads.
-        var captured =
-          hostEl && hostEl.querySelectorAll
-            ? Array.prototype.slice.call(
-                hostEl.querySelectorAll('[data-proc-capture-field]'),
-              )
-            : []
-        if (captured.length) {
-          var missing = captured.filter(function (f) {
-            return !String(f.value || '').trim()
-          })
-          if (missing.length) {
-            if (errorEl)
-              errorEl.textContent =
-                'Fill every template field before completing: ' +
-                missing
-                  .map(function (f) {
-                    return f.getAttribute('data-proc-capture-field')
-                  })
-                  .join(', ') +
-                '.'
-            return
-          }
-          fields.requested_inputs = JSON.stringify(
-            captured.reduce(function (acc, f) {
-              acc[f.getAttribute('data-proc-capture-field')] = f.value
-              return acc
-            }, {}),
-          )
-        }
-        // The deliverables travel on the completion only, never on its start.
-        var outs = requestedOutputsOf(state, step)
-        if (outs.error) {
-          if (errorEl) errorEl.textContent = outs.error
-          return
-        }
-        if (outs.value) fields.requested_outputs = outs.value
-      }
-      var saved, startDraft
-      try {
-        if (startFirst) {
-          startDraft = runRequest(activeRun, {
-            status: 'pending',
-            action: 'start',
-            step: step,
-            base_seq: fields.base_seq,
-          })
-        }
-        saved = runRequest(activeRun, fields)
-        if (!saved && startDraft) store.remove(startDraft.id)
-      } catch (err) {
-        if (startDraft) store.remove(startDraft.id)
-        // The console refuses the proposal (a read-only export, a malformed draft). Say
-        // so here: an exception thrown under a click is invisible otherwise, and the
-        // person is left wondering why nothing happened.
-        actionError =
-          'The console refused this request: ' + String(err && err.message ? err.message : err)
-        if (errorEl) errorEl.textContent = actionError
-        return
-      }
-      if (!saved) {
-        actionError = 'The console did not accept this request.'
-        if (errorEl) errorEl.textContent = actionError
-        return
-      }
-      var edges = Array.isArray(state.allowedNext) ? state.allowedNext : []
-      var edge = pickedOutcome
-        ? edges.filter(function (candidate) {
-            return candidate.guard && candidate.guard.kind === 'outcome' && candidate.guard.token === pickedOutcome
-          })[0]
-        : edges.length === 1 ? edges[0] : null
-      var next = edge && stepsOf(active)[edge.to]
-      // The person's turn ends when the run moves to an agent or processor, and when their step
-      // closes the walk: either way the agent continues only once the changes are sent.
-      var handoff =
-        action === 'complete' &&
-        isHumanStep(stepsOf(active)[step]) &&
-        (!edges.length || (next && isSystemStep(next)))
-      selectedStep = null
-      savedNote = null
-      render()
-      if (handoff)
-        openSendHandoff(
-          document,
-          host,
-          store && typeof store.drafts === 'function' ? { drafts: store.drafts() } : undefined,
-        )
-    }
-
-    // ---- Capture: the template fields a run asks its person for ----
-    /**
-     * The capture form of a template run. The exporter puts `template` and `instance` on the
-     * run (captureTemplateOf); `captureFields` turns them into the list of fields to ask for.
-     * Each rendered input is one field of the instance element, and the typed value travels
-     * on the completion as `requested_value` so the runner records it as the run input.
-     */
-    function renderCaptureFields(box, state, run) {
-      var plan = captureFields(run)
-      if (!plan || !plan.filter.length) return
-      var form = make('div', 'proc-capture-form')
-      form.setAttribute('data-proc-capture-fields', plan.element)
-      form.appendChild(make('div', 'proc-actions-title', 'Template fields'))
-      plan.filter.forEach(function (name) {
-        var row = make('label', 'proc-capture-row')
-        row.setAttribute('data-proc-capture-row', name)
-        row.appendChild(make('span', 'proc-capture-label', name))
-        var input = make('input', 'proc-capture-input')
-        input.type = 'text'
-        input.setAttribute('data-proc-capture-field', name)
-        input.setAttribute('aria-label', name)
-        var rowValues = (run.model && run.model.inputs) || {}
-        var slug = name
-          .replace(/[^A-Za-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '')
-          .toLowerCase()
-        if (rowValues[slug] && rowValues[slug].value) input.value = rowValues[slug].value
-        row.appendChild(input)
-        form.appendChild(row)
-      })
-      box.appendChild(form)
-    }
-
-    // ---- Private run outputs: the deliverable a person writes for their step ----
-    // The completion carries it as `requested_outputs` (runs spec): the runner stores it
-    // under runs/<run>/outputs/ and validates it. Only `file` outputs can travel this way.
-    var OUTPUT_MAX_BYTES = 256 * 1024
-
-    function utf8Length(text) {
-      var s = String(text)
-      var n = 0
-      for (var i = 0; i < s.length; i++) {
-        var c = s.charCodeAt(i)
-        if (c < 0x80) n += 1
-        else if (c < 0x800) n += 2
-        else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
-          n += 4
-          i++
-        } else n += 3
-      }
-      return n
-    }
-
-    function outputDefOf(slug) {
-      var defs = (active.graph && active.graph.artifacts) || {}
-      return defs[slug] || null
-    }
-
-    function outputLabelOf(slug) {
-      var def = outputDefOf(slug)
-      return (def && def.name) || slug
-    }
-
-    /** The declared file outputs of a step that this step has not validated yet. */
-    function pendingOutputsOf(state, slug) {
-      var step = stepsOf(active)[slug]
-      var rows = (state && state.artifacts) || {}
-      return ((step && step.outputs) || []).filter(function (a) {
-        var def = outputDefOf(a)
-        if (!def || (def.kind && def.kind !== 'file')) return false
-        var row = rows[a]
-        return !(row && row.status === 'validated' && row.step === slug)
-      })
-    }
-
-    function outputKey(step, artifact) {
-      return [activeRun ? activeRun.id : '', step, artifact].join('\u0000')
-    }
-
-    function outputDraftOf(step, artifact) {
-      return outputDrafts[outputKey(step, artifact)] || { text: '', name: '' }
-    }
-
-    function setOutputDraft(step, artifact, patch) {
-      var key = outputKey(step, artifact)
-      var cur = outputDrafts[key] || { text: '', name: '' }
-      outputDrafts[key] = {
-        text: patch.text !== undefined ? patch.text : cur.text,
-        name: patch.name !== undefined ? patch.name : cur.name,
-      }
-    }
-
-    /** The required outputs of the step still empty: they block the completion. */
-    function missingOutputsOf(state, step) {
-      return pendingOutputsOf(state, step).filter(function (a) {
-        var def = outputDefOf(a)
-        return def.required !== false && !outputDraftOf(step, a).text.trim()
-      })
-    }
-
-    /**
-     * The `requested_outputs` value of a completion: the one-line JSON of the non-empty
-     * outputs, or an error that refuses the request. No output written means no field.
-     */
-    function requestedOutputsOf(state, step) {
-      var missing = missingOutputsOf(state, step)
-      if (missing.length) {
-        return {
-          error:
-            'Write or load the required deliverable before completing: ' +
-            missing.map(outputLabelOf).join(', ') +
-            '.',
-        }
-      }
-      var map = {}
-      var any = false
-      var tooBig = []
-      pendingOutputsOf(state, step).forEach(function (a) {
-        var draft = outputDraftOf(step, a)
-        if (!draft.text.trim()) return
-        if (utf8Length(draft.text) > OUTPUT_MAX_BYTES) tooBig.push(outputLabelOf(a))
-        var entry = {}
-        var name = draft.name.trim()
-        if (name) entry.name = name
-        entry.text = draft.text
-        map[a] = entry
-        any = true
-      })
-      if (tooBig.length) {
-        return {
-          error:
-            'A deliverable is larger than 256 KiB and cannot be sent from the console: ' +
-            tooBig.join(', ') +
-            '. Shorten it, or ask your agent to record it.',
-        }
-      }
-      return { value: any ? JSON.stringify(map) : null }
-    }
-
-    /**
-     * One editor per output the step still has to produce: the text, a text file to load it
-     * from, and an optional file name. What is typed lives in `outputDrafts`; `onChange` lets
-     * the caller enable the completion once every required output has text.
-     */
-    function renderOutputEditors(hostEl, state, step, errorEl, onChange) {
-      pendingOutputsOf(state, step).forEach(function (a) {
-        var def = outputDefOf(a)
-        var draft = outputDraftOf(step, a)
-        var label = outputLabelOf(a)
-        var box = make('div', 'proc-output proc-start-field')
-        box.setAttribute('data-proc-output-box', a)
-        box.appendChild(
-          make(
-            'div',
-            'proc-start-label',
-            'Your deliverable: ' + label + (def.required === false ? ' (optional)' : ''),
-          ),
-        )
-        var area = make('textarea', 'proc-action-value proc-output-text')
-        area.setAttribute('rows', '6')
-        area.setAttribute('data-proc-output', a)
-        area.setAttribute('aria-label', 'Your deliverable: ' + label)
-        area.setAttribute('placeholder', 'Write the deliverable here, or load a text file.')
-        area.value = draft.text
-        area.addEventListener('input', function () {
-          setOutputDraft(step, a, { text: area.value })
-          onChange()
-        })
-        box.appendChild(area)
-
-        var row = make('div', 'proc-output-file-row')
-        var pickLabel = make('label', 'proc-output-file')
-        pickLabel.appendChild(make('span', null, 'Load a text file '))
-        var picker = make('input')
-        picker.type = 'file'
-        picker.setAttribute('accept', '.md,.txt,.csv,.json,.yaml,.yml,text/*')
-        picker.setAttribute('data-proc-output-file', a)
-        pickLabel.appendChild(picker)
-        row.appendChild(pickLabel)
-        var nameInput = make('input', 'proc-action-value proc-output-name')
-        nameInput.type = 'text'
-        nameInput.value = draft.name
-        nameInput.setAttribute('data-proc-output-name', a)
-        nameInput.setAttribute('aria-label', 'File name (optional) for ' + label)
-        nameInput.setAttribute('placeholder', 'File name (optional), for example ' + a + '.md')
-        nameInput.addEventListener('input', function () {
-          setOutputDraft(step, a, { name: nameInput.value })
-        })
-        row.appendChild(nameInput)
-        box.appendChild(row)
-
-        picker.addEventListener('change', function () {
-          var file = picker.files && picker.files[0]
-          if (!file) return
-          if (typeof file.size === 'number' && file.size > OUTPUT_MAX_BYTES) {
-            if (errorEl)
-              errorEl.textContent =
-                'The file "' +
-                file.name +
-                '" is larger than 256 KiB and cannot be sent from the console.'
-            return
-          }
-          var win = document.defaultView || GLOBAL
-          var Reader = win && win.FileReader
-          if (typeof Reader !== 'function') {
-            if (errorEl)
-              errorEl.textContent =
-                'This browser cannot read the file here: paste its text instead.'
-            return
-          }
-          var reader = new Reader()
-          reader.onload = function () {
-            var text = String(reader.result || '')
-            area.value = text
-            nameInput.value = file.name || ''
-            setOutputDraft(step, a, { text: text, name: nameInput.value })
-            if (errorEl) errorEl.textContent = ''
-            onChange()
-          }
-          reader.onerror = function () {
-            if (errorEl) errorEl.textContent = 'The file "' + file.name + '" could not be read.'
-          }
-          reader.readAsText(file)
-        })
-        hostEl.appendChild(box)
-      })
-    }
-
-    function renderActions(hostEl, state) {
-      if (!store) return
-      var list = allowedActionsOf(state, activeRun)
-      if (!list.length) return
-      var box = make('div', 'proc-actions')
-      var err = make('div', 'proc-action-error', actionError)
-
-      // A step a person already asked about shows the ask: a second request on the same step
-      // would be a second intent for one decision. An unsent answer is shown (and undone) by
-      // the "Decided" line above; a recorded one waits for the agent.
-      var waiting = state.currentStep ? pendingRequestFor(activeRun, state.currentStep) : null
-      if (waiting) {
-        var msg = waiting.isDraft
-          ? 'Your answer on this step is not sent yet. Press Copy in the top bar to hand it to your AI agent.'
-          : 'Waiting for the agent: a "' +
-            waiting.action +
-            '" request on this step is pending. It acts on procedure_record.'
-        var note = make('div', 'proc-action-waiting', msg)
-        note.setAttribute('data-proc-waiting', waiting.action)
-        box.appendChild(note)
-        hostEl.appendChild(box)
-        return
-      }
-
-      // Only the actions a request can carry: the queue never closes a run.
-      // A manual step (`executor: human`) allows a person to ask for `start`.
-      var stepDef = state.currentStep ? stepsOf(active)[state.currentStep] : null
-      var isManual = isHumanStep(stepDef)
-      var askable = list.filter(function (a) {
-        if (a === 'start') return isManual
-        return a === 'wait' || a === 'complete' || a === 'fail'
-      })
-      if (!askable.length || isSystemStep(stepDef)) {
-        var hint = make('details', 'proc-agent-hint')
-        hint.setAttribute('data-proc-agent-hint', '')
-        hint.appendChild(make('summary', null, AGENT_INSTRUCTION_SUMMARY))
-        var instruction = agentInstruction(state)
-        var pre = make('pre', 'proc-agent-hint-text', instruction)
-        hint.appendChild(pre)
-        hint.appendChild(
-          button('proc-copy', 'Copy', function () {
-            copyText(instruction)
-          }),
-        )
-        box.appendChild(hint)
-        hostEl.appendChild(box)
-        return
-      }
-      box.appendChild(make('div', 'proc-actions-title', 'Your answer'))
-
-      var targets = Array.isArray(state.allowedNext) ? state.allowedNext : []
-      // A manual step not started yet is answered in one go: the start travels with the answer.
-      var startFirst =
-        askable.indexOf('start') !== -1 &&
-        (outcomeChoices(state).length > 1 ||
-          ((!stepDef.stepType || stepDef.stepType === 'task' || stepDef.stepType === 'decision') &&
-            targets.length <= 1))
-      var completes = startFirst || askable.indexOf('complete') !== -1
-      var choices = completes ? outcomeChoices(state) : []
-      // The completion waits for every required deliverable: these buttons stay disabled
-      // until each one has text, and the hint names what is missing.
-      var gated = []
-      var outputHint = make('div', 'proc-hint proc-output-hint')
-      outputHint.setAttribute('data-proc-output-hint', '')
-      outputHint.setAttribute('aria-live', 'polite')
-      var syncOutputs = function () {
-        var missing = missingOutputsOf(state, state.currentStep)
-        gated.forEach(function (b) {
-          b.disabled = missing.length > 0
-        })
-        outputHint.textContent = missing.length
-          ? 'Write or load the required deliverable before completing: ' +
-            missing.map(outputLabelOf).join(', ') +
-            '.'
-          : ''
-      }
-      if (completes && pendingOutputsOf(state, state.currentStep).length) {
-        renderOutputEditors(box, state, state.currentStep, err, syncOutputs)
-        box.appendChild(outputHint)
-      }
-      // A run that renders a template collects its instance fields here: the step the
-      // procedure calls "capture" is where the person fills what the template substitutes.
-      if (completes) renderCaptureFields(box, state, activeRun)
-      var primary = make('div', 'proc-branches')
-      if (choices.length > 1) {
-        // One primary button per branch: the person answers the question in one click.
-        choices.forEach(function (c) {
-          var b = button(
-            'proc-action proc-branch-choice',
-            c.label,
-            function () {
-              recordAction('complete', state, err, c.outcome, box, startFirst)
-            },
-            { 'data-proc-action': 'complete', 'data-proc-outcome': c.outcome },
-          )
-          b.setAttribute('title', c.label + ' → ' + stepName(c.next))
-          gated.push(b)
-          primary.appendChild(b)
-        })
-      } else if (completes && targets.length <= 1) {
-        var done = button(
-          'proc-action proc-branch-choice',
-          ACTION_LABEL.complete,
-          function () {
-            recordAction('complete', state, err, '', box, startFirst)
-          },
-          { 'data-proc-action': 'complete' },
-        )
-        gated.push(done)
-        primary.appendChild(done)
-      }
-      syncOutputs()
-      if (!startFirst && askable.indexOf('start') !== -1) {
-        primary.appendChild(
-          button(
-            'proc-action proc-branch-choice',
-            ACTION_LABEL.start,
-            function () {
-              recordAction('start', state, err, '', box)
-            },
-            { 'data-proc-action': 'start' },
-          ),
-        )
-      }
-      if (primary.children.length) box.appendChild(primary)
-
-      if (askable.indexOf('wait') !== -1 || askable.indexOf('fail') !== -1 || choices.length) {
-        var valueField = make('textarea', 'proc-action-value')
-        valueField.setAttribute('rows', '2')
-        valueField.setAttribute('data-proc-request-value', '')
-        valueField.setAttribute('data-proc-reason', '')
-        valueField.setAttribute('aria-label', 'Note')
-        valueField.setAttribute(
-          'placeholder',
-          'Add a note (optional; required to fail or to mark waiting)',
-        )
-        box.appendChild(valueField)
-      }
-
-      var secondary = make('div', 'proc-actions-secondary')
-      ;['wait', 'fail'].forEach(function (action) {
-        if (askable.indexOf(action) === -1) return
-        secondary.appendChild(
-          button(
-            'proc-action proc-action-secondary',
-            ACTION_LABEL[action],
-            function () {
-              recordAction(action, state, err, '', box)
-            },
-            { 'data-proc-action': action },
-          ),
-        )
-      })
-      if (secondary.children.length) box.appendChild(secondary)
-      box.appendChild(err)
-      hostEl.appendChild(box)
-    }
-
-    function copyText(text) {
-      try {
-        var nav = host.navigator
-        if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
-          var p = nav.clipboard.writeText(text)
-          if (p && typeof p.catch === 'function') p.catch(function () {})
-        }
-      } catch {
-        /* the instruction stays visible to copy by hand */
-      }
-    }
-
-    /** The runner call that records the next fact of this run, for the domain owner's agent. */
-    function agentInstruction(state) {
-      var ref = JSON.stringify({ run: activeRun.id })
-      return (
-        'Next action (agent): procedure_state ' +
-        ref +
-        ' lists the allowed actions; procedure_record ' +
-        ref.slice(0, -1) +
-        ', "action": …} records ' +
-        (state.drift
-          ? 'the rebase onto the new definition.'
-          : state.currentStep
-            ? 'the next fact of step ' + stepName(state.currentStep) + '.'
-            : 'the terminal event.')
-      )
-    }
-
-    // ---- Run panel ----
-    function renderRunPanel(hostEl, headShown) {
-      var col = make('div', 'exec-log-col')
-      hostEl.appendChild(col)
-      var panel = make('div', 'proc-run-state')
-      col.appendChild(panel)
-      if (!activeRun) {
-        panel.appendChild(
-          make(
-            'p',
-            null,
-            'No run selected: this is the procedure definition.' +
-              (store ? ' Use "Start a run" to request one.' : ''),
-          ),
-        )
-        return
-      }
-      var recorded = activeRun.state
-      // The run bar above already names the run, its status, its current step and the path
-      // travelled. Only the degenerate path (the export carries no definition) has no bar,
-      // and there this head is the only thing that says which run is on screen.
-      if (!headShown) {
-        panel.appendChild(
-          make(
-            'div',
-            'proc-run-title',
-            'Run ' + activeRun.id + (activeRun.closed ? ' (closed)' : ''),
-          ),
-        )
-      }
-      if (!recorded) {
-        panel.appendChild(
-          make(
-            'p',
-            null,
-            'The definition of this procedure is not in this export; its state cannot be folded here.',
-          ),
-        )
-        renderRequestQueue(col)
-        return
-      }
-      var state = viewState()
-      var projected = state !== recorded
-      if (!headShown && projected) {
-        var pending = make(
-          'div',
-          'proc-run-projected',
-          'Showing the run with your answers applied. They are not sent yet.',
-        )
-        pending.setAttribute('data-proc-projected', '')
-        panel.appendChild(pending)
-      }
-      if (state.blockedBy)
-        panel.appendChild(make('div', 'proc-run-blocked', 'Blocked: ' + state.blockedBy))
-      if (state.crashed)
-        panel.appendChild(
-          make(
-            'div',
-            'proc-run-crashed',
-            'An engine step started and never reported: the run crashed.',
-          ),
-        )
-      if (state.paused) panel.appendChild(make('div', 'proc-run-paused', 'Paused.'))
-      if (state.drift) {
-        panel.appendChild(
-          make(
-            'div',
-            'proc-run-drift',
-            'Definition changed: the run is pinned to ' +
-              state.drift.pinned +
-              ', the procedure is now ' +
-              state.drift.current +
-              '.',
-          ),
-        )
-      }
-      if (state.stale.length)
-        panel.appendChild(
-          make('div', 'proc-run-stale', 'Stale artifacts: ' + state.stale.join(', ')),
-        )
-      if (state.reopened.length)
-        panel.appendChild(
-          make(
-            'div',
-            'proc-run-reopened',
-            'Reopened steps: ' + state.reopened.map(stepName).join(', '),
-          ),
-        )
-      var artifactSlugs = Object.keys(state.artifacts).filter(function (slug) {
-        // Only the artifacts this procedure declares: a stray row is not part of the run.
-        return !active.graph || !active.graph.artifacts || active.graph.artifacts[slug]
-      })
-      if (artifactSlugs.length) {
-        var artBox = make('div', 'proc-run-artifacts')
-        artBox.appendChild(make('div', 'proc-run-artifacts-label', 'Artifacts'))
-        var artList = make('div', 'proc-artifact-list')
-        artifactSlugs.forEach(function (slug) {
-          artList.appendChild(artifactChip(slug))
-        })
-        artBox.appendChild(artList)
-        panel.appendChild(artBox)
-      }
-      var details = detailsBox('proc-run-details')
-      // "Allowed next" is what the step's guards permit, which is meaningless when the fold
-      // says the run cannot advance. A blocked step would read as if its branches were open.
-      // It is the one line that answers "what happens next", so it stays outside the fold.
-      var allowedEl = null
-      if (
-        state.allowedNext.length &&
-        !state.blockedBy &&
-        !state.drift &&
-        !TERMINAL_RUN[state.status]
-      ) {
-        allowedEl = make(
-          'div',
-          'proc-run-allowed',
-          'Allowed next: ' +
-            state.allowedNext
-              .map(function (tr) {
-                return stepName(tr.to) + ' (' + guardText(tr.guard) + ')'
-              })
-              .join(', '),
-        )
-      }
-      details.appendChild(make('div', 'proc-run-seq', 'Run seq: ' + runSeq()))
-      // The path travelled is reference material, not a headline: it grows with the run and
-      // used to push the status badge off the bar.
-      details.appendChild(
-        make('div', 'proc-run-path', 'Path: ' + state.path.map(stepName).join(' → ')),
-      )
-      if (!activeRun.closed && !TERMINAL_RUN[recorded.status]) {
-        details.appendChild(make('div', 'proc-run-next', agentInstruction(recorded)))
-      }
-      if (allowedEl) panel.appendChild(allowedEl)
-      panel.appendChild(details)
-      renderRequestQueue(col)
-    }
-
-    /**
-     * The queue of requests on this run, oldest first, with the status the runner gave each
-     * one. It is the same list `procedure_pending` returns: an agent drains it, a person reads
-     * what happened to what they asked for.
-     */
-    function renderRequestQueue(hostEl) {
-      var all = requestsOf(activeRun)
-      if (!all.length) return
-      var box = make('div', 'proc-run-requests')
-      hostEl.appendChild(make('div', 'exec-col-header', 'Requests'))
-      all.forEach(function (r) {
-        var item = make('div', 'request-item status-' + r.status)
-        item.setAttribute('data-proc-request-id', r.id)
-        item.setAttribute('data-proc-request-status', r.status)
-        var text = make('div', 'request-text')
-        text.appendChild(make('span', 'request-kind', r.action))
-        item.appendChild(text)
-        item.appendChild(make('span', 'request-status status-' + r.status, r.status))
-        var bits = []
-        if (r.step) bits.push(stepName(r.step))
-        if (r.value) bits.push(r.value)
-        if (r.outcome) bits.push('outcome ' + r.outcome)
-        if (r.baseSeq !== undefined) bits.push('seq ' + r.baseSeq)
-        if (bits.length) item.appendChild(make('div', 'request-detail', bits.join(' · ')))
-        if (r.reason) item.appendChild(make('div', 'request-reason', r.reason))
-        box.appendChild(item)
-      })
-      hostEl.appendChild(box)
-    }
-
-    // ---- Artifacts panel (Tab 'artifacts') ----
-    function renderArtifactPanel(hostEl) {
-      var pad = make('div', 'pad')
-      var artMap = (active.graph && active.graph.artifacts) || {}
-      var slugs = Object.keys(artMap)
-      var state = viewState()
-      var table = make('table', 'proc-artifacts-table')
-      var thead = make('thead')
-      var htr = make('tr')
-      ;['Artifact', 'Produced by', 'State', 'File'].forEach(function (h) {
-        htr.appendChild(make('th', null, h))
-      })
-      thead.appendChild(htr)
-      table.appendChild(thead)
-      var tbody = make('tbody')
-      slugs.forEach(function (slug) {
-        var def = artMap[slug] || {}
-        var st = state && state.artifacts ? state.artifacts[slug] : null
-        var tr = make('tr')
-        tr.setAttribute('data-proc-artifact-item', slug)
-        var td1 = make('td')
-        td1.appendChild(artifactChip(slug))
-        tr.appendChild(td1)
-        var td2 = make('td', 'dim')
-        var producer = (def.producers || [])[0] || (st && st.step) || '—'
-        td2.textContent =
-          producer !== '—' && stepsOf(active)[producer] ? stepName(producer) : producer
-        tr.appendChild(td2)
-        var td3 = make('td')
-        var status = st ? st.status : 'expected'
-        var artifactBadge = make(
-          'span',
-          'badge ' + (status === 'validated' || status === 'produced' ? 'done' : status),
-          status,
-        )
-        var artifactTableMark = st ? buildStatusMark(document, status) : null
-        if (artifactTableMark) artifactBadge.insertBefore(artifactTableMark, artifactBadge.firstChild)
-        td3.appendChild(artifactBadge)
-        tr.appendChild(td3)
-        var td4 = make('td', 'mono dim')
-        td4.textContent =
-          filePathOf(slug, def) || fillSlots(def.path || def.verify || '—', values())
-        tr.appendChild(td4)
-        tbody.appendChild(tr)
-      })
-      table.appendChild(tbody)
-      pad.appendChild(table)
-      if (slugs.length) {
-        var artBox = make('div', 'proc-run-artifacts')
-        artBox.appendChild(make('div', 'proc-run-artifacts-label', 'Artifacts'))
-        var artList = make('div', 'proc-artifact-list')
-        slugs.forEach(function (slug) {
-          artList.appendChild(artifactChip(slug))
-        })
-        artBox.appendChild(artList)
-        pad.appendChild(artBox)
-      }
-      hostEl.appendChild(pad)
-    }
-
-    // ---- BDE Run Bar ----
-    function renderBdeRunBar(hostEl) {
-      var bar = make('div', 'proc-runbar proc-run-state-bar')
-      var stepsCount = Object.keys(stepsOf(active)).length
-      var artCount = Object.keys((active.graph && active.graph.artifacts) || {}).length
-      var defRev = (active.graph && active.graph.defRev) || 'v1'
-      if (!activeRun) {
-        bar.appendChild(make('span', 'mono id proc-run-title', active.file))
-        bar.appendChild(buildScopeChip(document, 'definition', 'Definition', 'proc-run-status'))
-        bar.appendChild(make('span', 'sep'))
-        bar.appendChild(
-          make(
-            'span',
-            'path proc-run-path',
-            stepsCount + ' steps · ' + artCount + ' artifacts · pinned ' + defRev,
-          ),
-        )
-        bar.appendChild(make('span', 'spacer'))
-        bar.appendChild(
-          make(
-            'span',
-            'mono faint',
-            'No run selected: this is the procedure definition.' +
-              (store ? ' Use "Start a run" to request one.' : ''),
-          ),
-        )
-        hostEl.appendChild(bar)
-        return
-      }
-      var recorded = activeRun.state
-      bar.appendChild(
-        buildScopeChip(
-          document,
-          'run',
-          'Run ' + activeRun.id + (activeRun.closed ? ' (closed)' : ''),
-          'mono id proc-run-title',
-        ),
-      )
-      if (!recorded) {
-        var unknownBadge = make('span', 'badge pending proc-run-status', 'pending')
-        unknownBadge.insertBefore(buildStatusMark(document, 'pending'), unknownBadge.firstChild)
-        bar.appendChild(unknownBadge)
-        bar.appendChild(make('span', 'spacer'))
-        bar.appendChild(make('span', 'mono faint', 'The definition is not in this export.'))
-        hostEl.appendChild(bar)
-        return
-      }
-      var state = viewState()
-      var projected = state !== recorded
-      var statusBadge = make(
-        'span',
-        'badge ' + state.status + ' proc-run-status',
-        'Status: ' + state.status,
-      )
-      var barMark = buildStatusMark(document, state.status)
-      if (barMark) statusBadge.insertBefore(barMark, statusBadge.firstChild)
-      bar.appendChild(statusBadge)
-      bar.appendChild(make('span', 'sep'))
-      var progress = runProgressOf(active.graph, state)
-      bar.appendChild(
-        make(
-          'span',
-          'proc-run-current',
-          progress.line + (progress.counts ? ' · ' + progress.counts : ''),
-        ),
-      )
-      bar.appendChild(make('span', 'sep'))
-      if (projected) {
-        var pending = make(
-          'span',
-          'badge warning proc-run-projected',
-          'Showing the run with your answers applied. They are not sent yet.',
-        )
-        pending.setAttribute('data-proc-projected', '')
-        bar.appendChild(pending)
-      }
-      if (state.drift) {
-        bar.appendChild(
-          make(
-            'span',
-            'proc-run-drift note warn',
-            'Definition changed: the run is pinned to ' +
-              state.drift.pinned +
-              ', the procedure is now ' +
-              state.drift.current +
-              '.',
-          ),
-        )
-      }
-      bar.appendChild(make('span', 'spacer'))
-      bar.appendChild(make('span', 'mono faint proc-run-seq', 'Run seq: ' + runSeq()))
-      hostEl.appendChild(bar)
-    }
-
-    // ---- BDE Tab Bar ----
-    function renderBdeTabBar(hostEl) {
-      var bar = make('div', 'proc-tabbar tabbar')
-      bar.setAttribute('role', 'tablist')
-      var tabs = [
-        { id: 'flow', label: 'Flow' },
-        { id: 'requests', label: 'Requests', count: requestsOf(activeRun).length },
-        {
-          id: 'artifacts',
-          label: 'Artifacts',
-          count: Object.keys((active.graph && active.graph.artifacts) || {}).length,
-        },
-      ]
-      tabs.forEach(function (t) {
-        var isOn = activeTab === t.id
-        var btn = button(
-          'proc-tab-btn' + (isOn ? ' on' : ''),
-          t.label,
-          function () {
-            activeTab = t.id
-            render()
-          },
-          {
-            'data-tab': t.id,
-            role: 'tab',
-            'aria-selected': isOn ? 'true' : 'false',
-            // A tablist is one tab stop: the arrows move between tabs. No ids: the view
-            // must be mountable twice on one page (`no global ids` in its test).
-            tabindex: isOn ? '0' : '-1',
-          },
-        )
-        if (t.count !== undefined && t.count > 0) {
-          btn.appendChild(make('span', 'faint count', ' ' + t.count))
-        }
-        if (t.id === 'requests' && !activeRun) {
-          btn.hidden = true
-        }
-        bar.appendChild(btn)
-      })
-      bar.addEventListener('keydown', function (ev) {
-        var key = ev && ev.key
-        if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return
-        var items = Array.prototype.filter.call(bar.children, function (el) {
-          return el && !el.hidden
-        })
-        var at = items.indexOf(document.activeElement)
-        if (at < 0) return
-        if (ev.preventDefault) ev.preventDefault()
-        var nextIdx
-        if (key === 'Home') nextIdx = 0
-        else if (key === 'End') nextIdx = items.length - 1
-        else if (key === 'ArrowRight') nextIdx = (at + 1) % items.length
-        else nextIdx = (at - 1 + items.length) % items.length
-        if (items[nextIdx] && items[nextIdx].focus) items[nextIdx].focus()
-      })
-      hostEl.appendChild(bar)
-    }
-
-    // ---- BDE Panels (Flow, Steps, Requests, Artifacts) ----
-    function renderBdePanels(hostEl) {
-      if (!activeRun && activeTab === 'requests') activeTab = 'flow'
-      var graph = active.graph
-      var state = viewState()
-      var steps = graph && graph.steps ? graph.steps : {}
-      var stepKeys = Object.keys(steps)
-      var current = state ? state.currentStep : null
-      var def = !activeRun
-
-      // Panel 1: Flow
-      var pFlow = make(
-        'section',
-        'proc-panel panel panel-flow' + (activeTab === 'flow' ? ' on' : ''),
-      )
-      pFlow.setAttribute('data-tab-panel', 'flow')
-      pFlow.setAttribute('role', 'tabpanel')
-      var padFlow = make('div', 'pad')
-      var branches = stepKeys.some(function (slug) {
-        return Array.isArray(steps[slug].next) && steps[slug].next.length > 1
-      })
-      var noteFlow = make(
-        'div',
-        'proc-flow-note path',
-        def
-          ? 'The document as defined: each step with its instructions. No run state, no executed sequence.'
-          : branches
-            ? 'Steps in the order of progress. The branches and where each one leads are drawn in the flow graph.'
-            : 'A straight chain with no branches, in the order of progress.',
-      )
-      padFlow.appendChild(noteFlow)
-      if (activeRun && state) {
-        var flowProgress = runProgressOf(graph, state)
-        if (flowProgress.counts) {
-          var progressLine = make('div', 'proc-flow-progress', flowProgress.counts)
-          progressLine.setAttribute('data-proc-progress', '')
-          padFlow.appendChild(progressLine)
-        }
-      }
-
-      var stepperBox = make('div', 'proc-stepper')
-      // One row per step: a marker, a toggle and, for the open step, its card in place. The
-      // accordion keeps a single step open so the graph, the timeline and the card agree.
-      var shown = selectedStep || (state ? state.currentStep : null) || graph.start || stepKeys[0]
-      if (!shown || !steps[shown]) shown = stepKeys[0]
-      spineOrderOf(graph).forEach(function (slug, index) {
-        var s = steps[slug]
-        var st = def || !state ? 'definition' : progressStatusOf(slug, state)
-        var expanded = slug === shown
-        var row = make('div', 'doc-step' + (expanded ? ' on' : ''))
-        row.setAttribute('data-step', slug)
-        var marker = make('span', 'proc-timeline-marker ' + st)
-        marker.appendChild(make('span', 'proc-timeline-dot'))
-        marker.appendChild(make('span', 'proc-timeline-number', String(index + 1).padStart(2, '0')))
-        row.appendChild(marker)
-        var content = make('div', 'proc-timeline-content')
-        var toggle = button(
-          'proc-step-toggle',
-          s.name || slug,
-          function () {
-            selectedStep = slug
-            render()
-          },
-          { 'aria-expanded': String(expanded), 'data-proc-step-toggle': slug },
-        )
-        var toggleBadge = make('span', 'badge ' + st, st)
-        var toggleMark = buildStatusMark(document, st)
-        if (toggleMark) toggleBadge.insertBefore(toggleMark, toggleBadge.firstChild)
-        toggle.appendChild(toggleBadge)
-        content.appendChild(toggle)
-        row.appendChild(content)
-        if (expanded) {
-          var detail = make('div', 'proc-detail-card detail')
-          renderStepCard(detail)
-          content.appendChild(detail)
-        }
-        stepperBox.appendChild(row)
-      })
-      padFlow.appendChild(stepperBox)
-      pFlow.appendChild(padFlow)
-      hostEl.appendChild(pFlow)
-
-      // Panel 3: Requests
-      var pReqs = make(
-        'section',
-        'proc-panel panel panel-requests' + (activeTab === 'requests' ? ' on' : ''),
-      )
-      pReqs.setAttribute('data-tab-panel', 'requests')
-      pReqs.setAttribute('role', 'tabpanel')
-      var padReqs = make('div', 'pad')
-      renderRequestQueue(padReqs)
-      pReqs.appendChild(padReqs)
-      hostEl.appendChild(pReqs)
-
-      // Panel 4: Artifacts
-      var pArts = make(
-        'section',
-        'proc-panel panel panel-artifacts' + (activeTab === 'artifacts' ? ' on' : ''),
-      )
-      pArts.setAttribute('data-tab-panel', 'artifacts')
-      pArts.setAttribute('role', 'tabpanel')
-      renderArtifactPanel(pArts)
-      hostEl.appendChild(pArts)
-    }
-
-    // ---- Persistent Rail (Flow DAG) ----
-    // The graph keeps the column; the step card lives in the timeline row it belongs to, so
-    // the person reads a step beside the graph instead of in a second scroll box.
-    function renderBdeRail(hostEl) {
-      renderGraph(hostEl)
-    }
-
-    // ---- Render ----
-    function render() {
-      const focusedNow = document.activeElement
-      if (focusedNow && focusedNow.hasAttribute && focusedNow.hasAttribute('data-proc-graph'))
-        refocusGraph = true
-      renderResponseBar()
-      renderInbox()
-      renderTabs()
-      renderDiagnostics()
-      body.innerHTML = ''
-      renderProcedureModeTabs(body)
-      if (procedureView === 'runs') {
-        renderAllRuns(body)
-        return
-      }
-      // One column: the picker sits above the runner at full width, and the selected
-      // procedure's content owns the rest of the row.
-      const workspace = make('div', 'proc-explorer proc-explorer-stacked')
-      renderProcedureNavigator(workspace)
-      const content = make('main', 'proc-explorer-content')
-      // The picker above already names the selected procedure, so the page starts with the
-      // action instead of repeating the title.
-      const top = make('div', 'proc-top')
-      const actions = make('div', 'proc-run-action')
-      actions.appendChild(startRunButton('btn btn-sm'))
-      top.appendChild(actions)
-      content.appendChild(top)
-      // The workspace joins the document before its pages render: the element table measures
-      // its host, and a detached one mounts empty.
-      workspace.appendChild(content)
-      body.appendChild(workspace)
-      // Steps & flow and this procedure's runs are two pages of one selection. The
-      // runs page is the same table as the global one, narrowed to this procedure.
-      renderProcedurePageTabs(content)
-      if (procedurePage === 'runs') {
-        renderAllRuns(content, { entry: active })
-        return
-      }
-      renderFicha(content)
-      if (!active.graph) {
-        const ws0 = make('div', 'exec-workspace')
-        content.appendChild(ws0)
-        ws0.appendChild(
-          make('div', 'empty-state', 'The definition of ' + active.file + ' is not in this export.'),
-        )
-        const nav0 = make('div', 'proc-nav nav')
-        renderBlueprintList(nav0)
-        renderRunList(nav0)
-        startBlockedNote(nav0)
-        ws0.appendChild(nav0)
-        if (activeRun) renderRunPanel(ws0)
-        workspace.appendChild(content)
-        body.appendChild(workspace)
-        return
-      }
-      const ws = make('div', 'exec-workspace proc-bde-layout')
-      content.appendChild(ws)
-      const rail = make('aside', 'proc-rail rail')
-      renderBdeRail(rail)
-      const main = make('div', 'proc-main main')
-      main.setAttribute('data-proc-scope', activeRun ? 'run' : 'definition')
-      const nav = make('div', 'proc-nav nav')
-      renderBlueprintList(nav)
-      renderRunList(nav)
-      startBlockedNote(nav)
-      main.appendChild(nav)
-      renderBdeRunBar(main)
-      renderBdeTabBar(main)
-      renderBdePanels(main)
-      renderRunPanel(main, true)
-      ws.appendChild(main)
-      ws.appendChild(rail)
-      workspace.appendChild(content)
-      body.appendChild(workspace)
-    }
-
-    // The console opens on the Definition of the first procedure; the inbox above it lists the
-    // runs that wait on this person and opens one on click.
-    selectEntry(active)
-    render()
-
-    // Drafts change outside this view too (the Changes modal removes one): follow them.
-    var unsubscribe = null
-    if (store && typeof store.onChange === 'function') {
-      try {
-        unsubscribe = store.onChange(function () {
-          render()
-        })
-      } catch {
-        unsubscribe = null
-      }
-    }
-
-    return {
-      ok: true,
-      procedures: entries.length,
-      steps: Object.keys(stepsOf(active)).length,
-      matrices: matrices.length,
-      unmount: function () {
-        if (typeof unsubscribe === 'function') unsubscribe()
-        container.innerHTML = ''
-      },
-    }
-  }
 
   // ---- Shared Spine & Custom Sheets (Procedure Definition + Procedure Run) ----
   // Both custom sheets (`console-sheet-procedure-card.js` and
@@ -43269,17 +37918,12 @@ if (typeof window !== 'undefined') {
 
     if (!graph) {
       body.appendChild(
-        makeNode(
-          doc,
-          'div',
-          'empty-state',
-          'The definition of ' + ((entry && entry.file) || 'this procedure') + ' is not in this export.',
-        ),
+        (host.nnUI || KIT).EmptyState({ message: 'The definition of ' + ((entry && entry.file) || 'this procedure') + ' is not in this export.' }, { doc: doc }),
       )
       return card
     }
     if (!order.length) {
-      body.appendChild(makeNode(doc, 'div', 'empty-state', 'This procedure has no steps.'))
+      body.appendChild((host.nnUI || KIT).EmptyState({ message: 'This procedure has no steps.' }, { doc: doc }))
       return card
     }
 
@@ -43310,7 +37954,7 @@ if (typeof window !== 'undefined') {
     var rail = makeNode(doc, 'div', 'ptv-rail')
     var list = makeNode(doc, 'div', 'ptv-list')
     var panel = makeNode(doc, 'div', 'ptv-panel')
-    body.style.gridTemplateColumns = SPINE_RAIL_W + 'px minmax(0,1fr) minmax(0,1fr)'
+    body.style.setProperty('--ptv-rail', SPINE_RAIL_W + 'px')
 
     var yOf = {}
     var rowOf = {}
@@ -43622,19 +38266,10 @@ if (typeof window !== 'undefined') {
         },
       })
       if (!sheet) return null
-      var fields = el.fields && typeof el.fields === 'object' ? el.fields : {}
       return ui.ElementCard(
-        {
-          id: el.id,
-          name: el.name,
-          conceptId: el.concept,
-          description: el.description,
-          fields: Object.keys(fields).map(function (k) {
-            return { name: k, value: fields[k] }
+          ui.elementCardData(el, {
+            lookup: ui.elementLookup(model.elements),
           }),
-          relations: el.relations || [],
-          citations: el.citations,
-        },
         { doc: doc, modelId: el.modelId || '', collapsible: false, open: true, head: [], sheet: sheet },
       )
     }
@@ -43686,6 +38321,17 @@ if (typeof window !== 'undefined') {
         stepCardEl.classList.add('ptv-step-card', 'ptv-step-card--compact')
         stepCardEl.setAttribute('data-step', focus)
         panel.appendChild(stepCardEl)
+        // The card shows the step's text with its references as units: it goes above the
+        // answer box, which then does not print the instructions again.
+        var copy = stepCardEl.querySelector('.exec-step-desc')
+          ? panel.querySelector('.proc-actions [data-proc-instructions]')
+          : null
+        if (copy) {
+          var answerBox = copy
+          while (answerBox.parentNode !== panel) answerBox = answerBox.parentNode
+          copy.remove()
+          panel.insertBefore(stepCardEl, answerBox)
+        }
       } else if (!panel.querySelector('[data-proc-instructions]')) {
         if (focusStep.instructions) {
           panel.appendChild(
@@ -43961,6 +38607,7 @@ if (typeof window !== 'undefined') {
     var code = sheetRunStatusCode(run)
     var labels = {
       open: 'Open',
+      waiting: 'Waiting',
       completed: 'Completed',
       failed: 'Failed',
       cancelled: 'Cancelled',
@@ -43970,6 +38617,50 @@ if (typeof window !== 'undefined') {
       unknown: 'Unknown',
     }
     return labels[code] || code
+  }
+
+  /** Who recorded a run or a step of it, from the unit, its history or the run; '' if unknown. */
+  function runActorOf(ctx) {
+    var unit = ctx.unitData || {}
+    var said = function (value) {
+      return value === undefined || value === null ? '' : String(value).trim()
+    }
+    var latest = function (list, key) {
+      for (var i = (Array.isArray(list) ? list.length : 0) - 1; i >= 0; i--) {
+        if (list[i] && said(list[i][key])) return said(list[i][key])
+      }
+      return ''
+    }
+    var run = (ctx.viewData && ctx.viewData.run) || {}
+    return (
+      said((unit.fields || {}).actor) ||
+      said(unit.actor) ||
+      latest(unit.history, 'author') ||
+      said(run.actor) ||
+      latest(run.events, 'actor')
+    )
+  }
+
+  /** The "Recorded by" row of a run sheet, or null when nobody is named. */
+  function runActorNode(ctx) {
+    var actor = runActorOf(ctx)
+    if (!actor) return null
+    var doc = ctx.doc || ctx.container.ownerDocument
+    var wrap = makeNode(doc, 'div', 'nn-run-actor')
+    wrap.setAttribute('data-nn-run-actor', '')
+    wrap.appendChild(makeNode(doc, 'span', 'nn-section-label nn-run-actor-label', 'Recorded by'))
+    var party = makeNode(doc, 'span', 'nn-change-party')
+    var api = (doc.defaultView && doc.defaultView.nnConsole) || GLOBAL.nnConsole
+    var user = api && typeof api.userNamed === 'function' ? api.userNamed(actor) : null
+    var name = actor
+    if (user && typeof api.renderAvatar === 'function') {
+      party.setAttribute('data-nn-user', String(user.username || ''))
+      party.appendChild(api.renderAvatar(doc, user, 16))
+      name = String(user.name || user.username || actor)
+    }
+    party.appendChild(makeNode(doc, 'span', 'nn-change-party-name', name))
+    wrap.appendChild(party)
+    return wrap
   }
 
   /**
@@ -44012,9 +38703,7 @@ if (typeof window !== 'undefined') {
       var missingSlots = start.missing
       var params = start.params
       if (missingSlots.length) {
-        var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-start-dialog')
-        dialog.setAttribute('data-proc-sheet-start', '')
-        dialog.appendChild(makeNode(doc, 'h2', null, 'Start ' + (unit.name || 'procedure')))
+        var form = makeNode(doc, 'div', 'nn-dialog-pane')
         var inputs = Object.create(null)
         missingSlots.forEach(function (slot) {
           var label = makeNode(doc, 'label', 'proc-start-field', slot.label || slot.name)
@@ -44023,29 +38712,39 @@ if (typeof window !== 'undefined') {
           input.required = true
           input.name = slot.name
           label.appendChild(input)
-          dialog.appendChild(label)
+          form.appendChild(label)
           inputs[slot.name] = input
         })
+        var refusal = makeNode(doc, 'p', 'proc-action-error')
+        refusal.setAttribute('role', 'alert')
+        form.appendChild(refusal)
         var submit = makeNode(doc, 'button', 'proc-start-submit', 'Start procedure')
         submit.type = 'button'
         submit.addEventListener('click', function () {
           var incomplete = missingSlots.some(function (slot) { return !inputs[slot.name].value.trim() })
           if (incomplete) {
-            noticeText = 'Fill in all required start values.'
+            refusal.textContent = 'Fill in all required start values.'
             return
           }
           missingSlots.forEach(function (slot) { params[slot.name] = inputs[slot.name].value.trim() })
-          if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+          dialog.dismiss()
           submitRun(params, path, caller)
         })
-        dialog.appendChild(submit)
         var cancel = makeNode(doc, 'button', 'proc-start-cancel', 'Cancel')
         cancel.type = 'button'
-        cancel.addEventListener('click', function () { if (dialog.parentNode) dialog.parentNode.removeChild(dialog) })
-        dialog.appendChild(cancel)
-        doc.body.appendChild(dialog)
-        if (typeof dialog.showModal === 'function') dialog.showModal()
-        else dialog.setAttribute('open', '')
+        var dialog = (host.nnUI || KIT).Dialog(
+          {
+            title: 'Start ' + (unit.name || 'procedure'),
+            className: 'proc-start-dialog',
+            sticky: true,
+            body: [form],
+            footer: [submit, cancel],
+          },
+          { doc: doc },
+        )
+        dialog.setAttribute('data-proc-sheet-start', '')
+        cancel.addEventListener('click', dialog.cancel)
+        dialog.present()
         return
       }
       submitRun(params, path, caller)
@@ -44226,7 +38925,7 @@ if (typeof window !== 'undefined') {
       }
 
       if (!wrap.children.length) {
-        wrap.appendChild(makeNode(doc, 'p', 'empty-state', 'No overview fields recorded.'))
+        wrap.appendChild((host.nnUI || KIT).EmptyState({ message: 'No overview fields recorded.' }, { doc: doc }))
       }
       target.appendChild(wrap)
     }
@@ -44237,17 +38936,15 @@ if (typeof window !== 'undefined') {
       var wrap = makeNode(doc, 'section', 'ptv-proc-runs-section')
       wrap.setAttribute('data-procedure-runs', '')
       if (!runs.length) {
-        var emptyBox = makeNode(doc, 'div', 'empty-state ptv-empty-runs')
-        emptyBox.appendChild(
-          makeNode(
-            doc,
-            'p',
-            null,
-            unsentRuns
+        var emptyBox = (host.nnUI || KIT).EmptyState(
+          {
+            message: unsentRuns
               ? unsentRuns + (unsentRuns === 1 ? ' run is' : ' runs are') + ' prepared here and not sent yet.'
               : 'No runs recorded for this procedure yet.',
-          ),
+          },
+          { doc: doc },
         )
+        emptyBox.classList.add('ptv-empty-runs')
         emptyBox.appendChild(makeRunButton())
         wrap.appendChild(emptyBox)
         target.appendChild(wrap)
@@ -44999,6 +39696,23 @@ if (typeof window !== 'undefined') {
       saveTyped()
     }
 
+    /** Puts the deliverables a drafted request carried back into what the person typed. */
+    function restoreTyped(request) {
+      if (!request.outputs) return
+      var items
+      try {
+        items = JSON.parse(request.outputs)
+      } catch {
+        return
+      }
+      Object.keys(items).forEach(function (artifact) {
+        setOutputDraft(request.step, artifact, {
+          text: items[artifact].text || '',
+          name: items[artifact].name || '',
+        })
+      })
+    }
+
     function missingOutputsOf(state, step) {
       return pendingOutputsOf(state, step).filter(function (a) {
         var def = outputDefOf(a)
@@ -45230,7 +39944,9 @@ if (typeof window !== 'undefined') {
           undo.addEventListener('click', function () {
             // Remove both complete and paired start draft on this step if drafted together.
             draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
-              if (d.step === slug && d.draftId) store.remove(d.draftId)
+              if (d.step !== slug || !d.draftId) return
+              restoreTyped(d)
+              store.remove(d.draftId)
             })
             render()
           })
@@ -45995,7 +40711,7 @@ if (typeof window !== 'undefined') {
         stateBlock.appendChild(renderUiFieldRows(doc, host, unit, schema, fields, stateKeys))
         wrap.appendChild(stateBlock)
       } else {
-        wrap.appendChild(makeNode(doc, 'p', 'empty-state', 'No state recorded.'))
+        wrap.appendChild((host.nnUI || KIT).EmptyState({ message: 'No state recorded.' }, { doc: doc }))
       }
       var outputKeys = sheetNonEmpty(fields, [
         'output',
@@ -46056,7 +40772,9 @@ if (typeof window !== 'undefined') {
           clearBtn.type = 'button'
           clearBtn.addEventListener('click', function () {
             draftRequestsFor(allDrafts(), run.id).forEach(function (d) {
-              if (d.draftId) store.remove(d.draftId)
+              if (!d.draftId) return
+              restoreTyped(d)
+              store.remove(d.draftId)
             })
             render()
           })
@@ -46304,9 +41022,14 @@ if (typeof window !== 'undefined') {
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
       heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
-      var statusPill = makeNode(doc, 'span', 'ptv-status-pill status-' + status, status)
-      var pillMark = buildStatusMark(doc, status, sheetRunStatusLabel(run))
-      if (pillMark) statusPill.insertBefore(pillMark, statusPill.firstChild)
+      var statusPill = (host.nnUI || KIT).StatusBadge(
+        {
+          status: status,
+          label: sheetRunStatusLabel(run),
+          mark: buildStatusMark(doc, status, sheetRunStatusLabel(run)),
+        },
+        { doc: doc },
+      )
       heading.appendChild(statusPill)
       if (procLabel && !embedded) {
         var procLink = makeNode(doc, 'button', 'ptv-link-btn', procLabel)
@@ -46411,10 +41134,10 @@ if (typeof window !== 'undefined') {
     SYSTEM_STEP_NOTE: SYSTEM_STEP_NOTE,
     captureFields: captureFields,
     statusTone: statusTone,
-    mount: mount,
     mountStepSheet: mountStepSheet,
     mountProcedureSheet: mountProcedureSheet,
     mountRunSheet: mountRunSheet,
+    runActorNode: runActorNode,
     navigateToElementInConsole: navigateToElementInConsole,
     fillSlots: fillSlots,
     slotValuesOf: slotValuesOf,

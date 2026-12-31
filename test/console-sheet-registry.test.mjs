@@ -13,6 +13,24 @@ const SHEET = (id, over = {}) =>
   `ctx.container.textContent = 'CUSTOM SHEET ' + ctx.unit.id; return { custom: true } } })`
 
 describe('registerSheet contract', () => {
+  it('accepts model sheets, matched by the model blueprint', () => {
+    const registry = nnConsole.createSheetRegistry()
+    registry.register({
+      id: 'model-insight',
+      title: 'Insight',
+      unit: 'model',
+      concept: 'business',
+      order: 50,
+      mount() {},
+    })
+    assert.deepEqual(
+      registry.forUnit('model', 'business').map((s) => s.id),
+      ['model-insight'],
+    )
+    assert.equal(registry.forUnit('model', 'other').length, 0)
+    assert.equal(registry.forUnit('element', 'business').length, 0)
+  })
+
   it('accepts a valid definition and keeps it in registration order', () => {
     const registry = nnConsole.createSheetRegistry()
     registry.register({
@@ -281,11 +299,12 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map(
+    const tabs = [...sheet.querySelectorAll('.nn-tab')].map(
       (t) => t.getAttribute('aria-label') || t.textContent,
     )
-    assert.deepEqual(tabs, ['Fleet sheet', 'Generic'])
-    const genericTab = sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]')
+    assert.deepEqual(tabs, ['Generic'], 'one sheet needs no tab of its own')
+    assert.equal(sheet.querySelector('[role="tablist"]'), null, 'no tab strip for one sheet')
+    const genericTab = sheet.querySelector('.nn-tab[data-sheet-id="generic"]')
     assert.ok(genericTab.classList.contains('nn-sheet-tab-generic'))
     assert.ok(genericTab.querySelector('svg'), 'Generic tab renders as an info icon')
     const custom = sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet"]')
@@ -294,6 +313,15 @@ describe('element sheet tabs', () => {
     const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
     assert.equal(generic.hidden, true)
     assert.equal(generic.querySelectorAll('.nn-card-desc').length, 1)
+    // The info control shows the fields and, pressed again, the sheet.
+    assert.equal(genericTab.getAttribute('aria-pressed'), 'false')
+    genericTab.click()
+    assert.equal(genericTab.getAttribute('aria-pressed'), 'true')
+    assert.equal(generic.hidden, false)
+    assert.equal(custom.hidden, true)
+    genericTab.click()
+    assert.equal(genericTab.getAttribute('aria-pressed'), 'false')
+    assert.equal(custom.hidden, false)
   })
 
   it('switches to the generic rows through their tab', () => {
@@ -312,7 +340,7 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    sheet.querySelector('.nn-sheet-tab[data-sheet-id="generic"]').click()
+    sheet.querySelector('.nn-tab[data-sheet-id="generic"]').click()
     const generic = sheet.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
     assert.equal(generic.hidden, false)
     assert.equal(
@@ -383,9 +411,102 @@ describe('element sheet tabs', () => {
     card.__mountBody()
     const panel = card.querySelector('.nn-sheet-panel[data-sheet-id="boom"]')
     assert.match(panel.textContent, /failed to mount: boom/)
-    const genericTab = card.querySelector('.nn-sheet-tab[data-sheet-id="generic"]')
+    const genericTab = card.querySelector('.nn-tab[data-sheet-id="generic"]')
     assert.equal(genericTab.getAttribute('aria-label'), 'Generic')
     assert.ok(genericTab.querySelector('svg'))
+  })
+
+  describe('model sheet tabs', () => {
+    const MODEL = {
+      meta: {
+        title: 'Sheet Domain',
+        modelId: 'sheet-domain',
+        models: [
+          {
+            id: 'series-a',
+            title: 'Series A',
+            blueprint: 'content',
+            declaredConcepts: ['Series'],
+            elementCount: 1,
+          },
+        ],
+      },
+      elements: [
+        {
+          id: 'series-a@one',
+          modelId: 'series-a',
+          concept: 'Series',
+          name: 'One',
+          description: 'One model element.',
+          fields: { status: 'draft' },
+        },
+      ],
+      matrices: [],
+    }
+
+    it('mounts a custom model sheet on the Navigator model card with Generic last', () => {
+      const registry = nnConsole.createSheetRegistry()
+      let seen = null
+      registry.register({
+        id: 'model-insight',
+        title: 'Insight',
+        unit: 'model',
+        concept: 'content',
+        order: 50,
+        mount(ctx) {
+          seen = ctx
+          ctx.container.textContent = 'MODEL SHEET ' + ctx.unitData.id
+        },
+      })
+      const { dom, document } = bootConsole({
+        model: MODEL,
+        schema: { concepts: [{ name: 'Series' }] },
+        sheets: registry,
+        url: 'http://localhost/#navigator',
+      })
+      document.querySelector('#nn-tab-navigator [data-navigator-model="series-a"]').click()
+      const card = document.querySelector('#nn-tab-navigator [data-nn-model-card="series-a"]')
+      assert.ok(card, 'renders the model as a shared card')
+      assert.ok(card.querySelector('[data-navigator-blueprint-chip]'))
+      const tabs = [...card.querySelectorAll('.nn-tab')].map(
+        (tab) => tab.getAttribute('aria-label') || tab.textContent,
+      )
+      assert.deepEqual(tabs, ['Generic'])
+      const custom = card.querySelector('.nn-sheet-panel[data-sheet-id="model-insight"]')
+      assert.equal(custom.textContent, 'MODEL SHEET series-a')
+      assert.equal(seen.unitData.id, 'series-a')
+      assert.equal(seen.concept, 'content')
+      assert.equal(card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]').hidden, true)
+      card.querySelector('.nn-tab[data-sheet-id="generic"]').click()
+      const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
+      assert.equal(generic.hidden, false)
+      assert.match(generic.textContent, /Blueprint/)
+      dom.window.close()
+    })
+
+    it('renders a plain model card when no model sheet matches the blueprint', () => {
+      const registry = nnConsole.createSheetRegistry()
+      registry.register({
+        id: 'model-insight',
+        title: 'Insight',
+        unit: 'model',
+        concept: 'other-blueprint',
+        order: 50,
+        mount() {},
+      })
+      const { dom, document } = bootConsole({
+        model: MODEL,
+        schema: { concepts: [{ name: 'Series' }] },
+        sheets: registry,
+        url: 'http://localhost/#navigator',
+      })
+      document.querySelector('#nn-tab-navigator [data-navigator-model="series-a"]').click()
+      const card = document.querySelector('#nn-tab-navigator [data-nn-model-card="series-a"]')
+      assert.ok(card)
+      assert.equal(card.querySelector('.nn-sheet-tabs'), null)
+      assert.match(card.textContent, /Blueprint/)
+      dom.window.close()
+    })
   })
 
   it('registers first-class custom sheet sections between the main tab and the right-aligned Generic icon', () => {
@@ -413,12 +534,12 @@ describe('element sheet tabs', () => {
     const card = document.getElementById('el-ecto-1')
     card.__mountBody()
     const sheet = card.querySelector('.nn-sheet')
-    const tabs = [...sheet.querySelectorAll('.nn-sheet-tab')].map(
+    const tabs = [...sheet.querySelectorAll('.nn-tab')].map(
       (t) => t.getAttribute('aria-label') || t.textContent,
     )
     assert.deepEqual(tabs, ['Fleet sheet', 'History (2)', 'Generic'])
     assert.equal(mountedSecond, 0, 'section mounts lazily on first open')
-    sheet.querySelector('.nn-sheet-tab[data-sheet-id="fleet:history"]').click()
+    sheet.querySelector('.nn-tab[data-sheet-id="fleet:history"]').click()
     assert.equal(mountedSecond, 1)
     assert.equal(
       sheet.querySelector('.nn-sheet-panel[data-sheet-id="fleet:history"]').textContent,

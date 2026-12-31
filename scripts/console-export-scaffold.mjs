@@ -112,7 +112,7 @@ export async function scaffoldConsoleView({
   let code
   if (template === 'kpi' || template === 'dashboard') {
     code = `/* ${blueprint ? `assets/${filename}` : `consoles/views/${filename}`} — ${inBlockComment(viewTitle)} dashboard
-   Declarative dashboard view using nnUI.KpiGrid with canonical KU badges. */
+   Declarative dashboard view using nnUI.KpiGrid. */
 registerView({
   title: '${jsSingleQuoted(viewTitle)}',
   icon: 'dashboard',
@@ -123,11 +123,7 @@ registerView({
     var elements = (ctx.payload && ctx.payload.model && ctx.payload.model.elements) || []
 
     var grid = nnUI.KpiGrid(
-      {
-        items: [
-          { label: 'Total', value: elements.length, hint: 'Elementos en este dominio' },
-        ],
-      },
+      { items: [{ label: 'Total', value: elements.length, hint: 'Elements in this domaiNN' }] },
       { doc: doc },
     )
     ctx.container.appendChild(grid)
@@ -143,10 +139,9 @@ registerView({
   kind: 'editable',
   mount: function (ctx) {
     var doc = ctx.container.ownerDocument
-    var wrap = doc.createElement('div')
-    wrap.className = 'empty-state'
-    wrap.textContent = '${jsSingleQuoted(viewTitle)} view content.'
-    ctx.container.appendChild(wrap)
+    ctx.container.appendChild(
+      nnUI.EmptyState({ message: '${jsSingleQuoted(viewTitle)} view content.' }, { doc: doc }),
+    )
   },
 })
 `

@@ -95,25 +95,6 @@ describe('console: set_fields change cards', () => {
     expect(inherited.textContent).toBe(perChange.textContent)
     expect(inherited.textContent).toContain(AT)
   })
-
-  it('offers Revert per field of an applied set_fields', async () => {
-    const onRevert = vi.fn()
-    const history = UI.ChangeHistory(
-      { changes: await recordsOf(INHERITED), byId: {} },
-      { onRevert },
-    )
-    const reverts = history.querySelectorAll('[data-nn="revert"]')
-    expect(reverts.length).toBe(2)
-    ;(reverts[1] as HTMLButtonElement).click()
-    expect(onRevert).toHaveBeenCalledTimes(1)
-    expect(onRevert.mock.calls[0][0]).toMatchObject({
-      op: 'update_field',
-      target: 'm@e1&language',
-      field: 'language',
-      from: 'en',
-      to: 'es',
-    })
-  })
 })
 
 describe('console payload: resolved facts', () => {

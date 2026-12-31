@@ -5,7 +5,7 @@ import { bootConsole } from './helpers/console-boot.mjs'
 // Matrices are a Navigator sub-tab, so the cells exist once it is open.
 function bootWithMatrices(options) {
   const env = bootConsole(options)
-  const subtab = [...env.document.querySelectorAll('#nn-tab-navigator .nn-view-subtab')].find((b) =>
+  const subtab = [...env.document.querySelectorAll('#nn-tab-navigator .nn-tab')].find((b) =>
     b.textContent.startsWith('Matrices'),
   )
   if (subtab) subtab.click()
@@ -48,7 +48,8 @@ describe('console matrix cell review editing', () => {
   })
 
   it('decorates matrix cells with an edit anchor and exports an update_matrix_cell change', () => {
-    const { document, dom } = boot()
+    const { document, dom, res } = boot()
+    const { state } = res
     const Ev = dom.window.Event
 
     const td = document.querySelector('td[data-matrix][data-row][data-col]')
@@ -76,7 +77,7 @@ describe('console matrix cell review editing', () => {
     input.value = 'NEW VALUE'
     modal.querySelector('.nn-edit-btn-save').click()
 
-    assert.equal(document.querySelectorAll('[data-draft-id]').length, 1, 'one draft recorded')
+    assert.equal(state.store.drafts().length, 1, 'one draft recorded')
 
     document.querySelector('[data-nn="export-menu"]').click()
     const identifier = document.querySelector('#nn-feedback-modal [data-nn="identifier"]')
@@ -211,7 +212,7 @@ describe('constrained matrix cell editor', () => {
     assert.equal(select.value, 'High', 'the current value is preselected')
     select.value = 'Low'
     modal.querySelector('.nn-edit-btn-save').click()
-    assert.equal(env.document.querySelectorAll('[data-draft-id]').length, 1)
+    assert.equal(env.res.state.store.drafts().length, 1)
   })
 
   it('preserves a current value that is not among the declared values', () => {

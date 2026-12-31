@@ -45,16 +45,13 @@
       element: 'content',
     }
     var VALID_MODES = ['sheets', 'cards', 'badges', 'table']
-    var VALID_SCOPES = ['all', 'content', 'structure']
     var VALID_SUBS = ['browse', 'files', 'matrices']
 
     var openGroups = {}
-    var onboardVisible = true
     var helpOpen = false
     var isRendering = false
     var current = {
       sub: 'browse',
-      scope: 'all',
       mode: 'cards',
       focus: '',
       concept: '',
@@ -72,6 +69,34 @@
 
     function natureOf(kind) {
       return NAV_NATURE[kind] || 'content'
+    }
+
+    function queryModelScope(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      var values = []
+      parsed.operators.forEach(function (op) {
+        var key = String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase()
+        if (key !== 'scope') return
+        String((op && op.val) || '')
+          .split('|')
+          .forEach(function (value) {
+            var norm = value.trim().toLowerCase()
+            if (norm && values.indexOf(norm) === -1) values.push(norm)
+          })
+      })
+      var hasContent = values.indexOf('content') !== -1
+      var hasStructure = values.indexOf('structure') !== -1
+      if (hasContent && !hasStructure) return 'content'
+      if (hasStructure && !hasContent) return 'structure'
+      return 'all'
+    }
+
+    function queryIsScopeOnly(q) {
+      var parsed = parseFilterQuery(String(q || ''))
+      if (parsed.textTokens.length || !parsed.operators.length) return false
+      return parsed.operators.every(function (op) {
+        return String((op && op.key) || '').replace(/^[!-]/, '').toLowerCase() === 'scope'
+      })
     }
 
     function isStructuralModel(entry) {
@@ -115,34 +140,45 @@
       return b
     }
 
-    function levelBadge(kind, core) {
-      var names = {
-        domain: 'Domain',
-        document: 'Model',
-        section: 'Concept',
-        field: 'Field',
-        matrix: 'Matrix',
-        element: 'Element',
+    function iconMarkup(name, size) {
+      if (typeof nnIcons === 'undefined' || !nnIcons || typeof nnIcons.getSvg !== 'function') {
+        return ''
       }
-      var badge = el('span', 'nn-navigator-level', names[kind] || kind)
-      var level = kind === 'document' ? 'model' : kind === 'section' ? 'concept' : kind
-      badge.setAttribute('data-navigator-level', level)
-      badge.setAttribute('data-navigator-nature', natureOf(kind))
-      if (core) badge.setAttribute('data-navigator-core', 'true')
-      return badge
+      return nnIcons.getSvg(name, { size: size || 14 }) || ''
     }
 
-    function navRow(kind, label, detail, action, core) {
-      var row = button('', action)
-      row.className = 'nn-navigator-row'
+    function navRow(kind, ref, meta, action, core) {
+      var row = UI.NavRow(
+        { label: UI.Ku(kind, ref, { doc: doc }), meta: meta, onSelect: action },
+        { doc: doc },
+      )
       row.setAttribute('data-navigator-nature', natureOf(kind))
       if (core) row.setAttribute('data-navigator-core', 'true')
-      row.appendChild(levelBadge(kind, core))
-      row.appendChild(el('span', 'nn-navigator-row-label', label))
-      if (detail) row.appendChild(el('span', 'nn-navigator-row-detail', detail))
-      var arrow = el('span', 'nn-navigator-row-arrow', '→')
-      arrow.setAttribute('aria-hidden', 'true')
-      row.appendChild(arrow)
+      return row
+    }
+
+    function conceptRef(model, name) {
+      var cMeta = conceptMetaOf(schema.concepts, name)
+      return { model: String(model.id), concept: name, label: name, index: cMeta.index, color: cMeta.color }
+    }
+
+    function matrixRow(model, mx, concept) {
+      var slug = String(mx.slug || mx.name || 'matrix')
+      var row = navRow(
+        'matrix',
+        { model: String(model.id), name: slug, label: mx.name || slug },
+        (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
+        function () {
+          go({
+            focus: String(model.id),
+            concept: concept || mx.source || mx.target || '',
+            matrix: slug,
+            element: '',
+            field: '',
+          })
+        },
+      )
+      row.setAttribute('data-explorer-matrix', slug)
       return row
     }
 
@@ -287,7 +323,6 @@
       var hashStr = String((doc.location && doc.location.hash) || '')
       var next = {
         sub: 'browse',
-        scope: 'all',
         mode: 'cards',
         focus: '',
         concept: '',
@@ -306,7 +341,6 @@
       if (addressRoute) {
         Object.assign(next, resolveAddressState(addressRoute.address, addressRoute.params))
         if (VALID_MODES.indexOf(addressRoute.params.get('mode')) >= 0) next.mode = addressRoute.params.get('mode')
-        if (VALID_SCOPES.indexOf(addressRoute.params.get('scope')) >= 0) next.scope = addressRoute.params.get('scope')
       }
       var prefix = ['#navigator', '#explorer', '#files', '#matrices'].find(function (p) {
         return hashStr === p || hashStr.indexOf(p + '&') === 0 || hashStr.indexOf(p + '?') === 0
@@ -320,8 +354,6 @@
         var params = new URLSearchParams(paramStr)
         var sub = params.get('sub') || ''
         if (VALID_SUBS.indexOf(sub) >= 0) next.sub = sub
-        var scope = params.get('scope') || ''
-        if (VALID_SCOPES.indexOf(scope) >= 0) next.scope = scope
         var mode = params.get('mode') || ''
         if (VALID_MODES.indexOf(mode) >= 0) next.mode = mode
         next.focus = params.get('focus') || ''
@@ -358,7 +390,6 @@
     function hashOf(next) {
       var entries = []
       if (next.sub && next.sub !== 'browse') entries.push(['sub', next.sub])
-      if (next.scope && next.scope !== 'all') entries.push(['scope', next.scope])
       if (next.mode && next.mode !== 'cards') entries.push(['mode', next.mode])
       var address = next.sub === 'files' || next.sub === 'matrices' ? '' : canonicalNavigatorAddress(next)
       ;(address ? ['from', 'run', 'step', 'q', 'sort', 'g'] : ['focus', 'concept', 'element', 'field', 'matrix', 'from', 'run', 'step', 'q', 'sort', 'g']).forEach(
@@ -378,7 +409,6 @@
       var next = Object.assign(
         {
           sub: base.sub,
-          scope: base.scope,
           mode: base.mode,
           q: base.q,
           sort: base.sort,
@@ -512,25 +542,26 @@
 
     function renderModeToolbar(parent, activeMode, onModeChange) {
       var bar = el('div', 'nn-explorer-mode-bar')
-      var group = el('div', 'nn-viewmode')
-      group.setAttribute('role', 'group')
-      group.setAttribute('aria-label', 'Presentation mode')
-      ;[
-        ['sheets', 'Sheets'],
-        ['cards', 'Cards'],
-        ['badges', 'Badges'],
-        ['table', 'Table'],
-      ].forEach(function (pair) {
-        var b = el('button', 'nn-viewmode-btn' + (activeMode === pair[0] ? ' active' : ''), pair[1])
-        b.type = 'button'
-        b.setAttribute('data-explorer-mode', pair[0])
-        b.setAttribute('aria-pressed', activeMode === pair[0] ? 'true' : 'false')
-        b.addEventListener('click', function () {
-          if (pair[0] !== activeMode) onModeChange(pair[0])
-        })
-        group.appendChild(b)
-      })
-      bar.appendChild(group)
+      bar.appendChild(
+        UI.Tabs(
+          {
+            variant: 'segmented',
+            ariaLabel: 'Presentation mode',
+            active: activeMode,
+            items: ['sheets', 'cards', 'badges', 'table'].map(function (mode) {
+              return {
+                id: mode,
+                label: mode.charAt(0).toUpperCase() + mode.slice(1),
+                attrs: { 'data-explorer-mode': mode },
+              }
+            }),
+            onSelect: function (mode) {
+              if (mode !== activeMode) onModeChange(mode)
+            },
+          },
+          { doc: doc },
+        ),
+      )
       parent.appendChild(bar)
     }
 
@@ -650,33 +681,23 @@
       )
     }
 
-    function sheetSection(kind, label, core) {
+    function sheetSection(kind, label) {
       var section = el('section', 'nn-navigator-sheet nn-navigator-sheet--open')
       section.setAttribute('data-navigator-nature', natureOf(kind))
-      if (core) section.setAttribute('data-navigator-core', 'true')
       var head = el('div', 'nn-navigator-sheet-body')
       var title = el('div', 'nn-navigator-sheet-heading')
-      title.appendChild(levelBadge(kind, core))
-      if (UI && typeof UI.Ku === 'function') {
-        try {
-          title.appendChild(
-            UI.Ku(
-              kind,
-              {
-                label: label,
-                name: label,
-                concept: kind === 'section' ? label : undefined,
-                model: kind === 'domain' ? fallbackModelId : current.focus || '',
-              },
-              { doc: doc },
-            ),
-          )
-        } catch {
-          title.appendChild(el('strong', null, label))
-        }
-      } else {
-        title.appendChild(el('strong', null, label))
-      }
+      title.appendChild(
+        UI.Ku(
+          kind,
+          {
+            label: label,
+            name: label,
+            concept: kind === 'section' ? label : current.concept || undefined,
+            model: current.focus || '',
+          },
+          { doc: doc },
+        ),
+      )
       head.appendChild(title)
       section.appendChild(head)
       return { section: section, body: head }
@@ -742,7 +763,7 @@
     }
 
     function renderOnboarding(bodyHost) {
-      if (!onboardVisible || current.sub !== 'browse' || current.focus || current.q) return
+      if (!helpOpen || current.sub !== 'browse' || current.focus || current.q) return
       var box = el('section', 'nn-explorer-onboarding')
       box.setAttribute('data-explorer-onboarding', 'true')
       var contentModels = models.filter(function (m) {
@@ -775,8 +796,8 @@
             ' structure & records · ' +
             String(elements.length) +
             ' knowledge units' +
-            (hasFiles ? ' · ' + String(filesPayload.inventory.length) + ' files' : '') +
-            (hasMatrices ? ' · ' + String(matrices.length) + ' matrices' : ''),
+            (hasFiles ? ' · ' + plural(filesPayload.inventory.length, 'file') : '') +
+            (hasMatrices ? ' · ' + plural(matrices.length, 'matrix', 'matrices') : ''),
         ),
       )
       var actions = el('div', 'nn-explorer-onboarding-actions')
@@ -811,7 +832,7 @@
       box.appendChild(left)
       box.appendChild(
         button('Hide', function () {
-          onboardVisible = false
+          helpOpen = false
           render()
         }, 'nn-explorer-onboarding-hide'),
       )
@@ -866,13 +887,53 @@
       bodyHost.appendChild(panel)
     }
 
+    // The values the concept's elements hold in one field; each opens the elements holding it.
+    function fieldValues(model, concept, field) {
+      var counts = new Map()
+      inModelOf(model).forEach(function (e) {
+        if (!e || e.concept !== concept) return
+        var raw = e.fields ? e.fields[field] : null
+        ;(Array.isArray(raw) ? raw : [raw]).forEach(function (v) {
+          var text = v == null || typeof v === 'object' ? '' : String(v).trim()
+          if (text) counts.set(text, (counts.get(text) || 0) + 1)
+        })
+      })
+      var box = el('section', 'nn-explorer-values')
+      box.appendChild(el('h3', 'font-semibold mt-4', 'Values in use (' + counts.size + ')'))
+      if (!counts.size) {
+        box.appendChild(el('p', 'text-sm muted', 'No element fills this field.'))
+        return box
+      }
+      var list = el('div', 'nn-explorer-value-list')
+      var sorted = Array.from(counts).sort(function (a, b) {
+        return b[1] - a[1]
+      })
+      sorted.slice(0, 30).forEach(function (pair) {
+        var chip = el('button', 'nn-explorer-value', pair[0] + ' · ' + pair[1])
+        chip.type = 'button'
+        chip.title = pair[0]
+        chip.setAttribute('data-explorer-value', pair[0])
+        chip.addEventListener('click', function () {
+          go({ field: '', q: formatFacetToken(field, pair[0]) })
+        })
+        list.appendChild(chip)
+      })
+      box.appendChild(list)
+      if (sorted.length > 30)
+        box.appendChild(el('p', 'text-sm muted', sorted.length - 30 + ' more values not listed.'))
+      return box
+    }
+
     function renderBrowse(bodyHost) {
+      var backButton = null
       if (current.from) {
-        bodyHost.appendChild(
-          button('← Back', function () {
+        backButton = button(
+          '← Back',
+          function () {
             var back = String(current.from)
             doc.location.hash = back.charAt(0) === '#' ? back : '#' + back
-          }),
+          },
+          'nn-back',
         )
       }
       var chosen = models.find(function (m) {
@@ -881,20 +942,23 @@
 
       // 1. Domain Root
       if (!chosen) {
+        if (backButton) bodyHost.appendChild(backButton)
         if (current.element) {
           applyFilterScope({ active: false })
           bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
           return
         }
-        // The bar's universe is what the chosen scope shows: Content leaves the structural
-        // collections (and their blueprints) out of its counts and facets.
+        var queryScope = queryModelScope(current.q)
         var scopeAdmits = function (model) {
-          if (current.scope === 'all') return true
-          return current.scope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
+          if (queryScope === 'all') return true
+          return queryScope === 'structure' ? isStructuralModel(model) : !isStructuralModel(model)
         }
         var scopedModels = models.filter(scopeAdmits)
         var scopedUniverse = elements.filter(function (e) {
           if (!e) return false
+          if (e.scope === 'content' || e.scope === 'structure') {
+            return queryScope === 'all' || e.scope === queryScope
+          }
           return scopeAdmits(
             models.find(function (m) {
               return String(m.id) === String(e.modelId || fallbackModelId)
@@ -905,8 +969,8 @@
         var domainHierarchy = domainAxes.length ? { axes: domainAxes, models: scopedModels } : null
         applyFilterScope({
           active: true,
-          elements: scopedUniverse,
-          models: scopedModels,
+          elements: elements,
+          models: models,
           sortable: true,
           hierarchy: domainHierarchy,
           scope: {
@@ -924,31 +988,6 @@
         renderHelpPanel(bodyHost)
         renderOnboarding(bodyHost)
 
-        var rootTop = el('div', 'nn-explorer-root-bar')
-        var scopeGroup = el('div', 'nn-viewmode nn-explorer-scope-group')
-        scopeGroup.setAttribute('role', 'group')
-        scopeGroup.setAttribute('aria-label', 'Model scope')
-        ;[
-          ['all', 'All'],
-          ['content', 'Content'],
-          ['structure', 'Structure'],
-        ].forEach(function (pair) {
-          var sb = el(
-            'button',
-            'nn-viewmode-btn' + (current.scope === pair[0] ? ' active' : ''),
-            pair[1],
-          )
-          sb.type = 'button'
-          sb.setAttribute('data-explorer-scope', pair[0])
-          sb.setAttribute('aria-pressed', current.scope === pair[0] ? 'true' : 'false')
-          sb.addEventListener('click', function () {
-            go({ scope: pair[0] })
-          })
-          scopeGroup.appendChild(sb)
-        })
-        rootTop.appendChild(scopeGroup)
-        bodyHost.appendChild(rootTop)
-
         var activeAxis =
           current.g &&
           domainAxes.find(function (ax) {
@@ -961,17 +1000,18 @@
           return
         }
 
-        // Transversal KU search results right at root when `q` is active!
-        if (current.q) {
-          var scopedRootElements = elements.filter(function (e) {
-            if (!e) return false
-            if (current.scope === 'all') return true
-            var owner = models.find(function (m) {
-              return String(m.id) === String(e.modelId || fallbackModelId)
-            })
-            var isStruct = isStructuralModel(owner)
-            return current.scope === 'structure' ? isStruct : !isStruct
-          })
+        // A pure model-scope filter still browses the grouped model list (filtered below);
+        // any text/unit query shows the matching units at the root like every other filter.
+        var onlyScopeFilter = queryIsScopeOnly(current.q)
+        var asksForUsers = parseFilterQuery(current.q || '').operators.some(function (op) {
+          return op.key === 'concept' && String(op.val).toLowerCase() === 'user'
+        })
+        if (asksForUsers && !usersOf(elements).length) {
+          bodyHost.appendChild(usersGuidance())
+          return
+        }
+        if (current.q && !onlyScopeFilter) {
+          var scopedRootElements = elements
           var matchedRoot = filteredList(scopedRootElements)
           var searchHead = el('div', 'nn-explorer-section-head')
           searchHead.appendChild(
@@ -995,7 +1035,7 @@
         var groupsWrap = el('div', 'nn-navigator-groups')
         bodyHost.appendChild(groupsWrap)
         var topModels = models.filter(function (m) {
-          return !parentModel(m)
+          return !parentModel(m) && scopeAdmits(m)
         })
         var collectionsBucket = []
         var contentBucket = []
@@ -1008,16 +1048,15 @@
 
         function buildBranch(m) {
           var children = models.filter(function (cand) {
-            return parentModel(cand) === m
+            return parentModel(cand) === m && scopeAdmits(cand)
           })
           var li = el('li', 'nn-navigator-tree-item')
           var detail =
             (m.storage && m.storage.concept ? m.storage.concept + ' · ' : '') +
-            String(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length) +
-            ' elements'
+            plural(typeof m.elementCount === 'number' ? m.elementCount : inModelOf(m).length, 'element')
           var row = navRow(
             'document',
-            m.title || m.id,
+            { id: String(m.id), model: String(m.id), label: m.title || m.id },
             detail,
             function () {
               go({ focus: String(m.id), concept: '', element: '', field: '', matrix: '' })
@@ -1073,7 +1112,7 @@
               if (open) shown = shown.concat(hiddenRows)
             }
           }
-          head.appendChild(el('span', 'nn-navigator-group-count', String(shown.length)))
+          head.appendChild(el('span', 'nn-navigator-group-count', shown.length + (shown.length < members.length ? ' of ' + members.length : '')))
           section.appendChild(head)
           var ul = el('ul', 'nn-navigator-tree')
           shown.forEach(function (m) {
@@ -1083,23 +1122,22 @@
           groupsWrap.appendChild(section)
         }
 
-        if (current.scope !== 'structure') {
-          appendGroup('collections', 'Collections', collectionsBucket)
-          appendGroup('content', 'Content', contentBucket)
-        }
-        if (current.scope !== 'content') {
-          appendGroup('records', 'Structure & Records', structureBucket, {
-            hidden: isCollapsedRecord,
-          })
-        }
+        appendGroup('collections', 'Collections', collectionsBucket)
+        appendGroup('content', 'Content', contentBucket)
+        appendGroup('records', 'Structure & Records', structureBucket, {
+          hidden: isCollapsedRecord,
+        })
         if (!groupsWrap.children.length) {
-          groupsWrap.appendChild(el('p', 'nn-navigator-empty', 'No models in this scope.'))
+          groupsWrap.appendChild(UI.EmptyState({ message: 'No models in this scope.' }, { doc: doc }))
         }
         return
       }
 
-      // Breadcrumb for all inner levels
-      bodyHost.appendChild(renderTrail(chosen))
+      // Breadcrumb for all inner levels, with the way back at its start.
+      var trailRow = el('div', 'nn-trail-row')
+      if (backButton) trailRow.appendChild(backButton)
+      trailRow.appendChild(renderTrail(chosen))
+      bodyHost.appendChild(trailRow)
       renderHelpPanel(bodyHost)
 
       var rawInModel = inModelOf(chosen)
@@ -1140,24 +1178,29 @@
           },
         })
 
-        var mSheetObj = sheetSection('document', chosen.title || chosen.id, isStructuralModel(chosen))
-        mSheetObj.section.setAttribute('data-explorer-model-sheet', String(chosen.id))
-        var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
-        var mHeading = mSheetObj.section.querySelector('.nn-navigator-sheet-heading')
-        if (chosenBlueprint && mHeading) {
-          var blueprintChip = el('span', 'nn-navigator-blueprint-chip', chosenBlueprint)
-          blueprintChip.setAttribute('data-navigator-blueprint-chip', chosenBlueprint)
-          mHeading.appendChild(blueprintChip)
-        }
-        var mBody = mSheetObj.body
-        bodyHost.appendChild(mSheetObj.section)
-
         // A chosen hierarchy axis lays the model and the models it contains out as one tree.
         var activeModelAxis =
           current.g &&
           modelAxes.find(function (ax) {
             return ax && String(ax.id) === String(current.g)
           })
+
+        var chosenBlueprint = String(chosen.blueprint || chosen.family || '').trim()
+        var modelCard = modelCardNode(doc, chosen, {
+          domId: 'model-card-' + String(chosen.id || 'model').replace(/[^a-zA-Z0-9_-]+/g, '-'),
+          payload: { schema: schema, model: model, meta: meta },
+          blueprintChip: chosenBlueprint || null,
+          // The Concepts and Elements sections follow the card, except under a tree axis.
+          listsBelow: !activeModelAxis,
+          collapsible: false,
+          open: true,
+        })
+        modelCard.setAttribute('data-explorer-model-sheet', String(chosen.id))
+        if (isStructuralModel(chosen)) modelCard.setAttribute('data-navigator-core', 'true')
+        bodyHost.appendChild(modelCard)
+        var mBody = el('div', 'nn-explorer-model-body')
+        bodyHost.appendChild(mBody)
+
         if (activeModelAxis) {
           var modelTreeBox = el('div', 'overflow-x-auto')
           mBody.appendChild(modelTreeBox)
@@ -1176,7 +1219,7 @@
           children.forEach(function (child) {
             var crow = navRow(
               'document',
-              child.title || child.id,
+              { id: String(child.id), model: String(child.id), label: child.title || child.id },
               (child.storage && child.storage.concept) || '',
               function () {
                 go({ focus: String(child.id), concept: '', element: '', field: '', matrix: '' })
@@ -1204,19 +1247,33 @@
         if (current.q) conceptNames = conceptNames.filter(function (c) { return conceptCounts[c] > 0 })
         if (conceptNames.length) {
           mBody.appendChild(el('h3', 'font-semibold mt-4', 'Concepts'))
-          var cWrap = el('div', 'nn-explorer-component-pills')
+          var conceptRow = function (cName) {
+            var count = conceptCounts[cName] || 0
+            var row = navRow('section', conceptRef(chosen, cName), plural(count, 'element'), function () {
+              go({ focus: String(chosen.id), concept: cName, element: '', field: '', matrix: '' })
+            })
+            row.setAttribute('data-explorer-concept', cName)
+            return row
+          }
+          var cWrap = el('div', 'nn-explorer-rows nn-explorer-concepts')
+          var emptyNames = []
           conceptNames.forEach(function (cName) {
-            var cBtn = button(
-              cName + ' (' + String(conceptCounts[cName] || 0) + ')',
-              function () {
-                go({ focus: String(chosen.id), concept: cName, element: '', field: '', matrix: '' })
-              },
-              'nn-explorer-component-pill',
-            )
-            cBtn.setAttribute('data-explorer-concept', cName)
-            cWrap.appendChild(cBtn)
+            if (conceptCounts[cName]) cWrap.appendChild(conceptRow(cName))
+            else emptyNames.push(cName)
           })
           mBody.appendChild(cWrap)
+          if (emptyNames.length) {
+            var emptyBox = el('details', 'nn-explorer-empty-concepts')
+            emptyBox.appendChild(
+              el('summary', null, plural(emptyNames.length, 'concept') + ' without elements'),
+            )
+            var emptyRows = el('div', 'nn-explorer-rows')
+            emptyNames.forEach(function (cName) {
+              emptyRows.appendChild(conceptRow(cName))
+            })
+            emptyBox.appendChild(emptyRows)
+            mBody.appendChild(emptyBox)
+          }
         }
 
         // Matrix components of this model
@@ -1226,23 +1283,7 @@
         if (modelMatrices.length) {
           mBody.appendChild(el('h3', 'font-semibold mt-4', 'Matrices'))
           modelMatrices.forEach(function (mx) {
-            var slug = String(mx.slug || mx.name || 'matrix')
-            var mxRow = navRow(
-              'matrix',
-              mx.name || slug,
-              (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
-              function () {
-                go({
-                  focus: String(chosen.id),
-                  concept: mx.source || mx.target || '',
-                  matrix: slug,
-                  element: '',
-                  field: '',
-                })
-              },
-            )
-            mxRow.setAttribute('data-explorer-matrix', slug)
-            mBody.appendChild(mxRow)
+            mBody.appendChild(matrixRow(chosen, mx))
           })
         }
 
@@ -1276,15 +1317,15 @@
           return f && f.name === current.field
         })
         var fObj = sheetSection('field', current.field)
-        fObj.body.appendChild(
-          el(
-            'p',
-            'text-sm mt-2',
-            fDef
-              ? (fDef.type || 'text') + (fDef.description ? ' · ' + fDef.description : '')
-              : 'Field definition not available.',
-          ),
-        )
+        if (fDef) {
+          fObj.body.appendChild(
+            conceptFieldNodes(doc, fDef, concept, schema, String(chosen.id)).dd,
+          )
+          fObj.body.appendChild(fieldValues(chosen, concept, current.field))
+        } else {
+          fObj.body.appendChild(el('p', 'text-sm mt-2', 'Field definition not available.'))
+        }
+        fObj.section.classList.add('nn-explorer-field')
         bodyHost.appendChild(fObj.section)
         return
       }
@@ -1356,13 +1397,18 @@
 
         if (fieldDefs.length) {
           cBody.appendChild(el('h3', 'font-semibold mt-4', 'Fields'))
-          var fWrap = el('div', 'nn-explorer-component-pills')
+          var fWrap = el('div', 'nn-explorer-rows')
           fieldDefs.forEach(function (fd) {
-            var fb = button(fd.name + (fd.type ? ' (' + fd.type + ')' : ''), function () {
-              go({ focus: String(chosen.id), concept: concept, field: fd.name, element: '', matrix: '' })
-            })
-            fb.setAttribute('data-explorer-field', fd.name)
-            fWrap.appendChild(fb)
+            var row = navRow(
+              'field',
+              { model: String(chosen.id), concept: concept, name: fd.name, label: fd.name },
+              fd.type || '',
+              function () {
+                go({ focus: String(chosen.id), concept: concept, field: fd.name, element: '', matrix: '' })
+              },
+            )
+            row.setAttribute('data-explorer-field', fd.name)
+            fWrap.appendChild(row)
           })
           cBody.appendChild(fWrap)
         }
@@ -1376,16 +1422,7 @@
         if (cMatrices.length) {
           cBody.appendChild(el('h3', 'font-semibold mt-4', 'Matrices'))
           cMatrices.forEach(function (mx) {
-            var slug = String(mx.slug || mx.name || 'matrix')
-            var mr = navRow(
-              'matrix',
-              mx.name || slug,
-              (mx.source || '') + (mx.target ? ' × ' + mx.target : ''),
-              function () {
-                go({ focus: String(chosen.id), concept: concept, matrix: slug, element: '', field: '' })
-              },
-            )
-            cBody.appendChild(mr)
+            cBody.appendChild(matrixRow(chosen, mx, concept))
           })
         }
 
@@ -1411,19 +1448,9 @@
         bodyHost.appendChild(el('p', null, 'Element not found in this model.'))
         return
       }
-      var fields = Object.keys(item.fields || {}).map(function (key) {
-        return { name: key, value: item.fields[key], type: fieldTypeOf(schema, item.concept, key) }
-      })
       var itemConceptDef = (schema.concepts || []).find(function (c) {
         return c.name === item.concept
       })
-      ;(itemConceptDef && Array.isArray(itemConceptDef.fields) ? itemConceptDef.fields : []).forEach(
-        function (def) {
-          if (!def || !def.name || def.name === 'sources' || def.name === 'source') return
-          if (Object.prototype.hasOwnProperty.call(item.fields || {}, def.name)) return
-          fields.push({ name: def.name, value: '', type: def.type || def.widget || '' })
-        },
-      )
       var sheetOpts = current.step
         ? {
             payload: {
@@ -1436,18 +1463,14 @@
         : undefined
       var cardActions = buildCardActions()
       var card = UI.ElementCard(
-        {
-          id: item.id,
-          name: item.name,
-          conceptId: item.concept,
-          description: item.description,
-          fields: fields,
-          relations: item.relations || [],
-          incomingRelations: incoming[item.id] || [],
-          citations: item.citations,
-          tags: getElementEffectiveTags(item),
-          path: canonicalElementAddress(item, chosen.id) || null,
-        },
+        elementCardData(item, {
+          refs: refs,
+          concepts: schema.concepts,
+          schema: schema,
+          incoming: incoming[item.id],
+          modelId: chosen.id,
+          declaredFields: itemConceptDef && itemConceptDef.fields,
+        }),
         {
           doc: doc,
           domId: 'el-' + String(item.id || ''),
@@ -1462,6 +1485,24 @@
           isKnowledgeBound: cardActions.isKnowledgeBound,
           referenceIndex: (doc.__nnConsoleState && doc.__nnConsoleState.referenceIndex) || null,
           onReference: cardActions.onReference,
+          // A relation row opens its target, with the way back in the address.
+          onRelation: function (target) {
+            var address = String(target)
+            var hit =
+              elements.find(function (e) {
+                return (
+                  String(e.id) === address ||
+                  (e.modelId && e.modelId + '@' + (e.slug || e.id) === address)
+                )
+              }) || findElementByAddress(String(chosen.id), address)
+            if (hit)
+              go({
+                focus: String(hit.modelId || fallbackModelId),
+                concept: hit.concept,
+                element: String(hit.id),
+                from: hashOf(current),
+              })
+          },
           onRef: function (refId) {
             var target = refs && isObject(refs[String(refId)]) ? refs[String(refId)] : null
             if (target) renderRefDialog(doc, target)
@@ -1479,9 +1520,9 @@
         },
       )
       wireCardMedia(doc, card, item, conceptMetaOf(schema.concepts || [], item.concept).hexColor)
-      var cardHead = card.querySelector('.nn-card-head')
-      if (cardHead) cardHead.insertBefore(levelBadge('element', isStructuralModel(chosen)), cardHead.firstChild)
       bodyHost.appendChild(card)
+      var connections = connectionsSection(doc, String(item.id), elements, schema)
+      if (connections) bodyHost.appendChild(connections)
 
       if (item.concept === 'Artifact' && current.run) {
         var recorded = runRecordedForArtifact({ model: model }, item, current.run)
@@ -1504,15 +1545,25 @@
           containment.appendChild(el('h3', 'nn-navigator-relations-title', 'Containment'))
           if (parentM) {
             containment.appendChild(
-              navRow('document', parentM.title || parentM.id, 'Contained by', function () {
-                go({ focus: String(parentM.id), concept: '', element: '', field: '', matrix: '' })
-              }),
+              navRow(
+                'document',
+                { id: String(parentM.id), model: String(parentM.id), label: parentM.title || parentM.id },
+                'Contained by',
+                function () {
+                  go({ focus: String(parentM.id), concept: '', element: '', field: '', matrix: '' })
+                },
+              ),
             )
           }
           children.forEach(function (ch) {
-            var containedRow = navRow('document', ch.title || ch.id, 'Contains', function () {
+            var containedRow = navRow(
+              'document',
+              { id: String(ch.id), model: String(ch.id), label: ch.title || ch.id },
+              'Contains',
+              function () {
                 go({ focus: String(ch.id), concept: '', element: '', field: '', matrix: '' })
-              })
+              },
+            )
             containedRow.setAttribute('data-navigator-contained', String(ch.id))
             containment.appendChild(containedRow)
           })
@@ -1520,78 +1571,6 @@
         }
       }
 
-      // 1-hop Relations
-      var outgoing = []
-      var seenRel = {}
-      var atChar = String.fromCharCode(64)
-      ;(item.relations || []).forEach(function (edge) {
-        if (!edge || !edge.target) return
-        var tgt = String(edge.target)
-        var fullTgt = tgt.indexOf(atChar) >= 0 ? tgt : String(chosen.id) + atChar + tgt
-        var key = String(edge.field || '') + '\0' + fullTgt
-        if (seenRel[key]) return
-        seenRel[key] = true
-        outgoing.push({ field: edge.field || '', target: fullTgt })
-      })
-      Object.keys(item.fields || {}).forEach(function (key) {
-        var vals = Array.isArray(item.fields[key]) ? item.fields[key] : [item.fields[key]]
-        vals.forEach(function (v) {
-          if (typeof v !== 'string') return
-          var tr = v.trim()
-          if (tr.charAt(0) !== '@') return
-          var ref = tr.slice(1)
-          var fullRef = ref.indexOf(atChar) >= 0 ? ref : String(chosen.id) + atChar + ref
-          var k2 = key + '\0' + fullRef
-          if (!seenRel[k2]) {
-            seenRel[k2] = true
-            outgoing.push({ field: key, target: fullRef })
-          }
-        })
-      })
-      var incEdges = (incoming[item.id] || []).map(function (e) {
-        return { direction: 'in', field: e.field || 'link', address: e.target }
-      })
-      var relItems = outgoing
-        .map(function (e) {
-          return { direction: 'out', field: e.field || 'link', address: e.target }
-        })
-        .concat(incEdges)
-      if (relItems.length) {
-        var relBlock = el('section', 'nn-navigator-relations')
-        relBlock.setAttribute('data-navigator-graph', 'true')
-        relBlock.appendChild(el('h3', 'nn-navigator-relations-title', 'Relations'))
-        var rList = el('ul', 'nn-navigator-relations-list')
-        relItems.forEach(function (rel) {
-          var li = el('li', 'nn-navigator-relations-item')
-          li.setAttribute('data-navigator-direction', rel.direction)
-          li.appendChild(
-            el('span', 'nn-navigator-relations-dir', rel.direction === 'out' ? 'Points to' : 'Pointed to by'),
-          )
-          li.appendChild(el('span', 'nn-navigator-relations-field', rel.field))
-          var tgtEl = elements.find(function (e) {
-            var address = String(rel.address || '')
-            return String(e.id) === address ||
-              (e.modelId && String(e.modelId) + '@' + String(e.slug || e.id) === address)
-          })
-          if (tgtEl) {
-            var rb = button(tgtEl.name || tgtEl.id, function () {
-              go({
-                focus: String(tgtEl.modelId || fallbackModelId),
-                concept: tgtEl.concept,
-                element: String(tgtEl.id),
-                from: hashOf(current),
-              })
-            })
-            rb.classList.add('nn-navigator-relations-target')
-            li.appendChild(rb)
-          } else {
-            li.appendChild(el('span', 'nn-navigator-relations-target', rel.address || '(unresolved)'))
-          }
-          rList.appendChild(li)
-        })
-        relBlock.appendChild(rList)
-        bodyHost.appendChild(relBlock)
-      }
     }
 
     function render() {
@@ -1599,60 +1578,49 @@
       try {
         host.innerHTML = ''
         var subBar = el('div', 'nn-explorer-subbar')
-        var subNav = el('nav', 'nn-explorer-subtabs tabs tabs-bordered gap-1')
-        subNav.setAttribute('aria-label', 'Navigator views')
-        var subNavList = el('div', 'nn-explorer-subtabs-list')
-        ;[
-          { id: 'browse', label: 'Browse', show: true },
-          {
-            id: 'files',
-            label:
-              'Files' +
-              (filesPayload && Array.isArray(filesPayload.inventory)
-                ? ' (' + String(filesPayload.inventory.length) + ')'
-                : ''),
-            show: hasFiles,
-          },
-          {
-            id: 'matrices',
-            label: 'Matrices (' + String(matrices.length) + ')',
-            show: hasMatrices,
-          },
-        ].forEach(function (tabDef) {
-          if (!tabDef.show) return
-          var on = current.sub === tabDef.id
-          var btn = el(
-            'button',
-            'nn-view-tab nn-view-subtab nn-explorer-subtab' + (on ? ' active' : ''),
-            tabDef.label,
-          )
-          btn.type = 'button'
-          btn.setAttribute('data-explorer-subtab', tabDef.id)
-          btn.setAttribute('aria-current', on ? 'page' : 'false')
-          btn.addEventListener('click', function () {
-            go({ sub: tabDef.id })
+        var inventory = filesPayload && Array.isArray(filesPayload.inventory) ? filesPayload.inventory : null
+        subBar.appendChild(
+          UI.Tabs(
+            {
+              ariaLabel: 'Navigator views',
+              active: current.sub,
+              items: [
+                { id: 'browse', label: 'Browse', show: true },
+                { id: 'files', label: 'Files', count: inventory && inventory.length, show: hasFiles },
+                { id: 'matrices', label: 'Matrices', count: matrices.length, show: hasMatrices },
+              ]
+                .filter(function (tab) {
+                  return tab.show
+                })
+                .map(function (tab) {
+                  tab.attrs = { 'data-explorer-subtab': tab.id }
+                  return tab
+                }),
+              onSelect: function (id) {
+                go({ sub: id })
+              },
+            },
+            { doc: doc },
+          ),
+        )
+
+        if (current.sub === 'browse') {
+          var helpBtn = el('button', 'nn-explorer-info-btn' + (helpOpen ? ' active' : ''))
+          helpBtn.type = 'button'
+          helpBtn.setAttribute('data-explorer-info-btn', 'true')
+          helpBtn.setAttribute('aria-expanded', helpOpen ? 'true' : 'false')
+          helpBtn.setAttribute('aria-label', helpOpen ? 'Hide help' : 'Show help')
+          helpBtn.setAttribute('title', helpOpen ? 'Hide help' : 'Show help')
+          helpBtn.innerHTML = iconMarkup('info', 16) || '<span aria-hidden="true">i</span>'
+          helpBtn.addEventListener('click', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
+            helpOpen = !helpOpen
+            render()
           })
-          subNavList.appendChild(btn)
-        })
-        subNav.appendChild(subNavList)
-        subBar.appendChild(subNav)
-
-        var subControls = el('div', 'nn-explorer-subcontrols')
-        var helpBtn = button('Search tips ?', function () {
-          helpOpen = !helpOpen
-          if (current.sub !== 'browse') go({ sub: 'browse' })
-          else render()
-        }, 'nn-explorer-help-btn' + (helpOpen ? ' active' : ''))
-        helpBtn.setAttribute('data-explorer-help-btn', 'true')
-        subControls.appendChild(helpBtn)
-
-        var guideBtn = button(onboardVisible ? 'Hide guide' : 'Show guide', function () {
-          onboardVisible = !onboardVisible
-          render()
-        }, 'nn-explorer-guide-btn')
-        guideBtn.setAttribute('data-explorer-onboarding-toggle', 'true')
-        subControls.appendChild(guideBtn)
-        subBar.appendChild(subControls)
+          var subControls = el('div', 'nn-explorer-subcontrols')
+          subControls.appendChild(helpBtn)
+          subBar.appendChild(subControls)
+        }
         host.appendChild(subBar)
 
         var bodyHost = el('div', 'nn-explorer-body')
@@ -1661,21 +1629,6 @@
         if (current.sub === 'files' && hasFiles) {
           applyFilterScope({ active: false })
           var filesHost = el('section', 'nn-explorer-files-host')
-          filesHost.innerHTML =
-            '<div class="nn-files-toolbar">' +
-            '<div class="nn-files-view-toggle">' +
-            '<button type="button" class="nn-btn nn-btn-sm active" data-mode="explorer">Browse files</button>' +
-            '<button type="button" class="nn-btn nn-btn-sm" data-mode="pipeline">Processing stages</button>' +
-            '</div>' +
-            '<div class="nn-files-toolbar-actions"><span class="nn-files-stat-pill"></span></div>' +
-            '</div>' +
-            '<div class="nn-files-view-container view-mode-explorer">' +
-            '<div class="nn-files-split">' +
-            '<aside class="nn-files-sidebar" aria-label="Workspace Files Categories"></aside>' +
-            '<div class="nn-files-detail" aria-label="File Details and Dashboard"></div>' +
-            '</div>' +
-            '<div class="nn-files-pipeline" aria-label="5-stage processing" style="display: none;"></div>' +
-            '</div>'
           bodyHost.appendChild(filesHost)
           renderFilesTab(doc, filesPayload, {
             host: filesHost,
@@ -1701,8 +1654,7 @@
         renderBrowse(bodyHost)
       } finally {
         isRendering = false
-        // Review mode decorates cards (change state, proposal anchors) on this signal; the
-        // shell only emits it for #nn-content, so the view announces its own panel.
+        // Review mode decorates cards (change state, proposal anchors) on this signal.
         var RenderedEvent =
           (doc.defaultView && doc.defaultView.CustomEvent) ||
           (typeof CustomEvent !== 'undefined' ? CustomEvent : null)
