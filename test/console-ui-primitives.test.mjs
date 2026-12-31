@@ -174,6 +174,27 @@ describe('StatusBadge', () => {
   })
 })
 
+describe('FactList', () => {
+  it('pairs each label with its text or its nodes', () => {
+    const badge = UI.StatusBadge({ status: 'done' }, { doc: document })
+    const list = UI.FactList(
+      {
+        items: [
+          { label: 'Next', value: 'Review' },
+          { label: 'State', children: [badge], attrs: { 'data-fact': 'state' } },
+        ],
+      },
+      { doc: document },
+    )
+    assert.equal(list.tagName, 'DL')
+    assert.deepEqual(
+      [...list.children].map((n) => n.tagName + ':' + n.textContent),
+      ['DT:Next', 'DD:Review', 'DT:State', 'DD:done'],
+    )
+    assert.ok(list.querySelector('[data-fact="state"]').contains(badge))
+  })
+})
+
 describe('SearchInput, EmptyState and NavRow', () => {
   it('reports what is typed in a labelled search box', () => {
     const seen = []

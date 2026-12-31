@@ -458,6 +458,9 @@
     '.nn-mini-name{font-size:var(--nn-text-micro,12px);font-weight:600;color:var(--nn-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.nn-mini-meta{font-size:var(--nn-text-micro,12px);color:var(--nn-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.nn-mini>.nn-status-badge{flex:0 0 auto}',
+    '.nn-fact-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.6em 1.5em;align-items:baseline;margin:0;font-size:var(--nn-text-small,14px)}',
+    '.nn-fact-list dt{color:var(--nn-muted)}',
+    '.nn-fact-list dd{display:flex;flex-wrap:wrap;align-items:center;gap:.4em .75em;margin:0;min-width:0;overflow-wrap:anywhere}',
     // ElementPreview (generic floating detail) + the mini's info affordance.
     '.nn-preview{position:fixed;z-index:60;width:clamp(26rem,60vw,52rem);max-width:calc(100vw - 1.5rem);max-height:calc(100vh - 1.5rem);overflow:auto;overscroll-behavior:contain;background:var(--nn-surface);border:1px solid var(--nn-border);border-radius:var(--nn-radius,10px);box-shadow:0 12px 32px rgba(0,0,0,.16);padding:.6rem .8rem}',
     '.nn-preview[hidden]{display:none}',
@@ -5614,6 +5617,23 @@
     return input
   }
 
+  /**
+   * Label and value pairs: `items` is [{ label, value | children, attrs }]. `value` is text,
+   * `children` are nodes (a Ku, a StatusBadge...) that wrap onto as many lines as they need.
+   */
+  function FactList(data, opts) {
+    var doc = resolveDoc(opts)
+    var list = makeEl(doc, 'dl', 'nn-fact-list')
+    list.setAttribute('data-nn-component', 'fact-list')
+    ;(data.items || []).forEach(function (item) {
+      list.appendChild(makeEl(doc, 'dt', '', item.label))
+      var value = makeEl(doc, 'dd', '', item.value)
+      setAttrs(value, item.attrs)
+      list.appendChild(appendAll(value, item.children))
+    })
+    return list
+  }
+
   /** What a list says when it has nothing to show. */
   function EmptyState(data, opts) {
     var doc = resolveDoc(opts)
@@ -6420,6 +6440,7 @@
     Dialog: Dialog,
     SearchInput: SearchInput,
     EmptyState: EmptyState,
+    FactList: FactList,
     NavRow: NavRow,
     el: el,
     makeEl: makeEl,

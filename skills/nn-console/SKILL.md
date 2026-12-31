@@ -90,7 +90,7 @@ Whenever displaying, citing, or referencing a **Knowledge Unit** (element, conce
 - **Tabular Data**: Use `ctx.ui.DataTable({ columns, rows, emptyText }, { doc, onEdit })`; a column with `kind: 'element'` draws its cells as units.
 - **Metrics & KPIs**: Use `ctx.ui.KpiGrid({ items: [{ label, value, hint }] }, { doc })`, and `ctx.ui.StackedBar` for shares of a total.
 - **Card Presentations**: Use `ctx.ui.ElementCard(...)`.
-- **Structure**: Use `ctx.ui.Tabs`, `ctx.ui.Dialog`, `ctx.ui.StatusBadge`, `ctx.ui.SearchInput`, `ctx.ui.EmptyState` and `ctx.ui.NavRow`; icons come from `ctx.ui.icon(name, size)`.
+- **Structure**: Use `ctx.ui.Tabs`, `ctx.ui.Dialog`, `ctx.ui.StatusBadge`, `ctx.ui.SearchInput`, `ctx.ui.EmptyState`, `ctx.ui.FactList` (label and value pairs) and `ctx.ui.NavRow`; icons come from `ctx.ui.icon(name, size)`.
 
 ```js
 mount: function (ctx) {

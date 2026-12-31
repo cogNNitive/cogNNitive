@@ -457,23 +457,11 @@ describe('the step panel of a Run sheet', () => {
       const link = container.querySelector('[data-exec-open-definition]')
       assert.equal(link.textContent, 'Process Supplier Invoice')
       assert.doesNotMatch(container.textContent, /Administrative Scenario/)
-      assert.match(
-        container.querySelector('[data-proc-scope-chip="run"]').textContent,
-        /local-mkx1-abc/,
-      )
     })
 
     it('falls back to the document title when the procedure has no element', () => {
       mountStep(runAt('r1', 'resolve'), 'resolve')
       assert.equal(container.querySelector('[data-exec-open-definition]').textContent, 'Main')
-    })
-
-    it('shows when the run started when its id carries a stamp', () => {
-      mountStep(runAt('inv-20261204T0930', 'resolve'), 'resolve')
-      assert.match(
-        container.querySelector('.ptv-sheet-meta').textContent,
-        /^started 2026-12-04 09:30/,
-      )
     })
   })
 

@@ -737,6 +737,7 @@
   /** The info control of a unit with one sheet: it swaps the sheet for the fields and back. */
   function infoToggle(doc, entry, panels, activate) {
     var bar = doc.createElement('div')
+    bar.className = 'nn-sheet-tabs--single'
     var button = doc.createElement('button')
     button.type = 'button'
     button.className = 'nn-tab ' + entry.className

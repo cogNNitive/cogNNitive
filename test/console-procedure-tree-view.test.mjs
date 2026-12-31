@@ -502,7 +502,7 @@ Write the idea.`
       'agent',
     )
     assert.deepEqual(
-      [...stepPanel().querySelectorAll('.branch-outcome')].map((b) => b.textContent),
+      [...stepPanel().querySelectorAll('.ptv-outcome')].map((b) => b.textContent),
       ['Approve → Publish', 'Decline → Rework'],
     )
     container.querySelector('[data-ptv-run]').click()
