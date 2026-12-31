@@ -7251,9 +7251,9 @@ button.cite-icon,
   align-items: center !important;
   gap: 8px !important;
 }
-/* An open element reads as a page: its thumb, concept and name grow 1.8x. */
+/* An open element reads as a page: its thumb, concept and name grow 1.4x. */
 [data-nn-component='element-card'][data-open='true'] > .nn-card-head > :is(.nn-card-thumb, .nn-card-badges) {
-  zoom: 1.8;
+  zoom: 1.4;
 }
 [data-nn-component='element-card'][data-open='true'] > .nn-card-head > .nn-card-badges {
   flex-wrap: wrap;
@@ -10211,13 +10211,17 @@ button.proc-undo {
 }
 .ptv-fact-v { font-size: var(--nn-text-small); word-break: break-word; }
 .ptv-muted { color: var(--nn-muted, #a1a1aa); font-style: italic; }
+/* Pinned to the first line of the head, however many lines the step's name takes. */
+.ptv-step-head {
+  position: relative;
+  padding-right: 58px;
+}
 .ptv-open-element {
-  display: inline-block;
-  margin: 0 0 0 auto;
-  font: inherit;
-  font-size: var(--nn-text-small);
-  font-weight: 600;
-  padding: 4px 10px;
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  display: inline-flex;
+  padding: 6px;
   border-radius: 7px;
   border: 1px solid var(--nn-border, #e5e5e5);
   background: var(--nn-surface-2, #f4f4f5);

@@ -252,9 +252,6 @@ describe('procedure stepper', () => {
       'current',
       'off_path',
     ])
-    const meta = container.querySelector('.ptv-sheet-meta').textContent
-    assert.match(meta, /Step 3 of 4 · Publish/)
-    assert.match(meta, /2 done · 1 in progress · 0 remaining/)
     row('review').click()
     assert.match(container.querySelector('.ptv-facts').textContent, /Outcome.*Approve/)
     const artifact = container.querySelector('.ptv-run-artifacts [data-proc-artifact]')
@@ -263,7 +260,7 @@ describe('procedure stepper', () => {
     assert.match(artifact.parentNode.querySelector('.nn-status-badge').textContent, /validated/)
   })
 
-  it('follows the spine order and counts step X of Y with done, in progress and remaining', () => {
+  it('follows the spine order', () => {
     mountOnRun(
       payload({
         text: SPINE,
@@ -276,9 +273,6 @@ describe('procedure stepper', () => {
         ],
       }),
     )
-    const meta = container.querySelector('.ptv-sheet-meta').textContent
-    assert.match(meta, /Step 1 of 2 · First/)
-    assert.match(meta, /0 done · 1 in progress · 1 remaining/)
     assert.doesNotMatch(container.textContent, /walked/)
     assert.deepEqual(
       [...container.querySelectorAll('.ptv-row')].map((r) => r.getAttribute('data-step')),

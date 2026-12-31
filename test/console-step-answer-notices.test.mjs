@@ -467,14 +467,6 @@ describe('the step panel of a Run sheet', () => {
       mountStep(runAt('r1', 'resolve'), 'resolve')
       assert.equal(container.querySelector('[data-exec-open-definition]').textContent, 'Main')
     })
-
-    it('shows when the run started when its id carries a stamp', () => {
-      mountStep(runAt('inv-20261204T0930', 'resolve'), 'resolve')
-      assert.match(
-        container.querySelector('.ptv-sheet-meta').textContent,
-        /^started 2026-12-04 09:30/,
-      )
-    })
   })
 
   describe('a decision with labelled edges (N8)', () => {

@@ -539,17 +539,17 @@ describe('procedure spine view', () => {
         'the link sits in the head, not under the card',
       )
       assert.ok(stepCard().classList.contains('ptv-step-card--compact'))
+      assert.equal(head.querySelector('.ptv-open-element').textContent, '', 'only the icon shows')
+      assert.ok(head.querySelector('.ptv-open-element').getAttribute('aria-label'))
       head.querySelector('.ptv-open-element').click()
       assert.equal(opened.at(-1).element, 'triage@triage')
     })
   })
 
   describe('run progress (procedure UX)', () => {
-    it('says step X of Y with the step name and done, current and remaining counts', () => {
+    it('follows the spine and marks the current step, with no summary line above it', () => {
       mountRun(TRIAGE)
-      const meta = container.querySelector('.ptv-sheet-meta').textContent
-      assert.match(meta, /Step 2 of 5 · Fast/)
-      assert.match(meta, /1 done · 1 in progress · 1 remaining/)
+      assert.equal(container.querySelector('.ptv-sheet-meta'), null)
       const rows = [...container.querySelectorAll('.ptv-row')]
       assert.deepEqual(
         rows.map((r) => r.getAttribute('data-step')),
