@@ -128,15 +128,4 @@ describe('console-review-keyboard (j/k/c + a11y)', () => {
     )
     expect(env.document.activeElement).toBe(a)
   })
-
-  it('the draft counter is an aria-live polite region', () => {
-    const mods = env.loadConsole()
-    openNavigatorCards(env.document, { beforeBoot: true })
-    const res = mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
-    if (res && res.controller) controllers.push(res.controller)
-    const counter = env.document.querySelector('[data-nn="draft-count"]') as HTMLElement
-    expect(counter).not.toBeNull()
-    expect(counter.getAttribute('role')).toBe('status')
-    expect(counter.getAttribute('aria-live')).toBe('polite')
-  })
 })

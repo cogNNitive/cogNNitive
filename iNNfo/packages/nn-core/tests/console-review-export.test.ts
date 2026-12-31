@@ -116,17 +116,16 @@ describe('console-review-export (preview + clipboard)', () => {
       return store
     }
     mods.Console.boot(env.document, { modelText: decodedModelText(env.document) })
-    const dialog = env.document.createElement('dialog') as any
-    dialog.id = 'nn-citation-dialog'
-    dialog.showModal = vi.fn()
-    env.document.body.appendChild(dialog)
+    // The citation dialog is built when it is asked for, not mounted up front.
+    expect(env.document.getElementById('nn-citation-dialog')).toBeNull()
     openModal()
     const icon = env.document.querySelector(
       '#nn-feedback-modal [data-nn="preview"] [data-nn-component="citation-icon"]',
     ) as HTMLButtonElement
     expect(icon).not.toBeNull()
     icon.click()
-    expect(dialog.showModal).toHaveBeenCalledTimes(1)
+    const dialog = env.document.getElementById('nn-citation-dialog') as HTMLDialogElement
+    expect(dialog.open).toBe(true)
     expect(dialog.textContent).toContain('sources/report.pdf')
   })
 
@@ -224,7 +223,7 @@ describe('console-review-export (preview + clipboard)', () => {
     expect(status.getAttribute('role')).toBe('status')
   })
 
-  it('clipboard unavailable falls back to execCommand and announces without throwing', () => {
+  it('clipboard unavailable falls back to execCommand and announces without throwing', async () => {
     seedDraft()
     const { mods } = boot()
     vi.stubGlobal('navigator', { clipboard: undefined })
@@ -239,10 +238,12 @@ describe('console-review-export (preview + clipboard)', () => {
     idInput.dispatchEvent(new env.window.Event('input', { bubbles: true }))
 
     expect(() => mods.Console.copyChangesetPrompt(env.document)).not.toThrow()
-    expect(execCommand).toHaveBeenCalled()
-    expect(
-      env.document.querySelector('#nn-feedback-modal [data-nn="copy-status"]')!.textContent,
-    ).toBeTruthy()
+    await vi.waitFor(() => {
+      expect(execCommand).toHaveBeenCalled()
+      expect(
+        env.document.querySelector('#nn-feedback-modal [data-nn="copy-status"]')!.textContent,
+      ).toBeTruthy()
+    })
   })
 
   function setIdentifier(value: string) {

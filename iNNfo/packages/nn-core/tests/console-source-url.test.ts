@@ -4,7 +4,7 @@
 // (`safeSourceHref`): only http(s) and relative URLs become links; any other
 // scheme (javascript:, data:, ...) and a bare protocol-relative `//` are rejected
 // and shown as plain text. The navbar link is built with DOM APIs, never innerHTML.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,21 +57,30 @@ describe('safeSourceHref', () => {
   })
 })
 
-describe('renderNavbarIdentity sourceUrl', () => {
+/** The About dialog of a document carrying this meta. */
+function aboutOf(meta: Record<string, unknown>): Element {
+  const doc = freshDoc()
+  loadRuntime().renderNavbarIdentity(doc, meta)
+  vi.stubGlobal('document', doc)
+  ;(doc.querySelector('.nn-navbar-info-btn') as HTMLButtonElement).click()
+  vi.unstubAllGlobals()
+  return doc.querySelector('.nn-about-dialog')!
+}
+
+describe('About dialog sourceUrl', () => {
   it('renders a safe sourceUrl as a link', () => {
-    const doc = freshDoc()
-    loadRuntime().renderNavbarIdentity(doc, { title: 'T', sourceUrl: 'https://example.com/doc' })
-    const a = doc.querySelector('#nn-navbar-extra a.nn-source-link')
+    const a = aboutOf({ title: 'T', sourceUrl: 'https://example.com/doc' }).querySelector(
+      'a.nn-source-link',
+    )
     expect(a).not.toBeNull()
     expect(a!.getAttribute('href')).toBe('https://example.com/doc')
     expect(a!.textContent).toBe('source')
   })
 
   it('renders an unsafe sourceUrl as plain text, never a link', () => {
-    const doc = freshDoc()
-    loadRuntime().renderNavbarIdentity(doc, { title: 'T', sourceUrl: 'javascript:alert(1)' })
-    expect(doc.querySelector('#nn-navbar-extra a')).toBeNull()
-    expect(doc.querySelector('#nn-navbar-extra b')).toBeNull()
-    expect(doc.getElementById('nn-navbar-extra')!.textContent).toContain('javascript:alert(1)')
+    const about = aboutOf({ title: 'T', sourceUrl: 'javascript:alert(1)' })
+    expect(about.querySelector('.nn-about-facts a')).toBeNull()
+    expect(about.querySelector('.nn-about-facts b')).toBeNull()
+    expect(about.querySelector('.nn-about-facts')!.textContent).toContain('javascript:alert(1)')
   })
 })

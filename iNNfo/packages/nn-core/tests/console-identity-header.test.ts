@@ -5,7 +5,7 @@
 // `meta.title`), an optional `.nn-scope-label`, and a meta line in
 // `#nn-navbar-extra` (Template, Version, Generated). Every value is text; a
 // missing field is omitted, never a placeholder.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,7 +36,7 @@ describe('renderNavbarIdentity', () => {
     expect(freshDoc().getElementById('nn-domain-title')!.textContent).toBe('iNNfo Console')
   })
 
-  it('shows the single model title, scope label and meta line', () => {
+  it('shows the single model title and scope label, with the facts in About', () => {
     const doc = freshDoc()
     loadRuntime().renderNavbarIdentity(doc, {
       title: 'Domain',
@@ -46,7 +46,10 @@ describe('renderNavbarIdentity', () => {
     })
     expect(doc.getElementById('nn-domain-title')!.textContent).toBe('Acme Pricing')
     expect(doc.querySelector('.nn-scope-label')!.textContent).toBe('Pricing')
-    const popover = doc.querySelector('.nn-navbar-info-popover')!.textContent!
+    vi.stubGlobal('document', doc)
+    ;(doc.querySelector('.nn-navbar-info-btn') as HTMLButtonElement).click()
+    const popover = doc.querySelector('.nn-about-dialog')!.textContent!
+    vi.unstubAllGlobals()
     expect(popover).toContain('business')
     expect(popover).toContain('V_1-2-0')
     expect(popover).toContain('2026-10-11 16:56:22')
