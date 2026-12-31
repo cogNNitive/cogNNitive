@@ -48,11 +48,10 @@
 
   /*
    * Definition vs run. The two scopes are told apart by shape, not by hue: a definition is a
-   * solid border in the console's primary colour with a document icon, a run is a dotted
-   * neutral border with a play icon and italic titles. Colour is left to the status, which only
-   * a run has (`statusTone`): one icon and one semantic tone per status, drawn by `StatusMark`.
+   * solid border, a run is a dashed border with italic titles. Colour is left to the status,
+   * which only a run has (`statusTone`): one icon and one semantic tone per status, drawn by
+   * `StatusMark`.
    */
-  var SCOPE_ICON = { definition: 'file-text', run: 'circle-play' }
 
   var STATUS_TONES = {
     pending: { icon: 'circle-dashed', tone: 'pending' },
@@ -102,20 +101,14 @@
     return mark
   }
 
-  function buildScopeIcon(doc, scope) {
+  /** The chip that names a run where no card head does: the play icon, then its name. */
+  function buildRunChip(doc, text) {
+    var chip = makeNode(doc, 'span', 'proc-scope-chip')
+    chip.setAttribute('data-proc-scope-chip', 'run')
     var ico = makeNode(doc, 'span', 'proc-scope-icon')
-    ico.setAttribute('data-scope-icon', SCOPE_ICON[scope])
     ico.setAttribute('aria-hidden', 'true')
-    ico.innerHTML = vIcon(SCOPE_ICON[scope], 13)
-    return ico
-  }
-
-  /** The chip that says which scope is on screen: its icon, then the words. */
-  function buildScopeChip(doc, scope, text, extraClass) {
-    var chip = makeNode(doc, 'span', 'proc-scope-chip' + (extraClass ? ' ' + extraClass : ''))
-    chip.setAttribute('data-proc-scope-chip', scope)
-    chip.setAttribute('data-scope-icon', SCOPE_ICON[scope])
-    chip.appendChild(buildScopeIcon(doc, scope))
+    ico.innerHTML = vIcon('circle-play', 13)
+    chip.appendChild(ico)
     chip.appendChild(makeNode(doc, 'span', 'proc-scope-label', text))
     return chip
   }
@@ -2975,9 +2968,6 @@
 
       var bar = makeNode(doc, 'div', 'ptv-sheet-head')
       var titleWrap = makeNode(doc, 'div', 'ptv-sheet-title-wrap')
-      var scopeRow = makeNode(doc, 'div', 'ptv-sheet-heading-row')
-      scopeRow.appendChild(buildScopeChip(doc, 'definition', 'Definition'))
-      titleWrap.appendChild(scopeRow)
       var subParts = []
       if (fields.category) subParts.push(String(fields.category))
       subParts.push(stepCount + (stepCount === 1 ? ' step' : ' steps'))
@@ -4942,7 +4932,7 @@
       var heading = makeNode(doc, 'div', 'ptv-sheet-heading-row')
       // On its own page the card head names the run and its status, so this line only says what
       // it is a run of. Inside its procedure there is no such head: the line names the run.
-      if (embedded) heading.appendChild(buildScopeChip(doc, 'run', 'Run ' + run.id))
+      if (embedded) heading.appendChild(buildRunChip(doc, 'Run ' + run.id))
       if (embedded || (state && state.crashed)) {
         var status = sheetRunStatusCode(run)
         heading.appendChild(

@@ -11169,11 +11169,6 @@ button.proc-undo {
   font-size: var(--nn-text-micro);
   font-weight: 600;
 }
-.proc-scope-chip[data-proc-scope-chip='definition'] {
-  color: #fff;
-  border-color: var(--nn-accent, #171717);
-  background: var(--nn-accent, #171717);
-}
 .proc-scope-chip[data-proc-scope-chip='run'] {
   color: color-mix(in srgb, var(--nn-realm-execution, #ea580c) 75%, #000);
   border: var(--nn-realm-border, 1.5px) dashed var(--nn-realm-execution, #ea580c);

@@ -172,7 +172,7 @@ describe('procedure runner scope: definition vs run', () => {
   })
 
   describe('the sheets the Navigator opens', () => {
-    it('heads a procedure sheet with the Definition chip and a solid card', () => {
+    it('draws a procedure in a solid card, with no chip that repeats the card head', () => {
       const data = payload([runOf('r1', WAITING_REVIEW)])
       stepper.mountProcedureSheet({
         doc,
@@ -181,9 +181,11 @@ describe('procedure runner scope: definition vs run', () => {
         unitData: { name: 'Ingest', modelFile: FILE },
         viewData: { entry: data.model.procedureGraphs[0] },
       })
-      const chip = container.querySelector('.ptv-sheet-head [data-proc-scope-chip]')
-      assert.equal(chip.getAttribute('data-proc-scope-chip'), 'definition')
-      assert.equal(chip.getAttribute('data-scope-icon'), 'file-text')
+      assert.equal(
+        container.querySelector('.ptv-sheet-head [data-proc-scope-chip]'),
+        null,
+        'the card head already says it is a procedure',
+      )
       assert.equal(
         container.querySelector('.ptv-card').getAttribute('data-proc-scope'),
         'definition',
