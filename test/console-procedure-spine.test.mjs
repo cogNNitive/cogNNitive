@@ -301,7 +301,7 @@ describe('procedure spine view', () => {
         payload,
         viewData: { entry, run },
       })
-      const input = stepCard().querySelector('[data-proc-artifact-row="inputs"]')
+      const input = stepCard().querySelector('[data-step-fact="inputs"]')
       assert.match(input.textContent, /model.*sales/i)
       assert.match(input.textContent, /validated.*notes\.md/i)
       assert.ok(input.querySelector('[data-nn-component="ku-unit"]'))
@@ -333,7 +333,7 @@ describe('procedure spine view', () => {
   describe('C3: branch and next targets', () => {
     it('selects the target step when a branch target is clicked', () => {
       mountDefinition(TRIAGE)
-      const targets = [...stepCard().querySelectorAll('.branch-outcome [data-step-target]')]
+      const targets = [...stepCard().querySelectorAll('.ptv-outcome [data-step-target]')]
       assert.deepEqual(
         targets.map((t) => t.getAttribute('data-step-target')),
         ['fast', 'slow'],
@@ -346,7 +346,7 @@ describe('procedure spine view', () => {
     it('selects the next step when the Next target is clicked', () => {
       mountDefinition(TRIAGE)
       rowOf('slow').click()
-      const next = stepCard().querySelector('.exec-step-next [data-step-target]')
+      const next = stepCard().querySelector('[data-step-fact="next"] [data-step-target]')
       assert.equal(next.getAttribute('data-step-target'), 'check')
       next.click()
       assert.equal(stepCard().getAttribute('data-step'), 'check')
@@ -372,7 +372,7 @@ describe('procedure spine view', () => {
 
     it('writes the step when a branch target is clicked too', () => {
       mountDefinition(TRIAGE)
-      stepCard().querySelector('.branch-outcome [data-step-target="slow"]').click()
+      stepCard().querySelector('.ptv-outcome [data-step-target="slow"]').click()
       assert.equal(hashParams().get('step'), 'slow')
     })
   })
@@ -506,7 +506,7 @@ describe('procedure spine view', () => {
   describe('edges that share a target (N1)', () => {
     it('lists one line per declared edge with its own label, case kept', () => {
       mountDefinition(SAME_TARGET)
-      const labels = [...stepCard().querySelectorAll('.branch-outcome')].map((b) => b.textContent)
+      const labels = [...stepCard().querySelectorAll('.ptv-outcome')].map((b) => b.textContent)
       assert.deepEqual(labels, [
         'Credit → Reconcile',
         'Correction → Reconcile',
@@ -518,7 +518,7 @@ describe('procedure spine view', () => {
   describe('guard labels', () => {
     it('reads an artifact guard as a sentence, never as raw [[...]] text', () => {
       mountDefinition(TRIAGE)
-      const labels = [...stepCard().querySelectorAll('.branch-outcome')].map((b) => b.textContent)
+      const labels = [...stepCard().querySelectorAll('.ptv-outcome')].map((b) => b.textContent)
       assert.deepEqual(labels, ['when Inbox Messages is validated → Fast', 'Slow → Slow'])
       // The Step sheet is what a person reads: no raw guard text anywhere on it.
       const sheet = stepCard().querySelector('.nn-sheet-panel[data-sheet-id="step"]')
@@ -582,7 +582,7 @@ describe('procedure spine view', () => {
 
     it('makes the transitions links to the target step elements', () => {
       mountStep('triage')
-      const targets = [...container.querySelectorAll('.branch-outcome [data-step-target]')]
+      const targets = [...container.querySelectorAll('.ptv-outcome [data-step-target]')]
       assert.deepEqual(
         targets.map((t) => t.getAttribute('data-step-target')),
         ['fast', 'slow'],

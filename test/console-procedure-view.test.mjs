@@ -224,6 +224,7 @@ describe('procedure stepper', () => {
     container = doc.getElementById('c')
     global.document = doc
     global.nnConsole = runtime
+    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
     stepper = require(stepperPath)
   })
 
@@ -238,7 +239,7 @@ describe('procedure stepper', () => {
 
   it('spells out both branches of a decision step, with its question', () => {
     mountStep(payload(), 'review')
-    assert.deepEqual(texts('.branch-outcome'), ['Approve → Publish', 'Decline → Rework'])
+    assert.deepEqual(texts('.ptv-outcome'), ['Approve → Publish', 'Decline → Rework'])
     assert.match(container.textContent, /Approve the draft\?/)
   })
 
@@ -259,7 +260,7 @@ describe('procedure stepper', () => {
     const artifact = container.querySelector('.ptv-run-artifacts [data-proc-artifact]')
     assert.ok(artifact, 'the artifact has a chip')
     assert.match(artifact.textContent, /Draft Doc/)
-    assert.match(artifact.querySelector('.proc-artifact-state').textContent, /validated/)
+    assert.match(artifact.parentNode.querySelector('.nn-status-badge').textContent, /validated/)
   })
 
   it('follows the spine order and counts step X of Y with done, in progress and remaining', () => {
@@ -327,11 +328,7 @@ describe('procedure stepper', () => {
     assert.doesNotMatch(code, /nn-cli|Decision Gate|Proceed Path|Rework \/ Alternate/)
   })
 
-  it('renders Markdown descriptions with references as pills', (context) => {
-    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
-    context.after(() => {
-      delete global.nnUI
-    })
+  it('renders Markdown descriptions with references as pills', () => {
     const opened = []
     global.nnConsole = { ...runtime, renderRefDialog: (_doc, element) => opened.push(element.id) }
     mountStep(payload())
@@ -343,11 +340,7 @@ describe('procedure stepper', () => {
     assert.deepEqual(opened, ['review@publish'])
   })
 
-  it('keeps HTML and unsafe URLs inert in Markdown descriptions', (context) => {
-    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
-    context.after(() => {
-      delete global.nnUI
-    })
+  it('keeps HTML and unsafe URLs inert in Markdown descriptions', () => {
     const p = payload()
     p.model.elements.find((e) => e.slug === 'draft').description =
       '**Safe**\n\n<img src=x onerror=1><script>alert(1)</script>\n\n[bad](javascript:alert)'
@@ -358,7 +351,7 @@ describe('procedure stepper', () => {
     assert.match(description.textContent, /<img src=x onerror=1>/)
   })
 
-  it('shows the RACI roles of a step-roles matrix row named by the step slug', (context) => {
+  it('shows the RACI roles of a step-roles matrix row named by the step slug', () => {
     const p = payload()
     p.model.matrices = [
       {
@@ -370,7 +363,10 @@ describe('procedure stepper', () => {
     ]
     mountStep(p)
     // The row of the `draft` step is keyed by slug, not by name.
-    assert.deepEqual(texts('.exec-raci-box .raci-item'), ['R Editor', 'C Reviewer'])
+    assert.deepEqual(texts('[data-step-fact="roles"] .nn-status-badge'), [
+      'Editor · Responsible',
+      'Reviewer · Consulted',
+    ])
   })
 
   // Installs the bluepriNNt's step sheet the way an export does (the asset bound to a
@@ -380,7 +376,6 @@ describe('procedure stepper', () => {
     new Function('registerSheet', readFileSync(sheetPath, 'utf8'))(
       sheets.registrar('step', 'bluepriNNt:procedures/assets/console-sheet-step.js'),
     )
-    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
     global.nnProcedureStepper = stepper
     global.nnConsole = {
       ...runtime,
@@ -388,7 +383,6 @@ describe('procedure stepper', () => {
         runtime.elementSheetMount(d, element, incoming, { ...options, sheets }),
     }
     context.after(() => {
-      delete global.nnUI
       delete global.nnProcedureStepper
     })
   }
@@ -428,8 +422,11 @@ describe('procedure stepper', () => {
     const sheet = card.querySelector('.nn-sheet-panel[data-sheet-id="step"]')
     assert.equal(sheet.hidden, false, 'the step sheet is the face the card opens on')
     assert.equal(sheet.querySelector('.exec-step-desc strong')?.textContent, 'Publish')
-    assert.match(sheet.querySelector('.step-type-pill').textContent, /TASK/)
-    assert.ok(sheet.querySelector('[data-proc-system="agent"]'), 'the executor reads in the sheet')
+    assert.ok(
+      container.querySelector('.ptv-panel [data-actor="agent"]'),
+      'the panel head, not the sheet, says who runs the step',
+    )
+    assert.equal(sheet.querySelector('[data-step-actor]'), null)
     const generic = card.querySelector('.nn-sheet-panel[data-sheet-id="generic"]')
     assert.equal(generic.hidden, true)
     assert.match(generic.textContent, /executor/)
@@ -454,7 +451,8 @@ describe('procedure stepper', () => {
     const element = payload().model.elements.find((e) => e.slug === 'draft')
     const host = doc.createElement('div')
     stepper.mountStepSheet({ doc, container: host, unitData: element, payload: {} })
-    assert.match(host.querySelector('.step-type-pill').textContent, /TASK/)
+    assert.equal(host.querySelector('[data-step-type="task"]').textContent, 'Task')
+    assert.equal(host.querySelector('[data-step-actor="agent"]').textContent, 'Agent')
     assert.match(host.querySelector('.exec-step-desc').textContent, /Write the draft of/)
   })
 
@@ -492,7 +490,6 @@ slug:: upload
       runs: [],
     })
     const opened = []
-    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
     global.nnConsole = {
       ...runtime,
       openInNavigator: (_doc, target) => {
@@ -501,12 +498,11 @@ slug:: upload
       },
     }
     context.after(() => {
-      delete global.nnUI
       global.nnConsole = runtime
     })
     mountStep(p)
     const badge = container.querySelector(
-      '.exec-step-call-fact [data-proc-call-target="kNNowledge/publish_procedures_NN.md"]',
+      '[data-step-fact="calls"] [data-proc-call-target="kNNowledge/publish_procedures_NN.md"]',
     )
     assert.ok(badge, 'the call is a Knowledge Unit badge of the called Procedure')
     badge.click()
@@ -517,7 +513,7 @@ slug:: upload
   })
 
   // A slug two documents of the folder share names neither: the call stays plain text.
-  it('leaves a call to a Procedure slug two documents share as plain text', (context) => {
+  it('leaves a call to a Procedure slug two documents share as plain text', () => {
     const called = `---
 level: 3
 knowledge_version: "V_1-0-0"
@@ -546,33 +542,44 @@ slug:: upload
         runs: [],
       })
     }
-    global.nnUI = require(join(consoleDir, 'ui-kit.js'))
-    context.after(() => {
-      delete global.nnUI
-    })
     mountStep(p)
-    const fact = container.querySelector('.exec-step-call-fact')
+    const fact = container.querySelector('[data-step-fact="calls"]')
     assert.equal(fact.querySelector('[data-proc-call-target]'), null)
-    assert.equal(fact.textContent, 'Calls: publish-a-draft')
+    assert.equal(fact.textContent, 'publish-a-draft')
   })
 
-  it('shows the slot name of a call step whose target is a slot', (context) => {
+  it('shows the slot name of a call step whose target is a slot', () => {
     const text = REVIEW.replace('next:: @review\n', 'next:: @review\ncall:: {publisher}\n')
     mountStep(payload({ text }))
-    const fact = container.querySelector('.exec-step-call-fact')
+    const fact = container.querySelector('[data-step-fact="calls"]')
     assert.equal(fact.querySelector('[data-proc-call-target]'), null)
-    assert.equal(fact.textContent, 'Calls: publisher')
+    assert.equal(fact.textContent, 'publisher')
   })
 
-  it('draws the step icon through nnIcons, the sprite the console actually provides', (context) => {
-    global.nnIcons = require(join(consoleDir, 'nn-icons.js'))
-    context.after(() => {
-      delete global.nnIcons
-    })
+  it('marks the kind and the actor of a step with an icon', () => {
     mountStep(payload())
-    // Before this, the step card read `nnVisuals.iconSvg`, which the console no longer sets:
-    // the pill rendered as a bare " TASK" with no icon at all.
-    assert.ok(container.querySelector('.step-type-pill svg'), 'the type pill carries an icon')
+    assert.ok(container.querySelector('[data-step-type] svg'))
+    assert.ok(container.querySelector('[data-step-actor] svg'))
+  })
+
+  it('lists the targets alone when no transition has a condition', () => {
+    const edges = 'next:: [approve → @publish, decline → @rework]\n'
+    assert.ok(REVIEW.includes(edges))
+    mountStep(payload({ text: REVIEW.replace(edges, 'next:: [@publish, @rework]\n') }), 'review')
+    assert.deepEqual(texts('.ptv-outcome'), [])
+    assert.deepEqual(texts('[data-step-fact="next"] [data-step-target]'), ['Publish', 'Rework'])
+  })
+
+  it('lists only the facts a step declares', () => {
+    mountStep(payload(), 'publish')
+    const facts = [...container.querySelectorAll('[data-step-fact]')]
+    const declared = payload().model.procedureGraphs[0].graph.steps.publish
+    assert.equal(
+      facts.some((f) => f.getAttribute('data-step-fact') === 'inputs'),
+      !!(declared.inputs || []).length,
+    )
+    assert.equal(container.querySelector('[data-step-fact="calls"]'), null)
+    assert.equal(container.querySelector('[data-step-fact="command"]'), null)
   })
 
   it('reads the icon module the way nn-runtime does, and never the retired nnVisuals', () => {

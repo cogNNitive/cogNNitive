@@ -408,16 +408,43 @@
   }
 
   /** A step as a target a person can click to select it; plain text when nothing selects. */
-  function stepTarget(doc, steps, slug, onSelectStep) {
-    var label = (steps[slug] && steps[slug].name) || slug
-    if (typeof onSelectStep !== 'function' || !steps[slug]) return doc.createTextNode(label)
-    var b = makeNode(doc, 'button', 'ptv-step-target', label)
-    b.setAttribute('type', 'button')
-    b.setAttribute('data-step-target', slug)
-    b.addEventListener('click', function () {
-      onSelectStep(slug)
+  /**
+   * One unit of the model as a badge. With `onOpen` the badge is a button that opens it;
+   * without it the unit is named and nothing more.
+   */
+  function unitLink(doc, ref, onOpen, attrs) {
+    var node = makeNode(doc, onOpen ? 'button' : 'span', 'ptv-unit' + (onOpen ? ' ptv-unit-link' : ''))
+    var unit = KIT.Ku('element', ref, { doc: doc })
+    // The whole badge is one control, so the unit's own menu stays out of it.
+    ;['[data-ku-more]', '.nn-ku-actions'].forEach(function (selector) {
+      var extra = unit.querySelector(selector)
+      if (extra) extra.remove()
     })
-    return b
+    node.appendChild(unit)
+    Object.keys(attrs || {}).forEach(function (name) {
+      node.setAttribute(name, attrs[name])
+    })
+    if (onOpen) {
+      node.setAttribute('type', 'button')
+      node.addEventListener('click', onOpen)
+    }
+    return node
+  }
+
+  /** The step a transition leads to; a target the graph does not hold is only its slug. */
+  function stepTarget(o, slug) {
+    var target = (o.steps || {})[slug]
+    var open = target && typeof o.onSelectStep === 'function'
+    return unitLink(
+      o.doc,
+      { model: o.modelId, id: slug, label: (target && target.name) || slug, concept: 'Step' },
+      open
+        ? function () {
+            o.onSelectStep(slug)
+          }
+        : null,
+      open ? { 'data-step-target': slug } : null,
+    )
   }
 
   // A `step-roles matrix` row names its step the way the procedure graph resolves a
@@ -631,62 +658,47 @@
     return box
   }
 
-  /** Artifact names in a labeled row: what a step reads or writes, with no run to report on. */
-  function artifactNamesRow(doc, artifacts, openArtifact, values, runState) {
-    return function (hostEl, label, slugs) {
-      if (!Array.isArray(slugs) || !slugs.length) return
-      var row = makeNode(doc, 'div', 'proc-artifact-row')
-      row.setAttribute('data-proc-artifact-row', label.toLowerCase())
-      row.appendChild(makeNode(doc, 'div', 'proc-artifact-row-label', label))
-      var list = makeNode(doc, 'div', 'proc-artifact-list')
-      slugs.forEach(function (slug) {
-        var slot = /^\{([^{}]+)\}$/.exec(slug)
-        if (slot) {
-          var value = values && values[slot[1]]
-          var parameter = makeNode(doc, 'span', 'proc-artifact')
-          parameter.setAttribute('data-proc-parameter', slot[1])
-          parameter.textContent = slot[1] + ': ' + (value || 'Not provided')
-          list.appendChild(parameter)
-          return
-        }
-        var open = typeof openArtifact === 'function' ? openArtifact(slug) : null
-        var chip = makeNode(doc, open ? 'button' : 'div', 'proc-artifact')
-        chip.setAttribute('data-proc-artifact', slug)
-        if (open) {
-          chip.setAttribute('type', 'button')
-          chip.classList.add('proc-artifact-link')
-          chip.setAttribute('title', 'Open this artifact in the Navigator')
-          chip.addEventListener('click', open)
-        }
-        var ui = GLOBAL.nnUI
-        if (ui && typeof ui.Ku === 'function') {
-          var ku = ui.Ku('element', { id: slug, label: (artifacts[slug] || {}).name || slug, concept: 'Artifact' }, { doc: doc })
-          var more = ku.querySelector('[data-ku-more]')
-          var actions = ku.querySelector('.nn-ku-actions')
-          if (more) more.remove()
-          if (actions) actions.remove()
-          chip.appendChild(ku)
-        } else {
-          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-name', (artifacts[slug] || {}).name || slug))
-        }
-        var recorded = runState && runState.artifacts && runState.artifacts[slug]
-        if (recorded) {
-          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-state', [recorded.status || 'recorded', recorded.value].filter(Boolean).join(' · ')))
-        } else if (runState) {
-          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-state', 'Not recorded'))
-        }
-        list.appendChild(chip)
-      })
-      row.appendChild(list)
-      hostEl.appendChild(row)
-    }
+  /**
+   * The artifacts a step reads or writes, as units. With `o.runState` each one also says
+   * where the run left it; a `{slot}` input shows the value the run gave it.
+   */
+  function artifactUnits(o, slugs) {
+    var doc = o.doc
+    return slugs.map(function (slug) {
+      var item = makeNode(doc, 'span', 'ptv-artifact')
+      var slot = /^\{([^{}]+)\}$/.exec(slug)
+      if (slot) {
+        item.setAttribute('data-proc-parameter', slot[1])
+        item.textContent = slot[1] + ': ' + ((o.values && o.values[slot[1]]) || 'Not provided')
+        return item
+      }
+      var def = (o.artifacts || {})[slug] || {}
+      var open = typeof o.openArtifact === 'function' ? o.openArtifact(slug) : null
+      item.appendChild(
+        unitLink(
+          doc,
+          { model: o.modelId, id: slug, label: def.name || slug, concept: 'Artifact' },
+          open,
+          { 'data-proc-artifact': slug },
+        ),
+      )
+      if (o.runState) {
+        var recorded = o.runState.artifacts && o.runState.artifacts[slug]
+        item.appendChild(
+          KIT.StatusBadge(
+            recorded
+              ? { status: recorded.status || 'recorded' }
+              : { status: 'pending', label: 'Not recorded', tone: 'muted' },
+            { doc: doc },
+          ),
+        )
+        if (recorded && recorded.value)
+          item.appendChild(makeNode(doc, 'span', 'ptv-artifact-value', String(recorded.value)))
+      }
+      return item
+    })
   }
 
-  /**
-   * What a step defines, in reading order: its kind, its question, its description, what it
-   * produces and reads, where it branches, who holds it, and its command. `o.artifactRow`
-   * draws the inputs and outputs (the view passes its live chips; the default is names).
-   */
   /**
    * The procedure entry a `call` names: the entry of the caller's folder whose Procedure
    * element has that slug (issue #1502). A slot, an unknown slug, or a slug two entries of
@@ -881,147 +893,117 @@
    * Procedure's sheet in the Navigator. A slot call names the slot; an unresolved slug
    * stays plain text.
    */
-  function callFact(doc, o) {
-    var call = o.step && o.step.call
-    if (!call) return null
-    var fact = makeNode(doc, 'div', 'exec-step-fact exec-step-call-fact')
-    fact.setAttribute('data-proc-call', call)
-    fact.appendChild(doc.createTextNode('Calls: '))
+  function calledProcedure(o) {
+    var call = o.step.call
     var slot = /^\{([^{}]+)\}$/.exec(call)
     var model = o.model || {}
     var entry = slot ? null : procedureEntryForCall(model.procedureGraphs, call, o.file)
     var procEl = entry ? findElementForProcedure(model, entry) : null
-    var UI = GLOBAL.nnUI
-    if (procEl && UI && typeof UI.Ku === 'function') {
-      var unit = UI.Ku(
-        'element',
-        {
-          model: procEl.modelId || '',
-          id: procEl.id,
-          label: procEl.name || entry.title || call,
-          concept: 'Procedure',
-        },
-        { doc: doc },
-      )
-      var badge = unit.querySelector('[data-nn-component="ku-unit"]')
-      if (badge) {
-        badge.setAttribute('role', 'button')
-        badge.setAttribute('tabindex', '0')
-        badge.setAttribute('data-proc-call-target', entry.file)
-        badge.addEventListener('click', function (ev) {
-          if (ev && ev.preventDefault) ev.preventDefault()
-          rememberFollowedCall(entry.file, o.runId, o.step && o.step.slug)
-          navigateToElementInConsole(doc, model, procEl)
-        })
-      }
-      fact.appendChild(unit)
-    } else {
-      fact.appendChild(doc.createTextNode(slot ? slot[1] : call))
-    }
-    return fact
+    if (!procEl) return o.doc.createTextNode(slot ? slot[1] : call)
+    return unitLink(
+      o.doc,
+      {
+        model: procEl.modelId || '',
+        id: procEl.id,
+        label: procEl.name || entry.title || call,
+        concept: 'Procedure',
+      },
+      function () {
+        rememberFollowedCall(entry.file, o.runId, o.step.slug)
+        navigateToElementInConsole(o.doc, model, procEl)
+      },
+      { 'data-proc-call-target': entry.file },
+    )
   }
 
+  /**
+   * Where a step leads: one line per declared edge, because two outcomes may lead to the same
+   * step. A graph without edges (an older payload) falls back to its targets.
+   */
+  function transitionsOf(o) {
+    var doc = o.doc
+    var step = o.step
+    var declared = Array.isArray(step.edges) && step.edges.length ? step.edges : null
+    var edges =
+      declared ||
+      (Array.isArray(step.next) ? step.next : []).map(function (to) {
+        return { to: to }
+      })
+    var conditions = edges.map(function (edge) {
+      var guard = edge.guard || {}
+      var token = declared
+        ? guard.kind === 'outcome' && guard.token
+        : outcomeTokenOn(o.steps, step.slug, edge.to)
+      var artifact = declared
+        ? guard.kind === 'artifact' && guard.artifact + ' validated'
+        : artifactLabelOn(o.steps, step.slug, edge.to)
+      return token ? labelOfToken(token) : artifact ? guardSentence('@' + artifact, o.artifacts) : ''
+    })
+    // Edges without any condition are plain targets: there is no choice to explain.
+    var guarded = edges.length > 1 && conditions.some(Boolean)
+    return edges.map(function (edge, i) {
+      if (!guarded) return stepTarget(o, edge.to)
+      var line = makeNode(doc, 'div', 'ptv-outcome', (conditions[i] || 'Otherwise') + ' → ')
+      line.appendChild(stepTarget(o, edge.to))
+      return line
+    })
+  }
+
+  var RACI_WORDS = { R: 'Responsible', A: 'Accountable', C: 'Consulted', I: 'Informed' }
+
+  /**
+   * What a step defines: its question, its instructions, then one list of facts (what it
+   * calls, reads and writes, where it leads, who holds it, its command). Only the facts the
+   * step declares are listed.
+   */
   function renderStepDefinition(o) {
     var doc = o.doc
     var step = o.step
-    var steps = o.steps || {}
-    var vals = o.values || {}
     var node = makeNode(doc, 'div', 'proc-step-definition')
     node.setAttribute('data-proc-step-definition', step.slug || '')
 
-    var head = makeNode(doc, 'div', 'exec-step-head')
-    var type = makeNode(doc, 'span', 'step-type-pill pill-' + (step.stepType || 'task'))
-    type.innerHTML = vIcon(step.stepType || 'task', 14) + ' '
-    type.appendChild(doc.createTextNode((step.stepType || 'task').toUpperCase()))
-    head.appendChild(type)
-    if (isSystemStep(step)) {
-      var sys = makeNode(doc, 'span', 'step-system-pill', 'Runs on the system')
-      sys.setAttribute('data-proc-system', step.executor)
-      head.appendChild(sys)
-    } else if (step.executor) {
-      head.appendChild(
-        makeNode(
-          doc,
-          'span',
-          'step-executor-pill',
-          step.executor === 'human' ? 'Your step' : 'Executor: ' + step.executor,
-        ),
-      )
-    }
-    node.appendChild(head)
-
-    // The step's name is already on screen (the step toggle, the card head), so the
-    // definition opens with its question, description or body instead of repeating it.
-    if (step.decision) {
-      node.appendChild(makeNode(doc, 'p', 'exec-step-question', fillSlots(step.decision, vals)))
-    }
+    if (step.decision)
+      node.appendChild(makeNode(doc, 'p', 'exec-step-question', fillSlots(step.decision, o.values)))
     if (o.description) {
       var desc = makeNode(doc, 'div', 'exec-step-desc')
-      o.prose.appendMarkdown(desc, fillSlots(o.description, vals))
+      o.prose.appendMarkdown(desc, fillSlots(o.description, o.values))
       node.appendChild(desc)
     }
 
-    var facts = makeNode(doc, 'div', 'exec-step-facts')
-    var calls = callFact(doc, o)
-    if (calls) facts.appendChild(calls)
-    var artifactRow =
-      o.artifactRow || artifactNamesRow(doc, o.artifacts || {}, o.openArtifact, vals, o.runState)
-    artifactRow(facts, 'Inputs', step.inputs)
-    artifactRow(facts, 'Outputs', step.outputs)
-    if (facts.children.length) node.appendChild(facts)
-
-    var next = Array.isArray(step.next) ? step.next : []
-    // One line per declared edge: two labels may lead to the same step, so a line is an edge,
-    // never a target. A graph without edges (an older payload) falls back to its targets.
-    var declared = Array.isArray(step.edges) && step.edges.length ? step.edges : null
-    if (declared ? declared.length === 1 : next.length === 1) {
-      var nextFact = makeNode(doc, 'div', 'exec-step-fact exec-step-next', 'Next: ')
-      nextFact.appendChild(stepTarget(doc, steps, declared ? declared[0].to : next[0], o.onSelectStep))
-      node.appendChild(nextFact)
+    var facts = []
+    function fact(name, label, children) {
+      if (children.length)
+        facts.push({ label: label, children: children, attrs: { 'data-step-fact': name } })
     }
-    if (declared ? declared.length > 1 : next.length > 1) {
-      var branches = makeNode(doc, 'div', 'branch-outcomes')
-      ;(declared || next.map(function (t) { return { to: t, guard: null } })).forEach(function (edge) {
-        var guard = edge.guard || {}
-        var tok = guard.kind === 'outcome' ? guard.token : declared ? '' : outcomeTokenOn(steps, step.slug, edge.to)
-        var art =
-          guard.kind === 'artifact'
-            ? guard.artifact + ' validated'
-            : declared
-              ? ''
-              : artifactLabelOn(steps, step.slug, edge.to)
-        var outcome = makeNode(
-          doc,
-          'div',
-          'branch-outcome',
-          (tok ? labelOfToken(tok) : (art && guardSentence('@' + art, o.artifacts)) || 'Otherwise') +
-            ' → ',
+    var list = function (value) {
+      return Array.isArray(value) ? value : []
+    }
+    fact('calls', 'Calls', step.call ? [calledProcedure(o)] : [])
+    fact('inputs', 'Inputs', artifactUnits(o, list(step.inputs)))
+    fact('outputs', 'Outputs', artifactUnits(o, list(step.outputs)))
+    fact('next', 'Next', transitionsOf(o))
+    fact(
+      'roles',
+      'Roles',
+      rolesIn(o.matrices, o.file, step).map(function (role) {
+        var word = RACI_WORDS[String(role.value).toUpperCase()]
+        return KIT.StatusBadge(
+          {
+            status: String(role.value),
+            label: role.label + (word ? ' · ' + word : ' · ' + role.value),
+            tone: 'muted',
+          },
+          { doc: doc },
         )
-        outcome.appendChild(stepTarget(doc, steps, edge.to, o.onSelectStep))
-        branches.appendChild(outcome)
-      })
-      node.appendChild(branches)
-    }
-
-    var raci = rolesIn(o.matrices, o.file, step)
-    if (raci.length) {
-      var raciBox = makeNode(doc, 'div', 'exec-raci-box')
-      raciBox.appendChild(makeNode(doc, 'div', 'exec-box-title', 'Governance & Roles (RACI)'))
-      raci.forEach(function (r) {
-        raciBox.appendChild(makeNode(doc, 'span', 'raci-item', r.value + ' ' + r.label))
-      })
-      node.appendChild(raciBox)
-    }
-
-    if (step.command) {
-      var details = makeNode(doc, 'details', 'proc-details proc-step-command')
-      details.appendChild(makeNode(doc, 'summary', 'proc-details-summary', 'Details'))
-      details.appendChild(
-        makeNode(doc, 'div', 'exec-step-fact', 'Command: ' + fillSlots(step.command, vals)),
-      )
-      node.appendChild(details)
-    }
-    return { node: node, head: head }
+      }),
+    )
+    fact(
+      'command',
+      'Command',
+      step.command ? [makeNode(doc, 'code', 'ptv-command', fillSlots(step.command, o.values))] : [],
+    )
+    if (facts.length) node.appendChild(KIT.FactList({ items: facts }, { doc: doc }))
+    return node
   }
 
   /** The Artifact element a step names by slug, preferring the one in the procedure's own file. */
@@ -1095,8 +1077,9 @@
       })
       if (target) navigateToElementInConsole(doc, model, target)
     }
-    var drawn = renderStepDefinition({
+    var definition = renderStepDefinition({
       doc: doc,
+      modelId: element.modelId || '',
       step: found.step,
       steps: found.steps,
       artifacts: found.artifacts,
@@ -1119,16 +1102,15 @@
       prose: proseKit(doc, model, page.schema, openRef),
     })
     if (!inProcedureView) {
-      var where = buildStepContext(doc, model, found, element)
-      if (where) ctx.container.appendChild(where)
+      ctx.container.appendChild(buildStepContext(doc, model, found, element))
     }
-    ctx.container.appendChild(drawn.node)
+    ctx.container.appendChild(definition)
     return {}
   }
 
   /**
-   * "Step 2 of 14 in <Procedure>": where a step element sits in its procedure, with a link to
-   * the procedure. Null when the export holds no graph for the step's document.
+   * The line that opens a step's own page: "Step 2 of 14 in <Procedure>", then its kind and who
+   * carries it out. The position is left out when the export holds no graph for the document.
    */
   function buildStepContext(doc, model, found, element) {
     var entries = model && Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
@@ -1136,27 +1118,42 @@
     entries.forEach(function (cand) {
       if (cand && cand.file === found.file && cand.graph && !entry) entry = cand
     })
-    if (!entry) return null
-    var order = spineOrderOf(entry.graph)
-    var index = order.indexOf(element.slug)
-    if (index < 0) return null
     var node = makeNode(doc, 'div', 'ptv-step-context')
-    node.appendChild(
-      makeNode(doc, 'span', 'ptv-step-context-pos', 'Step ' + (index + 1) + ' of ' + order.length + ' in '),
-    )
-    var procEl = findElementForProcedure(model, entry)
-    var label = procedureNameOf(model, entry)
-    if (procEl) {
-      var link = makeNode(doc, 'button', 'ptv-link-btn', label)
-      link.type = 'button'
-      link.setAttribute('data-step-context-procedure', '')
-      link.addEventListener('click', function () {
-        navigateToElementInConsole(doc, model, procEl)
-      })
-      node.appendChild(link)
-    } else {
-      node.appendChild(makeNode(doc, 'span', 'ptv-step-context-name', label))
+    var order = entry ? spineOrderOf(entry.graph) : []
+    var index = order.indexOf(element.slug)
+    if (index >= 0) {
+      node.appendChild(
+        makeNode(doc, 'span', 'ptv-step-context-pos', 'Step ' + (index + 1) + ' of ' + order.length + ' in'),
+      )
+      var procEl = findElementForProcedure(model, entry)
+      var label = procedureNameOf(model, entry)
+      node.appendChild(
+        procEl
+          ? unitLink(
+              doc,
+              { model: procEl.modelId || '', id: procEl.id, label: label, concept: 'Procedure' },
+              function () {
+                navigateToElementInConsole(doc, model, procEl)
+              },
+              { 'data-step-context-procedure': '' },
+            )
+          : makeNode(doc, 'span', 'ptv-step-context-name', label),
+      )
     }
+    var type = String(found.step.stepType || 'task')
+    var actor = found.step.executor || 'agent'
+    function tag(attr, value, text, glyph, tone) {
+      var mark = makeNode(doc, 'span', 'nn-status-mark')
+      mark.appendChild(spineSvgIcon(doc, glyph, 12))
+      var badge = KIT.StatusBadge(
+        { status: value, label: text, mark: mark, tone: tone },
+        { doc: doc },
+      )
+      badge.setAttribute(attr, value)
+      node.appendChild(badge)
+    }
+    tag('data-step-type', type, labelOfToken(type), spineNatureGlyph(found.step), type === 'decision' ? 'warn' : 'info')
+    tag('data-step-actor', actor, SPINE_ACTOR_LABEL[actor] || labelOfToken(actor), SPINE_ACTOR_GLYPH[actor] || 'user', 'muted')
     return node
   }
 
@@ -5075,12 +5072,30 @@
       if (recordedArtifacts.length) {
         var overview = makeNode(doc, 'section', 'ptv-run-artifacts')
         overview.setAttribute('aria-label', 'Artifacts in this run')
-        artifactNamesRow(doc, entry.graph.artifacts || {}, function (slug) {
-          var artifact = artifactElementOf(model, entry.file, slug)
-          return artifact ? function () {
-            navigateToElementInConsole(doc, model, artifact, { run: run.id })
-          } : null
-        }, slotValuesOf(run), state)(overview, 'Artifacts in this run', recordedArtifacts)
+        var artifactItems = artifactUnits(
+          {
+            doc: doc,
+            modelId: unit.modelId || '',
+            artifacts: entry.graph.artifacts || {},
+            values: slotValuesOf(run),
+            runState: state,
+            openArtifact: function (slug) {
+              var artifact = artifactElementOf(model, entry.file, slug)
+              return artifact
+                ? function () {
+                    navigateToElementInConsole(doc, model, artifact, { run: run.id })
+                  }
+                : null
+            },
+          },
+          recordedArtifacts,
+        )
+        overview.appendChild(
+          KIT.FactList(
+            { items: [{ label: 'Artifacts in this run', children: artifactItems }] },
+            { doc: doc },
+          ),
+        )
         root.appendChild(overview)
       }
 

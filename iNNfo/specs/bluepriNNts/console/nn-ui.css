@@ -5672,30 +5672,6 @@ button.subtab:focus-visible {
   justify-content: space-between;
   align-items: center;
 }
-.step-type-pill {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  padding: 3px 9px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.pill-task {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-.pill-decision {
-  background: var(--warning-light);
-  color: var(--warning);
-}
-.pill-event {
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface, #fff));
-  color: var(--nn-text, #0a0a0a);
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--surface, #fff));
-}
 
 .exec-step-title {
   font-size: var(--nn-text-title);
@@ -5710,16 +5686,6 @@ button.subtab:focus-visible {
   margin: 0;
 }
 
-/* Contextual RACI Panel */
-.exec-raci-box {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .exec-box-title {
   font-size: var(--nn-text-micro);
   font-weight: 700;
@@ -5918,19 +5884,6 @@ button.subtab:focus-visible {
 }
 
 /* Artifact chips: a file the step produces or consumes, its state, and the way in */
-.proc-artifact-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
-}
-.proc-artifact-row-label {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-}
 .proc-artifact-list {
   display: flex;
   flex-wrap: wrap;
@@ -7292,13 +7245,19 @@ button.cite-icon,
 }
 
 /* 6. Card Head */
-/* Sheets view: ElementCard header badges scaled 1.8x */
 :is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-badges,
 .nn-card .nn-card-badges {
   display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
-  zoom: 1 !important;
+}
+/* An open element reads as a page: its thumb, concept and name grow 1.8x. */
+[data-nn-component='element-card'][data-open='true'] > .nn-card-head > :is(.nn-card-thumb, .nn-card-badges) {
+  zoom: 1.8;
+}
+[data-nn-component='element-card'][data-open='true'] > .nn-card-head > .nn-card-badges {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 :is([data-nn-component='element-card'],[data-nn-component='model-card']) .nn-card-badges .nn-ku-badge,
 .nn-card .nn-card-badges .nn-ku-badge {
@@ -7679,6 +7638,13 @@ select {
   margin: 0 0 10px;
   padding: 0 2px;
   border-bottom: 1px solid var(--border, #e2e8f0);
+}
+/* One sheet has no tabs: its raw-fields button sits in the corner, not on a row of its own. */
+.nn-sheet-tabs--single:not(:has([aria-pressed='true'])) {
+  float: right;
+  margin: 0 0 0 12px;
+  padding: 0;
+  border: 0;
 }
 .nn-sheet-tab-generic[aria-pressed='true'] {
   color: var(--text, #0a0a0a);
@@ -9286,20 +9252,6 @@ button.proc-undo {
   font-weight: 600;
   margin: 0;
 }
-.step-system-pill,
-.step-executor-pill {
-  font-size: var(--nn-text-micro);
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.step-system-pill {
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface, #fff));
-  color: var(--nn-text, #0a0a0a);
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--surface, #fff));
-}
 .proc-branches {
   display: flex;
   flex-wrap: wrap;
@@ -10092,26 +10044,6 @@ button.proc-undo {
   text-decoration: line-through;
   text-decoration-color: var(--nn-muted, #a1a1aa);
 }
-.ptv-step-target {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: var(--nn-concept-8, #6366f1);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.exec-step-next {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35em;
-}
-button.proc-artifact-link {
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 .ptv-row[data-status='current'] .ptv-name-text,
 .ptv-row[data-status='waiting'] .ptv-name-text { font-weight: 700; }
 .ptv-cur-mark {
@@ -10199,11 +10131,12 @@ button.proc-artifact-link {
    its actor and its status, so the element card's own head, tab strip, tag button and path stay out. */
 .ptv-panel .ptv-step-card--compact {
   margin: 0;
-  border: 0;
+  border: 0 !important;
   border-radius: 0;
   background: transparent;
-  box-shadow: none;
+  box-shadow: none !important;
 }
+.ptv-panel .ptv-step-card--compact > .nn-card-body { border-top: 0 !important; padding-top: 0 !important; }
 .ptv-panel .ptv-step-card--compact > .nn-card-head,
 .ptv-panel .ptv-step-card--compact > .nn-card-footer,
 .ptv-panel .ptv-step-card--compact .nn-sheet-tabs,
@@ -10234,11 +10167,34 @@ button.proc-artifact-link {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px;
-  margin-bottom: 8px;
+  gap: 8px;
   font-size: var(--nn-text-small);
   color: var(--nn-muted, #71717a);
 }
+.ptv-step-context + .proc-step-definition { margin-top: 14px; }
+.proc-step-definition {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ptv-unit { display: inline-flex; min-width: 0; max-width: 100%; }
+.ptv-unit-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ptv-unit-link:hover .nn-ku-label { text-decoration: underline; }
+.ptv-artifact { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ptv-artifact-value,
+.ptv-command {
+  font-family: var(--nn-mono, ui-monospace, monospace);
+  font-size: var(--nn-text-micro);
+}
+.ptv-outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 0 0 100%; }
 .ptv-facts {
   display: flex;
   flex-direction: column;
