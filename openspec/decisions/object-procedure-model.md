@@ -1,7 +1,7 @@
 # Decision: objects with state, worked on by procedures
 
 Date: 2027-01-01
-Status: proposed (maintainer decisions N1–N24 settled in a grill-me; N25 is open, §8)
+Status: proposed (maintainer decisions N1–N25 settled in a grill-me; the proposal as a whole awaits acceptance)
 Spec: phase 1 is the `object-lifecycle` delta spec; each later phase writes its own (§7)
 
 Nothing is implemented. All new syntax here is a proposal. When this is accepted it supersedes the
@@ -30,6 +30,7 @@ The present mechanism works, but it is hard to hold in the head, and it misplace
 | **Object** | One instance: data, state, history | An element, compact or distributed |
 | **Artifact** | A file of an object, with versions and an origin | A `type:: file` field of the object |
 | **Procedure definition** | The objects it receives or creates, and its steps | A `Procedure` element and its `Step`s |
+| **Step result** | A working text or file of one run, not an artifact | The `Step Run` row |
 | **Run** | One execution: attempts, decisions, child runs | A `Procedure Run` model |
 
 An object definition is not a new kind of thing. iNNfo already has concepts, nested concepts,
@@ -84,6 +85,9 @@ change already may carry `run:: <run>@<step>`, and a child run already carries `
 - **N17.** A step declares who performs it (person, agent or automatic) and optionally a role.
 - **N22.** A step may wait for weeks. It stays in the inbox, with an optional deadline that only
   warns.
+
+- **N25.** A file that belongs to no object is the **result of a step**. It belongs to the run, later
+  steps of that run may read it, and it has no versions and no notices (§8).
 
 ### Console and transition
 
@@ -185,7 +189,8 @@ next:: [contract.amount > 10000 → @authorize, else → @send]
 - A rule decision is `executor:: engine`. Rules are tried in order and `else` is mandatory.
 - `slots` remains for plain values such as a date. Objects are never slots.
 - A procedure that returns to the step that creates its object continues with the same object.
-- A procedure may declare no objects. Maintenance procedures often will (§8).
+- A procedure may declare no objects. Maintenance procedures often will, and their
+  steps declare results instead (D9).
 
 ### D5. Calls
 
@@ -210,7 +215,7 @@ does. One failed item does not cancel the rest.
 
 `Procedure Run`, `Step Run` and `Step Request` stay. `Run Artifact` and `Run Input` are replaced by one
 `Run Object` row per object: its name in the procedure, its address, and the state and change the run
-last saw. Claims, `seq`, request handling and `LOOP_LIMIT` do not change.
+last saw. A `Step Run` row also keeps the path and hash of its result. Claims, `seq`, request handling and `LOOP_LIMIT` do not change.
 
 ### D8. Who counts as a person
 
@@ -218,11 +223,32 @@ last saw. Claims, `seq`, request handling and `LOOP_LIMIT` do not change.
 origin and a named reviewer. This is a check against mistakes, not authentication. The changeset seal
 carries no key, as the Changes bluepriNNt states.
 
+### D9. Step results
+
+```
+### NN Step: Audit the domain
+slug:: audit
+result:: findings.md
+next:: @plan
+
+### NN Step: Plan the fixes
+slug:: plan
+input:: @audit.result
+```
+
+- `result` is a file name, kept in the run's private folder, or a path in the domaiNN for a file that is
+  itself the product, such as a console view.
+- `@step.result` reads it. A step slug and an object name of one procedure may not be equal.
+- A step that declares a result does not complete without it. A new attempt writes its own file, and the
+  earlier one is kept in the private folder. A path in the domaiNN is overwritten and its history is the
+  changes that record it.
+- Another procedure cannot require a result. A file that others need belongs to an object.
+
 ## 5. What changes
 
 | Removed | Replaced by |
 |---|---|
-| `Artifact` in Procedures, with `kind`, `at`, `verify`, `required` | Objects and their file fields |
+| `Artifact` in Procedures, with `kind`, `at`, `verify`, `required` | Objects and their file fields, or a step `result` |
 | `Artifact` in Artifacts (the retired catalog) | Nothing: the view is already derived |
 | `Run Artifact`, `Run Input` | `Run Object` |
 | `fills`, `output_status` | `output` |
@@ -235,7 +261,7 @@ carries no key, as the Changes bluepriNNt states.
 `Collection`, the render engines, the console request queue, `review_gate` provenance.
 
 **To build:** `basis` and origin on a change; the three notices; conditions and rules; state and field
-references in `input` and `output`; `receives`, `creates` and `with`; `for_each`; cancelling child
+references in `input` and `output`; `receives`, `creates` and `with`; `result`; `for_each`; cancelling child
 runs; deadlines; the object view and the inbox.
 
 ## 6. Effect on `procedure-templates`
@@ -252,7 +278,7 @@ Each phase is useful alone, ships separately and writes its own delta spec when 
 
 1. **Object lifecycle.** `basis`, origin, versions in a file field, conditions and the first two
    notices. Procedures do not change.
-2. **Procedures over objects.** The new definition syntax, rules, `Run Object`, the third notice and
+2. **Procedures over objects.** The new definition syntax, step results, rules, `Run Object`, the third notice and
    deadlines. Breaking for procedures and runs.
 3. **Composition.** `with`, waiting for the child, `for_each` and cancelling child runs.
 4. **Console.** The object view and the inbox.
@@ -267,26 +293,21 @@ Each phase is useful alone, ships separately and writes its own delta spec when 
   an exit: it goes when no domaiNN in use holds such a run.
 - Phase 2 is tried on one real domaiNN before the shipped procedures are converted.
 
-## 8. Open: N25, files that belong to no object
+## 8. Why step results exist (N25)
 
-The shipped procedures do not fit N12 as it stands. They declare 97 artifacts: 83 files, 11
-changesets and 3 elements. 58 are written to the private folder of the run: reports, lists, plans and
-manifests such as `audit-findings/findings.md`. They are not files of any business object.
+The shipped procedures declare 97 artifacts: 83 files, 11 changesets and 3 elements. 58 are written to
+the private folder of the run: reports, lists, plans and manifests such as `audit-findings/findings.md`.
+They are not files of any business object, so N12 alone would leave them without a place.
 
-- **A (recommended).** They are the **result of a step**: text or a working file that belongs to the
-  run. Later steps of that run may read it. It has no versions, no notices, and is not an artifact.
-- **B.** Each one becomes an object (an `Audit`, an `Import`). Uniform, but it creates concepts whose
-  only purpose is to hold a file.
-- **C.** An artifact may belong to a run. It brings back the double meaning this proposal removes.
-
-Files that are themselves the product, such as a console view or a bluepriNNt specification, also need
-an answer: under A they stay step results whose path the step declares.
-
-Phase 1 does not depend on N25. Phase 2 does.
+When they are converted, a file becomes a step result unless an object owns it, an element becomes an
+object, and a changeset becomes the `output` of the objects it changes.
 
 ## 9. Discarded
 
 - **Attachments apart from artifacts.** Two concepts for a file, and a signed contract fits both.
+- **An object for each working file** (an `Audit`, an `Import`). Concepts whose only purpose is to hold a
+  file.
+- **An artifact that belongs to a run.** It brings back the double meaning this proposal removes.
 - **A state for artifacts.** Two approvals for the same work.
 - **A parent state computed from its parts.** Reviewing the whole is different work.
 - **Blocking on an unmet condition.** It pushes people to edit the data to satisfy the rule.
