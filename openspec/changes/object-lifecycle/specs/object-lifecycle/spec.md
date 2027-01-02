@@ -34,7 +34,7 @@ A recorded artifact version MUST carry its sha256 and exactly one origin among `
 
 ### Requirement: A version records the values it was made from
 
-A version with origin `template` or `authored` MUST record a `basis` listing the address of each value it read and the change that last set it, kept apart from `evidence`; an `edited` version MUST keep the `basis` of the version it edits.
+A version with origin `template` or `authored` MUST record a `basis` listing the address of each value it read and the sha256 of that value, kept apart from `evidence`; an `edited` version MUST keep the `basis` of the version it edits.
 
 #### Scenario: The object is still open
 
@@ -53,7 +53,7 @@ A version with origin `template` or `authored` MUST record a `basis` listing the
 
 ### Requirement: An outdated artifact is reported and never rewritten
 
-An artifact MUST be reported as outdated when a value in the `basis` of its current version has a later applied change, unless the object is in a final state, and the file MUST NOT be modified.
+An artifact MUST be reported as outdated when a value in the `basis` of its current version no longer has its recorded hash, unless the object is in a final state, and the file MUST NOT be modified.
 
 #### Scenario: A value it used changes
 
@@ -77,11 +77,11 @@ A change that replaces a current version whose origin is `received` or `edited` 
 #### Scenario: An agent regenerates a signed contract
 
 - **WHEN** an agent records a rendered version while the current version is `received`
-- **THEN** the change is refused and the signed version stays current
+- **THEN** the version is recorded, the field stays on the signed one and a person decides
 
 ### Requirement: A transition may declare conditions
 
-A `select` field that declares `transitions` MUST accept conditions per target value, and a write that reaches that value with an unmet condition MUST be refused unless a person gives a reason, which the change records.
+A `select` field that declares `transitions` MUST accept conditions per target value, and a write that reaches that value with an unmet condition MUST be refused unless the changeset carries the provenance of a person and the change gives a reason in `notes`.
 
 #### Scenario: A person continues
 
@@ -100,12 +100,17 @@ A `select` field that declares `transitions` MUST accept conditions per target v
 
 ### Requirement: A change after the state was set is reported
 
-An object with declared `transitions` MUST be reported as changed since it reached its current state when a later changeset changed its fields, its parts or its artifacts, and its state MUST NOT change by itself.
+An object whose current state is listed in the `conditions` of its state field MUST be reported as changed since it reached that state when a later changeset changed its fields, its parts or its artifacts, and its state MUST NOT change by itself.
 
 #### Scenario: A document is edited after approval
 
 - **WHEN** a new `edited` version of the document is recorded on a `revised` contract
 - **THEN** the contract stays `revised` and is reported as changed since then
+
+#### Scenario: A state that vouches for nothing
+
+- **WHEN** a `draft` contract changes and `conditions` does not list `draft`
+- **THEN** nothing is reported and the contract moves on as before
 
 #### Scenario: Both in one changeset
 

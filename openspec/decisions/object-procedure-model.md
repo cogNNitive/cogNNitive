@@ -1,11 +1,10 @@
 # Decision: objects with state, worked on by procedures
 
 Date: 2027-01-01
-Status: proposed (maintainer decisions N1–N25 settled in a grill-me; the proposal as a whole awaits acceptance)
+Status: accepted (2027-01-02; maintainer decisions N1–N25 settled in a grill-me)
 Spec: phase 1 is the `object-lifecycle` delta spec; each later phase writes its own (§7)
 
-Nothing is implemented. All new syntax here is a proposal. When this is accepted it supersedes the
-parts of [`procedure-templates`](procedure-templates.md) listed in §6.
+Implementation follows the phases of §7. It supersedes the parts of [`procedure-templates`](procedure-templates.md) listed in §6.
 
 ## 1. Problem
 
@@ -98,13 +97,17 @@ change already may carry `run:: <run>@<step>`, and a child run already carries `
 
 ### D1. One comparison behind three notices
 
-Each notice asks whether something was changed after a recorded point.
+Each notice asks whether something is no longer what it was at a recorded point.
 
-| Notice | Recorded point | Changes compared |
+| Notice | Recorded point | What is compared |
 |---|---|---|
-| Artifact outdated | The `basis` of its current version | Those to the values it read |
-| Changed after approval | The change that set the current state | Those to the object, its parts or its files |
-| Run stopped | What the step read when it was claimed | Those to the state of its objects |
+| Artifact outdated | The `basis` of its current version | The hash of each value it read |
+| Changed after approval | The change that set the current state | Later changes to the object, its parts or its files |
+| Run stopped | What the step read when it was claimed | The state of its objects |
+
+Only a state listed in `conditions` vouches for the content it was reached with, so only those states
+report "changed after approval". An empty list (`"approved": []`) opts a state in without adding a test. A
+draft, a run, and every lifecycle that declares no conditions behave as before.
 
 Notices are computed on read. Nothing writes an "outdated" flag.
 
@@ -130,8 +133,9 @@ template:: contract-letter
 - Versions are write-once files. The first one is `V_1-0-0`.
 - One changeset records the file and moves the field. It carries the origin, the hash and the
   `basis`.
-- **`basis`** lists each value that was read and the change that last set it. It is a new fact beside
-  `run`, not `evidence`: evidence may not cite an open model (`CITATION_NOT_CLOSED`), and a live
+- **`basis`** lists each value that was read and the hash of that value. A hash also catches an edit
+  made outside a changeset, and a value that returns to what it was stops being a difference. It is not
+  `evidence`: evidence may not cite an open model (`CITATION_NOT_CLOSED`), and a live
   object is an open model. That rule stays as it is.
 - For a template, `basis` is the fields the render resolved, plus the template's hash. For an
   `authored` file it is the fields the step declares as input, so the notice is only as precise as
@@ -220,8 +224,9 @@ last saw. A `Step Run` row also keeps the path and hash of its result. Claims, `
 ### D8. Who counts as a person
 
 "Only a person" (N21) uses the rule `review_gate` already applies: `author_kind: human`, an accepted
-origin and a named reviewer. This is a check against mistakes, not authentication. The changeset seal
-carries no key, as the Changes bluepriNNt states.
+origin and a named reviewer. A changeset from the console also carries the console's keyed seal, which
+apply verifies. The reason is the `notes` of the change, so no new key is needed. In phase 1 the console is
+the only accepted origin for passing a condition or replacing a received or edited version.
 
 ### D9. Step results
 
