@@ -50,6 +50,7 @@ describe('EXECUTION_FACT_KEYS', () => {
       'extracted_slugs',
       'slug_rekeys',
       'provenance_accepted',
+      'unmet',
     ])
   })
 

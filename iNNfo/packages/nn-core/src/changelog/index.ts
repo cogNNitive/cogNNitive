@@ -69,6 +69,10 @@ export interface LoggedChange {
   readonly evidenceSha256?: readonly string[]
   /** Execution fact (`produce_artifact` only): sha256 of the produced artifact file. */
   readonly artifactSha256?: string
+  /** `produce_artifact` only: how this version of an object's file came to be. */
+  readonly versionOrigin?: string
+  /** `produce_artifact` only: what the file was made from, unit -> sha256 of the value read. */
+  readonly basis?: Readonly<Record<string, string>>
   /**
    * Execution fact (`extract_instance`): the element slugs the change moved into
    * its new model, root first. The fold re-keys exactly this set (design A11).
@@ -119,6 +123,11 @@ export interface ChangeLog {
   readonly all: readonly LoggedChange[]
   /** Applied changes whose unit is `unit`, canonical order, after the epoch cut. */
   history(unit: string): readonly LoggedChange[]
+  /**
+   * The address `unit` has today, following every recorded move and rename. With `since`,
+   * only those recorded after that change: the address as `since` spelled it.
+   */
+  currentUnit(unit: string, since?: LoggedChange): string
   /** The last applied change of `unit`, or `undefined` when it has no history. */
   origin(unit: string): LoggedChange | undefined
   /**
@@ -223,6 +232,10 @@ class ChangeLogImpl implements ChangeLog {
     const epoch = this.fold.epochs.get(elementKeyOf(key))
     if (epoch === undefined) return bucket
     return bucket.filter((change) => this.orderOf(change) > epoch)
+  }
+
+  currentUnit(unit: string, since?: LoggedChange): string {
+    return this.forwardKey(unit, since ? this.orderOf(since) : -1)
   }
 
   identities(id: ModelId): readonly ModelId[] {

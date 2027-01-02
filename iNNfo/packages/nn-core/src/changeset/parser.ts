@@ -287,6 +287,25 @@ export function parseChangeset(rawContent: string): ChangesetDocument {
         if (rekeys.length > 0) currentChange.slug_rekeys = rekeys
         break
       }
+      case 'unmet': {
+        try {
+          const unmet: unknown = JSON.parse(rawVal)
+          if (Array.isArray(unmet)) currentChange.unmet = unmet.map(String)
+        } catch {
+          // An annotation apply wrote; a damaged one is dropped, as the other facts are.
+        }
+        break
+      }
+      case 'version_origin':
+        currentChange.version_origin = stripQuotes(rawVal)
+        break
+      case 'basis': {
+        const basis = parseJsonObject(rawVal)
+        // A malformed basis is kept as an impossible entry, so the shape check names it
+        // instead of the version silently losing what it was made from.
+        currentChange.basis = (basis ?? { [rawVal]: '' }) as Record<string, string>
+        break
+      }
       case 'codes': {
         const codes = splitSourceFieldValue(rawVal)
         if (codes.length > 0) currentChange.codes = codes

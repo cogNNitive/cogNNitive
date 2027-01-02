@@ -57,6 +57,7 @@ import {
   domainLayoutDiagnostics,
   type NodeDomainIndex,
 } from '@cognnitive/nn-core/engine/domain-index'
+import { domainObjectNotices } from '@cognnitive/nn-core/engine/object-source'
 import { readDomainLineage, type DomainLineage } from '@cognnitive/nn-core/engine/domain-lineage'
 import { deriveNameFromUrl } from '@cognnitive/nn-core/engine/spec'
 import {
@@ -582,8 +583,19 @@ async function provenanceWithArtifacts(
       message: `${diagnostic.code}: ${diagnostic.message}`,
       unit: diagnostic.path,
     }))
-  if (artifactDiagnostics.length === 0) return provenance
-  return { ...provenance, diagnostics: [...provenance.diagnostics, ...artifactDiagnostics] }
+  // What went out of date in the objects: a version made from values that changed, a file
+  // edited without a record, an object changed after its state was set.
+  const objectDiagnostics = (await domainObjectNotices(rootDir, index, lineage.log)).map(
+    (notice) => ({
+      code: notice.code as ProvenanceReport['diagnostics'][number]['code'],
+      severity: 'warning' as const,
+      message: `${notice.code}: ${notice.message}`,
+      unit: notice.unit,
+    }),
+  )
+  const extra = [...artifactDiagnostics, ...objectDiagnostics]
+  if (extra.length === 0) return provenance
+  return { ...provenance, diagnostics: [...provenance.diagnostics, ...extra] }
 }
 
 /**

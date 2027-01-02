@@ -29,6 +29,7 @@ import { loadTouchedModels } from './apply/load-models.js'
 import { readChangeset } from './apply/load.js'
 import { planMoves } from './apply/move-plans.js'
 import { applyMutations } from './apply/mutate.js'
+import { checkObjects } from './apply/object-checks.js'
 import { partitionBatch } from './apply/partition.js'
 import { recordApply } from './apply/record.js'
 import { checkReferrers } from './apply/referrers.js'
@@ -198,6 +199,7 @@ const APPLY_PHASES: ReadonlyArray<(ctx: ApplyContext) => Promise<ApplyChangeResu
   resolveConflicts,
   checkReferrers,
   applyMutations,
+  checkObjects,
   bumpVersions,
   validateModels,
   checkPlacement,

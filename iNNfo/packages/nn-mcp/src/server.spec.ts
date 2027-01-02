@@ -140,7 +140,7 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name).sort()
     expect(names).toEqual(toolDefinitions.map((t) => t.name).sort())
-    expect(tools).toHaveLength(33)
+    expect(tools).toHaveLength(34)
 
     const canonicalNames = [
       'list_knowledge',
@@ -176,10 +176,11 @@ describe('nn-mcp server (dispatch/handler layer, real MCP client/server round-tr
       'import_console',
       'render_template',
       'publish_render',
+      'record_artifact',
     ].sort()
     expect(names).toEqual(canonicalNames)
 
-    // Verify all 33 tools declare MCP tool annotations with readOnlyHint
+    // Verify all 34 tools declare MCP tool annotations with readOnlyHint
     for (const tool of tools) {
       expect(tool.annotations).toBeDefined()
       expect(typeof tool.annotations?.readOnlyHint).toBe('boolean')

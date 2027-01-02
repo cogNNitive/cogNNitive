@@ -36,6 +36,9 @@ export {
   findDeclaredField,
   parseTransitions,
   transitionsProblems,
+  parseConditions,
+  conditionsProblems,
+  CONDITIONS_INVALID,
   declaredTransitionsFor,
   buildDeclaredTransitions,
   TRANSITIONS_INVALID,
@@ -286,6 +289,7 @@ export * from './naming/index.js'
 export * from './writeOnce/index.js'
 export * from './cognitivize/index.js'
 export * from './changeset/index.js'
+export * from './objects/index.js'
 export * from './scaffold/index.js'
 export * from './scope/index.js'
 export * from './procedure/index.js'

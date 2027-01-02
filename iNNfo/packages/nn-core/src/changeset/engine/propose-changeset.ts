@@ -15,6 +15,7 @@ import {
   findCanonicalBlueprint,
   getCanonicalSpecContent,
   acceptWarningsProblems,
+  versionFactProblems,
   addModelProblems,
   loadChangeLog,
   touchedModels,
@@ -724,6 +725,7 @@ export async function validateProposal(
       ...requiredKeyProblems(change, label),
       ...addModelProblems({ ...change, id: `c-${String(index + 1).padStart(2, '0')}` }),
       ...acceptWarningsProblems({ ...change, id: `c-${String(index + 1).padStart(2, '0')}` }),
+      ...versionFactProblems({ ...change, id: `c-${String(index + 1).padStart(2, '0')}` }),
     ]
     for (const message of shape) errors.push({ path: label, code: 'INVALID_OPERATION', message })
     if (shape.length > 0 || !change.target) continue
@@ -1065,6 +1067,7 @@ const STRING_KEYS = [
   'blueprint_name',
   'blueprint_url',
   'knowledge_version',
+  'version_origin',
 ] as const
 
 /**
@@ -1160,6 +1163,16 @@ export function normalizeOperations(raw: unknown): {
           message: `operations[${index}].${listKey} must be an array of strings`,
         })
       }
+    }
+    const basis = source['basis']
+    if (basis !== undefined && basis !== null) {
+      if (typeof basis !== 'object' || Array.isArray(basis)) {
+        errors.push({
+          path: `operations[${index}].basis`,
+          code: 'INVALID_OPERATION',
+          message: `operations[${index}].basis must be an object of unit -> sha256`,
+        })
+      } else item['basis'] = basis
     }
     const fields = source['fields']
     if (fields !== undefined && fields !== null) {

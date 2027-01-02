@@ -123,6 +123,13 @@ export interface ChangeItem {
   reviewed_hash?: string
   /** `review_gate` only: optional sha256 hex of the plan the verdict did not approve. */
   plan_hash?: string
+  /** `produce_artifact` only: how this version of an object's file came to be. Sealed. */
+  version_origin?: string
+  /**
+   * `produce_artifact` only: what the file was made from, as unit -> sha256 of the value
+   * read. Not evidence: it names live units of open models, and nothing cites it. Sealed.
+   */
+  basis?: Record<string, string>
   /** `accept_warnings` only: provenance warning codes accepted for `target`. Sealed into `proposal_sha`. */
   codes?: string[]
   /** `accept_warnings` only: optional change ids scoping the acceptance. Sealed into `proposal_sha`. */
@@ -156,6 +163,8 @@ export interface ChangeItem {
    * Excluded from `proposal_sha`, like every execution fact.
    */
   slug_rekeys?: string[]
+  /** Execution fact: the conditions and notices a person passed, with the reason in `notes`. */
+  unmet?: string[]
   /** Per-change execution fact: when the change was applied, UTC (excluded from proposal_sha). */
   applied_at?: string
   /** Per-change execution fact: the batch identity, the changeset stem (excluded from proposal_sha). */
@@ -236,6 +245,32 @@ export interface ChangesetDocument {
   frontmatter: ChangesetFrontmatter
   changes: ChangeItem[]
   rawContent?: string
+}
+
+/** How a version of an object's file came to be. */
+export const VERSION_ORIGINS = ['template', 'authored', 'edited', 'received'] as const
+
+export type VersionOrigin = (typeof VERSION_ORIGINS)[number]
+
+/** Structural problems of the version facts a change carries. */
+export function versionFactProblems(change: ChangeItem): string[] {
+  const { version_origin: origin, basis, id } = change
+  if (origin === undefined && basis === undefined) return []
+  if (change.op !== 'produce_artifact')
+    return [`change "${id}": version_origin and basis are valid only on produce_artifact`]
+  const problems: string[] = []
+  if (origin === undefined || !(VERSION_ORIGINS as readonly string[]).includes(origin))
+    problems.push(
+      `change "${id}": version_origin must be one of ${VERSION_ORIGINS.join(', ')}; got "${origin ?? ''}"`,
+    )
+  if (origin === 'received' && basis !== undefined)
+    problems.push(`change "${id}": a received version has no basis`)
+  for (const [unit, sha] of Object.entries(basis ?? {}))
+    if (unit.trim() === '' || typeof sha !== 'string' || !/^[0-9a-f]{64}$/.test(sha))
+      problems.push(
+        `change "${id}": basis maps each unit to the sha256 of its value; "${unit}" does not`,
+      )
+  return problems
 }
 
 export function isChangeStatus(val: unknown): val is ChangeStatus {

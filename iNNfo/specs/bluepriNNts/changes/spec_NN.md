@@ -6,7 +6,7 @@ parent_spec:
   name: "iNNfo_V_0-6-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/iNNfo_V_0-6-0_NN.md"
 blueprint_name: "changes"
-blueprint_version: "V_0-20-0"
+blueprint_version: "V_0-21-0"
 title: "Changeset Blueprint"
 description: "Level-2 blueprint defining the normative document model for graph mutations, proposals, reviews, and version transitions in cogNNitive."
 nature:
@@ -151,6 +151,22 @@ description:: Execution fact: the batch identity of the apply (the changeset ste
 concept:: Change
 type:: boolean
 description:: Atomicity of the proposal, in the changeset frontmatter. When true, any conflicted change conflicts every change of the changeset and nothing is written: the batch applies wholly or the changeset is recorded as conflict. Sealed into proposal_sha, because atomicity is part of what was proposed. Absent or false keeps the partial-apply behavior.
+
+## NN Field Definition: version_origin
+concept:: Change
+type:: select
+options:: [template, authored, edited, received]
+description:: produce_artifact only. How this version of an object's file came to be: rendered from a template, made on the fly by a step, edited by hand from the previous version, or received from outside. Sealed into proposal_sha.
+
+## NN Field Definition: basis
+concept:: Change
+type:: string
+description:: produce_artifact only. What the file was made from, a one-line JSON object unit -> sha256 of the value read. A unit is a field (model@element&field), a prose body (model@element&#body), a workspace file or the members of a collection (Concept?field=value). It is not evidence: it may name a live unit of an open model. A received version has none. Sealed into proposal_sha.
+
+## NN Field Definition: unmet
+concept:: Change
+type:: string
+description:: Execution fact: the conditions and notices a person passed with the reason in notes, as a JSON array. Written only on a state change that had any. Outside the seal.
 
 ## NN Field Definition: run
 concept:: Change

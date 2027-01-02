@@ -1,8 +1,9 @@
-/** Tools that render a template and publish a render. */
+/** Tools that render a template, publish a render and record the versions of a file. */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { renderTemplate } from '../render-template.js'
 import { publishRender } from '../publish-render.js'
+import { recordArtifact } from '../record-artifact.js'
 import { runnerResult } from './context.js'
 import type { ToolEntry } from './context.js'
 
@@ -12,6 +13,65 @@ function handleRenderTemplate(args: Record<string, unknown>): Promise<CallToolRe
 
 function handlePublishRender(args: Record<string, unknown>): Promise<CallToolResult> {
   return runnerResult('innfo-publish-render', publishRender, args, true)
+}
+
+function handleRecordArtifact(args: Record<string, unknown>): Promise<CallToolResult> {
+  return runnerResult('innfo-record-artifact', recordArtifact, args, true)
+}
+
+export const recordArtifactEntry: ToolEntry = {
+  definition: {
+    name: 'record_artifact',
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    description:
+      'Record the next version of a file an object holds in one of its type:: file fields. The bytes are written to artifacts/<model>/<element>/<field>_V_x-y-z.<ext> (first V_1-0-0), and ONE changeset records the version and moves the field to it; if it does not apply, no file is left. Four origins: template renders the Template you name, or the one the field declares (template::), against the object and notes by itself which values it read; authored takes a file you wrote, with basis naming the values it was written from; edited takes a file changed by hand (omit file when the current one was edited in place); received takes a file that came from outside, such as a signed PDF. check_domain then reports the version as outdated when one of those values changes. ' +
+      'When the current version is received or edited, the new one is recorded but the field does not move: current is false and a person sets it in the console. Codes: INVALID_ARGUMENT, MODEL_NOT_FOUND, ELEMENT_NOT_FOUND, NOT_A_FILE_FIELD, NO_CURRENT_VERSION, NOTHING_CHANGED, FILE_NOT_FOUND, FILE_OUTSIDE_DOMAIN, BASIS_REQUIRED, BASIS_NOT_FOUND, TEMPLATE_REQUIRED, TEMPLATE_NOT_FOUND, APPLY_FAILED.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'The file field: model@element&field' },
+        origin: {
+          type: 'string',
+          enum: ['template', 'authored', 'edited', 'received'],
+          description: 'How this version came to be (template is implied by template)',
+        },
+        template: {
+          type: 'string',
+          description:
+            'Template element to render, catalog@element (origin template only; default: the template the field declares)',
+        },
+        params: { type: 'object', description: 'Values for the {slots} in the template file path' },
+        file: {
+          type: 'string',
+          description: 'Path of the file inside the domaiNN (other origins)',
+        },
+        basis: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Units an authored version was written from: model@element&field, model@element&#body or a file path; [] when none',
+        },
+        bump: {
+          type: 'string',
+          enum: ['patch', 'minor', 'major'],
+          description: 'Version bump (default minor)',
+        },
+        evidence: {
+          type: 'string',
+          description: 'Citation of the change (default: the template file, or decision)',
+        },
+        notes: { type: 'string', description: 'Why this version exists' },
+        run: {
+          type: 'string',
+          description:
+            'The step that records it, <run-id>@<step-slug>, so its history shows the run',
+        },
+        domain: { type: 'string', description: 'Optional domain root override' },
+      },
+      required: ['target'],
+    },
+  },
+  handler: handleRecordArtifact,
 }
 
 export const renderTemplateEntry: ToolEntry = {

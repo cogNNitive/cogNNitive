@@ -11,7 +11,7 @@ import { normalizeConceptType, normalizeFieldType } from '../types/parser.js'
 import { parseKnowledge } from '../parser/index.js'
 import { readStorage } from './storage.js'
 import { readWritePolicy } from './writePolicy.js'
-import { lifecycleFieldOf, parseTransitions } from './transitions.js'
+import { lifecycleFieldOf, parseConditions, parseTransitions } from './transitions.js'
 
 /**
  * Root primitives of the Metaplantilla Nivel 1 (V_0-5-0 .. V_0-11-0). A level-2 template
@@ -195,6 +195,10 @@ export function extractBlueprintSchema(parsed: ParsedKnowledge): BlueprintSchema
     if (optionsFrom) field.options_from = optionsFrom
     const transitions = parseTransitions(el.fields['transitions'])
     if (transitions) field.transitions = transitions
+    const conditions = parseConditions(el.fields['conditions'])
+    if (conditions) field.conditions = conditions
+    const template = el.fields['template']
+    if (typeof template === 'string' && template.trim() !== '') field.template = template.trim()
 
     if (scope === 'concept' && owner) {
       if (localConceptNames.has(owner.toLowerCase())) {

@@ -144,15 +144,27 @@ export function reviewGateProvenanceProblems(
   frontmatter: GatesetProvenance,
   policy?: ReviewGatePolicy,
 ): string[] {
-  if (!changes.some((c) => c.op === 'review_gate')) return []
+  return changes.some((c) => c.op === 'review_gate')
+    ? humanProvenanceProblems('a changeset with a review_gate', frontmatter, policy)
+    : []
+}
 
+/**
+ * Why a changeset does not carry the provenance of a person, or an empty list when it does.
+ * `what` names the thing that needs one, for the message.
+ */
+export function humanProvenanceProblems(
+  what: string,
+  frontmatter: GatesetProvenance,
+  policy?: ReviewGatePolicy,
+): string[] {
   const problems: string[] = []
   const authorKind =
     typeof frontmatter.author_kind === 'string' ? frontmatter.author_kind.trim() : ''
   const origin = typeof frontmatter.origin === 'string' ? frontmatter.origin.trim() : ''
   if (authorKind !== 'human') {
     problems.push(
-      `${GATE_NOT_HUMAN}: a changeset with a review_gate must be authored by a human ` +
+      `${GATE_NOT_HUMAN}: ${what} must be authored by a human ` +
         `(author_kind: human); got author_kind: "${authorKind}"`,
     )
   }
@@ -160,7 +172,7 @@ export function reviewGateProvenanceProblems(
   const allowed = allowedReviewOrigins(policy)
   if (!allowed.includes(origin)) {
     problems.push(
-      `${GATE_ORIGIN_NOT_ALLOWED}: the domain accepts a review_gate verdict only from ` +
+      `${GATE_ORIGIN_NOT_ALLOWED}: the domain accepts ${what} only from ` +
         `${allowed.map((o) => `"${o}"`).join(', ')}; got origin: "${origin}"`,
     )
   }
@@ -168,7 +180,7 @@ export function reviewGateProvenanceProblems(
   const reviewer = typeof frontmatter.reviewer === 'string' ? frontmatter.reviewer.trim() : ''
   if (reviewer === '' || reviewer.toLowerCase() === DEFAULT_REVIEWER) {
     problems.push(
-      `${GATE_REVIEWER_REQUIRED}: a changeset with a review_gate must name a reviewer (a person, not the default "${DEFAULT_REVIEWER}")`,
+      `${GATE_REVIEWER_REQUIRED}: ${what} must name a reviewer (a person, not the default "${DEFAULT_REVIEWER}")`,
     )
   } else if (origin !== CONSOLE_ORIGIN && allowed.includes(origin)) {
     // The prefix is stripped BEFORE the pseudonym check: comparing the whole string
@@ -177,7 +189,7 @@ export function reviewGateProvenanceProblems(
     const named = reviewer.startsWith(prefix) ? reviewer.slice(prefix.length).trim() : null
     if (named === null || named === '' || named.toLowerCase() === DEFAULT_REVIEWER) {
       problems.push(
-        `${GATE_REVIEWER_REQUIRED}: a review_gate verdict from origin "${origin}" must name the ` +
+        `${GATE_REVIEWER_REQUIRED}: ${what} from origin "${origin}" must name the ` +
           `human as "${prefix}<name>" (a person, not the default "${DEFAULT_REVIEWER}"); got reviewer: "${reviewer}"`,
       )
     }

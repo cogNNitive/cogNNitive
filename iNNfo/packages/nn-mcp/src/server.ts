@@ -71,7 +71,11 @@ import {
   procedurePendingEntry,
   validateProcedureEntry,
 } from './tools/registry/procedures.js'
-import { renderTemplateEntry, publishRenderEntry } from './tools/registry/templates.js'
+import {
+  renderTemplateEntry,
+  publishRenderEntry,
+  recordArtifactEntry,
+} from './tools/registry/templates.js'
 
 export { resolveRootDir, ROOT_DIR, assertDomainRootForWrite } from './tools/registry/context.js'
 
@@ -157,6 +161,7 @@ const TOOL_REGISTRY: ReadonlyArray<ToolEntry> = [
   procedurePendingEntry,
   renderTemplateEntry,
   publishRenderEntry,
+  recordArtifactEntry,
   importConsoleEntry,
   validateProcedureEntry,
   withdrawChangesetEntry,

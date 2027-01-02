@@ -79,7 +79,7 @@ blueprints:
   - name: changes
     repo: cogNNitive/cogNNitive-web
     path: iNNfo/specs/bluepriNNts/changes/spec_NN.md
-    version: "V_0-20-0"
+    version: "V_0-21-0"
     ref_key: blueprints
   - name: sidecar
     repo: cogNNitive/cogNNitive-web
