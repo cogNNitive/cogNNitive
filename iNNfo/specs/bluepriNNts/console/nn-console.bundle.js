@@ -15908,6 +15908,19 @@ var nnProcedureFold = (() => {
     '--import-as-source --new-domain-dir <new-dir>',
   )
 
+  // iNNfo/packages/nn-core/src/objects/conditions.ts
+  var NAME = String.raw`[\p{L}_][\p{L}\p{N}_-]*`
+  var PATH = String.raw`${NAME}(?:\.${NAME})*`
+  var ALL_RE = new RegExp(String.raw`^all\s+([\p{L}_][\p{L}\p{N} _-]*?)\.(.+)$`, 'iu')
+  var WORD_RE = new RegExp(String.raw`^(${PATH})\s+(not\s+)?(empty|outdated)$`, 'iu')
+  var COMPARE_RE = new RegExp(String.raw`^(${PATH})\s*(!=|<=|>=|=|<|>)\s*(.+)$`, 'u')
+
+  // iNNfo/packages/nn-core/src/procedure/objects.ts
+  var NAME2 = String.raw`[\p{L}_][\p{L}\p{N}_-]*`
+  var DECLARATION = new RegExp(String.raw`^(${NAME2})\s*:\s*(.+)$`, 'u')
+  var REFERENCE = new RegExp(String.raw`^@(${NAME2})(?:\.(${NAME2})|\s+(.+))?$`, 'u')
+  var RULE_TEST = new RegExp(String.raw`^(all\s+)?(${NAME2})\.(.+)$`, 'iu')
+
   // iNNfo/packages/nn-core/src/procedure/graph.ts
   function inputSlugOf(name) {
     return name

@@ -1,3 +1,37 @@
+import type { Expression } from '../objects/conditions.js'
+
+/** An object a procedure works on: `receives:: [client: Client]`, `creates:: [contract: Contract]`. */
+export interface ProcedureObject {
+  /** The name its steps use for it. */
+  name: string
+  concept: string
+  mode: 'receives' | 'creates'
+}
+
+/** What a step says about an object: the whole of it, one state or one field. */
+export interface ObjectUse {
+  object: string
+  state?: string
+  field?: string
+  /** The outcome an output belongs to; absent when it holds whatever the outcome. */
+  outcome?: string
+}
+
+/** One test of a rule, over one object of the procedure. */
+export interface StepRuleTest {
+  /** The test as written, object included. */
+  text: string
+  object: string
+  expression: Expression
+}
+
+/** One edge of a rule decision; `else` has no tests. */
+export interface StepRule {
+  label: string
+  to: string
+  tests: StepRuleTest[]
+}
+
 /** Who performs a step (design §3). A step that declares none is performed by an agent. */
 export type Executor = 'human' | 'agent' | 'engine'
 
@@ -36,6 +70,17 @@ export interface ProcedureStep {
    * Absent means `DEFAULT_MAX_ATTEMPTS`.
    */
   maxAttempts?: number
+  /** Objects the step requires and leaves. Absent in a step that names none. */
+  reads?: ObjectUse[]
+  writes?: ObjectUse[]
+  /** Steps whose result this one reads (`@audit.result`). */
+  resultsRead?: string[]
+  /** The file this step results in: a name kept with the run, or a domaiNN path. */
+  result?: string
+  /** The edges of a decision taken from the data, in order. */
+  rules?: StepRule[]
+  /** How long the step may stay open before it is reported as overdue. */
+  deadlineMs?: number
 }
 
 /**
@@ -106,6 +151,14 @@ export type GraphDiagnosticCode =
   | 'UNPRODUCED_ARTIFACT'
   | 'UNKNOWN_ARTIFACT_KIND'
   | 'INVALID_SLOT_DECL'
+  | 'INVALID_OBJECT_DECL'
+  | 'UNKNOWN_OBJECT'
+  | 'OBJECT_NOT_CREATED'
+  | 'INVALID_OUTPUT_LABEL'
+  | 'INVALID_OUTPUT_REF'
+  | 'UNKNOWN_RESULT'
+  | 'INVALID_RULE'
+  | 'INVALID_DEADLINE'
 
 export interface GraphDiagnostic {
   code: GraphDiagnosticCode
@@ -168,6 +221,8 @@ export interface ProcedureGraph {
   defRev: string | null
   steps: Record<string, ProcedureStep>
   artifacts: Record<string, ProcedureArtifact>
+  /** The objects the procedure works on, by name. Absent when it declares none. */
+  objects?: Record<string, ProcedureObject>
   /**
    * The procedure's own inputs, derived from the step graph and the declared `slots`: every
    * `input` no step of this procedure produces, plus the parameter slots. No header field
@@ -251,6 +306,20 @@ export interface StepRow {
   timeoutMs?: number
   /** `pid@host` of the claimant, for crash derivation. */
   holder?: string
+  /** The file the step resulted in, domain-relative, and its sha256. */
+  result?: string
+  resultRev?: string
+  /** Why the decision was taken. */
+  reason?: string
+}
+
+/** One `Run Object` row: an object of the procedure and what the run last saw of it. */
+export interface RunObjectRow {
+  /** `model@element`. */
+  address: string
+  state?: string
+  /** The last change applied to the object when the run looked. */
+  change?: string
 }
 
 /** One `Run Artifact` row as stored (design §3.1). Slug = artifact slug. */
@@ -280,6 +349,8 @@ export interface RunModel {
   inputs: Record<string, { value?: string; rev?: string }>
   /** Request slug -> the human request that an action be recorded. Empty when nobody asked. */
   requests: Record<string, StepRequestRow>
+  /** Object name -> the object this run works on. Absent when it has none. */
+  objects?: Record<string, RunObjectRow>
   /** Each step's attempts as the model's change log recorded them, oldest first. */
   attempts: Record<string, AttemptRecord[]>
   /**

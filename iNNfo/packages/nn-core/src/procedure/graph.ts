@@ -1,5 +1,13 @@
 import { IMPORT_AS_SOURCE_COMMAND, migrateDomainCommand } from '../legacy/migrate-command.js'
 import type { ElementNode, ParsedKnowledge } from '../types/index.js'
+import {
+  ELSE_LABEL,
+  durationMs,
+  objectDeclarations,
+  parseRule,
+  ruleEdges,
+  stepReferences,
+} from './objects.js'
 import type {
   ArtifactKind,
   EdgeGuard,
@@ -8,6 +16,7 @@ import type {
   ProcedureArtifact,
   ProcedureGraph,
   ProcedureInput,
+  ProcedureObject,
   ProcedureOutput,
   ProcedureStep,
   StepFill,
@@ -31,8 +40,8 @@ export const DEFAULT_MAX_ATTEMPTS = 3
 /** Who performs a step that declares no `executor` (the procedures bluepriNNt's one default). */
 export const DEFAULT_EXECUTOR: Executor = 'agent'
 
-/** A `{name}` placeholder in prose or a command. */
-const SLOT_RE = /\{([A-Za-z_][\w-]*)\}/g
+/** A `{name}` placeholder in prose or a command; `{step.result}` is a built-in one. */
+const SLOT_RE = /\{([A-Za-z_][\w-]*(?:\.result)?)\}/g
 
 /** The slot names a text declares through `{name}` placeholders, in order, unique. */
 export function slotNames(...texts: Array<string | undefined>): string[] {
@@ -99,6 +108,13 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     })
   }
 
+  const procedureNode = (model.elements.get('Procedure') ?? [])[0]
+  const objects = objectsOf(procedureNode, stepNodes, artifactNodes, diagnostics)
+  const known = {
+    objects: new Set(Object.keys(objects)),
+    steps: new Set(stepNodes.map((n) => n.slug ?? '')),
+  }
+
   const artifactRefs = (v: unknown) => referenceTokens(v).map((t) => toArtifact(t) ?? t)
 
   const steps: Record<string, ProcedureStep> = {}
@@ -115,6 +131,17 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     const executor = str(n.fields['executor'])
     const resolvedExecutor: Executor =
       executor && EXECUTORS.includes(executor) ? (executor as Executor) : DEFAULT_EXECUTOR
+    const input = stepReferences(n.fields['input'], known)
+    const output = stepReferences(n.fields['output'], known)
+    const uses = input.objects.length + input.results.length + output.objects.length > 0
+    const deadline = durationMs(n.fields['deadline'])
+    if (n.fields['deadline'] !== undefined && deadline === undefined)
+      diagnostics.push({
+        code: 'INVALID_DEADLINE',
+        severity: 'error',
+        step: slug,
+        detail: `Step "${slug}" has deadline "${String(n.fields['deadline'])}"; write a number of hours, days or weeks: 36h, 14d or 2w.`,
+      })
     steps[slug] = {
       slug,
       name: n.name,
@@ -130,8 +157,15 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       ...(exitCodesOf(n.fields['exit_codes'])
         ? { exitCodes: exitCodesOf(n.fields['exit_codes'])! }
         : {}),
-      inputs: artifactRefs(n.fields['input']),
-      outputs: artifactRefs(n.fields['output']),
+      // The old forms read the value as it was parsed; only a step that names an object or a
+      // result hands over the rest of its items.
+      inputs: artifactRefs(uses ? input.rest : n.fields['input']),
+      outputs: artifactRefs(uses ? output.rest : n.fields['output']),
+      ...(input.objects.length > 0 ? { reads: input.objects } : {}),
+      ...(output.objects.length > 0 ? { writes: output.objects } : {}),
+      ...(input.results.length > 0 ? { resultsRead: input.results } : {}),
+      ...(str(n.fields['result']) !== undefined ? { result: str(n.fields['result'])! } : {}),
+      ...(deadline !== undefined ? { deadlineMs: deadline } : {}),
       ...(maxAttemptsOf(n.fields['max_attempts']) !== undefined
         ? { maxAttempts: maxAttemptsOf(n.fields['max_attempts'])! }
         : {}),
@@ -155,7 +189,13 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
   for (const n of stepNodes) {
     const step = steps[n.slug ?? '']
     if (!step) continue
-    for (const item of nextItems(n.fields['next'])) {
+    // A decision the runner takes has no command and no actor: its labels are conditions.
+    const ruled =
+      step.executor === 'engine' &&
+      step.stepType === 'decision' &&
+      !step.command &&
+      known.objects.size > 0
+    for (const item of ruled ? ruleEdges(n.fields['next']) : nextItems(n.fields['next'])) {
       const target = toStep(item.target)
       if (!target || !steps[target]) {
         diagnostics.push({
@@ -167,7 +207,22 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
         continue
       }
       let guard: EdgeGuard = { kind: 'none' }
-      if (item.label !== undefined) {
+      if (ruled) {
+        const rule = parseRule(item.label ?? '', known.objects)
+        if ('error' in rule) {
+          invalidLabels.add(`${step.slug}>${target}`)
+          diagnostics.push({
+            code: 'INVALID_RULE',
+            severity: 'error',
+            step: step.slug,
+            detail: `Step "${step.slug}" decides "${target}" with "${item.label ?? ''}": ${rule.error}. Write <object>.<field> <operator> <value>, or ${ELSE_LABEL} last.`,
+          })
+        } else {
+          const label = rule.tests.length === 0 ? ELSE_LABEL : item.label!
+          guard = { kind: 'outcome', token: label }
+          step.rules = [...(step.rules ?? []), { label, to: target, tests: rule.tests }]
+        }
+      } else if (item.label !== undefined) {
         const parsed = edgeGuardOf(item.label, toArtifact)
         if (parsed) guard = parsed
         else {
@@ -184,6 +239,8 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       step.edges.push({ to: target, guard })
     }
   }
+
+  diagnostics.push(...objectDiagnostics(stepNodes, steps, objects))
 
   const artifacts: Record<string, ProcedureArtifact> = {}
   for (const n of artifactNodes) {
@@ -251,6 +308,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       stepNodes,
       steps,
       artifacts,
+      objects,
       toArtifact,
       invalidLabels,
       start: starts.length === 1 ? starts[0]! : null,
@@ -309,12 +367,16 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
       ...slotNames(
         ...Object.values(steps).map((s) => s.command),
         ...Object.values(steps).flatMap((s) => s.inputs),
+        ...Object.values(steps).map((s) => s.result),
         ...Object.values(artifacts).map((a) => a.at),
       ),
     ]),
-  ].filter((s) => s !== 'run')
+  ].filter((s) => s !== 'run' && !isBuiltInSlot(s))
+  function isBuiltInSlot(name: string): boolean {
+    if (known.objects.has(name) || name.endsWith('.result')) return true
+    return name === 'result' && Object.values(steps).some((s) => s.result !== undefined)
+  }
 
-  const procedureNode = (model.elements.get('Procedure') ?? [])[0]
   const graphSteps = Object.values(steps)
   return {
     procedure: procedureNode
@@ -332,6 +394,7 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     defRev: str(model.frontmatter.knowledge_version) ?? null,
     steps,
     artifacts,
+    ...(known.objects.size > 0 ? { objects } : {}),
     inputs: deriveInputs(graphSteps, artifacts, slots),
     outputs: deriveOutputs(graphSteps, artifacts),
     start: starts.length === 1 ? starts[0] : null,
@@ -340,6 +403,122 @@ export function procedureGraph(model: ParsedKnowledge): ProcedureGraph {
     slots,
     diagnostics,
   }
+}
+
+/** The objects the header declares, each name used once among objects, steps and artifacts. */
+function objectsOf(
+  header: ElementNode | undefined,
+  stepNodes: ElementNode[],
+  artifactNodes: ElementNode[],
+  diagnostics: GraphDiagnostic[],
+): Record<string, ProcedureObject> {
+  const objects: Record<string, ProcedureObject> = {}
+  const taken = new Set([...stepNodes, ...artifactNodes].map((n) => n.slug ?? ''))
+  for (const mode of ['receives', 'creates'] as const) {
+    const declared = objectDeclarations(header?.fields[mode], mode)
+    for (const item of declared.malformed)
+      diagnostics.push({
+        code: 'INVALID_OBJECT_DECL',
+        severity: 'error',
+        detail: `"${mode}" holds "${item}"; write name: Concept, as in ${mode}:: [contract: Contract].`,
+      })
+    for (const object of declared.objects) {
+      // Its row in a run is addressed by slug, beside the rows of the steps.
+      if (taken.has(inputSlugOf(object.name)))
+        diagnostics.push({
+          code: 'INVALID_OBJECT_DECL',
+          severity: 'error',
+          detail: `"${object.name}" in "${mode}" already names another object, step or artifact of this procedure.`,
+        })
+      else {
+        objects[object.name] = object
+        taken.add(inputSlugOf(object.name))
+      }
+    }
+  }
+  return objects
+}
+
+/** What the steps say about objects, results and rules that cannot be run. */
+function objectDiagnostics(
+  stepNodes: ElementNode[],
+  steps: Record<string, ProcedureStep>,
+  objects: Record<string, ProcedureObject>,
+): GraphDiagnostic[] {
+  const out: GraphDiagnostic[] = []
+  const error = (code: GraphDiagnostic['code'], detail: string, step?: string): void => {
+    out.push({ code, severity: 'error', ...(step !== undefined ? { step } : {}), detail })
+  }
+  const all = Object.values(steps)
+  const modern = Object.keys(objects).length > 0 || all.some((s) => s.result !== undefined)
+  for (const n of stepNodes) {
+    const step = steps[n.slug ?? '']
+    if (!step) continue
+    for (const field of ['input', 'output'] as const) {
+      const rest = stepReferences(n.fields[field], {
+        objects: new Set(Object.keys(objects)),
+        steps: new Set(Object.keys(steps)),
+      }).rest
+      for (const item of modern ? rest : []) {
+        const name = /(?:^|(?:→|->)\s*)@([^\s.]+)[\s.]/u.exec(item)?.[1]
+        if (name !== undefined)
+          error(
+            'UNKNOWN_OBJECT',
+            `Step "${step.slug}" names "${item}", but "${name}" is not in receives or creates.`,
+            step.slug,
+          )
+      }
+    }
+    const labels = new Set(
+      step.edges.flatMap((e) => (e.guard.kind === 'outcome' ? [e.guard.token] : [])),
+    )
+    const states = new Map<string, string>()
+    for (const use of step.writes ?? []) {
+      if (use.state !== undefined) {
+        const key = `${use.object} ${use.outcome ?? ''}`
+        if (states.has(key))
+          error(
+            'INVALID_OUTPUT_LABEL',
+            `Step "${step.slug}" leaves "${use.object}" both "${states.get(key)}" and "${use.state}"; label each with the outcome it belongs to.`,
+            step.slug,
+          )
+        states.set(key, use.state)
+      }
+      if (use.outcome !== undefined && !labels.has(use.outcome))
+        error(
+          'INVALID_OUTPUT_LABEL',
+          `Step "${step.slug}" has an output for "${use.outcome}", which labels none of its next steps.`,
+          step.slug,
+        )
+    }
+    for (const source of step.resultsRead ?? [])
+      if (steps[source]?.result === undefined)
+        error(
+          'UNKNOWN_RESULT',
+          `Step "${step.slug}" reads "@${source}.result", but step "${source}" declares no result.`,
+          step.slug,
+        )
+    if (step.rules) {
+      const last = step.rules[step.rules.length - 1]!
+      const elses = step.rules.filter((r) => r.tests.length === 0).length
+      if (last.tests.length > 0 || elses > 1)
+        error(
+          'INVALID_RULE',
+          `Step "${step.slug}" decides by rule, so its last label, and only that one, is ${ELSE_LABEL}.`,
+          step.slug,
+        )
+    }
+  }
+  for (const object of Object.values(objects))
+    if (
+      object.mode === 'creates' &&
+      !all.some((s) => s.writes?.some((w) => w.object === object.name))
+    )
+      error(
+        'OBJECT_NOT_CREATED',
+        `The procedure creates "${object.name}", but no step has it as an output.`,
+      )
+  return out
 }
 
 /**
@@ -468,6 +647,7 @@ interface DesignContext {
   stepNodes: ElementNode[]
   steps: Record<string, ProcedureStep>
   artifacts: Record<string, ProcedureArtifact>
+  objects: Record<string, ProcedureObject>
   toArtifact: (token: string) => string | undefined
   /** `from>to` edges whose label was already reported as invalid. */
   invalidLabels: ReadonlySet<string>
@@ -507,6 +687,7 @@ const CHOICE_WORDING =
 function asksPersonForData(prose: string, step: ProcedureStep): boolean {
   if (step.executor !== 'human' || step.stepType === 'event') return false
   if (step.outputs.length > 0 || step.fills.length > 0) return false
+  if ((step.writes?.length ?? 0) > 0 || step.result !== undefined) return false
   if (step.edges.some((e) => e.guard.kind === 'outcome')) return false
   if (DATA_ENTRY_VERB.test(prose) && !step.call) return true
   return CHOICE_WORDING.test(prose) && /\bor\b/i.test(prose)
@@ -715,10 +896,19 @@ function availabilityDiagnostics(ctx: DesignContext, start: string): GraphDiagno
         for (const a of [...inSet]) if (!availOut.get(p)!.has(a)) inSet.delete(a)
     }
     availIn.set(slug, inSet)
-    availOut.set(slug, new Set([...inSet, ...steps[slug]!.outputs]))
+    availOut.set(slug, new Set([...inSet, ...steps[slug]!.outputs, ...madeBy(steps[slug]!)]))
   }
   const out: GraphDiagnostic[] = []
   for (const slug of order) {
+    for (const needed of needsOf(steps[slug]!, ctx.objects)) {
+      if (availIn.get(slug)!.has(needed.key)) continue
+      out.push({
+        code: 'INPUT_NOT_ALWAYS_PRODUCED',
+        severity: 'error',
+        step: slug,
+        detail: `Step "${slug}" reads "${needed.text}", which does not exist yet on every path that reaches it. Produce it on every branch, or move the step.`,
+      })
+    }
     for (const input of steps[slug]!.inputs) {
       const artifact = artifacts[input]
       if (!artifact || artifact.producers.length === 0 || artifact.required === false) continue
@@ -735,6 +925,31 @@ function availabilityDiagnostics(ctx: DesignContext, start: string): GraphDiagno
     }
   }
   return out
+}
+
+/** What a step brings into being, as keys no artifact slug can have. */
+function madeBy(step: ProcedureStep): string[] {
+  return [
+    ...(step.writes ?? []).map((w) => `object:${w.object}`),
+    ...(step.result !== undefined ? [`result:${step.slug}`] : []),
+  ]
+}
+
+/** The created objects and the results a step cannot start without. */
+function needsOf(
+  step: ProcedureStep,
+  objects: Record<string, ProcedureObject>,
+): Array<{ key: string; text: string }> {
+  const read = [
+    ...(step.reads ?? []).map((r) => r.object),
+    ...(step.rules ?? []).flatMap((r) => r.tests.map((t) => t.object)),
+  ]
+  return [
+    ...[...new Set(read)]
+      .filter((name) => objects[name]?.mode === 'creates')
+      .map((name) => ({ key: `object:${name}`, text: `@${name}` })),
+    ...(step.resultsRead ?? []).map((s) => ({ key: `result:${s}`, text: `@${s}.result` })),
+  ]
 }
 
 /** The error a retired `condition::` line gets: where its content goes now. */

@@ -4,6 +4,7 @@ import type {
   ArtifactRow,
   ArtifactRowStatus,
   RunModel,
+  RunObjectRow,
   RunStateValue,
   StepRequestAction,
   StepRequestRow,
@@ -229,6 +230,12 @@ function stepRowOf(fields: Record<string, unknown>): StepRow {
   }
   const timeout = num(fields['timeout_ms'])
   if (timeout !== undefined) row.timeoutMs = timeout
+  const result = str(fields['result'])
+  if (result !== undefined) row.result = result
+  const resultRev = str(fields['result_rev'])
+  if (resultRev !== undefined) row.resultRev = resultRev
+  const reason = str(fields['reason'])
+  if (reason !== undefined) row.reason = reason
   return row
 }
 
@@ -275,6 +282,19 @@ export function runModelOf(model: ParsedKnowledge): RunModel | null {
       ...(str(el.fields['rev']) !== undefined ? { rev: str(el.fields['rev'])! } : {}),
     }
   }
+  const objects: Record<string, RunObjectRow> = {}
+  for (const el of model.elements.get('Run Object') ?? []) {
+    const address = str(el.fields['address'])
+    if (!el.slug || address === undefined || isTemplatePlaceholder(address)) continue
+    const state = str(el.fields['state'])
+    const change = str(el.fields['change'])
+    // The name as the procedure writes it: a slug is lowercase, an object name may not be.
+    objects[el.name] = {
+      address,
+      ...(state !== undefined ? { state } : {}),
+      ...(change !== undefined ? { change } : {}),
+    }
+  }
   const requests: Record<string, StepRequestRow> = {}
   for (const el of model.elements.get('Step Request') ?? []) {
     if (!el.slug) continue
@@ -294,6 +314,7 @@ export function runModelOf(model: ParsedKnowledge): RunModel | null {
     artifacts,
     inputs,
     requests,
+    ...(Object.keys(objects).length > 0 ? { objects } : {}),
     attempts: {},
   }
 }

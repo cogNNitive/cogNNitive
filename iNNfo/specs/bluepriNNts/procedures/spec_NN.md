@@ -100,6 +100,16 @@ concept:: Procedure
 type:: string
 description:: Mandatory compact label: two to five words, at most 60 characters, no trailing period. It is the name a list, a run header and a step that calls this procedure show. Nothing derives it: a Procedure without one is an authoring defect, and `title`, the slug and the file name never stand in for it.
 
+## NN Field Definition: receives
+concept:: Procedure
+type:: string
+description:: The objects a run works on and is started with, as a list of name: Concept (receives:: [client: Client]). Steps name them as @client. A name is unique among the objects, steps and artifacts of the procedure.
+
+## NN Field Definition: creates
+concept:: Procedure
+type:: string
+description:: The objects the procedure brings into being, as a list of name: Concept (creates:: [contract: Contract]). The step that has one as output gives its address when it completes, and the run keeps working on that object.
+
 ## NN Field Definition: step_type
 concept:: Step
 type:: select
@@ -108,7 +118,7 @@ options:: [task, decision, event]
 ## NN Field Definition: next
 concept:: Step
 type:: string
-description:: Step or steps that may follow, as @slug addresses. A single successor is next:: @x. A decision lists one labelled edge per successor as an inline list, next:: [approve → @publish, decline → @rework] (-> is accepted for →); the run records the label of the edge it took. A label is an outcome token (a word the deciding step can produce) or an artifact guard (@draft-doc validated → @publish), which lets the edge open only once that artifact is validated. A step with more than one successor labels every edge. The guard lives on the edge, never on the target step: there is no condition field.
+description:: Step or steps that may follow, as @slug addresses. A single successor is next:: @x. A decision lists one labelled edge per successor as an inline list, next:: [approve → @publish, decline → @rework] (-> is accepted for →); the run records the label of the edge it took. A label is an outcome token (a word the deciding step can produce) or an artifact guard (@draft-doc validated → @publish), which lets the edge open only once that artifact is validated. A step with more than one successor labels every edge. The guard lives on the edge, never on the target step: there is no condition field. A decision with executor:: engine and no command is taken from the data: each label is a condition over an object of the procedure, tried in order, and the last one is else (next:: [contract.amount > 10000 → @authorize, else → @send]).
 
 ## NN Field Definition: fills
 concept:: Step
@@ -139,12 +149,22 @@ description:: How the step runs: performed by a person (human), by an agent (age
 ## NN Field Definition: input
 concept:: Step
 type:: string
-description:: Internal @artifact handoff produced by a prior step, or an external resource ({slot}, path, or model@element address) frozen into a Run Input row at execution time.
+description:: What the step needs before it starts. An object of the procedure in a state (@contract draft; several states of one object mean any of them), one of its fields with a value (@contract.document) or the object itself (@contract). The result of an earlier step (@audit.result). An internal @artifact handoff produced by a prior step, or an external resource ({slot}, path, or model@element address) frozen into a Run Input row at execution time.
 
 ## NN Field Definition: output
 concept:: Step
-type:: reference
-target_concepts:: [Artifact]
+type:: string
+description:: What the step leaves. An object in a state (@contract revised), one of its fields with a value (@contract.document) or the object itself, labelled with an outcome when it depends on it (output:: [approve → @contract revised, change → @contract draft]); or the @artifact slugs it produces. The state changes in the changeset that completes the step.
+
+## NN Field Definition: result
+concept:: Step
+type:: string
+description:: A working file that belongs to no object. A bare name is kept with the run, one file per attempt; a name with a / is a path in the domaiNN. The step does not complete without it, and a later step reads it as @step.result. {result} in command is its path.
+
+## NN Field Definition: deadline
+concept:: Step
+type:: string
+description:: How long the step may stay open from its start, in hours, days or weeks (36h, 14d, 2w). Passing it is reported and changes nothing.
 
 ## NN Field Definition: output_status
 concept:: Step
@@ -271,6 +291,8 @@ A procedure is run by the procedure runner, which records each run as a `runs` i
 - **Calls.** A step with `call` runs another procedure as a sub-procedure: `call:: review-a-draft` names the Procedure slug of a document of the same folder, `call:: sources/ingest-document-sources` names the Procedure slug of a document the installed package `sources` ships (the package and the slug are the identity, never the file, so the call survives renaming or moving the document inside that package), and `call:: {post_step}` names a procedure slot, so the scope decides which procedure is called. The run of the calling procedure records the step like any other; the called procedure has its own run.
 - **Executors.** `executor` says how a step runs: `human`, `agent` (the default) or `engine`, which runs `command` with the slots substituted. `tool` never sets it. Who performed each attempt is recorded by the run as the author of that attempt's changeset.
 - **Artifacts.** An artifact declares `kind` (`file`, `element`, `changeset`), its output location `at` (with `{slot}` substitution), and its check `verify` (which defaults from `kind` and `at`). Every `Artifact` MUST be produced by at least one `Step` (`output::`); unproduced `Artifact` elements fail graph validation. A step's `output` artifacts declare `verify`, and `required:: false` exempts an optional one.
+- **Objects.** A procedure that declares `receives` or `creates` works on objects of the domaiNN: elements with their own fields, states and files. The state belongs to the object, never to the run. A step that reads `@contract draft` does not start in another state, and one that leaves `@contract revised` moves the contract when it completes; the bluepriNNt of the contract still decides whether that transition is allowed, and when it asks for a person, a person makes it in the console. A run whose object was moved by somebody else stops and says so.
+- **Automatic steps over objects.** A step with `executor:: engine` and no `command` decides by rule when it is a decision, and otherwise renders its one `@object.field` from the template that file field declares.
 - **Derived inputs and outputs.** A procedure declares no input and no output in its header. Its **inputs** are every external resource (`{slot}`, source path, or `model@element` address) its steps read as `input` (and any unproduced legacy `@artifact` names if present during validation), plus the parameter slots a run must supply; its **outputs** are every artifact its steps declare as `output`, split into **final outputs** (no step of the procedure consumes them) and **intermediate handoffs** (one step produces one and another reads it as `@artifact`). External inputs are frozen into `Run Input` rows (`value` + `rev`) rather than `Run Artifact` rows. The procedure graph derives both, so a step that gains or loses an artifact or external input moves the procedure's contract with it. A procedure with no steps has no inputs but its slots, and no outputs.
 
 ### Step Body Prose

@@ -47,6 +47,7 @@ import { personTurnMessage, returnToCallerMessage } from './procedure-handoff.js
 import type { BannerInput } from './procedure-banner.js'
 import type { RunHandoff } from './run-handoff.js'
 import { sha256Hex } from '@cognnitive/nn-core'
+import { describeObjects, resultPathOf, templateWrite } from './run-objects.js'
 
 /**
  * Reading side of the procedure runner (design §3.3): a run is a `runs` instance
@@ -541,11 +542,20 @@ export const substitute = (
     : fillSlots(text, Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])))
 
 /**
- * The values a run fills `{slot}` placeholders with: its parameters plus the built-in `{run}`,
- * the run id. The id is never stored as a parameter the person gave.
+ * The values a run fills `{slot}` placeholders with: its parameters, the address of each of its
+ * objects, the result of each step that left one (`{audit.result}`) and the built-in `{run}`.
+ * None of the last three is stored as a parameter the person gave.
  */
-export const slotValuesOf = (run: Pick<RunRecord, 'id' | 'params'>): Record<string, unknown> => ({
+export const slotValuesOf = (
+  run: Pick<RunRecord, 'id' | 'params'> & Partial<Pick<RunRecord, 'objects' | 'steps'>>,
+): Record<string, unknown> => ({
   ...run.params,
+  ...Object.fromEntries(Object.entries(run.objects ?? {}).map(([k, v]) => [k, v.address])),
+  ...Object.fromEntries(
+    Object.entries(run.steps ?? {}).flatMap(([k, v]) =>
+      v.result !== undefined ? [[`${k}.result`, v.result]] : [],
+    ),
+  ),
   run: run.id,
 })
 
@@ -652,7 +662,8 @@ export function allowedActions({ run, graph, state }: FoldedRun): RecordAction[]
     }
     if (!(status === 'active' || status === 'waiting') || state.crashed) {
       actions.push('start')
-      if (def.executor === 'engine' && def.command) actions.push('run')
+      if (def.executor === 'engine' && (def.command || def.rules || templateWrite(def)))
+        actions.push('run')
     }
   }
   return [...actions, ...open]
@@ -846,6 +857,8 @@ export interface ProcedureStateResult {
   banner: string
   /** Absolute file:// link that opens this run's current step in the domain console. */
   console_url: string
+  /** The objects this run works on: where each is, its state now and the one the run last saw. */
+  objects?: Record<string, { address: string; state: string; seen?: string }>
   /**
    * The console on disk was written from this run's current `seq`. False while the background
    * regeneration a procedure_start / procedure_record asked for is still running: console_url
@@ -865,6 +878,13 @@ export interface ProcedureStateResult {
 export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResult> {
   const { run, graph, state } = folded
   const step = currentStepNeeds(folded)
+  const described = graph.objects ? await describeObjects(folded) : undefined
+  // Somebody else moved an object of the open step: the run stops and says so.
+  if (described?.stopped && ['open', 'waiting'].includes(state.status)) {
+    state.status = 'blocked'
+    state.blockedBy = described.stopped
+  }
+  if (step && state.currentStep) Object.assign(step, stepDeclares(folded, state.currentStep))
   const banner: BannerInput = {
     title: graph.procedure?.name ?? procedureIdOf(run.procedure),
     run: run.id,
@@ -941,6 +961,7 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
     actions: allowedActions(folded),
     banner: bannerText,
     console_url: consoleUrl,
+    ...(described ? { objects: described.objects } : {}),
     console_fresh: freshness.fresh,
     ...(personTurn
       ? {
@@ -959,6 +980,40 @@ export async function describeRun(folded: FoldedRun): Promise<ProcedureStateResu
       : {}),
     ...(returnMessage !== undefined ? { handoff_message: returnMessage } : {}),
     ...(consoleWarning ? { console_warning: consoleWarning } : {}),
+  }
+}
+
+/** When an open step should have ended, and whether that moment has passed. */
+export function deadlineOf(
+  f: Pick<FoldedRun, 'run' | 'graph' | 'state'>,
+  step: string,
+  now = Date.now(),
+): { due: string; overdue: boolean } | undefined {
+  const limit = f.graph.steps[step]?.deadlineMs
+  const since = Date.parse(f.run.steps[step]?.claimedAt ?? '')
+  const status = f.state.steps[step]?.status
+  if (limit === undefined || Number.isNaN(since) || (status !== 'active' && status !== 'waiting'))
+    return undefined
+  return { due: new Date(since + limit).toISOString(), overdue: now > since + limit }
+}
+
+/** What the current step requires and leaves, in the terms of its objects and results. */
+function stepDeclares(f: FoldedRun, step: string): Record<string, unknown> {
+  const def = f.graph.steps[step]!
+  const row = f.state.steps[step]!
+  // The path a new attempt will use, unless one is open.
+  const attempt = ['active', 'waiting'].includes(row.status) ? row.attempt : row.attempt + 1
+  const result = resultPathOf(f, step, attempt)
+  const deadline = deadlineOf(f, step)
+  return {
+    ...(def.reads ? { reads: def.reads } : {}),
+    ...(def.writes ? { writes: def.writes } : {}),
+    ...(def.rules ? { rules: def.rules.map(({ label, to }) => ({ label, to })) } : {}),
+    ...(def.resultsRead
+      ? { results: Object.fromEntries(def.resultsRead.map((s) => [s, f.run.steps[s]?.result])) }
+      : {}),
+    ...(result !== undefined ? { result } : {}),
+    ...(deadline ? { deadline } : {}),
   }
 }
 

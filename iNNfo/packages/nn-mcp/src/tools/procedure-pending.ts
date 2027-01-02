@@ -1,5 +1,5 @@
 import { hasLegacyExecutionsDomain, legacyExecutionsDetail } from '@cognnitive/nn-core'
-import { fail, foldStoredRun, readRun } from './procedure-state.js'
+import { deadlineOf, fail, foldStoredRun, readRun } from './procedure-state.js'
 import type { ToolError } from './procedure-state.js'
 import { buildNodeDomainIndex } from '@cognnitive/nn-core/engine/domain-index'
 import type { StepRequestRow } from '@cognnitive/nn-core'
@@ -21,6 +21,17 @@ export interface PendingResult {
   requests: Array<PendingRequest & { run: string }>
   /** How many of them nobody has consumed yet. */
   pending: number
+  /** The steps that stay open waiting on somebody, and those with a deadline, oldest first. */
+  waiting: WaitingStep[]
+}
+
+export interface WaitingStep {
+  run: string
+  step: string
+  waitingOn?: string
+  since?: string
+  due?: string
+  overdue?: boolean
 }
 
 export async function procedurePending(
@@ -36,6 +47,7 @@ export async function procedurePending(
 
   const runs = runArg === undefined ? await listRuns(root) : [String(runArg).trim()]
   const requests: Array<PendingRequest & { run: string }> = []
+  const waiting: WaitingStep[] = []
   // One domain index for the whole sweep: this tool only reads, so nothing moves under it.
   const index = runs.length > 0 ? await buildNodeDomainIndex(root) : undefined
   for (const run of runs) {
@@ -53,13 +65,29 @@ export async function procedurePending(
     }
     for (const [id, row] of Object.entries(folded.folded.run.requests))
       requests.push({ ...row, id, run })
+    const { state } = folded.folded
+    const step = state.currentStep
+    if (!step || read.run.closed) continue
+    const deadline = deadlineOf(folded.folded, step)
+    if (state.steps[step]!.status !== 'waiting' && !deadline) continue
+    const since = read.run.steps[step]?.claimedAt
+    const waitingOn = state.steps[step]!.waitingOn
+    waiting.push({
+      run,
+      step,
+      ...(waitingOn !== undefined ? { waitingOn } : {}),
+      ...(since !== undefined ? { since } : {}),
+      ...deadline,
+    })
   }
+  waiting.sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''))
   requests.sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '') || a.id.localeCompare(b.id))
   return {
     ok: true,
     run: runArg === undefined ? null : String(runArg).trim(),
     requests,
     pending: requests.filter((r) => r.status === 'pending').length,
+    waiting,
   }
 }
 

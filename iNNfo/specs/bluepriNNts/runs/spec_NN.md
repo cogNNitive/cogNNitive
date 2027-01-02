@@ -30,6 +30,7 @@ nature:
   * [[Step Run]]
   * [[Run Artifact]]
   * [[Run Input]]
+  * [[Run Object]]
   * [[Step Request]]
 
 # NN Concept Definition
@@ -62,6 +63,13 @@ type:: list
 color:: grey
 weight:: 70
 description:: A computed or entered input the run recorded, with its revision. One row per input name.
+
+## NN Concept Definition: Run Object
+icon:: box
+type:: list
+color:: teal
+weight:: 65
+description:: One row per object the run works on, named as the procedure names it. It says which object it is and what the run last saw; the state is the object's own.
 
 ## NN Concept Definition: Step Request
 icon:: inbox
@@ -163,10 +171,35 @@ concept:: Step Run
 type:: string
 description:: Who holds the claim, as pid@host. For an engine step it is the process that runs the command, not the server that reports it. A step whose holder is gone is a crash, derived from it; a claim that names neither a holder nor a claim time is broken, never a permanent holder.
 
+## NN Field Definition: result
+concept:: Step Run
+type:: string
+description:: The file the last completed attempt left, domain-relative, for a step that declares one.
+
+## NN Field Definition: result_rev
+concept:: Step Run
+type:: string
+description:: sha256 of that file when the step completed.
+
 ## NN Field Definition: evidence
 concept:: Step Run
 type:: string
 description:: The applied change ids a human step observed, such as the verdicts it waited on.
+
+## NN Field Definition: address
+concept:: Run Object
+type:: address
+description:: The object, as model@element. Written once: a run keeps working on the same object.
+
+## NN Field Definition: state
+concept:: Run Object
+type:: string
+description:: The state the run last saw the object in, at the start or the completion of a step.
+
+## NN Field Definition: change
+concept:: Run Object
+type:: string
+description:: The last change applied to the object when the run looked.
 
 ## NN Field Definition: action
 concept:: Step Request
@@ -185,9 +218,9 @@ type:: number
 description:: The run's header seq when the request was made. A consumer refuses the request when the run has advanced past it.
 
 ## NN Field Definition: reason
-concept:: Step Request
+concept:: [Step Request, Step Run]
 type:: string
-description:: Why the request was rejected or found stale, as the runner reported it.
+description:: On a request, why it was rejected or found stale, as the runner reported it. On a step, why its decision was taken: what the person or the agent said, or the rule that held and the values it read.
 
 ## NN Field Definition: status
 concept:: Step Request
@@ -247,6 +280,7 @@ A run stores state, not a second ledger. Its history is the change log of its ow
 | **Step Run** | `list` | One row per step, slug = step slug. Mutable |
 | **Run Artifact** | `list` | One row per artifact, slug = artifact slug. Mutable |
 | **Run Input** | `list` | One row per recorded input, with its value and revision |
+| **Run Object** | `list` | One row per object the run works on: its address, and the state and change the run last saw |
 | **Step Request** | `list` | One row per human request that an action be recorded on a step. Append-only in practice: a resolved request is marked, never removed |
 
 ### Run Header
@@ -287,6 +321,10 @@ A procedure may loop back to an earlier step when the loop is guarded: a decisio
 - An `element` artifact's `rev` is the element's origin change id, computed by the runner.
 - A private run output is a `file` artifact a person wrote in the console (`requested_outputs`). The runner writes it to `runs/<run>/outputs/<slug>/<name>`, where `name` is a basename of `[A-Za-z0-9._-]` (anything else becomes `-`, no leading dots) defaulting to `<slug>.md`, right before the atomic commit that completes the step, and removes it if that commit does not apply. The same changeset sets the artifact row `validated`, with that domain-relative path as `value`, its sha256 as `rev` and the completing step as `step`, so the step's required-output gate counts it as recorded by that step. Nothing is written outside `runs/<run>/` and `changes/`; publishing the output where the procedure declares it is a later decision of the person.
 - A `changeset` artifact is a multi-element output whose `value` is the changeset path: `produced` while it is proposed, `validated` when it is applied, `rejected` when it is rejected.
+
+### Objects
+
+A procedure that declares objects has one `Run Object` row per object, written when the run is given the object. The row never decides anything about the object. A step records what it found when it starts; if the object is in another state when the step completes, and neither this step nor a run it called moved it, the completion is refused (`OBJECT_STATE_CHANGED`) and the run reads as blocked. The state a completion gives to an object is part of the changeset that completes the step, so the two never disagree.
 
 ### Closing
 
@@ -369,6 +407,22 @@ A step's inputs are recorded at the moment it runs, which makes a run reproducib
 ### Prompts
 `Which inputs did this run record?`
 `Has any recorded input changed since the run read it?`
+
+## Run Object
+
+### Summary
+An object the run works on, and what the run last saw of it.
+
+### Description
+A Run Object names one object of the domaiNN as the procedure names it. The object keeps its own data, state and files; the row keeps its address and the state and change the run found, which is how a run notices that somebody else moved it.
+
+### Methodologies
+**Optimistic Concurrency**
+Nothing is locked while a run works on an object: the run compares what it saw with what it finds.
+
+### Prompts
+`Which objects does this run work on?`
+`Did anyone move this contract while the run was open?`
 
 ## Step Request
 
