@@ -9,6 +9,7 @@ import {
   claimsConsoleOrigin,
   verifyConsoleChangesetProvenance,
   acceptWarningsProblems,
+  versionFactProblems,
 } from '../../../index.js'
 import { resolveReviewOrigins, isDelegatedVerdictOrigin } from './review-origins.js'
 import type { ApplyChangeResult, ApplyContext } from './types.js'
@@ -79,7 +80,10 @@ export async function checkVerdictPolicy(
       })),
     )
   }
-  const acceptShapeProblems = csDoc.changes.flatMap(acceptWarningsProblems)
+  const acceptShapeProblems = [
+    ...csDoc.changes.flatMap(acceptWarningsProblems),
+    ...csDoc.changes.flatMap(versionFactProblems),
+  ]
   if (acceptShapeProblems.length > 0) {
     return recordRejection(
       acceptShapeProblems.map((message) => ({

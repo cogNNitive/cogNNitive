@@ -45,7 +45,7 @@ describe('nn-mcp tells an agent what it is about to touch', () => {
 describe('every implemented step tool is reachable through the MCP surface', () => {
   const names = toolDefinitions.map((t) => t.name)
 
-  it.each(['render_template', 'publish_render'])('registers %s', (name) => {
+  it.each(['render_template', 'publish_render', 'record_artifact'])('registers %s', (name) => {
     expect(names).toContain(name)
   })
 
@@ -71,8 +71,8 @@ describe('every implemented step tool is reachable through the MCP surface', () 
     expect(schema.properties?.bump?.enum).toEqual(['patch', 'minor', 'major'])
   })
 
-  it('both write the workspace, so neither is advertised as read-only', () => {
-    for (const name of ['render_template', 'publish_render']) {
+  it('all write the workspace, so none is advertised as read-only', () => {
+    for (const name of ['render_template', 'publish_render', 'record_artifact']) {
       const tool = toolDefinitions.find((t) => t.name === name)
       expect(tool?.annotations?.readOnlyHint).not.toBe(true)
     }

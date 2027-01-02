@@ -57,6 +57,8 @@ export interface ChangeLike {
   evidence?: string
   evidence_sha256?: readonly string[]
   artifact_sha256?: string
+  version_origin?: string
+  basis?: Readonly<Record<string, string>>
   resolved_target?: string
   extracted_slugs?: readonly string[]
   slug_rekeys?: readonly string[]
@@ -248,6 +250,8 @@ function loggedChanges(cs: ChangesetLike): LoggedChange[] {
       ...(typeof change.artifact_sha256 === 'string'
         ? { artifactSha256: change.artifact_sha256 }
         : {}),
+      ...(change.version_origin !== undefined ? { versionOrigin: change.version_origin } : {}),
+      ...(change.basis !== undefined ? { basis: change.basis } : {}),
       extractedSlugs: change.extracted_slugs,
       slugRekeys: change.slug_rekeys,
       from: change.from,

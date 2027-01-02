@@ -10,7 +10,14 @@ import {
   extractBlueprintSchema,
 } from './extract.js'
 import { validateFieldValue } from './field-values.js'
-import { parseTransitions, transitionsProblems, TRANSITIONS_INVALID } from './transitions.js'
+import {
+  CONDITIONS_INVALID,
+  conditionsProblems,
+  parseConditions,
+  parseTransitions,
+  transitionsProblems,
+  TRANSITIONS_INVALID,
+} from './transitions.js'
 import { WIDGET_CONFIG_KEYS } from '../validator/constants.js'
 
 /* ── Metaschema (Self-Description) ──────────────────────────────
@@ -331,6 +338,33 @@ export function validateBlueprintAgainstMetaschema(
       diagnostics.push({
         path: `${FIELD_DEFINITION}.${el.name}.transitions`,
         message: `${TRANSITIONS_INVALID}: field "${el.name}" declares a transitions value that is not a JSON object of value -> [values]`,
+        severity: 'error',
+      })
+    }
+    const conditions = parseConditions(el.fields['conditions'])
+    const conditionProblems =
+      el.fields['conditions'] !== undefined && conditions === undefined
+        ? [
+            `${CONDITIONS_INVALID}: field "${el.name}" declares a conditions value that is not a JSON object of value -> [conditions]`,
+          ]
+        : conditionsProblems({
+            name: el.name,
+            options: Array.isArray(el.fields['options'])
+              ? (el.fields['options'] as unknown[]).map(String)
+              : undefined,
+            transitions: parseTransitions(el.fields['transitions']),
+            conditions,
+          })
+    for (const message of conditionProblems)
+      diagnostics.push({
+        path: `${FIELD_DEFINITION}.${el.name}.conditions`,
+        message,
+        severity: 'error',
+      })
+    if (el.fields['template'] !== undefined && type !== 'file') {
+      diagnostics.push({
+        path: `${FIELD_DEFINITION}.${el.name}.template`,
+        message: `field "${el.name}" declares a template, which only a field of type file renders`,
         severity: 'error',
       })
     }

@@ -153,6 +153,13 @@ export interface ConceptField {
    * without `transitions` accepts any option, as before.
    */
   transitions?: Record<string, string[]>
+  /**
+   * Conditions per target value of a field with `transitions` (iNNfo V_0-12-0). Unlike an
+   * undeclared edge, an unmet condition is something a person may pass by giving a reason.
+   */
+  conditions?: Record<string, string[]>
+  /** The Template (`catalog@element`) a `type:: file` field is rendered from (iNNfo V_0-12-0). */
+  template?: string
 }
 
 export interface Concept {

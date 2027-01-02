@@ -13,6 +13,7 @@ export const EXECUTION_FACT_KEYS = [
   'extracted_slugs',
   'slug_rekeys',
   'provenance_accepted',
+  'unmet',
 ] as const
 
 export type ExecutionFactKey = (typeof EXECUTION_FACT_KEYS)[number]
@@ -59,6 +60,8 @@ export const PROPOSAL_KEYS = [
   'verdict',
   'reviewed_hash',
   'plan_hash',
+  'version_origin',
+  'basis',
   'codes',
   'change_ids',
 ] as const

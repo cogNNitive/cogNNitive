@@ -9660,6 +9660,13 @@ function parseKnowledge(content) {
   };
 }
 
+// iNNfo/packages/nn-core/src/objects/conditions.ts
+var NAME = String.raw`[\p{L}_][\p{L}\p{N}_-]*`;
+var PATH = String.raw`${NAME}(?:\.${NAME})*`;
+var ALL_RE = new RegExp(String.raw`^all\s+([\p{L}_][\p{L}\p{N} _-]*?)\.(.+)$`, "iu");
+var WORD_RE = new RegExp(String.raw`^(${PATH})\s+(not\s+)?(empty|outdated)$`, "iu");
+var COMPARE_RE = new RegExp(String.raw`^(${PATH})\s*(!=|<=|>=|=|<|>)\s*(.+)$`, "u");
+
 // iNNfo/packages/nn-core/src/schema/extract.ts
 var CONCEPT_DEFINITION = "Concept Definition";
 var FIELD_DEFINITION = "Field Definition";
@@ -12842,6 +12849,22 @@ function parseChangeset(rawContent) {
         if (rekeys.length > 0) currentChange.slug_rekeys = rekeys;
         break;
       }
+      case "unmet": {
+        try {
+          const unmet = JSON.parse(rawVal);
+          if (Array.isArray(unmet)) currentChange.unmet = unmet.map(String);
+        } catch {
+        }
+        break;
+      }
+      case "version_origin":
+        currentChange.version_origin = stripQuotes(rawVal);
+        break;
+      case "basis": {
+        const basis = parseJsonObject(rawVal);
+        currentChange.basis = basis ?? { [rawVal]: "" };
+        break;
+      }
       case "codes": {
         const codes = splitSourceFieldValue(rawVal);
         if (codes.length > 0) currentChange.codes = codes;
@@ -13433,6 +13456,9 @@ var ChangeLogImpl = class {
     if (epoch === void 0) return bucket;
     return bucket.filter((change) => this.orderOf(change) > epoch);
   }
+  currentUnit(unit, since) {
+    return this.forwardKey(unit, since ? this.orderOf(since) : -1);
+  }
   identities(id) {
     const former = [];
     let current = id;
@@ -13703,6 +13729,8 @@ function loggedChanges(cs) {
       evidenceItems: splitEvidence(change.evidence),
       evidenceSha256: facts.evidenceSha256,
       ...typeof change.artifact_sha256 === "string" ? { artifactSha256: change.artifact_sha256 } : {},
+      ...change.version_origin !== void 0 ? { versionOrigin: change.version_origin } : {},
+      ...change.basis !== void 0 ? { basis: change.basis } : {},
       extractedSlugs: change.extracted_slugs,
       slugRekeys: change.slug_rekeys,
       from: change.from,

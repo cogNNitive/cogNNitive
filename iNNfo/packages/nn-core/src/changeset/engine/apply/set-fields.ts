@@ -54,17 +54,20 @@ export function recordedDocument(ctx: ApplyContext): ChangesetDocument {
       'evidence_sha256',
       'applied_at',
       'batch',
+      'unmet',
     ] as const) {
       delete folded[key]
     }
     const failed = subs.find((c) => c.status !== undefined && c.status !== 'applied')
     const first = subs[0]
+    const unmet = subs.flatMap((c) => c.unmet ?? [])
     if (failed) {
       folded.status = failed.status
       if (failed.resolution !== undefined) folded.resolution = failed.resolution
     } else if (first?.status === 'applied') {
       folded.status = 'applied'
       folded.resolution = first.resolution
+      if (unmet.length > 0) folded.unmet = unmet
       const unit = first.resolved_target
       if (unit) folded.resolved_target = unit.slice(0, unit.lastIndexOf('&'))
       if (first.evidence_sha256) folded.evidence_sha256 = first.evidence_sha256

@@ -125,7 +125,7 @@ Notices are computed on read. Nothing writes an "outdated" flag.
 ## NN Field Definition: document
 concept:: Contract
 type:: file
-template:: contract-letter
+template:: templates@contract-letter
 ```
 
 - The value is the path of the **current version**. Earlier versions are the history of the field.

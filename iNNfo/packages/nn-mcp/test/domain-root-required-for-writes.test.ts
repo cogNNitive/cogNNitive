@@ -144,6 +144,7 @@ describe('a mutating tool needs a domaiNN root', () => {
       'withdraw_changeset',
       'render_template',
       'publish_render',
+      'record_artifact',
     ].sort()
     // `init_domain` creates the domaiNN, so no root can be required of it.
     expect(writers.filter((name) => name !== 'init_domain')).toEqual(gated)

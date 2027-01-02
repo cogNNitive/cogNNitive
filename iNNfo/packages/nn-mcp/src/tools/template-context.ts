@@ -8,7 +8,7 @@
  * most once per render however many collections read it.
  */
 import { readFile } from 'node:fs/promises'
-import { parseKnowledge } from '@cognnitive/nn-core'
+import { collectionUnit, fieldUnit, parseKnowledge } from '@cognnitive/nn-core'
 import type {
   ConceptField,
   DomainIndex,
@@ -38,6 +38,16 @@ export interface BuildContextInput {
    * path for the whole build.
    */
   readModel: (path: string) => Promise<ParsedKnowledge | null>
+  /** `model@element` of the instance; with it, the result says where each value came from. */
+  address?: string
+}
+
+/** Where the values of a built context came from, for the `basis` of a version. */
+export interface ContextOrigins {
+  /** The address of the element each plain object of the context holds the fields of. */
+  elements: ReadonlyMap<RawContext, string>
+  /** The units a collection depends on: its members, the matched fields and its order. */
+  collections: ReadonlyMap<string, readonly string[]>
 }
 
 /** A context builder with the parse cache its render keeps for the whole run. */
@@ -91,7 +101,7 @@ async function resolveAddress(
   input: ContextBuilder,
   from: ParsedKnowledge,
   address: string,
-): Promise<ElementNode | undefined> {
+): Promise<{ element: ElementNode; address: string } | undefined> {
   const at = address.indexOf('@')
   if (at > 0) {
     const model = input.index.byId(address.slice(0, at))
@@ -99,7 +109,7 @@ async function resolveAddress(
     const parsed = await input.readModel(model.path)
     if (!parsed) return undefined
     const slug = address.slice(at + 1)
-    return parsed.elements
+    const element = parsed.elements
       .entries()
       .flatMap(([concept, els]) => els.map((el) => ({ concept, el })))
       .find(
@@ -107,8 +117,9 @@ async function resolveAddress(
           (el.slug ?? slugOf(concept, el.name)).toLowerCase() === slug.toLowerCase() ||
           el.name.trim().toLowerCase() === slug.toLowerCase(),
       )?.el
+    return element && { element, address: `${model.id}@${element.slug ?? slug}` }
   }
-  return from.elements
+  const element = from.elements
     .entries()
     .flatMap(([concept, els]) => els.map((el) => ({ concept, el })))
     .find(
@@ -116,6 +127,8 @@ async function resolveAddress(
         (el.slug ?? slugOf(concept, el.name)).toLowerCase() === address.toLowerCase() ||
         el.name.trim().toLowerCase() === address.toLowerCase(),
     )?.el
+  const model = input.address?.split('@')[0] ?? ''
+  return element && { element, address: `${model}@${element.slug ?? address}` }
 }
 
 /**
@@ -126,8 +139,11 @@ export async function buildTemplateContext(
   input: ContextBuilder,
   instance: ElementNode,
   from: ParsedKnowledge,
-): Promise<{ ok: true; context: RawContext } | ToolError> {
+): Promise<{ ok: true; context: RawContext; origins: ContextOrigins } | ToolError> {
   const context: RawContext = {}
+  const elements = new Map<RawContext, string>()
+  const collections = new Map<string, string[]>()
+  if (input.address) elements.set(context, input.address)
   const fields = input.fieldsOf(instance.type)
 
   for (const field of fields) {
@@ -141,19 +157,24 @@ export async function buildTemplateContext(
       if (value !== undefined) context[field.name] = value
       continue
     }
-    const element = await resolveAddress(input, from, target)
-    if (!element) {
+    const found = await resolveAddress(input, from, target)
+    if (!found) {
       // A reference naming nothing still renders: the address is the only data there is.
       context[field.name] = { address: target }
       continue
     }
+    const { element } = found
     const raw = asContext(element)
+    elements.set(raw, found.address)
     for (const nested of input.fieldsOf(element.type)) {
       if (nested.type !== 'reference') continue
       const next = refTarget(element.fields[nested.name])
       if (next === null) continue
       const resolved = await resolveAddress(input, from, next)
-      if (resolved) raw[nested.name] = asContext(resolved)
+      if (!resolved) continue
+      const member = asContext(resolved.element)
+      elements.set(member, resolved.address)
+      raw[nested.name] = member
     }
     context[field.name] = raw
   }
@@ -179,16 +200,76 @@ export async function buildTemplateContext(
           { collection: collection.name, address },
         )
       seen.add(address)
-      rows.push(asContext(element))
+      const row = asContext(element)
+      elements.set(row, address)
+      rows.push(row)
     }
     if (collection.sort !== undefined) {
       const field = collection.sort
       rows.sort((a, b) => comparable(a[field]).localeCompare(comparable(b[field])))
     }
     context[collection.name] = rows
+    const match = collection.match.map((pair) => ({
+      field: pair.member,
+      value: instance.fields[pair.instance],
+    }))
+    collections.set(collection.name, [
+      collectionUnit(collection.concept, match),
+      ...(input.address
+        ? collection.match.map((pair) => unitAt(input.address!, pair.instance))
+        : []),
+      ...(collection.sort === undefined
+        ? []
+        : rows.map((row) => unitAt(elements.get(row)!, collection.sort!))),
+    ])
   }
 
-  return { ok: true, context }
+  return { ok: true, context, origins: { elements, collections } }
+}
+
+function unitAt(address: string, field: string): string {
+  const at = address.indexOf('@')
+  return fieldUnit(address.slice(0, at), address.slice(at + 1), field)
+}
+
+const FIELD_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u
+
+/**
+ * `normalized` behind an observer: `units` collects the address of every value an engine
+ * reads from it. A field the template asks for and the element lacks counts too, because
+ * filling it changes the render.
+ */
+export function observeContext(
+  normalized: RawContext,
+  raw: RawContext,
+  origins: ContextOrigins,
+  units: Set<string>,
+): RawContext {
+  const address = origins.elements.get(raw)
+  return new Proxy(normalized, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver)
+      if (typeof key !== 'string' || key in Object.prototype || !FIELD_RE.test(key)) return value
+      const source = raw[key]
+      if (address !== undefined && !origins.collections.has(key)) units.add(unitAt(address, key))
+      if (Array.isArray(value) && Array.isArray(source)) {
+        for (const unit of origins.collections.get(key) ?? []) units.add(unit)
+        return value.map((item, i) => observeMember(item, source[i], origins, units))
+      }
+      return observeMember(value, source, origins, units)
+    },
+  })
+}
+
+function observeMember(
+  value: unknown,
+  raw: unknown,
+  origins: ContextOrigins,
+  units: Set<string>,
+): unknown {
+  const plain = (v: unknown): v is RawContext =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+  return plain(value) && plain(raw) ? observeContext(value, raw, origins, units) : value
 }
 
 /** A model read once per path for the whole build, whatever reads it. */

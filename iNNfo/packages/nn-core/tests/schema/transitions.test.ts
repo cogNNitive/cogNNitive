@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  conditionsProblems,
   parseTransitions,
   transitionsProblems,
   buildDeclaredTransitions,
@@ -183,5 +184,28 @@ describe('transitionDiagnostic', () => {
   it('renders the unset value as (unset)', () => {
     const diag = transitionDiagnostic('status', VIDEO_TRANSITIONS, '', 'archived')!
     expect(diag).toContain('(unset)')
+  })
+})
+
+describe('conditionsProblems', () => {
+  const field = {
+    name: 'status',
+    options: ['draft', 'sent'],
+    transitions: { '': ['draft'], draft: ['sent'], sent: [] },
+  }
+
+  it('accepts a well-formed declaration, and none at all', () => {
+    expect(conditionsProblems({ ...field, conditions: { sent: ['amount > 0'] } })).toEqual([])
+    expect(conditionsProblems(field)).toEqual([])
+  })
+
+  it.each([
+    ['without transitions', { transitions: undefined, conditions: { sent: ['amount > 0'] } }],
+    ['for an unknown option', { conditions: { paid: ['amount > 0'] } }],
+    ['that does not parse', { conditions: { sent: ['amount plenty'] } }],
+  ])('refuses a condition %s', (_label, over) => {
+    const problems = conditionsProblems({ ...field, ...over })
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('CONDITIONS_INVALID')
   })
 })

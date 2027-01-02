@@ -24,6 +24,9 @@ export { validateFieldValue } from './field-values.js'
 export {
   parseTransitions,
   transitionsProblems,
+  parseConditions,
+  conditionsProblems,
+  CONDITIONS_INVALID,
   declaredTransitionsFor,
   buildDeclaredTransitions,
   TRANSITIONS_INVALID,

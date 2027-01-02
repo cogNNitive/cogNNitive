@@ -11,6 +11,8 @@
  * one reading of the declaration.
  */
 
+import { parseExpression } from '../objects/conditions.js'
+
 /** Error codes a malformed `transitions` declaration produces. */
 export const TRANSITIONS_INVALID = 'TRANSITIONS_INVALID'
 export const TRANSITIONS_UNKNOWN_VALUE = 'TRANSITIONS_UNKNOWN_VALUE'
@@ -136,6 +138,37 @@ export function transitionsProblems(field: {
       problems.push(
         `${TRANSITIONS_INVALID}: field "${field.name}" declares transitions but "${option}" is not a key; state its outgoing edges explicitly (use [] for a terminal value)`,
       )
+    }
+  }
+  return problems
+}
+
+/** Error code of a malformed `conditions` declaration. */
+export const CONDITIONS_INVALID = 'CONDITIONS_INVALID'
+
+/** Reads a `conditions::` value: the same JSON shape as `transitions`, value -> expressions. */
+export const parseConditions = parseTransitions
+
+/**
+ * Structural problems of one field's `conditions`: they need `transitions` to hang from,
+ * every key is one of the options, and every expression parses.
+ */
+export function conditionsProblems(field: {
+  name: string
+  options?: string[]
+  transitions?: FieldTransitions
+  conditions?: Record<string, string[]>
+}): string[] {
+  if (!field.conditions) return []
+  const at = `${CONDITIONS_INVALID}: field "${field.name}"`
+  if (!field.transitions) return [`${at} declares conditions but no transitions`]
+  const problems: string[] = []
+  for (const [value, expressions] of Object.entries(field.conditions)) {
+    if (!(field.options ?? []).includes(value))
+      problems.push(`${at} declares a condition for "${value}", which is not one of its options`)
+    for (const text of expressions) {
+      const parsed = parseExpression(text)
+      if ('error' in parsed) problems.push(`${at}, condition for "${value}": ${parsed.error}`)
     }
   }
   return problems
