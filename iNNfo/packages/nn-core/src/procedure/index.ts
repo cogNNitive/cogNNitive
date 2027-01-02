@@ -7,6 +7,7 @@ export {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_EXECUTOR,
 } from './graph.js'
+export { chooseRule } from './objects.js'
 export { procedureDocumentDiagnostics } from './document.js'
 export { foldRun } from './fold.js'
 export {
@@ -48,10 +49,13 @@ export type {
   GraphDiagnostic,
   GraphDiagnosticCode,
   Guard,
+  ObjectUse,
   ProcedureArtifact,
   ProcedureGraph,
+  ProcedureObject,
   ProcedureStep,
   RunModel,
+  RunObjectRow,
   RunPause,
   RunState,
   RunStateValue,
@@ -60,6 +64,7 @@ export type {
   StepRequestRow,
   StepRequestStatus,
   StepRow,
+  StepRule,
   StepRowStatus,
   StepState,
   StepStatus,

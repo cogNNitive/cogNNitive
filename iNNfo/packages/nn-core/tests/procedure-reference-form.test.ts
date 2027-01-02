@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseKnowledge, validateDocument } from '../src/index.js'
+import { parseKnowledge, procedureDocumentDiagnostics, validateDocument } from '../src/index.js'
 import type { SpecDocument } from '../src/index.js'
 
 /**
  * procedure-reference-form (backlog b3f): a procedure document writes its
  * structural links in ONE form.
  *
- * `next::` and `output::` are typed `reference` fields of the
+ * `next::` and `output::` name elements of the
  * `procedures` blueprint (a step's parent is the document's Procedure header, never a field), so their value is an address — `@<slug>` inside the
  * document — and the wikilink `[[Name]]` form is removed and never resolved by
  * title. The shipped workspace procedures follow that rule. Both directions are pinned here.
@@ -124,22 +124,23 @@ describe('procedure references: the address form is the one accepted form', () =
   })
 
   it('rejects the removed `[[Name]]` form on the output reference field', () => {
-    // `next` is a labelled edge list (string field) since procedures V_0-12-0; its targets
-    // are checked by validate_procedure (UNKNOWN_NEXT), not by the reference-field validator.
-    const result = validateFixture({
-      next: '@accept-the-fixture',
-      output: '[[Fixture Bundle]]',
-    })
-    expect(result.valid).toBe(false)
-    const malformed = result.errors.filter((error) => error.code === 'ADDRESS_MALFORMED')
-    expect(malformed.map((error) => error.path)).toEqual([
-      'elements.Step.Build the fixture.fields.output',
-    ])
+    // `next` and `output` are text fields (an edge list, and an output that may name a state);
+    // the procedure document check judges them, not the reference-field validator.
+    const problems = (output: string) =>
+      procedureDocumentDiagnostics(parseKnowledge(fixture({ next: '@accept-the-fixture', output })))
+    expect(problems('@fixture-bundle')).toEqual([])
+    const [malformed] = problems('[[Fixture Bundle]]')
+    expect(malformed).toMatchObject({ code: 'INVALID_OUTPUT_REF', step: 'build-the-fixture' })
     // The message names the removal and the form to write instead.
-    for (const error of malformed) {
-      expect(error.message).toContain('wikilink')
-      expect(error.message).toContain('@<slug>')
-    }
+    expect(malformed!.detail).toContain('wikilink')
+    expect(malformed!.detail).toContain('@<slug>')
+  })
+
+  it('rejects an output no artifact of the document declares', () => {
+    const document = fixture({ next: '@accept-the-fixture', output: '@another-bundle' })
+    expect(procedureDocumentDiagnostics(parseKnowledge(document))).toMatchObject([
+      { code: 'INVALID_OUTPUT_REF' },
+    ])
   })
 })
 

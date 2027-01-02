@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { mkdir, readFile, rm } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_STEP_TIMEOUT_MS,
   MAX_STEP_TIMEOUT_MS,
+  artifactState,
   chooseNext,
+  chooseRule,
   elementLiveRev,
   fillSlots,
   formatUtcStamp,
@@ -18,6 +20,7 @@ import {
   procedureIdOf,
   runPauseOf,
   transitionsOf,
+  slotNames,
   unresolvedSlots,
   hasLegacyExecutionsDomain,
   legacyExecutionsDetail,
@@ -48,6 +51,19 @@ import {
   substitute,
 } from './procedure-state.js'
 import type { FoldedRun, ProcedureStateResult, RecordAction, ToolError } from './procedure-state.js'
+import {
+  addRunObject,
+  bindObjects,
+  leaveObjects,
+  leaveResult,
+  objectLens,
+  objectsArg,
+  requireObjects,
+  resultPathOf,
+  templateWrite,
+} from './run-objects.js'
+import type { LeftObjects } from './run-objects.js'
+import { recordArtifact } from './record-artifact.js'
 
 /**
  * Writing side of the procedure runner (design §3.1-3.4).
@@ -243,6 +259,23 @@ export async function procedureStart(
       { missing: unfilled },
     )
 
+  // The objects it receives exist before the run does.
+  const objects = objectsArg(args['objects'])
+  if ('ok' in objects) return objects
+  const declaredObjects = graph.objects ?? {}
+  const absent = Object.values(declaredObjects).filter(
+    (o) => o.mode === 'receives' && objects.given[o.name] === undefined,
+  )
+  if (absent.length > 0)
+    return fail(
+      'OBJECT_REQUIRED',
+      `Procedure "${ref}" works on ${absent.map((o) => `"${o.name}" (${o.concept})`).join(', ')}; start it with objects: {"${absent[0]!.name}": "<model>@<element>"}.`,
+      { missing: absent.map((o) => o.name) },
+    )
+  const lens = Object.keys(objects.given).length > 0 ? await objectLens(root) : undefined
+  const binding = lens ? await bindObjects(lens, declaredObjects, objects.given) : { bound: {} }
+  if ('ok' in binding) return binding
+
   const procId = resolved.procedure.calledAs ? resolved.procedure.id : procedureIdOf(ref)
   // A run id is a lowercase slug: `Run-Upper` is normalized rather than refused (UP-19).
   const run =
@@ -296,6 +329,22 @@ export async function procedureStart(
     return fail(
       'RUNS_NOT_INSTALLED',
       `The domaiNN does not carry the runs bluepriNNt package (${RUNS_LOCAL}). Install it with hydrate_blueprint (blueprint_name: "runs"), then start the run again.`,
+      { fix: { tool: 'hydrate_blueprint', args: { blueprint_name: 'runs' } } },
+    )
+
+  const needsRunObjects =
+    graph.objects !== undefined || Object.values(graph.steps).some((s) => s.result !== undefined)
+  if (
+    needsRunObjects &&
+    !(
+      parseKnowledge(await readFile(join(root, RUNS_LOCAL), 'utf-8')).elements.get(
+        'Concept Definition',
+      ) ?? []
+    ).some((c) => c.name === 'Run Object')
+  )
+    return fail(
+      'RUNS_OUTDATED',
+      `The runs bluepriNNt of this domaiNN (${RUNS_LOCAL}) does not know Run Object. Update it with hydrate_blueprint (blueprint_name: "runs"), then start the run again.`,
       { fix: { tool: 'hydrate_blueprint', args: { blueprint_name: 'runs' } } },
     )
 
@@ -372,6 +421,7 @@ export async function procedureStart(
         evidence: 'decision',
       })),
     ...externalInputChanges,
+    ...Object.entries(binding.bound).map(([name, live]) => addRunObject(run, name, lens!, live)),
   ]
 
   const committed = await commit(root, changes, {
@@ -622,6 +672,8 @@ interface Planned {
    * run after the claim landed. The completion changeset then guards `seq + 1`.
    */
   claimedSeq?: number
+  /** The objects whose state this plan moves, for the message of a refused apply. */
+  moves?: string[]
 }
 
 /** Validates the step a step action names: known, current, and in the status the action needs. */
@@ -648,8 +700,9 @@ const rowOf = (f: FoldedRun, step: string): StepRow =>
   f.run.steps[step] ?? { status: 'pending', attempt: 0, inputs: {} }
 
 /** A reopened step row: pending again, its attempt kept so the next start counts on from it. */
-const reopenedRow = (attempt: number): string =>
+const reopenedRow = (attempt: number, leaves: Record<string, string> = {}): string =>
   JSON.stringify({
+    ...leaves,
     status: 'pending',
     attempt,
     outcome: '',
@@ -943,6 +996,7 @@ function planStepStart(
           timeout_ms: timeout,
           holder,
           inputs: JSON.stringify(inputs),
+          ...(row.reason !== undefined ? { reason: '' } : {}),
         }),
         evidence: 'decision',
       },
@@ -972,6 +1026,8 @@ async function plan(
   action: RecordAction,
   args: Record<string, unknown>,
   root: string,
+  /** Set by the runner itself when it completes a decision its rules took. */
+  ruled = false,
 ): Promise<Planned | ToolError> {
   const { state, graph, run } = f
   if (run.closed || ['completed', 'failed', 'cancelled'].includes(state.status))
@@ -1319,8 +1375,19 @@ async function plan(
   if (!located.ok) return located
   const step = located.step
   const status = state.steps[step]!.status
-  if (action === 'start') return planStepStart(f, step, args)
-  if (action === 'run') return planEngineRun(f, step, args, root)
+  if (action === 'start') {
+    const required = await requireObjects(f, step)
+    if ('ok' in required) return required
+    const started = planStepStart(f, step, args)
+    return 'ok' in started
+      ? started
+      : { ...started, changes: [...started.changes, ...required.changes] }
+  }
+  if (action === 'run') {
+    if (graph.steps[step]!.rules) return planRule(f, step, args, root)
+    if (templateWrite(graph.steps[step]!)) return planTemplate(f, step, args, root)
+    return planEngineRun(f, step, args, root)
+  }
   if (status !== 'active' && status !== 'waiting')
     return fail('STEP_NOT_STARTED', `Step "${step}" is ${status}; record start first.`)
   if (action === 'wait') {
@@ -1376,6 +1443,21 @@ async function plan(
     }
 
   // complete
+  const def = graph.steps[step]!
+  if (def.rules && !ruled)
+    return fail('RULE_DECISION', `Step "${step}" is decided by its rules; record action run.`, {
+      step,
+    })
+  const reason = text(args['reason'])
+  if (
+    graph.objects &&
+    def.stepType === 'decision' &&
+    def.executor === 'agent' &&
+    reason === undefined
+  )
+    return fail('REASON_REQUIRED', `Step "${step}" is a decision: give its reason.`, { step })
+  const result = leaveResult(f, step, rowOf(f, step).attempt)
+  if ('ok' in result) return result
   // Completing the step is where the runner refuses to walk past an unrecorded result: the
   // outputs the procedure declares as required exist by the time it moves on. A refusal
   // writes nothing, so the step stays active and the actor can attach the output and retry.
@@ -1458,13 +1540,20 @@ async function plan(
   if (loop && 'ok' in loop) return loop
   const exhausted = exhaustedLoop(f, step, next)
   if (exhausted) return exhausted
+  const given = objectsArg(args['objects'])
+  if ('ok' in given) return given
+  const left = await leaveObjects(f, step, outcome, given.given)
+  if ('ok' in left) return left
+  const leaves = { ...result.fields, ...(reason !== undefined ? { reason } : {}) }
   // Completion (design §3.4): the step row guard (`from` status + attempt) is the fence
   // against a late completion from an older attempt. A waiting step completes the same way.
   // Taking a loop's back-edge reopens this step with the rest of its span instead.
   return {
     step,
     attempt: row.attempt,
+    ...(left.moves.length > 0 ? { moves: left.moves } : {}),
     changes: [
+      ...left.changes,
       ...(loop?.changes ?? []),
       ...filled.changes,
       {
@@ -1472,17 +1561,152 @@ async function plan(
         target: `${run.id}@${step}`,
         from: JSON.stringify({ status, attempt: row.attempt }),
         to: loop
-          ? reopenedRow(row.attempt)
+          ? reopenedRow(row.attempt, leaves)
           : JSON.stringify({
               status: 'done',
               attempt: row.attempt,
               ...(outcome ? { outcome } : {}),
               ...(next ? { next } : {}),
+              ...leaves,
             }),
         evidence: 'decision',
       },
     ],
   }
+}
+
+/** A decision the data takes: the first rule that holds, recorded with the value it read. */
+async function planRule(
+  f: FoldedRun,
+  step: string,
+  args: Record<string, unknown>,
+  root: string,
+): Promise<Planned | ToolError> {
+  const lens = await objectLens(root)
+  const required = await requireObjects(f, step, lens)
+  if ('ok' in required) return required
+  const started = planStepStart(f, step, args, holderOf(process.pid))
+  if ('ok' in started) return started
+  const rules = f.graph.steps[step]!.rules!
+  const live = new Map<string, NonNullable<Awaited<ReturnType<typeof lens.read>>>>()
+  for (const { object } of rules.flatMap((r) => r.tests)) {
+    const found = live.has(object) ? null : await lens.read(f.run.objects![object]!.address)
+    if (found) live.set(object, found)
+  }
+  const rule = chooseRule(rules, (object) => live.get(object)?.reader)!
+  const claimed = [...started.changes, ...required.changes]
+  const after = await overlaid(root, f, claimed)
+  if (!after.ok) return after
+  const seen = [
+    ...new Set(
+      rules
+        .flatMap((r) => r.tests)
+        .filter((t) => t.expression.tests[0]!.parts === undefined)
+        .map((t) => {
+          const { path } = t.expression.tests[0]!
+          const value = live.get(t.object)?.reader.field(path)
+          return `${t.object}.${path} = ${value === undefined || value === '' ? '(empty)' : String(value)}`
+        }),
+    ),
+  ]
+  const completed = await plan(
+    after.folded,
+    'complete',
+    { step, outcome: rule.label, next: rule.to, reason: `${rule.label}; ${seen.join(', ')}` },
+    root,
+    true,
+  )
+  if ('ok' in completed) return completed
+  return {
+    ...completed,
+    kind: 'engine',
+    exitCode: 0,
+    changes: [...claimed, ...completed.changes],
+  }
+}
+
+/**
+ * An automatic step that renders a file of an object from the template its field declares. The
+ * claim lands first, as for a command: the version is its own changeset, and the completion
+ * then finds the field as that version left it.
+ */
+async function planTemplate(
+  f: FoldedRun,
+  step: string,
+  args: Record<string, unknown>,
+  root: string,
+): Promise<Planned | ToolError> {
+  const write = templateWrite(f.graph.steps[step]!)!
+  const lens = await objectLens(root)
+  const required = await requireObjects(f, step, lens)
+  if ('ok' in required) return required
+  const address = f.run.objects?.[write.object]?.address
+  const live = address === undefined ? null : await lens.read(address)
+  if (!live)
+    return fail(
+      'OBJECT_NOT_BOUND',
+      `Step "${step}" writes "${write.object}", which this run has not created yet.`,
+      {
+        object: write.object,
+      },
+    )
+  const field = live.ref.concept.fields?.find((x) => x.name === write.field)
+  if (field?.type !== 'file' || !field.template)
+    return fail(
+      'TEMPLATE_REQUIRED',
+      `Step "${step}" is automatic and has no command, so "${write.object}.${write.field}" must be a file field that declares template::. Otherwise give the step to an agent.`,
+      { step },
+    )
+  const started = planStepStart(f, step, args, holderOf(process.pid))
+  if ('ok' in started) return started
+  const run = runContext(f.run.id, step)
+  const meta = { title: `run ${f.run.id}`, actor: 'engine', kind: 'engine' as const, run }
+  const claimed = await commit(
+    root,
+    [seqGuard(f.run.id, f.run.seq), ...started.changes, ...required.changes],
+    meta,
+  )
+  if (!claimed.ok) return claimed
+
+  const attempt = started.attempt!
+  const settle = (to: Record<string, string>): Change => ({
+    op: 'set_fields',
+    target: `${f.run.id}@${step}`,
+    from: JSON.stringify({ status: 'active', attempt }),
+    to: JSON.stringify({ attempt, holder: '', ...to }),
+    evidence: 'decision',
+  })
+  const end = (changes: Change[], exitCode: number): Planned => ({
+    step,
+    attempt,
+    kind: 'engine',
+    exitCode,
+    claimedSeq: f.run.seq + 1,
+    changes,
+  })
+  const current = artifactState(live.ctx, live.ref.element, field.name)
+  const upToDate =
+    current?.origin === 'template' && current.outdated.length === 0 && !current.changedOnDisk
+  if (!upToDate) {
+    const recorded = await recordArtifact(root, {
+      target: `${live.address}&${field.name}`,
+      origin: 'template',
+      params: f.run.params,
+      run,
+    }).catch((err: Error) => fail('APPLY_FAILED', err.message))
+    if (!recorded.ok)
+      return end([settle({ status: 'failed', failure: `${recorded.code}: ${recorded.detail}` })], 1)
+    if (!recorded.current)
+      return end([settle({ status: 'waiting', waiting_on: recorded.next! })], 0)
+  }
+  const read = await readRun(root, f.run.id)
+  if (!read.ok) return read
+  const again = await foldStoredRun(root, read.run)
+  if (!again.ok) return again
+  const completed = await plan(again.folded, 'complete', { step }, root)
+  if ('ok' in completed)
+    return end([settle({ status: 'failed', failure: `${completed.code}: ${completed.detail}` })], 1)
+  return { ...completed, ...end([...completed.changes], 0) }
 }
 
 /**
@@ -1494,7 +1718,7 @@ async function plan(
  * the step taken instead of running the same command twice. It also carries the placeholder
  * holder that `runEngineCommand` replaces with the pid of the child it spawns.
  */
-function planEngineRun(
+async function planEngineRun(
   f: FoldedRun,
   step: string,
   args: Record<string, unknown>,
@@ -1505,11 +1729,15 @@ function planEngineRun(
     return Promise.resolve(
       fail('NOT_ENGINE_STEP', `Step "${step}" is not an engine step with a command.`),
     )
+  const required = await requireObjects(f, step)
+  if ('ok' in required) return required
   const started = planStepStart(f, step, args)
-  if ('ok' in started) return Promise.resolve(started)
+  if ('ok' in started) return started
   const claim = started.changes[0] as { to: string }
   const claimFields = JSON.parse(claim.to) as { timeout_ms: number }
   const slots = slotValuesOf(f.run)
+  const resultPath = resultPathOf(f, step, started.attempt!)
+  if (resultPath !== undefined) slots['result'] = resultPath
   const command = substitute(def.command, slots)!
   const left = unresolvedSlots(command)
   if (left.length > 0)
@@ -1522,7 +1750,8 @@ function planEngineRun(
     )
   // The command runs through a shell with the run's parameter values spliced in, so a value
   // carrying shell syntax would execute. Refuse the whole call before anything runs.
-  const unsafe = Object.keys(f.run.params).filter((name) => !shellSafe(f.run.params[name]))
+  const spliced = new Set([...Object.keys(f.run.params), ...slotNames(def.command)])
+  const unsafe = [...spliced].filter((name) => slots[name] !== undefined && !shellSafe(slots[name]))
   if (unsafe.length > 0)
     return Promise.resolve(
       fail(
@@ -1554,10 +1783,13 @@ function planEngineRun(
           ...(started.changes[0] as Change),
           to: JSON.stringify({ ...claimTo, holder: holderOf(process.pid) }),
         },
+        ...required.changes,
       ],
       meta,
     )
     if (!claimed.ok) return claimed
+    if (resultPath !== undefined)
+      await mkdir(dirname(join(root, ...resultPath.split('/'))), { recursive: true })
     const claimedSeq = f.run.seq + 1
     const claimedRow = { status: 'active', attempt }
 
@@ -1642,16 +1874,38 @@ function planEngineRun(
     })
     // A transition the engine takes back to an earlier step is a loop's back-edge, exactly as
     // in `complete`. The claim already landed, so a refused one fails the step instead.
-    const settle = (next: string | undefined, done: Record<string, string>): Change[] => {
+    let moves: string[] = []
+    const settle = async (
+      next: string | undefined,
+      done: Record<string, string>,
+    ): Promise<Change[]> => {
       const loop = backEdge(f, step, next)
       if (loop && 'ok' in loop)
         return [finishRow('failed', { failure: `${loop.code}: ${loop.detail}` })]
+      const result = leaveResult(f, step, attempt!)
+      const left =
+        'ok' in result || !reloaded.ok
+          ? result
+          : await leaveObjects({ ...f, run: reloaded.run }, step, done['outcome'], {})
+      if ('ok' in result || 'ok' in left) {
+        const refused = ('ok' in result ? result : left) as ToolError
+        return [finishRow('failed', { failure: `${refused.code}: ${refused.detail}` })]
+      }
+      const { changes, moves: moved } = left as LeftObjects
+      moves = moved
       if (loop)
         return [
+          ...changes,
           ...loop.changes,
-          finishRow('pending', { outcome: '', next: '', waiting_on: '', failure: '' }),
+          finishRow('pending', {
+            outcome: '',
+            next: '',
+            waiting_on: '',
+            failure: '',
+            ...result.fields,
+          }),
         ]
-      return [finishRow('done', done)]
+      return [...changes, finishRow('done', { ...done, ...result.fields })]
     }
 
     if (exitCode !== 0) {
@@ -1684,16 +1938,18 @@ function planEngineRun(
             `next "${chosen.next}" is not an outcome "${mapped}" target.`,
             { allowedNext: targets },
           )
+        const settled = await settle(chosen.next, {
+          outcome: mapped,
+          ...(chosen.next ? { next: chosen.next } : {}),
+        })
         return {
           step,
           attempt,
           kind: 'engine',
           exitCode,
           claimedSeq: freshSeq,
-          changes: settle(chosen.next, {
-            outcome: mapped,
-            ...(chosen.next ? { next: chosen.next } : {}),
-          }),
+          moves,
+          changes: settled,
         }
       }
       return {
@@ -1771,18 +2027,18 @@ function planEngineRun(
         )
         .map((m) => m.name),
     ]
+    const settled =
+      unrecorded.length > 0
+        ? [finishRow('failed', { failure: `missing ${unrecorded.join(', ')}` })]
+        : await settle(next, { ...(next ? { next } : {}) })
     return {
       step,
       attempt,
       kind: 'engine',
       exitCode,
       claimedSeq,
-      changes: [
-        ...artifactChanges,
-        ...(unrecorded.length > 0
-          ? [finishRow('failed', { failure: `missing ${unrecorded.join(', ')}` })]
-          : settle(next, { ...(next ? { next } : {}) })),
-      ],
+      moves,
+      changes: [...artifactChanges, ...settled],
     }
   })()
 }
@@ -1835,6 +2091,30 @@ async function rejectRequest(
   return refused
 }
 
+/**
+ * The apply refused the state a completion gives to an object: a condition is unmet, or a person
+ * must review that change. Nothing landed, and the changeset goes away, so nobody can apply the
+ * completion of a step by accepting it later. A command that already ran keeps its claim.
+ */
+async function refusedMove(
+  root: string,
+  run: string,
+  planned: Planned,
+  refused: ToolError,
+): Promise<ToolError> {
+  const path = refused['changeset']
+  if (typeof path === 'string') await rm(join(root, ...path.split('/')), { force: true })
+  const errors = (refused['errors'] ?? []) as Array<{ code?: string; message: string }>
+  const moves = planned.changes
+    .filter((c) => c.op === 'update_field' && !c.target.startsWith(`${run}@`))
+    .map((c) => `${c.target} = "${String(c.to)}"`)
+  return fail(
+    'OBJECT_STATE_REFUSED',
+    `Step "${planned.step}" was not completed: ${errors.map((e) => e.message).join('; ')}. Ask a person to set ${moves.join(', ')} in the console, with a reason if they continue anyway, and complete the step again.`,
+    { step: planned.step, objects: planned.moves, errors },
+  )
+}
+
 /* ── compact completion ──────────────────────────────────────── */
 
 /**
@@ -1846,6 +2126,8 @@ function overlayRun(f: FoldedRun, changes: Change[]): FoldedRun['run'] {
   const steps = { ...f.run.steps }
   const artifacts = { ...f.run.artifacts }
   const inputs = { ...f.run.inputs }
+  const objects = { ...f.run.objects }
+  const objectOf = Object.fromEntries(Object.keys(objects).map((name) => [inputSlugOf(name), name]))
   const prefix = `${f.run.id}@`
   for (const c of changes) {
     if (c.op === 'add_element' && c.concept === 'Run Input' && c.slug && typeof c.to === 'string') {
@@ -1872,12 +2154,27 @@ function overlayRun(f: FoldedRun, changes: Change[]): FoldedRun['run'] {
         else if (k === 'timeout_ms') row.timeoutMs = Number(v)
         else if (k === 'claimed_at') row.claimedAt = str(v)
         else if (k === 'waiting_on') row.waitingOn = str(v)
-        else if (k === 'outcome' || k === 'next' || k === 'failure' || k === 'holder')
+        else if (k === 'result_rev') row.resultRev = str(v)
+        else if (
+          k === 'outcome' ||
+          k === 'next' ||
+          k === 'failure' ||
+          k === 'holder' ||
+          k === 'result' ||
+          k === 'reason'
+        )
           row[k] = str(v)
       }
       steps[slug] = row
     } else if (f.graph.artifacts[slug]) {
       artifacts[slug] = { ...artifacts[slug], ...(to as object) } as (typeof artifacts)[string]
+    } else if (objectOf[slug] !== undefined) {
+      const name = objectOf[slug]!
+      objects[name] = {
+        address: objects[name]!.address,
+        ...(str(to['state']) !== undefined ? { state: str(to['state']) } : {}),
+        ...(str(to['change']) !== undefined ? { change: str(to['change']) } : {}),
+      }
     } else if (inputs[slug] !== undefined) {
       inputs[slug] = {
         ...inputs[slug],
@@ -1886,7 +2183,13 @@ function overlayRun(f: FoldedRun, changes: Change[]): FoldedRun['run'] {
       }
     }
   }
-  return { ...f.run, steps, artifacts, inputs }
+  return {
+    ...f.run,
+    steps,
+    artifacts,
+    inputs,
+    ...(f.run.objects ? { objects } : {}),
+  }
 }
 
 /** Refolds the run with `changes` overlaid; the plan of the next part reads this. */
@@ -1960,6 +2263,15 @@ export async function procedureRecord(
   if ('ok' in artifactList) return artifactList
   const finishWith = args['finish'] !== undefined ? finishArg(args['finish']) : undefined
   if (finishWith !== undefined && 'ok' in finishWith) return finishWith
+
+  for (const name of ['objects', 'reason'] as const)
+    if (
+      args[name] !== undefined &&
+      requestId === undefined &&
+      action !== 'complete' &&
+      !(name === 'reason' && action === 'pause')
+    )
+      return fail('INVALID_ARGUMENT', `${name} travels only with action complete.`)
 
   const read = await readRun(root, runId)
   if (!read.ok) return read
@@ -2225,7 +2537,8 @@ export async function procedureRecord(
   }
   if (!committed.ok) {
     await rollback?.()
-    return committed
+    if (committed.code !== 'APPLY_FAILED' || !planned.moves?.length) return committed
+    return await refusedMove(root, run, planned, committed)
   }
   const after = await reload(root, run)
   if (!after.ok) return after

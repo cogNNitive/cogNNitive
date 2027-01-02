@@ -49,6 +49,8 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
       'executor',
       'input',
       'output',
+      'result',
+      'deadline',
       'output_status',
       'tool',
     ])
@@ -77,7 +79,13 @@ describe('Metaplantilla Nivel 1 (specs/)', () => {
     const schema = extractBlueprintSchemaFromContent(content)
     const procedure = schema.concepts.find((c) => c.name === 'Procedure')!
     const step = schema.concepts.find((c) => c.name === 'Step')!
-    expect(procedure.fields!.map((f) => f.name)).toEqual(['category', 'summary', 'short_name'])
+    expect(procedure.fields!.map((f) => f.name)).toEqual([
+      'category',
+      'summary',
+      'short_name',
+      'receives',
+      'creates',
+    ])
     expect(step.fields!.map((f) => f.name)).not.toContain('produces')
     // The prose that explained the three fields goes with them.
     expect(content).not.toMatch(/inputs_required::|outputs_expected::|produces::/)

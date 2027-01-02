@@ -62,7 +62,7 @@ export const procedureStartEntry: ToolEntry = {
     description:
       'Start a run of a procedure. Resolves the procedure with the list_blueprint_procedures precedence (an id visible from path, a domain-relative *_procedures_NN.md path, or, when no id matches, the slug a call:: step names, read in the folder of the calling run document when caller is given and refused when several procedures carry it), applies slot defaults to params and refuses a missing required slot (MISSING_REQUIRED_SLOT) or an unknown procedure (PROCEDURE_NOT_FOUND), and refuses a procedure that declares no steps (PROCEDURE_NOT_IMPLEMENTED). A run always walks a whole procedure document. ' +
       'Creates the run as a runs instance model (runs/<run>/) with its header (procedure, def_rev pinned to the procedure knowledge_version, params) and its started event, in ONE changeset applied through apply_change. ' +
-      'Other codes: INVALID_ARGUMENT for a malformed caller, CALLER_NOT_FOUND (the calling run or its Step Run row does not exist; nothing is written), DUPLICATE_CALLER (the caller step already has an open called run of this procedure; pass allow_duplicate_caller to override), RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. ' +
+      'Other codes: INVALID_ARGUMENT for a malformed caller, CALLER_NOT_FOUND (the calling run or its Step Run row does not exist; nothing is written), DUPLICATE_CALLER (the caller step already has an open called run of this procedure; pass allow_duplicate_caller to override), OBJECT_REQUIRED (a receives:: object is missing; pass objects), UNKNOWN_OBJECT, OBJECT_NOT_FOUND, OBJECT_CONCEPT_MISMATCH, RUNS_OUTDATED (the runs bluepriNNt of the domaiNN does not know Run Object yet), RUN_EXISTS, RUNS_NOT_INSTALLED (the domaiNN does not carry specs/bluepriNNts/runs/spec_NN.md; install it with hydrate_blueprint blueprint_name=runs), LEGACY_EXECUTIONS_DOMAIN, LEGACY_WORK_STEP, INVALID_ARGUMENT, APPLY_FAILED. Returns the run id and its folded state. ' +
       RUN_BANNER_RULE,
     inputSchema: {
       type: 'object',
@@ -72,6 +72,11 @@ export const procedureStartEntry: ToolEntry = {
           description: 'Procedure id (e.g. review) or domain-relative procedure document path',
         },
         params: { type: 'object', description: 'Run parameters: slot name -> value' },
+        objects: {
+          type: 'object',
+          description:
+            'The objects the run works on: name -> model@element. Required for every name the procedure lists under receives::; one it creates is given when its step completes.',
+        },
         run: {
           type: 'string',
           description: 'Optional run id, a lowercase slug (default <procedure>-<UTC stamp>)',
@@ -130,6 +135,7 @@ export const procedureRecordEntry: ToolEntry = {
       'A Step Request a person recorded in the console (see procedure_pending) is consumed by giving its id as request instead of an action: the request names the action, step, outcome or value, and the same changeset that records the action marks it done. A complete request may carry requested_outputs, the same map as the outputs argument; outputs given together with a request are refused (INVALID_ARGUMENT), since the deliverable of a request is the one the person attached. A request made at an older base_seq whose step moved since is marked stale, and one the planner refuses is marked rejected with the reason; both marks are their own changeset and record nothing else. ' +
       'A complete may carry outputs, the private deliverables of the step: { "<artifact slug>": { "name"?: string, "text": string } }, as an object or its JSON text. Every slug must be a file output of the step being completed and every text a string of at most 256 KiB of UTF-8 (a binary output, base64 with binary: true, 1 MiB; INNFO_MAX_OUTPUT_BYTES and INNFO_MAX_BINARY_OUTPUT_BYTES in the server environment raise them), else INVALID_OUTPUT, whose detail tells the person how to go on, checked before anything is written. Each text is written to runs/<run>/outputs/<slug>/<name> (name reduced to a basename of A-Z a-z 0-9 . _ -, default <slug>.md) right before the commit and removed if it does not apply, and the same atomic changeset records the artifact validated with that path as value, its sha256 as rev and the step, so the MISSING_OUTPUT gate counts it. Nothing is written outside runs/<run>/ and changes/. ' +
       'Compact form (recommended): a run needs no separate start, artifact or finish call. complete claims a step that was not started; complete may carry artifacts, an array of { fact, field, value?, rev?, step? } planned exactly as action artifact (UNKNOWN_ARTIFACT, INVALID_ARGUMENT, STEP_NOT_STARTED and the rest refuse the whole call) and recorded before the completion so MISSING_OUTPUT sees them; and the last complete may carry finish (true or completed, or failed), which closes the run in the same changeset and refuses the whole call with CANNOT_COMPLETE or MISSING_OUTPUT when that completion does not leave the run closable. artifacts and finish travel only with a direct complete (INVALID_ARGUMENT with any other action or a request). A review run is then procedure_start, complete(draft, artifacts), complete(review, outcome), complete(publish, finish): four changesets. The separate start, artifact and finish calls keep working unchanged. ' +
+      'Objects: in a procedure with receives:: or creates::, a step starts only while its objects are in the states and hold the fields it reads (OBJECT_STATE_MISMATCH, OBJECT_FIELD_EMPTY, OBJECT_NOT_BOUND), and complete moves each object to the state the step leaves in the same changeset. Pass objects with the complete of the step that creates one. Write the fields and record the files before completing (OUTPUT_EMPTY, OUTPUT_OUTDATED). OBJECT_STATE_CHANGED: somebody else moved the object, so stop and tell the person. OBJECT_STATE_REFUSED: the transition needs a person; ask them to make it in the console and complete again. An agent decision needs reason (REASON_REQUIRED). action run also takes a decision by rule (RULE_DECISION when completed by hand) and renders a file field from its template. A step with result:: completes only when the file at step.result exists (MISSING_RESULT), and one that reads it needs it there (RESULT_NOT_READY). ' +
       'A terminal event and close_model go in the same changeset. Refusals write nothing: INVALID_ACTION, INVALID_ARGUMENT, RUN_NOT_FOUND, REQUEST_NOT_FOUND, REQUEST_NOT_PENDING, REQUEST_STALE, RUN_BUSY, RUN_CLOSED, RUN_DRIFTED, RUN_PAUSED, NOT_PAUSED, NOT_DRIFTED, UNKNOWN_STEP, STEP_NOT_CURRENT, STEP_NOT_STARTED, STEP_ALREADY_STARTED, UNKNOWN_ARTIFACT, INVALID_TRANSITION, AMBIGUOUS_TRANSITION, CANNOT_COMPLETE, MISSING_OUTPUT, INVALID_OUTPUT, NOT_ENGINE_STEP; APPLY_FAILED reports an apply refusal. Returns what was recorded and the new state. ' +
       RUN_BANNER_RULE,
     inputSchema: {
@@ -165,6 +171,10 @@ export const procedureRecordEntry: ToolEntry = {
           description: 'complete: the answer (a decision token); finish: completed or failed',
         },
         next: { type: 'string', description: 'complete: slug of the step taken' },
+        objects: {
+          type: 'object',
+          description: 'complete: the objects the step created, name -> model@element',
+        },
         fact: {
           type: 'string',
           enum: ['produced', 'validated', 'rejected'],
@@ -183,7 +193,7 @@ export const procedureRecordEntry: ToolEntry = {
         reason: {
           type: 'string',
           description:
-            "pause: why the run is paused. Stored with the pause (who and when are the change log's) and shown by procedure_state in state.pause and in the RUN_PAUSED refusal",
+            "complete: why the decision was taken, recorded on the step. pause: why the run is paused, stored with the pause (who and when are the change log's) and shown by procedure_state in state.pause and in the RUN_PAUSED refusal",
         },
         outputs: {
           type: 'object',
@@ -222,7 +232,7 @@ export const procedurePendingEntry: ToolEntry = {
     name: 'procedure_pending',
     annotations: { readOnlyHint: true },
     description:
-      'Read-only: the queue of Step Request rows a person recorded in the console (runs spec, "Requests, not writes"). A request is intent, never state: it names an action (start, wait, complete or fail), the step, the run seq it was asked at (base_seq) and an optional outcome or value. Only procedure_record consumes one, and it marks it done, stale or rejected. Without a run id it lists every run of the domaiNN. Returns each request with its id, run, step, action, base_seq, status and reason, plus how many are still pending. Never writes files. Codes: INVALID_ARGUMENT, RUN_NOT_FOUND, LEGACY_EXECUTIONS_DOMAIN.',
+      'Read-only: the queue of Step Request rows a person recorded in the console (runs spec, "Requests, not writes"). A request is intent, never state: it names an action (start, wait, complete or fail), the step, the run seq it was asked at (base_seq) and an optional outcome or value. Only procedure_record consumes one, and it marks it done, stale or rejected. Without a run id it lists every run of the domaiNN. Returns each request with its id, run, step, action, base_seq, status and reason, plus how many are still pending, and waiting: the open steps that wait on somebody or have a deadline, with since, due and overdue. Never writes files. Codes: INVALID_ARGUMENT, RUN_NOT_FOUND, LEGACY_EXECUTIONS_DOMAIN.',
     inputSchema: {
       type: 'object',
       properties: {

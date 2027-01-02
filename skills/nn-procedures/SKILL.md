@@ -317,3 +317,42 @@ its reason and a tiny example; `validate_procedure` backs most of them with a li
    Runtime refusals to expect while running: `INPUT_NOT_VALIDATED` (a step starts before an
    internal input is validated) and `FILLS_INCOMPLETE` (`complete` while a `fills::` field is
    empty).
+
+### 6.1 Procedures over objects
+
+When the work is about something that lives on after the run (a contract, an invoice, a client), declare it
+as an object instead of an artifact. Its fields, its files and its state belong to the object, in its own
+kNNowledge document; the run only records which object it works on.
+
+```markdown
+## NN Procedure: Hire a client
+receives:: [client: Client]
+creates:: [contract: Contract]
+
+### NN Step: Review
+step_type:: decision
+executor:: human
+deadline:: 14d
+input:: [@contract draft, @contract.document]
+output:: [approve → @contract revised, change → @contract draft]
+next:: [approve → @large-amount, change → @write]
+```
+
+- **Start** with `procedure_start objects: {"client": "<model>@<element>"}`, one for each name in `receives::`.
+- **Complete** the step that creates an object with `objects: {"contract": "<model>@<element>"}`, after writing it.
+- The completion moves the object to the state the step leaves. `OBJECT_STATE_REFUSED` means that the
+  transition needs a person: ask them to make it in the console, then complete again. Never look for
+  another way to change the state.
+- `OBJECT_STATE_CHANGED`, or a run `blocked` because its object moved: stop and tell the person. Do not put the
+  state back.
+- Record a file of an object with `record_artifact`, passing `run: <run>@<step>`. An `executor:: engine` step
+  without `command` renders the template its file field declares: use `action: run`.
+- A decision the data can take is `executor:: engine` with conditions as labels and `else` last. One you take
+  yourself needs `reason`.
+- A working file that belongs to no object (a report, a plan) is the step's `result::`. Write it at the path
+  `step.result` gives before you complete; a later step reads it as `@step.result`.
+- `procedure_pending` lists under `waiting` the steps that wait on somebody, and those past their `deadline::`.
+
+`validate_procedure` refuses, as errors: `INVALID_OBJECT_DECL` (not `name: Concept`, or a name used twice),
+`UNKNOWN_OBJECT`, `OBJECT_NOT_CREATED` (no step has it as output), `INVALID_OUTPUT_LABEL` (an outcome no edge has,
+or two states for one outcome), `INVALID_OUTPUT_REF`, `UNKNOWN_RESULT`, `INVALID_RULE` and `INVALID_DEADLINE`.
